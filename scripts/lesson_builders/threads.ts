@@ -286,7 +286,7 @@ export class Scheduler {
             const out: Json = { kind: o.kind, ...(o.label ? { label: o.label } : {}), ...(o.protects ? { protects: [...o.protects] } : {}) };
             if (o.kind === 'mutex') out.owner = o.owner ?? null;
             if (o.kind === 'semaphore') { out.count = o.count;out.size = o.size;out.holders = [...o.holders!]; }
-            if (o.kind === 'rwlock') { out.owner = o.writer ?? null;out.holders = [...o.readers!]; }
+            if (o.kind === 'rwlock') { out.owner = o.writer ?? null;out.holders = [...o.readers!];if (o.queue) out.queue = [...o.queue]; }
             if (o.kind === 'barrier') { out.count = o.count;out.size = o.size; }
             if (o.kind === 'atomic' || o.kind === 'variable') out.value = structuredClone(this.mem[id]);
             if (o.kind !== 'atomic' && o.kind !== 'variable') out.waiters = [...o.waiters];

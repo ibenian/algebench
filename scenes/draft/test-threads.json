@@ -7640,9 +7640,46 @@
               "W": {"state": "runnable", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R1 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -7657,12 +7694,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
             ],
@@ -7679,12 +7748,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R2 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -7699,12 +7800,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (2 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
             ],
@@ -7721,12 +7854,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": ["W"]
               }
             },
             "message": "W blocks: R1, R2 are reading.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "W", "object": "rw", "text": "W blocks: R1, R2 are reading"}
             ],
@@ -7743,13 +7908,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -7763,12 +7962,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 stops reading (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"}
             ],
@@ -7785,12 +8016,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -7805,12 +8068,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2", "R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 reads under rw (2 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (2 reading)"}
             ],
@@ -7827,13 +8122,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2", "R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -7847,12 +8176,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 stops reading (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (1 reading)"}
             ],
@@ -7869,12 +8230,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -7889,12 +8282,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 reads under rw (2 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
             ],
@@ -7911,13 +8336,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -7931,12 +8390,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 stops reading (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"}
             ],
@@ -7953,12 +8444,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -7973,12 +8496,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2", "R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 reads under rw (2 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (2 reading)"}
             ],
@@ -7995,13 +8550,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2", "R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -8015,12 +8604,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 stops reading (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (1 reading)"}
             ],
@@ -8037,13 +8658,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -8055,9 +8710,46 @@
               "W": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R1 stops reading (0 reading). W wakes: no one is reading rw. R1 finishes.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (0 reading)"},
               {"kind": "wake", "thread": "W", "object": "rw", "text": "W wakes: no one is reading rw"},
@@ -8074,9 +8766,46 @@
               "W": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R2 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -8091,12 +8820,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (1 reading)"}
             ],
@@ -8113,12 +8874,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "W blocks: R2 is reading.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "W", "object": "rw", "text": "W blocks: R2 is reading"}
             ],
@@ -8135,13 +8928,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -8153,9 +8980,46 @@
               "W": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R2 stops reading (0 reading). W wakes: no one is reading rw. R2 finishes.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"},
               {"kind": "wake", "thread": "W", "object": "rw", "text": "W wakes: no one is reading rw"},
@@ -8172,9 +9036,46 @@
               "W": {"state": "running", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W",
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "W writes under rw.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "W", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "W", "object": "rw", "text": "W writes under rw"}
             ],
@@ -8189,10 +9090,49 @@
               "W": {"state": "running", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W",
+                "holders": [],
+                "waiters": []
+              }
             },
-            "message": "W writes.",
-            "event": null,
+            "message": "W writes the resource: a new version of data.",
+            "data": "v2",
+            "resource_by": ["W"],
+            "resource_how": ["write"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "W", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "write", "thread": "W", "object": "resource"}
+            ],
             "running": "W"
           },
           {
@@ -8204,9 +9144,46 @@
               "W": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "W stops writing. W finishes.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "W", "object": "rw", "text": "W stops writing"},
               {"kind": "exit", "thread": "W", "text": "W finishes"}
@@ -8224,9 +9201,46 @@
               "W": {"state": "runnable", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R1 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -8241,12 +9255,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
             ],
@@ -8263,12 +9309,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R2 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -8283,12 +9361,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (2 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
             ],
@@ -8305,12 +9415,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": ["W"]
               }
             },
             "message": "W blocks: R1, R2 are reading.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "W", "object": "rw", "text": "W blocks: R1, R2 are reading"}
             ],
@@ -8327,13 +9469,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -8347,12 +9523,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 stops reading (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"}
             ],
@@ -8369,12 +9577,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -8389,13 +9629,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["W"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -8407,9 +9681,46 @@
               "W": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R2 stops reading (0 reading). W wakes: no one is reading rw.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"},
               {"kind": "wake", "thread": "W", "object": "rw", "text": "W wakes: no one is reading rw"}
@@ -8425,9 +9736,46 @@
               "W": {"state": "running", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W",
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "W writes under rw.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "W", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "W", "object": "rw", "text": "W writes under rw"}
             ],
@@ -8442,10 +9790,49 @@
               "W": {"state": "running", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W",
+                "holders": [],
+                "waiters": []
+              }
             },
-            "message": "W writes.",
-            "event": null,
+            "message": "W writes the resource: a new version of data.",
+            "data": "v2",
+            "resource_by": ["W"],
+            "resource_how": ["write"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "W", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "write", "thread": "W", "object": "resource"}
+            ],
             "running": "W"
           },
           {
@@ -8457,9 +9844,46 @@
               "W": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "W stops writing. W finishes.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "W", "object": "rw", "text": "W stops writing"},
               {"kind": "exit", "thread": "W", "text": "W finishes"}
@@ -8477,12 +9901,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading).",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
             ],
@@ -8499,13 +9955,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v2",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -8519,12 +10009,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R2 runs line 11.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -8539,12 +10061,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (2 reading).",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
             ],
@@ -8561,12 +10115,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": []
               }
             },
             "message": "R1 stops reading (1 reading).",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"}
             ],
@@ -8583,12 +10169,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": []
               }
             },
             "message": "R1 runs line 11.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -8603,13 +10221,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": []
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v2",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -8621,9 +10273,46 @@
               "W": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R2 stops reading (0 reading).",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"}
             ],
@@ -8640,12 +10329,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading).",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
             ],
@@ -8662,13 +10383,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v2",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -8682,12 +10437,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
                 "waiters": []
               }
             },
             "message": "R2 runs line 11.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -8702,12 +10489,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (2 reading).",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
             ],
@@ -8724,12 +10543,44 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": []
               }
             },
             "message": "R1 stops reading (1 reading). R1 finishes.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"},
               {"kind": "exit", "thread": "R1", "text": "R1 finishes"}
@@ -8747,13 +10598,47 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": []
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v2",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -8765,9 +10650,46 @@
               "W": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "waiters": []
+              }
             },
             "message": "R2 stops reading (0 reading). R2 finishes.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.5999999999999999, -2.4, -3.2, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"},
               {"kind": "exit", "thread": "R2", "text": "R2 finishes"}
@@ -8786,9 +10708,50 @@
               "W2": {"state": "runnable", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": [],
+                "waiters": []
+              }
             },
             "message": "R1 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -8804,12 +10767,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading).",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
             ],
@@ -8827,12 +10826,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": ["W1"],
                 "waiters": ["W1"]
               }
             },
             "message": "W1 blocks: R1 is reading.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "W1", "object": "rw", "text": "W1 blocks: R1 is reading"}
             ],
@@ -8850,12 +10885,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": ["W1"],
                 "waiters": ["W1"]
               }
             },
             "message": "R2 runs line 11.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -8871,12 +10942,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": ["W1", "R2"],
                 "waiters": ["W1", "R2"]
               }
             },
             "message": "R2 blocks: W1 came first.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W1", "R2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [4],
+              [4],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "R2", "object": "rw", "text": "R2 blocks: W1 came first"}
             ],
@@ -8894,12 +11001,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": ["W1", "R2", "W2"],
                 "waiters": ["W1", "R2", "W2"]
               }
             },
             "message": "W2 blocks: R1 is reading.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W1", "R2", "W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [4],
+              [4],
+              [4],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "W2", "object": "rw", "text": "W2 blocks: R1 is reading"}
             ],
@@ -8917,13 +11060,51 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": ["W1", "R2", "W2"],
                 "waiters": ["W1", "R2", "W2"]
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v1",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["W1", "R2", "W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [4],
+              [4],
+              [4],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -8936,9 +11117,50 @@
               "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": ["W1", "R2", "W2"],
+                "waiters": []
+              }
             },
             "message": "R1 stops reading (0 reading). W1 wakes: no one is reading rw. R2 wakes: no one is reading rw. W2 wakes: no one is reading rw.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W1", "R2", "W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (0 reading)"},
               {"kind": "wake", "thread": "W1", "object": "rw", "text": "W1 wakes: no one is reading rw"},
@@ -8957,9 +11179,50 @@
               "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W1", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W1",
+                "holders": [],
+                "queue": ["R2", "W2"],
+                "waiters": []
+              }
             },
             "message": "W1 writes under rw.",
+            "data": "v1",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["R2", "W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "W1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "W1", "object": "rw", "text": "W1 writes under rw"}
             ],
@@ -8975,10 +11238,53 @@
               "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W1", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W1",
+                "holders": [],
+                "queue": ["R2", "W2"],
+                "waiters": []
+              }
             },
-            "message": "W1 writes.",
-            "event": null,
+            "message": "W1 writes the resource: a new version of data.",
+            "data": "v2",
+            "resource_by": ["W1"],
+            "resource_how": ["write"],
+            "waiting": ["R2", "W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "W1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "write", "thread": "W1", "object": "resource"}
+            ],
             "running": "W1"
           },
           {
@@ -8991,9 +11297,50 @@
               "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": ["R2", "W2"],
+                "waiters": []
+              }
             },
             "message": "W1 stops writing. W1 finishes.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["R2", "W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "W1", "object": "rw", "text": "W1 stops writing"},
               {"kind": "exit", "thread": "W1", "text": "W1 finishes"}
@@ -9012,12 +11359,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": ["W2"],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (1 reading).",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (1 reading)"}
             ],
@@ -9035,13 +11418,51 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": ["W2"],
                 "waiters": []
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v2",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -9056,12 +11477,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": ["W2"],
                 "waiters": ["W2"]
               }
             },
             "message": "W2 blocks: R2 is reading.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "W2", "object": "rw", "text": "W2 blocks: R2 is reading"}
             ],
@@ -9079,12 +11536,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": ["W2"],
                 "waiters": ["W2"]
               }
             },
             "message": "R1 runs line 11.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W2"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -9100,12 +11593,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": ["W2", "R1"],
                 "waiters": ["W2", "R1"]
               }
             },
             "message": "R1 blocks: W2 came first.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W2", "R1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [4],
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "R1", "object": "rw", "text": "R1 blocks: W2 came first"}
             ],
@@ -9121,9 +11650,50 @@
               "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": ["W2", "R1"],
+                "waiters": []
+              }
             },
             "message": "R2 stops reading (0 reading). W2 wakes: no one is reading rw. R1 wakes: no one is reading rw.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W2", "R1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"},
               {"kind": "wake", "thread": "W2", "object": "rw", "text": "W2 wakes: no one is reading rw"},
@@ -9141,9 +11711,50 @@
               "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": ["W2", "R1"],
+                "waiters": []
+              }
             },
             "message": "R2 runs line 11.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["W2", "R1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -9157,9 +11768,50 @@
               "W2": {"state": "running", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W2", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W2",
+                "holders": [],
+                "queue": ["R1"],
+                "waiters": []
+              }
             },
             "message": "W2 writes under rw.",
+            "data": "v2",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["R1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "W2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "W2", "object": "rw", "text": "W2 writes under rw"}
             ],
@@ -9175,10 +11827,53 @@
               "W2": {"state": "running", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": "W2", "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": "W2",
+                "holders": [],
+                "queue": ["R1"],
+                "waiters": []
+              }
             },
-            "message": "W2 writes.",
-            "event": null,
+            "message": "W2 writes the resource: a new version of data.",
+            "data": "v3",
+            "resource_by": ["W2"],
+            "resource_how": ["write"],
+            "waiting": ["R1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "W2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "write", "thread": "W2", "object": "resource"}
+            ],
             "running": "W2"
           },
           {
@@ -9191,9 +11886,50 @@
               "W2": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": ["R1"],
+                "waiters": []
+              }
             },
             "message": "W2 stops writing. W2 finishes.",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["R1"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "W2", "object": "rw", "text": "W2 stops writing"},
               {"kind": "exit", "thread": "W2", "text": "W2 finishes"}
@@ -9212,12 +11948,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading).",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
             ],
@@ -9235,13 +12007,51 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v3",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -9256,12 +12066,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (2 reading).",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
             ],
@@ -9279,13 +12125,51 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v3",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -9300,12 +12184,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 stops reading (1 reading).",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"}
             ],
@@ -9323,12 +12243,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 runs line 11.",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": null,
             "running": "R1"
           },
@@ -9342,9 +12298,50 @@
               "W2": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": [],
+                "waiters": []
+              }
             },
             "message": "R2 stops reading (0 reading).",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"}
             ],
@@ -9360,9 +12357,50 @@
               "W2": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": [],
+                "waiters": []
+              }
             },
             "message": "R2 runs line 11.",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": null,
             "running": "R2"
           },
@@ -9378,12 +12416,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading).",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
             ],
@@ -9401,13 +12475,51 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 runs line 13.",
-            "event": null,
+            "data": "v3",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R1", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R1", "object": "resource"}
+            ],
             "running": "R1"
           },
           {
@@ -9422,12 +12534,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R2 reads under rw (2 reading).",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
             ],
@@ -9445,13 +12593,51 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R2 runs line 13.",
-            "event": null,
+            "data": "v3",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [4],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
+            "event": [
+              {"kind": "read", "thread": "R2", "object": "resource"}
+            ],
             "running": "R2"
           },
           {
@@ -9466,12 +12652,48 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
+                "queue": [],
                 "waiters": []
               }
             },
             "message": "R1 stops reading (1 reading). R1 finishes.",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "R2", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [4],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"},
               {"kind": "exit", "thread": "R1", "text": "R1 finishes"}
@@ -9488,9 +12710,50 @@
               "W2": {"state": "done", "reason": "finished", "vars": {}}
             },
             "sync": {
-              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+              "rw": {
+                "kind": "rwlock",
+                "protects": ["resource"],
+                "owner": null,
+                "holders": [],
+                "queue": [],
+                "waiters": []
+              }
             },
             "message": "R2 stops reading (0 reading). R2 finishes.",
+            "data": "v3",
+            "resource_by": [""],
+            "resource_how": [""],
+            "waiting": ["—"],
+            "rag_ids": ["R1", "R2", "W1", "W2", "rw", "resource"],
+            "rag_kind": ["thread", "thread", "thread", "thread", "rwlock", "resource"],
+            "rag_text": ["🧵 thread\nR1", "🧵 thread\nR2", "🧵 thread\nW1", "🧵 thread\nW2", "📖 rw-lock\nrw", "📦 data\nresource"],
+            "rag_of": ["R1", "R2", "W1", "W2", "", ""],
+            "rag_x": [-3.7, -3.7, -3.7, -3.7, 0, 3.7],
+            "rag_y": [-1.1999999999999997, -2, -2.8, -3.6, -2.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [5],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"},
               {"kind": "exit", "thread": "R2", "text": "R2 finishes"}
@@ -9535,6 +12798,57 @@
               "type": "expression_label",
               "position": [3.5, 1.6, 0],
               "textExpr": "concat('W: ', dataTable('trace_readers_first', frame, 'threads').W.state)"
+            },
+            {
+              "id": "resource",
+              "type": "dict",
+              "itemType": "text",
+              "label": "resource",
+              "origin": [0.4, 3, 0],
+              "cellSize": 1.3,
+              "fontSize": 15,
+              "indexFontSize": 12,
+              "threading": true,
+              "lengthExpr": "1",
+              "keyExpr": "'data'",
+              "valueExpr": "dataTable('trace_readers_first', frame, 'data')",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_readers_first', frame, 'resource_by'), idx), '') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace_readers_first', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace_readers_first', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)"
+            },
+            {
+              "id": "waiting",
+              "type": "array",
+              "itemType": "text",
+              "label": "waits for rw",
+              "origin": [-1.2, 0.5, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "indexFontSize": 11,
+              "lengthExpr": "arrayCount(dataTable('trace_readers_first', frame, 'waiting'))",
+              "valueExpr": "arrayAt(dataTable('trace_readers_first', frame, 'waiting'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_readers_first', frame, 'waiting'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace_readers_first', frame, 'waiting'), idx))"
+            },
+            {
+              "id": "rag",
+              "type": "graph",
+              "label": "resource allocation",
+              "lengthExpr": "arrayCount(dataTable('trace_readers_first', frame, 'rag_ids'))",
+              "valueExpr": "arrayAt(dataTable('trace_readers_first', frame, 'rag_text'), idx)",
+              "idExpr": "arrayAt(dataTable('trace_readers_first', frame, 'rag_ids'), idx)",
+              "positionExpr": ["arrayAt(dataTable('trace_readers_first', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace_readers_first', frame, 'rag_y'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.7,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_readers_first', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace_readers_first', frame, 'rag_of'), idx))",
+              "highlightExpr": "equalText(arrayAt(dataTable('trace_readers_first', frame, 'rag_ids'), idx), dataTable('trace_readers_first', frame, 'thread'))",
+              "connectTo": [
+                {"indexExpr": "dataTable('trace_readers_first', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_readers_first', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
+                {"indexExpr": "dataTable('trace_readers_first', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_readers_first', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace_readers_first', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
+                {"indexExpr": "dataTable('trace_readers_first', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
+              ]
             }
           ]
         },
@@ -9576,6 +12890,57 @@
               "type": "expression_label",
               "position": [3.5, 1.6, 0],
               "textExpr": "concat('W: ', dataTable('trace_writers_first', frame, 'threads').W.state)"
+            },
+            {
+              "id": "resource",
+              "type": "dict",
+              "itemType": "text",
+              "label": "resource",
+              "origin": [0.4, 3, 0],
+              "cellSize": 1.3,
+              "fontSize": 15,
+              "indexFontSize": 12,
+              "threading": true,
+              "lengthExpr": "1",
+              "keyExpr": "'data'",
+              "valueExpr": "dataTable('trace_writers_first', frame, 'data')",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_writers_first', frame, 'resource_by'), idx), '') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace_writers_first', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace_writers_first', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)"
+            },
+            {
+              "id": "waiting",
+              "type": "array",
+              "itemType": "text",
+              "label": "waits for rw",
+              "origin": [-1.2, 0.5, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "indexFontSize": 11,
+              "lengthExpr": "arrayCount(dataTable('trace_writers_first', frame, 'waiting'))",
+              "valueExpr": "arrayAt(dataTable('trace_writers_first', frame, 'waiting'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_writers_first', frame, 'waiting'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace_writers_first', frame, 'waiting'), idx))"
+            },
+            {
+              "id": "rag",
+              "type": "graph",
+              "label": "resource allocation",
+              "lengthExpr": "arrayCount(dataTable('trace_writers_first', frame, 'rag_ids'))",
+              "valueExpr": "arrayAt(dataTable('trace_writers_first', frame, 'rag_text'), idx)",
+              "idExpr": "arrayAt(dataTable('trace_writers_first', frame, 'rag_ids'), idx)",
+              "positionExpr": ["arrayAt(dataTable('trace_writers_first', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace_writers_first', frame, 'rag_y'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.7,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_writers_first', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace_writers_first', frame, 'rag_of'), idx))",
+              "highlightExpr": "equalText(arrayAt(dataTable('trace_writers_first', frame, 'rag_ids'), idx), dataTable('trace_writers_first', frame, 'thread'))",
+              "connectTo": [
+                {"indexExpr": "dataTable('trace_writers_first', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_writers_first', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
+                {"indexExpr": "dataTable('trace_writers_first', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_writers_first', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace_writers_first', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
+                {"indexExpr": "dataTable('trace_writers_first', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
+              ]
             }
           ]
         },
@@ -9623,6 +12988,57 @@
               "type": "expression_label",
               "position": [3.5, 0.7999999999999998, 0],
               "textExpr": "concat('W2: ', dataTable('trace_fair', frame, 'threads').W2.state)"
+            },
+            {
+              "id": "resource",
+              "type": "dict",
+              "itemType": "text",
+              "label": "resource",
+              "origin": [0.4, 3, 0],
+              "cellSize": 1.3,
+              "fontSize": 15,
+              "indexFontSize": 12,
+              "threading": true,
+              "lengthExpr": "1",
+              "keyExpr": "'data'",
+              "valueExpr": "dataTable('trace_fair', frame, 'data')",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_fair', frame, 'resource_by'), idx), '') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace_fair', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace_fair', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)"
+            },
+            {
+              "id": "waiting",
+              "type": "array",
+              "itemType": "text",
+              "label": "waits for rw",
+              "origin": [-1.2, 0.5, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "indexFontSize": 11,
+              "lengthExpr": "arrayCount(dataTable('trace_fair', frame, 'waiting'))",
+              "valueExpr": "arrayAt(dataTable('trace_fair', frame, 'waiting'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_fair', frame, 'waiting'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace_fair', frame, 'waiting'), idx))"
+            },
+            {
+              "id": "rag",
+              "type": "graph",
+              "label": "resource allocation",
+              "lengthExpr": "arrayCount(dataTable('trace_fair', frame, 'rag_ids'))",
+              "valueExpr": "arrayAt(dataTable('trace_fair', frame, 'rag_text'), idx)",
+              "idExpr": "arrayAt(dataTable('trace_fair', frame, 'rag_ids'), idx)",
+              "positionExpr": ["arrayAt(dataTable('trace_fair', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace_fair', frame, 'rag_y'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.7,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_fair', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace_fair', frame, 'rag_of'), idx))",
+              "highlightExpr": "equalText(arrayAt(dataTable('trace_fair', frame, 'rag_ids'), idx), dataTable('trace_fair', frame, 'thread'))",
+              "connectTo": [
+                {"indexExpr": "dataTable('trace_fair', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_fair', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
+                {"indexExpr": "dataTable('trace_fair', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_fair', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace_fair', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
+                {"indexExpr": "dataTable('trace_fair', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
+              ]
             }
           ]
         }

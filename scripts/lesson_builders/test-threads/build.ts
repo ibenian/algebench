@@ -73,7 +73,9 @@ function scene(group: Scenario[], k: number, groups: Scenario[][]): Json {
         steps: runs.map(({ sc, rows, table }, i) => {
             const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
             // Objects that size themselves from the run (lengthExpr) come with the step, which brings its frame slider.
-            const add = [...(shared ? runElements(sc, rows, table) : []), ...(sc.objects ?? []), ...(sc.rag ? [rag(table)] : [])];
+            // A run's objects read its trace as 'trace'; in a shared scene that is the step's own table.
+            const objects = (sc.objects ?? []).map(o => table === 'trace' ? o : JSON.parse(JSON.stringify(o).replaceAll("dataTable('trace',", `dataTable('${table}',`)) as Json);
+            const add = [...(shared ? runElements(sc, rows, table) : []), ...objects, ...(sc.rag ? [rag(table)] : [])];
             return {
                 id: placeOf(sc).step, title: sc.title, description: sc.description, descriptionExpr: tr('message'), prompt: sc.prompt,
                 ...(i > 0 ? { remove: [{ id: '*' }, { type: 'slider' }] } : {}),

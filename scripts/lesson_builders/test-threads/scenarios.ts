@@ -362,22 +362,42 @@ const RW_SCENE = {
     description: 'The same readers and writer under three locks. Readers first: the readers overlap and W starves. Writers first: a waiting W closes the door to new readers. Fair: everyone gets in in the order they arrive.',
     prompt: 'Walk the three steps in order and have the learner compare how long W waits on its lane under each lock. Ask who could starve under writers first, and what the fair lock gives up.',
 };
+/** The starvation runs' objects: the resource rw guards, and the threads waiting for rw in the order they wait. */
+const STARVE_OBJECTS: Json[] = [
+    { id: 'resource', type: 'dict', itemType: 'text', label: 'resource', origin: [0.4, 3.0, 0], cellSize: 1.3, fontSize: 15, indexFontSize: 12,
+        threading: true, lengthExpr: '1', keyExpr: "'data'", valueExpr: "dataTable('trace', frame, 'data')",
+        colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'resource_by'), idx), '') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)" },
+    { id: 'waiting', type: 'array', itemType: 'text', label: 'waits for rw', origin: [-1.2, 0.5, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
+        lengthExpr: "arrayCount(dataTable('trace', frame, 'waiting'))", valueExpr: "arrayAt(dataTable('trace', frame, 'waiting'), idx)",
+        colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'waiting'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'waiting'), idx))" },
+];
+/** The Resource Allocation Graph's place: under the resource and the queue. */
+const STARVE_RAG = { x: [-3.7, 0, 3.7] as [number, number, number], top: -2.4, gap: 0.8 };
+/** A starvation frame with what its objects read: who touches the resource and how, and who waits for rw (— when no one). */
+function starveColumns(r: Json): Json {
+    const e = ((r.event ?? []) as { kind: string; thread?: string; object?: string }[]).find(x => (x.kind === 'read' || x.kind === 'write') && x.object === 'resource');
+    const rw = (r.sync as Record<string, { waiters?: string[]; queue?: string[] }>).rw!;
+    const waiting = rw.queue ?? rw.waiters ?? [];
+    return { ...r, resource_by: [e?.thread ?? ''], resource_how: [e ? e.kind : ''], waiting: waiting.length ? waiting : ['—'] };
+}
 function starvation(prefer: RwPrefer): Scenario {
     const source = STARVE(prefer);
     const L = (t: string) => lineOf(source, t);
-    const s = new Scheduler();
-    s.rwlock('rw', prefer);
+    // The resource's data is a version: each write makes the next one.
+    const mem: Json = { data: 'v1' };
+    const s = new Scheduler(mem);
+    s.rwlock('rw', prefer);s.protect('rw', 'resource');
     const reader = function* () {
         for (let k = 0; k < 3; k++) {
             yield at(L('for _ in'));
             yield { line: L('rlock.acquire()'), op: 'readLock', on: 'rw' } as Step;
-            yield at(L('read_resource()'));
+            yield { ...at(L('read_resource()')), reads: ['resource'] };
             yield { line: L('rlock.release()'), op: 'readUnlock', on: 'rw' } as Step;
         }
     };
     const writer = (who: string) => function* () {
         yield { line: L('wlock.acquire()'), op: 'writeLock', on: 'rw' } as Step;
-        yield at(L('write_resource()'), `${who} writes.`);
+        yield { ...at(L('write_resource()'), `${who} writes the resource: a new version of data.`, () => { mem.data = `v${Number(String(mem.data).slice(1)) + 1}`; }), writes: ['resource'] };
         yield { line: L('wlock.release()'), op: 'writeUnlock', on: 'rw' } as Step;
     };
     const file = (id: string, extra: Json = {}) => ({ id, path: `threads/starvation_${prefer}.py`, source, ...extra });
@@ -389,9 +409,9 @@ function starvation(prefer: RwPrefer): Scenario {
             id: 'starvation-fair', title: 'Fair: in the order they arrive', concepts: ['starvation', 'read-write locks', 'fairness'],
             description: 'R1 reads; W1 arrives, then R2, then W2. R2 waits behind W1 although only a reader holds the lock, W2 waits for R2, and R1, back for more, waits behind W2: each gets in in the order it arrived.',
             prompt: 'Have the learner find the frame where W2 waits for R2: under writers first, W2 would have gone before R2. Ask what the fair lock costs the readers (they get in in batches, between writers).',
-            file: file('threads-starvation-fair'), shows: {},
+            file: file('threads-starvation-fair'), shows: {}, objects: STARVE_OBJECTS, rag: STARVE_RAG,
             scene: { ...RW_SCENE, step: 'fair' },
-            rows: s.run(['R1', 'R1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'W1', 'W1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'R2', 'R2', 'W2', 'W2', 'W2', 'R1', 'R1', 'R2', 'R2'], 2),
+            rows: s.run(['R1', 'R1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'W1', 'W1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'R2', 'R2', 'W2', 'W2', 'W2', 'R1', 'R1', 'R2', 'R2'], 2).map(starveColumns),
         };
     }
     s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer('W'));
@@ -406,10 +426,10 @@ function starvation(prefer: RwPrefer): Scenario {
             ? 'Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and what a steady stream of writers would do to them.'
             : 'Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.',
         // Readers first, writers first and fair are three answers to one question; Type along's Alternatives sets them side by side.
-        file: fixed ? file('threads-starvation-fix') : file('threads-starvation', { alternatives: [STARVE_ALTERNATIVES] }), shows: {},
+        file: fixed ? file('threads-starvation-fix') : file('threads-starvation', { alternatives: [STARVE_ALTERNATIVES] }), shows: {}, objects: STARVE_OBJECTS, rag: STARVE_RAG,
         scene: { ...RW_SCENE, step: fixed ? 'writers-first' : 'readers-first' },
-        rows: fixed ? s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R2', 'R2', 'W', 'W', 'W'], 2)
-            : s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R1', 'R2', 'R2', 'R2', 'R2', 'R1', 'R1', 'R1', 'R1'], 2),
+        rows: (fixed ? s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R2', 'R2', 'W', 'W', 'W'], 2)
+            : s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R1', 'R2', 'R2', 'R2', 'R2', 'R1', 'R1', 'R1', 'R1'], 2)).map(starveColumns),
     };
 }
 
