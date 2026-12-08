@@ -1754,6 +1754,185 @@
         ],
         "caption": "get moves a node, so it is a write: lock it too."
       }
+    },
+    {
+      "id": "threads-lru",
+      "path": "threads/lru_safe.py",
+      "language": "python",
+      "source": "lock = threading.Lock()    # guards the map and the list\ncache = LRUCache(2)        # holds 2 (most recent) and 1\n\ndef get(key):\n    lock.acquire()\n    node = cache.map.get(key)            # reads the map\n    if node is not None:\n        cache.list.move_to_front(node)   # writes the list\n    lock.release()\n    return node.value if node else -1\n\ndef put(key, value):\n    lock.acquire()\n    full = len(cache.map) == cache.capacity   # reads the map\n    if full:\n        lru = cache.list.pop_back()        # evicts the least recent\n        del cache.map[lru.key]\n    node = cache.list.push_front(key, value)\n    cache.map[key] = node\n    lock.release()",
+      "structure": {
+        "title": "One lock guards the map and the list together",
+        "layout": "column",
+        "gap": "lg",
+        "items": [
+          {"kind": "box", "id": "lock", "title": "🔒 lock", "text": "every get and put holds it", "tone": "accent"},
+          {
+            "kind": "group",
+            "id": "cache",
+            "layout": "row",
+            "align": "center",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "map",
+                "id": "map",
+                "label": "cache.map",
+                "header": ["key", "node"],
+                "entries": [
+                  {"key": 2, "value": "•"},
+                  {"key": 1, "value": "•"}
+                ]
+              },
+              {
+                "kind": "list",
+                "id": "list",
+                "label": "cache.list (most recent first)",
+                "doubly": true,
+                "head": true,
+                "tail": true,
+                "items": [
+                  {
+                    "id": "n2",
+                    "fields": [
+                      {"name": "key", "value": 2},
+                      {"name": "val", "value": 20}
+                    ]
+                  },
+                  {
+                    "id": "n1",
+                    "fields": [
+                      {"name": "key", "value": 1},
+                      {"name": "val", "value": 10}
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "map.2.value", "to": "list.n2", "line": "dashed"},
+          {"from": "map.1.value", "to": "list.n1", "line": "dashed"},
+          {"from": "lock", "to": "map", "label": "guards"},
+          {"from": "lock", "to": "list", "label": "guards"}
+        ],
+        "caption": "Even a get writes (it moves the node to the front), and put changes both structures: one lock keeps them in step."
+      },
+      "recipe": {
+        "title": "get / put: the whole operation under one lock",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "get",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Acquire", "text": "lock.acquire()", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Look up", "text": "node = cache.map.get(key)", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Mark most recent", "text": "cache.list.move_to_front(node)", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Release", "text": "lock.release()", "shape": "rect"},
+              {"kind": "box", "id": "s5", "title": "Return node.value or -1", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "frame": true,
+            "title": "put",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Acquire", "text": "lock.acquire()", "shape": "rect", "tone": "accent"},
+              {
+                "kind": "group",
+                "id": "branch11",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s8", "title": "full?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split12",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s9", "title": "Evict the least recent", "text": "pop_back(); del map[lru.key]", "shape": "rect"},
+                      {"kind": "box", "id": "s10", "title": "Keep all", "shape": "rect"}
+                    ]
+                  }
+                ]
+              },
+              {"kind": "box", "id": "s13", "title": "Add at the front", "text": "push_front; map[key] = node", "shape": "rect"},
+              {"kind": "box", "id": "s14", "title": "Release", "text": "lock.release()", "shape": "rect"},
+              {"kind": "box", "id": "s15", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {"from": "s8", "to": "s9", "label": "yes"},
+          {"from": "s8", "to": "s10", "label": "no"},
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9", "s10"],
+            "to": ["s13"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s13"],
+            "to": ["s14"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s14"],
+            "to": ["s15"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "A compound structure needs one lock around each whole operation, reads included."
+      },
+      "locations": [
+        {"line": 1, "scene": "lru-cache", "step": "thread-safe", "label": "A thread-safe LRU cache"}
+      ]
     }
   ],
   "scenes": [
@@ -5086,6 +5265,1075 @@
             "calls": ["put(1, 10)", "put(2, 20)", "get(1)", "put(3, 30)", "get(2)", "put(4, 40)", "get(1)", "get(3)", "get(4)"],
             "expected": ["null", "null", "10", "null", "-1", "null", "-1", "30", "40"]
           }
+        ],
+        "lru_threads": [
+          {
+            "thread": "T1",
+            "line": 5,
+            "threads": {
+              "T1": {
+                "state": "running",
+                "vars": {"key": 1}
+              },
+              "T2": {
+                "state": "runnable",
+                "vars": {"key": 3, "value": 30}
+              }
+            },
+            "event": [
+              {"kind": "acquire", "thread": "T1", "object": "lock", "text": "T1 acquires lock"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T1",
+                "waiters": []
+              }
+            },
+            "message": "T1 acquires lock.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [2, 1],
+            "map_at": -1,
+            "list_at": -1,
+            "key": 1,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["2: 20", "1: 10"],
+            "map_link": [1, 0],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T1", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": null,
+            "full": null,
+            "lru": null,
+            "running": "T1"
+          },
+          {
+            "thread": "T1",
+            "line": 6,
+            "threads": {
+              "T1": {
+                "state": "running",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "runnable",
+                "vars": {"key": 3, "value": 30}
+              }
+            },
+            "event": [
+              {"kind": "read", "thread": "T1", "object": "map"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T1",
+                "waiters": []
+              }
+            },
+            "message": "T1 looks key 1 up in the map: found.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [2, 1],
+            "map_at": 0,
+            "list_at": -1,
+            "key": 1,
+            "map_by": ["T1", ""],
+            "map_how": ["read", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["2: 20", "1: 10"],
+            "map_link": [1, 0],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T1", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": "Node(1, 10)",
+            "value": null,
+            "full": null,
+            "lru": null,
+            "running": "T1"
+          },
+          {
+            "thread": "T2",
+            "line": 13,
+            "threads": {
+              "T1": {
+                "state": "runnable",
+                "reason": "time slice over",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "blocked",
+                "reason": "lock is held by T1",
+                "on": "lock",
+                "vars": {"key": 3, "value": 30}
+              }
+            },
+            "event": [
+              {"kind": "block", "thread": "T2", "object": "lock", "text": "T2 blocks: lock is held by T1"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T1",
+                "waiters": ["T2"]
+              }
+            },
+            "message": "T2 blocks: lock is held by T1.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [2, 1],
+            "map_at": 0,
+            "list_at": -1,
+            "key": 3,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["2: 20", "1: 10"],
+            "map_link": [1, 0],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T1", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": null,
+            "lru": null,
+            "running": "—"
+          },
+          {
+            "thread": "T1",
+            "line": 7,
+            "threads": {
+              "T1": {
+                "state": "running",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "blocked",
+                "reason": "lock is held by T1",
+                "on": "lock",
+                "vars": {"key": 3, "value": 30}
+              }
+            },
+            "event": null,
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T1",
+                "waiters": ["T2"]
+              }
+            },
+            "message": "T1 runs line 7.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [2, 1],
+            "map_at": 0,
+            "list_at": -1,
+            "key": 1,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["2: 20", "1: 10"],
+            "map_link": [1, 0],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T1", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": "Node(1, 10)",
+            "value": null,
+            "full": null,
+            "lru": null,
+            "running": "T1"
+          },
+          {
+            "thread": "T1",
+            "line": 8,
+            "threads": {
+              "T1": {
+                "state": "running",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "blocked",
+                "reason": "lock is held by T1",
+                "on": "lock",
+                "vars": {"key": 3, "value": 30}
+              }
+            },
+            "event": [
+              {"kind": "write", "thread": "T1", "object": "list"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T1",
+                "waiters": ["T2"]
+              }
+            },
+            "message": "T1 moves key 1 to the front of the list: now the most recent.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [1, 2],
+            "map_at": 0,
+            "list_at": 0,
+            "key": 1,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["T1", ""],
+            "list_how": ["write", ""],
+            "list_text": ["1: 10", "2: 20"],
+            "map_link": [0, 1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T1", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": "Node(1, 10)",
+            "value": null,
+            "full": null,
+            "lru": null,
+            "running": "T1"
+          },
+          {
+            "thread": "T1",
+            "line": 9,
+            "threads": {
+              "T1": {
+                "state": "running",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "runnable",
+                "reason": "lock is free",
+                "vars": {"key": 3, "value": 30}
+              }
+            },
+            "event": [
+              {"kind": "release", "thread": "T1", "object": "lock", "text": "T1 releases lock"},
+              {"kind": "wake", "thread": "T2", "object": "lock", "text": "T2 wakes: lock is free"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": null,
+                "waiters": []
+              }
+            },
+            "message": "T1 releases lock. T2 wakes: lock is free.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [1, 2],
+            "map_at": 0,
+            "list_at": 0,
+            "key": 1,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["1: 10", "2: 20"],
+            "map_link": [0, 1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": "Node(1, 10)",
+            "value": null,
+            "full": null,
+            "lru": null,
+            "running": "T1"
+          },
+          {
+            "thread": "T2",
+            "line": 13,
+            "threads": {
+              "T1": {
+                "state": "runnable",
+                "reason": "time slice over",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "running",
+                "vars": {"key": 3, "value": 30}
+              }
+            },
+            "event": [
+              {"kind": "acquire", "thread": "T2", "object": "lock", "text": "T2 acquires lock"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T2 acquires lock.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [1, 2],
+            "map_at": 0,
+            "list_at": 0,
+            "key": 3,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["1: 10", "2: 20"],
+            "map_link": [0, 1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": null,
+            "lru": null,
+            "running": "T2"
+          },
+          {
+            "thread": "T2",
+            "line": 14,
+            "threads": {
+              "T1": {
+                "state": "runnable",
+                "reason": "time slice over",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "running",
+                "vars": {"key": 3, "value": 30, "full": true}
+              }
+            },
+            "event": [
+              {"kind": "read", "thread": "T2", "object": "map"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T2 checks the size: the map is full (2 of 2).",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [1, 2],
+            "map_at": -2,
+            "list_at": 0,
+            "key": 3,
+            "map_by": ["T2", "T2"],
+            "map_how": ["read", "read"],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["1: 10", "2: 20"],
+            "map_link": [0, 1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": true,
+            "lru": null,
+            "running": "T2"
+          },
+          {
+            "thread": "T2",
+            "line": 15,
+            "threads": {
+              "T1": {
+                "state": "runnable",
+                "reason": "time slice over",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "running",
+                "vars": {"key": 3, "value": 30, "full": true}
+              }
+            },
+            "event": null,
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T2 runs line 15.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [1, 2],
+            "map_at": -2,
+            "list_at": 0,
+            "key": 3,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["1: 10", "2: 20"],
+            "map_link": [0, 1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": true,
+            "lru": null,
+            "running": "T2"
+          },
+          {
+            "thread": "T1",
+            "line": 10,
+            "threads": {
+              "T1": {
+                "state": "done",
+                "reason": "finished",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "runnable",
+                "reason": "time slice over",
+                "vars": {"key": 3, "value": 30, "full": true}
+              }
+            },
+            "event": [
+              {"kind": "exit", "thread": "T1", "text": "T1 finishes"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T1 returns 10.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [1, 2],
+            "map_at": -2,
+            "list_at": 0,
+            "key": 1,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["1: 10", "2: 20"],
+            "map_link": [0, 1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": "Node(1, 10)",
+            "value": null,
+            "full": null,
+            "lru": null,
+            "running": "—"
+          },
+          {
+            "thread": "T2",
+            "line": 16,
+            "threads": {
+              "T1": {
+                "state": "done",
+                "reason": "finished",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "running",
+                "vars": {"key": 3, "value": 30, "full": true, "lru": 2}
+              }
+            },
+            "event": [
+              {"kind": "write", "thread": "T2", "object": "list"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T2 takes the least recent node off the back of the list: key 2.",
+            "map_keys": [1, 2],
+            "map_vals": [10, 20],
+            "order": [1],
+            "map_at": -2,
+            "list_at": -2,
+            "key": 3,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["T2"],
+            "list_how": ["write"],
+            "list_text": ["1: 10"],
+            "map_link": [0, -1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": true,
+            "lru": 2,
+            "running": "T2"
+          },
+          {
+            "thread": "T2",
+            "line": 17,
+            "threads": {
+              "T1": {
+                "state": "done",
+                "reason": "finished",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "running",
+                "vars": {"key": 3, "value": 30, "full": true, "lru": 2}
+              }
+            },
+            "event": [
+              {"kind": "write", "thread": "T2", "object": "map"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T2 deletes that key from the map.",
+            "map_keys": [1],
+            "map_vals": [10],
+            "order": [1],
+            "map_at": -2,
+            "list_at": -2,
+            "key": 3,
+            "map_by": ["T2"],
+            "map_how": ["write"],
+            "list_by": [""],
+            "list_how": [""],
+            "list_text": ["1: 10"],
+            "map_link": [0],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": true,
+            "lru": 2,
+            "running": "T2"
+          },
+          {
+            "thread": "T2",
+            "line": 18,
+            "threads": {
+              "T1": {
+                "state": "done",
+                "reason": "finished",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "running",
+                "vars": {"key": 3, "value": 30, "full": true, "lru": 2}
+              }
+            },
+            "event": [
+              {"kind": "write", "thread": "T2", "object": "list"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T2 puts key 3 at the front of the list.",
+            "map_keys": [1],
+            "map_vals": [10],
+            "order": [3, 1],
+            "map_at": -2,
+            "list_at": 0,
+            "key": 3,
+            "map_by": [""],
+            "map_how": [""],
+            "list_by": ["T2", ""],
+            "list_how": ["write", ""],
+            "list_text": ["3: 30", "1: 10"],
+            "map_link": [1],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": true,
+            "lru": 2,
+            "running": "T2"
+          },
+          {
+            "thread": "T2",
+            "line": 19,
+            "threads": {
+              "T1": {
+                "state": "done",
+                "reason": "finished",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "running",
+                "vars": {"key": 3, "value": 30, "full": true, "lru": 2}
+              }
+            },
+            "event": [
+              {"kind": "write", "thread": "T2", "object": "map"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": "T2",
+                "waiters": []
+              }
+            },
+            "message": "T2 adds key 3 to the map.",
+            "map_keys": [1, 3],
+            "map_vals": [10, 30],
+            "order": [3, 1],
+            "map_at": 1,
+            "list_at": 0,
+            "key": 3,
+            "map_by": ["", "T2"],
+            "map_how": ["", "write"],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["3: 30", "1: 10"],
+            "map_link": [1, 0],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": true,
+            "lru": 2,
+            "running": "T2"
+          },
+          {
+            "thread": "T2",
+            "line": 20,
+            "threads": {
+              "T1": {
+                "state": "done",
+                "reason": "finished",
+                "vars": {"key": 1, "node": "Node(1, 10)"}
+              },
+              "T2": {
+                "state": "done",
+                "reason": "finished",
+                "vars": {"key": 3, "value": 30, "full": true, "lru": 2}
+              }
+            },
+            "event": [
+              {"kind": "release", "thread": "T2", "object": "lock", "text": "T2 releases lock"},
+              {"kind": "exit", "thread": "T2", "text": "T2 finishes"}
+            ],
+            "sync": {
+              "lock": {
+                "kind": "mutex",
+                "protects": ["map", "list"],
+                "owner": null,
+                "waiters": []
+              }
+            },
+            "message": "T2 releases lock. T2 finishes.",
+            "map_keys": [1, 3],
+            "map_vals": [10, 30],
+            "order": [3, 1],
+            "map_at": 1,
+            "list_at": 0,
+            "key": 3,
+            "map_by": ["", ""],
+            "map_how": ["", ""],
+            "list_by": ["", ""],
+            "list_how": ["", ""],
+            "list_text": ["3: 30", "1: 10"],
+            "map_link": [1, 0],
+            "rag_ids": ["T1", "T2", "lock", "map", "list"],
+            "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\nlock", "📦 data\nmap", "📦 data\nlist"],
+            "rag_of": ["T1", "T2", "", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
+            "rag_y": [-2.0749999999999997, -3.025, -2.55, -2.0749999999999997, -3.025],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1, -1],
+              [-1, -1],
+              [3, 4],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "node": null,
+            "value": 30,
+            "full": true,
+            "lru": 2,
+            "running": "—"
+          }
         ]
       },
       "markdown": "# 1. LRU Cache\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (Medium–Hard with locks) · **Pattern:** Hash map + doubly linked list\n\n**Why it is here.** The only question all five companies asked. Netflix and Apple add a thread-safety follow-up, so it doubles as a concurrency question.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | LRU Cache | E3 (SDE I)+ | Onsite coding | 2026 | Frequency list |\n| Google | LRU Cache | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Implement LRU cache with O(1) ops | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Siri model cache with LRU eviction and thread safety | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | LRU Cache (follow-up: thread safety) | Senior | Onsite round 1 (algorithms) | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 146: LRU Cache\n\n## Follow-ups interviewers ask\n\n- Make it thread-safe (Netflix, Apple)\n- Add a TTL per entry\n- LFU instead of LRU (LC 460)\n\n## Already in AlgeBench\n\n- Structure showcase: LRU sketch\n\n## The steps of this scene\n\n1. **The problem**: get and put in O(1), evicting the least recently used key when full.\n2. **Brute force first**: A list ordered by use: O(n) to find a key and move it to the front.\n3. **The insight**: A hash map finds the node in O(1); a doubly linked list moves it and drops the tail in O(1). Each covers what the other cannot.\n4. **The optimal solution**: The map from key to node, the list with sentinel head and tail, and the four pointer updates of a move.\n5. **Follow-up: make it thread-safe**: One lock around get and put first, then why a read is a write here (it moves the node), and striping by key.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 2. Course Schedule (topological sort).",
@@ -5225,6 +6473,10 @@
       ],
       "steps": [
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "problem",
           "title": "The problem",
           "description": "Capacity 2. Nine calls; under each, what it must return. get gives the value or -1; put inserts or updates, and when a new key would make it 3, the least recently used key goes. Both must be O(1).",
@@ -5333,13 +6585,13 @@
               "color": "#f1c65b",
               "fontSize": 15
             }
-          ],
+          ]
+        },
+        {
           "camera": {
             "position": [1.8, 0.4, 13.5],
             "target": [1.8, 0.4, 0]
-          }
-        },
-        {
+          },
           "id": "brute-force",
           "title": "Brute force first",
           "description": "A dict for values and a list of keys in use order.",
@@ -5467,13 +6719,13 @@
               "position": [6.6, -2.5, 0],
               "textExpr": "dataTable('brute', frame, 'ret') == '' ? '' : concat('returns ', dataTable('brute', frame, 'ret'))"
             }
-          ],
+          ]
+        },
+        {
           "camera": {
             "position": [1.8, 0.4, 13.5],
             "target": [1.8, 0.4, 0]
-          }
-        },
-        {
+          },
           "id": "insight",
           "title": "The insight",
           "description": "The map finds a node in O(1); the doubly linked list moves or drops a node in O(1). Each does what the other cannot.",
@@ -5498,7 +6750,10 @@
             {
               "id": "list",
               "type": "graph",
-              "label": "recency list (most recent first)",
+              "label": "recency list",
+              "labelSide": "top",
+              "labelSize": 0.45,
+              "labelPosition": [-3.245, 1.45, 0],
               "lengthExpr": "dataTable('trace', 25, 'n')",
               "valueExpr": "arrayAt(dataTable('trace', 25, 'texts'), idx)",
               "idExpr": "arrayAt(dataTable('trace', 25, 'ids'), idx)",
@@ -5577,13 +6832,13 @@
               "color": "#c9d4e2",
               "fontSize": 13
             }
-          ],
+          ]
+        },
+        {
           "camera": {
             "position": [1.8, 0.4, 13.5],
             "target": [1.8, 0.4, 0]
-          }
-        },
-        {
+          },
           "id": "optimal",
           "title": "The optimal solution",
           "description": "Step through the nine calls.",
@@ -5660,7 +6915,10 @@
             {
               "id": "list",
               "type": "graph",
-              "label": "recency list (most recent first)",
+              "label": "recency list",
+              "labelSide": "top",
+              "labelSize": 0.45,
+              "labelPosition": [-3.245, 1.45, 0],
               "lengthExpr": "dataTable('trace', frame, 'n')",
               "valueExpr": "arrayAt(dataTable('trace', frame, 'texts'), idx)",
               "idExpr": "arrayAt(dataTable('trace', frame, 'ids'), idx)",
@@ -5727,22 +6985,26 @@
               "position": [6.6, -3.2, 0],
               "textExpr": "dataTable('trace', frame, 'ret') == '' ? '' : concat('returns ', dataTable('trace', frame, 'ret'))"
             }
-          ],
-          "camera": {
-            "position": [1.8, 0.4, 13.5],
-            "target": [1.8, 0.4, 0]
-          }
+          ]
         },
         {
+          "camera": {
+            "position": [0, 0, 9],
+            "target": [0, 0, 0]
+          },
           "id": "thread-safe",
           "title": "Follow-up: make it thread-safe",
-          "description": "One lock around get and put. Even get must take it: it moves a node, so a read is a write here.",
-          "prompt": "Netflix and Apple ask this follow-up. Explain the race: two threads in _add_front at once can both read head.next and lose a node. Then discuss one lock, why a read-write lock does not help (get writes), and sharding the cache by key to cut contention.",
+          "description": "One lock guards both the map and the list. T1 (get) takes it first, so T2 (put) waits; then T2 evicts and inserts with the two consistent again. get takes the lock too: it moves a node, so a read is a write here.",
+          "descriptionExpr": "dataTable('lru_threads', frame, 'message')",
+          "prompt": "Netflix and Apple ask this follow-up. Step through the run: T1 holds the lock while it reads the map and moves a node, and T2 waits on its lane. Explain the race without the lock: two threads in _add_front at once both read head.next, and one node drops out of the list while the map still points at it. Then discuss why a read-write lock does not help (get writes), and sharding the cache by hash(key), one lock per shard, to cut contention.",
           "remove": [
             {"id": "*"},
             {"type": "slider"}
           ],
-          "codeRef": {"file": "lru-locked", "line": 10},
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 14, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "threads-lru", "lineExpr": "dataTable('lru_threads', frame, 'line')"},
           "add": [
             {
               "id": "grid",
@@ -5756,84 +7018,98 @@
               "opacity": 0.09
             },
             {
-              "id": "race",
-              "type": "text",
-              "text": "Without a lock: two threads in _add_front.",
-              "position": [1.8, 3.0, 0],
-              "color": "#e67db0",
-              "fontSize": 15
+              "id": "running",
+              "type": "expression_label",
+              "position": [-4.5, 3.2, 0],
+              "textExpr": "concat('running: ', dataTable('lru_threads', frame, 'running'))"
             },
             {
-              "id": "race1",
-              "type": "text",
-              "text": "Both read the same head.next,",
-              "position": [1.8, 2.3, 0],
-              "color": "#c9d4e2",
-              "fontSize": 13
+              "id": "state-T1",
+              "type": "expression_label",
+              "position": [3.5, 3.2, 0],
+              "textExpr": "concat('T1: ', dataTable('lru_threads', frame, 'threads').T1.state)"
             },
             {
-              "id": "race2",
-              "type": "text",
-              "text": "the second write wins: one node",
-              "position": [1.8, 1.7, 0],
-              "color": "#c9d4e2",
-              "fontSize": 13
+              "id": "state-T2",
+              "type": "expression_label",
+              "position": [3.5, 2.4000000000000004, 0],
+              "textExpr": "concat('T2: ', dataTable('lru_threads', frame, 'threads').T2.state)"
             },
             {
-              "id": "race3",
-              "type": "text",
-              "text": "leaves the list but stays in the map,",
-              "position": [1.8, 1.1, 0],
-              "color": "#c9d4e2",
-              "fontSize": 13
+              "id": "map",
+              "type": "dict",
+              "itemType": "number",
+              "label": "map",
+              "origin": [-0.9, 1.8, 0],
+              "cellSize": 1.1,
+              "fontSize": 15,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "threading": true,
+              "lengthExpr": "arrayCount(dataTable('lru_threads', frame, 'map_keys'))",
+              "keyExpr": "arrayAt(dataTable('lru_threads', frame, 'map_keys'), idx)",
+              "valueExpr": "arrayAt(dataTable('lru_threads', frame, 'map_vals'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('lru_threads', frame, 'map_by'), idx), '') ? '#2b3a4d' : threadColor(arrayAt(dataTable('lru_threads', frame, 'map_by'), idx), equalText(arrayAt(dataTable('lru_threads', frame, 'map_how'), idx), 'read') ? 0.5 : 1)",
+              "connectTo": {"object": "list", "indexExpr": "arrayAt(dataTable('lru_threads', frame, 'map_link'), idx)", "arrow": true, "pinned": true, "color": "#7f93aa"},
+              "labelSize": 0.4,
+              "labelSide": "top"
             },
             {
-              "id": "race4",
-              "type": "text",
-              "text": "so a later _remove corrupts the list.",
-              "position": [1.8, 0.5, 0],
-              "color": "#c9d4e2",
-              "fontSize": 13
+              "id": "list",
+              "type": "graph",
+              "label": "recency list (most recent first)",
+              "labelSide": "top",
+              "lengthExpr": "arrayCount(dataTable('lru_threads', frame, 'order'))",
+              "valueExpr": "arrayAt(dataTable('lru_threads', frame, 'list_text'), idx)",
+              "idExpr": "arrayAt(dataTable('lru_threads', frame, 'order'), idx)",
+              "animateMoves": true,
+              "animationMs": 450,
+              "threading": true,
+              "positionExpr": ["-0.4 + idx * 1.8", "-0.95", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.3,
+              "nodeHeight": 0.62,
+              "nodeCornerRadius": 0.16,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('lru_threads', frame, 'list_by'), idx), '') ? '#2c4a6b' : threadColor(arrayAt(dataTable('lru_threads', frame, 'list_by'), idx), equalText(arrayAt(dataTable('lru_threads', frame, 'list_how'), idx), 'read') ? 0.5 : 1)",
+              "connectTo": [
+                {"indexExpr": "idx + 1 < arrayCount(dataTable('lru_threads', frame, 'order')) ? idx + 1 : -1", "arrow": true, "pinned": true, "color": "#4fb39a", "labelExpr": "'next'"}
+              ],
+              "labelSize": 0.4
             },
             {
-              "id": "fix",
-              "type": "text",
-              "text": "Fix: one lock around get and put.",
-              "position": [1.8, -0.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 14
-            },
-            {
-              "id": "fix1",
-              "type": "text",
-              "text": "get moves a node, so it locks too.",
-              "position": [1.8, -1.2, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
-            },
-            {
-              "id": "scale",
-              "type": "text",
-              "text": "At scale: shard by hash(key),",
-              "position": [1.8, -2.2, 0],
-              "color": "#58c9a3",
-              "fontSize": 13
-            },
-            {
-              "id": "scale1",
-              "type": "text",
-              "text": "one lock per shard.",
-              "position": [1.8, -2.8, 0],
-              "color": "#58c9a3",
-              "fontSize": 13
+              "id": "rag",
+              "type": "graph",
+              "label": "resource allocation",
+              "lengthExpr": "arrayCount(dataTable('lru_threads', frame, 'rag_ids'))",
+              "valueExpr": "arrayAt(dataTable('lru_threads', frame, 'rag_text'), idx)",
+              "idExpr": "arrayAt(dataTable('lru_threads', frame, 'rag_ids'), idx)",
+              "positionExpr": ["arrayAt(dataTable('lru_threads', frame, 'rag_x'), idx)", "arrayAt(dataTable('lru_threads', frame, 'rag_y'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.7,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('lru_threads', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('lru_threads', frame, 'rag_of'), idx))",
+              "highlightExpr": "equalText(arrayAt(dataTable('lru_threads', frame, 'rag_ids'), idx), dataTable('lru_threads', frame, 'thread'))",
+              "connectTo": [
+                {"indexExpr": "dataTable('lru_threads', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('lru_threads', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
+                {"indexExpr": "dataTable('lru_threads', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('lru_threads', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('lru_threads', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
+                {"indexExpr": "dataTable('lru_threads', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
+              ],
+              "labelSize": 0.4
             }
-          ],
+          ]
+        },
+        {
           "camera": {
             "position": [1.8, 0.4, 13.5],
             "target": [1.8, 0.4, 0]
-          }
-        },
-        {
+          },
           "id": "practice",
           "title": "Practice next",
           "description": "LeetCode 146 LRU Cache, then 460 LFU Cache, then 432 All O(1) Data Structure: the same map + linked list idea, harder bookkeeping.",
@@ -5910,11 +7186,7 @@
               "color": "#58c9a3",
               "fontSize": 13
             }
-          ],
-          "camera": {
-            "position": [1.8, 0.4, 13.5],
-            "target": [1.8, 0.4, 0]
-          }
+          ]
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200}

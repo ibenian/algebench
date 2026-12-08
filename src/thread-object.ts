@@ -105,7 +105,11 @@ export function attachThreading(el: Element, result: unknown): void {
     const toggle = document.createElement('button');toggle.type = 'button';toggle.className = 'thread-object-toggle';
     const inds = document.createElement('span');inds.className = 'thread-object-inds';
     box.append(toggle, inds);label.el.replaceChildren(box);
-    label.forceHidden = true;
+    // Hidden by its box too, not only by forceHidden (which the label layer turns into opacity 0, written once): a
+    // scene transition's fade sets every label's opacity back, and would bring back a badge that was never shown,
+    // empty, at the scene's origin.
+    const show = (on: boolean) => { label.forceHidden = !on;box.style.display = on ? '' : 'none'; };
+    show(false);
     const paintToggle = (on: boolean) => {
         toggle.textContent = on ? '🧵 Threads' : '🧵';
         toggle.setAttribute('aria-pressed', String(on));
@@ -234,8 +238,8 @@ export function attachThreading(el: Element, result: unknown): void {
         if (!label.el.isConnected) { if (!owned) animState.stopped = true;card?.dispose();card = null;return; }
         const now = threadingNow(id, sources);
         if (now) lineCount = cardLines(now.rels, now.guards).length;
-        if (!now || !place()) { label.forceHidden = true;card?.update(null, [], false);return; }
-        label.forceHidden = false;
+        if (!now || !place()) { show(false);card?.update(null, [], false);return; }
+        show(true);
         const on = threadingOn(key, el.threading);
         paintToggle(on);
         box.classList.toggle('on', on);

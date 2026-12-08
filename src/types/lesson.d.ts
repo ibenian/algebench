@@ -241,11 +241,11 @@ export type Element = {
    */
   heightExpr?: string;
   /**
-   * ARRAY / STACK (horizontal). Where the array's own label sits. 'top' (default) centres it above the cells; 'left' places it just left of cell 0, right-aligned, so it names the row, stays put as the array grows, and lines up with the labels of rows stacked above or below. With axisLabels 'plane' it is drawn on the array's face.
+   * ARRAY / STACK (horizontal) / GRAPH. Where the array's own label sits. 'top' (default) centres it above the cells; 'left' places it just left of cell 0, right-aligned, so it names the row, stays put as the array grows, and lines up with the labels of rows stacked above or below. With axisLabels 'plane' it is drawn on the array's face. On a GRAPH with axisLabels 'plane', 'top' (set explicitly) draws the label as a title centred above the nodes; without it a graph's label is not drawn.
    */
   labelSide?: 'top' | 'left';
   /**
-   * ARRAY / STACK / DICT with axisLabels 'plane'. Height of the array's own title, in world units (default 0.95). A smaller title sits beside smaller cells or a graph's node text without dwarfing them.
+   * ARRAY / STACK / DICT / GRAPH with axisLabels 'plane'. Height of the array's own title, in world units (default 0.95). A smaller title sits beside smaller cells or a graph's node text without dwarfing them.
    */
   labelSize?: number;
   /**

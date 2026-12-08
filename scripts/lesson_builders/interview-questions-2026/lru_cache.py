@@ -9,10 +9,17 @@ put(4,40) get(1) get(3) get(4). Two versions play it:
   set: a node just unlinked still points at its old neighbours, and half-done relinks show as they are.
 
 Each frame records the line it ran (found by its text, never a number) and what the scene draws.
+
+The thread-safe follow-up plays the threads lesson's run of a locked LRU cache (test-threads, lru-safe): two threads,
+one lock over the map and the list, exported by that lesson's builder so the two lessons show the same run.
 """
 import copy
 import json
 import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
 
 CAPACITY = 2
 OPS = [('put', 1, 10), ('put', 2, 20), ('get', 1, None), ('put', 3, 30), ('get', 2, None),
@@ -339,7 +346,9 @@ def optimal_elements(table='trace'):
     at = lambda name: f"arrayAt({c(name)}, idx)"
     return [
         *ops_rows(table),
-        {'id': 'list', 'type': 'graph', 'label': 'recency list (most recent first)', 'lengthExpr': c('n'), 'valueExpr': at('texts'),
+        # Its title over the head sentinel, left-aligned with it: above the middle it would meet the markers and the
+        # nodes waiting to be linked in (LOOSE_Y).
+        {'id': 'list', 'type': 'graph', 'label': 'recency list', 'labelSide': 'top', 'labelSize': 0.45, 'labelPosition': [X0 - 0.725 + 1.08, LIST_Y + 0.85, 0], 'lengthExpr': c('n'), 'valueExpr': at('texts'),
          'idExpr': at('ids'), 'animateMoves': True, 'animationMs': 500,
          'positionExpr': [at('xs'), at('ys'), '0'], 'nodeShape': 'rect', 'nodeWidth': 1.45, 'nodeHeight': 0.72, 'nodeCornerRadius': 0.18,
          'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
@@ -603,6 +612,15 @@ def recipe_locked():
     ], 'get moves a node, so it is a write: lock it too.')
 
 
+def threaded_run():
+    """The threads lesson's locked-LRU run, as this lesson's thread-safe step: its code file, trace and step."""
+    out = subprocess.run(
+        ['node', '--experimental-strip-types', '--no-warnings', '--import', './scripts/register-test-resolver.mjs',
+         'scripts/lesson_builders/test-threads/build.ts', '--run', 'lru-safe', 'lru_threads', 'lru-cache', 'thread-safe'],
+        cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    return json.loads(out)
+
+
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows (the grid, the way back and on)."""
     optimal, brute = optimal_trace(), brute_trace()
@@ -632,7 +650,11 @@ def steps(card_ids, keep):
                        'positionExpr': [OPS_X, '4.0', '0'], 'nodeShape': 'rect', 'nodeWidth': OPS_W, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
                        'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
                        'colorExpr': "arrayAt(dataTable('lru_input', 0, 'expected'), idx) == '-1' ? '#7a3550' : (arrayAt(dataTable('lru_input', 0, 'expected'), idx) == 'null' ? '#1f262f' : '#2c5a4c')"}
-    data = {'trace': optimal, 'brute': brute, 'lru_input': [{'calls': [call(op) for op in OPS], 'expected': EXPECTED}]}
+    threaded = threaded_run()
+    files.append(threaded['codeFile'])
+    data = {'trace': optimal, 'brute': brute, 'lru_input': [{'calls': [call(op) for op in OPS], 'expected': EXPECTED}],
+            threaded['table']: threaded['rows']}
+    run = threaded['step']
     return files, data, [
         {'id': 'problem', 'title': 'The problem',
          'description': f'Capacity {CAPACITY}. Nine calls; under each, what it must return. get gives the value or -1; put inserts or updates, and when a new key would make it {CAPACITY + 1}, the least recently used key goes. Both must be O(1).',
@@ -663,19 +685,12 @@ def steps(card_ids, keep):
          'prompt': 'The learner is stepping through the hash map + doubly linked list version. At each pointer write, ask what the list looks like after it; at each put, ask whether it evicts and which node.',
          'remove': clear, 'sliders': slider(optimal), 'codeRef': code_ref('lru-cache', 'trace'), 'add': [*keep, *optimal_elements()]},
         {'id': 'thread-safe', 'title': 'Follow-up: make it thread-safe',
-         'description': 'One lock around get and put. Even get must take it: it moves a node, so a read is a write here.',
-         'prompt': 'Netflix and Apple ask this follow-up. Explain the race: two threads in _add_front at once can both read head.next and lose a node. Then discuss one lock, why a read-write lock does not help (get writes), and sharding the cache by key to cut contention.',
-         'remove': clear, 'codeRef': {'file': 'lru-locked', 'line': line_of(LOCKED_SOURCE, 'with self.lock:')},
-         'add': [*keep,
-                 note('race', 'Without a lock: two threads in _add_front.', [1.8, 3.0, 0], PINK, 15),
-                 note('race1', 'Both read the same head.next,', [1.8, 2.3, 0]),
-                 note('race2', 'the second write wins: one node', [1.8, 1.7, 0]),
-                 note('race3', 'leaves the list but stays in the map,', [1.8, 1.1, 0]),
-                 note('race4', 'so a later _remove corrupts the list.', [1.8, 0.5, 0]),
-                 note('fix', 'Fix: one lock around get and put.', [1.8, -0.6, 0], GOLD, 14),
-                 note('fix1', 'get moves a node, so it locks too.', [1.8, -1.2, 0], GOLD, 13),
-                 note('scale', 'At scale: shard by hash(key),', [1.8, -2.2, 0], TEAL, 13),
-                 note('scale1', 'one lock per shard.', [1.8, -2.8, 0], TEAL, 13)]},
+         'description': 'One lock guards both the map and the list. T1 (get) takes it first, so T2 (put) waits; then T2 evicts and inserts with the two consistent again. get takes the lock too: it moves a node, so a read is a write here.',
+         'descriptionExpr': run['descriptionExpr'],
+         'prompt': 'Netflix and Apple ask this follow-up. Step through the run: T1 holds the lock while it reads the map and moves a node, and T2 waits on its lane. Explain the race without the lock: two threads in _add_front at once both read head.next, and one node drops out of the list while the map still points at it. Then discuss why a read-write lock does not help (get writes), and sharding the cache by hash(key), one lock per shard, to cut contention.',
+         # The threads lesson's view: its run is laid out for it (x ±6, y ±4).
+         'camera': {'position': [0, 0, 9], 'target': [0, 0, 0]},
+         'remove': clear, 'sliders': run['sliders'], 'codeRef': run['codeRef'], 'add': [*keep, *run['add']]},
         {'id': 'practice', 'title': 'Practice next', 'description': 'LeetCode 146 LRU Cache, then 460 LFU Cache, then 432 All O(1) Data Structure: the same map + linked list idea, harder bookkeeping.',
          'prompt': 'Suggest the practice order: LRU Cache (146) from scratch without notes, then LFU Cache (460), then All O(1) Data Structure (432). Ask the learner what changes in LFU: a list per frequency and a min-frequency pointer.',
          'remove': clear,

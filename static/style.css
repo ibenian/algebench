@@ -1219,7 +1219,6 @@ body.rotating-axis-z, body.rotating-axis-z * {
 
 /* A text used as an object's title (e.g. over a graph, which draws none of its own): sized and set like the plane
    titles drawn on arrays and dicts, not like a scene label. */
-.object-title { font: 600 calc(11px * var(--label-scale, 1)) ui-monospace, monospace; color: #b5c1cf; }
 .label-axis { font-size: calc(28.8px * var(--label-scale, 1)); font-weight: bold; }
 
 /* Legend */

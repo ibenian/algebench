@@ -76,24 +76,47 @@ function scene(group: Scenario[], k: number, groups: Scenario[][]): Json {
         elements: shared ? [] : runElements(group[0]!, runs[0]!.rows, 'trace'),
         data: Object.fromEntries(runs.map(r => [r.table, r.rows])),
         stepPlayback: { slider: 'frame', intervalMs: 1100 },
-        steps: runs.map(({ sc, rows, table }, i) => {
-            const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
-            // Objects that size themselves from the run (lengthExpr) come with the step, which brings its frame slider.
-            // A run's objects read its trace as 'trace'; in a shared scene that is the step's own table.
-            const objects = (sc.objects ?? []).map(o => table === 'trace' ? o : JSON.parse(JSON.stringify(o).replaceAll("dataTable('trace',", `dataTable('${table}',`)) as Json);
-            const add = [...(shared ? runElements(sc, rows, table) : []), ...objects, ...(sc.rag ? [rag(table, !!sc.rag.board)] : [])]
-                .map(o => o.axisLabels === 'plane' && o.label && o.labelSize === undefined ? { ...o, labelSize: TITLE_SIZE } : o)
-                // A dict's title goes on top, as an array's does: open, its card then grows up, not over the cells.
-                .map(o => o.type === 'dict' && o.axisLabels === 'plane' && o.label && o.labelSide === undefined ? { ...o, labelSide: 'top' } : o);
-            return {
-                id: placeOf(sc).step, title: sc.title, description: sc.description, descriptionExpr: tr('message'), prompt: sc.prompt,
-                ...(i > 0 ? { remove: [{ id: '*' }, { type: 'slider' }] } : {}),
-                sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: rows.length - 1, step: 1, default: 0, reset: true }],
-                codeRef: { file: sc.file.id, lineExpr: tr('line') },
-                ...(add.length ? { add } : {}),
-            };
-        }),
+        steps: runs.map(({ sc, rows, table }, i) => runStep(sc, rows, table, shared, i > 0 ? [{ id: '*' }, { type: 'slider' }] : undefined)),
     };
+}
+
+/**
+ * A run as a step reading its trace from `table`: its slider, code ref, objects and RAG (`labels`: the running and
+ * state labels too, which a scene of one run has as its own elements instead).
+ */
+function runStep(sc: Scenario, rows: Json[], table: string, labels: boolean, remove?: Json[]): Json {
+    const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
+    // Objects that size themselves from the run (lengthExpr) come with the step, which brings its frame slider.
+    // A run's objects read its trace as 'trace'; elsewhere that is the step's own table.
+    const objects = (sc.objects ?? []).map(o => table === 'trace' ? o : JSON.parse(JSON.stringify(o).replaceAll("dataTable('trace',", `dataTable('${table}',`)) as Json);
+    const add = [...(labels ? runElements(sc, rows, table) : []), ...objects, ...(sc.rag ? [rag(table, !!sc.rag.board)] : [])]
+        .map(o => o.axisLabels === 'plane' && o.label && o.labelSize === undefined ? { ...o, labelSize: TITLE_SIZE } : o)
+        // A dict's title goes on top, as an array's does: open, its card then grows up, not over the cells.
+        .map(o => o.type === 'dict' && o.axisLabels === 'plane' && o.label && o.labelSide === undefined ? { ...o, labelSide: 'top' } : o);
+    return {
+        id: placeOf(sc).step, title: sc.title, description: sc.description, descriptionExpr: tr('message'), prompt: sc.prompt,
+        ...(remove ? { remove } : {}),
+        sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: rows.length - 1, step: 1, default: 0, reset: true }],
+        codeRef: { file: sc.file.id, lineExpr: tr('line') },
+        ...(add.length ? { add } : {}),
+    };
+}
+
+/** The code file a run shows, as a lesson's codeFiles entry. */
+function codeFile(sc: Scenario, location: Json): Json {
+    return { id: sc.file.id, path: sc.file.path, language: 'python', source: sc.file.source, ...(THREAD_ILLUSTRATIONS[sc.file.id] ?? {}),
+        ...(sc.file.alternatives ? { alternatives: sc.file.alternatives } : {}), locations: [{ line: 1, ...location, label: sc.title }] };
+}
+
+/**
+ * One run for another lesson to show as a step (interview-questions-2026's thread-safe LRU): its code file, its
+ * trace (as `table`) and the step, with every label, placed at `scene` / `step` there.
+ */
+export function exportRun(id: string, table: string, scene: string, step: string): Json {
+    const sc = scenarios().find(x => x.id === id);
+    if (!sc) throw new Error(`no thread scenario "${id}"`);
+    const rows = lessonRows(sc);
+    return { codeFile: codeFile(sc, { scene, step }), table, rows, step: { ...runStep(sc, rows, table, true), id: step } };
 }
 
 /** The Resource Allocation Graph: an ordinary graph over the rag_* columns (threads.ts ragColumns), coloured by threadColor. */
@@ -127,10 +150,8 @@ export function lesson(): Json {
     return {
         title: 'Test: threads in the Execution visualizer',
         // Each file's Illustration and Algorithm Recipe (illustrations.ts), shown on the Code panel's Illustration tab.
-        codeFiles: all.map(sc => ({ id: sc.file.id, path: sc.file.path, language: 'python', source: sc.file.source, ...(THREAD_ILLUSTRATIONS[sc.file.id] ?? {}),
-            ...(sc.file.alternatives ? { alternatives: sc.file.alternatives } : {}),
-            // Where the file is shown (its scene's one step): a derivation's Code it goes there for its target.
-            locations: [{ line: 1, ...placeOf(sc), label: sc.title }] })),
+        // Where each file is shown (its run's step): a derivation's Code goes there for its target.
+        codeFiles: all.map(sc => codeFile(sc, placeOf(sc))),
         // From each problem's code to its fix (derivations.ts): Type along's 🛠 Fix, walked step by step.
         codeDerivations: codeDerivations(),
         scenes: sceneGroups(all).map((g, k, groups) => scene(g, k, groups)),
@@ -141,4 +162,8 @@ export function lesson(): Json {
     };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.stdout.write(JSON.stringify(lesson()));
+// `build.ts --run <id> <table> <scene> <step>`: one run for another lesson (exportRun); else the whole lesson.
+if (import.meta.url === `file://${process.argv[1]}`) {
+    const [flag, id, table, scene, step] = process.argv.slice(2);
+    process.stdout.write(JSON.stringify(flag === '--run' ? exportRun(id!, table!, scene!, step!) : lesson()));
+}

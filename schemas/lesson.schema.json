@@ -599,13 +599,13 @@
           "type": "string",
           "enum": ["top", "left"],
           "default": "top",
-          "description": "ARRAY / STACK (horizontal). Where the array's own label sits. 'top' (default) centres it above the cells; 'left' places it just left of cell 0, right-aligned, so it names the row, stays put as the array grows, and lines up with the labels of rows stacked above or below. With axisLabels 'plane' it is drawn on the array's face."
+          "description": "ARRAY / STACK (horizontal) / GRAPH. Where the array's own label sits. 'top' (default) centres it above the cells; 'left' places it just left of cell 0, right-aligned, so it names the row, stays put as the array grows, and lines up with the labels of rows stacked above or below. With axisLabels 'plane' it is drawn on the array's face. On a GRAPH with axisLabels 'plane', 'top' (set explicitly) draws the label as a title centred above the nodes; without it a graph's label is not drawn."
         },
         "labelSize": {
           "type": "number",
           "exclusiveMinimum": 0,
           "default": 0.95,
-          "description": "ARRAY / STACK / DICT with axisLabels 'plane'. Height of the array's own title, in world units (default 0.95). A smaller title sits beside smaller cells or a graph's node text without dwarfing them."
+          "description": "ARRAY / STACK / DICT / GRAPH with axisLabels 'plane'. Height of the array's own title, in world units (default 0.95). A smaller title sits beside smaller cells or a graph's node text without dwarfing them."
         },
         "axisLabels": {
           "type": "string",

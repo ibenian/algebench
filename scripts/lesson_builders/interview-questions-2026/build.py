@@ -230,7 +230,7 @@ def question_scene(q, nxt):
         files, extra, steps = BUILT[q['id']]([e['id'] for e in elements], keep)
         assert [s['id'] for s in steps] == [s[0] for s in q['steps']], 'built steps must match the plan in questions.py'
         data.update(extra)
-        steps = [{**s, 'camera': RUN_CAM} for s in steps]
+        steps = [{'camera': RUN_CAM, **s} for s in steps]   # a step with a view of its own keeps it
     return files, {
         'id': q['id'], 'title': f"{n}. {q['title']}", 'description': f"{tier_name} · asked at {', '.join(asked_by)} · {q['difficulty']}",
         'range': RANGE, 'camera': QCAM, 'data': data, 'markdown': markdown,

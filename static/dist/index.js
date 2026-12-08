@@ -13665,7 +13665,11 @@ function attachThreading(el, result) {
 	inds.className = "thread-object-inds";
 	box.append(toggle, inds);
 	label.el.replaceChildren(box);
-	label.forceHidden = true;
+	const show = (on) => {
+		label.forceHidden = !on;
+		box.style.display = on ? "" : "none";
+	};
+	show(false);
 	const paintToggle = (on) => {
 		toggle.textContent = on ? "🧵 Threads" : "🧵";
 		toggle.setAttribute("aria-pressed", String(on));
@@ -13828,11 +13832,11 @@ function attachThreading(el, result) {
 		const now = threadingNow(id, sources);
 		if (now) lineCount = cardLines(now.rels, now.guards).length;
 		if (!now || !place()) {
-			label.forceHidden = true;
+			show(false);
 			card?.update(null, [], false);
 			return;
 		}
-		label.forceHidden = false;
+		show(true);
 		const on = threadingOn(key, el.threading);
 		paintToggle(on);
 		box.classList.toggle("on", on);
@@ -16175,6 +16179,33 @@ function renderGraph(el, view) {
 		}
 		return label;
 	};
+	const titleSize = Number(el.labelSize) > 0 ? Number(el.labelSize) : .95;
+	const titlePlane = el.axisLabels === "plane" && el.labelSide === "top" && el.label ? createArrayPlaneText(Math.max(titleSize, el.label.length * .38 * titleSize / .95), titleSize, el.color && typeof el.color === "string" ? el.color : "#b5c1cf") : null;
+	if (titlePlane) {
+		mesh.add(titlePlane.mesh);
+		titlePlane.mesh.userData.arrayTitle = true;
+		titlePlane.mesh.onBeforeRender = (renderer, _scene, camera) => {
+			titlePlane.prepare(renderer, camera);
+			titlePlane.mesh.material.opacity = material.opacity;
+		};
+	}
+	const placeTitle = () => {
+		if (!titlePlane) return;
+		titlePlane.mesh.visible = nodes.length > 0 || !!el.labelPosition;
+		if (!titlePlane.mesh.visible) return;
+		const { sx, sy } = axes(), hh = h / 2 * sx / sy;
+		const xs = nodes.flatMap((n) => [n.x - n.hw, n.x + n.hw]), top = Math.max(...nodes.map((n) => n.y)) + hh;
+		const [x = 0, y = 0, z = 0] = el.labelPosition ? el.labelPosition.map(Number) : [
+			(Math.min(...xs) + Math.max(...xs)) / 2,
+			top + .3 + titleSize / 2,
+			nodes[0].z
+		];
+		titlePlane.set(el.label, [
+			x,
+			y,
+			z + depth / 2 + .02
+		]);
+	};
 	const rebuild = () => {
 		const count = lengthFn ? dynamicArrayLength(evalExpr(lengthFn, 0)) : Array.isArray(el.values) ? el.values.length : 0;
 		const values = Array.from({ length: count }, (_, i) => valueFn ? evalExpr(valueFn, 0, { overrideScope: { idx: i } }) : el.values?.[i]);
@@ -16264,6 +16295,7 @@ function renderGraph(el, view) {
 		nodes = next;
 		if (glide && moves) glide.moved(moves, (p) => before?.get(p) ?? null);
 		paint();
+		placeTitle();
 		for (const marker of markers) marker._animExprEntry._rebuildFn?.();
 		if (links.length) setCellLinks(el.id, evaluateLinkTargets(links, next.map((n) => n.value), {
 			bend: Number(el.edgeBend ?? .12),
@@ -16544,6 +16576,7 @@ function renderGraph(el, view) {
 		animState.stopped = true;
 		glide?.dispose();
 		for (const layer of planes) layer.dispose();
+		titlePlane?.dispose();
 	});
 	registerAnimExpr(entry);
 	const disposeClicks = wireClicks();
