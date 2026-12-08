@@ -704,9 +704,10 @@ export function setupCodePractice(): void {
         const shown = codeView(), live = shown && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
         if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
         const v = live && pinned ? {...live, from: pinned.from, to: pinned.to} : live;
-        // Another file opened in the Code panel to read, the step still where it was: the block being typed stays.
+        // Another file opened in the Code panel to read, or a frame of this step where nothing runs (every thread
+        // blocked, a deadlock): the block being typed stays.
         const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
-        if (!v && current && shown && shown.file.id !== current.file.id && place === shownPlace) return;
+        if (!v && current && shown && place === shownPlace) return;
         if (v) shownPlace = place;
         // Focus mode stays through a moment between steps that runs nothing; another scene without a block ends it.
         if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);

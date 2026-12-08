@@ -61670,7 +61670,7 @@ function setupCodePractice() {
 			to: pinned.to
 		} : live;
 		const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
-		if (!v && current && shown && shown.file.id !== current.file.id && place === shownPlace) return;
+		if (!v && current && shown && place === shownPlace) return;
 		if (v) shownPlace = place;
 		if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
 		root.hidden = !v && !focused;
