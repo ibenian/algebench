@@ -754,10 +754,18 @@ const LIVE = (fixed: boolean) => code(
     '    move()',
     '    second.release()',
     '    first.release()');
+const LIVELOCK_THREADS = ['T1', 'T2'];
+/** Each thread's tries so far, in its colour; the cell of a thread that just failed to get its second lock goes red. */
+const LIVELOCK_OBJECTS: Json[] = [
+    { id: 'tries', type: 'dict', itemType: 'number', label: 'tries', origin: [-0.6, 1.4, 0], cellSize: 1.1, fontSize: 15, indexFontSize: 12, axisLabels: 'plane',
+        lengthExpr: '2', keyExpr: "idx == 0 ? 'T1' : 'T2'", valueExpr: "arrayAt(dataTable('trace', frame, 'tries_all'), idx)",
+        colorExpr: "arrayAt(dataTable('trace', frame, 'tries_failed'), idx) == 1 ? '#c0392b' : threadColor(idx == 0 ? 'T1' : 'T2', 0.6)" },
+];
 function livelock(fixed: boolean): Scenario {
     const source = LIVE(fixed);
     const L = (t: string) => lineOf(source, t);
-    const s = new Scheduler();
+    const mem: Json = { moves: 0 };
+    const s = new Scheduler(mem);
     s.mutex('a');s.mutex('b');
     const polite = (first: string, second: string, pause: number) => function* (self: { vars: Json }) {
         self.vars.first = first;self.vars.second = second;self.vars.tries = 0;self.vars.got = false;
@@ -772,7 +780,7 @@ function livelock(fixed: boolean): Scenario {
             yield { line: L('first.release()       # back off'), op: 'unlock', on: first, text: 'Backs off: lets go and tries again.' } as Step;
             if (fixed) yield { line: L('sleep(pause)'), op: 'sleep', frames: pause } as Step;
         }
-        yield at(L('move()'), 'Moves.');
+        yield at(L('move()'), 'Moves.', () => { mem.moves = (mem.moves as number) + 1; });
         yield { line: L('second.release()'), op: 'unlock', on: second } as Step;
         yield { line: L('    first.release()', ), op: 'unlock', on: first } as Step;
     };
@@ -780,7 +788,13 @@ function livelock(fixed: boolean): Scenario {
     s.thread('T2', polite('b', 'a', 3), { vars: {} });
     // Lockstep: each takes its first lock, fails on the other, backs off, again and again.
     const lockstep = Array.from({ length: fixed ? 8 : 20 }, (_, k) => (k % 2 ? 'T2' : 'T1'));
-    const rows = fixed ? s.run(lockstep, 1) : s.play(lockstep);
+    // Per frame: each thread's tries, and who just failed to get its second lock (its cell flashes).
+    const rows = (fixed ? s.run(lockstep, 1) : s.play(lockstep)).map(r => {
+        const snap = r.threads as Record<string, { vars?: Json }>;
+        const failed = ((Array.isArray(r.event) ? r.event : r.event ? [r.event] : []) as { kind: string; thread?: string }[])
+            .find(e => e.kind === 'fail')?.thread ?? '';
+        return { ...r, tries_all: LIVELOCK_THREADS.map(t => Number(snap[t]?.vars?.tries ?? 0)), tries_failed: LIVELOCK_THREADS.map(t => t === failed ? 1 : 0) };
+    });
     return {
         scene: LIVELOCK_SCENE(fixed ? 'backoff' : 'lockstep'),
         id: fixed ? 'livelock-fix' : 'livelock', title: fixed ? 'Fix: back off for different times' : 'Livelock: busy, but no progress',
@@ -791,7 +805,8 @@ function livelock(fixed: boolean): Scenario {
         prompt: fixed
             ? 'Ask why different (or random) back-off times end the livelock, and why lock ordering would also have avoided it.'
             : 'Contrast with deadlock: here the lanes are running, not blocked, yet tries keeps rising and move() is never reached. Ask what both threads keep doing that the other undoes.',
-        file: { id: fixed ? 'threads-livelock-fix' : 'threads-livelock', path: `threads/livelock${fixed ? '_fixed' : ''}.py`, source }, shows: {}, rows,
+        file: { id: fixed ? 'threads-livelock-fix' : 'threads-livelock', path: `threads/livelock${fixed ? '_fixed' : ''}.py`, source }, shows: { moves: 'moves done' }, rows,
+        objects: LIVELOCK_OBJECTS, rag: { x: [-3.7, 0, 3.7], top: -1.9, gap: 1 },
     };
 }
 

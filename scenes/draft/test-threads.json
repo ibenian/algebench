@@ -18137,12 +18137,40 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 runs line 2.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 0],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18163,12 +18191,40 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T2 runs line 2.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18189,14 +18245,42 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 acquires a.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T1", "object": "a", "text": "T1 acquires a"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18217,14 +18301,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 acquires b.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T2", "object": "b", "text": "T2 acquires b"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18245,14 +18357,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T1 tries b: held by T2.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [1, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "fail", "thread": "T1", "object": "b", "text": "T1 tries b: held by T2"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18273,14 +18413,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 tries a: held by T1.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 1],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "fail", "thread": "T2", "object": "a", "text": "T2 tries a: held by T1"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18301,12 +18469,40 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T1 runs line 5.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18327,12 +18523,40 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 runs line 5.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18353,14 +18577,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "Backs off: lets go and tries again.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T1", "object": "a", "text": "T1 releases a"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18381,14 +18633,42 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "Backs off: lets go and tries again.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T2", "object": "b", "text": "T2 releases b"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18409,12 +18689,40 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 runs line 2.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18435,12 +18743,40 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T2 runs line 2.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18461,14 +18797,42 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 acquires a.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T1", "object": "a", "text": "T1 acquires a"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18489,14 +18853,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 acquires b.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T2", "object": "b", "text": "T2 acquires b"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18517,14 +18909,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T1 tries b: held by T2.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [1, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "fail", "thread": "T1", "object": "b", "text": "T1 tries b: held by T2"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18545,14 +18965,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 tries a: held by T1.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 1],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "fail", "thread": "T2", "object": "a", "text": "T2 tries a: held by T1"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18573,12 +19021,40 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T1 runs line 5.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18599,12 +19075,40 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 runs line 5.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18625,14 +19129,42 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "Backs off: lets go and tries again.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T1", "object": "a", "text": "T1 releases a"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18653,14 +19185,42 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "Backs off: lets go and tries again.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T2", "object": "b", "text": "T2 releases b"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           }
         ],
         "trace_backoff": [
@@ -18682,13 +19242,41 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 runs line 2.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
             "pause": 1,
+            "tries_all": [1, 0],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18709,13 +19297,41 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T2 runs line 2.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
             "pause": 3,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18736,15 +19352,43 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 acquires a.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
             "pause": 1,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T1", "object": "a", "text": "T1 acquires a"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18765,15 +19409,43 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 acquires b.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
             "pause": 3,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T2", "object": "b", "text": "T2 acquires b"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18794,15 +19466,43 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T1 tries b: held by T2.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
             "pause": 1,
+            "tries_all": [1, 1],
+            "tries_failed": [1, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "fail", "thread": "T1", "object": "b", "text": "T1 tries b: held by T2"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18823,15 +19523,43 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 tries a: held by T1.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
             "pause": 3,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 1],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "fail", "thread": "T2", "object": "a", "text": "T2 tries a: held by T1"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18852,13 +19580,41 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T1 runs line 5.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
             "pause": 1,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18879,13 +19635,41 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 runs line 5.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
             "pause": 3,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18906,15 +19690,43 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "Backs off: lets go and tries again.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
             "pause": 1,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T1", "object": "a", "text": "T1 releases a"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18935,15 +19747,43 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "Backs off: lets go and tries again.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
             "pause": 3,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T2", "object": "b", "text": "T2 releases b"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -18965,15 +19805,43 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 sleeps.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 1,
             "got": false,
             "pause": 1,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "sleep", "thread": "T1", "text": "T1 sleeps"}
             ],
-            "running": "—"
+            "running": "—",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -18995,15 +19863,43 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T2 sleeps.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 1,
             "got": false,
             "pause": 3,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "sleep", "thread": "T2", "text": "T2 sleeps"}
             ],
-            "running": "—"
+            "running": "—",
+            "moves_text": "0"
           },
           {
             "thread": "",
@@ -19025,15 +19921,43 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "No thread is ready: the CPU idles.",
+            "moves": 0,
             "first": null,
             "second": null,
             "tries": null,
             "got": null,
             "pause": null,
+            "tries_all": [1, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "wake", "thread": "T1", "text": "T1 wakes from its sleep"}
             ],
-            "running": "—"
+            "running": "—",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -19054,13 +19978,41 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 runs line 2.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": false,
             "pause": 1,
+            "tries_all": [2, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -19081,15 +20033,43 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 acquires a.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": false,
             "pause": 1,
+            "tries_all": [2, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T1", "object": "a", "text": "T1 acquires a"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -19110,16 +20090,44 @@
               "b": {"kind": "mutex", "owner": "T1", "waiters": []}
             },
             "message": "T2 wakes from its sleep. T1 acquires b.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": true,
             "pause": 1,
+            "tries_all": [2, 1],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T1"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "wake", "thread": "T2", "text": "T2 wakes from its sleep"},
               {"kind": "acquire", "thread": "T1", "object": "b", "text": "T1 acquires b"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -19140,13 +20148,41 @@
               "b": {"kind": "mutex", "owner": "T1", "waiters": []}
             },
             "message": "T2 runs line 2.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T1"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -19167,13 +20203,41 @@
               "b": {"kind": "mutex", "owner": "T1", "waiters": []}
             },
             "message": "T1 runs line 5.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": true,
             "pause": 1,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T1"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T2",
@@ -19200,15 +20264,43 @@
               }
             },
             "message": "T2 blocks: b is held by T1.",
+            "moves": 0,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T1"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "block", "thread": "T2", "object": "b", "text": "T2 blocks: b is held by T1"}
             ],
-            "running": "—"
+            "running": "—",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -19234,13 +20326,41 @@
               }
             },
             "message": "Got both locks.",
+            "moves": 0,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": true,
             "pause": 1,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T1"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "0"
           },
           {
             "thread": "T1",
@@ -19266,13 +20386,41 @@
               }
             },
             "message": "Moves.",
+            "moves": 1,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": true,
             "pause": 1,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T1"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [3],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "1"
           },
           {
             "thread": "T1",
@@ -19293,16 +20441,44 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T1 releases b. T2 wakes: b is free.",
+            "moves": 1,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": true,
             "pause": 1,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T1", "object": "b", "text": "T1 releases b"},
               {"kind": "wake", "thread": "T2", "object": "b", "text": "T2 wakes: b is free"}
             ],
-            "running": "T1"
+            "running": "T1",
+            "moves_text": "1"
           },
           {
             "thread": "T2",
@@ -19323,15 +20499,43 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 acquires b.",
+            "moves": 1,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": false,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T1", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [2, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T2", "object": "b", "text": "T2 acquires b"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "1"
           },
           {
             "thread": "T1",
@@ -19353,16 +20557,44 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T1 releases a. T1 finishes.",
+            "moves": 1,
             "first": "a",
             "second": "b",
             "tries": 2,
             "got": true,
             "pause": 1,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T1", "object": "a", "text": "T1 releases a"},
               {"kind": "exit", "thread": "T1", "text": "T1 finishes"}
             ],
-            "running": "—"
+            "running": "—",
+            "moves_text": "1"
           },
           {
             "thread": "T2",
@@ -19383,15 +20615,43 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 acquires a.",
+            "moves": 1,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": true,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T2", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [2, 3],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "acquire", "thread": "T2", "object": "a", "text": "T2 acquires a"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "1"
           },
           {
             "thread": "T2",
@@ -19412,13 +20672,41 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 runs line 5.",
+            "moves": 1,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": true,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T2", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [2, 3],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "1"
           },
           {
             "thread": "T2",
@@ -19439,13 +20727,41 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "Got both locks.",
+            "moves": 1,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": true,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T2", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [2, 3],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "1"
           },
           {
             "thread": "T2",
@@ -19466,13 +20782,41 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "Moves.",
+            "moves": 2,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": true,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "T2", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [2, 3],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": null,
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "2"
           },
           {
             "thread": "T2",
@@ -19493,15 +20837,43 @@
               "b": {"kind": "mutex", "owner": "T2", "waiters": []}
             },
             "message": "T2 releases a.",
+            "moves": 2,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": true,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", "T2"],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [3, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T2", "object": "a", "text": "T2 releases a"}
             ],
-            "running": "T2"
+            "running": "T2",
+            "moves_text": "2"
           },
           {
             "thread": "T2",
@@ -19523,16 +20895,44 @@
               "b": {"kind": "mutex", "owner": null, "waiters": []}
             },
             "message": "T2 releases b. T2 finishes.",
+            "moves": 2,
             "first": "b",
             "second": "a",
             "tries": 2,
             "got": true,
             "pause": 3,
+            "tries_all": [2, 2],
+            "tries_failed": [0, 0],
+            "rag_ids": ["T1", "T2", "a", "b"],
+            "rag_kind": ["thread", "thread", "mutex", "mutex"],
+            "rag_text": ["🧵 thread\nT1", "🧵 thread\nT2", "🔒 mutex\na", "🔒 mutex\nb"],
+            "rag_of": ["T1", "T2", "", ""],
+            "rag_x": [-3.7, -3.7, 0, 0],
+            "rag_y": [-1.4, -2.4, -1.4, -2.4],
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
             "event": [
               {"kind": "release", "thread": "T2", "object": "b", "text": "T2 releases b"},
               {"kind": "exit", "thread": "T2", "text": "T2 finishes"}
             ],
-            "running": "—"
+            "running": "—",
+            "moves_text": "2"
           }
         ]
       },
@@ -19556,6 +20956,13 @@
               "textExpr": "concat('running: ', dataTable('trace_lockstep', frame, 'running'))"
             },
             {
+              "id": "moves",
+              "type": "expression_label",
+              "position": [-3, 2.4, 0],
+              "threading": true,
+              "textExpr": "concat('moves done = ', dataTable('trace_lockstep', frame, 'moves_text'))"
+            },
+            {
               "id": "state-T1",
               "type": "expression_label",
               "position": [3.5, 3.2, 0],
@@ -19566,6 +20973,47 @@
               "type": "expression_label",
               "position": [3.5, 2.4000000000000004, 0],
               "textExpr": "concat('T2: ', dataTable('trace_lockstep', frame, 'threads').T2.state)"
+            },
+            {
+              "id": "tries",
+              "type": "dict",
+              "itemType": "number",
+              "label": "tries",
+              "origin": [-0.6, 1.4, 0],
+              "cellSize": 1.1,
+              "fontSize": 15,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "lengthExpr": "2",
+              "keyExpr": "idx == 0 ? 'T1' : 'T2'",
+              "valueExpr": "arrayAt(dataTable('trace_lockstep', frame, 'tries_all'), idx)",
+              "colorExpr": "arrayAt(dataTable('trace_lockstep', frame, 'tries_failed'), idx) == 1 ? '#c0392b' : threadColor(idx == 0 ? 'T1' : 'T2', 0.6)",
+              "labelSize": 0.4,
+              "labelSide": "top"
+            },
+            {
+              "id": "rag",
+              "type": "graph",
+              "label": "resource allocation",
+              "lengthExpr": "arrayCount(dataTable('trace_lockstep', frame, 'rag_ids'))",
+              "valueExpr": "arrayAt(dataTable('trace_lockstep', frame, 'rag_text'), idx)",
+              "idExpr": "arrayAt(dataTable('trace_lockstep', frame, 'rag_ids'), idx)",
+              "positionExpr": ["arrayAt(dataTable('trace_lockstep', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace_lockstep', frame, 'rag_y'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.7,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_lockstep', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace_lockstep', frame, 'rag_of'), idx))",
+              "highlightExpr": "equalText(arrayAt(dataTable('trace_lockstep', frame, 'rag_ids'), idx), dataTable('trace_lockstep', frame, 'thread'))",
+              "connectTo": [
+                {"indexExpr": "dataTable('trace_lockstep', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_lockstep', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
+                {"indexExpr": "dataTable('trace_lockstep', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_lockstep', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace_lockstep', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
+                {"indexExpr": "dataTable('trace_lockstep', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
+              ],
+              "labelSize": 0.4
             }
           ]
         },
@@ -19591,6 +21039,13 @@
               "textExpr": "concat('running: ', dataTable('trace_backoff', frame, 'running'))"
             },
             {
+              "id": "moves",
+              "type": "expression_label",
+              "position": [-3, 2.4, 0],
+              "threading": true,
+              "textExpr": "concat('moves done = ', dataTable('trace_backoff', frame, 'moves_text'))"
+            },
+            {
               "id": "state-T1",
               "type": "expression_label",
               "position": [3.5, 3.2, 0],
@@ -19601,6 +21056,47 @@
               "type": "expression_label",
               "position": [3.5, 2.4000000000000004, 0],
               "textExpr": "concat('T2: ', dataTable('trace_backoff', frame, 'threads').T2.state)"
+            },
+            {
+              "id": "tries",
+              "type": "dict",
+              "itemType": "number",
+              "label": "tries",
+              "origin": [-0.6, 1.4, 0],
+              "cellSize": 1.1,
+              "fontSize": 15,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "lengthExpr": "2",
+              "keyExpr": "idx == 0 ? 'T1' : 'T2'",
+              "valueExpr": "arrayAt(dataTable('trace_backoff', frame, 'tries_all'), idx)",
+              "colorExpr": "arrayAt(dataTable('trace_backoff', frame, 'tries_failed'), idx) == 1 ? '#c0392b' : threadColor(idx == 0 ? 'T1' : 'T2', 0.6)",
+              "labelSize": 0.4,
+              "labelSide": "top"
+            },
+            {
+              "id": "rag",
+              "type": "graph",
+              "label": "resource allocation",
+              "lengthExpr": "arrayCount(dataTable('trace_backoff', frame, 'rag_ids'))",
+              "valueExpr": "arrayAt(dataTable('trace_backoff', frame, 'rag_text'), idx)",
+              "idExpr": "arrayAt(dataTable('trace_backoff', frame, 'rag_ids'), idx)",
+              "positionExpr": ["arrayAt(dataTable('trace_backoff', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace_backoff', frame, 'rag_y'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.7,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('trace_backoff', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace_backoff', frame, 'rag_of'), idx))",
+              "highlightExpr": "equalText(arrayAt(dataTable('trace_backoff', frame, 'rag_ids'), idx), dataTable('trace_backoff', frame, 'thread'))",
+              "connectTo": [
+                {"indexExpr": "dataTable('trace_backoff', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_backoff', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
+                {"indexExpr": "dataTable('trace_backoff', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace_backoff', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace_backoff', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
+                {"indexExpr": "dataTable('trace_backoff', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
+              ],
+              "labelSize": 0.4
             }
           ]
         }
