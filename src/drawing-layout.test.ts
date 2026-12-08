@@ -81,6 +81,17 @@ test('linked shapes are never placed by hand, even in a free layout', () => {
     assert.equal(mid(boxOf(laid, els, 'a')).y, mid(boxOf(laid, els, 'b')).y);
 });
 
+test('a free layout with nothing given a place lays its shapes out side by side, not one on another', () => {
+    const els = ['a', 'b', 'c'].map(id => node(id, {type: 'rectangle', label: `box ${id}`, x: null, y: null}));
+    const laid = layoutDrawing(els, 'free', sized), b = (id: string) => boxOf(laid, els, id);
+    assert.ok(apart(b('a'), b('b')) && apart(b('b'), b('c')) && apart(b('a'), b('c')));
+    assert.equal(b('a').y, b('b').y, 'a row: they fit across');
+    // Too wide for a row: one under another.
+    const long = ['a', 'b', 'c'].map(id => node(id, {type: 'rectangle', label: `a long label for box ${id}, wider than a third`, x: null, y: null}));
+    const tall = layoutDrawing(long, 'free', sized), t = (id: string) => boxOf(tall, long, id);
+    assert.ok(t('a').y + t('a').h <= t('b').y && t('b').y + t('b').h <= t('c').y);
+});
+
 test('a graph with a cycle is laid out with no two boxes overlapping, the same way each time', () => {
     const ids = ['a', 'b', 'c', 'd', 'e'];
     const els = [...ids.map(id => node(id, {label: `node ${id}`})), link('a', 'b'), link('b', 'c'), link('c', 'a'), link('c', 'd'), link('d', 'e'), link('e', 'b')];

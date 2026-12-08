@@ -104,15 +104,20 @@ export function layoutDrawing(elements: DrawSpec[], layout = '', m: Measure = gu
         const asked = g ? g.layout ?? '' : layout;
         // Linked things are a diagram, never placed by hand: "free" is for pictures only.
         if (asked === 'free' && linksAmong(inside).length) return 'flow';
+        // "free" with nothing given a place would put everything at the middle, one on another: a row (a column when
+        // a row would not fit; measure decides).
+        if (asked === 'free' && !inside.some(placed)) return 'unplaced';
         if (LAYOUTS.has(asked)) return asked;
         if (linksAmong(inside).length) return 'flow';
         return inside.some(placed) ? 'free' : 'row';
     };
     const measure = (g: DrawSpec | null): Size => {
-        const inside = kids(g), kind = kindOf(g, inside);
+        const inside = kids(g);
+        let kind = kindOf(g, inside);
         const within = kind === 'free' ? freeBox(g) : m.box;
         for (const e of inside) sizes.set(e, e.type === 'group' ? measure(e) : m.sizeOf(e, within));
         const size = (e: DrawSpec) => sizes.get(e)!;
+        if (kind === 'unplaced') kind = inside.reduce((w, e) => w + size(e).w + GAP, -GAP) > m.box.w ? 'column' : 'row';
         let at: Map<DrawSpec, Point>, span: Size, resized: Map<DrawSpec, Size> | undefined;
         if (kind === 'free') {
             at = new Map(inside.map(e => [e, {x: (e.x ?? 50) / 100 * within.w, y: (e.y ?? 50) / 100 * within.h}]));

@@ -41254,15 +41254,18 @@ function layoutDrawing(elements, layout = "", m = guess) {
 	const kindOf = (g, inside) => {
 		const asked = g ? g.layout ?? "" : layout;
 		if (asked === "free" && linksAmong(inside).length) return "flow";
+		if (asked === "free" && !inside.some(placed$1)) return "unplaced";
 		if (LAYOUTS.has(asked)) return asked;
 		if (linksAmong(inside).length) return "flow";
 		return inside.some(placed$1) ? "free" : "row";
 	};
 	const measure = (g) => {
-		const inside = kids(g), kind = kindOf(g, inside);
+		const inside = kids(g);
+		let kind = kindOf(g, inside);
 		const within = kind === "free" ? freeBox(g) : m.box;
 		for (const e of inside) sizes.set(e, e.type === "group" ? measure(e) : m.sizeOf(e, within));
 		const size = (e) => sizes.get(e);
+		if (kind === "unplaced") kind = inside.reduce((w, e) => w + size(e).w + GAP, -28) > m.box.w ? "column" : "row";
 		let at, span, resized;
 		if (kind === "free") {
 			at = new Map(inside.map((e) => [e, {
