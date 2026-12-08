@@ -111,7 +111,7 @@ GLOSSARY = {
     'sentinel': (['sentinels', 'dummy node', 'head and tail'], 'A dummy node at an end of a list (`head`, `tail`) that is never removed. Every real node then has two neighbours, so insert and remove need no empty-list or end-of-list special cases.'),
     'LRU cache': (['LRU', 'least recently used'], 'A fixed-capacity cache that, when full, evicts the entry used least recently. A `get` counts as a use. The $O(1)$ version pairs a hash map (key → node) with a doubly linked list kept in recency order.'),
     'eviction': (['evict', 'evicts', 'evicted', 'eviction policy'], 'Choosing which entry leaves a full cache: least recently used (LRU), least frequently used (LFU), oldest first (FIFO), or by expiry (TTL).'),
-    'LFU cache': (['LFU', 'least frequently used'], 'A cache that evicts the entry used least often, breaking ties by least recent. $O(1)$ needs a list of nodes per use count and the minimum count.'),
+    'LFU cache': (['LFU', 'least frequently used'], 'A cache that evicts the entry used least often, breaking ties by least recent. $O(1)$ needs a list of nodes per use count and the minimum count. The minimum needs no search only because the calls are `get` and `put` (a use raises it by one, a new key resets it to 1); a `remove` would need the groups kept in a linked list by count.'),
     'lock': (['locks', 'mutex', 'threading.Lock'], 'Lets one thread at a time run a block of code (`with lock:`). It makes a read-then-write sequence atomic, at the cost of threads waiting for each other.'),
     'race condition': (['data race'], 'A bug where the result depends on how threads or servers interleave: two of them read the same state, both decide, and one write silently overwrites the other.'),
     'atomic': (['atomically', 'atomicity'], 'Done as one indivisible step: no other thread or client sees it half done, or acts between its read and its write.'),
@@ -180,6 +180,7 @@ GLOSSARY = {
 
 # question id: (main concept, concepts it uses). Order matters: the main concept is the scene's focus.
 QUESTION_CONCEPTS = {
+    'lfu-cache': ('dsa.lfu-cache', ['dsa.lru-cache', 'dsa.hash-map', 'dsa.doubly-linked-list', 'dsa.cache-eviction']),
     'lru-cache': ('dsa.lru-cache', ['dsa.hash-map', 'dsa.doubly-linked-list', 'dsa.sentinel', 'dsa.cache-eviction', 'cs.mutex', 'cs.time-complexity']),
     'topological-sort': ('dsa.course-schedule', ['dsa.topological-sort', 'dsa.kahn', 'dsa.in-degree', 'dsa.graph-cycle-detection', 'dsa.dag']),
     'rate-limiter': ('sysd.rate-limiting', ['sysd.sliding-window-log', 'sysd.token-bucket', 'sysd.sliding-window-counter', 'sysd.race-condition', 'cs.mutex']),
@@ -214,7 +215,8 @@ STEP_CONCEPTS = [
     ('lru-cache', 'insight', ['dsa.hash-map', 'dsa.doubly-linked-list']),
     ('lru-cache', 'optimal', ['dsa.lru-cache', 'dsa.sentinel', 'dsa.cache-eviction']),
     ('lru-cache', 'thread-safe', ['cs.mutex', 'sysd.race-condition']),
-    ('lru-cache', 'lfu', ['dsa.lfu-cache', 'dsa.cache-eviction']),
+    ('lfu-cache', 'insight', ['dsa.lfu-cache', 'dsa.cache-eviction']),
+    ('lfu-cache', 'run', ['dsa.lfu-cache']),
     ('lru-cache', 'practice', ['dsa.lfu-cache']),
     ('topological-sort', 'optimal', ['dsa.kahn', 'dsa.in-degree']),
     ('rate-limiter', 'sliding-log', ['sysd.sliding-window-log']),
@@ -267,7 +269,8 @@ def glossary():
 
 
 def knowledge_graph(questions):
-    """The lesson's knowledgeGraph. Scene k + 1 is question k (scene 0 is the study map)."""
+    """The lesson's knowledgeGraph. `questions` are the scenes after the study map (scene 0), in order: the questions
+    and their follow-up scenes, each with an id, a title, a short name and its steps."""
     index = {q['id']: k + 1 for k, q in enumerate(questions)}
     refs = {cid: [] for cid in CONCEPTS}
     refs[PLAN].append({'scene': 0, 'label': 'Study map'})
@@ -309,11 +312,12 @@ def knowledge_graph(questions):
             continue
         main, uses = QUESTION_CONCEPTS[q['id']]
         by_main.setdefault(q['id'], main)
-        rel(main, 'part-of', PLAN, f"Question {index[q['id']]} of the study plan ({q['tier']} tier)")
+        rel(main, 'part-of', PLAN, f"Scene {index[q['id']]} of the study plan, the follow-up to {q['after']}" if 'after' in q
+            else f"Question {index[q['id']]} of the study plan ({q['tier']} tier)")
         for cid in uses:
             rel(main, 'uses', cid)
     for q in questions:
-        for b in q['builds_on']:
+        for b in q.get('builds_on', []):
             if b in by_main and q['id'] in by_main:
                 rel(by_main[b], 'prerequisite-of', by_main[q['id']], f"{questions[index[b] - 1]['short']} comes before {q['short']}")
     for s, t, o in RELATIONS:

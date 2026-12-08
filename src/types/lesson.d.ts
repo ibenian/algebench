@@ -315,6 +315,10 @@ export type Element = {
      */
     legendExpr?: string;
     /**
+     * How far this series stands off the chart's plane, toward the viewer, in units of the chart's 'size'. Default 0. Give lines that run along each other different depths: seen at an angle they part, instead of one hiding the other.
+     */
+    depth?: number;
+    /**
      * For kind 'points', the width a point's label may take, in units of the chart's 'size'. A longer label is shrunk to fit. Default 1.5, which suits short IDs; a label that is a phrase needs more.
      */
     pointLabelWidth?: number;

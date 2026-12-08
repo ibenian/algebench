@@ -21253,6 +21253,7 @@ function renderChart(el, view) {
 			py: new Array(n).fill(0),
 			pointLabels: new Array(n).fill(""),
 			pointLabelWidth: Number(sp.pointLabelWidth) > 0 ? Number(sp.pointLabelWidth) : 1.5,
+			depth: Number.isFinite(Number(sp.depth)) ? Number(sp.depth) : 0,
 			node: null,
 			data: null,
 			entry: null
@@ -21550,7 +21551,7 @@ function renderChart(el, view) {
 				continue;
 			}
 			const [h, v] = toPlane(x, y);
-			pts.push(at(h, v, lift * 3));
+			pts.push(at(h, v, lift * 3 + s.depth));
 		}
 		return pts;
 	};
@@ -34659,12 +34660,25 @@ function setupCodePanel() {
 			asJson.setAttribute("aria-label", t);
 			asJson.setAttribute("aria-pressed", String(on));
 		};
-		asJson.addEventListener("click", () => {
-			pre.hidden = !pre.hidden;
-			if (!pre.hidden) pre.textContent = json();
-			figure.classList.toggle("sv-as-json", !pre.hidden);
+		const onEsc = (e) => {
+			if (e.key !== "Escape") return;
+			if (!figure.isConnected) {
+				document.removeEventListener("keydown", onEsc, true);
+				return;
+			}
+			e.preventDefault();
+			e.stopPropagation();
+			setJson(false);
+		};
+		const setJson = (on) => {
+			pre.hidden = !on;
+			if (on) pre.textContent = json();
+			figure.classList.toggle("sv-as-json", on);
 			paintJson();
-		});
+			if (on) document.addEventListener("keydown", onEsc, true);
+			else document.removeEventListener("keydown", onEsc, true);
+		};
+		asJson.addEventListener("click", () => setJson(!figure.classList.contains("sv-as-json")));
 		paintJson();
 		const keep = document.createElement("button");
 		keep.type = "button";
@@ -41113,23 +41127,48 @@ function editsBetween(from, to) {
 }
 /**
 * The keystrokes typing `insert`: one character each, except that a new line's indentation comes with its Enter
-* (as an editor indents), and a run of spaces inside a line is typed as one.
+* (as an editor indents), and a run of spaces at least `tabSize` long goes a tab's width at a time, as Tab would type
+* it, the rest one by one.
 */
-function keystrokes(insert) {
+function keystrokes(insert, tabSize = 4) {
 	const out = [];
 	for (let k = 0; k < insert.length;) if (insert[k] === "\n") {
 		const indent = /^[ \t]*/.exec(insert.slice(k + 1))[0];
 		out.push("\n" + indent);
 		k += 1 + indent.length;
+	} else if (insert[k] === " ") {
+		let run = /^ +/.exec(insert.slice(k))[0].length;
+		k += run;
+		for (; run >= tabSize; run -= tabSize) out.push(" ".repeat(tabSize));
+		for (; run > 0; run--) out.push(" ");
 	} else {
 		out.push(insert[k]);
 		k++;
 	}
 	return out;
 }
-/** Backspaces removing `count` characters ending at the caret: one at a time for a few, a word at a time for more. */
+/**
+* Backspaces removing `count` characters ending at the caret (the end of `text`), as the sizes of the bites. Up to
+* FAST_DELETE characters: one at a time for a few, a word at a time for more. Over it, on one line, a word at a time;
+* across lines, a line at a time (each with the line break before it) back to the line the deletion starts on, whose
+* rest goes as a deletion of its size would.
+*/
 function backspaces(text, count) {
-	if (count <= 10) return Array(count).fill(1);
+	const span = text.slice(text.length - count);
+	if (count <= 50 || !span.includes("\n")) return count <= 10 ? Array(count).fill(1) : wordBites(text, count);
+	const out = [];
+	let left = count;
+	for (let nl = span.lastIndexOf("\n"); nl >= 0; nl = span.lastIndexOf("\n", nl - 1)) {
+		const n = left - nl;
+		out.push(n);
+		left -= n;
+		if (nl === 0) break;
+	}
+	if (left > 0) out.push(...backspaces(text.slice(0, text.length - (count - left)), left));
+	return out;
+}
+/** A word at a time, back from the end of `text`: the word and the spaces after it in one bite. */
+function wordBites(text, count) {
 	const out = [];
 	let left = count, end = text.length;
 	while (left > 0) {
@@ -64512,13 +64551,14 @@ function setupCodePractice() {
 			let at = end;
 			for (const n of backspaces(text.slice(0, end), e.remove)) {
 				if (assisting !== run) throw new Stopped();
+				const line = text.slice(at - n, at).includes("\n");
 				text = text.slice(0, at - n) + text.slice(at);
 				at -= n;
 				show(at);
-				await sleep(n > 1 ? 75 : 28 + Math.random() * 22);
+				await sleep(line ? 110 : n > 1 ? 75 : 28 + Math.random() * 22);
 			}
 			let prev = text[at - 1] ?? "\n";
-			for (const key of keystrokes(e.insert)) {
+			for (const key of keystrokes(e.insert, 4)) {
 				await sleep(keyDelay(prev, key));
 				if (assisting !== run) throw new Stopped();
 				text = text.slice(0, at) + key + text.slice(at);

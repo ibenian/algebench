@@ -65,22 +65,50 @@ export function applyEdits(text: string, edits: Edit[]): string {
 
 /**
  * The keystrokes typing `insert`: one character each, except that a new line's indentation comes with its Enter
- * (as an editor indents), and a run of spaces inside a line is typed as one.
+ * (as an editor indents), and a run of spaces at least `tabSize` long goes a tab's width at a time, as Tab would type
+ * it, the rest one by one.
  */
-export function keystrokes(insert: string): string[] {
+export function keystrokes(insert: string, tabSize = 4): string[] {
     const out: string[] = [];
     for (let k = 0; k < insert.length;) {
         if (insert[k] === '\n') {
             const indent = /^[ \t]*/.exec(insert.slice(k + 1))![0];
             out.push('\n' + indent);k += 1 + indent.length;
+        } else if (insert[k] === ' ') {
+            let run = /^ +/.exec(insert.slice(k))![0].length;
+            k += run;
+            for (; run >= tabSize; run -= tabSize) out.push(' '.repeat(tabSize));
+            for (; run > 0; run--) out.push(' ');
         } else { out.push(insert[k]!);k++; }
     }
     return out;
 }
 
-/** Backspaces removing `count` characters ending at the caret: one at a time for a few, a word at a time for more. */
+/** Deletes over this many characters go fast: a word at a time on one line, a line at a time across lines. */
+export const FAST_DELETE = 50;
+
+/**
+ * Backspaces removing `count` characters ending at the caret (the end of `text`), as the sizes of the bites. Up to
+ * FAST_DELETE characters: one at a time for a few, a word at a time for more. Over it, on one line, a word at a time;
+ * across lines, a line at a time (each with the line break before it) back to the line the deletion starts on, whose
+ * rest goes as a deletion of its size would.
+ */
 export function backspaces(text: string, count: number): number[] {
-    if (count <= 10) return Array<number>(count).fill(1);
+    const span = text.slice(text.length - count);
+    if (count <= FAST_DELETE || !span.includes('\n')) return count <= 10 ? Array<number>(count).fill(1) : wordBites(text, count);
+    const out: number[] = [];
+    let left = count;
+    for (let nl = span.lastIndexOf('\n'); nl >= 0; nl = span.lastIndexOf('\n', nl - 1)) {
+        const n = left - nl;   // from the caret back to this line break, the break included
+        out.push(n);left -= n;
+        if (nl === 0) break;
+    }
+    if (left > 0) out.push(...backspaces(text.slice(0, text.length - (count - left)), left));
+    return out;
+}
+
+/** A word at a time, back from the end of `text`: the word and the spaces after it in one bite. */
+function wordBites(text: string, count: number): number[] {
     const out: number[] = [];
     let left = count, end = text.length;
     while (left > 0) {

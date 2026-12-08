@@ -735,6 +735,10 @@
                 "type": "string",
                 "description": "Expression giving this series' legend text, re-evaluated as the lesson's state changes (no per-sample scope). It replaces 'label' whenever it yields text; keep 'label' as the text to show until then, and as long as the longest text expected, since the legend's room is measured from it. Example: \"concat(dataTable('trace', frame, 'user'), ' so far')\"."
               },
+              "depth": {
+                "type": "number",
+                "description": "How far this series stands off the chart's plane, toward the viewer, in units of the chart's 'size'. Default 0. Give lines that run along each other different depths: seen at an angle they part, instead of one hiding the other."
+              },
               "pointLabelWidth": {
                 "type": "number",
                 "exclusiveMinimum": 0,

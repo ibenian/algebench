@@ -2640,11 +2640,13 @@ export function setupCodePractice(): void {
             let at = end;
             for (const n of backspaces(text.slice(0, end), e.remove)) {
                 if (assisting !== run) throw new Stopped();
+                const line = text.slice(at - n, at).includes('\n');
                 text = text.slice(0, at - n) + text.slice(at);at -= n;show(at);
-                await sleep(n > 1 ? 75 : 28 + Math.random() * 22);   // deleting goes faster than typing
+                // deleting goes faster than typing; a whole line goes a little slower, so each can be seen to go
+                await sleep(line ? 110 : n > 1 ? 75 : 28 + Math.random() * 22);
             }
             let prev = text[at - 1] ?? '\n';
-            for (const key of keystrokes(e.insert)) {
+            for (const key of keystrokes(e.insert, INDENT.length)) {
                 await sleep(keyDelay(prev, key));
                 if (assisting !== run) throw new Stopped();
                 text = text.slice(0, at) + key + text.slice(at);at += key.length;prev = key;show(at);

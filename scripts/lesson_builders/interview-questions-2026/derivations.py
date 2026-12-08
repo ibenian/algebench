@@ -29,10 +29,10 @@ def step(id, title, description, **rest):
     return {'id': id, 'title': title, 'description': description, **rest}
 
 
-def leap(insight, reasoning, question, verification, focus, step_id):
+def leap(insight, reasoning, question, verification, focus, step_id, scene='lru-cache'):
     return {'insight': insight, 'reasoning': reasoning,
             'expertPrompt': f'Ask "{question}" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.',
-            'verification': verification, 'visualization': {'focus': focus, 'scene': 'lru-cache', 'step': step_id}}
+            'verification': verification, 'visualization': {'focus': focus, 'scene': scene, 'step': step_id}}
 
 
 # The O(1) LRU cache before eviction is added: the map and the list with their two moves, get, and a put that only
@@ -107,13 +107,13 @@ def code_derivations():
                     'A use moves a key from group c to the end of group c + 1, an O(1) delete and append; within a group the order is exactly LRU, which breaks ties. An OrderedDict per group does both in O(1), standing in for the hand-made linked list.',
                     'If keys were sorted into rows by use count, which key would you evict, and how would a use move a key?',
                     'The learner says why the front of the lowest group is the right key to evict, and why each group must keep LRU order.',
-                    'the rows of self.groups as a key moves up', 'lfu')),
+                    'the rows of self.groups as a key moves up', 'insight', 'lfu-cache')),
                 step('min-count', 'Track the lowest group in use', 'Which group is the lowest one with keys, without looking through them all?', leap=leap(
                     'min_count names the lowest non-empty group, and it only changes in two ways: up by one when its group empties on a use, and back to 1 when a new key arrives.',
-                    'A use moves a key up exactly one count, so if the lowest group empties, the key that left it is now in min_count + 1: the new lowest. A new key starts at count 1, the lowest possible. Nothing else changes which group is lowest.',
+                    'A use moves a key up exactly one count, so if the lowest group empties, the key that left it is now in min_count + 1: the new lowest. A new key starts at count 1, the lowest possible. Nothing else changes which group is lowest, because get and put are the only calls. A remove(key) would break this: it could empty the lowest group with no key moving up, and the next lowest count would have to be searched for (or the groups kept in a linked list by count, as in LeetCode 432).',
                     'When min_count\'s group empties because its last key was used, where did that key go?',
                     'The learner explains both ways min_count changes and why neither needs a search.',
-                    'self.min_count and the gold row', 'lfu')),
+                    'self.min_count and the gold row', 'run', 'lfu-cache')),
                 step('write-it', 'Write it with an OrderedDict per count', 'The map and the linked list become vals, counts and groups (a defaultdict of OrderedDict, imported from collections) and min_count. _touch moves a key up one group; get touches on a hit; put touches a cached key, or evicts groups[min_count]\'s oldest key when full and adds the new key to group 1.', code=lfu),
             ],
         },

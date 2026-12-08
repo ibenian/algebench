@@ -25,10 +25,26 @@ test('only what changes is typed: a new line at the end is Enter then the line, 
 
 test('a new line\'s indentation comes with its Enter; deletions go a word at a time when long', () => {
     assert.deepEqual(keystrokes('a\n    b'), ['a', '\n    ', 'b']);
+    // runs of spaces go a tab's width at a time, the rest one by one; a short run stays key by key
+    assert.deepEqual(keystrokes('        return n'), ['    ', '    ', ...'return', ' ', 'n']);
+    assert.deepEqual(keystrokes('x      # c'), ['x', '    ', ' ', ' ', '#', ' ', 'c']);
+    assert.deepEqual(keystrokes('a  b', 2), ['a', '  ', 'b']);
     assert.deepEqual(backspaces('abc', 3), [1, 1, 1]);
     const words = backspaces('total = count + prefix', 22);
     assert.equal(words.reduce((s, n) => s + n, 0), 22);
     assert.ok(words.length < 10, 'a word at a time');
+    // over FAST_DELETE: one line goes a word at a time, several a line at a time, then the first line's rest by size
+    const one = 'x = alpha + beta + gamma + delta + epsilon + zeta + eta + theta';
+    const oneBites = backspaces(one, one.length);
+    assert.equal(oneBites.reduce((s, n) => s + n, 0), one.length);
+    assert.ok(oneBites.length < 20 && oneBites.some(n => n > 1), 'a word at a time');
+    const many = 'def f(n):\n    total = 0\n    for i in range(n):\n        total += i\n    return total';
+    const from = many.indexOf('al = 0');   // the deletion starts inside line 2: its rest goes by size
+    const bites = backspaces(many, many.length - from);
+    assert.equal(bites.reduce((s, n) => s + n, 0), many.length - from);
+    assert.deepEqual(bites.slice(0, 3), ['\n    return total', '\n        total += i', '\n    for i in range(n):'].map(l => l.length));
+    assert.deepEqual(bites.slice(3), [1, 1, 1, 1, 1, 1], 'the six left on line 2, one by one');
+    assert.deepEqual(backspaces('a\nb\nc', 5), [1, 1, 1, 1, 1], 'a short deletion stays key by key');
 });
 
 test('typing slows after a line and between words, never stalls', () => {

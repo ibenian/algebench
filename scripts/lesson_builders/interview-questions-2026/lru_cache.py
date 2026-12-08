@@ -336,7 +336,7 @@ def ops_rows(table):
         {'id': 'answers', 'type': 'graph', 'label': 'answers', 'lengthExpr': str(len(OPS)), 'valueExpr': f"arrayAt({col(table, 'results')}, idx)",
          'positionExpr': [OPS_X, '4.0', '0'], 'nodeShape': 'rect', 'nodeWidth': OPS_W, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
          'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
-         'colorExpr': f"arrayAt({col(table, 'results')}, idx) == '' ? '#1f262f' : (arrayAt({col(table, 'results')}, idx) == '-1' ? '#7a3550' : '#2c5a4c')"},
+         'colorExpr': f"equalText(arrayAt({col(table, 'results')}, idx), '') ? '#1f262f' : (equalText(arrayAt({col(table, 'results')}, idx), '-1') ? '#7a3550' : '#2c5a4c')"},
         *row_labels(),
     ]
 
@@ -352,7 +352,7 @@ def optimal_elements(table='trace'):
          'idExpr': at('ids'), 'animateMoves': True, 'animationMs': 500,
          'positionExpr': [at('xs'), at('ys'), '0'], 'nodeShape': 'rect', 'nodeWidth': 1.45, 'nodeHeight': 0.72, 'nodeCornerRadius': 0.18,
          'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
-         'colorExpr': f"idx == {c('lru')} ? '{PINK}' : (idx == {c('node')} ? '{GOLD}' : (arrayAt({c('ids')}, idx) == 'head' or arrayAt({c('ids')}, idx) == 'tail' ? '{GREY}' : '{BLUE}'))",
+         'colorExpr': f"idx == {c('lru')} ? '{PINK}' : (idx == {c('node')} ? '{GOLD}' : (equalText(arrayAt({c('ids')}, idx), 'head') or equalText(arrayAt({c('ids')}, idx), 'tail') ? '{GREY}' : '{BLUE}'))",
          'connectTo': [
              {'indexExpr': at('nxt'), 'pinned': True, 'arrow': True, 'arcCenterExpr': [at('nxtCx'), at('nxtCy'), '0'], 'colorExpr': f"'{TEAL}'", 'labelExpr': "'next'"},
              {'indexExpr': at('prv'), 'pinned': True, 'arrow': True, 'arcCenterExpr': [at('prvCx'), at('prvCy'), '0'], 'colorExpr': f"'{VIOLET}'", 'labelExpr': "'prev'"},
@@ -369,7 +369,7 @@ def optimal_elements(table='trace'):
         {'id': 'size', 'type': 'expression_label', 'position': [5.6, -2.3, 0],
          'textExpr': f"concat('size ', {c('size')}, ' / capacity {CAPACITY}')"},
         {'id': 'returned', 'type': 'expression_label', 'position': [6.6, -3.2, 0],
-         'textExpr': f"{c('ret')} == '' ? '' : concat('returns ', {c('ret')})"},
+         'textExpr': f"equalText({c('ret')}, '') ? '' : concat('returns ', {c('ret')})"},
     ]
 
 
@@ -387,7 +387,7 @@ def brute_elements(table='brute'):
         {'id': 'checks', 'type': 'expression_label', 'position': [6.6, -1.6, 0],
          'textExpr': f"concat('list steps so far: ', {c('checks')})"},
         {'id': 'returned', 'type': 'expression_label', 'position': [6.6, -2.5, 0],
-         'textExpr': f"{c('ret')} == '' ? '' : concat('returns ', {c('ret')})"},
+         'textExpr': f"equalText({c('ret')}, '') ? '' : concat('returns ', {c('ret')})"},
     ]
 
 
@@ -623,7 +623,6 @@ def threaded_run():
 
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows (the grid, the way back and on)."""
-    import lfu_cache  # here, not at the top: it imports this module's helpers
     optimal, brute = optimal_trace(), brute_trace()
     clear = [{'id': '*'}, {'type': 'slider'}]
     # reset: going back to a run brings its slider back as it was, not at the position of the step after it.
@@ -650,13 +649,11 @@ def steps(card_ids, keep):
                        'valueExpr': "arrayAt(dataTable('lru_input', 0, 'expected'), idx)",
                        'positionExpr': [OPS_X, '4.0', '0'], 'nodeShape': 'rect', 'nodeWidth': OPS_W, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
                        'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
-                       'colorExpr': "arrayAt(dataTable('lru_input', 0, 'expected'), idx) == '-1' ? '#7a3550' : (arrayAt(dataTable('lru_input', 0, 'expected'), idx) == 'null' ? '#1f262f' : '#2c5a4c')"}
+                       'colorExpr': "equalText(arrayAt(dataTable('lru_input', 0, 'expected'), idx), '-1') ? '#7a3550' : (equalText(arrayAt(dataTable('lru_input', 0, 'expected'), idx), 'null') ? '#1f262f' : '#2c5a4c')"}
     threaded = threaded_run()
     files.append(threaded['codeFile'])
-    lfu_file, lfu_data, lfu_step = lfu_cache.step_parts()
-    files.append(lfu_file)
     data = {'trace': optimal, 'brute': brute, 'lru_input': [{'calls': [call(op) for op in OPS], 'expected': EXPECTED}],
-            threaded['table']: threaded['rows'], **lfu_data}
+            threaded['table']: threaded['rows']}
     run = threaded['step']
     return files, data, [
         {'id': 'problem', 'title': 'The problem',
@@ -694,7 +691,6 @@ def steps(card_ids, keep):
          # The threads lesson's view: its run is laid out for it (x ±6, y ±4).
          'camera': {'position': [0, 0, 9], 'target': [0, 0, 0]},
          'remove': clear, 'sliders': run['sliders'], 'codeRef': run['codeRef'], 'add': [*keep, *run['add']]},
-        {**lfu_step, 'remove': clear, 'add': [*keep, *lfu_step['add']]},
         {'id': 'practice', 'title': 'Practice next', 'description': 'LeetCode 146 LRU Cache, then 460 LFU Cache, then 432 All O(1) Data Structure: the same map + linked list idea, harder bookkeeping.',
          'prompt': 'Suggest the practice order: LRU Cache (146) from scratch without notes, then LFU Cache (460), then All O(1) Data Structure (432). Ask the learner what changes in LFU: a list per frequency and a min-frequency pointer.',
          'remove': clear,

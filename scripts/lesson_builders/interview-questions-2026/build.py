@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
 import knowledge  # noqa: E402
 import lru_cache  # noqa: E402
+import lfu_cache  # noqa: E402
 import derivations  # noqa: E402
 from questions import COMPANIES, COMPANY_COLOR, EVIDENCE, QUESTIONS, TIER_FILL, TIERS  # noqa: E402
 
@@ -32,6 +33,9 @@ TEXT = '#c9d4e2'
 ORDER = ['core', 'next', 'design', 'skim']
 # Questions whose steps are built (each module's steps(card_ids, keep) gives its code files, data and steps).
 BUILT = {'lru-cache': lru_cache.steps}
+# Follow-up scenes, each after its question: (its description, scene_parts(keep) giving its code files, data and steps).
+FOLLOW_UPS = [(lfu_cache.FOLLOW_UP, lfu_cache.scene_parts)]
+FOLLOWS = {f['after']: f for f, _ in FOLLOW_UPS}
 
 
 def number(q):
@@ -165,7 +169,9 @@ def question_scene(q, nxt):
               ('builds', row([{'id': b, 'name': f"Builds on: {number(BY_ID[b])}. {BY_ID[b]['short']}", 'color': TIER_FILL[BY_ID[b]['tier']]}
                               for b in q['builds_on']], -1.0, 6.0), 5.8),
               ('back', [{'id': 'index', 'name': '◀ Study map', 'color': NAV, 'x': -4.6, 'y': -4.3}], 3.0)]
-    if nxt:
+    if q['id'] in FOLLOWS:   # its follow-up scene comes next
+        groups.append(('next', [{'id': FOLLOWS[q['id']]['id'], 'name': f"Next, follow-up: {FOLLOWS[q['id']]['short']} ▶", 'color': NAV, 'x': 5.6, 'y': -4.3}], 7.6))
+    elif nxt:
         groups.append(('next', [{'id': nxt['id'], 'name': f"Next: {number(nxt)}. {nxt['short']} ▶", 'color': NAV, 'x': 5.6, 'y': -4.3}], 7.6))
     groups = [g for g in groups if g[1]]
 
@@ -240,14 +246,71 @@ def question_scene(q, nxt):
     }
 
 
+def follow_up_scene(f, parts, nxt):
+    """A follow-up's scene, after its question: its title and the way back and on, then its built steps."""
+    q = BY_ID[f['after']]
+    colour = TIERS[q['tier']][0]
+    title = f['title']
+    nav = [('back', [{'id': q['id'], 'name': f"◀ {number(q)}. {q['short']}", 'color': NAV, 'x': -4.6, 'y': -4.3}], 3.4)]
+    if nxt:
+        nav.append(('next', [{'id': nxt['id'], 'name': f"Next: {number(nxt)}. {nxt['short']} ▶", 'color': NAV, 'x': 5.6, 'y': -4.3}], 7.6))
+    texts = [('title', title, [1.5, 6.6, 0], colour, 18),
+             ('facts', f"Follow-up to {number(q)}. {q['title']} · {f['difficulty']}", [1.5, 5.7, 0], TEXT, 13),
+             ('pattern', f['pattern'], [1.5, 5.0, 0], TEXT, 12)]
+    elements = [GRID, *({'id': id, 'type': 'text', 'text': t, 'position': p, 'color': c, 'fontSize': s} for id, t, p, c, s in texts),
+                *({'id': name, 'type': 'graph', 'label': name, 'lengthExpr': str(len(rows)),
+                   'valueExpr': f"dataTable('{name}', idx, 'name')", 'itemType': 'string',
+                   'positionExpr': [f"dataTable('{name}', idx, 'x')", f"dataTable('{name}', idx, 'y')", '0'],
+                   'nodeShape': 'rect', 'nodeWidth': width, 'nodeHeight': 0.62, 'nodeCornerRadius': 0.2,
+                   'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane', 'colorExpr': f"dataTable('{name}', idx, 'color')",
+                   'onClick': [{'action': 'goToScene', 'sceneExpr': f"dataTable('{name}', idx, 'id')"}]} for name, rows, width in nav)]
+    keep = [e for e in elements if e['id'] in ('grid',)]
+    files, data, steps = parts(keep)
+    plan = '\n'.join(f"{i + 1}. **{s['title']}**: {s['description']}" for i, s in enumerate(steps))
+    problems = '\n'.join(f'- LeetCode {num}: {name}' for num, name in f['lc'])
+    markdown = f"""# {title}
+
+**Follow-up to {number(q)}. {q['title']}** · **Difficulty:** {f['difficulty']} · **Pattern:** {f['pattern']}
+
+**Why it is here.** {f['why']}
+
+## {f['key_point'][0]}
+
+{f['key_point'][1]}
+
+## Problems
+
+{problems}
+
+## The steps of this scene
+
+{plan}
+
+*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*""" + (f"\n\n**Next:** {number(nxt)}. {nxt['title']}." if nxt else '')
+    return files, {
+        'id': f['id'], 'title': title, 'description': f"Follow-up to {number(q)}. {q['short']} · {f['difficulty']}",
+        'range': RANGE, 'camera': QCAM, 'data': {**{name: rows for name, rows, _ in nav}, **data}, 'markdown': markdown,
+        'prompt': f"A follow-up to interview question {number(q)}, {q['title']}: {f['title']} (LeetCode {f['lc'][0][0]}). Pattern: {f['pattern']}. {f['why']} Help the learner get from LRU to LFU: what changes in the eviction rule, the brute force, the insight, the O(1) solution.",
+        'elements': elements, 'steps': [{'camera': RUN_CAM, **s} for s in steps], 'stepPlayback': {'slider': 'frame', 'intervalMs': 1200},
+    }
+
+
 def build():
-    scenes, code_files = [index_scene()], []
+    scenes, code_files, order = [index_scene()], [], []
     for i, q in enumerate(QUESTIONS):
-        files, scene = question_scene(q, QUESTIONS[i + 1] if i + 1 < len(QUESTIONS) else None)
+        nxt = QUESTIONS[i + 1] if i + 1 < len(QUESTIONS) else None
+        files, scene = question_scene(q, nxt)
         code_files += files
         scenes.append(scene)
+        order.append(q)
+        for f, parts in FOLLOW_UPS:
+            if f['after'] == q['id']:
+                files, scene = follow_up_scene(f, parts, nxt)
+                code_files += files
+                scenes.append(scene)
+                order.append({**f, 'steps': [(s['id'], s['title'], s['description']) for s in scene['steps']]})
     return {'title': 'Big-tech interview questions (2026): what to study first', 'glossary': knowledge.glossary(),
-            'knowledgeGraph': knowledge.knowledge_graph(QUESTIONS), 'codeFiles': code_files,
+            'knowledgeGraph': knowledge.knowledge_graph(order), 'codeFiles': code_files,
             # From one implementation to another (derivations.py): Type along's Derivations.
             'codeDerivations': derivations.code_derivations(), 'scenes': scenes}
 

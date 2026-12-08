@@ -73,8 +73,9 @@ QUESTIONS = [
          'A list ordered by use: O(n) to find a key and move it to the front.',
          'A hash map finds the node in O(1); a doubly linked list moves it and drops the tail in O(1). Each covers what the other cannot.',
          'The map from key to node, the list with sentinel head and tail, and the four pointer updates of a move.',
-         step('thread-safe', 'Follow-up: make it thread-safe', 'One lock around get and put first, then why a read is a write here (it moves the node), and striping by key.'),
-         step('lfu', 'Follow-up: LFU instead of LRU', 'Evict the least used key, the least recent among ties: a group per use count, each in LRU order, and the lowest count in use.'))},
+         step('thread-safe', 'Follow-up: make it thread-safe', 'One lock around get and put first, then why a read is a write here (it moves the node), and striping by key.')),
+     # LFU, its follow-up, has a scene of its own after this one (build.py, FOLLOW_UPS).
+     'follow_up': 'lfu-cache'},
     {'id': 'topological-sort', 'short': 'Course Schedule', 'title': 'Course Schedule (topological sort)', 'tier': 'core', 'lc': [(207, 'Course Schedule'), (210, 'Course Schedule II')],
      'difficulty': 'Medium', 'pattern': 'Topological sort (Kahn / DFS)',
      'why': 'Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work.',

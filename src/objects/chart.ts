@@ -324,6 +324,7 @@ interface SeriesSpec {
     pointLabelExpr?: unknown;
     pointLabelWidth?: unknown;
     legendExpr?: unknown;
+    depth?: unknown;
 }
 
 interface LineSpec {
@@ -530,6 +531,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
         px: number[]; py: number[];                        // current sample values (data units)
         pointLabels: string[];
         pointLabelWidth: number;                           // the width a point's label may take, in data units of the paper
+        depth: number;                                     // how far off the plane the series stands, in units of the size
         node: MathBoxNode | null; data: MathBoxNode | null; entry: LineEntry | null;
     }
     const seriesSpecs = Array.isArray(chart.series) ? (chart.series as SeriesSpec[]) : [];
@@ -562,6 +564,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
             px: new Array(n).fill(0), py: new Array(n).fill(0),
             pointLabels: new Array(n).fill(''),
             pointLabelWidth: Number(sp.pointLabelWidth) > 0 ? Number(sp.pointLabelWidth) : 1.5,
+            depth: Number.isFinite(Number(sp.depth)) ? Number(sp.depth) : 0,
             node: null, data: null, entry: null,
         });
     });
@@ -862,7 +865,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
                 continue;
             }
             const [h, v] = toPlane(x, y);
-            pts.push(at(h, v, lift * 3));
+            pts.push(at(h, v, lift * 3 + s.depth));
         }
         return pts;
     };

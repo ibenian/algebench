@@ -588,7 +588,17 @@ export function setupCodePanel(): void {
         const asJson=document.createElement('button');asJson.type='button';asJson.className='code-copy-btn';asJson.innerHTML=BRACES_ICON;
         const pre=document.createElement('pre');pre.className='code-structure-json sv-json';pre.hidden=true;figure.append(pre);
         const paintJson=()=>{const on=!pre.hidden,t=on?'Show the illustration':'Show this illustration as JSON';asJson.title=t;asJson.setAttribute('aria-label',t);asJson.setAttribute('aria-pressed',String(on));};
-        asJson.addEventListener('click',()=>{pre.hidden=!pre.hidden;if(!pre.hidden)pre.textContent=json();figure.classList.toggle('sv-as-json',!pre.hidden);paintJson();});
+        // Esc goes back to the drawing, before any other Esc (leaving fullscreen, closing a panel) sees the key.
+        const onEsc=(e:KeyboardEvent)=>{
+            if(e.key!=='Escape')return;
+            if(!figure.isConnected){document.removeEventListener('keydown',onEsc,true);return;}
+            e.preventDefault();e.stopPropagation();setJson(false);
+        };
+        const setJson=(on:boolean)=>{
+            pre.hidden=!on;if(on)pre.textContent=json();figure.classList.toggle('sv-as-json',on);paintJson();
+            if(on)document.addEventListener('keydown',onEsc,true);else document.removeEventListener('keydown',onEsc,true);
+        };
+        asJson.addEventListener('click',()=>setJson(!figure.classList.contains('sv-as-json')));
         paintJson();
         const keep=document.createElement('button');keep.type='button';keep.className='code-copy-btn';keep.innerHTML=NOTEBOOK_ICON;
         keep.title='Add this illustration to your notebook';keep.setAttribute('aria-label',keep.title);
