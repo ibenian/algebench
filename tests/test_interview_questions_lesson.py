@@ -143,3 +143,34 @@ def test_illustration_texts_fit_the_renderer():
         for key in ('structure', 'recipe'):
             for path, text in strings(f.get(key) or {}, f"{f['id']}.{key}"):
                 assert len(text) <= limit, f'{path}: {len(text)} > {limit}: {text}'
+
+
+def _function_code(source, name):
+    """A top-level def or class as Type along resolves it (topLevelFunctions in src/code-alternatives.ts)."""
+    import re
+    lines, found, end = source.split('\n'), None, None
+    for k, text in enumerate(lines):
+        if not text.strip() or text[0].isspace() or text[0] in '@#)]}':
+            if found is not None and end is not None and text.strip():
+                end = k
+            continue
+        if found is not None and end is not None:
+            break
+        m = re.match(r'(?:async\s+)?(?:def|class)\s+(\w+)', text)
+        if m and m.group(1) == name:
+            found = end = k
+    assert found is not None, name
+    return '\n'.join(lines[found:end + 1]).rstrip()
+
+
+def test_code_derivations_end_on_their_target():
+    lesson = json.loads(build.render())
+    files = {f['id']: f['source'] for f in lesson['codeFiles']}
+    derivations = lesson['codeDerivations']
+    assert {d['id'] for d in derivations} == {'lru-list-to-linked', 'lru-to-lfu'}
+    for d in derivations:
+        _function_code(files[d['from']['file']], d['from']['function'])
+        target = _function_code(files[d['to']['file']], d['to']['function'])
+        coded = [s for s in d['steps'] if 'code' in s]
+        assert coded and coded[-1] is d['steps'][-1], d['id']
+        assert coded[-1]['code'] == target, f"{d['id']}: the last step must be the target exactly"

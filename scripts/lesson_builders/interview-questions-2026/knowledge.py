@@ -214,6 +214,7 @@ STEP_CONCEPTS = [
     ('lru-cache', 'insight', ['dsa.hash-map', 'dsa.doubly-linked-list']),
     ('lru-cache', 'optimal', ['dsa.lru-cache', 'dsa.sentinel', 'dsa.cache-eviction']),
     ('lru-cache', 'thread-safe', ['cs.mutex', 'sysd.race-condition']),
+    ('lru-cache', 'lfu', ['dsa.lfu-cache', 'dsa.cache-eviction']),
     ('lru-cache', 'practice', ['dsa.lfu-cache']),
     ('topological-sort', 'optimal', ['dsa.kahn', 'dsa.in-degree']),
     ('rate-limiter', 'sliding-log', ['sysd.sliding-window-log']),

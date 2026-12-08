@@ -623,6 +623,7 @@ def threaded_run():
 
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows (the grid, the way back and on)."""
+    import lfu_cache  # here, not at the top: it imports this module's helpers
     optimal, brute = optimal_trace(), brute_trace()
     clear = [{'id': '*'}, {'type': 'slider'}]
     # reset: going back to a run brings its slider back as it was, not at the position of the step after it.
@@ -652,8 +653,10 @@ def steps(card_ids, keep):
                        'colorExpr': "arrayAt(dataTable('lru_input', 0, 'expected'), idx) == '-1' ? '#7a3550' : (arrayAt(dataTable('lru_input', 0, 'expected'), idx) == 'null' ? '#1f262f' : '#2c5a4c')"}
     threaded = threaded_run()
     files.append(threaded['codeFile'])
+    lfu_file, lfu_data, lfu_step = lfu_cache.step_parts()
+    files.append(lfu_file)
     data = {'trace': optimal, 'brute': brute, 'lru_input': [{'calls': [call(op) for op in OPS], 'expected': EXPECTED}],
-            threaded['table']: threaded['rows']}
+            threaded['table']: threaded['rows'], **lfu_data}
     run = threaded['step']
     return files, data, [
         {'id': 'problem', 'title': 'The problem',
@@ -691,6 +694,7 @@ def steps(card_ids, keep):
          # The threads lesson's view: its run is laid out for it (x ±6, y ±4).
          'camera': {'position': [0, 0, 9], 'target': [0, 0, 0]},
          'remove': clear, 'sliders': run['sliders'], 'codeRef': run['codeRef'], 'add': [*keep, *run['add']]},
+        {**lfu_step, 'remove': clear, 'add': [*keep, *lfu_step['add']]},
         {'id': 'practice', 'title': 'Practice next', 'description': 'LeetCode 146 LRU Cache, then 460 LFU Cache, then 432 All O(1) Data Structure: the same map + linked list idea, harder bookkeeping.',
          'prompt': 'Suggest the practice order: LRU Cache (146) from scratch without notes, then LFU Cache (460), then All O(1) Data Structure (432). Ask the learner what changes in LFU: a list per frequency and a min-frequency pointer.',
          'remove': clear,

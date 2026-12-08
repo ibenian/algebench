@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
 import knowledge  # noqa: E402
 import lru_cache  # noqa: E402
+import derivations  # noqa: E402
 from questions import COMPANIES, COMPANY_COLOR, EVIDENCE, QUESTIONS, TIER_FILL, TIERS  # noqa: E402
 
 OUT = ROOT / 'scenes/draft/interview-questions-2026.json'
@@ -246,7 +247,9 @@ def build():
         code_files += files
         scenes.append(scene)
     return {'title': 'Big-tech interview questions (2026): what to study first', 'glossary': knowledge.glossary(),
-            'knowledgeGraph': knowledge.knowledge_graph(QUESTIONS), 'codeFiles': code_files, 'scenes': scenes}
+            'knowledgeGraph': knowledge.knowledge_graph(QUESTIONS), 'codeFiles': code_files,
+            # From one implementation to another (derivations.py): Type along's Derivations.
+            'codeDerivations': derivations.code_derivations(), 'scenes': scenes}
 
 
 def render():
