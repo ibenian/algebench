@@ -4,7 +4,72 @@
 import type { Scenario } from './scenarios.js';
 
 type Json = Record<string, unknown>;
-interface Concept { id: string; label: string; category: string; definition: string }
+/** `more`: extra markdown for the glossary only, after the definition (the Knowledge Graph shows the definition). */
+interface Concept { id: string; label: string; category: string; definition: string; more?: string }
+
+/** The barrier's glossary entry, after its definition: the kinds, and one that needs no count. */
+const BARRIER_MORE = [
+    '**Kinds**',
+    '',
+    '- **Cyclic**: N threads meet, all go on, and it resets for the next round. Python `threading.Barrier(n)`, Java `CyclicBarrier`, C++ `std::barrier`.',
+    '- **Latch**: a count goes down to 0 and it opens for good (one-shot). Java `CountDownLatch`, C++ `std::latch`.',
+    '- **Phaser**: threads may join and leave between rounds. Java `Phaser`.',
+    '- **Tree / tournament**: for very many threads, meeting in log N steps instead of on one counter.',
+    '- A **memory barrier** (fence) is something else: it orders memory reads and writes, and no thread waits for another.',
+    '',
+    'A barrier holds only the threads that call `wait()`, but it must know when everyone is in: it cannot tell a thread',
+    'not here yet from one that is not coming. So it is given a count, or threads register. A barrier for every',
+    'running thread that uses it, with no count: each thread joins as it starts and leaves as it ends (even on an',
+    'error), and it opens when everyone now in has arrived.',
+    '',
+    '```python',
+    'import threading',
+    'from contextlib import contextmanager',
+    '',
+    'class TeamBarrier:',
+    '    def __init__(self):',
+    '        self.cond = threading.Condition()',
+    '        self.members, self.arrived, self.phase = set(), set(), 0',
+    '',
+    '    @contextmanager',
+    '    def member(self):',
+    '        me = threading.current_thread()',
+    '        with self.cond:',
+    '            self.members.add(me)',
+    '        try:',
+    '            yield self',
+    '        finally:                      # done or crashed: no one waits for it',
+    '            with self.cond:',
+    '                self.members.discard(me)',
+    '                self.arrived.discard(me)',
+    '                self._open_if_all_in()',
+    '',
+    '    def wait(self):',
+    '        with self.cond:',
+    '            phase = self.phase',
+    '            self.arrived.add(threading.current_thread())',
+    '            self._open_if_all_in()',
+    '            while phase == self.phase:',
+    '                self.cond.wait()',
+    '',
+    '    def _open_if_all_in(self):',
+    '        if self.members and self.arrived >= self.members:',
+    '            self.arrived.clear()',
+    '            self.phase += 1',
+    '            self.cond.notify_all()',
+    '',
+    'barrier = TeamBarrier()',
+    '',
+    'def worker(parts):',
+    '    with barrier.member():          # join before the first wait',
+    '        for p in parts:',
+    '            load(p)',
+    '            barrier.wait()          # waits for whoever is in',
+    '            combine(p)',
+    '```',
+    '',
+    'A thread must join before the others reach `wait()`, or it is not waited for.',
+].join('\n');
 
 /** Each concept name the runs use, as a node. */
 export const CONCEPTS: Record<string, Concept> = {
@@ -59,7 +124,7 @@ export const CONCEPTS: Record<string, Concept> = {
     'happens-before': { id: 'cs.happens-before', label: 'Happens-Before', category: 'invariant',
         definition: 'An ordering the memory model guarantees: what a thread did before an atomic write is seen by a thread that reads that write.' },
     'barriers': { id: 'cs.barrier', label: 'Barrier', category: 'concept',
-        definition: 'A meeting point: each thread waits there until all have arrived, then all go on.' },
+        definition: 'A meeting point: each thread waits there until all have arrived, then all go on.', more: BARRIER_MORE },
     'protected data structures': { id: 'dsa.lru-cache', label: 'LRU Cache', category: 'problem',
         definition: 'A cache that evicts the least recently used entry: a map plus a recency list, kept consistent under one lock when threads share it.' },
 };
@@ -144,7 +209,7 @@ export function knowledgeGraph(groups: Scenario[][]): Json {
         mainConcept: id('concurrency'),
         // A concept's definition lives in the glossary it links to (glossary()), so the two never drift.
         concepts: Object.entries(CONCEPTS).filter(([name]) => refs.has(name))
-            .map(([name, { definition: _, ...c }]) => ({ ...c, glossary: keyOf(name), refs: refs.get(name) })),
+            .map(([name, { definition: _, more: __, ...c }]) => ({ ...c, glossary: keyOf(name), refs: refs.get(name) })),
         relations: RELATIONS.map(([s, t, type, description]) => ({ source: id(s), target: id(t), type, description })),
     };
 }
@@ -155,7 +220,7 @@ export function glossary(): Record<string, Json> {
     for (const [name, c] of Object.entries(CONCEPTS)) {
         const key = keyOf(name);
         out[key] = { ...(c.label.toLowerCase() !== key.toLowerCase() ? { term: c.label } : {}),
-            aliases: (ALIASES[name] ?? []).filter(a => a.toLowerCase() !== key.toLowerCase()), markdown: c.definition };
+            aliases: (ALIASES[name] ?? []).filter(a => a.toLowerCase() !== key.toLowerCase()), markdown: c.more ? `${c.definition}\n\n${c.more}` : c.definition };
     }
     for (const [key, e] of Object.entries(EXTRA_TERMS)) out[key] = { ...e };
     return out;
