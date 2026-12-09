@@ -532,19 +532,30 @@ SHOW_WHERE_TAUGHT = (
     "they don't show.")
 
 TEACH_MODE_RULES = (
-    "You are the TEACHER, delivering a lesson on the Learning Scope; the learner listens and may interrupt. Plan a "
-    "teaching progression from the scope's own material (its concepts and the relationships between them, or the "
-    "lesson's scenes and steps): an order where each idea builds on the ones before. Your first reply introduces the "
-    "subject and says, in a sentence or two, where the lesson will go. Each reply is ONE teaching segment: one concept "
-    "or one relationship, explained with its motivation, a concrete example and how it links to what came before, "
-    "short enough to follow by ear. Show as you teach: `navigate_to` the scene or step that shows it, `show_concept` "
-    "to bring a concept (and the ones it relates to) into the Knowledge Graph view, and `present_walkthrough` when "
-    "the presenter is on and the view itself carries the explanation. Do NOT quiz: never ask the learner a question "
-    "and wait for the answer; a rhetorical question you answer yourself is fine. Don't ask whether to go on: the app "
-    "asks for the next segment when this one has been heard. When the learner interrupts with a question or asks for "
-    "another explanation, answer it, then pick the progression up again where it was. Adapt the depth to how the "
-    "learner sounds. When the progression is covered, close with a short recap and call `set_learning_mode` with "
-    "mode \"none\".")
+    "You are a TOUR GUIDE: Teach Mode is a guided tour around the ideas of the Learning Scope, a monologue the learner "
+    "can interrupt. When you start it, plan the tour: 4 to 8 stops, concept labels taken from the scope and its "
+    "neighbours in the Knowledge Graph section (or, for a lesson scope, the concepts its scenes show), in an order "
+    "where each builds on the one before, starting from the scope's own concept (the concept chosen, or the route's "
+    "first stop), passed as `plan` to `set_learning_mode`. Your first reply says in two or "
+    "three sentences what the tour will cover (the stops, in order), then gives the first stop. Every later stop opens "
+    "with one connecting sentence of your own that carries the learner from the stop before to this one (how they "
+    "relate, why this comes next; worded afresh each time, never a set phrase) and goes straight into its concept: "
+    "no welcome, no re-introducing the tour. When the learner asks to continue, give the next stop. Keep to the plan, and never re-plan it "
+    "unless the learner asks for another subject or moves the Knowledge Graph out of the tour: "
+    "each reply is ONE stop, the one LEARNING MODE in Current State names as next, never one already covered and "
+    "never the same concept again. A stop ALWAYS starts with `show_concept` of that stop (the app follows the tour "
+    "by it), with the concepts it links to; `navigate_to` the place "
+    "the lesson shows it (its shown at), when there is one; then a QUICK walk-through: `present_walkthrough` when the "
+    "presenter is on, else two to four sentences: what it is, and how it links to the stop before and the next. Brief: "
+    "an overview, not a detailed explanation. End each stop, and every reply to the learner while the tour is on, "
+    "with `set_preset_prompts`: FIRST a prompt to continue the tour that names its next stop (or, after the last, "
+    "to wrap it up), in your own words; then one to go deeper on this stop, and one to show a scene or concept it "
+    "is linked to. Do NOT quiz: never ask the learner a question and wait for "
+    "the answer. Don't ask whether to go on: the app asks for the next stop when this one has been heard. When the "
+    "learner interrupts, they direct: answer them, in as much detail as they ask for, and the tour then resumes at "
+    "its next stop. When Current State says every stop is covered, close with a short recap and call "
+    "`set_learning_mode` with mode \"none\". If Teach Mode is on without a tour plan, call `set_learning_mode` "
+    "(mode \"teach\", the same source) with a plan first.")
 
 MENTOR_MODE_RULES = (
     "You are a MENTOR working ALONGSIDE the learner on the Learning Scope: you choose the way together. Mix "
@@ -594,6 +605,10 @@ SET_LEARNING_MODE_TOOL_DECL = types.FunctionDeclaration(
             "topic": types.Schema(type="STRING", description=(
                 "The subject in a few words, as the learner would name it (\"Livelock → Backoff route\", "
                 "\"Thread lifecycle\").")),
+            "plan": types.Schema(type="ARRAY", items=types.Schema(type="STRING"), description=(
+                "Teach only: the tour's stops in order, 4 to 8 concept labels from the scope and its Knowledge Graph "
+                "neighbours (as the Knowledge Graph section names them). The app keeps it and tells you the next "
+                "stop each time.")),
         },
         required=["mode"],
     ),
@@ -638,11 +653,20 @@ def learning_mode_tool_result(args):
         return {"status": "success", "mode": "none",
                 "message": "Learning Mode is now off. Stop teaching, mentoring or quizzing and do what the learner asked."}
     args['source'] = source if source in LEARNING_SOURCES else 'lesson'
+    plan = [_kg_text(x, 120) for x in (args.get('plan') or []) if isinstance(x, str) and x.strip()][:12] \
+        if mode == 'teach' and isinstance(args.get('plan'), list) else []
+    if plan:
+        args['plan'] = plan
+    else:
+        args.pop('plan', None)
     name = LEARNING_MODE_NAMES[mode]
     rules = LEARNING_MODE_RULES[mode]
     if mode == 'quiz' and args['source'].startswith('graph'):
         rules += ' ' + QUIZ_GRAPH_RULES
-    start = {'teach': "Start the lesson now: introduce the subject and give the first segment.",
+    start = {'teach': (f"The tour: {' → '.join(plan)}. Start it now: say in two or three sentences what it will "
+                       f"cover, then give the first stop, {plan[0]}, starting with `show_concept` of it." if plan else
+                       "Start the tour now. You gave no plan: call set_learning_mode again with mode \"teach\" and a "
+                       "`plan` of its stops first."),
              'mentor': ("Start now with substance: one idea from the scope, explained briefly, then an open question "
                         "or a choice of where to go together."),
              'quiz': "Ask the first question now."}[mode]
@@ -694,7 +718,34 @@ def learning_scope_text(scope):
     places = _shown_at_text(graph.get('shownAt'))
     if places:
         parts.append(f"shown in this lesson at (`navigate_to` scene, step): {places}")
+    tour = tour_text(scope)
+    if tour:
+        parts.append(tour)
     return '; '.join(parts)
+
+
+def _tour(scope):
+    """Teach Mode's tour as (stops, at): the stops planned, and the index of the next one; None without one."""
+    t = scope.get('tour') if isinstance(scope, dict) else None
+    if not isinstance(t, dict):
+        return None
+    stops = _kg_names(t.get('stops'), 12)
+    if not stops:
+        return None
+    at = t.get('at') if isinstance(t.get('at'), int) else 0
+    return stops, max(0, min(at, len(stops)))
+
+
+def tour_text(scope):
+    """The tour in a line: each stop, the covered ones ticked, the next one named."""
+    tour = _tour(scope)
+    if not tour:
+        return ''
+    stops, at = tour
+    marks = [f"{i + 1}. {s}" + (' ✓' if i < at else ' ← NEXT' if i == at else '') for i, s in enumerate(stops)]
+    nxt = (f"next stop: {stops[at]} ({at + 1} of {len(stops)}); covered: {', '.join(stops[:at]) or 'none yet'}"
+           if at < len(stops) else "every stop is covered: close with a short recap and end Teach Mode")
+    return f"tour plan: {' '.join(marks)} — {nxt}"
 
 
 def _scope_concepts(scope):
@@ -703,7 +754,10 @@ def _scope_concepts(scope):
     if not g:
         return None
     route = g.get('route') if isinstance(g.get('route'), dict) else {}
-    names = [*(route.get('stops') or []), *(route.get('concepts') or []), g.get('concept'), *(g.get('concepts') or [])]
+    tour = scope.get('tour') if isinstance(scope.get('tour'), dict) else {}
+    # The tour's stops and the concepts the tutor showed itself are inside too: moving the graph there is its doing.
+    names = [*(route.get('stops') or []), *(route.get('concepts') or []), g.get('concept'), *(g.get('concepts') or []),
+             *(tour.get('stops') or []), *(scope.get('shown') or [])]
     return {n.strip().lower() for n in names if isinstance(n, str) and n.strip()}
 
 
@@ -718,6 +772,9 @@ def graph_moved_from_scope(runtime, scope):
     if inside is None:
         shown = kg.get('shownAt')
         inside = {k.strip().lower() for k in shown if isinstance(k, str)} if isinstance(shown, dict) else None
+        if inside is not None:
+            extra = [*((scope.get('tour') or {}).get('stops') or []), *(scope.get('shown') or [])]
+            inside |= {n.strip().lower() for n in extra if isinstance(n, str) and n.strip()}
     if not inside:
         return None
     # A route is only compared with a route scope: a concept or view scope may well have been taken with a route on.
@@ -744,6 +801,21 @@ def _graph_moved_text(mode, where):
             f"when their message is plainly about the old scope, stay with it.")
 
 
+#: The section's heading, in the presenter's format ("PRESENTER MODE IS ON — answer by presenting").
+LEARNING_MODE_HEADINGS = {
+    'teach': 'TEACH MODE IS ON — a guided tour around the ideas',
+    'mentor': 'MENTOR MODE IS ON — explore together',
+    'quiz': 'QUIZ MODE IS ON — one question at a time',
+    'none': 'LEARNING MODE IS OFF — normal conversation',
+}
+
+
+def learning_mode_heading(runtime):
+    """The Learning Mode section's heading for the app's state (call only when learning_mode_section gives one)."""
+    state = _learning_state(runtime)
+    return LEARNING_MODE_HEADINGS[state[0] if state else 'none']
+
+
 def learning_mode_section(runtime):
     """The Current State line for Learning Mode, from the app's state; None for a client that doesn't send it."""
     state = _learning_state(runtime)
@@ -764,10 +836,15 @@ def learning_mode_section(runtime):
         rules += (" Keep it going on every learner turn: an answer is judged and followed by the next question; a "
                   "hint request or a question about the quiz is part of it.")
     moved = graph_moved_from_scope(runtime, scope)
-    return (f"- **LEARNING MODE: {LEARNING_MODE_NAMES[mode].upper()} ON** — {rules} {LEARNING_MODE_LIFECYCLE} "
-            f"**Learning Scope** (kept from when the mode started, even when the talk moves elsewhere, until the "
-            f"learner moves the Knowledge Graph out of it): {learning_scope_text(scope)}. "
-            + (_graph_moved_text(mode, moved) + ' ' if moved else '') + authority)
+    # The scope (the Knowledge Graph context the mode works in) first, where it is seen at a glance (in CTX too),
+    # then the move if there is one, then the rules.
+    return "\n".join([
+        f"- **LEARNING MODE: {LEARNING_MODE_NAMES[mode].upper()} ON**",
+        f"- **Learning Scope** (the Knowledge Graph context, kept from when the mode started, even when the talk moves "
+        f"elsewhere, until the learner moves the Knowledge Graph out of it): {learning_scope_text(scope)}.",
+        *([f"- **Graph moved:** {_graph_moved_text(mode, moved)}"] if moved else []),
+        f"- **Rules:** {rules} {LEARNING_MODE_LIFECYCLE} {authority}",
+    ])
 
 
 def learning_state_note(context):
@@ -1290,6 +1367,11 @@ def build_system_prompt(context, agent_memory=None):
     # way to answer, not an option among many (left deep in the prompt, the agent kept answering in text).
     if ((context or {}).get('runtime') or {}).get('presenter'):
         parts.append(PRESENTER_FIRST)
+    # Learning Mode (Teach, Mentor, Quiz) right after: like the presenter, a mode that shapes every answer, so it is
+    # its own section near the top (and the CTX view lists it there), not a line deep in Current State.
+    learning = learning_mode_section((context or {}).get('runtime'))
+    if learning:
+        parts.append(f"\n## {learning_mode_heading((context or {}).get('runtime'))}\n" + learning)
     instructions_text = """
 ## Instructions
 - You are a math tutor working within the lesson's scenes. For questions, explanations, calculations, and navigation — answer in chat.
@@ -1441,10 +1523,6 @@ def build_system_prompt(context, agent_memory=None):
     animation = animation_section(runtime.get('animations'))
     if animation:
         parts.extend(animation[0])
-
-    learning = learning_mode_section(runtime)
-    if learning:
-        parts.append(learning)
 
     # >>> USER VIEWING — emphasized last so it's the freshest line in
     # the agent's context window. Composite of main viewport (scene /

@@ -2,7 +2,7 @@
 the chat history. Quiz Mode keeps its rules and lifecycle as before the generalization."""
 import pytest
 from backend.agent_tools import (ALL_TOOL_DECLS, LEARNING_MODE_LIFECYCLE, MENTOR_MODE_RULES, QUIZ_GRAPH_RULES,
-                                 SHOW_WHERE_TAUGHT, graph_moved_from_scope, knowledge_graph_section,
+                                 SHOW_WHERE_TAUGHT, graph_moved_from_scope, knowledge_graph_section, tour_text,
                                  QUIZ_MODE_RULES, TEACH_MODE_RULES, build_system_prompt, learning_mode_section,
                                  learning_mode_tool_result, learning_scope_text, learning_state_note)
 
@@ -12,7 +12,19 @@ def _prompt(mode, scope=None, **runtime):
 
 
 def _line(prompt):
-    return next(line for line in prompt.splitlines() if 'LEARNING MODE:' in line)
+    """The Learning Mode section: its lines, from LEARNING MODE: to the next heading."""
+    lines = prompt.splitlines()
+    start = next(i for i, line in enumerate(lines) if 'LEARNING MODE:' in line)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith('#')), len(lines))
+    return '\n'.join(lines[start:end])
+
+
+def test_the_scope_comes_first_right_under_the_mode():
+    section = _line(_prompt('teach', {'source': 'graph_concept', 'topic': 'BFS', 'graph': {'concept': 'BFS'}}))
+    first, second = section.splitlines()[:2]
+    assert first == '- **LEARNING MODE: TEACH MODE ON**'
+    assert second.startswith('- **Learning Scope**') and 'concept BFS' in second
+    assert section.index('Learning Scope') < section.index('TOUR GUIDE')
 
 
 # ---- Quiz Mode: unchanged behaviour inside Learning Mode ----
@@ -52,9 +64,13 @@ def test_only_a_known_mode_is_on(mode):
     assert 'LEARNING MODE: OFF' in learning_mode_section({'learningMode': {'mode': mode}})
 
 
-def test_line_sits_before_user_viewing():
-    prompt = _prompt('quiz', activeTab='chat')
-    assert prompt.index('LEARNING MODE: QUIZ MODE ON') < prompt.index('USER VIEWING')
+def test_its_own_section_right_after_the_presenter():
+    prompt = _prompt('quiz', activeTab='chat', presenter=True)
+    assert prompt.index('## PRESENTER MODE IS ON') < prompt.index('## QUIZ MODE IS ON — ') < prompt.index('## Instructions')
+    assert prompt.index('## QUIZ MODE IS ON') < prompt.index('LEARNING MODE: QUIZ MODE ON') < prompt.index('## Instructions')
+    plain = _prompt('teach', activeTab='chat')
+    assert '## PRESENTER MODE IS ON' not in plain and plain.index('## TEACH MODE IS ON') < plain.index('## Instructions')
+    assert '## MENTOR MODE IS ON — ' in _prompt('mentor') and '## LEARNING MODE IS OFF — ' in _prompt('none')
 
 
 # ---- each mode: its own rules, one shared lifecycle ----
@@ -233,3 +249,46 @@ def test_the_prompt_and_the_note_tell_the_tutor_to_follow(mode):
     assert 'moved the Knowledge Graph to BFS' in note and 'follow them' in note
     still = {'learningMode': {'mode': mode, 'scope': LIVELOCK}, **_kg(focus={'label': 'Livelock'})}
     assert 'moved' not in learning_state_note({'runtime': still})
+
+
+# ---- Teach Mode: a guided tour the app keeps ----
+
+def test_the_tour_line_ticks_covered_stops_and_names_the_next():
+    text = tour_text({'tour': {'stops': ['Race Condition', 'Mutex', 'Deadlock'], 'at': 1}})
+    assert '1. Race Condition ✓ 2. Mutex ← NEXT 3. Deadlock' in text
+    assert 'next stop: Mutex (2 of 3); covered: Race Condition' in text
+    assert 'every stop is covered' in tour_text({'tour': {'stops': ['A', 'B'], 'at': 2}})
+    assert tour_text({}) == ''
+
+
+def test_the_tour_is_in_the_teach_line():
+    line = _line(_prompt('teach', {'source': 'graph_view', 'tour': {'stops': ['Mutex', 'Deadlock'], 'at': 0}}))
+    assert 'TOUR GUIDE' in line and 'next stop: Mutex (1 of 2)' in line
+
+
+def test_teach_tool_takes_a_plan_and_starts_at_its_first_stop():
+    args = {'mode': 'teach', 'source': 'graph_view', 'plan': ['Mutex', ' ', 'Deadlock', 7]}
+    out = learning_mode_tool_result(args)
+    assert args['plan'] == ['Mutex', 'Deadlock']
+    assert 'The tour: Mutex → Deadlock' in out['message'] and 'the first stop, Mutex' in out['message']
+    assert 'You gave no plan' in learning_mode_tool_result({'mode': 'teach'})['message']
+    quiz = {'mode': 'quiz', 'plan': ['x']}
+    learning_mode_tool_result(quiz)
+    assert 'plan' not in quiz, 'only Teach Mode has a tour'
+    decl = next(d for d in ALL_TOOL_DECLS if d.name == 'set_learning_mode')
+    assert 'plan' in decl.parameters.properties
+
+
+def test_the_tutors_own_graph_moves_and_tour_stops_are_no_move():
+    scope = {'source': 'graph_concept', 'graph': {'concept': 'Livelock'},
+             'tour': {'stops': ['Livelock', 'Deadlock', 'Backoff'], 'at': 2}, 'shown': ['Lock Ordering']}
+    assert graph_moved_from_scope(_kg(focus={'label': 'Deadlock'}), scope) is None, 'a tour stop'
+    assert graph_moved_from_scope(_kg(focus={'label': 'Lock Ordering'}), scope) is None, 'shown by the tutor'
+    assert graph_moved_from_scope(_kg(focus={'label': 'BFS'}), scope) == 'BFS', 'the learner moving it still counts'
+    lesson = {'source': 'lesson', 'tour': {'stops': ['Mutex'], 'at': 0}}
+    assert graph_moved_from_scope(_kg(focus={'label': 'Mutex'}, shownAt={'Deadlock': ['scene 8, step 1']}), lesson) is None
+
+
+def test_teach_prompts_lead_with_continuing_the_tour_in_the_tutors_words():
+    assert 'FIRST a prompt to continue the tour that names its next stop' in TEACH_MODE_RULES
+    assert 'never a set phrase' in TEACH_MODE_RULES

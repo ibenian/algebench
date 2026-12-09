@@ -37,6 +37,16 @@ export interface LearningScope {
         /** Where the lesson shows the scope's concepts (navigate_to places, by label), as the graph context gave them. */
         shownAt?: Record<string, string[]>;
     };
+    /**
+     * Teach Mode's tour: the stops (concept labels) the tutor planned when it started, in order, and `at`, the next one
+     * to deliver. The app keeps it and moves it on after each stop delivered, so the tutor neither repeats nor drifts.
+     */
+    tour?: { stops: string[]; at: number };
+    /**
+     * Concepts the tutor itself brought into the graph view (show_concept) while the mode is on: the graph moving to
+     * them is the tutor's doing, not the learner moving it out of the scope.
+     */
+    shown?: string[];
 }
 
 export interface LearningSession { mode: ActiveLearningMode; scope: LearningScope }
@@ -60,9 +70,59 @@ const SCOPE_MAX = 40;
  * The scope for a mode starting now: the source and topic the tutor gave, where the learner is in the lesson, and,
  * for a graph source, the part of the graph view it names (the view moves on; the scope stays).
  */
+/** Most stops a tour keeps. */
+export const TOUR_MAX = 12;
+
+/** The tool's `plan` argument as a tour (its first stop next), or undefined without stops. */
+export function tourOf(plan: unknown): LearningScope['tour'] {
+    if (!Array.isArray(plan)) return undefined;
+    const seen = new Set<string>();
+    const stops = plan.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, 120))
+        .filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, TOUR_MAX);
+    return stops.length ? { stops, at: 0 } : undefined;
+}
+
+/** Most concepts kept as shown by the tutor. */
+export const SHOWN_MAX = 40;
+
+/** The tutor showed `concept` (and `related`) in the graph: kept, so the graph sitting on it is no move of the learner's. */
+export function noteShown(scope: LearningScope | null, concept: string, related: string[] = []): boolean {
+    if (!scope) return false;
+    const have = new Set((scope.shown ?? []).map((x) => x.toLowerCase()));
+    const add = [concept, ...related].map((x) => x.trim().slice(0, 120)).filter((x) => x && !have.has(x.toLowerCase()) && have.add(x.toLowerCase()));
+    if (!add.length) return false;
+    scope.shown = [...(scope.shown ?? []), ...add].slice(-SHOWN_MAX);
+    return true;
+}
+
+/**
+ * A stop has been delivered: the tour moves on, after the stop the reply actually showed (`shown`: its show_concept
+ * calls, in order). A pending stop it showed out of order takes the next place, so the tour stays what was said and
+ * nothing is skipped; a reply that only showed covered stops doesn't move it (the next stop is still to come); one
+ * that showed none counts as the next stop. It stays at its end once all are covered.
+ */
+export function advanceTour(scope: LearningScope | null, shown: string[] = [], onlyIfShown = false): boolean {
+    const t = scope?.tour;
+    if (!t || t.at >= t.stops.length) return false;
+    const key = (x: string) => x.trim().toLowerCase();
+    const idx = shown.map((c) => t.stops.findIndex((s) => key(s) === key(c))).filter((i) => i >= 0);
+    // A reply to the learner's own message delivers a stop only when it showed a pending one (they asked to go on).
+    if (onlyIfShown && !idx.some((i) => i >= t.at)) return false;
+    if (idx.length) {
+        const j = idx.find((i) => i >= t.at);
+        if (j === undefined) return false;
+        const [stop] = t.stops.splice(j, 1);
+        t.stops.splice(t.at, 0, stop!);
+    }
+    t.at += 1;
+    return true;
+}
+
 export function captureScope(source: LearningSource, topic: string | undefined, kg: KnowledgeGraphContext | null,
-    lesson: { title: string; scene?: number; sceneTitle?: string } | null): LearningScope {
+    lesson: { title: string; scene?: number; sceneTitle?: string } | null, plan?: unknown): LearningScope {
     const scope: LearningScope = { source };
+    const tour = tourOf(plan);
+    if (tour) scope.tour = tour;
     const t = topic?.trim();
     if (t) scope.topic = t.slice(0, 200);
     if (lesson?.title) scope.lesson = { ...lesson };
@@ -116,3 +176,4 @@ export function loadSession(store: KeyStore): LearningSession | null {
     } catch { /* storage unavailable, or not ours */ }
     return null;
 }
+

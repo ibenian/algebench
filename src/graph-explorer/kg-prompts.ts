@@ -7,6 +7,7 @@
 // ============================================================
 
 import type { AiAsk } from '/labels.js';
+import type { KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
 
 export interface KgPrompt {
     /** The menu's label. */
@@ -15,6 +16,8 @@ export interface KgPrompt {
     display: string;
     /** The full request the tutor gets. */
     prompt: string;
+    /** The learner's question naming what it is about (kgModeAsk), when the graph has a subject. */
+    displayOn?: (subject: string) => string;
 }
 
 export const SUMMARIZE_VISIBLE_GRAPH: KgPrompt = {
@@ -54,16 +57,19 @@ const ON_THIS_GRAPH = 'Use my Knowledge Graph as the scope: the route I picked i
 export const TEACH_THIS_GRAPH: KgPrompt = {
     label: 'Teach',
     display: 'Teach me from this graph',
+    displayOn: (s) => `Teach me ${s}`,
     prompt: `Teach me, in Teach Mode. ${ON_THIS_GRAPH}`,
 };
 export const MENTOR_THIS_GRAPH: KgPrompt = {
     label: 'Mentor',
     display: "Let's explore this graph together",
+    displayOn: (s) => `Let's explore ${s} together`,
     prompt: `Mentor me, in Mentor Mode: let's explore it together. ${ON_THIS_GRAPH}`,
 };
 export const QUIZ_THIS_GRAPH: KgPrompt = {
     label: 'Quiz',
     display: 'Quiz me on this graph',
+    displayOn: (s) => `Quiz me on ${s}`,
     prompt: `Quiz me, in Quiz Mode. ${ON_THIS_GRAPH}`,
 };
 export const KG_MODE_PROMPTS: KgPrompt[] = [TEACH_THIS_GRAPH, MENTOR_THIS_GRAPH, QUIZ_THIS_GRAPH];
@@ -79,4 +85,23 @@ export const KG_ASK_CONTEXT = 'This question is about the Knowledge Graph view o
 /** A prompt as an Ask-AI message: the short question in the chat, the full request to the tutor. */
 export function kgAsk(p: KgPrompt): AiAsk {
     return { text: `${p.prompt}\n\n${KG_ASK_CONTEXT}`, display: p.display, context: KG_ASK_CONTEXT };
+}
+
+/**
+ * What the learner is looking at in the graph, as the mode prompts name it: the route picked ("A → B"), else the concept
+ * selected, else the focus; null with none (then the prompt says "this graph").
+ */
+export function kgSubject(kg: KnowledgeGraphContext | null | undefined): string | null {
+    if (!kg) return null;
+    if (kg.route?.found && kg.route.stops.length > 1) return kg.route.stops.join(' → ');
+    const sel = kg.selected;
+    if (sel && 'label' in sel && sel.label) return sel.label;
+    return kg.focus?.label || null;
+}
+
+/** A Teach / Mentor / Quiz request naming its subject, so the chat shows what it is about and the tutor scopes it. */
+export function kgModeAsk(p: KgPrompt, subject: string | null): AiAsk {
+    if (!subject || !p.displayOn) return kgAsk(p);
+    const prompt = `${p.prompt} The subject: ${subject}.`;
+    return { text: `${prompt}\n\n${KG_ASK_CONTEXT}`, display: p.displayOn(subject), context: KG_ASK_CONTEXT };
 }

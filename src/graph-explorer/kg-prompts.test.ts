@@ -51,3 +51,20 @@ test('Teach, Mentor and Quiz ask the tutor to start the mode on the graph; the m
     });
     assert.ok(!KG_PROMPTS.some((p) => KG_MODE_PROMPTS.includes(p)), 'the summaries are unchanged');
 });
+
+test('a mode prompt names its subject: the route, else the selection, else the focus', async () => {
+    const { kgSubject, kgModeAsk, MENTOR_THIS_GRAPH, TEACH_THIS_GRAPH, QUIZ_THIS_GRAPH } = await import('/graph-explorer/kg-prompts.js');
+    const base = { focus: { id: 'f', label: 'Livelock' }, selected: null } as never;
+    assert.equal(kgSubject(base), 'Livelock');
+    assert.equal(kgSubject({ ...(base as object), selected: { id: 's', label: 'Trapping Rain Water' } } as never), 'Trapping Rain Water');
+    assert.equal(kgSubject({ ...(base as object), selected: { kind: 'relation', sentence: 'A solves B' } } as never), 'Livelock', 'a relation is no subject');
+    assert.equal(kgSubject({ ...(base as object), route: { stops: ['Deadlock', 'Backoff'], found: true, concepts: [], hops: [], at: null } } as never),
+        'Deadlock → Backoff');
+    assert.equal(kgSubject(null), null);
+    const ask = kgModeAsk(MENTOR_THIS_GRAPH, 'Trapping Rain Water') as { text: string; display: string };
+    assert.equal(ask.display, "Let's explore Trapping Rain Water together");
+    assert.match(ask.text, /The subject: Trapping Rain Water\./);
+    assert.equal((kgModeAsk(TEACH_THIS_GRAPH, 'BFS') as { display: string }).display, 'Teach me BFS');
+    assert.equal((kgModeAsk(QUIZ_THIS_GRAPH, 'BFS') as { display: string }).display, 'Quiz me on BFS');
+    assert.equal((kgModeAsk(MENTOR_THIS_GRAPH, null) as { display: string }).display, "Let's explore this graph together");
+});

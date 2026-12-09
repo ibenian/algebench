@@ -67,9 +67,10 @@ export function createTeachContinuation(d: TeachContinuationDeps, maxAuto = TEAC
 
 /** The app's request for the next segment: plainly the app's, not the learner's. */
 export function teachNextPrompt(last: boolean): string {
-    return '[App, not the learner: the last teaching segment has been delivered and Teach Mode is still ON. Give the '
-        + 'next segment of your progression on the Learning Scope (Current State), building on what you just taught. '
-        + 'If the progression is covered, close with a short recap and call set_learning_mode with mode "none".'
+    return '[App, not the learner: the last tour stop has been delivered and Teach Mode is still ON. Give the next '
+        + 'stop of the tour, the one LEARNING MODE in Current State names, briefly, opening with a sentence of your own '
+        + 'that connects it to the stop before. If '
+        + 'every stop is covered, close with a short recap and call set_learning_mode with mode "none".'
         + (last ? ' The app will wait for the learner after this segment: end it by calling set_preset_prompts with a '
             + 'short option to continue the lesson, and one or two to ask about what was taught.' : '')
         + ']';

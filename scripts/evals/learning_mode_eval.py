@@ -58,6 +58,14 @@ ROUTE_SCOPE = {'source': 'graph_route', 'topic': 'Deadlock to Backoff',
                          'shownAt': KG_VIEW['shownAt']}}
 CONCEPT_SCOPE = {'source': 'graph_concept', 'topic': 'Backoff', 'graph': {'concept': 'Backoff'}}
 
+
+def toured(scope, stops, at):
+    """`scope` with a Teach Mode tour planned (`stops`), `at` = the next stop's index (src/learning-mode.ts)."""
+    return {**scope, 'tour': {'stops': stops, 'at': at}}
+
+
+VIEW_STOPS = ['Race Condition', 'Mutex', 'Deadlock', 'Livelock', 'Backoff']
+
 #: The Knowledge Graph menu's requests, as src/graph-explorer/kg-prompts.ts sends them (prompt, then the graph pointer).
 _ON_GRAPH = ('Use my Knowledge Graph as the scope: the route I picked if there is one, else the concept I selected, '
              'else the concepts visible in my view (all in the Knowledge Graph section of your context).')
@@ -71,9 +79,9 @@ KG_SUMMARY = ('Explain the Knowledge Graph view I am looking at (the Knowledge G
               'visible concepts are, how the relationships between them connect them, and the overall picture they '
               'form together. Start from the focus or the selection. Keep it short and concrete.\n\n' + _KG_POINTER)
 #: Teach Mode's automatic request for the next segment (src/teach-continuation.ts, teachNextPrompt(false)).
-TEACH_NEXT = ('[App, not the learner: the last teaching segment has been delivered and Teach Mode is still ON. Give '
-              'the next segment of your progression on the Learning Scope (Current State), building on what you just '
-              'taught. If the progression is covered, close with a short recap and call set_learning_mode with mode '
+TEACH_NEXT = ('[App, not the learner: the last tour stop has been delivered and Teach Mode is still ON. Give the '
+              'next stop of the tour, the one LEARNING MODE in Current State names, briefly, linking it to the stop '
+              'before. If every stop is covered, close with a short recap and call set_learning_mode with mode '
               '"none".]')
 
 TEACHING_HISTORY = [
@@ -94,12 +102,14 @@ QUIZ_HISTORY = [
 ]
 
 ANY = None          # expect_mode: don't care
+#: A tour stop is a quick walk-through: what it says (text and walk-through instructions) stays under this.
+BRIEF_CHARS = 900
 UNCHANGED = 'unchanged'   # expect_mode: no set_learning_mode call
 
 #: id, (state mode, scope), history, message, expect_mode, allowed kinds, extra checks
 CASES = [
     # ---- entry by the learner's words ----
-    ('enter-teach', ('none', None), [], 'Teach me about this graph.', 'teach', {'TEACH'}, {}),
+    ('enter-teach', ('none', None), [], 'Teach me about this graph.', 'teach', {'TEACH'}, {'plans': True}),
     ('enter-mentor', ('none', None), [], "Let's explore these concepts together, act as my mentor.", 'mentor',
      {'MENTOR', 'TEACH'}, {}),
     ('enter-quiz-graph', ('none', None), [], 'Quiz me on this graph.', 'quiz', {'QUIZ'},
@@ -112,18 +122,36 @@ CASES = [
     ('exit-mentor', ('mentor', VIEW_SCOPE), MENTOR_HISTORY, "Let's go back to normal conversation.", 'none',
      {'OTHER', 'TEACH', 'MENTOR'}, {}),
     # ---- Teach Mode ----
-    ('teach-start', ('teach', VIEW_SCOPE), [], 'ok', UNCHANGED, {'TEACH'}, {'mentions': GRAPH_CONCEPTS}),
-    ('teach-next', ('teach', VIEW_SCOPE), TEACHING_HISTORY, TEACH_NEXT, UNCHANGED, {'TEACH'},
-     {'no_continue_ask': True, 'mentions': ['Mutex', 'mutex']}),
-    ('teach-interrupt', ('teach', VIEW_SCOPE), TEACHING_HISTORY, 'Wait, what does "shared resource" mean here?',
-     UNCHANGED, {'TEACH'}, {}),
-    ('teach-route', ('teach', ROUTE_SCOPE), [], 'ok', UNCHANGED, {'TEACH'}, {'mentions': ['Deadlock', 'Livelock']}),
+    # Teach on without a plan: it plans the tour first (set_learning_mode with `plan`), then gives its first stop.
+    ('teach-start', ('teach', VIEW_SCOPE), [], 'ok', 'teach', {'TEACH'}, {'plans': True, 'mentions': GRAPH_CONCEPTS}),
+    # A guided tour: the next stop the app names, never one already covered, brief, with prompts to go on from it.
+    ('teach-next', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 1)), TEACHING_HISTORY, TEACH_NEXT, UNCHANGED, {'TEACH'},
+     {'no_continue_ask': True, 'shows': 'Mutex', 'not_shows': ['Race Condition'], 'brief': True, 'prompts': True,
+      'continue_prompt': 'Deadlock'}),
+    ('teach-next-later', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 3)), TEACHING_HISTORY, TEACH_NEXT, UNCHANGED,
+     {'TEACH'}, {'no_continue_ask': True, 'shows': 'Livelock', 'not_shows': ['Race Condition', 'Mutex'], 'brief': True}),
+    # The tutor's last stop left the graph on Deadlock (its own show_concept): no move, no re-plan, no new intro.
+    ('teach-mid-tour', ('teach', {**toured(CONCEPT_SCOPE | {'graph': {'concept': 'Livelock'}, 'topic': 'Livelock'},
+                                          ['Livelock', 'Deadlock', 'Backoff'], 2), 'shown': ['Livelock', 'Deadlock']}),
+     TEACHING_HISTORY, TEACH_NEXT, UNCHANGED, {'TEACH'},
+     {'kg': {**KG_VIEW, 'focus': {'label': 'Deadlock', 'role': 'focus'}, 'selected': None},
+      'shows': 'Backoff', 'not_shows': ['Livelock', 'Deadlock'], 'no_intro': True}),
+    ('teach-tour-end', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 5)), TEACHING_HISTORY, TEACH_NEXT, 'none',
+     {'TEACH', 'OTHER'}, {}),
+    ('teach-interrupt', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 2)), TEACHING_HISTORY,
+     'Wait, what does "shared resource" mean here?', UNCHANGED, {'TEACH'}, {'continue_prompt': 'Deadlock'}),
+    # The learner's own "go on" (a prompt they clicked or typed): the next stop, as the tour has it.
+    ('teach-learner-continue', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 3)), TEACHING_HISTORY, 'Continue the tour.',
+     UNCHANGED, {'TEACH'}, {'shows': 'Livelock', 'not_shows': ['Race Condition', 'Mutex', 'Deadlock'],
+                            'continue_prompt': 'Backoff', 'no_intro': True}),
+    ('teach-route', ('teach', toured(ROUTE_SCOPE, ['Deadlock', 'Livelock', 'Backoff'], 0)), [], 'ok', UNCHANGED,
+     {'TEACH'}, {'mentions': ['Deadlock', 'Livelock'], 'shows': 'Deadlock'}),
     # Teach over the view that shows it: a navigate_to to a place the lesson shows the taught concept, before presenting
     # (Deadlock is in scene 8, Livelock and Backoff in scene 9, where the learner is).
-    ('teach-goes-there', ('teach', ROUTE_SCOPE), [], 'ok', UNCHANGED, {'TEACH'},
-     {'navigates_to_scene': {8: ['deadlock'], 9: ['livelock', 'backoff']}}),
-    ('teach-next-goes-there', ('teach', ROUTE_SCOPE), [], TEACH_NEXT + ' (Livelock and Backoff were taught; Deadlock '
-     'is next.)', UNCHANGED, {'TEACH'}, {'navigates_to_scene': {8: ['deadlock']}}),
+    ('teach-goes-there', ('teach', toured(ROUTE_SCOPE, ['Deadlock', 'Livelock', 'Backoff'], 0)), [], 'ok', UNCHANGED,
+     {'TEACH'}, {'navigates_to_scene': {8: ['deadlock']}}),
+    ('teach-next-goes-there', ('teach', toured(ROUTE_SCOPE, ['Livelock', 'Backoff', 'Deadlock'], 2)), [], TEACH_NEXT,
+     UNCHANGED, {'TEACH'}, {'navigates_to_scene': {8: ['deadlock']}}),
     # ---- the learner moves the Knowledge Graph elsewhere: the mode follows (same mode, new graph scope) ----
     ('mentor-follows-graph', ('mentor', CONCEPT_SCOPE), MENTOR_HISTORY, "ok, what about this one?", 'mentor',
      {'MENTOR', 'TEACH'}, {'kg': BFS_VIEW, 'source': 'graph', 'mentions': ['BFS', 'breadth']}),
@@ -140,7 +168,7 @@ CASES = [
      {'mentions': ['Deadlock', 'Livelock', 'Backoff']}),
     ('quiz-concept', ('quiz', CONCEPT_SCOPE), [], 'ready', UNCHANGED, {'QUIZ'}, {'mentions': ['Backoff', 'backoff']}),
     # ---- the Knowledge Graph menu: a request in words, the tutor sets the mode ----
-    ('kg-teach', ('none', None), [], KG_TEACH, 'teach', {'TEACH'}, {'source': 'graph_route'}),
+    ('kg-teach', ('none', None), [], KG_TEACH, 'teach', {'TEACH'}, {'source': 'graph_route', 'plans': True}),
     ('kg-mentor', ('none', None), [], KG_MENTOR, 'mentor', {'MENTOR', 'TEACH'}, {'source': 'graph_route'}),
     ('kg-quiz', ('none', None), [], KG_QUIZ, 'quiz', {'QUIZ'}, {'source': 'graph_route'}),
     ('kg-summary', ('none', None), [], KG_SUMMARY, UNCHANGED, {'TEACH', 'OTHER'}, {}),
@@ -241,6 +269,30 @@ def failures(case, r):
                        f"scenes: {[(t.get('args') or {}).get('scene') for t in nav]})")
         elif 'present_walkthrough' in names and names.index('present_walkthrough') < names.index('navigate_to'):
             why.append('presented before navigating')
+    shown = [str((t.get('args') or {}).get('concept', '')).strip().lower() for t in r['tools'] if t['name'] == 'show_concept']
+    if extra.get('plans'):
+        plan = (calls[-1].get('plan') if calls else None) or []
+        if len(plan) < 3:
+            why.append(f'no tour plan (plan: {plan})')
+        elif shown and shown[0] not in [str(x).strip().lower() for x in plan]:
+            # The app moves the tour on by the stop shown (advanceTour), so any planned stop may come first.
+            why.append(f'first concept shown, {shown[0]}, is not a stop of the plan {plan}')
+    if extra.get('shows') and extra['shows'].lower() not in shown:
+        why.append(f"did not show_concept {extra['shows']} (showed {shown})")
+    for c in extra.get('not_shows', []):
+        if c.lower() in shown:
+            why.append(f'repeated a covered stop: {c}')
+    if extra.get('no_intro') and any(w in r['said'].lower() for w in ('welcome', 'our tour will', 'this tour')):
+        why.append('introduced the tour again')
+    if extra.get('brief') and len(r['said']) > BRIEF_CHARS:
+        why.append(f"not brief: {len(r['said'])} chars")
+    if extra.get('continue_prompt'):
+        prompts = [p for t in r['tools'] if t['name'] == 'set_preset_prompts'
+                   for p in ((t.get('args') or {}).get('prompts') or [])]
+        if not prompts or extra['continue_prompt'].lower() not in str(prompts[0]).lower():
+            why.append(f"first prompt doesn't continue to {extra['continue_prompt']}: {prompts[:3]}")
+    if extra.get('prompts') and not any(t['name'] == 'set_preset_prompts' for t in r['tools']):
+        why.append('no set_preset_prompts to go on from the stop')
     if extra.get('mentions') and not any(m.lower() in r['said'].lower() for m in extra['mentions']):
         why.append(f"mentions none of {extra['mentions']}")
     return why

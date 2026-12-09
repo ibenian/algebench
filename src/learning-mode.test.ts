@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    LEARNING_MODE_INFO, LEARNING_MODE_KEY, captureScope, learningModeContext, learningModeOf, learningSourceOf,
+    LEARNING_MODE_INFO, LEARNING_MODE_KEY, advanceTour, captureScope, noteShown, tourOf, learningModeContext, learningModeOf, learningSourceOf,
     loadSession, saveSession,
 } from '/learning-mode.js';
 import type { KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
@@ -86,4 +86,48 @@ test('the scope keeps where the lesson shows its own concepts, and only those', 
     assert.deepEqual(captureScope('graph_route', undefined, kg, null).graph?.shownAt, { Deadlock: ['scene 8, step 1'], Backoff: ['scene 9, step 2'] });
     assert.deepEqual(captureScope('graph_concept', undefined, kg, null).graph, { concept: 'Backoff', shownAt: { Backoff: ['scene 9, step 2'] } });
     assert.equal(captureScope('graph_concept', undefined, KG, null).graph?.shownAt, undefined, 'none known: none kept');
+});
+
+test('a tour: the planned stops, cleaned, and the next one, moved on after each stop delivered', () => {
+    assert.deepEqual(tourOf([' Mutex ', 'Deadlock', 'mutex', '', 3, 'Livelock']), { stops: ['Mutex', 'Deadlock', 'Livelock'], at: 0 });
+    assert.equal(tourOf([]), undefined);
+    assert.equal(tourOf('Mutex'), undefined);
+    assert.equal(tourOf(Array.from({ length: 20 }, (_, i) => `c${i}`))!.stops.length, 12);
+    const scope = captureScope('graph_view', undefined, KG, null, ['Livelock', 'Backoff']);
+    assert.deepEqual(scope.tour, { stops: ['Livelock', 'Backoff'], at: 0 });
+    assert.equal(advanceTour(scope), true);
+    assert.equal(advanceTour(scope), true);
+    assert.equal(scope.tour!.at, 2);
+    assert.equal(advanceTour(scope), false, 'all covered: it stays at the end');
+    assert.equal(advanceTour(captureScope('lesson', undefined, null, null)), false, 'no tour: nothing to move');
+});
+
+test('the concepts the tutor shows are kept with the scope (its own graph moves), once each', () => {
+    const scope = captureScope('graph_concept', undefined, KG, null);
+    assert.equal(noteShown(scope, 'Deadlock', ['Mutex', ' deadlock ']), true);
+    assert.deepEqual(scope.shown, ['Deadlock', 'Mutex']);
+    assert.equal(noteShown(scope, 'mutex'), false, 'already kept');
+    assert.equal(noteShown(null, 'X'), false);
+});
+
+test('the tour moves on after the stop the reply showed, not blindly to the next', () => {
+    const tour = (at: number) => captureScope('lesson', undefined, null, null, ['Mutex', 'Deadlock', 'Livelock', 'Backoff'])
+        && { tour: { stops: ['Mutex', 'Deadlock', 'Livelock', 'Backoff'], at } } as never;
+    const a = tour(0);
+    assert.equal(advanceTour(a, ['Deadlock', 'Mutex']), true, 'Deadlock shown first, out of order');
+    assert.deepEqual((a as { tour: unknown }).tour, { stops: ['Deadlock', 'Mutex', 'Livelock', 'Backoff'], at: 1 }, 'it takes the place; Mutex is still to come');
+    const b = tour(2);
+    assert.equal(advanceTour(b, ['mutex']), false, 'only a covered stop: the next is still to come');
+    assert.equal((b as { tour: { at: number } }).tour.at, 2);
+    const c = tour(1);
+    assert.equal(advanceTour(c, ['Starvation']), true, 'none of the stops: counted as the next');
+    assert.deepEqual((c as { tour: unknown }).tour, { stops: ['Mutex', 'Deadlock', 'Livelock', 'Backoff'], at: 2 });
+});
+
+test('a reply to the learner moves the tour only when it showed a pending stop (they asked to go on)', () => {
+    const scope = { tour: { stops: ['Mutex', 'Deadlock', 'Livelock'], at: 1 } } as never;
+    assert.equal(advanceTour(scope, [], true), false, 'a question answered: the tour waits');
+    assert.equal(advanceTour(scope, ['Mutex'], true), false, 'a covered stop shown again: the tour waits');
+    assert.equal(advanceTour(scope, ['Deadlock'], true), true, '"continue": the next stop given');
+    assert.equal((scope as { tour: { at: number } }).tour.at, 2);
 });

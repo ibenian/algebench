@@ -46807,16 +46807,19 @@ var KG_MODE_PROMPTS = [
 	{
 		label: "Teach",
 		display: "Teach me from this graph",
+		displayOn: (s) => `Teach me ${s}`,
 		prompt: `Teach me, in Teach Mode. ${ON_THIS_GRAPH}`
 	},
 	{
 		label: "Mentor",
 		display: "Let's explore this graph together",
+		displayOn: (s) => `Let's explore ${s} together`,
 		prompt: `Mentor me, in Mentor Mode: let's explore it together. ${ON_THIS_GRAPH}`
 	},
 	{
 		label: "Quiz",
 		display: "Quiz me on this graph",
+		displayOn: (s) => `Quiz me on ${s}`,
 		prompt: `Quiz me, in Quiz Mode. ${ON_THIS_GRAPH}`
 	}
 ];
@@ -46829,6 +46832,26 @@ function kgAsk(p) {
 	return {
 		text: `${p.prompt}\n\n${KG_ASK_CONTEXT}`,
 		display: p.display,
+		context: KG_ASK_CONTEXT
+	};
+}
+/**
+* What the learner is looking at in the graph, as the mode prompts name it: the route picked ("A → B"), else the concept
+* selected, else the focus; null with none (then the prompt says "this graph").
+*/
+function kgSubject(kg) {
+	if (!kg) return null;
+	if (kg.route?.found && kg.route.stops.length > 1) return kg.route.stops.join(" → ");
+	const sel = kg.selected;
+	if (sel && "label" in sel && sel.label) return sel.label;
+	return kg.focus?.label || null;
+}
+/** A Teach / Mentor / Quiz request naming its subject, so the chat shows what it is about and the tutor scopes it. */
+function kgModeAsk(p, subject) {
+	if (!subject || !p.displayOn) return kgAsk(p);
+	return {
+		text: `${`${p.prompt} The subject: ${subject}.`}\n\n${KG_ASK_CONTEXT}`,
+		display: p.displayOn(subject),
 		context: KG_ASK_CONTEXT
 	};
 }
@@ -51664,6 +51687,15 @@ function makeRoomForChat() {
 * and ⋯ offers the other prompts. The tutor reads the view from the chat context (runtime.knowledgeGraph), so the
 * graph asked from is made the one it reads before anything is sent.
 */
+/** This graph's view as the tutor would get it (for the subject a mode prompt names). */
+function subjectOf(vm) {
+	const slot = vm === globalSlot?.explorer.vm ? globalSlot : lessonSlot;
+	try {
+		return snapshotKnowledgeView(vm, true, /* @__PURE__ */ new Date(), slot?.explorer.routeState() ?? null);
+	} catch {
+		return null;
+	}
+}
 function kgAiTools(vm) {
 	const readThis = () => {
 		lastViewed = vm;
@@ -51693,7 +51725,7 @@ function kgAiTools(vm) {
 			}))
 		].map(({ p, shown }) => ({
 			label: p.label,
-			ask: () => kgAsk(p),
+			ask: () => p.displayOn ? kgModeAsk(p, kgSubject(subjectOf(vm))) : kgAsk(p),
 			shown,
 			title: () => `${p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit`
 		})),
@@ -56121,12 +56153,50 @@ function learningSourceOf(v) {
 	return LEARNING_SOURCES.includes(s) ? s : "lesson";
 }
 var SCOPE_MAX = 40;
+/** The tool's `plan` argument as a tour (its first stop next), or undefined without stops. */
+function tourOf(plan) {
+	if (!Array.isArray(plan)) return void 0;
+	const seen = /* @__PURE__ */ new Set();
+	const stops = plan.filter((x) => typeof x === "string").map((x) => x.trim().slice(0, 120)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 12);
+	return stops.length ? {
+		stops,
+		at: 0
+	} : void 0;
+}
+/** The tutor showed `concept` (and `related`) in the graph: kept, so the graph sitting on it is no move of the learner's. */
+function noteShown(scope, concept, related = []) {
+	if (!scope) return false;
+	const have = new Set((scope.shown ?? []).map((x) => x.toLowerCase()));
+	const add = [concept, ...related].map((x) => x.trim().slice(0, 120)).filter((x) => x && !have.has(x.toLowerCase()) && have.add(x.toLowerCase()));
+	if (!add.length) return false;
+	scope.shown = [...scope.shown ?? [], ...add].slice(-40);
+	return true;
+}
 /**
-* The scope for a mode starting now: the source and topic the tutor gave, where the learner is in the lesson, and,
-* for a graph source, the part of the graph view it names (the view moves on; the scope stays).
+* A stop has been delivered: the tour moves on, after the stop the reply actually showed (`shown`: its show_concept
+* calls, in order). A pending stop it showed out of order takes the next place, so the tour stays what was said and
+* nothing is skipped; a reply that only showed covered stops doesn't move it (the next stop is still to come); one
+* that showed none counts as the next stop. It stays at its end once all are covered.
 */
-function captureScope(source, topic, kg, lesson) {
+function advanceTour(scope, shown = [], onlyIfShown = false) {
+	const t = scope?.tour;
+	if (!t || t.at >= t.stops.length) return false;
+	const key = (x) => x.trim().toLowerCase();
+	const idx = shown.map((c) => t.stops.findIndex((s) => key(s) === key(c))).filter((i) => i >= 0);
+	if (onlyIfShown && !idx.some((i) => i >= t.at)) return false;
+	if (idx.length) {
+		const j = idx.find((i) => i >= t.at);
+		if (j === void 0) return false;
+		const [stop] = t.stops.splice(j, 1);
+		t.stops.splice(t.at, 0, stop);
+	}
+	t.at += 1;
+	return true;
+}
+function captureScope(source, topic, kg, lesson, plan) {
 	const scope = { source };
+	const tour = tourOf(plan);
+	if (tour) scope.tour = tour;
 	const t = topic?.trim();
 	if (t) scope.topic = t.slice(0, 200);
 	if (lesson?.title) scope.lesson = { ...lesson };
@@ -56240,7 +56310,7 @@ function createTeachContinuation(d, maxAuto = 8) {
 }
 /** The app's request for the next segment: plainly the app's, not the learner's. */
 function teachNextPrompt(last) {
-	return "[App, not the learner: the last teaching segment has been delivered and Teach Mode is still ON. Give the next segment of your progression on the Learning Scope (Current State), building on what you just taught. If the progression is covered, close with a short recap and call set_learning_mode with mode \"none\"." + (last ? " The app will wait for the learner after this segment: end it by calling set_preset_prompts with a short option to continue the lesson, and one or two to ask about what was taught." : "") + "]";
+	return "[App, not the learner: the last tour stop has been delivered and Teach Mode is still ON. Give the next stop of the tour, the one LEARNING MODE in Current State names, briefly, opening with a sentence of your own that connects it to the stop before. If every stop is covered, close with a short recap and call set_learning_mode with mode \"none\"." + (last ? " The app will wait for the learner after this segment: end it by calling set_preset_prompts with a short option to continue the lesson, and one or two to ask about what was taught." : "") + "]";
 }
 //#endregion
 //#region src/code-canvas-core.ts
@@ -58037,8 +58107,11 @@ var activeSpeakBtn = null;
 var welcomeInFlight = false;
 var memorySnapshot = null;
 var ttsCharacterPicker = null;
-var selectedTtsCharacter = "joker";
-var selectedTtsVoice = "Charon";
+/** The tutor's voice until the learner picks another: First Principles, in its own voice. */
+var DEFAULT_TTS_CHARACTER = "first_principles";
+var DEFAULT_TTS_VOICE = "Kore";
+var selectedTtsCharacter = DEFAULT_TTS_CHARACTER;
+var selectedTtsVoice = DEFAULT_TTS_VOICE;
 var selectedTtsMode = "read";
 var CHAT_HISTORY_MAX = Infinity;
 function _escHtml$1(s) {
@@ -58262,12 +58335,12 @@ function checkChatMode() {
 * The tutor's set_learning_mode call: a Learning Mode turned on, switched, moved to other material, or off (no message:
 * the tutor already knows). Its scope is captured now, from where the learner is and the graph view they work in.
 */
-function setLearningMode(mode, source, topic) {
+function setLearningMode(mode, source, topic, plan) {
 	if (mode === "none") {
 		if (learningSession()) endChatMode();
 		return;
 	}
-	const scope = captureScope(source, topic, window.algebenchGetKnowledgeGraphState?.() ?? null, lessonPlace());
+	const scope = captureScope(source, topic, window.algebenchGetKnowledgeGraphState?.() ?? null, lessonPlace(), mode === "teach" ? plan : void 0);
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	window.dispatchEvent(new CustomEvent("algebench:narrationoff"));
 	startChatMode(LEARNING_MODE_INFO[mode], "", scope);
@@ -58772,7 +58845,7 @@ function initChatTtsControls() {
 	selectedTtsVoice = lib.setupVoiceSelect(voiceSelect, {
 		includeSystem: false,
 		storageKey: "algebenchTtsVoice",
-		defaultValue: "Charon"
+		defaultValue: DEFAULT_TTS_VOICE
 	});
 	ttsCharacterPicker = new lib.CharacterPicker({
 		buttonEl: characterBtn,
@@ -58785,7 +58858,7 @@ function initChatTtsControls() {
 		groupOrder: lib.CHARACTER_GROUP_ORDER,
 		storageKey: "algebenchTtsCharacter",
 		recentsKey: "algebenchTtsCharacterRecents",
-		defaultId: "joker",
+		defaultId: DEFAULT_TTS_CHARACTER,
 		hotkey: "k",
 		onChange: (characterId) => {
 			selectedTtsCharacter = characterId;
@@ -58800,7 +58873,7 @@ function initChatTtsControls() {
 	});
 	selectedTtsCharacter = ttsCharacterPicker.init();
 	voiceSelect.addEventListener("change", () => {
-		selectedTtsVoice = voiceSelect.value || "Charon";
+		selectedTtsVoice = voiceSelect.value || DEFAULT_TTS_VOICE;
 	});
 	const ttsModeSelect = document.getElementById("chatTtsModeSelect");
 	if (ttsModeSelect) {
@@ -58816,8 +58889,8 @@ function initChatTtsControls() {
 	ttsModeSelect?.addEventListener("change", presenterChanged);
 	window.algebenchPresenterVoice = {
 		get: () => ({
-			character: selectedTtsCharacter || "joker",
-			voice: selectedTtsVoice || "Charon",
+			character: selectedTtsCharacter || DEFAULT_TTS_CHARACTER,
+			voice: selectedTtsVoice || DEFAULT_TTS_VOICE,
 			mode: [
 				"read",
 				"perform",
@@ -59066,6 +59139,8 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 	if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
 	setChatSending(true);
 	let modesAt = replay ? -1 : chatModeVersion;
+	let tourStop = !!autoSegment;
+	const conceptsShown = [];
 	const abort = silent && !asked ? new AbortController() : null;
 	autoTurnAbort = abort;
 	const dropped = abort ? null : new AbortController();
@@ -59307,12 +59382,15 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 			} else if (tc.name === "notebook") runNotebookTool(tc.args ?? {});
 			else if (tc.name === "set_learning_mode") {
 				if (modesAt === chatModeVersion) {
-					setLearningMode(learningModeOf(tc.args?.mode), learningSourceOf(tc.args?.source), typeof tc.args?.topic === "string" ? tc.args.topic : void 0);
+					setLearningMode(learningModeOf(tc.args?.mode), learningSourceOf(tc.args?.source), typeof tc.args?.topic === "string" ? tc.args.topic : void 0, tc.args?.plan);
 					modesAt = chatModeVersion;
+					tourStop = learningModeOf(tc.args?.mode) === "teach";
 				}
 			} else if (tc.name === "show_concept") {
 				const related = Array.isArray(tc.args?.related) ? tc.args.related.filter((r) => typeof r === "string") : [];
 				window.algebenchKnowledgeGraph?.showConcept?.(String(tc.args?.concept ?? ""), related);
+				conceptsShown.push(String(tc.args?.concept ?? ""));
+				if (noteShown(learningScope, String(tc.args?.concept ?? ""), related)) keepLearningMode();
 			} else if (tc.name === "set_language") {
 				if (typeof tc.args?.language === "string") setLanguage(tc.args.language);
 			} else if (tc.name === "control_coach") {
@@ -59348,6 +59426,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
 		if (!abort?.signal.aborted && !dropped?.signal.aborted) {
+			if (chatMode?.id === LEARNING_MODE_INFO.teach.id && advanceTour(learningScope, conceptsShown, !tourStop)) keepLearningMode();
 			const spoken = !!assistantMsg && selectedTtsMode !== "silent";
 			teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
 		}
@@ -59949,14 +60028,14 @@ var readingMs = (text) => Math.min(9e3, Math.max(1500, text.split(/\s+/).length 
 /** The TTS request's character, voice and mode: the given voice's (an invited participant's), else the chat's own. */
 function speechVoice(voice) {
 	if (voice) return {
-		character: voice.character || "joker",
-		voice: voice.voice || "Charon",
+		character: voice.character || DEFAULT_TTS_CHARACTER,
+		voice: voice.voice || DEFAULT_TTS_VOICE,
 		mode: voice.mode === "perform" ? "perform" : "read",
 		style: voice.style ?? ""
 	};
 	return {
-		character: selectedTtsCharacter || "joker",
-		voice: selectedTtsVoice || "Charon",
+		character: selectedTtsCharacter || DEFAULT_TTS_CHARACTER,
+		voice: selectedTtsVoice || DEFAULT_TTS_VOICE,
 		mode: selectedTtsMode === "silent" ? "perform" : selectedTtsMode || "read",
 		style: presenterStyle()
 	};

@@ -13,7 +13,7 @@ import { state } from '/state.js';
 import { builtinIdFromPath } from '/lesson-picker.js';
 import { renderMarkdown, makeAiAskButton, type AiAsk } from '/labels.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
-import { EXPLAIN_SELECTED_ROUTE, KG_MODE_PROMPTS, KG_PROMPTS, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
+import { EXPLAIN_SELECTED_ROUTE, KG_MODE_PROMPTS, KG_PROMPTS, SUMMARIZE_VISIBLE_GRAPH, kgAsk, kgModeAsk, kgSubject } from '/graph-explorer/kg-prompts.js';
 import { navigateTo } from '/scene-loader.js';
 import { loadBuiltinScene } from '/ui.js';
 import { GraphExplorer } from '/graph-explorer/explorer.js';
@@ -319,6 +319,12 @@ function makeRoomForChat(): void {
  * and ⋯ offers the other prompts. The tutor reads the view from the chat context (runtime.knowledgeGraph), so the
  * graph asked from is made the one it reads before anything is sent.
  */
+/** This graph's view as the tutor would get it (for the subject a mode prompt names). */
+function subjectOf(vm: GraphViewModel<ConceptData, RelationData>): KnowledgeGraphContext | null {
+    const slot = vm === globalSlot?.explorer.vm ? globalSlot : lessonSlot;
+    try { return snapshotKnowledgeView(vm, true, new Date(), slot?.explorer.routeState() ?? null); } catch { return null; }
+}
+
 function kgAiTools(vm: GraphViewModel<ConceptData, RelationData>): HTMLElement[] {
     const readThis = () => { lastViewed = vm; };
     // A route picked (its stops connected): the ⋯ menu also offers to explain it.
@@ -334,7 +340,8 @@ function kgAiTools(vm: GraphViewModel<ConceptData, RelationData>): HTMLElement[]
         // menu never does), and reads the view, selection and route from the context like every prompt here.
         items: [...KG_PROMPTS.map((p) => ({ p, shown: undefined as (() => boolean) | undefined })), { p: EXPLAIN_SELECTED_ROUTE, shown: onRoute },
             ...KG_MODE_PROMPTS.map((p) => ({ p, shown: undefined }))].map(({ p, shown }) => ({
-            label: p.label, ask: () => kgAsk(p), shown,
+            // A mode prompt names what it is about (the route, selection or focus of this graph) in the chat.
+            label: p.label, ask: () => (p.displayOn ? kgModeAsk(p, kgSubject(subjectOf(vm))) : kgAsk(p)), shown,
             title: () => `${p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit`,
         })),
         beforeSend: () => { readThis(); makeRoomForChat(); },

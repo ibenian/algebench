@@ -32,7 +32,7 @@ import { findCamButton } from '/cam-buttons.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { LEARNING_MODE_INFO, captureScope, isLearningMode, learningModeContext, learningModeOf, learningSourceOf, loadSession, saveSession,
-    type LearningScope, type LearningSession, type LearningSource, type LearningMode } from '/learning-mode.js';
+    type LearningScope, type LearningSession, type LearningSource, type LearningMode, advanceTour, noteShown } from '/learning-mode.js';
 import { createTeachContinuation, teachNextPrompt } from '/teach-continuation.js';
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
@@ -132,8 +132,11 @@ let welcomeInFlight = false;
 let welcomeRequestId = 0;
 let memorySnapshot: Record<string, AlgeBenchMemoryEntry> | null = null;
 let ttsCharacterPicker: GeminiCharacterPicker | null = null;
-let selectedTtsCharacter = 'joker';
-let selectedTtsVoice = 'Charon';
+/** The tutor's voice until the learner picks another: First Principles, in its own voice. */
+const DEFAULT_TTS_CHARACTER = 'first_principles';
+const DEFAULT_TTS_VOICE = 'Kore';
+let selectedTtsCharacter = DEFAULT_TTS_CHARACTER;
+let selectedTtsVoice = DEFAULT_TTS_VOICE;
 let selectedTtsMode = 'read';
 
 const CHAT_HISTORY_MAX = Infinity;
@@ -309,9 +312,10 @@ function checkChatMode(): void {
  * The tutor's set_learning_mode call: a Learning Mode turned on, switched, moved to other material, or off (no message:
  * the tutor already knows). Its scope is captured now, from where the learner is and the graph view they work in.
  */
-function setLearningMode(mode: LearningMode, source: LearningSource, topic?: string): void {
+function setLearningMode(mode: LearningMode, source: LearningSource, topic?: string, plan?: unknown): void {
     if (mode === 'none') { if (learningSession()) endChatMode();return; }
-    const scope = captureScope(source, topic, window.algebenchGetKnowledgeGraphState?.() ?? null, lessonPlace());
+    const scope = captureScope(source, topic, window.algebenchGetKnowledgeGraphState?.() ?? null, lessonPlace(),
+        mode === 'teach' ? plan : undefined);
     // Like the Quiz chip (takesOver): the mode leads the conversation, so playback and narration give way.
     window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
     window.dispatchEvent(new CustomEvent('algebench:narrationoff'));
@@ -951,7 +955,7 @@ function initChatTtsControls(): void {
     selectedTtsVoice = lib.setupVoiceSelect(voiceSelect, {
         includeSystem: false,
         storageKey: 'algebenchTtsVoice',
-        defaultValue: 'Charon'
+        defaultValue: DEFAULT_TTS_VOICE
     });
 
     ttsCharacterPicker = new lib.CharacterPicker({
@@ -965,7 +969,7 @@ function initChatTtsControls(): void {
         groupOrder: lib.CHARACTER_GROUP_ORDER,
         storageKey: 'algebenchTtsCharacter',
         recentsKey: 'algebenchTtsCharacterRecents',
-        defaultId: 'joker',
+        defaultId: DEFAULT_TTS_CHARACTER,
         hotkey: 'k',
         onChange: (characterId) => {
             selectedTtsCharacter = characterId;
@@ -981,7 +985,7 @@ function initChatTtsControls(): void {
     selectedTtsCharacter = ttsCharacterPicker.init();
 
     voiceSelect.addEventListener('change', () => {
-        selectedTtsVoice = voiceSelect.value || 'Charon';
+        selectedTtsVoice = voiceSelect.value || DEFAULT_TTS_VOICE;
     });
 
     const ttsModeSelect = document.getElementById('chatTtsModeSelect') as HTMLSelectElement | null;
@@ -999,7 +1003,7 @@ function initChatTtsControls(): void {
     voiceSelect.addEventListener('change', presenterChanged);
     ttsModeSelect?.addEventListener('change', presenterChanged);
     window.algebenchPresenterVoice = {
-        get: () => ({ character: selectedTtsCharacter || 'joker', voice: selectedTtsVoice || 'Charon',
+        get: () => ({ character: selectedTtsCharacter || DEFAULT_TTS_CHARACTER, voice: selectedTtsVoice || DEFAULT_TTS_VOICE,
             mode: (['read', 'perform', 'silent'].includes(selectedTtsMode) ? selectedTtsMode : 'read') as SpeechVoice['mode'],
             style: presenterStyle() }),
         set: (v: SpeechVoice) => {
@@ -1314,6 +1318,11 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
     // The modes as this request finds them: a set_learning_mode in its reply only applies if the learner hasn't changed
     // them since (the pill's ×, a chip), and never from a replayed question's reply.
     let modesAt = replay ? -1 : chatModeVersion;
+    // Does this reply deliver Teach Mode's next tour stop? Its own next-segment turn does, and so does the reply that
+    // starts a tour; the learner's own question doesn't (the tour resumes where it was after it).
+    let tourStop = !!autoSegment;
+    // The concepts this reply showed in the graph (show_concept), in order: which tour stop it delivered.
+    const conceptsShown: string[] = [];
     const abort = silent && !asked ? new AbortController() : null;
     autoTurnAbort = abort;
     // Every other turn can be dropped by the learner (Esc in the chat box).
@@ -1623,13 +1632,18 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                 } else if (tc.name === 'set_learning_mode') {
                     // A Learning Mode started, switched or ended by the tutor (the learner asked for it): the pill follows.
                     if (modesAt === chatModeVersion) {
-                        setLearningMode(learningModeOf(tc.args?.mode), learningSourceOf(tc.args?.source), typeof tc.args?.topic === 'string' ? tc.args.topic : undefined);
+                        setLearningMode(learningModeOf(tc.args?.mode), learningSourceOf(tc.args?.source), typeof tc.args?.topic === 'string' ? tc.args.topic : undefined, tc.args?.plan);
                         modesAt = chatModeVersion;
+                        // A tour started here: this reply gives its first stop.
+                        tourStop = learningModeOf(tc.args?.mode) === 'teach';
                     }
                 } else if (tc.name === 'show_concept') {
                     // The tutor brings a concept (and those it relates to) into the learner's Knowledge Graph view.
                     const related = Array.isArray(tc.args?.related) ? tc.args.related.filter((r: unknown): r is string => typeof r === 'string') : [];
                     void window.algebenchKnowledgeGraph?.showConcept?.(String(tc.args?.concept ?? ''), related);
+                    conceptsShown.push(String(tc.args?.concept ?? ''));
+                    // The tutor moved the graph, not the learner: that stays inside the mode's scope.
+                    if (noteShown(learningScope, String(tc.args?.concept ?? ''), related)) keepLearningMode();
                 } else if (tc.name === 'set_language') {
                     // The user asked to talk in another language: the setting changes, and every request after
                     // this one (this reply's speech included) carries it.
@@ -1680,6 +1694,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         // A Teach Mode segment delivered: the next is asked for once it has been heard (or read, unspoken) and the
         // walk-through it started has played. Not after a turn the learner dropped.
         if (!abort?.signal.aborted && !dropped?.signal.aborted) {
+            // The tour moves on after a stop: its own next-stop turn, the reply that started it, or a reply to the
+            // learner that showed its next stop (they asked to go on).
+            if (chatMode?.id === LEARNING_MODE_INFO.teach.id && advanceTour(learningScope, conceptsShown, !tourStop)) keepLearningMode();
             const spoken = !!assistantMsg && selectedTtsMode !== 'silent';
             teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
         }
@@ -2328,10 +2345,10 @@ const readingMs = (text: string) => Math.min(9000, Math.max(1500, text.split(/\s
 
 /** The TTS request's character, voice and mode: the given voice's (an invited participant's), else the chat's own. */
 function speechVoice(voice?: SpeechVoice | null): { character: string; voice: string; mode: string; style: string } {
-    if (voice) return { character: voice.character || 'joker', voice: voice.voice || 'Charon', mode: voice.mode === 'perform' ? 'perform' : 'read', style: voice.style ?? '' };
+    if (voice) return { character: voice.character || DEFAULT_TTS_CHARACTER, voice: voice.voice || DEFAULT_TTS_VOICE, mode: voice.mode === 'perform' ? 'perform' : 'read', style: voice.style ?? '' };
     return {
-        character: selectedTtsCharacter || 'joker',
-        voice: selectedTtsVoice || 'Charon',
+        character: selectedTtsCharacter || DEFAULT_TTS_CHARACTER,
+        voice: selectedTtsVoice || DEFAULT_TTS_VOICE,
         mode: (selectedTtsMode === 'silent') ? 'perform' : (selectedTtsMode || 'read'),
         // The learner's style for the presenter, on top of its character.
         style: presenterStyle(),

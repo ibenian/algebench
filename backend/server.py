@@ -1826,8 +1826,8 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
 
     class TtsRequest(BaseModel):
         text: str = ''
-        character: str = 'joker'
-        voice: str = 'Charon'
+        character: str = 'first_principles'
+        voice: str = 'Kore'
         mode: str = 'read'
         #: A style on top of the character ("feels a bit grumpy today"): the speaker's own, as the learner wrote it.
         style: str = Field(default='', max_length=300)   # participants.MAX_STYLE
