@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GraphViewModel } from '/graph-explorer/view-model.js';
-import { CONTEXT_MAX_CONCEPTS, conceptByLabel, snapshotKnowledgeView } from '/graph-explorer/agent-context.js';
+import { CONTEXT_MAX_CONCEPTS, conceptByLabel, conceptPlaces, snapshotKnowledgeView } from '/graph-explorer/agent-context.js';
 import {
     createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, type ConceptData, type RelationData,
 } from '/graph-explorer/knowledge-model.js';
@@ -112,4 +112,27 @@ test('conceptByLabel: the tutor names concepts by label; id, exact label, then c
     assert.equal(conceptByLabel(kg, '  monotonic   deque '), 'md');
     assert.equal(conceptByLabel(kg, 'Queue'), null);
     assert.equal(conceptByLabel(kg, '  '), null);
+});
+
+test('shownAt: where the open lesson shows each concept named, as navigate_to places', () => {
+    const kg = createKnowledgeGraph();
+    mergeIntoGraph(kg, parseLessonKnowledgeGraph({
+        concepts: [
+            { id: 'dl', label: 'Deadlock', refs: [{ scene: 7, step: 0 }, { scene: 7, step: 1 }] },
+            { id: 'll', label: 'Livelock', refs: [{ scene: 8, step: -1 }] },
+            { id: 'x', label: 'Elsewhere' },
+        ],
+        relations: [{ source: 'll', target: 'dl', type: 'related' }],
+    }, { lessonId: 'draft/threads', lessonTitle: 'Threads' }));
+    assert.deepEqual(conceptPlaces(kg, 'dl', 'draft/threads'), ['scene 8, step 1', 'scene 8, step 2']);
+    assert.deepEqual(conceptPlaces(kg, 'll', 'draft/threads'), ['scene 9, step 0'], 'step -1 is the base view: step 0');
+    assert.deepEqual(conceptPlaces(kg, 'dl', 'other/lesson'), [], 'another lesson: no places');
+    assert.deepEqual(conceptPlaces(kg, 'dl', null), []);
+    const vm = vmOf(kg);
+    vm.setPresentation('popup');
+    vm.focusOn('ll');
+    vm.expand('ll');
+    const s = snapshotKnowledgeView(vm, true, new Date(), null, 'draft/threads');
+    assert.deepEqual(s.shownAt, { Deadlock: ['scene 8, step 1', 'scene 8, step 2'], Livelock: ['scene 9, step 0'] });
+    assert.equal(snapshotKnowledgeView(vm, true).shownAt, undefined, 'no lesson open: none');
 });

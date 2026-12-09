@@ -520,7 +520,16 @@ QUIZ_MODE_RULES = (
 QUIZ_GRAPH_RULES = (
     "The scope is the Knowledge Graph, so the questions come from it, starting from the scope rather than the scene on "
     "screen (the Learning Scope below, and the Knowledge Graph section): what a concept is, how two related concepts are linked and why, what depends on what, the hops of the "
-    "route picked, how two related concepts compare, and which concept or pattern a given problem reduces to.")
+    "route picked, how two related concepts compare, and which concept or pattern a given problem reduces to. Ask "
+    "about a concept over the place this lesson shows it (`navigate_to` it first), or with `show_concept` when it "
+    "isn't shown here: never over a scene that doesn't show it.")
+
+SHOW_WHERE_TAUGHT = (
+    "The view must match what you explain. Before a concept, go where this lesson shows it: `navigate_to` the place "
+    "the Learning Scope (or the Knowledge Graph section) lists for it as shown at, in the same reply and before you "
+    "explain it. When the lesson doesn't show it, bring it up with `show_concept` and explain it in words: don't "
+    "`present_walkthrough` it over the scene on screen, and never use that scene's objects to illustrate an idea "
+    "they don't show.")
 
 TEACH_MODE_RULES = (
     "You are the TEACHER, delivering a lesson on the Learning Scope; the learner listens and may interrupt. Plan a "
@@ -548,7 +557,8 @@ MENTOR_MODE_RULES = (
     "course. This is not a quiz: don't fire one question after another or grade every reply; at most one question "
     "per reply, and only when it moves the discussion.")
 
-LEARNING_MODE_RULES = {'teach': TEACH_MODE_RULES, 'mentor': MENTOR_MODE_RULES, 'quiz': QUIZ_MODE_RULES}
+LEARNING_MODE_RULES = {'teach': TEACH_MODE_RULES + ' ' + SHOW_WHERE_TAUGHT,
+                       'mentor': MENTOR_MODE_RULES + ' ' + SHOW_WHERE_TAUGHT, 'quiz': QUIZ_MODE_RULES}
 
 #: Shared by every mode: what ends it and what does not (the tutor decides; the app never guesses from words).
 LEARNING_MODE_LIFECYCLE = (
@@ -681,7 +691,57 @@ def learning_scope_text(scope):
     concepts = _kg_names(graph.get('concepts'), 40)
     if concepts:
         parts.append("concepts " + ', '.join(concepts))
+    places = _shown_at_text(graph.get('shownAt'))
+    if places:
+        parts.append(f"shown in this lesson at (`navigate_to` scene, step): {places}")
     return '; '.join(parts)
+
+
+def _scope_concepts(scope):
+    """The concept labels a scope names (its route, concept or concepts), lower-cased; None for a lesson-wide scope."""
+    g = scope.get('graph') if isinstance(scope.get('graph'), dict) else None
+    if not g:
+        return None
+    route = g.get('route') if isinstance(g.get('route'), dict) else {}
+    names = [*(route.get('stops') or []), *(route.get('concepts') or []), g.get('concept'), *(g.get('concepts') or [])]
+    return {n.strip().lower() for n in names if isinstance(n, str) and n.strip()}
+
+
+def graph_moved_from_scope(runtime, scope):
+    """Where the learner has taken the Knowledge Graph since the mode started, when it is outside the Learning Scope:
+    a new route (for a route scope), else the concept selected, else the focus (a label, or None when it hasn't moved).
+    A lesson-wide scope covers the concepts this lesson shows; the graph following the lesson by itself is no move."""
+    kg = (runtime or {}).get('knowledgeGraph')
+    if not isinstance(kg, dict) or kg.get('opened') is False:
+        return None
+    inside = _scope_concepts(scope)
+    if inside is None:
+        shown = kg.get('shownAt')
+        inside = {k.strip().lower() for k in shown if isinstance(k, str)} if isinstance(shown, dict) else None
+    if not inside:
+        return None
+    # A route is only compared with a route scope: a concept or view scope may well have been taken with a route on.
+    route = kg.get('route') if isinstance(kg.get('route'), dict) else {}
+    stops = [x for x in (route.get('stops') or []) if isinstance(x, str)]
+    if scope.get('source') == 'graph_route' and stops and not all(x.strip().lower() in inside for x in stops):
+        return 'the route ' + ' → '.join(_kg_text(x, 80) for x in stops[:8])
+    for key in ('selected', 'focus'):
+        c = kg.get(key)
+        label = c.get('label') if isinstance(c, dict) else None
+        if isinstance(label, str) and label.strip():
+            return None if label.strip().lower() in inside else _kg_text(label, 120)
+    return None
+
+
+_DOING = {'teach': 'teaching', 'mentor': 'mentoring', 'quiz': 'quizzing'}
+
+
+def _graph_moved_text(mode, where):
+    return (f"**The learner has moved the Knowledge Graph** since this mode started: it is now on {where}, outside "
+            f"the Learning Scope. They went there on purpose, so follow them: in this reply call `set_learning_mode` "
+            f"with mode \"{mode}\" and the graph source that fits (graph_route, graph_concept or graph_view) to move "
+            f"the scope there, and go on {_DOING[mode]} from it. Only "
+            f"when their message is plainly about the old scope, stay with it.")
 
 
 def learning_mode_section(runtime):
@@ -703,9 +763,11 @@ def learning_mode_section(runtime):
             rules += ' ' + QUIZ_GRAPH_RULES
         rules += (" Keep it going on every learner turn: an answer is judged and followed by the next question; a "
                   "hint request or a question about the quiz is part of it.")
+    moved = graph_moved_from_scope(runtime, scope)
     return (f"- **LEARNING MODE: {LEARNING_MODE_NAMES[mode].upper()} ON** — {rules} {LEARNING_MODE_LIFECYCLE} "
-            f"**Learning Scope** (kept from when the mode started, even when the talk moves elsewhere): "
-            f"{learning_scope_text(scope)}. " + authority)
+            f"**Learning Scope** (kept from when the mode started, even when the talk moves elsewhere, until the "
+            f"learner moves the Knowledge Graph out of it): {learning_scope_text(scope)}. "
+            + (_graph_moved_text(mode, moved) + ' ' if moved else '') + authority)
 
 
 def learning_state_note(context):
@@ -721,6 +783,11 @@ def learning_state_note(context):
                 "after \"go on\". Only if this message asks to be taught, mentored or quizzed now, call "
                 "set_learning_mode and start.]")
     keep = {'teach': 'Keep teaching', 'mentor': 'Keep mentoring', 'quiz': 'Keep quizzing'}[mode]
+    moved = graph_moved_from_scope((context or {}).get('runtime'), state[1])
+    if moved:
+        return (f"[App state, not written by the learner: {LEARNING_MODE_NAMES[mode]} is ON, and the learner has moved "
+                f"the Knowledge Graph to {moved}, outside the Learning Scope: follow them there (set_learning_mode, "
+                f"same mode, the new graph scope), as LEARNING MODE in Current State says.]")
     return (f"[App state, not written by the learner: {LEARNING_MODE_NAMES[mode]} is ON. {keep} as LEARNING MODE in "
             "Current State says.]")
 
@@ -866,6 +933,18 @@ def _kg_text(value, cap=300):
     return text if len(text) <= cap else text[:cap - 1] + "…"
 
 
+def _shown_at_text(shown, cap=40):
+    """`shownAt` ({label: ["scene 3, step 2", ...]}) in a line: where the open lesson shows each concept."""
+    if not isinstance(shown, dict):
+        return ''
+    items = []
+    for label, at in list(shown.items())[:cap]:
+        where = [_kg_text(a, 30) for a in (at or [])[:3] if isinstance(a, str)] if isinstance(at, list) else []
+        if isinstance(label, str) and where:
+            items.append(f"{_kg_text(label, 120)} → {' / '.join(where)}")
+    return '; '.join(items)
+
+
 def knowledge_graph_section(kg):
     """Render ``runtime.knowledgeGraph`` (src/graph-explorer/agent-context.ts)
     as a prompt section, or '' when absent. Every list is re-capped here: the
@@ -930,6 +1009,9 @@ def knowledge_graph_section(kg):
         more = int(kg.get('relationsOmitted') or 0)
         lines.append(f"- Visible relationships{f' (+ {more} more)' if more else ''}:")
         lines.extend(f"  - {r}" for r in rels)
+    places = _shown_at_text(kg.get('shownAt'))
+    if places:
+        lines.append(f"- Where this lesson shows them (`navigate_to` scene, step): {places}")
     recent = [_kg_text(r, 120) for r in (kg.get('recentFoci') or [])[:5] if isinstance(r, str)]
     if recent:
         lines.append(f"- Earlier foci (most recent first): {', '.join(recent)}")

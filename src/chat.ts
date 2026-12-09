@@ -2044,7 +2044,10 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
             : '📐 Proof: step ' + step + (reason ? ' — ' + e(reason) : '');
     } else if (tc.name === 'set_learning_mode') {
         const mode = learningModeOf(tc.args.mode);
-        friendlyText = mode === 'none' ? '🎓 Learning mode off' : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name} on`;
+        // The topic says what the mode is on: a call with the mode already on moves it there (the learner's graph moved).
+        const topic = String(tc.args.topic || '').trim();
+        friendlyText = mode === 'none' ? '🎓 Learning mode off'
+            : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name}` + (topic ? ` · ${e(topic)}` : ' on');
     } else if (tc.name === 'show_concept') {
         friendlyText = '🕸️ Showing ' + e(String(tc.args.concept || ''));
     } else if (tc.name === 'set_language') {

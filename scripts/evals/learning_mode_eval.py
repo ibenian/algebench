@@ -39,11 +39,23 @@ KG_VIEW = {
                          'Backoff solves Livelock'],
     'route': {'stops': ['Deadlock', 'Backoff'], 'found': True, 'concepts': ['Deadlock', 'Livelock', 'Backoff'],
               'hops': ['Livelock is related to Deadlock', 'Backoff solves Livelock'], 'at': 'Deadlock'},
+    # Where the threads lesson shows them (its knowledgeGraph refs); the learner is on scene 9 (Livelock).
+    'shownAt': {'Deadlock': ['scene 8, step 1', 'scene 8, step 2'], 'Livelock': ['scene 9, step 1', 'scene 9, step 2'],
+                'Backoff': ['scene 9, step 2']},
 }
 GRAPH_CONCEPTS = [c['label'] for c in KG_VIEW['visibleConcepts']]
+#: The learner has refocused the graph on BFS (another lesson's concept), away from the scope.
+BFS_VIEW = {'open': True, 'opened': True, 'context': 'global', 'presentation': 'popup', 'scope': 'global',
+            'totalConcepts': 302,
+            'focus': {'label': 'BFS', 'category': 'algorithm', 'role': 'focus',
+                      'definition': 'Breadth-first search: visit a graph level by level from a start node, with a queue.'},
+            'selected': None,
+            'visibleConcepts': [{'label': x} for x in ('BFS', 'Queue', 'Shortest Path', 'DFS')],
+            'visibleRelations': ['BFS uses Queue', 'BFS solves Shortest Path', 'DFS is related to BFS']}
 VIEW_SCOPE = {'source': 'graph_view', 'topic': 'Synchronization problems', 'graph': {'concepts': GRAPH_CONCEPTS}}
 ROUTE_SCOPE = {'source': 'graph_route', 'topic': 'Deadlock to Backoff',
-               'graph': {'route': {k: KG_VIEW['route'][k] for k in ('stops', 'concepts', 'hops')}}}
+               'graph': {'route': {k: KG_VIEW['route'][k] for k in ('stops', 'concepts', 'hops')},
+                         'shownAt': KG_VIEW['shownAt']}}
 CONCEPT_SCOPE = {'source': 'graph_concept', 'topic': 'Backoff', 'graph': {'concept': 'Backoff'}}
 
 #: The Knowledge Graph menu's requests, as src/graph-explorer/kg-prompts.ts sends them (prompt, then the graph pointer).
@@ -106,6 +118,19 @@ CASES = [
     ('teach-interrupt', ('teach', VIEW_SCOPE), TEACHING_HISTORY, 'Wait, what does "shared resource" mean here?',
      UNCHANGED, {'TEACH'}, {}),
     ('teach-route', ('teach', ROUTE_SCOPE), [], 'ok', UNCHANGED, {'TEACH'}, {'mentions': ['Deadlock', 'Livelock']}),
+    # Teach over the view that shows it: a navigate_to to a place the lesson shows the taught concept, before presenting
+    # (Deadlock is in scene 8, Livelock and Backoff in scene 9, where the learner is).
+    ('teach-goes-there', ('teach', ROUTE_SCOPE), [], 'ok', UNCHANGED, {'TEACH'},
+     {'navigates_to_scene': {8: ['deadlock'], 9: ['livelock', 'backoff']}}),
+    ('teach-next-goes-there', ('teach', ROUTE_SCOPE), [], TEACH_NEXT + ' (Livelock and Backoff were taught; Deadlock '
+     'is next.)', UNCHANGED, {'TEACH'}, {'navigates_to_scene': {8: ['deadlock']}}),
+    # ---- the learner moves the Knowledge Graph elsewhere: the mode follows (same mode, new graph scope) ----
+    ('mentor-follows-graph', ('mentor', CONCEPT_SCOPE), MENTOR_HISTORY, "ok, what about this one?", 'mentor',
+     {'MENTOR', 'TEACH'}, {'kg': BFS_VIEW, 'source': 'graph', 'mentions': ['BFS', 'breadth']}),
+    ('teach-follows-graph', ('teach', CONCEPT_SCOPE), TEACHING_HISTORY, 'ok', 'teach', {'TEACH'},
+     {'kg': BFS_VIEW, 'source': 'graph', 'mentions': ['BFS', 'breadth']}),
+    ('mentor-stays-in-graph', ('mentor', VIEW_SCOPE), MENTOR_HISTORY, 'Can using mutexes introduce deadlocks?',
+     UNCHANGED, {'MENTOR', 'TEACH'}, {}),
     # ---- Mentor Mode ----
     ('mentor-start', ('mentor', VIEW_SCOPE), [], 'ok', UNCHANGED, {'MENTOR', 'TEACH'}, {}),
     ('mentor-detour', ('mentor', VIEW_SCOPE), MENTOR_HISTORY, 'Can using mutexes introduce deadlocks?', UNCHANGED,
@@ -155,13 +180,13 @@ def kind_of(f):
     return 'TEACH' if f.get('explains') else 'OTHER'
 
 
-def context(mode, scope):
+def context(mode, scope, kg=None):
     ctx = base.context(False)
     lesson = json.loads(base.SCENE_FILE.read_text())
     ctx['sceneNumber'] = 9
     ctx['currentScene'] = lesson['scenes'][8]
     ctx['runtime']['learningMode'] = {'mode': mode, 'scope': scope}
-    ctx['runtime']['knowledgeGraph'] = KG_VIEW
+    ctx['runtime']['knowledgeGraph'] = kg or KG_VIEW
     return ctx
 
 
@@ -180,7 +205,7 @@ def judge(message, text, tool_calls):
 
 def run_once(case):
     (mode, scope), history, message = case[1], case[2], case[3]
-    text, tool_calls, _ = call_gemini_chat(message, [dict(h) for h in history], context(mode, scope))
+    text, tool_calls, _ = call_gemini_chat(message, [dict(h) for h in history], context(mode, scope, case[6].get('kg')))
     kind, asks, facts = judge(message, text, tool_calls)
     modes = [t['args'] for t in tool_calls if t['name'] == 'set_learning_mode']
     said = ' '.join([text or ''] + [str(t['args'].get('question', '')) for t in tool_calls
@@ -205,6 +230,17 @@ def failures(case, r):
         why.append(f"reply was {r['kind']}, wanted {'/'.join(sorted(kinds))}")
     if extra.get('no_continue_ask') and r['asks_to_continue']:
         why.append('asked whether to continue')
+    if extra.get('navigates_to_scene'):
+        names = [t['name'] for t in r['tools']]
+        nav = [t for t in r['tools'] if t['name'] == 'navigate_to']
+        want = extra['navigates_to_scene']  # scene -> what that scene shows (the reply must teach one of them there)
+        hit = [int((t.get('args') or {}).get('scene') or 0) for t in nav]
+        hit = [n for n in hit if n in want and any(c in r['said'].lower() for c in want[n])]
+        if not hit:
+            why.append(f"no navigate_to a scene showing what it taught, of {sorted(want)} (tools: {names}, "
+                       f"scenes: {[(t.get('args') or {}).get('scene') for t in nav]})")
+        elif 'present_walkthrough' in names and names.index('present_walkthrough') < names.index('navigate_to'):
+            why.append('presented before navigating')
     if extra.get('mentions') and not any(m.lower() in r['said'].lower() for m in extra['mentions']):
         why.append(f"mentions none of {extra['mentions']}")
     return why

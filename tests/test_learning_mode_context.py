@@ -2,6 +2,7 @@
 the chat history. Quiz Mode keeps its rules and lifecycle as before the generalization."""
 import pytest
 from backend.agent_tools import (ALL_TOOL_DECLS, LEARNING_MODE_LIFECYCLE, MENTOR_MODE_RULES, QUIZ_GRAPH_RULES,
+                                 SHOW_WHERE_TAUGHT, graph_moved_from_scope, knowledge_graph_section,
                                  QUIZ_MODE_RULES, TEACH_MODE_RULES, build_system_prompt, learning_mode_section,
                                  learning_mode_tool_result, learning_scope_text, learning_state_note)
 
@@ -164,3 +165,71 @@ def test_off_note_still_lets_the_learner_start_a_mode():
 
 def test_mentor_starts_with_substance():
     assert 'Start now with substance' in learning_mode_tool_result({'mode': 'mentor'})['message']
+
+
+# ---- the view matches what is taught ----
+
+@pytest.mark.parametrize('mode', ['teach', 'mentor'])
+def test_teach_and_mentor_go_where_the_lesson_shows_a_concept(mode):
+    line = _line(_prompt(mode, {'source': 'graph_route'}))
+    assert SHOW_WHERE_TAUGHT in line
+    assert 'navigate_to' in SHOW_WHERE_TAUGHT and "don't `present_walkthrough` it over the scene on screen" in SHOW_WHERE_TAUGHT
+
+
+def test_lesson_quiz_rules_stay_as_they_were_and_graph_quiz_goes_there_too():
+    assert SHOW_WHERE_TAUGHT not in _line(_prompt('quiz', {'source': 'lesson'}))
+    assert 'never over a scene that doesn\'t show it' in QUIZ_GRAPH_RULES
+
+
+def test_scope_and_graph_section_say_where_concepts_are_shown():
+    scope = {'source': 'graph_route', 'graph': {'route': {'stops': ['Deadlock', 'Backoff'], 'concepts': ['Deadlock', 'Backoff'], 'hops': []},
+                                                'shownAt': {'Deadlock': ['scene 8, step 1'], 'Backoff': ['scene 9, step 2']}}}
+    assert 'shown in this lesson at (`navigate_to` scene, step): Deadlock → scene 8, step 1; Backoff → scene 9, step 2' in learning_scope_text(scope)
+    section = knowledge_graph_section({'open': True, 'visibleConcepts': [{'label': 'Deadlock'}],
+                                       'shownAt': {'Deadlock': ['scene 8, step 1', 'scene 8, step 2']}})
+    assert 'Deadlock → scene 8, step 1 / scene 8, step 2' in section
+
+
+# ---- the learner moving the Knowledge Graph out of the scope ----
+
+LIVELOCK = {'source': 'graph_concept', 'graph': {'concept': 'Livelock'}}
+
+
+def _kg(**kw):
+    return {'knowledgeGraph': {'open': True, 'opened': True, **kw}}
+
+
+def test_a_new_focus_outside_the_scope_is_a_move():
+    assert graph_moved_from_scope(_kg(focus={'label': 'BFS'}), LIVELOCK) == 'BFS'
+    assert graph_moved_from_scope(_kg(focus={'label': 'livelock'}), LIVELOCK) is None, 'inside: no move'
+    assert graph_moved_from_scope(_kg(focus={'label': 'BFS'}, selected={'label': 'Livelock'}), LIVELOCK) is None, \
+        'the selection wins over the focus'
+    route_scope = {'source': 'graph_route', 'graph': {'route': {'stops': ['Deadlock', 'Backoff']}}}
+    assert graph_moved_from_scope(_kg(route={'stops': ['BFS', 'Dijkstra']}), route_scope) == 'the route BFS → Dijkstra'
+    assert graph_moved_from_scope(_kg(route={'stops': ['Deadlock', 'Backoff']}), route_scope) is None
+    assert graph_moved_from_scope(_kg(route={'stops': ['BFS', 'Dijkstra']}, focus={'label': 'Livelock'}), LIVELOCK) is None, \
+        'a concept scope taken with a route on: the route is no move'
+
+
+def test_no_move_without_an_opened_graph_or_a_known_scope():
+    assert graph_moved_from_scope({'knowledgeGraph': {'opened': False, 'focus': {'label': 'BFS'}}}, LIVELOCK) is None
+    assert graph_moved_from_scope({}, LIVELOCK) is None
+    assert graph_moved_from_scope(_kg(focus={'label': 'BFS'}), {'source': 'lesson'}) is None, 'nothing known to compare'
+
+
+def test_a_lesson_scope_covers_the_concepts_the_lesson_shows():
+    shown = {'Deadlock': ['scene 8, step 1'], 'Livelock': ['scene 9, step 1']}
+    assert graph_moved_from_scope(_kg(focus={'label': 'Deadlock'}, shownAt=shown), {'source': 'lesson'}) is None
+    assert graph_moved_from_scope(_kg(focus={'label': 'BFS'}, shownAt=shown), {'source': 'lesson'}) == 'BFS'
+
+
+@pytest.mark.parametrize('mode', ['teach', 'mentor', 'quiz'])
+def test_the_prompt_and_the_note_tell_the_tutor_to_follow(mode):
+    runtime = {'learningMode': {'mode': mode, 'scope': LIVELOCK}, **_kg(focus={'label': 'BFS'})}
+    line = _line(build_system_prompt({'currentScene': {}, 'runtime': runtime}))
+    assert 'The learner has moved the Knowledge Graph' in line and 'now on BFS' in line
+    assert f'with mode "{mode}"' in line
+    note = learning_state_note({'runtime': runtime})
+    assert 'moved the Knowledge Graph to BFS' in note and 'follow them' in note
+    still = {'learningMode': {'mode': mode, 'scope': LIVELOCK}, **_kg(focus={'label': 'Livelock'})}
+    assert 'moved' not in learning_state_note({'runtime': still})

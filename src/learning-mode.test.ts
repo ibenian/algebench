@@ -80,3 +80,10 @@ test('a kept value that is not a mode, or not JSON, restores nothing', () => {
     assert.equal(loadSession(store({ [LEARNING_MODE_KEY]: 'nope' })), null);
     assert.equal(loadSession(store({ [LEARNING_MODE_KEY]: '{"mode":"quiz","scope":{"source":"x"}}' }))!.scope.source, 'lesson');
 });
+
+test('the scope keeps where the lesson shows its own concepts, and only those', () => {
+    const kg = { ...KG, shownAt: { Deadlock: ['scene 8, step 1'], Backoff: ['scene 9, step 2'], Mutex: ['scene 3, step 1'] } } as KnowledgeGraphContext;
+    assert.deepEqual(captureScope('graph_route', undefined, kg, null).graph?.shownAt, { Deadlock: ['scene 8, step 1'], Backoff: ['scene 9, step 2'] });
+    assert.deepEqual(captureScope('graph_concept', undefined, kg, null).graph, { concept: 'Backoff', shownAt: { Backoff: ['scene 9, step 2'] } });
+    assert.equal(captureScope('graph_concept', undefined, KG, null).graph?.shownAt, undefined, 'none known: none kept');
+});

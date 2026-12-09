@@ -42,6 +42,11 @@ export interface KnowledgeGraphContext {
     conceptsOmitted: number;
     relationsOmitted: number;
     /**
+     * Where the open lesson shows the concepts in this context (visible, focus, selection, route), by label: places as
+     * navigate_to takes them ("scene 3, step 2"; step 0 = the scene's base view). Concepts it doesn't show are left out.
+     */
+    shownAt?: Record<string, string[]>;
+    /**
      * The route the learner picked (⇧/⌘-click on concepts), absent with none: its stops in order, and when they connect
      * (`found`) the concepts it runs through and the relation of each hop as a sentence, with the step on now (`at`).
      */
@@ -99,9 +104,19 @@ export function relationSentence(kg: KnowledgeGraph, id: string): string | null 
 export interface KGRoute { stops: string[]; nodes: string[]; edges?: string[]; found?: boolean; at?: number }
 
 export const CONTEXT_MAX_ROUTE = 30;
+/** Places listed per concept (a concept may be shown in many steps: the first few say where to go). */
+export const CONTEXT_MAX_PLACES = 3;
+
+/** A concept's places in lesson `lessonId`, as navigate_to takes them (1-based scene; step 0 = the base view). */
+export function conceptPlaces(kg: KnowledgeGraph, id: string, lessonId: string | null): string[] {
+    if (!lessonId) return [];
+    const ref = kg.getNode(id)?.data.lessons.find((l) => l.lessonId === lessonId);
+    return (ref?.places ?? []).slice(0, CONTEXT_MAX_PLACES).map((p) => `scene ${p.scene + 1}, step ${p.step + 1}`);
+}
 
 export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationData>, open: boolean,
-                                      now: Date = new Date(), route: KGRoute | null = null): KnowledgeGraphContext {
+                                      now: Date = new Date(), route: KGRoute | null = null,
+                                      lessonId: string | null = null): KnowledgeGraphContext {
     const kg = vm.engine;
     const def = (id: string) => clip(kg.getNode(id)?.data.definition, DEF_MAX);
     const focus = vm.focus ? concept(kg, vm.focus, { role: 'focus', definition: def(vm.focus) }) : null;
@@ -133,6 +148,15 @@ export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationDa
     }
     const rels = [...vm.visibleEdges].map((id) => relationSentence(kg, id)).filter((s): s is string => !!s).sort();
 
+    // Where the open lesson shows each concept named here, so the tutor can go to it before talking about it.
+    const shownAt: Record<string, string[]> = {};
+    const named = [...ids.slice(0, CONTEXT_MAX_CONCEPTS), ...(vm.focus ? [vm.focus] : []), ...(sel?.kind === 'node' ? [sel.id] : []),
+        ...(route?.nodes.slice(0, CONTEXT_MAX_ROUTE) ?? [])];
+    for (const id of named) {
+        const at = conceptPlaces(kg, id, lessonId);
+        if (at.length) shownAt[label(id)] = at;
+    }
+
     const found = !!route && (route.found ?? route.nodes.length > 1);
     const routeCtx = route && route.stops.length ? {
         stops: route.stops.slice(0, CONTEXT_MAX_ROUTE).map(label),
@@ -154,6 +178,7 @@ export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationDa
         conceptsOmitted: Math.max(0, ids.length - CONTEXT_MAX_CONCEPTS),
         relationsOmitted: Math.max(0, rels.length - CONTEXT_MAX_RELATIONS),
         ...(routeCtx ? { route: routeCtx } : {}),
+        ...(Object.keys(shownAt).length ? { shownAt } : {}),
         recentFoci: vm.recentFoci(5).map(label),
         totalConcepts: kg.nodeCount,
         at: now.toISOString(),

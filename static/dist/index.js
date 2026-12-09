@@ -51327,7 +51327,12 @@ function relationSentence(kg, id) {
 	const name = (n) => kg.getNode(n)?.data.label ?? n;
 	return `${name(e.source)} ${relationInfo(e.type).verb} ${name(e.target)}`;
 }
-function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route = null) {
+/** A concept's places in lesson `lessonId`, as navigate_to takes them (1-based scene; step 0 = the base view). */
+function conceptPlaces(kg, id, lessonId) {
+	if (!lessonId) return [];
+	return ((kg.getNode(id)?.data.lessons.find((l) => l.lessonId === lessonId))?.places ?? []).slice(0, 3).map((p) => `scene ${p.scene + 1}, step ${p.step + 1}`);
+}
+function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route = null, lessonId = null) {
 	const kg = vm.engine;
 	const def = (id) => clip$1(kg.getNode(id)?.data.definition, DEF_MAX);
 	const focus = vm.focus ? concept(kg, vm.focus, {
@@ -51367,6 +51372,17 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route
 		}
 	}
 	const rels = [...vm.visibleEdges].map((id) => relationSentence(kg, id)).filter((s) => !!s).sort();
+	const shownAt = {};
+	const named = [
+		...ids.slice(0, 40),
+		...vm.focus ? [vm.focus] : [],
+		...sel?.kind === "node" ? [sel.id] : [],
+		...route?.nodes.slice(0, 30) ?? []
+	];
+	for (const id of named) {
+		const at = conceptPlaces(kg, id, lessonId);
+		if (at.length) shownAt[label(id)] = at;
+	}
 	const found = !!route && (route.found ?? route.nodes.length > 1);
 	const routeCtx = route && route.stops.length ? {
 		stops: route.stops.slice(0, 30).map(label),
@@ -51387,6 +51403,7 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route
 		conceptsOmitted: Math.max(0, ids.length - 40),
 		relationsOmitted: Math.max(0, rels.length - 60),
 		...routeCtx ? { route: routeCtx } : {},
+		...Object.keys(shownAt).length ? { shownAt } : {},
 		recentFoci: vm.recentFoci(5).map(label),
 		totalConcepts: kg.nodeCount,
 		at: now.toISOString()
@@ -51549,7 +51566,7 @@ function getKnowledgeGraphContext() {
 	if (!view) return null;
 	const { vm, route } = view;
 	try {
-		const snap = snapshotKnowledgeView(vm, vm.presentation !== "closed", /* @__PURE__ */ new Date(), route);
+		const snap = snapshotKnowledgeView(vm, vm.presentation !== "closed", /* @__PURE__ */ new Date(), route, currentLessonId());
 		return lastViewed ? snap : {
 			...snap,
 			opened: false
@@ -56123,6 +56140,14 @@ function captureScope(source, topic, kg, lesson) {
 		const concept = (kg.selected && "label" in kg.selected ? kg.selected.label : null) ?? kg.focus?.label ?? null;
 		if (concept) scope.graph = { concept };
 	} else if (source === "graph_view") scope.graph = { concepts: kg.visibleConcepts.slice(0, SCOPE_MAX).map((c) => c.label) };
+	const g = scope.graph;
+	const mine = g ? [
+		...g.route?.concepts ?? [],
+		...g.concept ? [g.concept] : [],
+		...g.concepts ?? []
+	] : [];
+	const shownAt = Object.fromEntries(mine.filter((c) => kg.shownAt?.[c]).map((c) => [c, [...kg.shownAt[c]]]));
+	if (g && Object.keys(shownAt).length) g.shownAt = shownAt;
 	return scope;
 }
 /** What `runtime.learningMode` carries: the mode on (or none) and its scope. */
@@ -59674,7 +59699,8 @@ function renderToolCallChip(tc) {
 		friendlyText = step === 0 ? "📐 Proof: showing goal overview" : "📐 Proof: step " + step + (reason ? " — " + e(reason) : "");
 	} else if (tc.name === "set_learning_mode") {
 		const mode = learningModeOf(tc.args.mode);
-		friendlyText = mode === "none" ? "🎓 Learning mode off" : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name} on`;
+		const topic = String(tc.args.topic || "").trim();
+		friendlyText = mode === "none" ? "🎓 Learning mode off" : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name}` + (topic ? ` · ${e(topic)}` : " on");
 	} else if (tc.name === "show_concept") friendlyText = "🕸️ Showing " + e(String(tc.args.concept || ""));
 	else if (tc.name === "set_language") friendlyText = "🌐 Language: " + e(String(tc.args.language || ""));
 	else if (tc.name === "notebook") friendlyText = "📓 Notebook: " + e({

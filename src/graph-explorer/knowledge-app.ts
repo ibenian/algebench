@@ -211,7 +211,7 @@ export function getKnowledgeGraphContext(): KnowledgeGraphContext | null {
     if (!view) return null;
     const { vm, route } = view;
     try {
-        const snap = snapshotKnowledgeView(vm, vm.presentation !== 'closed', new Date(), route);
+        const snap = snapshotKnowledgeView(vm, vm.presentation !== 'closed', new Date(), route, currentLessonId());
         return lastViewed ? snap : { ...snap, opened: false };
     } catch (err) { console.warn('[knowledge-graph] context snapshot failed', err); return null; }
 }

@@ -34,6 +34,8 @@ export interface LearningScope {
         route?: { stops: string[]; concepts: string[]; hops: string[] };
         concept?: string;
         concepts?: string[];
+        /** Where the lesson shows the scope's concepts (navigate_to places, by label), as the graph context gave them. */
+        shownAt?: Record<string, string[]>;
     };
 }
 
@@ -74,6 +76,11 @@ export function captureScope(source: LearningSource, topic: string | undefined, 
     } else if (source === 'graph_view') {
         scope.graph = { concepts: kg.visibleConcepts.slice(0, SCOPE_MAX).map((c) => c.label) };
     }
+    // The scope's concepts keep where the lesson shows them: the tutor goes there to teach each one.
+    const g = scope.graph;
+    const mine = g ? [...(g.route?.concepts ?? []), ...(g.concept ? [g.concept] : []), ...(g.concepts ?? [])] : [];
+    const shownAt = Object.fromEntries(mine.filter((c) => kg.shownAt?.[c]).map((c) => [c, [...kg.shownAt![c]!]]));
+    if (g && Object.keys(shownAt).length) g.shownAt = shownAt;
     return scope;
 }
 
