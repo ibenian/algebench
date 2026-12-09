@@ -10,6 +10,8 @@ export interface AiMenuItem {
     label: string;
     /** The ask, built when the item is clicked; null sends nothing. */
     ask: () => AiAsk | null;
+    /** Whether the item is offered now (checked when the menu opens). */
+    shown?: () => boolean;
     /** Whether the item can be used now (checked when the menu opens). */
     disabled?: () => boolean;
     /** Its tooltip (checked when the menu opens). */
@@ -61,6 +63,7 @@ export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
         e.stopPropagation();
         if (!menu.hidden) { close(); return; }
         for (const { entry, item } of rows) {
+            item.hidden = !(entry.shown?.() ?? true);
             item.disabled = entry.disabled?.() ?? false;
             item.title = entry.title?.() ?? 'Click to send · ⌘/Ctrl-click to edit';
         }

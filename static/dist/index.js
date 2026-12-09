@@ -33280,6 +33280,7 @@ function makeAiPromptsMenu(o) {
 			return;
 		}
 		for (const { entry, item } of rows) {
+			item.hidden = !(entry.shown?.() ?? true);
 			item.disabled = entry.disabled?.() ?? false;
 			item.title = entry.title?.() ?? "Click to send · ⌘/Ctrl-click to edit";
 		}
@@ -46781,33 +46782,28 @@ var LessonPicker = class {
 var SUMMARIZE_VISIBLE_GRAPH = {
 	label: "Summarize Visible Graph",
 	display: "Summarize the visible graph",
-	prompt: "Explain the Knowledge Graph view I am looking at (the Knowledge Graph section of your context): what the visible concepts are, how the relationships between them connect them, and the overall picture they form together. Start from the focus or the selection. Keep it short and concrete.",
-	route: {
-		display: "Explain the route I picked",
-		prompt: "Explain the route I picked in the Knowledge Graph (the Route in the Knowledge Graph section of your context): follow it hop by hop from its first stop to its last, saying what each relationship along it means and why it leads to the next concept, then what the route as a whole shows: how its first stop leads to its last. Mention the step I am on now. Stay on the route; the rest of the visible graph only where it explains a hop. Keep it short and concrete."
-	}
+	prompt: "Explain the Knowledge Graph view I am looking at (the Knowledge Graph section of your context): what the visible concepts are, how the relationships between them connect them, and the overall picture they form together. Start from the focus or the selection. Keep it short and concrete."
 };
-/** The ⋯ menu, in order. The ✦ sends the first. */
-var KG_PROMPTS = [SUMMARIZE_VISIBLE_GRAPH, {
+var SUMMARIZE_CURRENT_CONTEXT = {
 	label: "Summarize Current Context",
 	display: "Summarize my current context",
-	prompt: "Summarize where I am: the lesson, scene and step on screen, and how the concepts in my Knowledge Graph view (its scope, focus and selection, when there are any) connect to it: what this part of the lesson teaches, and which of the visible concepts it builds on or leads to. Keep it short.",
-	route: {
-		display: "How does my route relate to where I am?",
-		prompt: "Summarize where I am: the lesson, scene and step on screen, and how the route I picked in the Knowledge Graph (the Route in the Knowledge Graph section of your context) relates to it: which of its stops and hops this part of the lesson covers, which come before it and which after. Keep it short."
-	}
-}];
+	prompt: "Summarize where I am: the lesson, scene and step on screen, and how the concepts in my Knowledge Graph view (its scope, focus and selection, when there are any) connect to it: what this part of the lesson teaches, and which of the visible concepts it builds on or leads to. Keep it short."
+};
+/** Offered in the ⋯ menu only while the learner has a route picked (its stops connected). */
+var EXPLAIN_SELECTED_ROUTE = {
+	label: "Explain Selected Route",
+	display: "Explain the route I picked",
+	prompt: "Explain the route I picked in the Knowledge Graph (the Route in the Knowledge Graph section of your context): follow it hop by hop from its first stop to its last, saying what each relationship along it means and why it leads to the next concept, then what the route as a whole shows: how its first stop leads to its last. Mention the step I am on now. Stay on the route; the rest of the visible graph only where it explains a hop. Keep it short and concrete."
+};
+/** The ⋯ menu, in order. The ✦ sends the first. */
+var KG_PROMPTS = [SUMMARIZE_VISIBLE_GRAPH, SUMMARIZE_CURRENT_CONTEXT];
 /** What goes with a question the learner writes themselves (⌘-click on ✦): where to find what they are looking at. */
 var KG_ASK_CONTEXT = "This question is about the Knowledge Graph view on my screen: its scope, the visible concepts and relationships, and any selection or route (its stops, hops and the step I am on) are in the Knowledge Graph section of your context.";
-/**
-* A prompt as an Ask-AI message: the short question in the chat, the full request to the tutor. With a route picked
-* (`onRoute`), its route version: what the learner picked is what they are asking about.
-*/
-function kgAsk(p, onRoute = false) {
-	const { display, prompt } = onRoute ? p.route : p;
+/** A prompt as an Ask-AI message: the short question in the chat, the full request to the tutor. */
+function kgAsk(p) {
 	return {
-		text: `${prompt}\n\n${KG_ASK_CONTEXT}`,
-		display,
+		text: `${p.prompt}\n\n${KG_ASK_CONTEXT}`,
+		display: p.display,
 		context: KG_ASK_CONTEXT
 	};
 }
@@ -51615,7 +51611,7 @@ function kgAiTools(vm) {
 		lastViewed = vm;
 	};
 	const onRoute = () => !![globalSlot, lessonSlot].find((s) => s?.explorer.vm === vm)?.explorer.routeState()?.found;
-	const ask = makeAskButton("Ask AI about this graph: summarize what is visible, or explain the route picked", () => kgAsk(SUMMARIZE_VISIBLE_GRAPH, onRoute()));
+	const ask = makeAskButton("Ask AI about this graph: summarize what is visible", () => kgAsk(SUMMARIZE_VISIBLE_GRAPH));
 	ask.classList.add("kg-tb-ai");
 	ask.addEventListener("click", readThis, true);
 	return [ask, makeAiPromptsMenu({
@@ -51624,10 +51620,17 @@ function kgAiTools(vm) {
 		title: "Ask AI about this graph",
 		ariaLabel: "More AI prompts about this graph",
 		boundsSelector: ".kg-explorer",
-		items: KG_PROMPTS.map((p) => ({
+		items: [...KG_PROMPTS.map((p) => ({
+			p,
+			shown: void 0
+		})), {
+			p: EXPLAIN_SELECTED_ROUTE,
+			shown: onRoute
+		}].map(({ p, shown }) => ({
 			label: p.label,
-			ask: () => kgAsk(p, onRoute()),
-			title: () => `${onRoute() ? p.route.prompt : p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit`
+			ask: () => kgAsk(p),
+			shown,
+			title: () => `${p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit`
 		})),
 		beforeSend: () => {
 			readThis();

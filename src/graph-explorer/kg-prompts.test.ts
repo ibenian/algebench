@@ -1,7 +1,7 @@
 // node:test — the Knowledge Graph toolbar's Ask-AI prompts (✦ and ⋯).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KG_ASK_CONTEXT, KG_PROMPTS, SUMMARIZE_CURRENT_CONTEXT, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
+import { EXPLAIN_SELECTED_ROUTE, KG_ASK_CONTEXT, KG_PROMPTS, SUMMARIZE_CURRENT_CONTEXT, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
 
 test('the ⋯ menu: Summarize Visible Graph first (the ✦ default), then Summarize Current Context', () => {
     assert.deepEqual(KG_PROMPTS.map((p) => p.label), ['Summarize Visible Graph', 'Summarize Current Context']);
@@ -26,16 +26,14 @@ test('the prompts point at the context, not a copy of the graph: no special rout
     assert.match(SUMMARIZE_CURRENT_CONTEXT.prompt, /lesson, scene and step/);
 });
 
-test('with a route picked, every prompt is about the route', () => {
-    for (const p of KG_PROMPTS) {
-        const ask = kgAsk(p, true) as { text: string; display: string; context: string };
-        assert.equal(ask.display, p.route.display);
-        assert.ok(ask.text.startsWith(p.route.prompt));
-        assert.match(ask.text, /route I picked/);
-        assert.equal(ask.context, KG_ASK_CONTEXT);
-        assert.notEqual(ask.display, (kgAsk(p) as { display: string }).display, 'distinct from the no-route question');
-    }
-    assert.match(SUMMARIZE_VISIBLE_GRAPH.route.prompt, /hop by hop/);
-    assert.match(SUMMARIZE_VISIBLE_GRAPH.route.prompt, /Stay on the route/);
+test('Explain Selected Route: a separate prompt about the route; the summaries stay about the graph', () => {
+    assert.equal(EXPLAIN_SELECTED_ROUTE.label, 'Explain Selected Route');
+    assert.ok(!KG_PROMPTS.includes(EXPLAIN_SELECTED_ROUTE), 'offered only with a route, not in the fixed menu');
+    assert.match(EXPLAIN_SELECTED_ROUTE.prompt, /hop by hop/);
+    assert.match(EXPLAIN_SELECTED_ROUTE.prompt, /Stay on the route/);
+    assert.doesNotMatch(SUMMARIZE_VISIBLE_GRAPH.prompt, /route/i);
+    const ask = kgAsk(EXPLAIN_SELECTED_ROUTE) as { display: string; context: string };
+    assert.equal(ask.display, 'Explain the route I picked');
+    assert.equal(ask.context, KG_ASK_CONTEXT);
     assert.match(KG_ASK_CONTEXT, /route \(its stops, hops and the step I am on\)/);
 });

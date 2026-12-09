@@ -13,7 +13,7 @@ import { state } from '/state.js';
 import { builtinIdFromPath } from '/lesson-picker.js';
 import { renderMarkdown, makeAiAskButton, type AiAsk } from '/labels.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
-import { KG_PROMPTS, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
+import { EXPLAIN_SELECTED_ROUTE, KG_PROMPTS, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
 import { navigateTo } from '/scene-loader.js';
 import { loadBuiltinScene } from '/ui.js';
 import { GraphExplorer } from '/graph-explorer/explorer.js';
@@ -321,18 +321,19 @@ function makeRoomForChat(): void {
  */
 function kgAiTools(vm: GraphViewModel<ConceptData, RelationData>): HTMLElement[] {
     const readThis = () => { lastViewed = vm; };
-    // A route picked (its stops connected) is what the learner is looking at: the prompts are then about it.
+    // A route picked (its stops connected): the ⋯ menu also offers to explain it.
     const onRoute = () => !![globalSlot, lessonSlot].find((s) => s?.explorer.vm === vm)?.explorer.routeState()?.found;
-    const ask = makeAskButton('Ask AI about this graph: summarize what is visible, or explain the route picked',
-        () => kgAsk(SUMMARIZE_VISIBLE_GRAPH, onRoute()));
+    const ask = makeAskButton('Ask AI about this graph: summarize what is visible', () => kgAsk(SUMMARIZE_VISIBLE_GRAPH));
     ask.classList.add('kg-tb-ai');
     ask.addEventListener('click', readThis, true);
     const menu = makeAiPromptsMenu({
         className: 'kg-ai-prompts', buttonClassName: 'kg-tb-btn kg-ai-prompts-btn',
         title: 'Ask AI about this graph', ariaLabel: 'More AI prompts about this graph',
         boundsSelector: '.kg-explorer',
-        items: KG_PROMPTS.map((p) => ({ label: p.label, ask: () => kgAsk(p, onRoute()),
-            title: () => `${onRoute() ? p.route.prompt : p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit` })),
+        items: [...KG_PROMPTS.map((p) => ({ p, shown: undefined as (() => boolean) | undefined })), { p: EXPLAIN_SELECTED_ROUTE, shown: onRoute }].map(({ p, shown }) => ({
+            label: p.label, ask: () => kgAsk(p), shown,
+            title: () => `${p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit`,
+        })),
         beforeSend: () => { readThis(); makeRoomForChat(); },
     });
     return [ask, menu];
