@@ -357,7 +357,24 @@ FOLLOW_UP = {'id': SCENE, 'after': 'lru-cache', 'short': 'LFU Cache', 'title': '
 | get A, get B | {2: [A, B]}: no group 1 | 2 (group 1 emptied, B went to 2) |
 | put C | evict A, then {1: [C], 2: [B]} | 1 (a new key) |
 
-**This is why LFU has no `remove`.** A `remove(key)` could empty the lowest group with no key moving up and no new key coming in, and the next lowest count could be anywhere: `{1: [A], 50: [B]}`, remove A, and the minimum is 50. Finding it means scanning counts (O(highest count)) or keeping a sorted structure (O(log n)). To keep `remove` O(1), put the groups themselves in a doubly linked list ordered by count, unlinking each group as it empties: the lowest is always the first group. That is LeetCode 432, All O(1) Data Structure.''')}
+**This is why LFU has no `remove`.** A `remove(key)` could empty the lowest group with no key moving up and no new key coming in, and the next lowest count could be anywhere: `{1: [A], 50: [B]}`, remove A, and the minimum is 50. Finding it means a search: `min(self.groups)` looks at every group, O(n) in the worst case, or a sorted structure, O(log n). That is the extra complexity `remove` adds (the scene's remove step shows it). To keep `remove` O(1), put the groups themselves in a doubly linked list ordered by count, unlinking each group as it empties: the lowest is always the first group. That is LeetCode 432, All O(1) Data Structure.''')}
+
+
+# The follow-up remove(key): the one place min_count can no longer follow along, so it must look for the lowest group.
+REMOVE_SOURCE = """class LFUCache:
+    # ... __init__, _touch, get and put as before ...
+
+    def remove(self, key):
+        if key not in self.vals:
+            return
+        c = self.counts.pop(key)
+        del self.vals[key]
+        del self.groups[c][key]
+        if not self.groups[c]:
+            del self.groups[c]
+            if self.min_count == c:
+                # No key moved up and none came in: the next count in use could be any of them.
+                self.min_count = min(self.groups) if self.groups else 0   # O(groups), up to O(n)"""
 
 
 def at_frame(elements, frame):
@@ -406,9 +423,18 @@ def scene_parts(keep):
          # Closer than the scene's run view: the rows, the dicts, the calls and the chart below fill it.
          'camera': {'position': [0.8, -2.2, 16.5], 'target': [0.8, -2.2, 0]},
          'remove': clear, 'add': [*keep, *run]},
+        {'id': 'remove', 'title': 'Follow-up: add remove(key)',
+         'description': 'remove(3) here empties group 2, the lowest, and no key moves up: the next lowest is 4, not 3. min_count can no longer follow along, so remove must look for it: min(self.groups), O(n). An O(1) remove needs more structure: the groups in a linked list by count.',
+         'prompt': 'The extra complexity of remove: with only get and put, min_count changes by +1 (a use) or to 1 (a new key), so it never searches. remove(key) can empty the lowest group with no key moving up and none coming in, so the next lowest count could be any of them: min(self.groups) is O(number of groups), up to O(n). Ask the learner where the next lowest is after remove(3) here (4: counts 3 is empty), then how to make it O(1) again: keep the groups themselves in a doubly linked list ordered by count, unlinking a group when it empties; the lowest is always the first group (LeetCode 432).',
+         'camera': still, 'codeRef': {'file': 'lfu-remove', 'line': REMOVE_SOURCE.split('\n').index(next(l for l in REMOVE_SOURCE.split('\n') if 'min(self.groups)' in l)) + 1},
+         'remove': clear, 'add': [*keep, *at_frame(pick('lfu-rows', 'lfu-keys', 'lfu-min'), len(frames) - 1),
+                                  *[note(f'lfu-rm-{k}', text, [0.6, 5.4 - 0.78 * k, 0], size=12) for k, text in enumerate([
+                                      'remove(3): group 2 empties', 'no key moved up: min = ?', 'next in use is 4, not 3', 'search: min(groups), O(n)'])],
+                                  note('lfu-rm-fix', 'O(1): groups in a linked list', [3.9, 1.1, 0], GOLD, 12),
+                                  note('lfu-rm-fix-2', 'by count (LeetCode 432)', [3.9, 0.05, 0], GOLD, 12)]},
         {'id': 'practice', 'title': 'Practice next',
          'description': 'LeetCode 460 LFU Cache from scratch, first with OrderedDict, then with a hand-made doubly linked list per count. Then add remove(key) and keep it O(1): the groups themselves in a linked list ordered by count, the idea of 432 All O(1) Data Structure.',
          'prompt': 'Suggest writing LFU twice: with defaultdict(OrderedDict), then without it (a doubly linked list per count, like the LRU\'s Node). Then LeetCode 432, which keeps buckets by count in a linked list so both min and max are O(1).',
          'remove': clear, 'add': [*keep]},
     ]
-    return [file], data, steps
+    return [file, {'id': 'lfu-remove', 'path': 'interview/lfu_remove.py', 'language': 'python', 'source': REMOVE_SOURCE}], data, steps

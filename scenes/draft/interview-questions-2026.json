@@ -2144,7 +2144,8 @@
         {"line": 26, "scene": "lfu-cache", "step": "run", "snapshot": 79, "label": "LFU · get(3) returns 30."},
         {"line": 26, "scene": "lfu-cache", "step": "run", "snapshot": 80, "label": "LFU · Done: every call in O(1). Key 1, used often, outlived 2, used once, though 2 was more recent."}
       ]
-    }
+    },
+    {"id": "lfu-remove", "path": "interview/lfu_remove.py", "language": "python", "source": "class LFUCache:\n    # ... __init__, _touch, get and put as before ...\n\n    def remove(self, key):\n        if key not in self.vals:\n            return\n        c = self.counts.pop(key)\n        del self.vals[key]\n        del self.groups[c][key]\n        if not self.groups[c]:\n            del self.groups[c]\n            if self.min_count == c:\n                # No key moved up and none came in: the next count in use could be any of them.\n                self.min_count = min(self.groups) if self.groups else 0   # O(groups), up to O(n)"}
   ],
   "codeDerivations": [
     {
@@ -10318,7 +10319,7 @@
           }
         ]
       },
-      "markdown": "# LFU Cache\n\n**Follow-up to 1. LRU Cache** · **Difficulty:** Hard · **Pattern:** Hash map + a doubly linked list per use count\n\n**Why it is here.** The follow-up interviewers ask after LRU Cache: the same O(1) idea, with frequency on top of recency. We found no recent reports of it asked on its own at these companies, so it has no Asked-at table.\n\n## Why min_count needs no search\n\nEviction reads `groups[min_count]` and nothing else, so `min_count` must always name the lowest count in use. It never searches for it, because **the only operations are `get` and `put`**, and each one changes the lowest count in a way we can see:\n\n- **A use** (a `get` hit or a `put` on a cached key) moves its key from count `c` to `c + 1`. If that empties group `c` and `c` was the lowest, the key that left is now in `c + 1`: the new lowest is `min_count + 1`, never further.\n- **A new key** starts at count 1, the lowest possible: `min_count = 1`. Eviction only happens just before one, so it never needs the next count up either.\n\n| call | groups | min_count |\n| --- | --- | --- |\n| put A, put B | {1: [A, B]} | 1 |\n| get A, get B | {2: [A, B]}: no group 1 | 2 (group 1 emptied, B went to 2) |\n| put C | evict A, then {1: [C], 2: [B]} | 1 (a new key) |\n\n**This is why LFU has no `remove`.** A `remove(key)` could empty the lowest group with no key moving up and no new key coming in, and the next lowest count could be anywhere: `{1: [A], 50: [B]}`, remove A, and the minimum is 50. Finding it means scanning counts (O(highest count)) or keeping a sorted structure (O(log n)). To keep `remove` O(1), put the groups themselves in a doubly linked list ordered by count, unlinking each group as it empties: the lowest is always the first group. That is LeetCode 432, All O(1) Data Structure.\n\n## Problems\n\n- LeetCode 460: LFU Cache\n\n## The steps of this scene\n\n1. **The problem**: Capacity 2. get and put in O(1); when full, evict the key used the fewest times, and among those the least recent. A get hit and a put on a cached key each count as a use.\n2. **Brute force: count, then scan**: Keep each key's use count and the time of its last use. To evict, scan every key for the smallest count, the oldest last use among ties: O(n) per put that evicts.\n3. **The insight: a group per count**: groups[c]: the keys used c times, least recent first. Evict the front of groups[min_count]: no search. min_count stays right because the only calls are get and put: a use raises it by at most 1, a new key resets it to 1. A remove would break this.\n4. **Run it: counts and min_count**: Step through the eight calls: keys glide up a row per use; the chart below plots each key's count (+1 per use, 0 when evicted) and min_count in gold, with what each call changed written above it.\n5. **Practice next**: LeetCode 460 LFU Cache from scratch, first with OrderedDict, then with a hand-made doubly linked list per count. Then add remove(key) and keep it O(1): the groups themselves in a linked list ordered by count, the idea of 432 All O(1) Data Structure.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 2. Course Schedule (topological sort).",
+      "markdown": "# LFU Cache\n\n**Follow-up to 1. LRU Cache** · **Difficulty:** Hard · **Pattern:** Hash map + a doubly linked list per use count\n\n**Why it is here.** The follow-up interviewers ask after LRU Cache: the same O(1) idea, with frequency on top of recency. We found no recent reports of it asked on its own at these companies, so it has no Asked-at table.\n\n## Why min_count needs no search\n\nEviction reads `groups[min_count]` and nothing else, so `min_count` must always name the lowest count in use. It never searches for it, because **the only operations are `get` and `put`**, and each one changes the lowest count in a way we can see:\n\n- **A use** (a `get` hit or a `put` on a cached key) moves its key from count `c` to `c + 1`. If that empties group `c` and `c` was the lowest, the key that left is now in `c + 1`: the new lowest is `min_count + 1`, never further.\n- **A new key** starts at count 1, the lowest possible: `min_count = 1`. Eviction only happens just before one, so it never needs the next count up either.\n\n| call | groups | min_count |\n| --- | --- | --- |\n| put A, put B | {1: [A, B]} | 1 |\n| get A, get B | {2: [A, B]}: no group 1 | 2 (group 1 emptied, B went to 2) |\n| put C | evict A, then {1: [C], 2: [B]} | 1 (a new key) |\n\n**This is why LFU has no `remove`.** A `remove(key)` could empty the lowest group with no key moving up and no new key coming in, and the next lowest count could be anywhere: `{1: [A], 50: [B]}`, remove A, and the minimum is 50. Finding it means a search: `min(self.groups)` looks at every group, O(n) in the worst case, or a sorted structure, O(log n). That is the extra complexity `remove` adds (the scene's remove step shows it). To keep `remove` O(1), put the groups themselves in a doubly linked list ordered by count, unlinking each group as it empties: the lowest is always the first group. That is LeetCode 432, All O(1) Data Structure.\n\n## Problems\n\n- LeetCode 460: LFU Cache\n\n## The steps of this scene\n\n1. **The problem**: Capacity 2. get and put in O(1); when full, evict the key used the fewest times, and among those the least recent. A get hit and a put on a cached key each count as a use.\n2. **Brute force: count, then scan**: Keep each key's use count and the time of its last use. To evict, scan every key for the smallest count, the oldest last use among ties: O(n) per put that evicts.\n3. **The insight: a group per count**: groups[c]: the keys used c times, least recent first. Evict the front of groups[min_count]: no search. min_count stays right because the only calls are get and put: a use raises it by at most 1, a new key resets it to 1. A remove would break this.\n4. **Run it: counts and min_count**: Step through the eight calls: keys glide up a row per use; the chart below plots each key's count (+1 per use, 0 when evicted) and min_count in gold, with what each call changed written above it.\n5. **Follow-up: add remove(key)**: remove(3) here empties group 2, the lowest, and no key moves up: the next lowest is 4, not 3. min_count can no longer follow along, so remove must look for it: min(self.groups), O(n). An O(1) remove needs more structure: the groups in a linked list by count.\n6. **Practice next**: LeetCode 460 LFU Cache from scratch, first with OrderedDict, then with a hand-made doubly linked list per count. Then add remove(key) and keep it O(1): the groups themselves in a linked list ordered by count, the idea of 432 All O(1) Data Structure.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 2. Course Schedule (topological sort).",
       "prompt": "A follow-up to interview question 1, LRU Cache: LFU Cache (LeetCode 460). Pattern: Hash map + a doubly linked list per use count. The follow-up interviewers ask after LRU Cache: the same O(1) idea, with frequency on top of recency. We found no recent reports of it asked on its own at these companies, so it has no Asked-at table. Help the learner get from LRU to LFU: what changes in the eviction rule, the brute force, the insight, the O(1) solution.",
       "elements": [
         {
@@ -10890,6 +10891,126 @@
               "type": "expression_label",
               "position": [-4.199999999999999, -4.05, 0],
               "textExpr": "equalText(dataTable('lfu', frame, 'chg'), '') ? 'counts over the run: +1 per use, 0 when evicted' : dataTable('lfu', frame, 'chg')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.0, 0.9, 14.5],
+            "target": [1.0, 0.9, 0]
+          },
+          "id": "remove",
+          "title": "Follow-up: add remove(key)",
+          "description": "remove(3) here empties group 2, the lowest, and no key moves up: the next lowest is 4, not 3. min_count can no longer follow along, so remove must look for it: min(self.groups), O(n). An O(1) remove needs more structure: the groups in a linked list by count.",
+          "prompt": "The extra complexity of remove: with only get and put, min_count changes by +1 (a use) or to 1 (a new key), so it never searches. remove(key) can empty the lowest group with no key moving up and none coming in, so the next lowest count could be any of them: min(self.groups) is O(number of groups), up to O(n). Ask the learner where the next lowest is after remove(3) here (4: counts 3 is empty), then how to make it O(1) again: keep the groups themselves in a doubly linked list ordered by count, unlinking a group when it empties; the lowest is always the first group (LeetCode 432).",
+          "codeRef": {"file": "lfu-remove", "line": 14},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "lfu-rows",
+              "type": "graph",
+              "label": "self.groups: each row least recent first",
+              "labelSide": "top",
+              "labelSize": 0.45,
+              "labelPosition": [-2.35, 2.25, 0],
+              "lengthExpr": "4",
+              "valueExpr": "concat('used ', string(idx + 1), '×')",
+              "positionExpr": ["-4.35", "-2.2 + idx * 1.2", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.12,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx + 1 == dataTable('lfu', 80, 'min') ? '#f1c65b' : (arrayAt(dataTable('lfu', 80, 'rowsUsed'), idx) == 1 ? '#56677c' : '#252d37')"
+            },
+            {
+              "id": "lfu-keys",
+              "type": "graph",
+              "label": "keys",
+              "lengthExpr": "dataTable('lfu', 80, 'n')",
+              "valueExpr": "arrayAt(dataTable('lfu', 80, 'texts'), idx)",
+              "idExpr": "arrayAt(dataTable('lfu', 80, 'ids'), idx)",
+              "animateMoves": true,
+              "animationMs": 500,
+              "positionExpr": ["arrayAt(dataTable('lfu', 80, 'xs'), idx)", "arrayAt(dataTable('lfu', 80, 'ys'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.45,
+              "nodeHeight": 0.62,
+              "nodeCornerRadius": 0.18,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('lfu', 80, 'tone'), idx), 'pink') ? '#e67db0' : (equalText(arrayAt(dataTable('lfu', 80, 'tone'), idx), 'gold') ? '#f1c65b' : '#9dbde3')"
+            },
+            {
+              "id": "lfu-min",
+              "type": "expression_label",
+              "position": [5.6, -1.7, 0],
+              "textExpr": "concat('self.min_count = ', string(dataTable('lfu', 80, 'min')))"
+            },
+            {
+              "id": "lfu-rm-0",
+              "type": "text",
+              "text": "remove(3): group 2 empties",
+              "position": [0.6, 5.4, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rm-1",
+              "type": "text",
+              "text": "no key moved up: min = ?",
+              "position": [0.6, 4.62, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rm-2",
+              "type": "text",
+              "text": "next in use is 4, not 3",
+              "position": [0.6, 3.8400000000000003, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rm-3",
+              "type": "text",
+              "text": "search: min(groups), O(n)",
+              "position": [0.6, 3.0600000000000005, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rm-fix",
+              "type": "text",
+              "text": "O(1): groups in a linked list",
+              "position": [3.9, 1.1, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rm-fix-2",
+              "type": "text",
+              "text": "by count (LeetCode 432)",
+              "position": [3.9, 0.05, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
             }
           ]
         },
