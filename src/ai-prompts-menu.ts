@@ -1,0 +1,78 @@
+/**
+ * The "⋯" beside an Ask-AI ✦: a menu of prompts sent to the tutor (sendAiPrompt: a click sends, ⌘/Ctrl-click puts the
+ * question in the chat box to edit). One implementation for every panel that offers one (the Code panel, the
+ * Knowledge Graph toolbar). Items are re-checked each time the menu opens, so their state follows what is on screen.
+ */
+import { sendAiPrompt, type AiAsk } from '/labels.js';
+import { menuPlacement } from '/menu-placement.js';
+
+export interface AiMenuItem {
+    label: string;
+    /** The ask, built when the item is clicked; null sends nothing. */
+    ask: () => AiAsk | null;
+    /** Whether the item can be used now (checked when the menu opens). */
+    disabled?: () => boolean;
+    /** Its tooltip (checked when the menu opens). */
+    title?: () => string;
+}
+
+export interface AiPromptsMenuOptions {
+    /** Classes of the wrapper, after `preset-more`. */
+    className: string;
+    /** Classes of the ⋯ button. */
+    buttonClassName: string;
+    title: string;
+    ariaLabel: string;
+    items: AiMenuItem[];
+    /** The area the open menu stays within (the closest ancestor matching it, else the page). */
+    boundsSelector: string;
+    /** Sent without posting a question (only for asks without a `display`). */
+    silent?: boolean;
+    /** Runs before an item sends (a host making room for the chat, say). */
+    beforeSend?: () => void;
+}
+
+export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
+    const wrap = document.createElement('span'); wrap.className = `preset-more ${o.className}`;
+    const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = o.buttonClassName; toggle.textContent = '⋯';
+    toggle.title = o.title; toggle.setAttribute('aria-label', o.ariaLabel);
+    toggle.setAttribute('aria-haspopup', 'menu'); toggle.setAttribute('aria-expanded', 'false');
+    const menu = document.createElement('div'); menu.className = 'preset-more-menu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
+    const close = () => {
+        menu.hidden = true; toggle.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape, true);
+    };
+    const outside = (e: Event) => { if (!wrap.contains(e.target as Node)) close(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); toggle.focus(); } };
+    const rows = o.items.map((entry) => {
+        const item = document.createElement('button'); item.type = 'button'; item.className = 'preset-more-item'; item.setAttribute('role', 'menuitem');
+        item.textContent = entry.label;
+        item.addEventListener('click', (e) => {
+            close();
+            const ask = entry.ask();
+            if (!ask) return;
+            o.beforeSend?.();
+            sendAiPrompt(ask, e, { silent: o.silent });
+        });
+        menu.append(item);
+        return { entry, item };
+    });
+    toggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!menu.hidden) { close(); return; }
+        for (const { entry, item } of rows) {
+            item.disabled = entry.disabled?.() ?? false;
+            item.title = entry.title?.() ?? 'Click to send · ⌘/Ctrl-click to edit';
+        }
+        menu.hidden = false; menu.style.left = '0px'; menu.style.maxWidth = '';
+        const bounds = (wrap.closest(o.boundsSelector) ?? document.documentElement).getBoundingClientRect();
+        const { offset, maxWidth } = menuPlacement(wrap.getBoundingClientRect().left, menu.getBoundingClientRect().width,
+            Math.max(0, bounds.left), Math.min(bounds.right, document.documentElement.clientWidth));
+        menu.style.maxWidth = `${maxWidth}px`; menu.style.left = `${offset}px`;
+        toggle.setAttribute('aria-expanded', 'true');
+        document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', escape, true);
+        menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    });
+    wrap.append(toggle, menu);
+    return wrap;
+}

@@ -71,3 +71,36 @@ def test_a_lesson_graph_not_yet_opened_is_reported_as_such():
     p = _prompt({**KG, "open": False, "presentation": "closed", "opened": False})
     assert "## Knowledge Graph — not opened — the lesson's graph around the learner's place in the lesson" in p
     assert "**Focus**: Monotonic Deque" in p
+
+
+
+def test_route_is_rendered_with_its_hops_and_current_step():
+    s = knowledge_graph_section({**KG, "route": {
+        "stops": ["Stack", "Monotonic Deque"], "found": True,
+        "concepts": ["Stack", "Deque", "Monotonic Deque"],
+        "hops": ["Stack specializes Deque", "Monotonic Deque specializes Deque"], "at": "Deque"}})
+    assert ("- **Route** the learner picked (2 hops; stops: Stack → Monotonic Deque): "
+            "Stack → Deque → Monotonic Deque — now at **Deque**") in s
+    assert "  - Stack specializes Deque\n  - Monotonic Deque specializes Deque" in s
+
+
+def test_unconnected_stops_and_a_single_stop():
+    s = knowledge_graph_section({**KG, "route": {"stops": ["Stack", "Graph"], "found": False}})
+    assert "stops Stack → Graph — no route connects them through the relationships shown" in s
+    s = knowledge_graph_section({**KG, "route": {"stops": ["Stack"], "found": False}})
+    assert "one stop so far" in s
+
+
+def test_no_or_malformed_route_adds_no_line():
+    assert "Route" not in knowledge_graph_section(KG)
+    assert "Route" not in knowledge_graph_section({**KG, "route": {"stops": []}})
+    assert "Route" not in knowledge_graph_section({**KG, "route": "Stack"})
+
+
+def test_route_lists_are_capped():
+    many = [f"c{i}" for i in range(100)]
+    s = knowledge_graph_section({**KG, "route": {"stops": many, "found": True, "concepts": many,
+                                                 "hops": [f"h{i}" for i in range(100)]}})
+    line = next(l for l in s.splitlines() if "**Route**" in l)
+    assert "c29" in line and "c30" not in line
+    assert "h29" in s and "h30" not in s

@@ -41,6 +41,11 @@ export interface KnowledgeGraphContext {
     visibleRelations: string[];
     conceptsOmitted: number;
     relationsOmitted: number;
+    /**
+     * The route the learner picked (⇧/⌘-click on concepts), absent with none: its stops in order, and when they connect
+     * (`found`) the concepts it runs through and the relation of each hop as a sentence, with the step on now (`at`).
+     */
+    route?: { stops: string[]; found: boolean; concepts: string[]; hops: string[]; at: string | null };
     /** Earlier foci, most recent first (labels). */
     recentFoci: string[];
     /** Concepts in the whole store vs. lessons covered (for "what exists beyond the view"). */
@@ -73,8 +78,13 @@ export function relationSentence(kg: KnowledgeGraph, id: string): string | null 
     return `${name(e.source)} ${relationInfo(e.type).verb} ${name(e.target)}`;
 }
 
+/** A route the explorer shows (explorer.routeState()): the stops picked, the concepts and relations along it, the step on now. */
+export interface KGRoute { stops: string[]; nodes: string[]; edges?: string[]; found?: boolean; at?: number }
+
+export const CONTEXT_MAX_ROUTE = 30;
+
 export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationData>, open: boolean,
-                                      now: Date = new Date()): KnowledgeGraphContext {
+                                      now: Date = new Date(), route: KGRoute | null = null): KnowledgeGraphContext {
     const kg = vm.engine;
     const def = (id: string) => clip(kg.getNode(id)?.data.definition, DEF_MAX);
     const focus = vm.focus ? concept(kg, vm.focus, { role: 'focus', definition: def(vm.focus) }) : null;
@@ -106,6 +116,15 @@ export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationDa
     }
     const rels = [...vm.visibleEdges].map((id) => relationSentence(kg, id)).filter((s): s is string => !!s).sort();
 
+    const found = !!route && (route.found ?? route.nodes.length > 1);
+    const routeCtx = route && route.stops.length ? {
+        stops: route.stops.slice(0, CONTEXT_MAX_ROUTE).map(label),
+        found,
+        concepts: found ? route.nodes.slice(0, CONTEXT_MAX_ROUTE).map(label) : [],
+        hops: found ? (route.edges ?? []).slice(0, CONTEXT_MAX_ROUTE).map((e) => relationSentence(kg, e)).filter((x): x is string => !!x) : [],
+        at: route.at != null && route.nodes[route.at] != null ? label(route.nodes[route.at]!) : null,
+    } : null;
+
     return {
         open,
         context: vm.contextId,
@@ -117,6 +136,7 @@ export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationDa
         visibleRelations: rels.slice(0, CONTEXT_MAX_RELATIONS),
         conceptsOmitted: Math.max(0, ids.length - CONTEXT_MAX_CONCEPTS),
         relationsOmitted: Math.max(0, rels.length - CONTEXT_MAX_RELATIONS),
+        ...(routeCtx ? { route: routeCtx } : {}),
         recentFoci: vm.recentFoci(5).map(label),
         totalConcepts: kg.nodeCount,
         at: now.toISOString(),

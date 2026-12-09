@@ -6541,6 +6541,11 @@ body:has(.push-array) #legend { display: none; }
 .kg-tb-sep { width: 1px; height: 18px; background: var(--border-color); margin: 0 2px; }
 .kg-tb-spacer { flex: 1 1 0; min-width: 0; }
 .kg-tb-modes, .kg-tb-extras { display: inline-flex; gap: 4px; }
+/* The toolbar's Ask-AI: ✦ (explain the visible graph) and ⋯ (more prompts, opening below the toolbar). */
+.kg-tb-extras { align-items: center; }
+.kg-toolbar .kg-tb-ai { opacity: 1; width: 26px; height: 26px; }
+.kg-ai-prompts .preset-more-menu { bottom: auto; top: calc(100% + 6px); }
+.kg-ai-prompts-btn { letter-spacing: 1px; }
 .kg-depth { display: inline-flex; align-items: center; gap: 3px; }
 .kg-depth.kg-disabled { opacity: 0.45; pointer-events: none; }
 .kg-depth-label { font-family: var(--font-mono); font-size: 10px; min-width: 52px; text-align: center; color: var(--muted-color); }

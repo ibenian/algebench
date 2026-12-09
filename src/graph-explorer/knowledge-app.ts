@@ -11,13 +11,15 @@
 
 import { state } from '/state.js';
 import { builtinIdFromPath } from '/lesson-picker.js';
-import { renderMarkdown, makeAiAskButton } from '/labels.js';
+import { renderMarkdown, makeAiAskButton, type AiAsk } from '/labels.js';
+import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
+import { KG_PROMPTS, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
 import { navigateTo } from '/scene-loader.js';
 import { loadBuiltinScene } from '/ui.js';
 import { GraphExplorer } from '/graph-explorer/explorer.js';
 import { GraphViewModel, type PresentationMode } from '/graph-explorer/view-model.js';
 import { createKnowledgeAdapter } from '/graph-explorer/knowledge-adapter.js';
-import { snapshotKnowledgeView, type KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
+import { snapshotKnowledgeView, type KGRoute, type KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
 import {
     applyRuntimeUpdate, conceptAtPlace, conceptForGlossaryKey as lookupGlossaryConcept, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, type RuntimeUpdate,
     type ConceptData, type KnowledgeGraph, type ParsedLessonGraph, type RelationData,
@@ -197,7 +199,7 @@ let syncingFocus = false;
  * when the lesson has no graph and none was opened.
  */
 /** The graph view the learner works in (the one the CTX reads): the last one viewed, else the lesson's. */
-export function activeKnowledgeView(): { vm: GraphViewModel<ConceptData, RelationData>; context: 'global' | 'lesson'; route: { stops: string[]; nodes: string[] } | null } | null {
+export function activeKnowledgeView(): { vm: GraphViewModel<ConceptData, RelationData>; context: 'global' | 'lesson'; route: KGRoute | null } | null {
     const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
     if (!vm) return null;
     const slot = vm === globalSlot?.explorer.vm ? globalSlot : lessonSlot;
@@ -205,10 +207,11 @@ export function activeKnowledgeView(): { vm: GraphViewModel<ConceptData, Relatio
 }
 
 export function getKnowledgeGraphContext(): KnowledgeGraphContext | null {
-    const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
-    if (!vm) return null;
+    const view = activeKnowledgeView();
+    if (!view) return null;
+    const { vm, route } = view;
     try {
-        const snap = snapshotKnowledgeView(vm, vm.presentation !== 'closed');
+        const snap = snapshotKnowledgeView(vm, vm.presentation !== 'closed', new Date(), route);
         return lastViewed ? snap : { ...snap, opened: false };
     } catch (err) { console.warn('[knowledge-graph] context snapshot failed', err); return null; }
 }
@@ -297,15 +300,42 @@ async function openLesson(lessonId: string, scene: number, step: number): Promis
  * which a fullscreen graph covers — so asking steps the graph down to its
  * compact form first, with its exploration intact.
  */
-function makeAskButton(title: string, getMessage: () => string): HTMLElement {
+function makeAskButton(title: string, getMessage: () => AiAsk | null): HTMLElement {
     const btn = makeAiAskButton('ai-ask-btn kg-ask-btn', title, getMessage);
-    btn.addEventListener('click', () => {
-        const owner = layerOwner;
-        if (owner && owner.explorer.vm.presentation === 'fullscreen') {
-            void setMode(owner, owner.home ? 'embedded' : 'popup');
-        }
-    }, true);
+    btn.addEventListener('click', makeRoomForChat, true);
     return btn;
+}
+
+/** A fullscreen graph covers the chat: asking steps it down to its compact form, its exploration intact. */
+function makeRoomForChat(): void {
+    const owner = layerOwner;
+    if (owner && owner.explorer.vm.presentation === 'fullscreen') {
+        void setMode(owner, owner.home ? 'embedded' : 'popup');
+    }
+}
+
+/**
+ * The toolbar's Ask-AI: ✦ explains the visible graph (⌘-click: a question of the learner's own, about this view),
+ * and ⋯ offers the other prompts. The tutor reads the view from the chat context (runtime.knowledgeGraph), so the
+ * graph asked from is made the one it reads before anything is sent.
+ */
+function kgAiTools(vm: GraphViewModel<ConceptData, RelationData>): HTMLElement[] {
+    const readThis = () => { lastViewed = vm; };
+    // A route picked (its stops connected) is what the learner is looking at: the prompts are then about it.
+    const onRoute = () => !![globalSlot, lessonSlot].find((s) => s?.explorer.vm === vm)?.explorer.routeState()?.found;
+    const ask = makeAskButton('Ask AI about this graph: summarize what is visible, or explain the route picked',
+        () => kgAsk(SUMMARIZE_VISIBLE_GRAPH, onRoute()));
+    ask.classList.add('kg-tb-ai');
+    ask.addEventListener('click', readThis, true);
+    const menu = makeAiPromptsMenu({
+        className: 'kg-ai-prompts', buttonClassName: 'kg-tb-btn kg-ai-prompts-btn',
+        title: 'Ask AI about this graph', ariaLabel: 'More AI prompts about this graph',
+        boundsSelector: '.kg-explorer',
+        items: KG_PROMPTS.map((p) => ({ label: p.label, ask: () => kgAsk(p, onRoute()),
+            title: () => `${onRoute() ? p.route.prompt : p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit` })),
+        beforeSend: () => { readThis(); makeRoomForChat(); },
+    });
+    return [ask, menu];
 }
 
 // ---------- the popup / fullscreen layer ----------
@@ -628,6 +658,7 @@ function getGlobalSlot(): ExplorerSlot {
         actions: { openLesson: (id, s, t) => { void openLesson(id, s, t); } },
         overview: () => vm.showOverview(40),
         makeAskButton,
+        toolbarExtras: kgAiTools(vm),
         detailsContext: () => ({ currentLessonId: currentLessonId() }),
         scopes: SCOPES,
         onScope: (id) => {
@@ -784,6 +815,7 @@ export function onLessonLoaded(spec: unknown): void {
         // Local: the whole lesson (a lesson's graph is small). Global: the best-connected, as the status bar's graph.
         overview: () => vm.showOverview(vm.scopeId === 'local' ? 1000 : 40),
         makeAskButton,
+        toolbarExtras: kgAiTools(vm),
         detailsContext: () => ({ currentLessonId: currentLessonId() }),
         scopes: SCOPES,
         onScope: (id) => applyScope(vm, id, lessonId, focus),

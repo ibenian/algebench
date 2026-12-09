@@ -82,3 +82,25 @@ test('snapshot: bounded for large views, with the remainder counted', () => {
     assert.equal(s.relationsOmitted, 20);
     assert.ok(JSON.stringify(s).length < 8000, 'stays small enough for every chat turn');
 });
+
+test('snapshot: a picked route: stops, the concepts and hops along it as sentences, and the step on now', () => {
+    const kg = store();
+    const vm = vmOf(kg);
+    vm.focusOn('md');
+    assert.equal(snapshotKnowledgeView(vm, true).route, undefined, 'no route: none reported');
+    const route = vm.shortestRoute(['st', 'md'])!;
+    const s = snapshotKnowledgeView(vm, true, new Date(), { stops: ['st', 'md'], ...route, found: true, at: 1 });
+    assert.deepEqual(s.route, {
+        stops: ['Stack', 'Monotonic Deque'], found: true,
+        concepts: ['Stack', 'Deque', 'Monotonic Deque'],
+        hops: ['Stack specializes Deque', 'Monotonic Deque specializes Deque'],
+        at: 'Deque',
+    });
+});
+
+test('snapshot: stops that do not connect are reported as such; an empty route is none', () => {
+    const vm = vmOf(store());
+    const s = snapshotKnowledgeView(vm, true, new Date(), { stops: ['st', 'swm'], nodes: ['st', 'swm'], edges: [], found: false, at: 0 });
+    assert.deepEqual(s.route, { stops: ['Stack', 'Sliding Window Maximum'], found: false, concepts: [], hops: [], at: 'Stack' });
+    assert.equal(snapshotKnowledgeView(vm, true, new Date(), { stops: [], nodes: [] }).route, undefined);
+});

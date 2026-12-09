@@ -751,6 +751,21 @@ def knowledge_graph_section(kg):
         elif sel.get('label'):
             lines.append(f"- **Selected concept**: {concept_line(sel)}"
                          + (f" — {_kg_text(sel['definition'])}" if sel.get('definition') else ''))
+    route = kg.get('route')
+    if isinstance(route, dict):
+        names = lambda key: [_kg_text(x, 120) for x in (route.get(key) or [])[:30] if isinstance(x, str)]
+        stops, through = names('stops'), names('concepts')
+        hops = [_kg_text(x, 200) for x in (route.get('hops') or [])[:30] if isinstance(x, str)]
+        if stops and route.get('found') and through:
+            at = route.get('at')
+            lines.append(f"- **Route** the learner picked ({len(hops)} hop{'s' if len(hops) != 1 else ''}; "
+                         f"stops: {' → '.join(stops)}): {' → '.join(through)}"
+                         + (f" — now at **{_kg_text(at, 120)}**" if isinstance(at, str) and at else ''))
+            lines.extend(f"  - {h}" for h in hops)
+        elif stops:
+            lines.append(f"- **Route** the learner picked: stops {' → '.join(stops)}"
+                         + (" — no route connects them through the relationships shown" if len(stops) > 1 else
+                            " — one stop so far, waiting for the next"))
     concepts = [l for l in (concept_line(c) for c in (kg.get('visibleConcepts') or [])[:40]) if l]
     if concepts:
         more = int(kg.get('conceptsOmitted') or 0)

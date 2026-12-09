@@ -64,7 +64,7 @@ export interface ExplorerOptions<N, E> {
     /** Host context for the details panel (e.g. the open lesson, to mark external references). */
     detailsContext?: () => DetailsContext;
     /** Builds an "Ask AI" button (the host owns the chat); omitted = no button. */
-    makeAskButton?: (title: string, getMessage: () => string) => HTMLElement;
+    makeAskButton?: (title: string, getMessage: () => import('/labels.js').AiAsk | null) => HTMLElement;
 }
 
 const MODE_META: Record<PresentationMode, { icon: string; title: string }> = {
@@ -558,10 +558,14 @@ export class GraphExplorer<N, E> {
      * route through them in order, brought on screen, lit, and listed in the
      * details panel as directions to step through.
      */
-    /** The route picked now: its stops and the concepts along it, in order (null: no route). */
-    routeState(): { stops: string[]; nodes: string[] } | null {
+    /**
+     * The route picked now (null: none): its stops, the concepts along it and the relations between them, in order,
+     * whether the stops connect (`found`), and the step the learner is on (`at`, an index into `nodes`).
+     */
+    routeState(): { stops: string[]; nodes: string[]; edges: string[]; found: boolean; at: number } | null {
         if (!this.stops.length) return null;
-        return { stops: [...this.stops], nodes: [...(this.route?.nodes ?? this.stops)] };
+        return { stops: [...this.stops], nodes: [...(this.route?.nodes ?? this.stops)], edges: [...(this.route?.edges ?? [])],
+            found: !!this.route, at: this.routeAt };
     }
 
     /** A route changed: the views that read it (the notebook's scope) follow. */

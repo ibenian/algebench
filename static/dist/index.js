@@ -33218,6 +33218,87 @@ function menuPlacement(anchorLeft, menuWidth, boundsLeft, boundsRight, margin = 
 	};
 }
 //#endregion
+//#region src/ai-prompts-menu.ts
+/**
+* The "⋯" beside an Ask-AI ✦: a menu of prompts sent to the tutor (sendAiPrompt: a click sends, ⌘/Ctrl-click puts the
+* question in the chat box to edit). One implementation for every panel that offers one (the Code panel, the
+* Knowledge Graph toolbar). Items are re-checked each time the menu opens, so their state follows what is on screen.
+*/
+function makeAiPromptsMenu(o) {
+	const wrap = document.createElement("span");
+	wrap.className = `preset-more ${o.className}`;
+	const toggle = document.createElement("button");
+	toggle.type = "button";
+	toggle.className = o.buttonClassName;
+	toggle.textContent = "⋯";
+	toggle.title = o.title;
+	toggle.setAttribute("aria-label", o.ariaLabel);
+	toggle.setAttribute("aria-haspopup", "menu");
+	toggle.setAttribute("aria-expanded", "false");
+	const menu = document.createElement("div");
+	menu.className = "preset-more-menu";
+	menu.setAttribute("role", "menu");
+	menu.hidden = true;
+	const close = () => {
+		menu.hidden = true;
+		toggle.setAttribute("aria-expanded", "false");
+		document.removeEventListener("pointerdown", outside, true);
+		document.removeEventListener("keydown", escape, true);
+	};
+	const outside = (e) => {
+		if (!wrap.contains(e.target)) close();
+	};
+	const escape = (e) => {
+		if (e.key === "Escape") {
+			close();
+			toggle.focus();
+		}
+	};
+	const rows = o.items.map((entry) => {
+		const item = document.createElement("button");
+		item.type = "button";
+		item.className = "preset-more-item";
+		item.setAttribute("role", "menuitem");
+		item.textContent = entry.label;
+		item.addEventListener("click", (e) => {
+			close();
+			const ask = entry.ask();
+			if (!ask) return;
+			o.beforeSend?.();
+			sendAiPrompt(ask, e, { silent: o.silent });
+		});
+		menu.append(item);
+		return {
+			entry,
+			item
+		};
+	});
+	toggle.addEventListener("click", (e) => {
+		e.stopPropagation();
+		if (!menu.hidden) {
+			close();
+			return;
+		}
+		for (const { entry, item } of rows) {
+			item.disabled = entry.disabled?.() ?? false;
+			item.title = entry.title?.() ?? "Click to send · ⌘/Ctrl-click to edit";
+		}
+		menu.hidden = false;
+		menu.style.left = "0px";
+		menu.style.maxWidth = "";
+		const bounds = (wrap.closest(o.boundsSelector) ?? document.documentElement).getBoundingClientRect();
+		const { offset, maxWidth } = menuPlacement(wrap.getBoundingClientRect().left, menu.getBoundingClientRect().width, Math.max(0, bounds.left), Math.min(bounds.right, document.documentElement.clientWidth));
+		menu.style.maxWidth = `${maxWidth}px`;
+		menu.style.left = `${offset}px`;
+		toggle.setAttribute("aria-expanded", "true");
+		document.addEventListener("pointerdown", outside, true);
+		document.addEventListener("keydown", escape, true);
+		menu.querySelector("button:not(:disabled)")?.focus();
+	});
+	wrap.append(toggle, menu);
+	return wrap;
+}
+//#endregion
 //#region src/code-watch.ts
 /**
 * Watch expressions (code-panel.ts): a piece of code the reader selects, such as `1 - color[u]` or
@@ -34968,75 +35049,23 @@ function setupCodePanel() {
 	* reply shows in the chat.
 	*/
 	function codePromptsMenu() {
-		const wrap = document.createElement("span");
-		wrap.className = "preset-more code-prompts";
-		const toggle = document.createElement("button");
-		toggle.type = "button";
-		toggle.className = "code-prompts-btn";
-		toggle.textContent = "⋯";
-		toggle.title = "Ask AI to analyze this code";
-		toggle.setAttribute("aria-label", "More AI prompts about this code");
-		toggle.setAttribute("aria-haspopup", "menu");
-		toggle.setAttribute("aria-expanded", "false");
-		const menu = document.createElement("div");
-		menu.className = "preset-more-menu";
-		menu.setAttribute("role", "menu");
-		menu.hidden = true;
-		const close = () => {
-			menu.hidden = true;
-			toggle.setAttribute("aria-expanded", "false");
-			document.removeEventListener("pointerdown", outside, true);
-			document.removeEventListener("keydown", escape, true);
-		};
-		const outside = (e) => {
-			if (!wrap.contains(e.target)) close();
-		};
-		const escape = (e) => {
-			if (e.key === "Escape") {
-				close();
-				toggle.focus();
-			}
-		};
-		const items = CODE_PROMPTS.map((prompt) => {
-			const item = document.createElement("button");
-			item.type = "button";
-			item.className = "preset-more-item";
-			item.setAttribute("role", "menuitem");
-			item.textContent = prompt.label;
-			item.addEventListener("click", (e) => {
-				close();
-				const message = codeMessage(prompt);
-				if (message) sendAiPrompt(message, e, { silent: true });
-			});
-			menu.append(item);
-			return {
-				prompt,
-				item
-			};
+		return makeAiPromptsMenu({
+			className: "code-prompts",
+			buttonClassName: "code-prompts-btn",
+			title: "Ask AI to analyze this code",
+			ariaLabel: "More AI prompts about this code",
+			boundsSelector: ".tab-content, #dock-tab-code",
+			silent: true,
+			items: CODE_PROMPTS.map((prompt) => {
+				const disabled = () => !selected || !!prompt.line && !first;
+				return {
+					label: prompt.label,
+					ask: () => codeMessage(prompt),
+					disabled,
+					title: () => disabled() ? "Select a line first" : prompt.prompt + "\n\nClick to send · ⌘/Ctrl-click to edit"
+				};
+			})
 		});
-		toggle.addEventListener("click", () => {
-			if (!menu.hidden) {
-				close();
-				return;
-			}
-			for (const { prompt, item } of items) {
-				item.disabled = !selected || !!prompt.line && !first;
-				item.title = item.disabled ? "Select a line first" : prompt.prompt + "\n\nClick to send · ⌘/Ctrl-click to edit";
-			}
-			menu.hidden = false;
-			menu.style.left = "0px";
-			menu.style.maxWidth = "";
-			const bounds = (wrap.closest(".tab-content, #dock-tab-code") ?? document.documentElement).getBoundingClientRect();
-			const { offset, maxWidth } = menuPlacement(wrap.getBoundingClientRect().left, menu.getBoundingClientRect().width, Math.max(0, bounds.left), Math.min(bounds.right, document.documentElement.clientWidth));
-			menu.style.maxWidth = `${maxWidth}px`;
-			menu.style.left = `${offset}px`;
-			toggle.setAttribute("aria-expanded", "true");
-			document.addEventListener("pointerdown", outside, true);
-			document.addEventListener("keydown", escape, true);
-			menu.querySelector("button:not(:disabled)")?.focus();
-		});
-		wrap.append(toggle, menu);
-		return wrap;
 	}
 	function codeMessage(prompt) {
 		if (!selected || prompt.line && !first) return null;
@@ -46748,6 +46777,41 @@ var LessonPicker = class {
 	}
 };
 //#endregion
+//#region src/graph-explorer/kg-prompts.ts
+var SUMMARIZE_VISIBLE_GRAPH = {
+	label: "Summarize Visible Graph",
+	display: "Summarize the visible graph",
+	prompt: "Explain the Knowledge Graph view I am looking at (the Knowledge Graph section of your context): what the visible concepts are, how the relationships between them connect them, and the overall picture they form together. Start from the focus or the selection. Keep it short and concrete.",
+	route: {
+		display: "Explain the route I picked",
+		prompt: "Explain the route I picked in the Knowledge Graph (the Route in the Knowledge Graph section of your context): follow it hop by hop from its first stop to its last, saying what each relationship along it means and why it leads to the next concept, then what the route as a whole shows: how its first stop leads to its last. Mention the step I am on now. Stay on the route; the rest of the visible graph only where it explains a hop. Keep it short and concrete."
+	}
+};
+/** The ⋯ menu, in order. The ✦ sends the first. */
+var KG_PROMPTS = [SUMMARIZE_VISIBLE_GRAPH, {
+	label: "Summarize Current Context",
+	display: "Summarize my current context",
+	prompt: "Summarize where I am: the lesson, scene and step on screen, and how the concepts in my Knowledge Graph view (its scope, focus and selection, when there are any) connect to it: what this part of the lesson teaches, and which of the visible concepts it builds on or leads to. Keep it short.",
+	route: {
+		display: "How does my route relate to where I am?",
+		prompt: "Summarize where I am: the lesson, scene and step on screen, and how the route I picked in the Knowledge Graph (the Route in the Knowledge Graph section of your context) relates to it: which of its stops and hops this part of the lesson covers, which come before it and which after. Keep it short."
+	}
+}];
+/** What goes with a question the learner writes themselves (⌘-click on ✦): where to find what they are looking at. */
+var KG_ASK_CONTEXT = "This question is about the Knowledge Graph view on my screen: its scope, the visible concepts and relationships, and any selection or route (its stops, hops and the step I am on) are in the Knowledge Graph section of your context.";
+/**
+* A prompt as an Ask-AI message: the short question in the chat, the full request to the tutor. With a route picked
+* (`onRoute`), its route version: what the learner picked is what they are asking about.
+*/
+function kgAsk(p, onRoute = false) {
+	const { display, prompt } = onRoute ? p.route : p;
+	return {
+		text: `${prompt}\n\n${KG_ASK_CONTEXT}`,
+		display,
+		context: KG_ASK_CONTEXT
+	};
+}
+//#endregion
 //#region src/view-state.ts
 var CAM_DECIMALS = 4;
 var DEFAULT_UP = [
@@ -49379,12 +49443,18 @@ var GraphExplorer = class {
 	* route through them in order, brought on screen, lit, and listed in the
 	* details panel as directions to step through.
 	*/
-	/** The route picked now: its stops and the concepts along it, in order (null: no route). */
+	/**
+	* The route picked now (null: none): its stops, the concepts along it and the relations between them, in order,
+	* whether the stops connect (`found`), and the step the learner is on (`at`, an index into `nodes`).
+	*/
 	routeState() {
 		if (!this.stops.length) return null;
 		return {
 			stops: [...this.stops],
-			nodes: [...this.route?.nodes ?? this.stops]
+			nodes: [...this.route?.nodes ?? this.stops],
+			edges: [...this.route?.edges ?? []],
+			found: !!this.route,
+			at: this.routeAt
 		};
 	}
 	/** A route changed: the views that read it (the notebook's scope) follow. */
@@ -51220,7 +51290,7 @@ function relationSentence(kg, id) {
 	const name = (n) => kg.getNode(n)?.data.label ?? n;
 	return `${name(e.source)} ${relationInfo(e.type).verb} ${name(e.target)}`;
 }
-function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date()) {
+function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route = null) {
 	const kg = vm.engine;
 	const def = (id) => clip$1(kg.getNode(id)?.data.definition, DEF_MAX);
 	const focus = vm.focus ? concept(kg, vm.focus, {
@@ -51260,6 +51330,14 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date()) {
 		}
 	}
 	const rels = [...vm.visibleEdges].map((id) => relationSentence(kg, id)).filter((s) => !!s).sort();
+	const found = !!route && (route.found ?? route.nodes.length > 1);
+	const routeCtx = route && route.stops.length ? {
+		stops: route.stops.slice(0, 30).map(label),
+		found,
+		concepts: found ? route.nodes.slice(0, 30).map(label) : [],
+		hops: found ? (route.edges ?? []).slice(0, 30).map((e) => relationSentence(kg, e)).filter((x) => !!x) : [],
+		at: route.at != null && route.nodes[route.at] != null ? label(route.nodes[route.at]) : null
+	} : null;
 	return {
 		open,
 		context: vm.contextId,
@@ -51271,6 +51349,7 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date()) {
 		visibleRelations: rels.slice(0, 60),
 		conceptsOmitted: Math.max(0, ids.length - 40),
 		relationsOmitted: Math.max(0, rels.length - 60),
+		...routeCtx ? { route: routeCtx } : {},
 		recentFoci: vm.recentFoci(5).map(label),
 		totalConcepts: kg.nodeCount,
 		at: now.toISOString()
@@ -51429,10 +51508,11 @@ function activeKnowledgeView() {
 	};
 }
 function getKnowledgeGraphContext() {
-	const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
-	if (!vm) return null;
+	const view = activeKnowledgeView();
+	if (!view) return null;
+	const { vm, route } = view;
 	try {
-		const snap = snapshotKnowledgeView(vm, vm.presentation !== "closed");
+		const snap = snapshotKnowledgeView(vm, vm.presentation !== "closed", /* @__PURE__ */ new Date(), route);
 		return lastViewed ? snap : {
 			...snap,
 			opened: false
@@ -51517,11 +51597,43 @@ async function openLesson(lessonId, scene, step) {
 */
 function makeAskButton(title, getMessage) {
 	const btn = makeAiAskButton("ai-ask-btn kg-ask-btn", title, getMessage);
-	btn.addEventListener("click", () => {
-		const owner = layerOwner;
-		if (owner && owner.explorer.vm.presentation === "fullscreen") setMode(owner, owner.home ? "embedded" : "popup");
-	}, true);
+	btn.addEventListener("click", makeRoomForChat, true);
 	return btn;
+}
+/** A fullscreen graph covers the chat: asking steps it down to its compact form, its exploration intact. */
+function makeRoomForChat() {
+	const owner = layerOwner;
+	if (owner && owner.explorer.vm.presentation === "fullscreen") setMode(owner, owner.home ? "embedded" : "popup");
+}
+/**
+* The toolbar's Ask-AI: ✦ explains the visible graph (⌘-click: a question of the learner's own, about this view),
+* and ⋯ offers the other prompts. The tutor reads the view from the chat context (runtime.knowledgeGraph), so the
+* graph asked from is made the one it reads before anything is sent.
+*/
+function kgAiTools(vm) {
+	const readThis = () => {
+		lastViewed = vm;
+	};
+	const onRoute = () => !![globalSlot, lessonSlot].find((s) => s?.explorer.vm === vm)?.explorer.routeState()?.found;
+	const ask = makeAskButton("Ask AI about this graph: summarize what is visible, or explain the route picked", () => kgAsk(SUMMARIZE_VISIBLE_GRAPH, onRoute()));
+	ask.classList.add("kg-tb-ai");
+	ask.addEventListener("click", readThis, true);
+	return [ask, makeAiPromptsMenu({
+		className: "kg-ai-prompts",
+		buttonClassName: "kg-tb-btn kg-ai-prompts-btn",
+		title: "Ask AI about this graph",
+		ariaLabel: "More AI prompts about this graph",
+		boundsSelector: ".kg-explorer",
+		items: KG_PROMPTS.map((p) => ({
+			label: p.label,
+			ask: () => kgAsk(p, onRoute()),
+			title: () => `${onRoute() ? p.route.prompt : p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit`
+		})),
+		beforeSend: () => {
+			readThis();
+			makeRoomForChat();
+		}
+	})];
 }
 var POPUP_POS_KEY = "algebench.kgPopupPos";
 var POPUP_SIZE_KEY = "algebench.kgPopupSize";
@@ -51845,6 +51957,7 @@ function getGlobalSlot() {
 		} },
 		overview: () => vm.showOverview(40),
 		makeAskButton,
+		toolbarExtras: kgAiTools(vm),
 		detailsContext: () => ({ currentLessonId: currentLessonId() }),
 		scopes: SCOPES,
 		onScope: (id) => {
@@ -52004,6 +52117,7 @@ function onLessonLoaded(spec) {
 		} },
 		overview: () => vm.showOverview(vm.scopeId === "local" ? 1e3 : 40),
 		makeAskButton,
+		toolbarExtras: kgAiTools(vm),
 		detailsContext: () => ({ currentLessonId: currentLessonId() }),
 		scopes: SCOPES,
 		onScope: (id) => applyScope(vm, id, lessonId, focus)

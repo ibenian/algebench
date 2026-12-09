@@ -42,7 +42,7 @@ export const clampCodeFont=(size:number):number=>Math.max(CODE_FONT_MIN,Math.min
 import type { CodePrompt } from '/code-prompts.js';
 import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES } from '/code-sections.js';
 import type { CodeSection, StructureMode } from '/code-sections.js';
-import { menuPlacement } from '/menu-placement.js';
+import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
@@ -772,37 +772,14 @@ export function setupCodePanel(): void {
      * reply shows in the chat.
      */
     function codePromptsMenu() {
-        const wrap=document.createElement('span');wrap.className='preset-more code-prompts';
-        const toggle=document.createElement('button');toggle.type='button';toggle.className='code-prompts-btn';toggle.textContent='⋯';
-        toggle.title='Ask AI to analyze this code';toggle.setAttribute('aria-label','More AI prompts about this code');
-        toggle.setAttribute('aria-haspopup','menu');toggle.setAttribute('aria-expanded','false');
-        const menu=document.createElement('div');menu.className='preset-more-menu';menu.setAttribute('role','menu');menu.hidden=true;
-        const close=()=>{menu.hidden=true;toggle.setAttribute('aria-expanded','false');document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',escape,true);};
-        const outside=(e:Event)=>{if(!wrap.contains(e.target as Node))close();};
-        const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){close();toggle.focus();}};
-        const items=CODE_PROMPTS.map(prompt=>{
-            const item=document.createElement('button');item.type='button';item.className='preset-more-item';item.setAttribute('role','menuitem');
-            item.textContent=prompt.label;
-            item.addEventListener('click',e=>{close();const message=codeMessage(prompt);if(message)sendAiPrompt(message,e,{silent:true});});
-            menu.append(item);
-            return {prompt,item};
-        });
-        toggle.addEventListener('click',()=>{
-            if(!menu.hidden){close();return;}
-            for(const {prompt,item} of items){
-                item.disabled=!selected||(!!prompt.line&&!first);
-                item.title=item.disabled?'Select a line first':prompt.prompt+'\n\nClick to send · ⌘/Ctrl-click to edit';
-            }
-            menu.hidden=false;menu.style.left='0px';menu.style.maxWidth='';
-            const bounds=(wrap.closest('.tab-content, #dock-tab-code')??document.documentElement).getBoundingClientRect();
-            const {offset,maxWidth}=menuPlacement(wrap.getBoundingClientRect().left,menu.getBoundingClientRect().width,Math.max(0,bounds.left),Math.min(bounds.right,document.documentElement.clientWidth));
-            menu.style.maxWidth=`${maxWidth}px`;menu.style.left=`${offset}px`;
-            toggle.setAttribute('aria-expanded','true');
-            document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',escape,true);
-            menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-        });
-        wrap.append(toggle,menu);
-        return wrap;
+        return makeAiPromptsMenu({className:'code-prompts',buttonClassName:'code-prompts-btn',
+            title:'Ask AI to analyze this code',ariaLabel:'More AI prompts about this code',
+            boundsSelector:'.tab-content, #dock-tab-code',silent:true,
+            items:CODE_PROMPTS.map(prompt=>{
+                const disabled=()=>!selected||(!!prompt.line&&!first);
+                return {label:prompt.label,ask:()=>codeMessage(prompt),disabled,
+                    title:()=>disabled()?'Select a line first':prompt.prompt+'\n\nClick to send · ⌘/Ctrl-click to edit'};
+            })});
     }
     function codeMessage(prompt: CodePrompt) {
         if(!selected||(prompt.line&&!first))return null;
