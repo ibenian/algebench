@@ -971,7 +971,7 @@ def generate_html(debug=False, skip_tour=False):
 # referenced nowhere — so retiring one broke the import rather than the code
 # that read it, and the failure surfaced at collection time in unrelated tests.
 # `_make_tools` composes the tool list; ALL_TOOL_DECLS is its own default.
-from backend.agent_tools import ALL_TOOL_DECLS, _make_tools, build_system_prompt
+from backend.agent_tools import ALL_TOOL_DECLS, _make_tools, build_system_prompt, quiz_mode_tool_result
 from gemini_live_tools import safe_eval_math, eval_math_sweep, MATH_NAMES, HAS_NUMPY
 
 
@@ -1718,6 +1718,11 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                                  "message": f"The language is now {lang}. Reply to the user in {lang} from here on."}
                     if DEBUG_MODE:
                         print(f"   🌐 set_language: {lang!r}")
+                elif tc_name == 'set_quiz_mode':
+                    # Client-executed: the browser turns Quiz Mode on or off and sends it in the context from then on.
+                    tc_result = quiz_mode_tool_result(tc_args)
+                    if DEBUG_MODE:
+                        print(f"   ❓ set_quiz_mode: active={tc_args.get('active')}")
                 elif tc_name == 'control_coach':
                     # Client-executed: the browser drives the guided-tour Coach overlay.
                     action = tc_args.get('action', '')

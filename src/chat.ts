@@ -175,7 +175,9 @@ if (typeof window !== 'undefined') {
  *  and narration turns off first: otherwise each new state's narration would be asked and answered over it. */
 /** A mode a prompt starts, lasting over the turns that follow (until the learner asks for something else): its badge
  *  in the status bar. */
-interface ChatModeInfo { icon: string; name: string }
+interface ChatModeInfo { icon: string; name: string; id?: string }
+/** Quiz Mode: the one mode the app keeps as state (sent in the context every turn), not read from the history. */
+const QUIZ_MODE: ChatModeInfo = {id: 'quiz', icon: '❓', name: 'Quiz'};
 const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean; mode?: ChatModeInfo; presents?: boolean}[] = [
     // Understand the question before any answer: the solution, the pattern and the code stay out of it.
     DESCRIBE_PROBLEM,
@@ -190,8 +192,9 @@ const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOve
     {label: 'Guide me', takesOver: true, mode: {icon: '🧭', name: 'Guide me'}, prompt: 'Guide me through this scene from where I am: tell me the one thing to look at or try next (step forward, move a slider, read a line of code), then wait for me before going on.'},
     {label: 'Ask me about the current step', takesOver: true, prompt: 'Ask me one question about the current step to check my understanding. Wait for my answer before explaining.'},
     {label: 'Ask me about the current scene', takesOver: true, prompt: "Ask me one question about this scene's main idea. Wait for my answer before explaining."},
-    // Quiz mode lasts beyond one reply: the request stays in the history, so the tutor keeps asking until told otherwise.
-    {label: 'Quiz mode', takesOver: true, mode: {icon: '❓', name: 'Quiz'}, prompt: "Switch to quiz mode: ask me one question at a time about this lesson, starting with what is on screen. After each answer, tell me briefly whether I'm right and why, then ask the next question, a little harder each time. Keep quizzing me until I ask for something else."},
+    // Quiz mode lasts beyond one reply because the app keeps it (chatMode, sent as runtime.quizMode every turn), not
+    // because this request stays in the history: how a quiz runs is in the system prompt, while the state says ON.
+    {label: 'Quiz mode', takesOver: true, mode: QUIZ_MODE, prompt: 'Start quiz mode: quiz me on this lesson.'},
     // "Interview me" lasts like quiz mode, and steers by where the reader is: the question at the start, guiding
     // questions mid-run. Its options arrive as preset prompt chips, refreshed each turn.
     {label: 'Interview me', display: '🎤 Interview me', takesOver: true, mode: {icon: '🎤', name: 'Interview'}, prompt: "Switch to interview mode: act as a friendly but rigorous technical interviewer for the problem in this scene, and stay in role until I ask for something else. Read where I am from the scene, step and execution state. At the start (the first step, or the first execution state), present the question as an interviewer would: a short, natural problem statement with a small example, then ask how I'd approach it, without hinting at the pattern. Mid-run, treat the current state as where we are in my solution: ask one guiding question at a time about the next key decision the algorithm makes (what to check, what to store, why it's correct), wait for my answer, and react like an interviewer: confirm what's right, probe what's vague, and nudge me back when I drift, without handing over the answer. You know the algorithm's key steps, so pace the interview through them, raise an edge case or ask for the complexity when it fits, and close by summarizing how I did. After every reply, call set_preset_prompts with 2 to 4 short options that fit the moment. They are things I can ask of you as the candidate, such as 'Give me a hint', 'Edge cases?', 'Check my approach', 'What's the complexity?' or 'I'm stuck', never possible answers to your question: no option may name the technique, an action the algorithm takes, or the next step."},
@@ -222,8 +225,27 @@ function sendTyped(text: string): void {
 // ---- The chat's mode: a prompt that lasts over the turns after it ----
 
 /** The mode on in the chat, and the prompt that started it (it lasts while that prompt is in the history the tutor
- *  reads). Kept with the history: a reload, which starts the chat afresh, ends it too. */
+ *  reads). Kept with the history: a reload, which starts the chat afresh, ends it too, except Quiz Mode (kept per tab). */
 let chatMode: (ChatModeInfo & { prompt: string }) | null = null;
+/** Counts changes to `chatMode`: a reply to a request sent before the latest change doesn't undo it. */
+let chatModeVersion = 0;
+
+/** Quiz Mode kept for this tab, so a reload keeps it on (and its pill): the app's state, not the history's. */
+const QUIZ_MODE_KEY = 'algebench.quizMode';
+
+function keepQuizMode(): void {
+    try {
+        if (chatMode?.id === QUIZ_MODE.id) sessionStorage.setItem(QUIZ_MODE_KEY, '1');
+        else sessionStorage.removeItem(QUIZ_MODE_KEY);
+    } catch { /* storage unavailable: the mode lasts until the reload */ }
+}
+
+/** Quiz Mode as it was before a reload of this tab. */
+function restoreQuizMode(): void {
+    let kept = false;
+    try { kept = sessionStorage.getItem(QUIZ_MODE_KEY) === '1'; } catch { /* storage unavailable */ }
+    if (kept && !chatMode) { chatMode = { ...QUIZ_MODE, prompt: '' };paintChatMode(); }
+}
 
 function paintChatMode(): void {
     setModes('chat', chatMode ? [{icon: chatMode.icon, label: chatMode.name,
@@ -234,6 +256,8 @@ function paintChatMode(): void {
 /** Start a mode (another one on is replaced: its prompt says to switch). */
 function startChatMode(mode: ChatModeInfo, prompt: string): void {
     chatMode = { ...mode, prompt };
+    chatModeVersion++;
+    keepQuizMode();
     paintChatMode();
 }
 
@@ -242,6 +266,8 @@ function endChatMode(tell = false): void {
     const was = chatMode;
     if (!was) return;
     chatMode = null;
+    chatModeVersion++;
+    keepQuizMode();
     paintChatMode();
     if (tell) {
         stopPresenting();
@@ -251,7 +277,23 @@ function endChatMode(tell = false): void {
 
 /** The mode's prompt no longer in the history (trimmed off): the tutor no longer knows of it, so it is over. */
 function checkChatMode(): void {
-    if (chatMode && !chatHistory.some(h => h.role === 'user' && h.text === chatMode!.prompt)) endChatMode();
+    // Quiz Mode is the app's state, not the history's: it ends only by the pill's ×, another prompt or set_quiz_mode.
+    if (chatMode && chatMode.id !== QUIZ_MODE.id && !chatHistory.some(h => h.role === 'user' && h.text === chatMode!.prompt)) endChatMode();
+}
+
+/** Whether Quiz Mode is on: what the tutor is told in the context, and what the pill shows. */
+function quizModeActive(): boolean {
+    return chatMode?.id === QUIZ_MODE.id;
+}
+
+/** The tutor's set_quiz_mode call: Quiz Mode turned on (like its chip) or off (no message: the tutor already knows). */
+function setQuizMode(on: boolean): void {
+    if (on === quizModeActive()) return;
+    if (!on) { endChatMode();return; }
+    // Like the chip (takesOver): the quiz waits for the learner's answers, so playback and narration give way.
+    window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
+    window.dispatchEvent(new CustomEvent('algebench:narrationoff'));
+    startChatMode(QUIZ_MODE, '');
 }
 
 /** Send a prompt, or with ⌘/Ctrl held put it in the input to edit first. */
@@ -656,6 +698,9 @@ function buildChatContext(): AlgeBenchChatContext {
         }
     } catch {}
 
+    // Quiz Mode, as the app holds it (the pill shows the same): authoritative for the tutor over the history.
+    runtime.quizMode = { active: quizModeActive() };
+
     // The presenter switch: on, the agent answers questions about the view with present_walkthrough.
     if (presenterOn()) (runtime as Record<string, unknown>).presenter = true;
     // The presenter's style, the learner's words on top of its character (not while a contributor stands in for it).
@@ -755,6 +800,7 @@ function switchPanelTab(tabName: string): void {
 
 // ----- UI Setup -----
 function setupChat(): void {
+    restoreQuizMode();
     // Check availability and show/hide tab bar
     fetch('/api/chat/available')
         .then(r => r.json())
@@ -1191,7 +1237,8 @@ let autoTurnAbort: AbortController | null = null;
 let turnAbort: AbortController | null = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 
-type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean };
+/** `replay`: an earlier question asked again (see _sendTurn), whose reply mustn't change the app's modes. */
+type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; replay?: boolean };
 // The walk-through answering the last turn, while it plays.
 let walkthroughPlaying: Promise<void> | null = null;
 // Questions given a second turn of their own already: one left unanswered again is not asked a third time.
@@ -1216,15 +1263,18 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
     setChatSending(true);
     addChatMessage('user', opts.display ?? text);
     chatHistory.pop();
-    await _runTurn(earlier, { silent: false, noTools: false }, true);
+    await _runTurn(earlier, { silent: false, noTools: false, replay: true }, true);
     setChatSending(true);
     if (walkthroughPlaying) await walkthroughPlaying.catch(() => undefined);
     return _runTurn(text, opts, true);
 }
 
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text: string, { silent, noTools, display, typed, asked }: TurnOptions, shown: boolean): Promise<void> {
+async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay }: TurnOptions, shown: boolean): Promise<void> {
     setChatSending(true);
+    // The modes as this request finds them: a set_quiz_mode in its reply only applies if the learner hasn't changed
+    // them since (the pill's ×, a chip), and never from a replayed question's reply.
+    const modesAt = replay ? -1 : chatModeVersion;
     const abort = silent && !asked ? new AbortController() : null;
     autoTurnAbort = abort;
     // Every other turn can be dropped by the learner (Esc in the chat box).
@@ -1531,6 +1581,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
                     // The notebook's own operation, the one its buttons run (notebook/ops.ts): its result lands in the
                     // notebook, not in this reply.
                     void runNotebookTool(tc.args ?? {});
+                } else if (tc.name === 'set_quiz_mode') {
+                    // Quiz Mode started or ended by the tutor (the learner asked for it in words): the pill follows.
+                    if (modesAt === chatModeVersion) setQuizMode(tc.args?.active === true);
                 } else if (tc.name === 'set_language') {
                     // The user asked to talk in another language: the setting changes, and every request after
                     // this one (this reply's speech included) carries it.
@@ -1933,6 +1986,8 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
         friendlyText = step === 0
             ? '📐 Proof: showing goal overview'
             : '📐 Proof: step ' + step + (reason ? ' — ' + e(reason) : '');
+    } else if (tc.name === 'set_quiz_mode') {
+        friendlyText = '❓ Quiz mode ' + (tc.args.active === true ? 'on' : 'off');
     } else if (tc.name === 'set_language') {
         friendlyText = '🌐 Language: ' + e(String(tc.args.language || ''));
     } else if (tc.name === 'notebook') {

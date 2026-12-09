@@ -57690,6 +57690,12 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) =>
 	const surface = _classifyFocusTarget(e.target);
 	if (surface) _lastFocusedSurface = surface;
 }, true);
+/** Quiz Mode: the one mode the app keeps as state (sent in the context every turn), not read from the history. */
+var QUIZ_MODE = {
+	id: "quiz",
+	icon: "❓",
+	name: "Quiz"
+};
 var COMMON_PROMPTS = [
 	DESCRIBE_PROBLEM,
 	{
@@ -57740,11 +57746,8 @@ var COMMON_PROMPTS = [
 	{
 		label: "Quiz mode",
 		takesOver: true,
-		mode: {
-			icon: "❓",
-			name: "Quiz"
-		},
-		prompt: "Switch to quiz mode: ask me one question at a time about this lesson, starting with what is on screen. After each answer, tell me briefly whether I'm right and why, then ask the next question, a little harder each time. Keep quizzing me until I ask for something else."
+		mode: QUIZ_MODE,
+		prompt: "Start quiz mode: quiz me on this lesson."
 	},
 	{
 		label: "Interview me",
@@ -57800,8 +57803,32 @@ function sendTyped(text) {
 	sendChatMessage$1(text, { typed: true });
 }
 /** The mode on in the chat, and the prompt that started it (it lasts while that prompt is in the history the tutor
-*  reads). Kept with the history: a reload, which starts the chat afresh, ends it too. */
+*  reads). Kept with the history: a reload, which starts the chat afresh, ends it too, except Quiz Mode (kept per tab). */
 var chatMode = null;
+/** Counts changes to `chatMode`: a reply to a request sent before the latest change doesn't undo it. */
+var chatModeVersion = 0;
+/** Quiz Mode kept for this tab, so a reload keeps it on (and its pill): the app's state, not the history's. */
+var QUIZ_MODE_KEY = "algebench.quizMode";
+function keepQuizMode() {
+	try {
+		if (chatMode?.id === QUIZ_MODE.id) sessionStorage.setItem(QUIZ_MODE_KEY, "1");
+		else sessionStorage.removeItem(QUIZ_MODE_KEY);
+	} catch {}
+}
+/** Quiz Mode as it was before a reload of this tab. */
+function restoreQuizMode() {
+	let kept = false;
+	try {
+		kept = sessionStorage.getItem(QUIZ_MODE_KEY) === "1";
+	} catch {}
+	if (kept && !chatMode) {
+		chatMode = {
+			...QUIZ_MODE,
+			prompt: ""
+		};
+		paintChatMode();
+	}
+}
 function paintChatMode() {
 	setModes("chat", chatMode ? [{
 		icon: chatMode.icon,
@@ -57816,6 +57843,8 @@ function startChatMode(mode, prompt) {
 		...mode,
 		prompt
 	};
+	chatModeVersion++;
+	keepQuizMode();
 	paintChatMode();
 }
 /** End the chat's mode; `tell`: the tutor is told too, so it stops (the × on its badge). */
@@ -57823,6 +57852,8 @@ function endChatMode(tell = false) {
 	const was = chatMode;
 	if (!was) return;
 	chatMode = null;
+	chatModeVersion++;
+	keepQuizMode();
 	paintChatMode();
 	if (tell) {
 		stopPresenting();
@@ -57831,7 +57862,22 @@ function endChatMode(tell = false) {
 }
 /** The mode's prompt no longer in the history (trimmed off): the tutor no longer knows of it, so it is over. */
 function checkChatMode() {
-	if (chatMode && !chatHistory.some((h) => h.role === "user" && h.text === chatMode.prompt)) endChatMode();
+	if (chatMode && chatMode.id !== QUIZ_MODE.id && !chatHistory.some((h) => h.role === "user" && h.text === chatMode.prompt)) endChatMode();
+}
+/** Whether Quiz Mode is on: what the tutor is told in the context, and what the pill shows. */
+function quizModeActive() {
+	return chatMode?.id === QUIZ_MODE.id;
+}
+/** The tutor's set_quiz_mode call: Quiz Mode turned on (like its chip) or off (no message: the tutor already knows). */
+function setQuizMode(on) {
+	if (on === quizModeActive()) return;
+	if (!on) {
+		endChatMode();
+		return;
+	}
+	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
+	window.dispatchEvent(new CustomEvent("algebench:narrationoff"));
+	startChatMode(QUIZ_MODE, "");
 }
 /** Send a prompt, or with ⌘/Ctrl held put it in the input to edit first. */
 function usePrompt(text, e, display, takesOver = false, mode) {
@@ -58130,6 +58176,7 @@ function buildChatContext() {
 		const coachEngine = window.AlgeBenchCoach && window.AlgeBenchCoach.engine;
 		if (coachEngine && typeof coachEngine.status === "function") runtime.coach = coachEngine.status();
 	} catch {}
+	runtime.quizMode = { active: quizModeActive() };
 	if (presenterOn()) runtime.presenter = true;
 	const manner = presenterStyleNow();
 	if (manner) runtime.presenterStyle = manner;
@@ -58224,6 +58271,7 @@ function switchPanelTab$1(tabName) {
 	}
 }
 function setupChat() {
+	restoreQuizMode();
 	fetch("/api/chat/available").then((r) => r.json()).then((data) => {
 		chatAvailable$1 = data.available;
 		announceChatAvailability();
@@ -58596,15 +58644,17 @@ async function _sendTurn(text, opts) {
 	chatHistory.pop();
 	await _runTurn(earlier, {
 		silent: false,
-		noTools: false
+		noTools: false,
+		replay: true
 	}, true);
 	setChatSending(true);
 	if (walkthroughPlaying) await walkthroughPlaying.catch(() => void 0);
 	return _runTurn(text, opts, true);
 }
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text, { silent, noTools, display, typed, asked }, shown) {
+async function _runTurn(text, { silent, noTools, display, typed, asked, replay }, shown) {
 	setChatSending(true);
+	const modesAt = replay ? -1 : chatModeVersion;
 	const abort = silent && !asked ? new AbortController() : null;
 	autoTurnAbort = abort;
 	const dropped = abort ? null : new AbortController();
@@ -58844,7 +58894,9 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 				const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true;
 				diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
 			} else if (tc.name === "notebook") runNotebookTool(tc.args ?? {});
-			else if (tc.name === "set_language") {
+			else if (tc.name === "set_quiz_mode") {
+				if (modesAt === chatModeVersion) setQuizMode(tc.args?.active === true);
+			} else if (tc.name === "set_language") {
 				if (typeof tc.args?.language === "string") setLanguage(tc.args.language);
 			} else if (tc.name === "control_coach") {
 				const engine = window.AlgeBenchCoach && window.AlgeBenchCoach.engine;
@@ -59221,7 +59273,8 @@ function renderToolCallChip(tc) {
 		const step = tc.args.step || 0;
 		const reason = tc.args.reason || "";
 		friendlyText = step === 0 ? "📐 Proof: showing goal overview" : "📐 Proof: step " + step + (reason ? " — " + e(reason) : "");
-	} else if (tc.name === "set_language") friendlyText = "🌐 Language: " + e(String(tc.args.language || ""));
+	} else if (tc.name === "set_quiz_mode") friendlyText = "❓ Quiz mode " + (tc.args.active === true ? "on" : "off");
+	else if (tc.name === "set_language") friendlyText = "🌐 Language: " + e(String(tc.args.language || ""));
 	else if (tc.name === "notebook") friendlyText = "📓 Notebook: " + e({
 		explain: "explaining",
 		next_question: "next question",

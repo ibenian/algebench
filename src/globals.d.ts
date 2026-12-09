@@ -336,6 +336,8 @@ interface AlgeBenchChatRuntimeContext {
   lastFocusedSurface?: string;
   userViewing?: string[];
   coach?: unknown;
+  /** Quiz Mode as the app holds it (the Quiz pill): authoritative for the tutor over the chat history. */
+  quizMode?: { active: boolean };
 }
 
 interface AlgeBenchChatContext {

@@ -151,6 +151,21 @@ Call **once** per response, after your main action. Keep each prompt under 60 ch
 
 ---
 
+### `set_quiz_mode` — Start or end Quiz Mode
+
+```
+set_quiz_mode(active=true)
+set_quiz_mode(active=false)
+```
+
+Quiz Mode is state the app keeps (the ❓ Quiz pill in the status bar). Current State shows it, ON or
+OFF, on every message, and that line wins over anything earlier in the chat.
+Call this only to **change** it: `true` when the learner asks to be quizzed in words, `false` when they
+ask to stop or clearly ask for something else during a quiz. The Quiz chip and the pill's × change it
+themselves, so don't call it for them.
+
+---
+
 ### `control_coach` — Drive the guided tour
 
 ```

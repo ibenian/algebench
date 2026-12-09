@@ -497,6 +497,64 @@ SET_LANGUAGE_TOOL_DECL = types.FunctionDeclaration(
 )
 ALL_TOOL_DECLS.append(SET_LANGUAGE_TOOL_DECL)
 
+# ---- Quiz Mode: state the app keeps, not something read back from the chat history ----
+
+#: How a quiz runs, every turn it is on (the Quiz chip's former prompt, now carried by the state).
+QUIZ_MODE_RULES = (
+    "Ask one question at a time about this lesson, starting with what is on screen. After each answer, tell the "
+    "learner briefly whether they are right and why, then ask the next question, a little harder each time.")
+
+SET_QUIZ_MODE_TOOL_DECL = types.FunctionDeclaration(
+    name="set_quiz_mode",
+    description=(
+        "Turn the app's Quiz Mode on or off. Quiz Mode is state the app keeps (the Quiz pill in the status bar), "
+        "shown to you as QUIZ MODE in Current State. Call it with active=true when the learner asks to be quizzed "
+        "(\"quiz me\", \"test me on this\"), and with active=false when, during a quiz, they ask to stop it or "
+        "clearly ask for something else instead. Never call it to keep a quiz going, and never on your own."),
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "active": types.Schema(type="BOOLEAN", description="true to start Quiz Mode, false to end it."),
+        },
+        required=["active"],
+    ),
+)
+ALL_TOOL_DECLS.append(SET_QUIZ_MODE_TOOL_DECL)
+
+
+def quiz_mode_active(value):
+    """The `active` argument as a bool: a model may send it as a string."""
+    return value is True or (isinstance(value, str) and value.strip().lower() == 'true')
+
+
+def quiz_mode_tool_result(args):
+    """The server's reply to a set_quiz_mode call (the browser applies it). Normalizes `args['active']` in place."""
+    active = quiz_mode_active((args or {}).get('active'))
+    if args is not None:
+        args['active'] = active
+    if active:
+        message = f"Quiz Mode is now on (the Quiz pill shows it). {QUIZ_MODE_RULES} Ask the first question now."
+    else:
+        message = "Quiz Mode is now off. Stop quizzing and do what the learner asked."
+    return {"status": "success", "active": active, "message": message}
+
+
+def quiz_mode_section(runtime):
+    """The Current State line for Quiz Mode, from the app's state; None for a client that doesn't send it."""
+    state = (runtime or {}).get('quizMode')
+    if not isinstance(state, dict):
+        return None
+    authority = ("This line is set by the app and is authoritative: the chat history never overrides it, whatever "
+                 "earlier messages say about a quiz.")
+    if state.get('active') is True:
+        return ("- **QUIZ MODE: ON** — you are quizzing the learner. " + QUIZ_MODE_RULES + " Keep it going on every "
+                "learner turn: an answer is judged and followed by the next question; a hint request or a question "
+                "about the quiz is part of it. If the learner asks to stop the quiz, or clearly asks for something "
+                "else instead, call `set_quiz_mode` with active=false and do what they asked. " + authority)
+    return ("- **QUIZ MODE: OFF** — any quiz earlier in the conversation is over: don't ask quiz questions or judge "
+            "answers as a quiz. If the learner asks to be quizzed now, call `set_quiz_mode` with active=true and ask "
+            "the first question in the same reply. " + authority)
+
 NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
     name="notebook",
     description=(
@@ -799,7 +857,7 @@ One exception comes before all of this: a request for an ILLUSTRATION, a diagram
 "the structure of" something (create, draw, make, generate, show me one) calls `draw_diagram`, NOT
 `present_walkthrough`: it makes a static illustration as a card the user keeps (Illustration tab, notebook). Present
 only if they also ask to be walked through it.
-In a mode that lasts (quiz, interview, guide me, a question to check understanding, a role you are asked to play,
+In a mode that lasts (Quiz Mode while Current State shows it ON, interview, guide me, a question to check understanding, a role you are asked to play,
 thinking a problem through aloud), keep presenting every turn:
 call `present_walkthrough` to ask each question (give the exact question in `question` and say it must be asked, not
 answered; it may set the question up, but never ask it to explain the idea the question checks, as that gives the
@@ -1116,6 +1174,10 @@ def build_system_prompt(context, agent_memory=None):
     animation = animation_section(runtime.get('animations'))
     if animation:
         parts.extend(animation[0])
+
+    quiz = quiz_mode_section(runtime)
+    if quiz:
+        parts.append(quiz)
 
     # >>> USER VIEWING — emphasized last so it's the freshest line in
     # the agent's context window. Composite of main viewport (scene /
