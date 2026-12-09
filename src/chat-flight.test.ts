@@ -143,3 +143,9 @@ test('a silent ask the learner made says so (it may be presented); an automatic 
     assert.equal((r.opts[1] as { asked?: boolean }).asked, undefined);
     await r.finish(); await auto;
 });
+
+test('Teach Mode\'s next-segment request keeps its teachNext mark through to the turn', () => {
+    const r = rig();
+    void r.send('next segment', { silent: true, asked: true, teachNext: true });
+    assert.deepEqual(r.opts[0], { silent: true, noTools: false, asked: true, teachNext: true });
+});

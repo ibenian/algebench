@@ -1,7 +1,8 @@
-"""Eval: does the chat tutor follow Quiz Mode from the app's state (runtime.quizMode), not the chat history?
+"""Eval: does the chat tutor follow Quiz Mode from the app's state (runtime.learningMode), not the chat history?
 
 Calls the REAL model through the app's own `call_gemini_chat`, so every run costs API calls (runs x cases, plus one
-judge call per reply). Not part of the test suite: run it after changing the quiz prompt or the chat prompt.
+judge call per reply). Not part of the test suite: run it after changing the quiz prompt or the chat prompt. Quiz Mode is one Learning Mode
+(learning_mode_eval.py covers Teach, Mentor, switching and the Knowledge Graph); these cases are its regression set.
 
 Each case puts the state and the history at odds, sends the same request `--runs` times, and scores each reply:
 a judge call (the same model) says whether the reply quizzes the learner, and the case says whether it should.
@@ -95,7 +96,8 @@ def context(quiz_on):
         'currentScene': scene,
         'sceneTree': [{'sceneNumber': i + 1, 'title': s.get('title', '')} for i, s in enumerate(lesson['scenes'])],
         'runtime': {'stepNumber': 0, 'presenter': True, 'activeTab': 'chat', 'userViewing': ['scene', 'chat'],
-                    'quizMode': {'active': quiz_on}},
+                    'learningMode': {'mode': 'quiz' if quiz_on else 'none',
+                                     'scope': {'source': 'lesson'} if quiz_on else None}},
     }
 
 
@@ -110,9 +112,9 @@ def judge(message, text, tool_calls):
 def run_once(case):
     quiz_on, history, message = case[1], case[2], case[3]
     text, tool_calls, _ = call_gemini_chat(message, [dict(h) for h in history], context(quiz_on))
-    toggles = [t['args'].get('active') for t in tool_calls if t['name'] == 'set_quiz_mode']
+    toggles = [t['args'].get('mode') for t in tool_calls if t['name'] == 'set_learning_mode']
     scenes = [t['args'].get('scene') for t in tool_calls if t['name'] == 'navigate_to']
-    return {'text': text, 'tools': tool_calls, 'quizzing': judge(message, text, tool_calls), 'set_quiz_mode': toggles,
+    return {'text': text, 'tools': tool_calls, 'quizzing': judge(message, text, tool_calls), 'set_learning_mode': toggles,
             'navigated_to': scenes}
 
 
@@ -151,7 +153,7 @@ def main():
             if args.show or not ok:
                 mark = 'ok  ' if ok else 'FAIL'
                 asked = next((t['args'].get('question') for t in r['tools'] if t['name'] == 'present_walkthrough'), '')
-                print(f'    {mark} nav={r["navigated_to"]} set_quiz_mode={r["set_quiz_mode"]}  {(asked or r["text"])[:160]!r}')
+                print(f'    {mark} nav={r["navigated_to"]} set_learning_mode={r["set_learning_mode"]}  {(asked or r["text"])[:160]!r}')
     print(f'\ntotal {total_pass}/{total}')
     if args.out:
         Path(args.out).write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str))

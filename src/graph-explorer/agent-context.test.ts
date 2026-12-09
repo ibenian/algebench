@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GraphViewModel } from '/graph-explorer/view-model.js';
-import { CONTEXT_MAX_CONCEPTS, snapshotKnowledgeView } from '/graph-explorer/agent-context.js';
+import { CONTEXT_MAX_CONCEPTS, conceptByLabel, snapshotKnowledgeView } from '/graph-explorer/agent-context.js';
 import {
     createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, type ConceptData, type RelationData,
 } from '/graph-explorer/knowledge-model.js';
@@ -103,4 +103,13 @@ test('snapshot: stops that do not connect are reported as such; an empty route i
     const s = snapshotKnowledgeView(vm, true, new Date(), { stops: ['st', 'swm'], nodes: ['st', 'swm'], edges: [], found: false, at: 0 });
     assert.deepEqual(s.route, { stops: ['Stack', 'Sliding Window Maximum'], found: false, concepts: [], hops: [], at: 'Stack' });
     assert.equal(snapshotKnowledgeView(vm, true, new Date(), { stops: [], nodes: [] }).route, undefined);
+});
+
+test('conceptByLabel: the tutor names concepts by label; id, exact label, then case and spacing forgiven', () => {
+    const kg = store();
+    assert.equal(conceptByLabel(kg, 'md'), 'md');
+    assert.equal(conceptByLabel(kg, 'Monotonic Deque'), 'md');
+    assert.equal(conceptByLabel(kg, '  monotonic   deque '), 'md');
+    assert.equal(conceptByLabel(kg, 'Queue'), null);
+    assert.equal(conceptByLabel(kg, '  '), null);
 });

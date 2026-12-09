@@ -13,13 +13,13 @@ import { state } from '/state.js';
 import { builtinIdFromPath } from '/lesson-picker.js';
 import { renderMarkdown, makeAiAskButton, type AiAsk } from '/labels.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
-import { EXPLAIN_SELECTED_ROUTE, KG_PROMPTS, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
+import { EXPLAIN_SELECTED_ROUTE, KG_MODE_PROMPTS, KG_PROMPTS, SUMMARIZE_VISIBLE_GRAPH, kgAsk } from '/graph-explorer/kg-prompts.js';
 import { navigateTo } from '/scene-loader.js';
 import { loadBuiltinScene } from '/ui.js';
 import { GraphExplorer } from '/graph-explorer/explorer.js';
 import { GraphViewModel, type PresentationMode } from '/graph-explorer/view-model.js';
 import { createKnowledgeAdapter } from '/graph-explorer/knowledge-adapter.js';
-import { snapshotKnowledgeView, type KGRoute, type KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
+import { conceptByLabel, snapshotKnowledgeView, type KGRoute, type KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
 import {
     applyRuntimeUpdate, conceptAtPlace, conceptForGlossaryKey as lookupGlossaryConcept, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, type RuntimeUpdate,
     type ConceptData, type KnowledgeGraph, type ParsedLessonGraph, type RelationData,
@@ -330,7 +330,10 @@ function kgAiTools(vm: GraphViewModel<ConceptData, RelationData>): HTMLElement[]
         className: 'kg-ai-prompts', buttonClassName: 'kg-tb-btn kg-ai-prompts-btn',
         title: 'Ask AI about this graph', ariaLabel: 'More AI prompts about this graph',
         boundsSelector: '.kg-explorer',
-        items: [...KG_PROMPTS.map((p) => ({ p, shown: undefined as (() => boolean) | undefined })), { p: EXPLAIN_SELECTED_ROUTE, shown: onRoute }].map(({ p, shown }) => ({
+        // Teach, Mentor and Quiz ask the tutor to start that Learning Mode on this graph: the tutor sets the mode (the
+        // menu never does), and reads the view, selection and route from the context like every prompt here.
+        items: [...KG_PROMPTS.map((p) => ({ p, shown: undefined as (() => boolean) | undefined })), { p: EXPLAIN_SELECTED_ROUTE, shown: onRoute },
+            ...KG_MODE_PROMPTS.map((p) => ({ p, shown: undefined }))].map(({ p, shown }) => ({
             label: p.label, ask: () => kgAsk(p), shown,
             title: () => `${p.prompt}\n\nClick to send · ⌘/Ctrl-click to edit`,
         })),
@@ -949,6 +952,26 @@ export type FocusSource = 'navigation' | 'user' | 'tutor' | 'app';
  * its own history so Back returns to what the learner had. A no-op for
  * explorers already focused there. Returns whether any view changed.
  */
+/**
+ * The tutor's show_concept: a concept, named by its label, focused in the graph view the learner works in, with the
+ * related concepts named laid out around it. A view that can't show it (closed, or Local without it) gives way to the
+ * global graph, opened on it. False when no concept has that name.
+ */
+export async function showConcept(label: string, related: readonly string[] = []): Promise<boolean> {
+    await loadGlobalKnowledge();
+    const id = conceptByLabel(knowledgeStore, label);
+    if (!id) { console.warn('[knowledge-graph] show_concept: no concept named', label);return false; }
+    const others = related.map((r) => conceptByLabel(knowledgeStore, r)).filter((r): r is string => !!r && r !== id);
+    const vm = activeKnowledgeView()?.vm;
+    if (vm && vm.presentation !== 'closed' && [id, ...others].every((c) => vm.inScope(c))) {
+        if (others.length) vm.focusOn(id, 0, { related: others });
+        else vm.focusOn(id);
+        lastViewed = vm;
+        return true;
+    }
+    return openConcept(id, 'popup', others);
+}
+
 export function focusKnowledgeConcept(conceptId: string, _opts: { source?: FocusSource } = {}): boolean {
     if (!knowledgeStore.hasNode(conceptId)) return false;
     let changed = false;
@@ -1037,6 +1060,7 @@ export function setupKnowledgeGraph(): void {
         applyUpdate: applyKnowledgeUpdate,
         openConcept,
         focusConcept: focusKnowledgeConcept,
+        showConcept,
         conceptForGlossaryKey,
         explorers: () => ({ global: globalSlot?.explorer ?? null, lesson: lessonSlot?.explorer ?? null }),
     };

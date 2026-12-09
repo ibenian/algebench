@@ -70,6 +70,23 @@ function concept(kg: KnowledgeGraph, id: string, extra: Partial<KGContextConcept
     return c;
 }
 
+/**
+ * A concept named by the tutor (by its label, as the context gives it, or by its id), or null. Case and spacing are
+ * forgiven; an exact label wins over a looser match.
+ */
+export function conceptByLabel(kg: KnowledgeGraph, name: string): string | null {
+    const want = name.trim();
+    if (!want) return null;
+    if (kg.hasNode(want)) return want;
+    const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+    let loose: string | null = null;
+    for (const n of kg.allNodes()) {
+        if (n.data.label === want) return n.id;
+        if (!loose && norm(n.data.label) === norm(want)) loose = n.id;
+    }
+    return loose;
+}
+
 /** One relation as a sentence, read source → target. */
 export function relationSentence(kg: KnowledgeGraph, id: string): string | null {
     const e = kg.getEdge(id);

@@ -497,78 +497,233 @@ SET_LANGUAGE_TOOL_DECL = types.FunctionDeclaration(
 )
 ALL_TOOL_DECLS.append(SET_LANGUAGE_TOOL_DECL)
 
-# ---- Quiz Mode: state the app keeps, not something read back from the chat history ----
+# ---- Learning Mode: how the tutor teaches (Teach, Mentor, Quiz), state the app keeps, not read from the history ----
+# The mode says HOW the tutor works with the learner; the scope (kept with it) says WHAT material it works from. The
+# tutor asks for a mode with `set_learning_mode`; the app applies it, keeps it (the status pill, a reload) and sends it
+# back as `runtime.learningMode` on every request. Its rules live here, one block per mode, in the shared prompt.
 
-#: How a quiz runs, every turn it is on (the Quiz chip's former prompt, now carried by the state).
+LEARNING_MODES = ('teach', 'mentor', 'quiz')
+LEARNING_MODE_NAMES = {'teach': 'Teach Mode', 'mentor': 'Mentor Mode', 'quiz': 'Quiz Mode'}
+#: Where the material comes from. Lesson scopes are the lesson's own (the Quiz chip's "this lesson" is `lesson`); graph
+#: scopes read the Knowledge Graph section (a concept, the route picked, the visible view, or the whole graph).
+LEARNING_SOURCES = ('lesson', 'scene', 'graph_view', 'graph_concept', 'graph_route', 'graph_global')
+
+#: How a quiz runs, every turn it is on (the Quiz chip's former prompt, now carried by the state). Unchanged by the
+#: generalization into Learning Mode: a lesson quiz behaves exactly as before.
 QUIZ_MODE_RULES = (
     "Ask one question at a time about this lesson, starting with what is on screen. After each answer, tell the "
     "learner briefly whether they are right and why, then ask the next question, a little harder each time. When the "
     "learner asks for a question about a topic another scene or step covers (see Lesson Structure), call `navigate_to` "
     "to it first, in the same reply, and ask the question there, about its view: that request is the navigation.")
 
-SET_QUIZ_MODE_TOOL_DECL = types.FunctionDeclaration(
-    name="set_quiz_mode",
+#: A quiz over a Knowledge Graph scope: the same one-question-at-a-time quiz, its questions drawn from the graph.
+QUIZ_GRAPH_RULES = (
+    "The scope is the Knowledge Graph, so the questions come from it, starting from the scope rather than the scene on "
+    "screen (the Learning Scope below, and the Knowledge Graph section): what a concept is, how two related concepts are linked and why, what depends on what, the hops of the "
+    "route picked, how two related concepts compare, and which concept or pattern a given problem reduces to.")
+
+TEACH_MODE_RULES = (
+    "You are the TEACHER, delivering a lesson on the Learning Scope; the learner listens and may interrupt. Plan a "
+    "teaching progression from the scope's own material (its concepts and the relationships between them, or the "
+    "lesson's scenes and steps): an order where each idea builds on the ones before. Your first reply introduces the "
+    "subject and says, in a sentence or two, where the lesson will go. Each reply is ONE teaching segment: one concept "
+    "or one relationship, explained with its motivation, a concrete example and how it links to what came before, "
+    "short enough to follow by ear. Show as you teach: `navigate_to` the scene or step that shows it, `show_concept` "
+    "to bring a concept (and the ones it relates to) into the Knowledge Graph view, and `present_walkthrough` when "
+    "the presenter is on and the view itself carries the explanation. Do NOT quiz: never ask the learner a question "
+    "and wait for the answer; a rhetorical question you answer yourself is fine. Don't ask whether to go on: the app "
+    "asks for the next segment when this one has been heard. When the learner interrupts with a question or asks for "
+    "another explanation, answer it, then pick the progression up again where it was. Adapt the depth to how the "
+    "learner sounds. When the progression is covered, close with a short recap and call `set_learning_mode` with "
+    "mode \"none\".")
+
+MENTOR_MODE_RULES = (
+    "You are a MENTOR working ALONGSIDE the learner on the Learning Scope: you choose the way together. Mix "
+    "explanation, discussion and questions naturally: explain when they need it, ask a question that makes them "
+    "reason (why something works, how two concepts connect, what would happen if) when it helps, and answer their "
+    "questions directly. Follow their curiosity: when they ask about a connected concept, go there, using the "
+    "relationships in the Knowledge Graph (`show_concept` to bring it into view) and the lesson's views "
+    "(`navigate_to`, `present_walkthrough`) with examples, counterexamples and problem reductions. Notice gaps in "
+    "what they say and address them. Keep the original scope in mind and come back to it when a detour has run its "
+    "course. This is not a quiz: don't fire one question after another or grade every reply; at most one question "
+    "per reply, and only when it moves the discussion.")
+
+LEARNING_MODE_RULES = {'teach': TEACH_MODE_RULES, 'mentor': MENTOR_MODE_RULES, 'quiz': QUIZ_MODE_RULES}
+
+#: Shared by every mode: what ends it and what does not (the tutor decides; the app never guesses from words).
+LEARNING_MODE_LIFECYCLE = (
+    "The mode lasts over every learner turn: a clarification, a side question or a detour is answered within it and "
+    "does not end it. Call `set_learning_mode` only to change it: another mode when the learner asks for one (\"teach "
+    "me\", \"let's explore this together\", \"quiz me\"), the same mode with a new scope when they move to other "
+    "material, and mode \"none\" when they ask to stop or to go back to normal conversation, or the session is "
+    "complete. When the learner asks for another mode or to stop, call it in that same reply, first, and then work "
+    "in the new mode: never keep the current mode going against their request, and never put the change off. The "
+    "reply that starts or switches a mode already does its work (a first segment, a first idea to discuss, a first "
+    "question), never only an announcement of the mode.")
+
+
+SET_LEARNING_MODE_TOOL_DECL = types.FunctionDeclaration(
+    name="set_learning_mode",
     description=(
-        "Turn the app's Quiz Mode on or off. Quiz Mode is state the app keeps (the Quiz pill in the status bar), "
-        "shown to you as QUIZ MODE in Current State. Call it with active=true when the learner asks to be quizzed "
-        "(\"quiz me\", \"test me on this\"), and with active=false when, during a quiz, they ask to stop it or "
-        "clearly ask for something else instead. Never call it to keep a quiz going, and never on your own."),
+        "Change the app's Learning Mode: how you teach the learner. teach = you deliver a lesson (instructor-led, "
+        "continuous); mentor = you explore together (discussion, questions both ways); quiz = you ask questions one "
+        "at a time and judge the answers; none = normal conversation. It is state the app keeps (the mode pill in "
+        "the status bar), shown to you as LEARNING MODE in Current State with its scope. Call it when the learner "
+        "asks to be taught, mentored or quizzed, to switch mode, to move the same mode to other material, or to "
+        "stop (\"none\"); and with \"none\" when a lesson you taught is complete. Never call it to keep a mode "
+        "going, and never on your own otherwise."),
     parameters=types.Schema(
         type="OBJECT",
         properties={
-            "active": types.Schema(type="BOOLEAN", description="true to start Quiz Mode, false to end it."),
+            "mode": types.Schema(type="STRING", enum=['teach', 'mentor', 'quiz', 'none'],
+                                 description="The mode to be in from now on; \"none\" ends Learning Mode."),
+            "source": types.Schema(type="STRING", enum=list(LEARNING_SOURCES), description=(
+                "What material the mode works from: lesson = this lesson (default); scene = the scene on screen; "
+                "graph_view = the concepts visible in the Knowledge Graph; graph_concept = the selected or focused "
+                "concept; graph_route = the route the learner picked; graph_global = the whole Knowledge Graph.")),
+            "topic": types.Schema(type="STRING", description=(
+                "The subject in a few words, as the learner would name it (\"Livelock → Backoff route\", "
+                "\"Thread lifecycle\").")),
         },
-        required=["active"],
+        required=["mode"],
     ),
 )
-ALL_TOOL_DECLS.append(SET_QUIZ_MODE_TOOL_DECL)
+ALL_TOOL_DECLS.append(SET_LEARNING_MODE_TOOL_DECL)
+
+SHOW_CONCEPT_TOOL_DECL = types.FunctionDeclaration(
+    name="show_concept",
+    description=(
+        "Bring a concept into the learner's Knowledge Graph view and focus it, with the concepts you name in "
+        "`related` laid out around it (so the relationships you are talking about are on screen). Use it while "
+        "teaching, mentoring or quizzing over the graph, or whenever showing the concept helps. Name concepts by "
+        "their labels, as the Knowledge Graph section gives them."),
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "concept": types.Schema(type="STRING", description="The concept to focus, by its label."),
+            "related": types.Schema(type="ARRAY", items=types.Schema(type="STRING"),
+                                    description="Related concepts to show with it, by label (optional)."),
+        },
+        required=["concept"],
+    ),
+)
+ALL_TOOL_DECLS.append(SHOW_CONCEPT_TOOL_DECL)
 
 
-def quiz_mode_active(value):
-    """The `active` argument as a bool: a model may send it as a string."""
-    return value is True or (isinstance(value, str) and value.strip().lower() == 'true')
+def learning_mode_value(value):
+    """The `mode` argument as one of teach / mentor / quiz / none: a model may vary its case or spacing."""
+    mode = str(value or '').strip().lower()
+    return mode if mode in LEARNING_MODES else 'none'
 
 
-def quiz_mode_tool_result(args):
-    """The server's reply to a set_quiz_mode call (the browser applies it). Normalizes `args['active']` in place."""
-    active = quiz_mode_active((args or {}).get('active'))
-    if args is not None:
-        args['active'] = active
-    if active:
-        message = f"Quiz Mode is now on (the Quiz pill shows it). {QUIZ_MODE_RULES} Ask the first question now."
-    else:
-        message = "Quiz Mode is now off. Stop quizzing and do what the learner asked."
-    return {"status": "success", "active": active, "message": message}
+def learning_mode_tool_result(args):
+    """The server's reply to a set_learning_mode call (the browser applies it). Normalizes `args` in place."""
+    args = args if isinstance(args, dict) else {}
+    mode = learning_mode_value(args.get('mode'))
+    args['mode'] = mode
+    source = str(args.get('source') or '').strip().lower()
+    if mode == 'none':
+        args.pop('source', None)
+        args.pop('topic', None)
+        return {"status": "success", "mode": "none",
+                "message": "Learning Mode is now off. Stop teaching, mentoring or quizzing and do what the learner asked."}
+    args['source'] = source if source in LEARNING_SOURCES else 'lesson'
+    name = LEARNING_MODE_NAMES[mode]
+    rules = LEARNING_MODE_RULES[mode]
+    if mode == 'quiz' and args['source'].startswith('graph'):
+        rules += ' ' + QUIZ_GRAPH_RULES
+    start = {'teach': "Start the lesson now: introduce the subject and give the first segment.",
+             'mentor': ("Start now with substance: one idea from the scope, explained briefly, then an open question "
+                        "or a choice of where to go together."),
+             'quiz': "Ask the first question now."}[mode]
+    return {"status": "success", "mode": mode, "source": args['source'],
+            "message": f"{name} is now on (its pill shows it). {rules} {start}"}
 
 
-def quiz_state_note(context):
-    """The quiz state restated on the newest user turn (a hidden second part, never stored in the history), where the
-    model weighs it most: the Current State line alone lost to a long quiz history followed by "go on"."""
-    state = ((context or {}).get('runtime') or {}).get('quizMode')
+def _learning_state(runtime):
+    """`runtime.learningMode` as (mode, scope dict), or None for a client that doesn't send it."""
+    state = (runtime or {}).get('learningMode')
     if not isinstance(state, dict):
         return None
-    if state.get('active') is True:
-        return ("[App state, not written by the learner: Quiz Mode is ON. Keep quizzing as QUIZ MODE in Current State "
-                "says.]")
-    return ("[App state, not written by the learner: Quiz Mode is OFF. Any quiz earlier in this chat is over: don't "
-            "ask a quiz question or grade an answer as a quiz in this reply, even after \"go on\".]")
+    mode = state.get('mode')
+    scope = state.get('scope') if isinstance(state.get('scope'), dict) else {}
+    return (mode if mode in LEARNING_MODES else 'none'), scope
 
 
-def quiz_mode_section(runtime):
-    """The Current State line for Quiz Mode, from the app's state; None for a client that doesn't send it."""
-    state = (runtime or {}).get('quizMode')
-    if not isinstance(state, dict):
+def _kg_names(items, cap):
+    return [_kg_text(x, 120) for x in (items or [])[:cap] if isinstance(x, str) and x.strip()]
+
+
+def learning_scope_text(scope):
+    """The scope kept with the mode (as it was when the mode started), in a line: what the material is."""
+    source = scope.get('source') if scope.get('source') in LEARNING_SOURCES else 'lesson'
+    topic = _kg_text(scope.get('topic', ''), 120)
+    what = {'lesson': 'this lesson', 'scene': 'the scene on screen', 'graph_view': 'the Knowledge Graph view',
+            'graph_concept': 'a Knowledge Graph concept', 'graph_route': 'a Knowledge Graph route',
+            'graph_global': 'the whole Knowledge Graph'}[source]
+    parts = [f"{what}" + (f" — {topic}" if topic else '')]
+    where = scope.get('lesson')
+    if isinstance(where, dict) and where.get('title'):
+        at = f"{_kg_text(where['title'], 120)}"
+        if where.get('scene'):
+            at += f", scene {int(where['scene'])}" + (f" \"{_kg_text(where.get('sceneTitle', ''), 120)}\"" if where.get('sceneTitle') else '')
+        parts.append(f"started in {at}")
+    graph = scope.get('graph') if isinstance(scope.get('graph'), dict) else {}
+    route = graph.get('route') if isinstance(graph.get('route'), dict) else None
+    if route and _kg_names(route.get('concepts'), 30):
+        parts.append("route " + ' → '.join(_kg_names(route.get('concepts'), 30)))
+        hops = _kg_names(route.get('hops'), 30)
+        if hops:
+            parts.append("hops: " + '; '.join(hops))
+    concept = graph.get('concept')
+    if isinstance(concept, str) and concept.strip():
+        parts.append(f"concept {_kg_text(concept, 120)}")
+    concepts = _kg_names(graph.get('concepts'), 40)
+    if concepts:
+        parts.append("concepts " + ', '.join(concepts))
+    return '; '.join(parts)
+
+
+def learning_mode_section(runtime):
+    """The Current State line for Learning Mode, from the app's state; None for a client that doesn't send it."""
+    state = _learning_state(runtime)
+    if state is None:
         return None
+    mode, scope = state
     authority = ("This line is set by the app and is authoritative: the chat history never overrides it, whatever "
-                 "earlier messages say about a quiz.")
-    if state.get('active') is True:
-        return ("- **QUIZ MODE: ON** — you are quizzing the learner. " + QUIZ_MODE_RULES + " Keep it going on every "
-                "learner turn: an answer is judged and followed by the next question; a hint request or a question "
-                "about the quiz is part of it. If the learner asks to stop the quiz, or clearly asks for something "
-                "else instead, call `set_quiz_mode` with active=false and do what they asked. " + authority)
-    return ("- **QUIZ MODE: OFF** — any quiz earlier in the conversation is over: don't ask quiz questions or judge "
-            "answers as a quiz. If the learner asks to be quizzed now, call `set_quiz_mode` with active=true and ask "
-            "the first question in the same reply. " + authority)
+                 "earlier messages say about a lesson, a mentoring session or a quiz.")
+    if mode == 'none':
+        return ("- **LEARNING MODE: OFF** — any lesson, mentoring session or quiz earlier in the conversation is over: "
+                "don't ask quiz questions, judge answers as a quiz, or carry on a lesson's progression. If the learner "
+                "asks to be taught, mentored or quizzed now, call `set_learning_mode` and start in the same reply. "
+                + authority)
+    rules = LEARNING_MODE_RULES[mode]
+    if mode == 'quiz':
+        if str(scope.get('source', '')).startswith('graph'):
+            rules += ' ' + QUIZ_GRAPH_RULES
+        rules += (" Keep it going on every learner turn: an answer is judged and followed by the next question; a "
+                  "hint request or a question about the quiz is part of it.")
+    return (f"- **LEARNING MODE: {LEARNING_MODE_NAMES[mode].upper()} ON** — {rules} {LEARNING_MODE_LIFECYCLE} "
+            f"**Learning Scope** (kept from when the mode started, even when the talk moves elsewhere): "
+            f"{learning_scope_text(scope)}. " + authority)
+
+
+def learning_state_note(context):
+    """The Learning Mode restated on the newest user turn (a hidden second part, never stored in the history), where
+    the model weighs it most: the Current State line alone lost to a long quiz history followed by "go on"."""
+    state = _learning_state((context or {}).get('runtime'))
+    if state is None:
+        return None
+    mode = state[0]
+    if mode == 'none':
+        return ("[App state, not written by the learner: Learning Mode is OFF. Any quiz, lesson or mentoring earlier "
+                "in this chat is over: don't ask a quiz question or grade an answer as a quiz in this reply, even "
+                "after \"go on\". Only if this message asks to be taught, mentored or quizzed now, call "
+                "set_learning_mode and start.]")
+    keep = {'teach': 'Keep teaching', 'mentor': 'Keep mentoring', 'quiz': 'Keep quizzing'}[mode]
+    return (f"[App state, not written by the learner: {LEARNING_MODE_NAMES[mode]} is ON. {keep} as LEARNING MODE in "
+            "Current State says.]")
+
 
 NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
     name="notebook",
@@ -887,7 +1042,7 @@ One exception comes before all of this: a request for an ILLUSTRATION, a diagram
 "the structure of" something (create, draw, make, generate, show me one) calls `draw_diagram`, NOT
 `present_walkthrough`: it makes a static illustration as a card the user keeps (Illustration tab, notebook). Present
 only if they also ask to be walked through it.
-In a mode that lasts (Quiz Mode while Current State shows it ON, interview, guide me, a question to check understanding, a role you are asked to play,
+In a mode that lasts (a Learning Mode while Current State shows it ON, interview, guide me, a question to check understanding, a role you are asked to play,
 thinking a problem through aloud), keep presenting every turn:
 call `present_walkthrough` to ask each question (give the exact question in `question` and say it must be asked, not
 answered; it may set the question up, but never ask it to explain the idea the question checks, as that gives the
@@ -1205,9 +1360,9 @@ def build_system_prompt(context, agent_memory=None):
     if animation:
         parts.extend(animation[0])
 
-    quiz = quiz_mode_section(runtime)
-    if quiz:
-        parts.append(quiz)
+    learning = learning_mode_section(runtime)
+    if learning:
+        parts.append(learning)
 
     # >>> USER VIEWING — emphasized last so it's the freshest line in
     # the agent's context window. Composite of main viewport (scene /

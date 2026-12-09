@@ -971,7 +971,8 @@ def generate_html(debug=False, skip_tour=False):
 # referenced nowhere — so retiring one broke the import rather than the code
 # that read it, and the failure surfaced at collection time in unrelated tests.
 # `_make_tools` composes the tool list; ALL_TOOL_DECLS is its own default.
-from backend.agent_tools import ALL_TOOL_DECLS, _make_tools, build_system_prompt, quiz_mode_tool_result, quiz_state_note
+from backend.agent_tools import (ALL_TOOL_DECLS, _make_tools, build_system_prompt, learning_mode_tool_result,
+                                 learning_state_note)
 from gemini_live_tools import safe_eval_math, eval_math_sweep, MATH_NAMES, HAS_NUMPY
 
 
@@ -1174,7 +1175,7 @@ def _newest_turn_parts(text, context):
     """The newest user turn: the message, then any app state restated for it (hidden from the learner, and never
     stored: the client keeps only the message, so the next request carries the state as it is then)."""
     parts = [types.Part.from_text(text=text)]
-    note = quiz_state_note(context)
+    note = learning_state_note(context)
     if note:
         parts.append(types.Part.from_text(text=note))
     return parts
@@ -1609,11 +1610,17 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                                  "message": f"The language is now {lang}. Reply to the user in {lang} from here on."}
                     if DEBUG_MODE:
                         print(f"   🌐 set_language: {lang!r}")
-                elif tc_name == 'set_quiz_mode':
-                    # Client-executed: the browser turns Quiz Mode on or off and sends it in the context from then on.
-                    tc_result = quiz_mode_tool_result(tc_args)
+                elif tc_name == 'set_learning_mode':
+                    # Client-executed: the browser sets the Learning Mode (and its scope) and sends it in the context
+                    # from then on.
+                    tc_result = learning_mode_tool_result(tc_args)
                     if DEBUG_MODE:
-                        print(f"   ❓ set_quiz_mode: active={tc_args.get('active')}")
+                        print(f"   🎓 set_learning_mode: {tc_args.get('mode')} ({tc_args.get('source', '')})")
+                elif tc_name == 'show_concept':
+                    # Client-executed: the browser focuses the concept in the learner's Knowledge Graph view.
+                    concept = str(tc_args.get('concept') or '').strip()
+                    tc_result = ({"status": "success", "message": f"{concept} is shown in the Knowledge Graph."} if concept
+                                 else {"status": "error", "message": "Name the concept to show."})
                 elif tc_name == 'control_coach':
                     # Client-executed: the browser drives the guided-tour Coach overlay.
                     action = tc_args.get('action', '')

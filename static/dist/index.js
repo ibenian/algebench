@@ -45349,6 +45349,7 @@ function setupPresenter() {
 			localStorage.setItem(PREF_KEY, on ? "1" : "0");
 		} catch {}
 		if (!on) {
+			window.dispatchEvent(new CustomEvent("algebench:learnerstop"));
 			stopPresenting();
 			eraseNotes(true);
 		}
@@ -45357,6 +45358,7 @@ function setupPresenter() {
 		if (e.key !== "Escape") return;
 		if (playing) {
 			e.preventDefault();
+			window.dispatchEvent(new CustomEvent("algebench:learnerstop"));
 			stopPresenting();
 		} else if (notes.length || board.length || animations.some((o) => !o.closed && !o.pinned)) eraseNotes(true);
 	});
@@ -46795,6 +46797,29 @@ var EXPLAIN_SELECTED_ROUTE = {
 	display: "Explain the route I picked",
 	prompt: "Explain the route I picked in the Knowledge Graph (the Route in the Knowledge Graph section of your context): follow it hop by hop from its first stop to its last, saying what each relationship along it means and why it leads to the next concept, then what the route as a whole shows: how its first stop leads to its last. Mention the step I am on now. Stay on the route; the rest of the visible graph only where it explains a hop. Keep it short and concrete."
 };
+/**
+* Teach, Mentor and Quiz: ask the tutor to start that Learning Mode on what the learner is looking at in the graph. The
+* tutor decides the scope (the route picked, else the selected concept, else the visible graph) and sets the mode with
+* set_learning_mode; the menu itself never sets it.
+*/
+var ON_THIS_GRAPH = "Use my Knowledge Graph as the scope: the route I picked if there is one, else the concept I selected, else the concepts visible in my view (all in the Knowledge Graph section of your context).";
+var KG_MODE_PROMPTS = [
+	{
+		label: "Teach",
+		display: "Teach me from this graph",
+		prompt: `Teach me, in Teach Mode. ${ON_THIS_GRAPH}`
+	},
+	{
+		label: "Mentor",
+		display: "Let's explore this graph together",
+		prompt: `Mentor me, in Mentor Mode: let's explore it together. ${ON_THIS_GRAPH}`
+	},
+	{
+		label: "Quiz",
+		display: "Quiz me on this graph",
+		prompt: `Quiz me, in Quiz Mode. ${ON_THIS_GRAPH}`
+	}
+];
 /** The ⋯ menu, in order. The ✦ sends the first. */
 var KG_PROMPTS = [SUMMARIZE_VISIBLE_GRAPH, SUMMARIZE_CURRENT_CONTEXT];
 /** What goes with a question the learner writes themselves (⌘-click on ✦): where to find what they are looking at. */
@@ -51279,6 +51304,22 @@ function concept(kg, id, extra = {}) {
 	if (n.data.lessons.length) c.lessons = n.data.lessons.map((l) => l.lessonTitle);
 	return c;
 }
+/**
+* A concept named by the tutor (by its label, as the context gives it, or by its id), or null. Case and spacing are
+* forgiven; an exact label wins over a looser match.
+*/
+function conceptByLabel(kg, name) {
+	const want = name.trim();
+	if (!want) return null;
+	if (kg.hasNode(want)) return want;
+	const norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
+	let loose = null;
+	for (const n of kg.allNodes()) {
+		if (n.data.label === want) return n.id;
+		if (!loose && norm(n.data.label) === norm(want)) loose = n.id;
+	}
+	return loose;
+}
 /** One relation as a sentence, read source → target. */
 function relationSentence(kg, id) {
 	const e = kg.getEdge(id);
@@ -51620,13 +51661,20 @@ function kgAiTools(vm) {
 		title: "Ask AI about this graph",
 		ariaLabel: "More AI prompts about this graph",
 		boundsSelector: ".kg-explorer",
-		items: [...KG_PROMPTS.map((p) => ({
-			p,
-			shown: void 0
-		})), {
-			p: EXPLAIN_SELECTED_ROUTE,
-			shown: onRoute
-		}].map(({ p, shown }) => ({
+		items: [
+			...KG_PROMPTS.map((p) => ({
+				p,
+				shown: void 0
+			})),
+			{
+				p: EXPLAIN_SELECTED_ROUTE,
+				shown: onRoute
+			},
+			...KG_MODE_PROMPTS.map((p) => ({
+				p,
+				shown: void 0
+			}))
+		].map(({ p, shown }) => ({
 			label: p.label,
 			ask: () => kgAsk(p),
 			shown,
@@ -52257,6 +52305,28 @@ function toggleEmbedded() {
 * its own history so Back returns to what the learner had. A no-op for
 * explorers already focused there. Returns whether any view changed.
 */
+/**
+* The tutor's show_concept: a concept, named by its label, focused in the graph view the learner works in, with the
+* related concepts named laid out around it. A view that can't show it (closed, or Local without it) gives way to the
+* global graph, opened on it. False when no concept has that name.
+*/
+async function showConcept(label, related = []) {
+	await loadGlobalKnowledge();
+	const id = conceptByLabel(knowledgeStore, label);
+	if (!id) {
+		console.warn("[knowledge-graph] show_concept: no concept named", label);
+		return false;
+	}
+	const others = related.map((r) => conceptByLabel(knowledgeStore, r)).filter((r) => !!r && r !== id);
+	const vm = activeKnowledgeView()?.vm;
+	if (vm && vm.presentation !== "closed" && [id, ...others].every((c) => vm.inScope(c))) {
+		if (others.length) vm.focusOn(id, 0, { related: others });
+		else vm.focusOn(id);
+		lastViewed = vm;
+		return true;
+	}
+	return openConcept(id, "popup", others);
+}
 function focusKnowledgeConcept(conceptId, _opts = {}) {
 	if (!knowledgeStore.hasNode(conceptId)) return false;
 	let changed = false;
@@ -52343,6 +52413,7 @@ function setupKnowledgeGraph() {
 		applyUpdate: applyKnowledgeUpdate,
 		openConcept,
 		focusConcept: focusKnowledgeConcept,
+		showConcept,
 		conceptForGlossaryKey,
 		explorers: () => ({
 			global: globalSlot?.explorer ?? null,
@@ -55941,7 +56012,7 @@ function singleFlightSender(isBusy, sendTurn) {
 			typed: next.typed
 		}).then(next.resolve, () => next.resolve(false));
 	}
-	function send(text, { silent = false, noTools = false, display, typed, asked } = {}) {
+	function send(text, { silent = false, noTools = false, display, typed, asked, teachNext } = {}) {
 		if (isBusy()) {
 			if (silent) return Promise.resolve(false);
 			if (active && active.text === text && active.noTools === noTools) return active.done;
@@ -55975,7 +56046,8 @@ function singleFlightSender(isBusy, sendTurn) {
 			noTools,
 			...display !== void 0 ? { display } : {},
 			...typed ? { typed } : {},
-			...asked ? { asked } : {}
+			...asked ? { asked } : {},
+			...teachNext ? { teachNext } : {}
 		}).then(() => {
 			settle();
 			return true;
@@ -55987,6 +56059,163 @@ function singleFlightSender(isBusy, sendTurn) {
 		return turn.done;
 	}
 	return send;
+}
+//#endregion
+//#region src/learning-mode.ts
+var LEARNING_MODES = [
+	"teach",
+	"mentor",
+	"quiz"
+];
+var LEARNING_SOURCES = [
+	"lesson",
+	"scene",
+	"graph_view",
+	"graph_concept",
+	"graph_route",
+	"graph_global"
+];
+/** Each mode's pill: one status-bar pill for whichever is on. */
+var LEARNING_MODE_INFO = {
+	teach: {
+		id: "teach",
+		icon: "🎓",
+		name: "Teach Mode"
+	},
+	mentor: {
+		id: "mentor",
+		icon: "🤝",
+		name: "Mentor Mode"
+	},
+	quiz: {
+		id: "quiz",
+		icon: "❓",
+		name: "Quiz Mode"
+	}
+};
+var isLearningMode = (v) => typeof v === "string" && LEARNING_MODES.includes(v);
+/** The tool's `mode` argument as a mode: a model may vary its case or spacing; anything else is none. */
+function learningModeOf(v) {
+	const m = String(v ?? "").trim().toLowerCase();
+	return isLearningMode(m) ? m : "none";
+}
+function learningSourceOf(v) {
+	const s = String(v ?? "").trim().toLowerCase();
+	return LEARNING_SOURCES.includes(s) ? s : "lesson";
+}
+var SCOPE_MAX = 40;
+/**
+* The scope for a mode starting now: the source and topic the tutor gave, where the learner is in the lesson, and,
+* for a graph source, the part of the graph view it names (the view moves on; the scope stays).
+*/
+function captureScope(source, topic, kg, lesson) {
+	const scope = { source };
+	const t = topic?.trim();
+	if (t) scope.topic = t.slice(0, 200);
+	if (lesson?.title) scope.lesson = { ...lesson };
+	if (!source.startsWith("graph") || !kg) return scope;
+	if (source === "graph_route" && kg.route?.found) scope.graph = { route: {
+		stops: kg.route.stops.slice(0, SCOPE_MAX),
+		concepts: kg.route.concepts.slice(0, SCOPE_MAX),
+		hops: kg.route.hops.slice(0, SCOPE_MAX)
+	} };
+	else if (source === "graph_concept") {
+		const concept = (kg.selected && "label" in kg.selected ? kg.selected.label : null) ?? kg.focus?.label ?? null;
+		if (concept) scope.graph = { concept };
+	} else if (source === "graph_view") scope.graph = { concepts: kg.visibleConcepts.slice(0, SCOPE_MAX).map((c) => c.label) };
+	return scope;
+}
+/** What `runtime.learningMode` carries: the mode on (or none) and its scope. */
+function learningModeContext(session) {
+	return session ? {
+		mode: session.mode,
+		scope: session.scope
+	} : {
+		mode: "none",
+		scope: null
+	};
+}
+var LEARNING_MODE_KEY = "algebench.learningMode";
+/** Where Quiz Mode alone was kept before Learning Mode: read once, so a tab open across the upgrade keeps its quiz. */
+var LEGACY_QUIZ_KEY = "algebench.quizMode";
+function saveSession(store, session) {
+	try {
+		if (session) store.setItem(LEARNING_MODE_KEY, JSON.stringify(session));
+		else store.removeItem(LEARNING_MODE_KEY);
+		store.removeItem(LEGACY_QUIZ_KEY);
+	} catch {}
+}
+function loadSession(store) {
+	try {
+		const raw = store.getItem(LEARNING_MODE_KEY);
+		if (raw) {
+			const v = JSON.parse(raw);
+			if (isLearningMode(v.mode)) return {
+				mode: v.mode,
+				scope: {
+					...v.scope ?? {},
+					source: learningSourceOf(v.scope?.source)
+				}
+			};
+		}
+		if (store.getItem(LEGACY_QUIZ_KEY) === "1") return {
+			mode: "quiz",
+			scope: { source: "lesson" }
+		};
+	} catch {}
+	return null;
+}
+function createTeachContinuation(d, maxAuto = 8) {
+	let timer = null, gen = 0, inARow = 0, quietSince = 0, readyAt = 0;
+	const cancel = () => {
+		if (timer !== null) d.clearTimeout(timer);
+		timer = null;
+		gen++;
+	};
+	function poll(mine) {
+		timer = null;
+		if (mine !== gen || !d.active()) return;
+		const t = d.now();
+		if (d.busy()) quietSince = 0;
+		else if (!quietSince) quietSince = t;
+		if (!quietSince || t - quietSince < 1200 || t < readyAt) {
+			timer = d.setTimeout(() => poll(mine), 400);
+			return;
+		}
+		inARow++;
+		d.send(inARow >= maxAuto).then((sent) => {
+			if (!sent && mine === gen) inARow--;
+		}, () => {
+			if (mine === gen) inARow--;
+		});
+	}
+	return {
+		segmentDone(minMs = 0) {
+			cancel();
+			if (!d.active() || inARow >= maxAuto) return;
+			const mine = gen;
+			quietSince = 0;
+			readyAt = d.now() + minMs;
+			timer = d.setTimeout(() => poll(mine), 400);
+		},
+		hold() {
+			cancel();
+		},
+		learnerTurn() {
+			cancel();
+			inARow = 0;
+		},
+		get inARow() {
+			return inARow;
+		},
+		get pending() {
+			return timer !== null;
+		}
+	};
+}
+/** The app's request for the next segment: plainly the app's, not the learner's. */
+function teachNextPrompt(last) {
+	return "[App, not the learner: the last teaching segment has been delivered and Teach Mode is still ON. Give the next segment of your progression on the Learning Scope (Current State), building on what you just taught. If the progression is covered, close with a short recap and call set_learning_mode with mode \"none\"." + (last ? " The app will wait for the learner after this segment: end it by calling set_preset_prompts with a short option to continue the lesson, and one or two to ask about what was taught." : "") + "]";
 }
 //#endregion
 //#region src/code-canvas-core.ts
@@ -57807,12 +58036,6 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) =>
 	const surface = _classifyFocusTarget(e.target);
 	if (surface) _lastFocusedSurface = surface;
 }, true);
-/** Quiz Mode: the one mode the app keeps as state (sent in the context every turn), not read from the history. */
-var QUIZ_MODE = {
-	id: "quiz",
-	icon: "❓",
-	name: "Quiz"
-};
 var COMMON_PROMPTS = [
 	DESCRIBE_PROBLEM,
 	{
@@ -57863,7 +58086,7 @@ var COMMON_PROMPTS = [
 	{
 		label: "Quiz mode",
 		takesOver: true,
-		mode: QUIZ_MODE,
+		mode: LEARNING_MODE_INFO.quiz,
 		prompt: "Start quiz mode: quiz me on this lesson."
 	},
 	{
@@ -57920,31 +58143,55 @@ function sendTyped(text) {
 	sendChatMessage$1(text, { typed: true });
 }
 /** The mode on in the chat, and the prompt that started it (it lasts while that prompt is in the history the tutor
-*  reads). Kept with the history: a reload, which starts the chat afresh, ends it too, except Quiz Mode (kept per tab). */
+*  reads). Kept with the history: a reload, which starts the chat afresh, ends it too, except a Learning Mode (kept
+*  per tab, with its scope). */
 var chatMode = null;
+/** The scope the Learning Mode on started with (learning-mode.ts); null with no Learning Mode. */
+var learningScope = null;
 /** Counts changes to `chatMode`: a reply to a request sent before the latest change doesn't undo it. */
 var chatModeVersion = 0;
-/** Quiz Mode kept for this tab, so a reload keeps it on (and its pill): the app's state, not the history's. */
-var QUIZ_MODE_KEY = "algebench.quizMode";
-function keepQuizMode() {
+var tabStore = () => {
 	try {
-		if (chatMode?.id === QUIZ_MODE.id) sessionStorage.setItem(QUIZ_MODE_KEY, "1");
-		else sessionStorage.removeItem(QUIZ_MODE_KEY);
-	} catch {}
+		return window.sessionStorage;
+	} catch {
+		return null;
+	}
+};
+/** The Learning Mode on (Teach, Mentor or Quiz) and its scope, or null: what the tutor is told and the pill shows. */
+function learningSession() {
+	return chatMode && isLearningMode(chatMode.id) ? {
+		mode: chatMode.id,
+		scope: learningScope ?? { source: "lesson" }
+	} : null;
 }
-/** Quiz Mode as it was before a reload of this tab. */
-function restoreQuizMode() {
-	let kept = false;
-	try {
-		kept = sessionStorage.getItem(QUIZ_MODE_KEY) === "1";
-	} catch {}
+/** The Learning Mode kept for this tab, so a reload keeps it on (and its pill): the app's state, not the history's. */
+function keepLearningMode() {
+	const store = tabStore();
+	if (store) saveSession(store, learningSession());
+}
+/** The Learning Mode as it was before a reload of this tab. */
+function restoreLearningMode() {
+	const store = tabStore();
+	const kept = store ? loadSession(store) : null;
 	if (kept && !chatMode) {
 		chatMode = {
-			...QUIZ_MODE,
+			...LEARNING_MODE_INFO[kept.mode],
 			prompt: ""
 		};
+		learningScope = kept.scope;
 		paintChatMode();
 	}
+}
+/** Where the learner is in the lesson, for a Learning Mode's scope. */
+function lessonPlace() {
+	const spec = typeof lessonSpec !== "undefined" ? lessonSpec : null;
+	if (!spec?.title) return null;
+	const scene = spec.scenes?.[currentSceneIndex];
+	return {
+		title: spec.title,
+		scene: currentSceneIndex + 1,
+		...typeof scene?.title === "string" ? { sceneTitle: scene.title } : {}
+	};
 }
 function paintChatMode() {
 	setModes("chat", chatMode ? [{
@@ -57954,14 +58201,17 @@ function paintChatMode() {
 		end: () => endChatMode(true)
 	}] : []);
 }
-/** Start a mode (another one on is replaced: its prompt says to switch). */
-function startChatMode(mode, prompt) {
+/** Start a mode (another one on is replaced: its prompt says to switch). A Learning Mode keeps `scope` (by default,
+*  this lesson, where the learner is now). */
+function startChatMode(mode, prompt, scope) {
 	chatMode = {
 		...mode,
 		prompt
 	};
+	learningScope = isLearningMode(mode.id) ? scope ?? captureScope("lesson", void 0, null, lessonPlace()) : null;
 	chatModeVersion++;
-	keepQuizMode();
+	teachNext.hold();
+	keepLearningMode();
 	paintChatMode();
 }
 /** End the chat's mode; `tell`: the tutor is told too, so it stops (the × on its badge). */
@@ -57969,33 +58219,51 @@ function endChatMode(tell = false) {
 	const was = chatMode;
 	if (!was) return;
 	chatMode = null;
+	learningScope = null;
 	chatModeVersion++;
-	keepQuizMode();
+	teachNext.hold();
+	keepLearningMode();
 	paintChatMode();
 	if (tell) {
 		stopPresenting();
-		sendChatMessage$1(`Let's stop the ${was.name.toLowerCase()} mode here. Back to normal.`);
+		sendChatMessage$1(isLearningMode(was.id) ? `Let's stop ${was.name} here. Back to normal.` : `Let's stop the ${was.name.toLowerCase()} mode here. Back to normal.`);
 	}
 }
 /** The mode's prompt no longer in the history (trimmed off): the tutor no longer knows of it, so it is over. */
 function checkChatMode() {
-	if (chatMode && chatMode.id !== QUIZ_MODE.id && !chatHistory.some((h) => h.role === "user" && h.text === chatMode.prompt)) endChatMode();
+	if (chatMode && !isLearningMode(chatMode.id) && !chatHistory.some((h) => h.role === "user" && h.text === chatMode.prompt)) endChatMode();
 }
-/** Whether Quiz Mode is on: what the tutor is told in the context, and what the pill shows. */
-function quizModeActive() {
-	return chatMode?.id === QUIZ_MODE.id;
-}
-/** The tutor's set_quiz_mode call: Quiz Mode turned on (like its chip) or off (no message: the tutor already knows). */
-function setQuizMode(on) {
-	if (on === quizModeActive()) return;
-	if (!on) {
-		endChatMode();
+/**
+* The tutor's set_learning_mode call: a Learning Mode turned on, switched, moved to other material, or off (no message:
+* the tutor already knows). Its scope is captured now, from where the learner is and the graph view they work in.
+*/
+function setLearningMode(mode, source, topic) {
+	if (mode === "none") {
+		if (learningSession()) endChatMode();
 		return;
 	}
+	const scope = captureScope(source, topic, window.algebenchGetKnowledgeGraphState?.() ?? null, lessonPlace());
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	window.dispatchEvent(new CustomEvent("algebench:narrationoff"));
-	startChatMode(QUIZ_MODE, "");
+	startChatMode(LEARNING_MODE_INFO[mode], "", scope);
 }
+/**
+* Teach Mode goes on by itself (teach-continuation.ts): once a segment has been delivered, the next is asked for in an
+* automatic turn, while nothing else is going on; the learner stopping or interrupting holds it until their next turn.
+*/
+var teachNext = createTeachContinuation({
+	active: () => chatMode?.id === LEARNING_MODE_INFO.teach.id,
+	busy: () => chatSending || !!walkthroughPlaying || presenting() || !!window.algebenchTTSActive?.(),
+	send: (last) => sendChatMessage$1(teachNextPrompt(last), {
+		silent: true,
+		asked: true,
+		teachNext: true
+	}),
+	now: () => Date.now(),
+	setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+	clearTimeout: (h) => window.clearTimeout(h)
+});
+window.addEventListener("algebench:learnerstop", () => teachNext.hold());
 /** Send a prompt, or with ⌘/Ctrl held put it in the input to edit first. */
 function usePrompt(text, e, display, takesOver = false, mode) {
 	if (e.metaKey || e.ctrlKey) {
@@ -58293,7 +58561,7 @@ function buildChatContext() {
 		const coachEngine = window.AlgeBenchCoach && window.AlgeBenchCoach.engine;
 		if (coachEngine && typeof coachEngine.status === "function") runtime.coach = coachEngine.status();
 	} catch {}
-	runtime.quizMode = { active: quizModeActive() };
+	runtime.learningMode = learningModeContext(learningSession());
 	if (presenterOn()) runtime.presenter = true;
 	const manner = presenterStyleNow();
 	if (manner) runtime.presenterStyle = manner;
@@ -58388,7 +58656,7 @@ function switchPanelTab$1(tabName) {
 	}
 }
 function setupChat() {
-	restoreQuizMode();
+	restoreLearningMode();
 	fetch("/api/chat/available").then((r) => r.json()).then((data) => {
 		chatAvailable$1 = data.available;
 		announceChatAvailability();
@@ -58769,9 +59037,10 @@ async function _sendTurn(text, opts) {
 	return _runTurn(text, opts, true);
 }
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text, { silent, noTools, display, typed, asked, replay }, shown) {
+async function _runTurn(text, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment }, shown) {
+	if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
 	setChatSending(true);
-	const modesAt = replay ? -1 : chatModeVersion;
+	let modesAt = replay ? -1 : chatModeVersion;
 	const abort = silent && !asked ? new AbortController() : null;
 	autoTurnAbort = abort;
 	const dropped = abort ? null : new AbortController();
@@ -59011,8 +59280,14 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay }
 				const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true;
 				diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
 			} else if (tc.name === "notebook") runNotebookTool(tc.args ?? {});
-			else if (tc.name === "set_quiz_mode") {
-				if (modesAt === chatModeVersion) setQuizMode(tc.args?.active === true);
+			else if (tc.name === "set_learning_mode") {
+				if (modesAt === chatModeVersion) {
+					setLearningMode(learningModeOf(tc.args?.mode), learningSourceOf(tc.args?.source), typeof tc.args?.topic === "string" ? tc.args.topic : void 0);
+					modesAt = chatModeVersion;
+				}
+			} else if (tc.name === "show_concept") {
+				const related = Array.isArray(tc.args?.related) ? tc.args.related.filter((r) => typeof r === "string") : [];
+				window.algebenchKnowledgeGraph?.showConcept?.(String(tc.args?.concept ?? ""), related);
 			} else if (tc.name === "set_language") {
 				if (typeof tc.args?.language === "string") setLanguage(tc.args.language);
 			} else if (tc.name === "control_coach") {
@@ -59047,6 +59322,10 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay }
 		if ((data.toolCalls || []).some((tc) => memToolNames.includes(tc.name))) updateMemoryStatus();
 		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
+		if (!abort?.signal.aborted && !dropped?.signal.aborted) {
+			const spoken = !!assistantMsg && selectedTtsMode !== "silent";
+			teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
+		}
 	} catch (err) {
 		loadingEl.remove();
 		if (abort?.signal.aborted) {
@@ -59070,6 +59349,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay }
 }
 /** Esc in the chat box: drop the reply being waited for and silence the voice. Says whether there was anything to stop. */
 function stopReplyAndVoice() {
+	window.dispatchEvent(new CustomEvent("algebench:learnerstop"));
 	const waiting = !!(turnAbort || autoTurnAbort), speaking = !!activeSpeakBtn || !!window.algebenchTTSActive?.();
 	turnAbort?.abort();
 	autoTurnAbort?.abort();
@@ -59250,6 +59530,7 @@ function addChatMessage(role, content, toolCalls) {
 				return;
 			}
 			if (msgDiv.classList.contains("presenting-now")) {
+				window.dispatchEvent(new CustomEvent("algebench:learnerstop"));
 				stopPresenting();
 				return;
 			}
@@ -59260,6 +59541,7 @@ function addChatMessage(role, content, toolCalls) {
 				return;
 			}
 			if (activeSpeakBtn === speakBtn) {
+				window.dispatchEvent(new CustomEvent("algebench:learnerstop"));
 				stopAndReset();
 				return;
 			}
@@ -59390,7 +59672,10 @@ function renderToolCallChip(tc) {
 		const step = tc.args.step || 0;
 		const reason = tc.args.reason || "";
 		friendlyText = step === 0 ? "📐 Proof: showing goal overview" : "📐 Proof: step " + step + (reason ? " — " + e(reason) : "");
-	} else if (tc.name === "set_quiz_mode") friendlyText = "❓ Quiz mode " + (tc.args.active === true ? "on" : "off");
+	} else if (tc.name === "set_learning_mode") {
+		const mode = learningModeOf(tc.args.mode);
+		friendlyText = mode === "none" ? "🎓 Learning mode off" : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name} on`;
+	} else if (tc.name === "show_concept") friendlyText = "🕸️ Showing " + e(String(tc.args.concept || ""));
 	else if (tc.name === "set_language") friendlyText = "🌐 Language: " + e(String(tc.args.language || ""));
 	else if (tc.name === "notebook") friendlyText = "📓 Notebook: " + e({
 		explain: "explaining",

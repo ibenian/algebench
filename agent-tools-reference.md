@@ -151,18 +151,32 @@ Call **once** per response, after your main action. Keep each prompt under 60 ch
 
 ---
 
-### `set_quiz_mode` — Start or end Quiz Mode
+### `set_learning_mode` — Teach, Mentor, Quiz, or none
 
 ```
-set_quiz_mode(active=true)
-set_quiz_mode(active=false)
+set_learning_mode(mode="teach", source="graph_route", topic="Livelock → Backoff")
+set_learning_mode(mode="mentor", source="graph_view")
+set_learning_mode(mode="quiz")                 # this lesson, as the Quiz chip does
+set_learning_mode(mode="none")
 ```
 
-Quiz Mode is state the app keeps (the ❓ Quiz pill in the status bar). Current State shows it, ON or
-OFF, on every message, and that line wins over anything earlier in the chat.
-Call this only to **change** it: `true` when the learner asks to be quizzed in words, `false` when they
-ask to stop or clearly ask for something else during a quiz. The Quiz chip and the pill's × change it
-themselves, so don't call it for them.
+The Learning Mode is state the app keeps (one pill in the status bar: Teach Mode, Mentor Mode or Quiz Mode).
+Current State shows it on every message, with the scope it started on, and that line wins over anything
+earlier in the chat. `mode` says how you teach; `source` (and `topic`) what material: the lesson, the scene,
+or the Knowledge Graph (its view, a concept, the route picked, or the whole graph). Call it only to
+**change** the mode or move it to other material, or with `"none"` when the learner asks to stop or a
+lesson you taught is complete. The Quiz chip and the pill's × change it themselves, so don't call it for them.
+
+---
+
+### `show_concept` — Focus a concept in the Knowledge Graph
+
+```
+show_concept(concept="Mutex", related=["Race Condition", "Deadlock"])
+```
+
+Brings the concept, and the related ones named, into the learner's Knowledge Graph view and focuses it,
+so the relationship being discussed is on screen. Concepts are named by their labels.
 
 ---
 

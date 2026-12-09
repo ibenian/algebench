@@ -31,6 +31,9 @@ import type { BuildOp } from '/placement.js';
 import { findCamButton } from '/cam-buttons.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
+import { LEARNING_MODE_INFO, captureScope, isLearningMode, learningModeContext, learningModeOf, learningSourceOf, loadSession, saveSession,
+    type LearningScope, type LearningSession, type LearningSource, type LearningMode } from '/learning-mode.js';
+import { createTeachContinuation, teachNextPrompt } from '/teach-continuation.js';
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
 import { diagramCard, requestDiagram } from '/structure/diagram-card.js';
@@ -176,8 +179,8 @@ if (typeof window !== 'undefined') {
 /** A mode a prompt starts, lasting over the turns that follow (until the learner asks for something else): its badge
  *  in the status bar. */
 interface ChatModeInfo { icon: string; name: string; id?: string }
-/** Quiz Mode: the one mode the app keeps as state (sent in the context every turn), not read from the history. */
-const QUIZ_MODE: ChatModeInfo = {id: 'quiz', icon: '❓', name: 'Quiz'};
+/** Quiz Mode: one of the Learning Modes the app keeps as state (sent in the context every turn), not read from the history. */
+const QUIZ_MODE: ChatModeInfo = LEARNING_MODE_INFO.quiz;
 const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean; mode?: ChatModeInfo; presents?: boolean}[] = [
     // Understand the question before any answer: the solution, the pattern and the code stay out of it.
     DESCRIBE_PROBLEM,
@@ -192,7 +195,7 @@ const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOve
     {label: 'Guide me', takesOver: true, mode: {icon: '🧭', name: 'Guide me'}, prompt: 'Guide me through this scene from where I am: tell me the one thing to look at or try next (step forward, move a slider, read a line of code), then wait for me before going on.'},
     {label: 'Ask me about the current step', takesOver: true, prompt: 'Ask me one question about the current step to check my understanding. Wait for my answer before explaining.'},
     {label: 'Ask me about the current scene', takesOver: true, prompt: "Ask me one question about this scene's main idea. Wait for my answer before explaining."},
-    // Quiz mode lasts beyond one reply because the app keeps it (chatMode, sent as runtime.quizMode every turn), not
+    // Quiz mode lasts beyond one reply because the app keeps it (chatMode, sent as runtime.learningMode every turn), not
     // because this request stays in the history: how a quiz runs is in the system prompt, while the state says ON.
     {label: 'Quiz mode', takesOver: true, mode: QUIZ_MODE, prompt: 'Start quiz mode: quiz me on this lesson.'},
     // "Interview me" lasts like quiz mode, and steers by where the reader is: the question at the start, guiding
@@ -225,26 +228,40 @@ function sendTyped(text: string): void {
 // ---- The chat's mode: a prompt that lasts over the turns after it ----
 
 /** The mode on in the chat, and the prompt that started it (it lasts while that prompt is in the history the tutor
- *  reads). Kept with the history: a reload, which starts the chat afresh, ends it too, except Quiz Mode (kept per tab). */
+ *  reads). Kept with the history: a reload, which starts the chat afresh, ends it too, except a Learning Mode (kept
+ *  per tab, with its scope). */
 let chatMode: (ChatModeInfo & { prompt: string }) | null = null;
+/** The scope the Learning Mode on started with (learning-mode.ts); null with no Learning Mode. */
+let learningScope: LearningScope | null = null;
 /** Counts changes to `chatMode`: a reply to a request sent before the latest change doesn't undo it. */
 let chatModeVersion = 0;
 
-/** Quiz Mode kept for this tab, so a reload keeps it on (and its pill): the app's state, not the history's. */
-const QUIZ_MODE_KEY = 'algebench.quizMode';
+const tabStore = (): Storage | null => { try { return window.sessionStorage; } catch { return null; } };
 
-function keepQuizMode(): void {
-    try {
-        if (chatMode?.id === QUIZ_MODE.id) sessionStorage.setItem(QUIZ_MODE_KEY, '1');
-        else sessionStorage.removeItem(QUIZ_MODE_KEY);
-    } catch { /* storage unavailable: the mode lasts until the reload */ }
+/** The Learning Mode on (Teach, Mentor or Quiz) and its scope, or null: what the tutor is told and the pill shows. */
+function learningSession(): LearningSession | null {
+    return chatMode && isLearningMode(chatMode.id) ? { mode: chatMode.id, scope: learningScope ?? { source: 'lesson' } } : null;
 }
 
-/** Quiz Mode as it was before a reload of this tab. */
-function restoreQuizMode(): void {
-    let kept = false;
-    try { kept = sessionStorage.getItem(QUIZ_MODE_KEY) === '1'; } catch { /* storage unavailable */ }
-    if (kept && !chatMode) { chatMode = { ...QUIZ_MODE, prompt: '' };paintChatMode(); }
+/** The Learning Mode kept for this tab, so a reload keeps it on (and its pill): the app's state, not the history's. */
+function keepLearningMode(): void {
+    const store = tabStore();
+    if (store) saveSession(store, learningSession());
+}
+
+/** The Learning Mode as it was before a reload of this tab. */
+function restoreLearningMode(): void {
+    const store = tabStore();
+    const kept = store ? loadSession(store) : null;
+    if (kept && !chatMode) { chatMode = { ...LEARNING_MODE_INFO[kept.mode], prompt: '' };learningScope = kept.scope;paintChatMode(); }
+}
+
+/** Where the learner is in the lesson, for a Learning Mode's scope. */
+function lessonPlace(): { title: string; scene?: number; sceneTitle?: string } | null {
+    const spec = typeof lessonSpec !== 'undefined' ? lessonSpec : null;
+    if (!spec?.title) return null;
+    const scene = spec.scenes?.[currentSceneIndex] as { title?: unknown } | undefined;
+    return { title: spec.title, scene: currentSceneIndex + 1, ...(typeof scene?.title === 'string' ? { sceneTitle: scene.title } : {}) };
 }
 
 function paintChatMode(): void {
@@ -253,11 +270,14 @@ function paintChatMode(): void {
         end: () => endChatMode(true)}] : []);
 }
 
-/** Start a mode (another one on is replaced: its prompt says to switch). */
-function startChatMode(mode: ChatModeInfo, prompt: string): void {
+/** Start a mode (another one on is replaced: its prompt says to switch). A Learning Mode keeps `scope` (by default,
+ *  this lesson, where the learner is now). */
+function startChatMode(mode: ChatModeInfo, prompt: string, scope?: LearningScope): void {
     chatMode = { ...mode, prompt };
+    learningScope = isLearningMode(mode.id) ? (scope ?? captureScope('lesson', undefined, null, lessonPlace())) : null;
     chatModeVersion++;
-    keepQuizMode();
+    teachNext.hold();
+    keepLearningMode();
     paintChatMode();
 }
 
@@ -266,35 +286,52 @@ function endChatMode(tell = false): void {
     const was = chatMode;
     if (!was) return;
     chatMode = null;
+    learningScope = null;
     chatModeVersion++;
-    keepQuizMode();
+    teachNext.hold();
+    keepLearningMode();
     paintChatMode();
     if (tell) {
         stopPresenting();
-        void sendChatMessage(`Let's stop the ${was.name.toLowerCase()} mode here. Back to normal.`);
+        // A Learning Mode's name already says "Mode".
+        void sendChatMessage(isLearningMode(was.id) ? `Let's stop ${was.name} here. Back to normal.`
+            : `Let's stop the ${was.name.toLowerCase()} mode here. Back to normal.`);
     }
 }
 
 /** The mode's prompt no longer in the history (trimmed off): the tutor no longer knows of it, so it is over. */
 function checkChatMode(): void {
-    // Quiz Mode is the app's state, not the history's: it ends only by the pill's ×, another prompt or set_quiz_mode.
-    if (chatMode && chatMode.id !== QUIZ_MODE.id && !chatHistory.some(h => h.role === 'user' && h.text === chatMode!.prompt)) endChatMode();
+    // A Learning Mode is the app's state, not the history's: it ends only by the pill's ×, another prompt or set_learning_mode.
+    if (chatMode && !isLearningMode(chatMode.id) && !chatHistory.some(h => h.role === 'user' && h.text === chatMode!.prompt)) endChatMode();
 }
 
-/** Whether Quiz Mode is on: what the tutor is told in the context, and what the pill shows. */
-function quizModeActive(): boolean {
-    return chatMode?.id === QUIZ_MODE.id;
-}
-
-/** The tutor's set_quiz_mode call: Quiz Mode turned on (like its chip) or off (no message: the tutor already knows). */
-function setQuizMode(on: boolean): void {
-    if (on === quizModeActive()) return;
-    if (!on) { endChatMode();return; }
-    // Like the chip (takesOver): the quiz waits for the learner's answers, so playback and narration give way.
+/**
+ * The tutor's set_learning_mode call: a Learning Mode turned on, switched, moved to other material, or off (no message:
+ * the tutor already knows). Its scope is captured now, from where the learner is and the graph view they work in.
+ */
+function setLearningMode(mode: LearningMode, source: LearningSource, topic?: string): void {
+    if (mode === 'none') { if (learningSession()) endChatMode();return; }
+    const scope = captureScope(source, topic, window.algebenchGetKnowledgeGraphState?.() ?? null, lessonPlace());
+    // Like the Quiz chip (takesOver): the mode leads the conversation, so playback and narration give way.
     window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
     window.dispatchEvent(new CustomEvent('algebench:narrationoff'));
-    startChatMode(QUIZ_MODE, '');
+    startChatMode(LEARNING_MODE_INFO[mode], '', scope);
 }
+
+/**
+ * Teach Mode goes on by itself (teach-continuation.ts): once a segment has been delivered, the next is asked for in an
+ * automatic turn, while nothing else is going on; the learner stopping or interrupting holds it until their next turn.
+ */
+const teachNext = createTeachContinuation({
+    active: () => chatMode?.id === LEARNING_MODE_INFO.teach.id,
+    busy: () => chatSending || !!walkthroughPlaying || presenting() || !!window.algebenchTTSActive?.(),
+    send: last => sendChatMessage(teachNextPrompt(last), { silent: true, asked: true, teachNext: true }),
+    now: () => Date.now(),
+    setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+    clearTimeout: h => window.clearTimeout(h as number),
+});
+// The learner stopping the voice or a walk-through, or Esc on a reply: the lesson waits for them.
+window.addEventListener('algebench:learnerstop', () => teachNext.hold());
 
 /** Send a prompt, or with ⌘/Ctrl held put it in the input to edit first. */
 function usePrompt(text: string, e: MouseEvent, display?: string, takesOver = false, mode?: ChatModeInfo): void {
@@ -698,8 +735,8 @@ function buildChatContext(): AlgeBenchChatContext {
         }
     } catch {}
 
-    // Quiz Mode, as the app holds it (the pill shows the same): authoritative for the tutor over the history.
-    runtime.quizMode = { active: quizModeActive() };
+    // The Learning Mode and its scope, as the app holds them (the pill shows the same): authoritative for the tutor over the history.
+    runtime.learningMode = learningModeContext(learningSession());
 
     // The presenter switch: on, the agent answers questions about the view with present_walkthrough.
     if (presenterOn()) (runtime as Record<string, unknown>).presenter = true;
@@ -800,7 +837,7 @@ function switchPanelTab(tabName: string): void {
 
 // ----- UI Setup -----
 function setupChat(): void {
-    restoreQuizMode();
+    restoreLearningMode();
     // Check availability and show/hide tab bar
     fetch('/api/chat/available')
         .then(r => r.json())
@@ -1238,7 +1275,7 @@ let turnAbort: AbortController | null = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 
 /** `replay`: an earlier question asked again (see _sendTurn), whose reply mustn't change the app's modes. */
-type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; replay?: boolean };
+type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; replay?: boolean; teachNext?: boolean };
 // The walk-through answering the last turn, while it plays.
 let walkthroughPlaying: Promise<void> | null = null;
 // Questions given a second turn of their own already: one left unanswered again is not asked a third time.
@@ -1270,11 +1307,13 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
 }
 
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay }: TurnOptions, shown: boolean): Promise<void> {
+async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment }: TurnOptions, shown: boolean): Promise<void> {
+    // A turn of the learner's own (not narration, not Teach Mode's own next segment): what Teach Mode had pending waits.
+    if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
     setChatSending(true);
-    // The modes as this request finds them: a set_quiz_mode in its reply only applies if the learner hasn't changed
+    // The modes as this request finds them: a set_learning_mode in its reply only applies if the learner hasn't changed
     // them since (the pill's ×, a chip), and never from a replayed question's reply.
-    const modesAt = replay ? -1 : chatModeVersion;
+    let modesAt = replay ? -1 : chatModeVersion;
     const abort = silent && !asked ? new AbortController() : null;
     autoTurnAbort = abort;
     // Every other turn can be dropped by the learner (Esc in the chat box).
@@ -1581,9 +1620,16 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                     // The notebook's own operation, the one its buttons run (notebook/ops.ts): its result lands in the
                     // notebook, not in this reply.
                     void runNotebookTool(tc.args ?? {});
-                } else if (tc.name === 'set_quiz_mode') {
-                    // Quiz Mode started or ended by the tutor (the learner asked for it in words): the pill follows.
-                    if (modesAt === chatModeVersion) setQuizMode(tc.args?.active === true);
+                } else if (tc.name === 'set_learning_mode') {
+                    // A Learning Mode started, switched or ended by the tutor (the learner asked for it): the pill follows.
+                    if (modesAt === chatModeVersion) {
+                        setLearningMode(learningModeOf(tc.args?.mode), learningSourceOf(tc.args?.source), typeof tc.args?.topic === 'string' ? tc.args.topic : undefined);
+                        modesAt = chatModeVersion;
+                    }
+                } else if (tc.name === 'show_concept') {
+                    // The tutor brings a concept (and those it relates to) into the learner's Knowledge Graph view.
+                    const related = Array.isArray(tc.args?.related) ? tc.args.related.filter((r: unknown): r is string => typeof r === 'string') : [];
+                    void window.algebenchKnowledgeGraph?.showConcept?.(String(tc.args?.concept ?? ''), related);
                 } else if (tc.name === 'set_language') {
                     // The user asked to talk in another language: the setting changes, and every request after
                     // this one (this reply's speech included) carries it.
@@ -1631,6 +1677,12 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         if (typeof window.algebenchRefreshPromptContext === 'function') {
             window.algebenchRefreshPromptContext('chat-turn');
         }
+        // A Teach Mode segment delivered: the next is asked for once it has been heard (or read, unspoken) and the
+        // walk-through it started has played. Not after a turn the learner dropped.
+        if (!abort?.signal.aborted && !dropped?.signal.aborted) {
+            const spoken = !!assistantMsg && selectedTtsMode !== 'silent';
+            teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
+        }
 
     } catch (err) {
         loadingEl.remove();
@@ -1659,6 +1711,8 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
 
 /** Esc in the chat box: drop the reply being waited for and silence the voice. Says whether there was anything to stop. */
 function stopReplyAndVoice(): boolean {
+    // The learner stopping it: Teach Mode's lesson waits for them (the mode stays on).
+    window.dispatchEvent(new CustomEvent('algebench:learnerstop'));
     const waiting = !!(turnAbort || autoTurnAbort), speaking = !!activeSpeakBtn || !!window.algebenchTTSActive?.();
     turnAbort?.abort(); autoTurnAbort?.abort();
     if (activeSpeakBtn) {
@@ -1824,10 +1878,12 @@ function addChatMessage(role: string, content: string, toolCalls?: AlgeBenchChat
                 return;
             }
             // A walk-through's speaker stops it while it plays, and plays it again (pointer and all) after.
-            if (msgDiv.classList.contains('presenting-now')) { stopPresenting();return; }
+            // (The learner stopping it: Teach Mode's lesson waits for them.)
+            if (msgDiv.classList.contains('presenting-now')) { window.dispatchEvent(new CustomEvent('algebench:learnerstop'));stopPresenting();return; }
             if (msgDiv._replay) { stopOtherBtn();if (activeSpeakBtn) stopAndReset();msgDiv._replay();return; }
             // If currently active (loading or playing), stop
             if (activeSpeakBtn === speakBtn) {
+                window.dispatchEvent(new CustomEvent('algebench:learnerstop'));
                 stopAndReset();
                 return;
             }
@@ -1986,8 +2042,11 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
         friendlyText = step === 0
             ? '📐 Proof: showing goal overview'
             : '📐 Proof: step ' + step + (reason ? ' — ' + e(reason) : '');
-    } else if (tc.name === 'set_quiz_mode') {
-        friendlyText = '❓ Quiz mode ' + (tc.args.active === true ? 'on' : 'off');
+    } else if (tc.name === 'set_learning_mode') {
+        const mode = learningModeOf(tc.args.mode);
+        friendlyText = mode === 'none' ? '🎓 Learning mode off' : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name} on`;
+    } else if (tc.name === 'show_concept') {
+        friendlyText = '🕸️ Showing ' + e(String(tc.args.concept || ''));
     } else if (tc.name === 'set_language') {
         friendlyText = '🌐 Language: ' + e(String(tc.args.language || ''));
     } else if (tc.name === 'notebook') {

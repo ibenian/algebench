@@ -44,6 +44,30 @@ export const EXPLAIN_SELECTED_ROUTE: KgPrompt = {
         + 'where it explains a hop. Keep it short and concrete.',
 };
 
+/**
+ * Teach, Mentor and Quiz: ask the tutor to start that Learning Mode on what the learner is looking at in the graph. The
+ * tutor decides the scope (the route picked, else the selected concept, else the visible graph) and sets the mode with
+ * set_learning_mode; the menu itself never sets it.
+ */
+const ON_THIS_GRAPH = 'Use my Knowledge Graph as the scope: the route I picked if there is one, else the concept I selected, '
+    + 'else the concepts visible in my view (all in the Knowledge Graph section of your context).';
+export const TEACH_THIS_GRAPH: KgPrompt = {
+    label: 'Teach',
+    display: 'Teach me from this graph',
+    prompt: `Teach me, in Teach Mode. ${ON_THIS_GRAPH}`,
+};
+export const MENTOR_THIS_GRAPH: KgPrompt = {
+    label: 'Mentor',
+    display: "Let's explore this graph together",
+    prompt: `Mentor me, in Mentor Mode: let's explore it together. ${ON_THIS_GRAPH}`,
+};
+export const QUIZ_THIS_GRAPH: KgPrompt = {
+    label: 'Quiz',
+    display: 'Quiz me on this graph',
+    prompt: `Quiz me, in Quiz Mode. ${ON_THIS_GRAPH}`,
+};
+export const KG_MODE_PROMPTS: KgPrompt[] = [TEACH_THIS_GRAPH, MENTOR_THIS_GRAPH, QUIZ_THIS_GRAPH];
+
 /** The ⋯ menu, in order. The ✦ sends the first. */
 export const KG_PROMPTS: KgPrompt[] = [SUMMARIZE_VISIBLE_GRAPH, SUMMARIZE_CURRENT_CONTEXT];
 

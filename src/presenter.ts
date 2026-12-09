@@ -2342,13 +2342,13 @@ export function setupPresenter(): void {
     btn.addEventListener('click', () => {
         on = !on;paint();
         try { localStorage.setItem(PREF_KEY, on ? '1' : '0'); } catch { /* storage off: this session only */ }
-        if (!on) { stopPresenting();eraseNotes(true); }
+        if (!on) { window.dispatchEvent(new CustomEvent('algebench:learnerstop'));stopPresenting();eraseNotes(true); }
     });
     // Esc ends a walk-through; what it wrote and drew stays for the next one to build on or wipe. Esc with none
     // playing wipes it. A scene or step change ends it and wipes it: it was about the view that's gone.
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
-        if (playing) { e.preventDefault();stopPresenting(); } else if (notes.length || board.length || animations.some(o => !o.closed && !o.pinned)) eraseNotes(true);
+        if (playing) { e.preventDefault();window.dispatchEvent(new CustomEvent('algebench:learnerstop'));stopPresenting(); } else if (notes.length || board.length || animations.some(o => !o.closed && !o.pinned)) eraseNotes(true);
     });
     window.addEventListener('algebench:navchange', () => { stopPresenting();eraseNotes(true); });
     watchCodeFile();

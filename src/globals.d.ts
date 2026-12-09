@@ -337,7 +337,8 @@ interface AlgeBenchChatRuntimeContext {
   userViewing?: string[];
   coach?: unknown;
   /** Quiz Mode as the app holds it (the Quiz pill): authoritative for the tutor over the chat history. */
-  quizMode?: { active: boolean };
+  /** Learning Mode (src/learning-mode.ts): how the tutor teaches now, and the scope it started on. */
+  learningMode?: { mode: import('/learning-mode.js').LearningMode; scope: import('/learning-mode.js').LearningScope | null };
 }
 
 interface AlgeBenchChatContext {
@@ -386,6 +387,8 @@ interface Window {
     conceptForGlossaryKey: (key: string) => string | null;
     /** The standard way to set the current focus (all explorers that can show it). */
     focusConcept: (id: string, opts?: { source?: import('/graph-explorer/knowledge-app.js').FocusSource }) => boolean;
+    /** The tutor's show_concept: focus a concept by label, with related ones around it, in the learner's graph view. */
+    showConcept?: (label: string, related?: readonly string[]) => Promise<boolean>;
     explorers: () => { global: unknown; lesson: unknown };
   };
   /**
@@ -503,7 +506,7 @@ interface Window {
   setupChat: () => void;
   initChatTtsControls: () => void;
   /** Resolves false when turned away because a turn is already in flight. */
-  sendChatMessage: (text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean }) => Promise<boolean>;
+  sendChatMessage: (text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean; teachNext?: boolean }) => Promise<boolean>;
   /** True while a chat turn is in flight (chat.ts). */
   algebenchChatBusy?: () => boolean;
   algebenchChatAvailable?: () => boolean;
@@ -570,7 +573,7 @@ interface Window {
 declare function switchPanelTab(tabName: string): void;
 
 /** Send a message to the AI chat (chat.ts). */
-declare function sendChatMessage(text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean }): Promise<boolean>;
+declare function sendChatMessage(text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean; teachNext?: boolean }): Promise<boolean>;
 
 /** Replace the preset-prompt buttons under the chat input (chat.ts). */
 declare function setPresetPrompts(prompts: string[] | null | undefined): void;
