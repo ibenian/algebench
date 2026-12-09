@@ -58,3 +58,18 @@ def test_tool_result_normalizes_active(given, active):
     assert args['active'] is active
     assert result['status'] == 'success' and result['active'] is active
     assert (QUIZ_MODE_RULES in result['message']) is active
+
+
+def test_newest_turn_carries_the_state_as_a_second_part():
+    from backend.server import _newest_turn_parts
+    parts = _newest_turn_parts('go on', {'runtime': {'quizMode': {'active': False}}})
+    assert [p.text for p in parts][0] == 'go on'
+    assert len(parts) == 2 and 'Quiz Mode is OFF' in parts[1].text and 'go on' in parts[1].text
+    on = _newest_turn_parts('ok', {'runtime': {'quizMode': {'active': True}}})
+    assert 'Quiz Mode is ON' in on[1].text
+
+
+@pytest.mark.parametrize('context', [{}, {'runtime': {}}, {'runtime': {'quizMode': 'on'}}, None])
+def test_newest_turn_is_only_the_message_without_the_state(context):
+    from backend.server import _newest_turn_parts
+    assert [p.text for p in _newest_turn_parts('hi', context)] == ['hi']

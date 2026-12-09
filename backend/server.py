@@ -971,7 +971,7 @@ def generate_html(debug=False, skip_tour=False):
 # referenced nowhere — so retiring one broke the import rather than the code
 # that read it, and the failure surfaced at collection time in unrelated tests.
 # `_make_tools` composes the tool list; ALL_TOOL_DECLS is its own default.
-from backend.agent_tools import ALL_TOOL_DECLS, _make_tools, build_system_prompt, quiz_mode_tool_result
+from backend.agent_tools import ALL_TOOL_DECLS, _make_tools, build_system_prompt, quiz_mode_tool_result, quiz_state_note
 from gemini_live_tools import safe_eval_math, eval_math_sweep, MATH_NAMES, HAS_NUMPY
 
 
@@ -983,41 +983,6 @@ def get_gemini_client():
     if _gemini_client is None and GEMINI_API_KEY:
         _gemini_client = genai.Client(api_key=GEMINI_API_KEY)
     return _gemini_client
-
-
-def _detect_navigation(message, context):
-    """Detect simple navigation commands and return (scene, step, direction) or None."""
-    msg = message.strip().lower()
-    # "go on" and "continue" are not here: after a reply in stages (a role, a quiz, thinking a problem through) they
-    # mean the next part of that, which only the agent, with the conversation, can tell from "the next step".
-    nav_next = msg in ('next', 'next step', 'forward', 'n')
-    nav_prev = msg in ('previous', 'prev', 'back', 'go back', 'previous step', 'p')
-    if not nav_next and not nav_prev:
-        return None
-
-    scene_num = context.get('sceneNumber', 1)
-    runtime = context.get('runtime', {})
-    current_step = runtime.get('stepNumber', 0)  # 0=root, 1=first step
-    scene = context.get('currentScene', {})
-    total_steps = len(scene.get('steps', []))
-
-    if nav_next:
-        target_step = current_step + 1
-        if target_step > total_steps:
-            # At last step — try next scene
-            total_scenes = context.get('totalScenes', 1)
-            if scene_num < total_scenes:
-                return (scene_num + 1, 0, 'next_scene')
-            return None  # nowhere to go
-        return (scene_num, target_step, 'next')
-    else:  # nav_prev
-        target_step = current_step - 1
-        if target_step < 0:
-            # At root — try previous scene
-            if scene_num > 1:
-                return (scene_num - 1, 0, 'prev_scene')
-            return None
-        return (scene_num, target_step, 'prev')
 
 
 #: Told to the model on a text-only turn. The system prompt still documents the
@@ -1192,9 +1157,9 @@ from backend.proof_chat import (  # noqa: E402
 def call_gemini_chat(message, history, context, no_tools=False, typed=False):
     """Call Gemini API using google-genai SDK. Returns (response_text, tool_calls_list, debug_info).
 
-    ``no_tools`` makes a text-only turn: no tools are offered, the message is
-    never read as a navigation command, and no tool call comes back on any
-    path (not even one recovered from inline JSON in the reply). The learning
+    ``no_tools`` makes a text-only turn: no tools are offered, and no tool call
+    comes back on any path (not even one recovered from inline JSON in the
+    reply). The learning
     plan's guide uses it — its prompt quotes plan text that may come from an
     imported file, so the turn it starts must not be able to act on the app.
 
@@ -1205,94 +1170,20 @@ def call_gemini_chat(message, history, context, no_tools=False, typed=False):
     return text, ([] if no_tools else tool_calls), debug_info
 
 
+def _newest_turn_parts(text, context):
+    """The newest user turn: the message, then any app state restated for it (hidden from the learner, and never
+    stored: the client keeps only the message, so the next request carries the state as it is then)."""
+    parts = [types.Part.from_text(text=text)]
+    note = quiz_state_note(context)
+    if note:
+        parts.append(types.Part.from_text(text=note))
+    return parts
+
+
 def _call_gemini_chat(message, history, context, no_tools, typed=False):
     client = get_gemini_client()
     if not client:
         return "AI chat is not available (no API key configured).", [], {}
-
-    # Handle simple navigation deterministically — don't rely on the agent
-    nav = None if no_tools else _detect_navigation(message, context)
-    if nav:
-        scene_num, step_num, direction = nav
-        current_scene = context.get('currentScene', {})
-
-        # For same-scene navigation, use current scene data.
-        # For cross-scene, look up the target scene from the scene tree.
-        scene_tree = context.get('sceneTree', [])
-        if direction in ('next_scene', 'prev_scene'):
-            # Get target scene info from scene tree
-            target_idx = scene_num - 1
-            if 0 <= target_idx < len(scene_tree):
-                tree_entry = scene_tree[target_idx]
-                step_title = tree_entry.get('title', '')
-                step_desc = ''
-                steps = tree_entry.get('steps', [])
-            else:
-                step_title = ''
-                step_desc = ''
-                steps = []
-        else:
-            steps = current_scene.get('steps', [])
-            if step_num == 0:
-                step_title = current_scene.get('title', '')
-                step_desc = current_scene.get('description', '')
-            elif 1 <= step_num <= len(steps):
-                s = steps[step_num - 1]
-                step_title = s.get('title', '')
-                step_desc = s.get('description', '')
-            else:
-                step_title = ''
-                step_desc = ''
-
-        tc_result = {"status": "success", "navigated": True,
-                     "scene": scene_num, "step": step_num}
-        tool_calls = [{"name": "navigate_to", "args": {"scene": scene_num, "step": step_num}, "result": tc_result}]
-
-        # Update context to reflect the navigation target so the system prompt is current
-        context['sceneNumber'] = scene_num
-        if 'runtime' not in context:
-            context['runtime'] = {}
-        context['runtime']['stepNumber'] = step_num
-
-        # Rewrite navigation command into an explanation request.
-        # The agent sees the updated Current State and knows what step it's on.
-        explain_prompt = "What am I looking at now?"
-
-        # Build system prompt with updated context
-        system_prompt = build_system_prompt(context, agent_memory=_agent_memory)
-        contents = []
-        for msg in (history or []):
-            role = 'user' if msg.get('role') == 'user' else 'model'
-            contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg.get('text', ''))]))
-        contents.append(types.Content(role='user', parts=[types.Part.from_text(text=explain_prompt)]))
-
-        config = types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            tools=_make_tools('navigate_to'),
-            temperature=gemini_temperature(GEMINI_MODEL, 0.7),
-            max_output_tokens=CHAT_MAX_OUTPUT_TOKENS,
-        )
-        print(f"   ⏩ Auto-navigation: scene {scene_num}, step {step_num} ({direction})")
-
-        try:
-            response = client.models.generate_content(
-                model=GEMINI_MODEL,
-                contents=contents,
-                config=config,
-            )
-            text = ""
-            if response.candidates and response.candidates[0].content.parts:
-                text = "".join(p.text for p in response.candidates[0].content.parts if p.text)
-            if response.candidates:
-                text, trimmed = trim_runaway(text, hit_output_limit(getattr(response.candidates[0], 'finish_reason', None)))
-                if trimmed:
-                    print("   ⚠️  Reply hit the output limit — trimmed a runaway tail", flush=True)
-            debug_info = {"systemPrompt": system_prompt, "contents": [c.to_json_dict() for c in contents]}
-            # The same cleanup as every other reply: no written-out tool calls in
-            # the chat, and written-out preset prompts become the real chips.
-            return _finish_reply(text, tool_calls) or "Let me walk you through this step.", tool_calls, debug_info
-        except Exception as e:
-            return f"Navigated to step {step_num}.", tool_calls, {}
 
     system_prompt = build_system_prompt(context, agent_memory=_agent_memory)
     if no_tools:
@@ -1307,7 +1198,7 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
         contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg.get('text', ''))]))
 
     # Add current user message
-    contents.append(types.Content(role='user', parts=[types.Part.from_text(text=message)]))
+    contents.append(types.Content(role='user', parts=_newest_turn_parts(message, context)))
 
     # Log history summary
     if DEBUG_MODE:
@@ -1904,7 +1795,7 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
         message: str = ''
         history: list = []
         context: dict = {}
-        # Text-only turn: no tools, no navigation shortcut (see call_gemini_chat).
+        # Text-only turn: no tools (see call_gemini_chat).
         noTools: bool = False
         # The learner typed the message (see call_gemini_chat).
         typed: bool = False

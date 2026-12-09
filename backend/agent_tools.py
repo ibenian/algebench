@@ -502,7 +502,9 @@ ALL_TOOL_DECLS.append(SET_LANGUAGE_TOOL_DECL)
 #: How a quiz runs, every turn it is on (the Quiz chip's former prompt, now carried by the state).
 QUIZ_MODE_RULES = (
     "Ask one question at a time about this lesson, starting with what is on screen. After each answer, tell the "
-    "learner briefly whether they are right and why, then ask the next question, a little harder each time.")
+    "learner briefly whether they are right and why, then ask the next question, a little harder each time. When the "
+    "learner asks for a question about a topic another scene or step covers (see Lesson Structure), call `navigate_to` "
+    "to it first, in the same reply, and ask the question there, about its view: that request is the navigation.")
 
 SET_QUIZ_MODE_TOOL_DECL = types.FunctionDeclaration(
     name="set_quiz_mode",
@@ -537,6 +539,19 @@ def quiz_mode_tool_result(args):
     else:
         message = "Quiz Mode is now off. Stop quizzing and do what the learner asked."
     return {"status": "success", "active": active, "message": message}
+
+
+def quiz_state_note(context):
+    """The quiz state restated on the newest user turn (a hidden second part, never stored in the history), where the
+    model weighs it most: the Current State line alone lost to a long quiz history followed by "go on"."""
+    state = ((context or {}).get('runtime') or {}).get('quizMode')
+    if not isinstance(state, dict):
+        return None
+    if state.get('active') is True:
+        return ("[App state, not written by the learner: Quiz Mode is ON. Keep quizzing as QUIZ MODE in Current State "
+                "says.]")
+    return ("[App state, not written by the learner: Quiz Mode is OFF. Any quiz earlier in this chat is over: don't "
+            "ask a quiz question or grade an answer as a quiz in this reply, even after \"go on\".]")
 
 
 def quiz_mode_section(runtime):
