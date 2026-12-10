@@ -34857,6 +34857,8 @@ function setupCodePanel() {
 	let ranges = [], anchor = 0;
 	const lastPickMods = { add: false };
 	let first = 0, last = 0, excerpt = "", active = null, followed;
+	/** The file the learner picked from the tree: it stays on steps with no code of their own. */
+	let picked;
 	let references = [], codeCalls = [], codeUses = [];
 	let finding = null;
 	const docEntries = /* @__PURE__ */ new WeakMap(), docHtml = /* @__PURE__ */ new Map();
@@ -35666,15 +35668,7 @@ function setupCodePanel() {
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		if (state.currentSceneIndex !== boundScene) {
 			boundScene = state.currentSceneIndex;
-			if (selected && ownedElsewhere(scene, selected)) {
-				const own = sceneFiles(scene), first = files.find((f) => own.has(f.id));
-				if (first) {
-					open(first);
-					return;
-				}
-				closeFile();
-				return;
-			}
+			if (selected && ownedElsewhere(scene, selected)) closeFile();
 		}
 		const ref = scene?.steps?.[state.currentStepIndex]?.codeRef ?? scene?.codeRef;
 		let calls = [], entry;
@@ -35709,6 +35703,9 @@ function setupCodePanel() {
 					} catch {}
 				}
 			}
+		} else if (selected && selected !== picked && !active) {
+			closeFile();
+			return;
 		} else if (active) try {
 			lines = activeCodeLines(evalExpr(active, 0));
 		} catch {}
@@ -36700,7 +36697,7 @@ function setupCodePanel() {
 	}
 	/** No file open: the tree above to pick one. */
 	function closeFile() {
-		selected = followed = void 0;
+		selected = followed = picked = void 0;
 		references = [];
 		codeCalls = [];
 		codeUses = [];
@@ -36716,7 +36713,7 @@ function setupCodePanel() {
 		body.replaceChildren();
 		structPane.replaceChildren();
 		execution.textContent = "";
-		titleText.textContent = "This scene has no code of its own · pick a file above";
+		titleText.textContent = "No code for this step · pick a file above";
 		tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", "false"));
 		paintTop();
 		publishView(null);
@@ -37311,7 +37308,10 @@ function setupCodePanel() {
 			button.textContent = file.path.split("/").pop() ?? file.path;
 			button.dataset.file = file.id;
 			button.title = file.path;
-			button.onclick = () => open(file);
+			button.onclick = () => {
+				picked = file;
+				open(file);
+			};
 			parent.append(button);
 		}
 	}
@@ -37323,7 +37323,7 @@ function setupCodePanel() {
 			body.replaceChildren();
 			structPane.replaceChildren();
 			actions.hidden = targets.hidden = true;
-			selected = followed = void 0;
+			selected = followed = picked = void 0;
 			boundScene = -1;
 			active = null;
 			compiled.clear();

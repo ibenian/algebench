@@ -654,6 +654,8 @@ export function setupCodePanel(): void {
     let ranges:LineRange[]=[],anchor=0;
     const lastPickMods={add:false};   // a section title's click: ⌘/Ctrl held
     let first=0,last=0,excerpt='',active: CompiledExpr|null=null,followed: CodeFile | undefined;
+    /** The file the learner picked from the tree: it stays on steps with no code of their own. */
+    let picked: CodeFile | undefined;
     let references: CodeReference[]=[],codeCalls: CodeCall[]=[],codeUses: CodeUse[]=[];
     // The uses of a variable lit from its tooltip: each kind (Reads, Updates, Grows, Shrinks) switched on with its lines.
     let finding:{name:string;kinds:Map<CodeUseKind,number[]>;notes:CodeUseNote[]}|null=null;
@@ -1161,8 +1163,8 @@ export function setupCodePanel(): void {
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined;
         if(state.currentSceneIndex!==boundScene){
             boundScene=state.currentSceneIndex;
-            // Another scene's file, open on entering this one: this scene's own first file instead, or none.
-            if(selected&&ownedElsewhere(scene,selected)){const own=sceneFiles(scene),first=files.find(f=>own.has(f.id));if(first){open(first);return;}closeFile();return;}
+            // Another scene's file, open on entering this one: closed; the step's own file, if it has one, opens below.
+            if(selected&&ownedElsewhere(scene,selected))closeFile();
         }
         const ref=scene?.steps?.[state.currentStepIndex]?.codeRef??scene?.codeRef;
         let calls:number[]=[],entry:number|undefined;
@@ -1185,6 +1187,9 @@ export function setupCodePanel(): void {
                 if(ref.callsExpr&&ref.callEntryLine){entry=ref.callEntryLine;try{calls=waitingCalls(evaluate(ref.callsExpr),target.file.source.split('\n').length);}catch{/* no stack at this position */}}
             }
         }
+        // A step with no code of its own: the file an earlier step opened is not this step's, so it closes.
+        // One the learner picked stays.
+        else if(selected&&selected!==picked&&!active){closeFile();return;}
         else if(active)try{lines=activeCodeLines(evalExpr(active,0));}catch{ /* unavailable slider or data clears the active marker */ }
         const bound=!!ref||!!active;
         const signature=[...lines].join(', ');
@@ -1879,9 +1884,9 @@ export function setupCodePanel(): void {
     }
     /** No file open: the tree above to pick one. */
     function closeFile() {
-        selected=followed=undefined;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';
+        selected=followed=picked=undefined;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';
         actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);body.replaceChildren();structPane.replaceChildren();execution.textContent='';
-        titleText.textContent='This scene has no code of its own · pick a file above';
+        titleText.textContent='No code for this step · pick a file above';
         tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed','false'));
         paintTop();
         // Type along follows the open file: none now.
@@ -2271,12 +2276,12 @@ export function setupCodePanel(): void {
     body.addEventListener('keydown',event=>{if(event.key==='Escape'&&first){event.stopPropagation();unchoose();}});
     function build(node: FileTree,parent: HTMLElement) {
         for(const [name,folder] of [...node.folders].sort(([a],[b])=>a.localeCompare(b))){const details=document.createElement('details');details.open=true;const summary=document.createElement('summary');summary.textContent=name;details.append(summary);build(folder,details);parent.append(details);}
-        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=file.path;button.onclick=()=>open(file);parent.append(button);}
+        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=file.path;button.onclick=()=>{picked=file;open(file);};parent.append(button);}
     }
     function refresh() {
         if(lesson!==state.lessonSpec){
             lesson=state.lessonSpec;files=(lesson as LessonFormat|null)?.codeFiles??[];tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
-            selected=followed=undefined;boundScene=-1;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
+            selected=followed=picked=undefined;boundScene=-1;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
             // A lesson without code still repaints the open tab, so nothing of the lesson before stays on it.
             if(files[0])open(files[0]);else{titleText.textContent='This lesson has no code files.';paintTop();}
             loadWatches();
