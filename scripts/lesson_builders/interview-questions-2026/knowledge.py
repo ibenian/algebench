@@ -219,6 +219,8 @@ STEP_CONCEPTS = [
     ('lfu-cache', 'run', ['dsa.lfu-cache']),
     ('lru-cache', 'practice', ['dsa.lfu-cache']),
     ('topological-sort', 'optimal', ['dsa.kahn', 'dsa.in-degree']),
+    ('topological-sort', 'insight', ['dsa.in-degree', 'dsa.graph-cycle-detection', 'dsa.dag']),
+    ('topological-sort', 'levels', ['dsa.kahn']),
     ('rate-limiter', 'sliding-log', ['sysd.sliding-window-log']),
     ('rate-limiter', 'token-bucket', ['sysd.token-bucket']),
     ('rate-limiter', 'sliding-counter', ['sysd.sliding-window-counter']),
