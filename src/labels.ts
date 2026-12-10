@@ -910,12 +910,21 @@ function frontToBack(a: Label3D, b: Label3D): number {
 // real world-space distance. Coplanar labels (no real depth gap) stay bright —
 // so a label that merely shares a plane with its neighbours reads normally; only
 // a label genuinely deeper than what's drawn over it recedes.
+/**
+ * Whether a label takes part in decluttering: one on screen, not an annotation or a cell's. A label a step removed
+ * is `display: none` but keeps its last place and `visible`; counted, the removed labels of earlier steps piled up
+ * under the new ones and faded them as the far end of a crowd.
+ */
+function declutters(lbl: Label3D): boolean {
+    return !!lbl.visible && !lbl.annotation && !lbl.cellAttachment && lbl.boxW != null && lbl.el.style.display !== 'none';
+}
+
 function resolveDepthDimming() {
     const active = [];
     for (const lbl of labelsState.labels) {
         lbl.targetDim = 1;
         lbl.targetFade = 1;
-        if (lbl.visible && !lbl.annotation && !lbl.cellAttachment && lbl.boxW != null) active.push(lbl);
+        if (declutters(lbl)) active.push(lbl);
     }
     if (state.displayParams.labelDeclutterMode !== 'shade' || active.length < 2) return;
 
@@ -986,7 +995,7 @@ function resolveLabelOffsets() {
         // stays pinned and passes over static text (a purely-vertical offset
         // can't smoothly dodge a marker crossing through it anyway). When playback
         // pauses the marker rejoins the declutter so everything separates at rest.
-        if (lbl.visible && !lbl.annotation && !lbl.cellAttachment && lbl.boxW != null && !lbl.moving) active.push(lbl);
+        if (declutters(lbl) && !lbl.moving) active.push(lbl);
     }
     if (state.displayParams.labelDeclutterMode !== 'position' || active.length < 2) return;
 

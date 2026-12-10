@@ -4612,12 +4612,20 @@ function frontToBack(a, b) {
 	if (a.moving !== b.moving) return a.moving ? -1 : 1;
 	return b.seq - a.seq;
 }
+/**
+* Whether a label takes part in decluttering: one on screen, not an annotation or a cell's. A label a step removed
+* is `display: none` but keeps its last place and `visible`; counted, the removed labels of earlier steps piled up
+* under the new ones and faded them as the far end of a crowd.
+*/
+function declutters(lbl) {
+	return !!lbl.visible && !lbl.annotation && !lbl.cellAttachment && lbl.boxW != null && lbl.el.style.display !== "none";
+}
 function resolveDepthDimming() {
 	const active = [];
 	for (const lbl of labelsState.labels) {
 		lbl.targetDim = 1;
 		lbl.targetFade = 1;
-		if (lbl.visible && !lbl.annotation && !lbl.cellAttachment && lbl.boxW != null) active.push(lbl);
+		if (declutters(lbl)) active.push(lbl);
 	}
 	if (state.displayParams.labelDeclutterMode !== "shade" || active.length < 2) return;
 	const dimBase = state.displayParams.labelDimBase;
@@ -4662,7 +4670,7 @@ function resolveLabelOffsets() {
 	const active = [];
 	for (const lbl of labelsState.labels) {
 		lbl.targetOffsetY = 0;
-		if (lbl.visible && !lbl.annotation && !lbl.cellAttachment && lbl.boxW != null && !lbl.moving) active.push(lbl);
+		if (declutters(lbl) && !lbl.moving) active.push(lbl);
 	}
 	if (state.displayParams.labelDeclutterMode !== "position" || active.length < 2) return;
 	const gap = state.displayParams.labelDeclutterGap;
@@ -35656,6 +35664,18 @@ function setupCodePanel() {
 	function refreshBinding(entering = false) {
 		let lines = /* @__PURE__ */ new Set();
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+		if (state.currentSceneIndex !== boundScene) {
+			boundScene = state.currentSceneIndex;
+			if (selected && ownedElsewhere(scene, selected)) {
+				const own = sceneFiles(scene), first = files.find((f) => own.has(f.id));
+				if (first) {
+					open(first);
+					return;
+				}
+				closeFile();
+				return;
+			}
+		}
 		const ref = scene?.steps?.[state.currentStepIndex]?.codeRef ?? scene?.codeRef;
 		let calls = [], entry;
 		returns = /* @__PURE__ */ new Map();
@@ -36666,6 +36686,41 @@ function setupCodePanel() {
 		});
 		if (hovered?.isConnected && hovered.matches(":hover")) floatLine(hovered);
 	}
+	/** The scene the binding last ran for: entering another one checks the open file still belongs (ownedElsewhere). */
+	let boundScene = -1;
+	/** The files a scene points at (its codeRef or its steps'). */
+	const sceneFiles = (scene) => new Set([scene?.codeRef?.file, ...(scene?.steps ?? []).map((st) => st.codeRef?.file)].filter((f) => !!f));
+	/**
+	* A file another scene's code is, not this one's, open on entering this scene: the panel leaves it rather than
+	* show, say, an LFU cache beside Course Schedule. A file no scene points at (the lesson's own, opened by hand) stays.
+	*/
+	function ownedElsewhere(scene, file) {
+		if (sceneFiles(scene).has(file.id)) return false;
+		return (state.lessonSpec?.scenes ?? []).some((other) => other !== scene && sceneFiles(other).has(file.id));
+	}
+	/** No file open: the tree above to pick one. */
+	function closeFile() {
+		selected = followed = void 0;
+		references = [];
+		codeCalls = [];
+		codeUses = [];
+		finding = null;
+		lastScopeKey = "";
+		lastExecution = "";
+		lastLines = /* @__PURE__ */ new Set();
+		first = last = 0;
+		excerpt = "";
+		actions.hidden = targets.hidden = true;
+		active = null;
+		setCodeFocus(null);
+		body.replaceChildren();
+		structPane.replaceChildren();
+		execution.textContent = "";
+		titleText.textContent = "This scene has no code of its own · pick a file above";
+		tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+		paintTop();
+		publishView(null);
+	}
 	function open(file) {
 		selected = file;
 		references = [];
@@ -37269,6 +37324,7 @@ function setupCodePanel() {
 			structPane.replaceChildren();
 			actions.hidden = targets.hidden = true;
 			selected = followed = void 0;
+			boundScene = -1;
 			active = null;
 			compiled.clear();
 			setCodeFocus(null);

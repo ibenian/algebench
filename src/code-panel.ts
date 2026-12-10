@@ -1159,6 +1159,11 @@ export function setupCodePanel(): void {
         let lines=new Set<number>();
         // A step may override the scene's codeRef (a step playing its own data table).
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined;
+        if(state.currentSceneIndex!==boundScene){
+            boundScene=state.currentSceneIndex;
+            // Another scene's file, open on entering this one: this scene's own first file instead, or none.
+            if(selected&&ownedElsewhere(scene,selected)){const own=sceneFiles(scene),first=files.find(f=>own.has(f.id));if(first){open(first);return;}closeFile();return;}
+        }
         const ref=scene?.steps?.[state.currentStepIndex]?.codeRef??scene?.codeRef;
         let calls:number[]=[],entry:number|undefined;
         returns=new Map();
@@ -1859,6 +1864,29 @@ export function setupCodePanel(): void {
         // Values changed under the pointer: show the line's new ones.
         if(hovered?.isConnected&&hovered.matches(':hover'))floatLine(hovered);
     }
+    /** The scene the binding last ran for: entering another one checks the open file still belongs (ownedElsewhere). */
+    let boundScene=-1;
+    /** The files a scene points at (its codeRef or its steps'). */
+    const sceneFiles=(scene: Scene|undefined)=>new Set([scene?.codeRef?.file,...(scene?.steps??[]).map(st=>st.codeRef?.file)].filter((f):f is string=>!!f));
+    /**
+     * A file another scene's code is, not this one's, open on entering this scene: the panel leaves it rather than
+     * show, say, an LFU cache beside Course Schedule. A file no scene points at (the lesson's own, opened by hand) stays.
+     */
+    function ownedElsewhere(scene: Scene|undefined, file: CodeFile): boolean {
+        if(sceneFiles(scene).has(file.id))return false;
+        const scenes=(state.lessonSpec?.scenes??[]) as Scene[];
+        return scenes.some(other=>other!==scene&&sceneFiles(other).has(file.id));
+    }
+    /** No file open: the tree above to pick one. */
+    function closeFile() {
+        selected=followed=undefined;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';
+        actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);body.replaceChildren();structPane.replaceChildren();execution.textContent='';
+        titleText.textContent='This scene has no code of its own · pick a file above';
+        tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed','false'));
+        paintTop();
+        // Type along follows the open file: none now.
+        publishView(null);
+    }
     function open(file: CodeFile) {
         selected=file;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
         titleText.textContent=file.path+' · read only';body.replaceChildren();
@@ -2248,7 +2276,7 @@ export function setupCodePanel(): void {
     function refresh() {
         if(lesson!==state.lessonSpec){
             lesson=state.lessonSpec;files=(lesson as LessonFormat|null)?.codeFiles??[];tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
-            selected=followed=undefined;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
+            selected=followed=undefined;boundScene=-1;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
             // A lesson without code still repaints the open tab, so nothing of the lesson before stays on it.
             if(files[0])open(files[0]);else{titleText.textContent='This lesson has no code files.';paintTop();}
             loadWatches();
