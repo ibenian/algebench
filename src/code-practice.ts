@@ -80,6 +80,9 @@ const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practic
 interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[];
     /** Microfeedback: the conceptual achievements celebrated in this attempt, by concept, never celebrated again in it (Reset starts afresh). */
     achieved?: {concept: string; message: string}[];
+    /** The lines of the code (from 1) whose ✓ was rewarded (a ding and a pop): once each in this attempt, however often
+     *  the line is undone and typed again (Reset starts afresh). */
+    rewarded?: number[];
     /** Visual Cue: the elements of the code's structure diagram revealed in this attempt, in the order they were
      *  (accumulated progress: editing the code hides nothing again; Reset starts afresh). */
     revealed?: string[];
@@ -1017,17 +1020,22 @@ export function setupCodePractice(): void {
     const meaningOk = new Map<string, Set<string>>();
     /** Lines just typed exactly flash; a section or the block reaching 100% is congratulated, once. */
     function cheerFor(before: PracticeScore, after: PracticeScore) {
-        // Every new ✓ the learner typed (not a line the AI assistant typed) is rewarded: seen and heard.
-        const aiTyped = new Set(after.lines.filter(l => l.assisted && l.typed != null).map(l => l.typed!));
+        // Every new ✓ the learner typed (not a line the AI assistant typed) is rewarded, seen and heard: once a line of
+        // the code, an attempt (deleted and typed again, it is not rewarded again; Reset starts afresh).
+        const lineOf = new Map(after.lines.filter(l => l.typed != null).map(l => [l.typed!, l]));
+        const rewarded = new Set(attempt.rewarded);
         let lines = 0;
         after.typed.forEach((t, j) => {
-            if (!t.exact || before.typed[j]?.exact || aiTyped.has(j)) return;
-            rewardAt.set(j, performance.now());lines++;
+            const line = lineOf.get(j);
+            if (!t.exact || before.typed[j]?.exact || !line || line.assisted || rewarded.has(line.line)) return;
+            rewarded.add(line.line);rewardAt.set(j, performance.now());lines++;
             for (const row of [gutter.children[j], paint.children[j]]) if (row instanceof HTMLElement) markReward(row, 0);
         });
+        if (lines) { attempt.rewarded = [...rewarded];persist(); }
         const was = new Map(before.sections.map(s => [s.id, s.score]));
-        // One sound a keystroke: a section or the block completed by it rings the bigger one.
-        const completed = after.sections.some(s => s.score === 100 && was.get(s.id) !== 100) || (after.total === 100 && before.total !== 100);
+        // One sound a keystroke: a section or the block completed by it, not cheered before, rings the bigger one.
+        const completed = after.sections.some(s => s.score === 100 && was.get(s.id) !== 100 && !attempt.celebrated.includes(`section:${s.id}`))
+            || (after.total === 100 && before.total !== 100 && !attempt.celebrated.includes('block'));
         if (completed) playChime('achieve');
         else if (lines) playChime('line');
         const say = showCheer;

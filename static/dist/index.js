@@ -62761,16 +62761,23 @@ function setupCodePractice() {
 	const meaningOk = /* @__PURE__ */ new Map();
 	/** Lines just typed exactly flash; a section or the block reaching 100% is congratulated, once. */
 	function cheerFor(before, after) {
-		const aiTyped = new Set(after.lines.filter((l) => l.assisted && l.typed != null).map((l) => l.typed));
+		const lineOf = new Map(after.lines.filter((l) => l.typed != null).map((l) => [l.typed, l]));
+		const rewarded = new Set(attempt.rewarded);
 		let lines = 0;
 		after.typed.forEach((t, j) => {
-			if (!t.exact || before.typed[j]?.exact || aiTyped.has(j)) return;
+			const line = lineOf.get(j);
+			if (!t.exact || before.typed[j]?.exact || !line || line.assisted || rewarded.has(line.line)) return;
+			rewarded.add(line.line);
 			rewardAt.set(j, performance.now());
 			lines++;
 			for (const row of [gutter.children[j], paint.children[j]]) if (row instanceof HTMLElement) markReward(row, 0);
 		});
+		if (lines) {
+			attempt.rewarded = [...rewarded];
+			persist();
+		}
 		const was = new Map(before.sections.map((s) => [s.id, s.score]));
-		if (after.sections.some((s) => s.score === 100 && was.get(s.id) !== 100) || after.total === 100 && before.total !== 100) playChime("achieve");
+		if (after.sections.some((s) => s.score === 100 && was.get(s.id) !== 100 && !attempt.celebrated.includes(`section:${s.id}`)) || after.total === 100 && before.total !== 100 && !attempt.celebrated.includes("block")) playChime("achieve");
 		else if (lines) playChime("line");
 		const say = showCheer;
 		for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
