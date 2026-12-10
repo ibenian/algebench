@@ -378,6 +378,33 @@ def recipe_kahn():
     ], 'Nothing on a cycle ever reaches indegree 0: what is left over is the cycle.')
 
 
+def structure_brute():
+    """Two of the n! orders against the arrows: one keeps every prerequisite first, one puts 1 before 0."""
+    order = lambda oid, label, items, bad=(): {'kind': 'array', 'id': oid, 'label': label, 'indices': True,
+                                                'items': [{'id': f'{oid}{c}', 'value': c} | ({'tone': 'bad'} if c in bad else {}) for c in items]}
+    return {
+        'title': 'find_order_brute: try every order, check every arrow',
+        'layout': 'row', 'gap': 'lg', 'align': 'center',
+        'items': [
+            {'kind': 'graph', 'id': 'g', 'label': 'pre → course', 'directed': True, 'nodes': list(range(N)),
+             'edges': [[p, c] for c, p in PREREQS]},
+            {'kind': 'group', 'id': 'tries', 'layout': 'column', 'items': [
+                order('ok', 'try 0 1 2 3 4 5: every arrow forward ✓', [0, 1, 2, 3, 4, 5]) | {'tone': 'good'},
+                order('no', 'try 1 0 2 3 4 5: 1 before 0 ✗', [1, 0, 2, 3, 4, 5], bad=(0, 1))]},
+        ],
+        'caption': f'{N} courses: {720} orders, each checked against all {len(PREREQS)} arrows. O(n! · E).',
+    }
+
+
+def recipe_brute():
+    return recipe('Brute force: every order', [
+        {'title': 'Each order', 'text': 'for order in permutations(range(n))'},
+        {'title': 'Positions', 'text': 'pos[c] = where course c sits'},
+        {'title': 'Check', 'text': 'all(pos[pre] < pos[course]) → return order', 'tone': 'accent'},
+        {'title': 'None works', 'text': 'return [] : a cycle · O(n! · E)', 'tone': 'bad'},
+    ], 'Correct but hopeless past about 10 courses: which course could safely go first?')
+
+
 def structure_levels():
     level = lambda k, items: {'kind': 'set', 'id': f'l{k}', 'label': f'level {k}', 'items': items} | ({'tone': 'accent'} if k == 0 else {})
     return {
@@ -443,7 +470,8 @@ def steps(card_ids, keep):
         {'id': 'course-schedule-brute', 'path': 'interview/course_schedule_brute.py', 'language': 'python', 'source': BRUTE_SOURCE,
          'annotations': hoverable(BRUTE_SOURCE, [
              {'name': 'find_order_brute', 'text': 'Every order of the n courses until one keeps each prerequisite first: $O(n! \\cdot E)$.'},
-             {'line': line_of(BRUTE_SOURCE, 'permutations(range(n))'), 'text': '6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$.'}])},
+             {'line': line_of(BRUTE_SOURCE, 'permutations(range(n))'), 'text': '6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$.'}]),
+         'structure': structure_brute(), 'recipe': recipe_brute()},
         {'id': 'course-levels', 'path': 'interview/course_levels.py', 'language': 'python', 'source': LEVELS_SOURCE,
          'annotations': hoverable(LEVELS_SOURCE, [
              {'name': 'build_levels', 'text': 'Kahn, a whole round of indegree-0 courses at a time: each round can build in parallel.'},
@@ -462,7 +490,6 @@ def steps(card_ids, keep):
         {'id': 'problem', 'camera': still, 'title': 'The problem',
          'description': f'{N} courses and prerequisite pairs [course, pre]: pre must come first. Can every course be finished (LC 207), and in what order (LC 210)?',
          'prompt': 'Teach LeetCode 207 and 210 from this graph. First ask the learner to turn the pairs into arrows (pre → course), then to name a valid order by hand, and what would make the answer "impossible".',
-         'codeRef': {'file': 'course-schedule', 'line': line_of(SOURCE, 'def find_order')},
          'remove': clear, 'add': [*keep, at_frame(grey, 0), *pairs,
                                   note('cs-q', 'An order with every arrow pointing forward?', [-0.5, -3.9, 0], GOLD, 13)]},
         {'id': 'brute-force', 'camera': still, 'title': 'Brute force first',
@@ -501,7 +528,6 @@ def steps(card_ids, keep):
         {'id': 'practice', 'camera': still, 'title': 'Practice next',
          'description': 'LeetCode 207 Course Schedule, then 210 Course Schedule II (return the order). Then the same idea elsewhere: 269 Alien Dictionary (build the graph from word order), 310 Minimum Height Trees (peel leaves by degree), 2050 Parallel Courses III (levels with durations).',
          'prompt': 'Suggest 207, then 210, then 269 Alien Dictionary and 2050 Parallel Courses III. Ask the learner to also write the DFS version (three colours: a grey node met again is a cycle) and compare it with Kahn.',
-         'codeRef': {'file': 'course-schedule', 'line': line_of(SOURCE, 'def find_order')},
          'remove': clear, 'add': [*keep, *side('cs-pr', [
              ('207 Course Schedule: can all be finished?', GOLD), ('210 Course Schedule II: return the order', GOLD),
              ('269 Alien Dictionary: build the graph from word order', '#c9d4e2'), ('310 Minimum Height Trees: peel leaves by degree', '#c9d4e2'),

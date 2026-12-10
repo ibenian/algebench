@@ -2544,7 +2544,85 @@
       "annotations": [
         {"name": "find_order_brute", "text": "Every order of the n courses until one keeps each prerequisite first: $O(n! \\cdot E)$."},
         {"line": 5, "text": "6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$."}
-      ]
+      ],
+      "structure": {
+        "title": "find_order_brute: try every order, check every arrow",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "pre → course",
+            "directed": true,
+            "nodes": [0, 1, 2, 3, 4, 5],
+            "edges": [
+              [0, 1],
+              [0, 2],
+              [1, 3],
+              [2, 3],
+              [3, 4],
+              [2, 5]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "tries",
+            "layout": "column",
+            "items": [
+              {
+                "kind": "array",
+                "id": "ok",
+                "label": "try 0 1 2 3 4 5: every arrow forward ✓",
+                "indices": true,
+                "items": [
+                  {"id": "ok0", "value": 0},
+                  {"id": "ok1", "value": 1},
+                  {"id": "ok2", "value": 2},
+                  {"id": "ok3", "value": 3},
+                  {"id": "ok4", "value": 4},
+                  {"id": "ok5", "value": 5}
+                ],
+                "tone": "good"
+              },
+              {
+                "kind": "array",
+                "id": "no",
+                "label": "try 1 0 2 3 4 5: 1 before 0 ✗",
+                "indices": true,
+                "items": [
+                  {"id": "no1", "value": 1, "tone": "bad"},
+                  {"id": "no0", "value": 0, "tone": "bad"},
+                  {"id": "no2", "value": 2},
+                  {"id": "no3", "value": 3},
+                  {"id": "no4", "value": 4},
+                  {"id": "no5", "value": 5}
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "6 courses: 720 orders, each checked against all 6 arrows. O(n! · E)."
+      },
+      "recipe": {
+        "title": "Brute force: every order",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Each order", "text": "for order in permutations(range(n))"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Positions", "text": "pos[c] = where course c sits"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Check", "text": "all(pos[pre] < pos[course]) → return order", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "None works", "text": "return [] : a cycle · O(n! · E)", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Correct but hopeless past about 10 courses: which course could safely go first?"
+      }
     },
     {
       "id": "course-levels",
@@ -13204,7 +13282,6 @@
           "title": "The problem",
           "description": "6 courses and prerequisite pairs [course, pre]: pre must come first. Can every course be finished (LC 207), and in what order (LC 210)?",
           "prompt": "Teach LeetCode 207 and 210 from this graph. First ask the learner to turn the pairs into arrows (pre → course), then to name a valid order by hand, and what would make the answer \"impossible\".",
-          "codeRef": {"file": "course-schedule", "line": 4},
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -13851,7 +13928,6 @@
           "title": "Practice next",
           "description": "LeetCode 207 Course Schedule, then 210 Course Schedule II (return the order). Then the same idea elsewhere: 269 Alien Dictionary (build the graph from word order), 310 Minimum Height Trees (peel leaves by degree), 2050 Parallel Courses III (levels with durations).",
           "prompt": "Suggest 207, then 210, then 269 Alien Dictionary and 2050 Parallel Courses III. Ask the learner to also write the DFS version (three colours: a grey node met again is a cycle) and compare it with Kahn.",
-          "codeRef": {"file": "course-schedule", "line": 4},
           "remove": [
             {"id": "*"},
             {"type": "slider"}
