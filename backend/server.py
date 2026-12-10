@@ -1613,9 +1613,36 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                 elif tc_name == 'set_learning_mode':
                     # Client-executed: the browser sets the Learning Mode (and its scope) and sends it in the context
                     # from then on.
-                    tc_result = learning_mode_tool_result(tc_args)
+                    tc_result = learning_mode_tool_result(tc_args, (context.get('runtime') or {}).get('knowledgeGraph'))
                     if DEBUG_MODE:
                         print(f"   🎓 set_learning_mode: {tc_args.get('mode')} ({tc_args.get('source', '')})")
+                elif tc_name == 'open_lesson':
+                    # Client-executed: the browser loads the lesson and goes to the place. Checked here against the
+                    # lesson's file, and the place's text returned so the agent can explain it.
+                    lesson_id = str(tc_args.get('lesson') or '').strip()
+                    req_scene = int(tc_args.get('scene') or 1)
+                    req_step = int(tc_args.get('step') or 0)
+                    try:
+                        spec = load_builtin_scene(lesson_id) if lesson_id else None
+                    except Exception:
+                        spec = None
+                    scenes = (spec or {}).get('scenes') or []
+                    if not spec:
+                        tc_result = {"status": "error", "error": f"No lesson '{lesson_id}'. Use a lesson id as listed."}
+                    elif not 1 <= req_scene <= len(scenes):
+                        tc_result = {"status": "error", "error": f"Scene {req_scene} out of range: 1-{len(scenes)}."}
+                    else:
+                        target = scenes[req_scene - 1] or {}
+                        steps = target.get('steps') or []
+                        if not 0 <= req_step <= len(steps):
+                            tc_result = {"status": "error", "error": f"Step {req_step} out of range: 0-{len(steps)}."}
+                        else:
+                            place = target if req_step == 0 else (steps[req_step - 1] or {})
+                            tc_result = {"status": "success", "lesson": lesson_id, "lessonTitle": spec.get('title', ''),
+                                         "scene": req_scene, "sceneTitle": target.get('title', ''), "step": req_step,
+                                         "stepTitle": place.get('title', ''),
+                                         "stepDescription": str(place.get('description', ''))[:2000],
+                                         "message": "The lesson is open there now. Explain what this place shows."}
                 elif tc_name == 'show_concept':
                     # Client-executed: the browser focuses the concept in the learner's Knowledge Graph view.
                     concept = str(tc_args.get('concept') or '').strip()

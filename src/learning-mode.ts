@@ -36,6 +36,8 @@ export interface LearningScope {
         concepts?: string[];
         /** Where the lesson shows the scope's concepts (navigate_to places, by label), as the graph context gave them. */
         shownAt?: Record<string, string[]>;
+        /** Where other lessons show the scope's concepts this lesson doesn't (open_lesson takes them). */
+        shownElsewhere?: Record<string, string[]>;
     };
     /**
      * Teach Mode's tour: the stops (concept labels) the tutor planned when it started, in order, and `at`, the next one
@@ -97,10 +99,17 @@ export function noteShown(scope: LearningScope | null, concept: string, related:
 
 /**
  * A stop has been delivered: the tour moves on, after the stop the reply actually showed (`shown`: its show_concept
- * calls, in order). A pending stop it showed out of order takes the next place, so the tour stays what was said and
- * nothing is skipped; a reply that only showed covered stops doesn't move it (the next stop is still to come); one
+ * calls, in order): the last pending stop it showed, where it ended (an opening reply shows the tour's subject to
+ * introduce it, then gives a stop). A pending stop shown out of order takes the next place, so the tour stays what was
+ * said and nothing is skipped; a reply that only showed covered stops doesn't move it (the next stop is still to come); one
  * that showed none counts as the next stop. It stays at its end once all are covered.
  */
+/** Every stop of the tour is covered (false without a tour). */
+export function tourDone(scope: LearningScope | null): boolean {
+    const t = scope?.tour;
+    return !!t && t.stops.length > 0 && t.at >= t.stops.length;
+}
+
 export function advanceTour(scope: LearningScope | null, shown: string[] = [], onlyIfShown = false): boolean {
     const t = scope?.tour;
     if (!t || t.at >= t.stops.length) return false;
@@ -109,7 +118,7 @@ export function advanceTour(scope: LearningScope | null, shown: string[] = [], o
     // A reply to the learner's own message delivers a stop only when it showed a pending one (they asked to go on).
     if (onlyIfShown && !idx.some((i) => i >= t.at)) return false;
     if (idx.length) {
-        const j = idx.find((i) => i >= t.at);
+        const j = [...idx].reverse().find((i) => i >= t.at);
         if (j === undefined) return false;
         const [stop] = t.stops.splice(j, 1);
         t.stops.splice(t.at, 0, stop!);
@@ -141,6 +150,8 @@ export function captureScope(source: LearningSource, topic: string | undefined, 
     const mine = g ? [...(g.route?.concepts ?? []), ...(g.concept ? [g.concept] : []), ...(g.concepts ?? [])] : [];
     const shownAt = Object.fromEntries(mine.filter((c) => kg.shownAt?.[c]).map((c) => [c, [...kg.shownAt![c]!]]));
     if (g && Object.keys(shownAt).length) g.shownAt = shownAt;
+    const elsewhere = Object.fromEntries(mine.filter((c) => kg.shownElsewhere?.[c]).map((c) => [c, [...kg.shownElsewhere![c]!]]));
+    if (g && Object.keys(elsewhere).length) g.shownElsewhere = elsewhere;
     return scope;
 }
 

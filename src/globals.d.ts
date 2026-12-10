@@ -389,6 +389,8 @@ interface Window {
     focusConcept: (id: string, opts?: { source?: import('/graph-explorer/knowledge-app.js').FocusSource }) => boolean;
     /** The tutor's show_concept: focus a concept by label, with related ones around it, in the learner's graph view. */
     showConcept?: (label: string, related?: readonly string[]) => Promise<boolean>;
+    /** The tutor's open_lesson: load a lesson (by id) and go to a place in it (0-based scene; step -1 = base view). */
+    openLesson?: (lessonId: string, scene: number, step: number) => Promise<void>;
     explorers: () => { global: unknown; lesson: unknown };
   };
   /**

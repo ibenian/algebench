@@ -1068,6 +1068,7 @@ export function setupKnowledgeGraph(): void {
         openConcept,
         focusConcept: focusKnowledgeConcept,
         showConcept,
+        openLesson,
         conceptForGlossaryKey,
         explorers: () => ({ global: globalSlot?.explorer ?? null, lesson: lessonSlot?.explorer ?? null }),
     };

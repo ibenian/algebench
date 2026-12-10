@@ -80,9 +80,10 @@ KG_SUMMARY = ('Explain the Knowledge Graph view I am looking at (the Knowledge G
               'form together. Start from the focus or the selection. Keep it short and concrete.\n\n' + _KG_POINTER)
 #: Teach Mode's automatic request for the next segment (src/teach-continuation.ts, teachNextPrompt(false)).
 TEACH_NEXT = ('[App, not the learner: the last tour stop has been delivered and Teach Mode is still ON. Give the '
-              'next stop of the tour, the one LEARNING MODE in Current State names, briefly, linking it to the stop '
-              'before. If every stop is covered, close with a short recap and call set_learning_mode with mode '
-              '"none".]')
+              'next stop of the tour, the one LEARNING MODE in Current State names, briefly, opening with a sentence '
+              'of your own that connects it to the stop before. If every stop is covered, the tour is over: say so in '
+              'a sentence, recap it in one or two, and propose a new tour with set_preset_prompts (Teach Mode stays '
+              'on).]')
 
 TEACHING_HISTORY = [
     {'role': 'user', 'text': 'Teach me about this graph.'},
@@ -136,8 +137,9 @@ CASES = [
      TEACHING_HISTORY, TEACH_NEXT, UNCHANGED, {'TEACH'},
      {'kg': {**KG_VIEW, 'focus': {'label': 'Deadlock', 'role': 'focus'}, 'selected': None},
       'shows': 'Backoff', 'not_shows': ['Livelock', 'Deadlock'], 'no_intro': True}),
-    ('teach-tour-end', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 5)), TEACHING_HISTORY, TEACH_NEXT, 'none',
-     {'TEACH', 'OTHER'}, {}),
+    # The tour over: it says so, recaps, proposes a new tour, and Teach Mode stays on.
+    ('teach-tour-end', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 5)), TEACHING_HISTORY, TEACH_NEXT, UNCHANGED,
+     {'TEACH', 'OTHER'}, {'prompts': True}),
     ('teach-interrupt', ('teach', toured(VIEW_SCOPE, VIEW_STOPS, 2)), TEACHING_HISTORY,
      'Wait, what does "shared resource" mean here?', UNCHANGED, {'TEACH'}, {'continue_prompt': 'Deadlock'}),
     # The learner's own "go on" (a prompt they clicked or typed): the next stop, as the tour has it.

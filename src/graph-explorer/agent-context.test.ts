@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GraphViewModel } from '/graph-explorer/view-model.js';
-import { CONTEXT_MAX_CONCEPTS, conceptByLabel, conceptPlaces, snapshotKnowledgeView } from '/graph-explorer/agent-context.js';
+import { CONTEXT_MAX_CONCEPTS, conceptByLabel, conceptElsewhere, conceptPlaces, snapshotKnowledgeView } from '/graph-explorer/agent-context.js';
 import {
     createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, type ConceptData, type RelationData,
 } from '/graph-explorer/knowledge-model.js';
@@ -135,4 +135,24 @@ test('shownAt: where the open lesson shows each concept named, as navigate_to pl
     const s = snapshotKnowledgeView(vm, true, new Date(), null, 'draft/threads');
     assert.deepEqual(s.shownAt, { Deadlock: ['scene 8, step 1', 'scene 8, step 2'], Livelock: ['scene 9, step 0'] });
     assert.equal(snapshotKnowledgeView(vm, true).shownAt, undefined, 'no lesson open: none');
+});
+
+test('shownElsewhere: a concept the open lesson does not show, where other lessons do, as open_lesson places', () => {
+    const kg = createKnowledgeGraph();
+    mergeIntoGraph(kg, parseLessonKnowledgeGraph({
+        concepts: [{ id: 'dl', label: 'Deadlock', refs: [{ scene: 7, step: 0 }] }, { id: 'bfs', label: 'BFS' }],
+        relations: [{ source: 'bfs', target: 'dl', type: 'related' }],
+    }, { lessonId: 'draft/threads', lessonTitle: 'Threads' }));
+    mergeIntoGraph(kg, parseLessonKnowledgeGraph({
+        concepts: [{ id: 'bfs', label: 'BFS', refs: [{ scene: 1, step: -1 }, { scene: 2, step: 0 }] }],
+    }, { lessonId: 'draft/graphs', lessonTitle: 'Graph search' }));
+    assert.deepEqual(conceptElsewhere(kg, 'bfs', 'draft/threads'), ['"Graph search" (lesson draft/graphs), scene 2, step 0']);
+    assert.deepEqual(conceptElsewhere(kg, 'bfs', 'draft/graphs'), [], 'only the open lesson shows it');
+    const vm = vmOf(kg);
+    vm.setPresentation('popup');
+    vm.focusOn('bfs');
+    vm.expand('bfs');
+    const s = snapshotKnowledgeView(vm, true, new Date(), null, 'draft/threads');
+    assert.deepEqual(s.shownAt, { Deadlock: ['scene 8, step 1'] });
+    assert.deepEqual(s.shownElsewhere, { BFS: ['"Graph search" (lesson draft/graphs), scene 2, step 0'] });
 });

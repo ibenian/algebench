@@ -292,3 +292,32 @@ def test_the_tutors_own_graph_moves_and_tour_stops_are_no_move():
 def test_teach_prompts_lead_with_continuing_the_tour_in_the_tutors_words():
     assert 'FIRST a prompt to continue the tour that names its next stop' in TEACH_MODE_RULES
     assert 'never a set phrase' in TEACH_MODE_RULES
+
+
+def test_other_lessons_places_reach_the_scope_and_the_graph_section():
+    from backend.agent_tools import knowledge_graph_section, learning_scope_text, SHOW_WHERE_TAUGHT
+    where = {'BFS': ['"Graph search" (lesson draft/graphs), scene 2, step 1']}
+    assert 'shown only in other lessons at (`open_lesson` lesson, scene, step): BFS → "Graph search" (lesson draft/graphs), scene 2, step 1' \
+        in learning_scope_text({'source': 'graph_concept', 'graph': {'concept': 'BFS', 'shownElsewhere': where}})
+    assert 'Shown only in other lessons (`open_lesson`' in knowledge_graph_section(
+        {'opened': True, 'context': 'global', 'visibleConcepts': [], 'shownElsewhere': where})
+    assert '`open_lesson`' in SHOW_WHERE_TAUGHT
+
+
+def test_open_lesson_is_a_tool():
+    from backend.agent_tools import ALL_TOOL_DECLS
+    assert 'open_lesson' in [d.name for d in ALL_TOOL_DECLS]
+
+
+def test_the_next_stop_says_where_to_go():
+    from backend.agent_tools import place_of
+    kg = {'shownAt': {'Deadlock': ['scene 8, step 1']},
+          'shownElsewhere': {'BFS': ['"Graph algorithms" (lesson draft/graph-algorithms), scene 4, step 0']}}
+    assert place_of('deadlock', kg) == '`navigate_to` scene 8, step 1'
+    assert place_of('BFS', kg) == '`open_lesson` "Graph algorithms" (lesson draft/graph-algorithms), scene 4, step 0'
+    assert place_of('Mutex', kg) == ''
+    text = tour_text({'tour': {'stops': ['Deadlock', 'BFS', 'Mutex'], 'at': 1}}, kg)
+    assert 'next stop: BFS (2 of 3), go where it is shown first: `open_lesson` "Graph algorithms"' in text
+    assert 'next stop: Mutex (1 of 1); covered' in tour_text({'tour': {'stops': ['Mutex'], 'at': 0}}, kg), 'none known: none said'
+    result = learning_mode_tool_result({'mode': 'teach', 'source': 'graph_concept', 'plan': ['BFS', 'Deadlock']}, kg)
+    assert '`open_lesson` "Graph algorithms"' in str(result)

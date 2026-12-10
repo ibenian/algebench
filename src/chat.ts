@@ -32,7 +32,7 @@ import { findCamButton } from '/cam-buttons.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { LEARNING_MODE_INFO, captureScope, isLearningMode, learningModeContext, learningModeOf, learningSourceOf, loadSession, saveSession,
-    type LearningScope, type LearningSession, type LearningSource, type LearningMode, advanceTour, noteShown } from '/learning-mode.js';
+    type LearningScope, type LearningSession, type LearningSource, type LearningMode, advanceTour, noteShown, tourDone } from '/learning-mode.js';
 import { createTeachContinuation, teachNextPrompt } from '/teach-continuation.js';
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
@@ -1338,6 +1338,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
     const loadingEl = addChatLoading();
     // A walk-through the agent asked for (present_walkthrough), played once its reply is in.
     let presentAfter: (() => Promise<void>) | null = null;
+    // A lesson the tutor opened (open_lesson) loads asynchronously: what plays over the view waits for it, or the
+    // load would cut the walk-through off before its first word.
+    let lessonOpening: Promise<unknown> = Promise.resolve();
     // Diagrams asked for (draw_diagram): each drawn after the reply, into a card of its own.
     const diagramsAfter: (() => Promise<void>)[] = [];
     const context = buildChatContext();
@@ -1610,9 +1613,10 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                     // it plays, so a question asked during or after it reads it in place.
                     const question = String(tc.args?.question || text);
                     const codeMode = (v: unknown): CodeMode => v === 'with' || v === 'only' ? v : 'off';
-                    presentAfter = () => {
+                    presentAfter = async () => {
                         const turn: ChatHistoryEntry = { role: 'assistant', text: '' };
                         chatHistory.push(turn);
+                        await lessonOpening;
                         return presentQuestion(question, { joinHistory: false, asked: text, code: codeMode(tc.args?.code), structure: codeMode(tc.args?.structure), onProgress: said => { turn.text = said; } }).then(said => {
                             if (said) { turn.text = said;return; }
                             // No walk-through after all: the agent's own words, held back for it, are the answer.
@@ -1637,6 +1641,12 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                         // A tour started here: this reply gives its first stop.
                         tourStop = learningModeOf(tc.args?.mode) === 'teach';
                     }
+                } else if (tc.name === 'open_lesson') {
+                    // The tutor goes to another lesson, where it shows the concept being taught (1-based scene; step 0 = base).
+                    const scene = Math.max(1, Math.round(Number(tc.args?.scene) || 1));
+                    const step = Math.max(0, Math.round(Number(tc.args?.step) || 0));
+                    lessonOpening = Promise.resolve(window.algebenchKnowledgeGraph?.openLesson?.(String(tc.args?.lesson ?? ''), scene - 1, step - 1))
+                        .catch((e: unknown) => console.warn('[chat] open_lesson failed:', e));
                 } else if (tc.name === 'show_concept') {
                     // The tutor brings a concept (and those it relates to) into the learner's Knowledge Graph view.
                     const related = Array.isArray(tc.args?.related) ? tc.args.related.filter((r: unknown): r is string => typeof r === 'string') : [];
@@ -1696,9 +1706,14 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         if (!abort?.signal.aborted && !dropped?.signal.aborted) {
             // The tour moves on after a stop: its own next-stop turn, the reply that started it, or a reply to the
             // learner that showed its next stop (they asked to go on).
-            if (chatMode?.id === LEARNING_MODE_INFO.teach.id && advanceTour(learningScope, conceptsShown, !tourStop)) keepLearningMode();
+            const teaching = chatMode?.id === LEARNING_MODE_INFO.teach.id;
+            const wasDone = teaching && tourDone(learningScope);
+            if (teaching && advanceTour(learningScope, conceptsShown, !tourStop)) keepLearningMode();
             const spoken = !!assistantMsg && selectedTtsMode !== 'silent';
-            teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
+            // The last stop given: one more segment closes the tour. After that close, the tour waits for the learner
+            // (to pick the new tour it proposed, or ask).
+            if (wasDone && !tourStop) teachNext.hold();
+            else teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
         }
 
     } catch (err) {
@@ -2067,6 +2082,9 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
             : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name}` + (topic ? ` · ${e(topic)}` : ' on');
     } else if (tc.name === 'show_concept') {
         friendlyText = '🕸️ Showing ' + e(String(tc.args.concept || ''));
+    } else if (tc.name === 'open_lesson') {
+        friendlyText = '📖 Opening lesson ' + e(String(tc.args.title || tc.args.lesson || '')) + ', scene ' + e(String(tc.args.scene ?? 1))
+            + ', step ' + e(String(tc.args.step ?? 0)) + (tc.args.reason ? ' — ' + e(String(tc.args.reason)) : '');
     } else if (tc.name === 'set_language') {
         friendlyText = '🌐 Language: ' + e(String(tc.args.language || ''));
     } else if (tc.name === 'notebook') {

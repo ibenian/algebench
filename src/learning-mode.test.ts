@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    LEARNING_MODE_INFO, LEARNING_MODE_KEY, advanceTour, captureScope, noteShown, tourOf, learningModeContext, learningModeOf, learningSourceOf,
+    LEARNING_MODE_INFO, LEARNING_MODE_KEY, advanceTour, tourDone, captureScope, noteShown, tourOf, learningModeContext, learningModeOf, learningSourceOf,
     loadSession, saveSession,
 } from '/learning-mode.js';
 import type { KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
@@ -114,8 +114,12 @@ test('the tour moves on after the stop the reply showed, not blindly to the next
     const tour = (at: number) => captureScope('lesson', undefined, null, null, ['Mutex', 'Deadlock', 'Livelock', 'Backoff'])
         && { tour: { stops: ['Mutex', 'Deadlock', 'Livelock', 'Backoff'], at } } as never;
     const a = tour(0);
-    assert.equal(advanceTour(a, ['Deadlock', 'Mutex']), true, 'Deadlock shown first, out of order');
+    assert.equal(advanceTour(a, ['Deadlock']), true, 'Deadlock shown, out of order');
     assert.deepEqual((a as { tour: unknown }).tour, { stops: ['Deadlock', 'Mutex', 'Livelock', 'Backoff'], at: 1 }, 'it takes the place; Mutex is still to come');
+    const intro = tour(0);
+    assert.equal(advanceTour(intro, ['Mutex', 'Livelock']), true, 'the subject shown to introduce the tour, then a stop given');
+    assert.deepEqual((intro as { tour: unknown }).tour, { stops: ['Livelock', 'Mutex', 'Deadlock', 'Backoff'], at: 1 },
+        'the stop it ended on is the one delivered; the subject is still to come');
     const b = tour(2);
     assert.equal(advanceTour(b, ['mutex']), false, 'only a covered stop: the next is still to come');
     assert.equal((b as { tour: { at: number } }).tour.at, 2);
@@ -130,4 +134,10 @@ test('a reply to the learner moves the tour only when it showed a pending stop (
     assert.equal(advanceTour(scope, ['Mutex'], true), false, 'a covered stop shown again: the tour waits');
     assert.equal(advanceTour(scope, ['Deadlock'], true), true, '"continue": the next stop given');
     assert.equal((scope as { tour: { at: number } }).tour.at, 2);
+});
+
+test('tourDone: every stop covered', () => {
+    assert.equal(tourDone(null), false);
+    assert.equal(tourDone({ tour: { stops: ['A', 'B'], at: 1 } } as never), false);
+    assert.equal(tourDone({ tour: { stops: ['A', 'B'], at: 2 } } as never), true);
 });

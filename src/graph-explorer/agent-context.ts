@@ -47,6 +47,11 @@ export interface KnowledgeGraphContext {
      */
     shownAt?: Record<string, string[]>;
     /**
+     * Where other lessons show the concepts here that the open lesson doesn't, by label: `"Title" (lesson id), scene 3,
+     * step 2`, as open_lesson takes it. Concepts no lesson shows are left out.
+     */
+    shownElsewhere?: Record<string, string[]>;
+    /**
      * The route the learner picked (⇧/⌘-click on concepts), absent with none: its stops in order, and when they connect
      * (`found`) the concepts it runs through and the relation of each hop as a sentence, with the step on now (`at`).
      */
@@ -114,6 +119,17 @@ export function conceptPlaces(kg: KnowledgeGraph, id: string, lessonId: string |
     return (ref?.places ?? []).slice(0, CONTEXT_MAX_PLACES).map((p) => `scene ${p.scene + 1}, step ${p.step + 1}`);
 }
 
+/** Other lessons listed for a concept the open lesson doesn't show (the first place in each says where to open it). */
+export const CONTEXT_MAX_LESSONS = 2;
+
+/** Where other lessons show a concept, as open_lesson takes it: `"Title" (lesson id), scene 3, step 2`. */
+export function conceptElsewhere(kg: KnowledgeGraph, id: string, lessonId: string | null): string[] {
+    return (kg.getNode(id)?.data.lessons ?? [])
+        .filter((l) => l.lessonId !== lessonId && !l.lessonId.startsWith('local:') && l.places.length)
+        .slice(0, CONTEXT_MAX_LESSONS)
+        .map((l) => `"${l.lessonTitle}" (lesson ${l.lessonId}), scene ${l.places[0]!.scene + 1}, step ${l.places[0]!.step + 1}`);
+}
+
 export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationData>, open: boolean,
                                       now: Date = new Date(), route: KGRoute | null = null,
                                       lessonId: string | null = null): KnowledgeGraphContext {
@@ -152,9 +168,12 @@ export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationDa
     const shownAt: Record<string, string[]> = {};
     const named = [...ids.slice(0, CONTEXT_MAX_CONCEPTS), ...(vm.focus ? [vm.focus] : []), ...(sel?.kind === 'node' ? [sel.id] : []),
         ...(route?.nodes.slice(0, CONTEXT_MAX_ROUTE) ?? [])];
+    const shownElsewhere: Record<string, string[]> = {};
     for (const id of named) {
         const at = conceptPlaces(kg, id, lessonId);
-        if (at.length) shownAt[label(id)] = at;
+        if (at.length) { shownAt[label(id)] = at; continue; }
+        const elsewhere = conceptElsewhere(kg, id, lessonId);
+        if (elsewhere.length) shownElsewhere[label(id)] = elsewhere;
     }
 
     const found = !!route && (route.found ?? route.nodes.length > 1);
@@ -179,6 +198,7 @@ export function snapshotKnowledgeView(vm: GraphViewModel<ConceptData, RelationDa
         relationsOmitted: Math.max(0, rels.length - CONTEXT_MAX_RELATIONS),
         ...(routeCtx ? { route: routeCtx } : {}),
         ...(Object.keys(shownAt).length ? { shownAt } : {}),
+        ...(Object.keys(shownElsewhere).length ? { shownElsewhere } : {}),
         recentFoci: vm.recentFoci(5).map(label),
         totalConcepts: kg.nodeCount,
         at: now.toISOString(),

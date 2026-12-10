@@ -70,7 +70,8 @@ export function teachNextPrompt(last: boolean): string {
     return '[App, not the learner: the last tour stop has been delivered and Teach Mode is still ON. Give the next '
         + 'stop of the tour, the one LEARNING MODE in Current State names, briefly, opening with a sentence of your own '
         + 'that connects it to the stop before. If '
-        + 'every stop is covered, close with a short recap and call set_learning_mode with mode "none".'
+        + 'every stop is covered, the tour is over: say so in a sentence, recap it in one or two, and propose a new '
+        + 'tour with set_preset_prompts (Teach Mode stays on).'
         + (last ? ' The app will wait for the learner after this segment: end it by calling set_preset_prompts with a '
             + 'short option to continue the lesson, and one or two to ask about what was taught.' : '')
         + ']';

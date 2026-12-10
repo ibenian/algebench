@@ -105,11 +105,12 @@ test('only one continuation is ever pending: a newer segment replaces the wait',
     assert.equal(w.sends.length, 1);
 });
 
-test('the request is marked as the app\'s and lets the tutor close the lesson', () => {
+test('the request is marked as the app\'s; at the tour\'s end it proposes a new tour and Teach stays on', () => {
     const p = teachNextPrompt(false);
     assert.ok(p.startsWith('[App, not the learner:'));
     assert.match(p, /Teach Mode is still ON/);
-    assert.match(p, /set_learning_mode with mode "none"/);
-    assert.doesNotMatch(p, /set_preset_prompts/);
-    assert.match(teachNextPrompt(true), /set_preset_prompts/);
+    assert.match(p, /the tour is over: say so/);
+    assert.match(p, /propose a new tour with set_preset_prompts \(Teach Mode stays on\)/);
+    assert.doesNotMatch(p, /mode "none"/);
+    assert.match(teachNextPrompt(true), /The app will wait for the learner/);
 });

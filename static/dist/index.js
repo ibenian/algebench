@@ -51355,6 +51355,10 @@ function conceptPlaces(kg, id, lessonId) {
 	if (!lessonId) return [];
 	return ((kg.getNode(id)?.data.lessons.find((l) => l.lessonId === lessonId))?.places ?? []).slice(0, 3).map((p) => `scene ${p.scene + 1}, step ${p.step + 1}`);
 }
+/** Where other lessons show a concept, as open_lesson takes it: `"Title" (lesson id), scene 3, step 2`. */
+function conceptElsewhere(kg, id, lessonId) {
+	return (kg.getNode(id)?.data.lessons ?? []).filter((l) => l.lessonId !== lessonId && !l.lessonId.startsWith("local:") && l.places.length).slice(0, 2).map((l) => `"${l.lessonTitle}" (lesson ${l.lessonId}), scene ${l.places[0].scene + 1}, step ${l.places[0].step + 1}`);
+}
 function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route = null, lessonId = null) {
 	const kg = vm.engine;
 	const def = (id) => clip$1(kg.getNode(id)?.data.definition, DEF_MAX);
@@ -51402,9 +51406,15 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route
 		...sel?.kind === "node" ? [sel.id] : [],
 		...route?.nodes.slice(0, 30) ?? []
 	];
+	const shownElsewhere = {};
 	for (const id of named) {
 		const at = conceptPlaces(kg, id, lessonId);
-		if (at.length) shownAt[label(id)] = at;
+		if (at.length) {
+			shownAt[label(id)] = at;
+			continue;
+		}
+		const elsewhere = conceptElsewhere(kg, id, lessonId);
+		if (elsewhere.length) shownElsewhere[label(id)] = elsewhere;
 	}
 	const found = !!route && (route.found ?? route.nodes.length > 1);
 	const routeCtx = route && route.stops.length ? {
@@ -51427,6 +51437,7 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route
 		relationsOmitted: Math.max(0, rels.length - 60),
 		...routeCtx ? { route: routeCtx } : {},
 		...Object.keys(shownAt).length ? { shownAt } : {},
+		...Object.keys(shownElsewhere).length ? { shownElsewhere } : {},
 		recentFoci: vm.recentFoci(5).map(label),
 		totalConcepts: kg.nodeCount,
 		at: now.toISOString()
@@ -52463,6 +52474,7 @@ function setupKnowledgeGraph() {
 		openConcept,
 		focusConcept: focusKnowledgeConcept,
 		showConcept,
+		openLesson,
 		conceptForGlossaryKey,
 		explorers: () => ({
 			global: globalSlot?.explorer ?? null,
@@ -56174,10 +56186,16 @@ function noteShown(scope, concept, related = []) {
 }
 /**
 * A stop has been delivered: the tour moves on, after the stop the reply actually showed (`shown`: its show_concept
-* calls, in order). A pending stop it showed out of order takes the next place, so the tour stays what was said and
-* nothing is skipped; a reply that only showed covered stops doesn't move it (the next stop is still to come); one
+* calls, in order): the last pending stop it showed, where it ended (an opening reply shows the tour's subject to
+* introduce it, then gives a stop). A pending stop shown out of order takes the next place, so the tour stays what was
+* said and nothing is skipped; a reply that only showed covered stops doesn't move it (the next stop is still to come); one
 * that showed none counts as the next stop. It stays at its end once all are covered.
 */
+/** Every stop of the tour is covered (false without a tour). */
+function tourDone(scope) {
+	const t = scope?.tour;
+	return !!t && t.stops.length > 0 && t.at >= t.stops.length;
+}
 function advanceTour(scope, shown = [], onlyIfShown = false) {
 	const t = scope?.tour;
 	if (!t || t.at >= t.stops.length) return false;
@@ -56185,7 +56203,7 @@ function advanceTour(scope, shown = [], onlyIfShown = false) {
 	const idx = shown.map((c) => t.stops.findIndex((s) => key(s) === key(c))).filter((i) => i >= 0);
 	if (onlyIfShown && !idx.some((i) => i >= t.at)) return false;
 	if (idx.length) {
-		const j = idx.find((i) => i >= t.at);
+		const j = [...idx].reverse().find((i) => i >= t.at);
 		if (j === void 0) return false;
 		const [stop] = t.stops.splice(j, 1);
 		t.stops.splice(t.at, 0, stop);
@@ -56218,6 +56236,8 @@ function captureScope(source, topic, kg, lesson, plan) {
 	] : [];
 	const shownAt = Object.fromEntries(mine.filter((c) => kg.shownAt?.[c]).map((c) => [c, [...kg.shownAt[c]]]));
 	if (g && Object.keys(shownAt).length) g.shownAt = shownAt;
+	const elsewhere = Object.fromEntries(mine.filter((c) => kg.shownElsewhere?.[c]).map((c) => [c, [...kg.shownElsewhere[c]]]));
+	if (g && Object.keys(elsewhere).length) g.shownElsewhere = elsewhere;
 	return scope;
 }
 /** What `runtime.learningMode` carries: the mode on (or none) and its scope. */
@@ -56310,7 +56330,7 @@ function createTeachContinuation(d, maxAuto = 8) {
 }
 /** The app's request for the next segment: plainly the app's, not the learner's. */
 function teachNextPrompt(last) {
-	return "[App, not the learner: the last tour stop has been delivered and Teach Mode is still ON. Give the next stop of the tour, the one LEARNING MODE in Current State names, briefly, opening with a sentence of your own that connects it to the stop before. If every stop is covered, close with a short recap and call set_learning_mode with mode \"none\"." + (last ? " The app will wait for the learner after this segment: end it by calling set_preset_prompts with a short option to continue the lesson, and one or two to ask about what was taught." : "") + "]";
+	return "[App, not the learner: the last tour stop has been delivered and Teach Mode is still ON. Give the next stop of the tour, the one LEARNING MODE in Current State names, briefly, opening with a sentence of your own that connects it to the stop before. If every stop is covered, the tour is over: say so in a sentence, recap it in one or two, and propose a new tour with set_preset_prompts (Teach Mode stays on)." + (last ? " The app will wait for the learner after this segment: end it by calling set_preset_prompts with a short option to continue the lesson, and one or two to ask about what was taught." : "") + "]";
 }
 //#endregion
 //#region src/code-canvas-core.ts
@@ -59155,6 +59175,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 	}
 	const loadingEl = addChatLoading();
 	let presentAfter = null;
+	let lessonOpening = Promise.resolve();
 	const diagramsAfter = [];
 	const context = buildChatContext();
 	if (silent && !asked && context.runtime) delete context.runtime.presenter;
@@ -59348,12 +59369,13 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 			} else if (tc.name === "present_walkthrough") {
 				const question = String(tc.args?.question || text);
 				const codeMode = (v) => v === "with" || v === "only" ? v : "off";
-				presentAfter = () => {
+				presentAfter = async () => {
 					const turn = {
 						role: "assistant",
 						text: ""
 					};
 					chatHistory.push(turn);
+					await lessonOpening;
 					return presentQuestion(question, {
 						joinHistory: false,
 						asked: text,
@@ -59386,6 +59408,10 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 					modesAt = chatModeVersion;
 					tourStop = learningModeOf(tc.args?.mode) === "teach";
 				}
+			} else if (tc.name === "open_lesson") {
+				const scene = Math.max(1, Math.round(Number(tc.args?.scene) || 1));
+				const step = Math.max(0, Math.round(Number(tc.args?.step) || 0));
+				lessonOpening = Promise.resolve(window.algebenchKnowledgeGraph?.openLesson?.(String(tc.args?.lesson ?? ""), scene - 1, step - 1)).catch((e) => console.warn("[chat] open_lesson failed:", e));
 			} else if (tc.name === "show_concept") {
 				const related = Array.isArray(tc.args?.related) ? tc.args.related.filter((r) => typeof r === "string") : [];
 				window.algebenchKnowledgeGraph?.showConcept?.(String(tc.args?.concept ?? ""), related);
@@ -59426,9 +59452,12 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
 		if (!abort?.signal.aborted && !dropped?.signal.aborted) {
-			if (chatMode?.id === LEARNING_MODE_INFO.teach.id && advanceTour(learningScope, conceptsShown, !tourStop)) keepLearningMode();
+			const teaching = chatMode?.id === LEARNING_MODE_INFO.teach.id;
+			const wasDone = teaching && tourDone(learningScope);
+			if (teaching && advanceTour(learningScope, conceptsShown, !tourStop)) keepLearningMode();
 			const spoken = !!assistantMsg && selectedTtsMode !== "silent";
-			teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
+			if (wasDone && !tourStop) teachNext.hold();
+			else teachNext.segmentDone(spoken || presentAfter ? 0 : readingMs(reply.text));
 		}
 	} catch (err) {
 		loadingEl.remove();
@@ -59781,6 +59810,7 @@ function renderToolCallChip(tc) {
 		const topic = String(tc.args.topic || "").trim();
 		friendlyText = mode === "none" ? "🎓 Learning mode off" : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name}` + (topic ? ` · ${e(topic)}` : " on");
 	} else if (tc.name === "show_concept") friendlyText = "🕸️ Showing " + e(String(tc.args.concept || ""));
+	else if (tc.name === "open_lesson") friendlyText = "📖 Opening lesson " + e(String(tc.args.title || tc.args.lesson || "")) + ", scene " + e(String(tc.args.scene ?? 1)) + ", step " + e(String(tc.args.step ?? 0)) + (tc.args.reason ? " — " + e(String(tc.args.reason)) : "");
 	else if (tc.name === "set_language") friendlyText = "🌐 Language: " + e(String(tc.args.language || ""));
 	else if (tc.name === "notebook") friendlyText = "📓 Notebook: " + e({
 		explain: "explaining",

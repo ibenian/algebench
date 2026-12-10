@@ -180,6 +180,17 @@ so the relationship being discussed is on screen. Concepts are named by their la
 
 ---
 
+### `open_lesson` — Open another lesson where it shows a concept
+
+```
+open_lesson(lesson="draft/graph-search", scene=2, step=1, reason="BFS on a grid")
+```
+
+Loads another lesson and goes to a scene and step in it: the place the Knowledge Graph lists for a concept
+the open lesson doesn't show. Within the open lesson, use `navigate_to`.
+
+---
+
 ### `control_coach` — Drive the guided tour
 
 ```

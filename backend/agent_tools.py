@@ -521,13 +521,16 @@ QUIZ_GRAPH_RULES = (
     "The scope is the Knowledge Graph, so the questions come from it, starting from the scope rather than the scene on "
     "screen (the Learning Scope below, and the Knowledge Graph section): what a concept is, how two related concepts are linked and why, what depends on what, the hops of the "
     "route picked, how two related concepts compare, and which concept or pattern a given problem reduces to. Ask "
-    "about a concept over the place this lesson shows it (`navigate_to` it first), or with `show_concept` when it "
-    "isn't shown here: never over a scene that doesn't show it.")
+    "about a concept over the place this lesson shows it (`navigate_to` it first), or another lesson does "
+    "(`open_lesson` it first), or with `show_concept` when no lesson shows it: never over a scene that doesn't show "
+    "it.")
 
 SHOW_WHERE_TAUGHT = (
     "The view must match what you explain. Before a concept, go where this lesson shows it: `navigate_to` the place "
     "the Learning Scope (or the Knowledge Graph section) lists for it as shown at, in the same reply and before you "
-    "explain it. When the lesson doesn't show it, bring it up with `show_concept` and explain it in words: don't "
+    "explain it. When only another lesson shows it (listed as shown in other lessons), `open_lesson` it at that "
+    "place instead, then explain it there. When no lesson shows it, bring it up with `show_concept` and explain it in "
+    "words: don't "
     "`present_walkthrough` it over the scene on screen, and never use that scene's objects to illustrate an idea "
     "they don't show.")
 
@@ -544,8 +547,9 @@ TEACH_MODE_RULES = (
     "unless the learner asks for another subject or moves the Knowledge Graph out of the tour: "
     "each reply is ONE stop, the one LEARNING MODE in Current State names as next, never one already covered and "
     "never the same concept again. A stop ALWAYS starts with `show_concept` of that stop (the app follows the tour "
-    "by it), with the concepts it links to; `navigate_to` the place "
-    "the lesson shows it (its shown at), when there is one; then a QUICK walk-through: `present_walkthrough` when the "
+    "by it), with the concepts it links to; then go where a lesson shows it: `navigate_to` its place in this lesson "
+    "(its shown at), or, when only another lesson shows it, `open_lesson` that lesson at its place (shown in other "
+    "lessons); then a QUICK walk-through: `present_walkthrough` when the "
     "presenter is on, else two to four sentences: what it is, and how it links to the stop before and the next. Brief: "
     "an overview, not a detailed explanation. End each stop, and every reply to the learner while the tour is on, "
     "with `set_preset_prompts`: FIRST a prompt to continue the tour that names its next stop (or, after the last, "
@@ -553,8 +557,7 @@ TEACH_MODE_RULES = (
     "is linked to. Do NOT quiz: never ask the learner a question and wait for "
     "the answer. Don't ask whether to go on: the app asks for the next stop when this one has been heard. When the "
     "learner interrupts, they direct: answer them, in as much detail as they ask for, and the tour then resumes at "
-    "its next stop. When Current State says every stop is covered, close with a short recap and call "
-    "`set_learning_mode` with mode \"none\". If Teach Mode is on without a tour plan, call `set_learning_mode` "
+    "its next stop. When Current State says every stop is covered, the tour is over: say so in a sentence, recap it in one or two, and propose a new tour: `set_preset_prompts` FIRST with a prompt to start a new tour on a concept the Knowledge Graph links to what was covered (name it, in your own words), then one or two other new tours or a deeper look. Teach Mode stays on: don't call `set_learning_mode` with \"none\" unless the learner asks to stop. When they pick a new tour, plan it: call `set_learning_mode` (mode \"teach\", source \"graph_concept\", its topic) with the new `plan`, then start it. If Teach Mode is on without a tour plan, call `set_learning_mode` "
     "(mode \"teach\", the same source) with a plan first.")
 
 MENTOR_MODE_RULES = (
@@ -563,7 +566,7 @@ MENTOR_MODE_RULES = (
     "reason (why something works, how two concepts connect, what would happen if) when it helps, and answer their "
     "questions directly. Follow their curiosity: when they ask about a connected concept, go there, using the "
     "relationships in the Knowledge Graph (`show_concept` to bring it into view) and the lesson's views "
-    "(`navigate_to`, `present_walkthrough`) with examples, counterexamples and problem reductions. Notice gaps in "
+    "(`navigate_to`, `open_lesson` for a concept another lesson shows, `present_walkthrough`) with examples, counterexamples and problem reductions. Notice gaps in "
     "what they say and address them. Keep the original scope in mind and come back to it when a detour has run its "
     "course. This is not a quiz: don't fire one question after another or grade every reply; at most one question "
     "per reply, and only when it moves the discussion.")
@@ -634,6 +637,25 @@ SHOW_CONCEPT_TOOL_DECL = types.FunctionDeclaration(
 )
 ALL_TOOL_DECLS.append(SHOW_CONCEPT_TOOL_DECL)
 
+OPEN_LESSON_TOOL_DECL = types.FunctionDeclaration(
+    name="open_lesson",
+    description=(
+        "Open ANOTHER lesson at a scene and step, where it shows a concept you are about to explain: the Knowledge "
+        "Graph section and the Learning Scope list such places as shown in other lessons, with the lesson id. Use "
+        "`navigate_to` for the lesson that is open. After it, explain what that place shows."),
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "lesson": types.Schema(type="STRING", description="The lesson id, as listed (e.g. the text after 'lesson ')."),
+            "scene": types.Schema(type="INTEGER", description="Scene number in that lesson (1-based)."),
+            "step": types.Schema(type="INTEGER", description="Step number (0 = the scene's base view, 1 = first step)."),
+            "reason": types.Schema(type="STRING", description="Brief user-facing reason for going there."),
+        },
+        required=["lesson", "scene", "step"],
+    ),
+)
+ALL_TOOL_DECLS.append(OPEN_LESSON_TOOL_DECL)
+
 
 def learning_mode_value(value):
     """The `mode` argument as one of teach / mentor / quiz / none: a model may vary its case or spacing."""
@@ -641,7 +663,7 @@ def learning_mode_value(value):
     return mode if mode in LEARNING_MODES else 'none'
 
 
-def learning_mode_tool_result(args):
+def learning_mode_tool_result(args, kg=None):
     """The server's reply to a set_learning_mode call (the browser applies it). Normalizes `args` in place."""
     args = args if isinstance(args, dict) else {}
     mode = learning_mode_value(args.get('mode'))
@@ -664,7 +686,8 @@ def learning_mode_tool_result(args):
     if mode == 'quiz' and args['source'].startswith('graph'):
         rules += ' ' + QUIZ_GRAPH_RULES
     start = {'teach': (f"The tour: {' → '.join(plan)}. Start it now: say in two or three sentences what it will "
-                       f"cover, then give the first stop, {plan[0]}, starting with `show_concept` of it." if plan else
+                       f"cover, then give the first stop, {plan[0]}, starting with `show_concept` of it"
+                       f"{_go_there(plan[0], kg)}." if plan else
                        "Start the tour now. You gave no plan: call set_learning_mode again with mode \"teach\" and a "
                        "`plan` of its stops first."),
              'mentor': ("Start now with substance: one idea from the scope, explained briefly, then an open question "
@@ -688,7 +711,7 @@ def _kg_names(items, cap):
     return [_kg_text(x, 120) for x in (items or [])[:cap] if isinstance(x, str) and x.strip()]
 
 
-def learning_scope_text(scope):
+def learning_scope_text(scope, kg=None):
     """The scope kept with the mode (as it was when the mode started), in a line: what the material is."""
     source = scope.get('source') if scope.get('source') in LEARNING_SOURCES else 'lesson'
     topic = _kg_text(scope.get('topic', ''), 120)
@@ -718,7 +741,10 @@ def learning_scope_text(scope):
     places = _shown_at_text(graph.get('shownAt'))
     if places:
         parts.append(f"shown in this lesson at (`navigate_to` scene, step): {places}")
-    tour = tour_text(scope)
+    elsewhere = _shown_at_text(graph.get('shownElsewhere'), width=200)
+    if elsewhere:
+        parts.append(f"shown only in other lessons at (`open_lesson` lesson, scene, step): {elsewhere}")
+    tour = tour_text(scope, kg)
     if tour:
         parts.append(tour)
     return '; '.join(parts)
@@ -736,15 +762,40 @@ def _tour(scope):
     return stops, max(0, min(at, len(stops)))
 
 
-def tour_text(scope):
-    """The tour in a line: each stop, the covered ones ticked, the next one named."""
+def place_of(label, *sources):
+    """Where a concept is shown, as a move: `navigate_to` its place in this lesson, else `open_lesson` another lesson's
+    place, from `shownAt` / `shownElsewhere` maps (the scope's graph, the Knowledge Graph context); '' when none."""
+    key = str(label or '').strip().lower()
+    for field, how in (('shownAt', '`navigate_to` '), ('shownElsewhere', '`open_lesson` ')):
+        for src in sources:
+            shown = src.get(field) if isinstance(src, dict) else None
+            if not isinstance(shown, dict):
+                continue
+            at = next((v for k, v in shown.items() if isinstance(k, str) and k.strip().lower() == key), None)
+            first = next((a for a in (at or []) if isinstance(a, str) and a.strip()), None) if isinstance(at, list) else None
+            if first:
+                return how + _kg_text(first, 200)
+    return ''
+
+
+def _go_there(label, *sources):
+    """The move to a stop's place, said for the tutor: ', go where it is shown first: …', or '' when no place is known
+    (the context may just not list it: the rules cover that case)."""
+    place = place_of(label, *sources)
+    return f", go where it is shown first: {place}" if place else ''
+
+
+def tour_text(scope, kg=None):
+    """The tour in a line: each stop, the covered ones ticked, the next one named (with where it is shown)."""
     tour = _tour(scope)
     if not tour:
         return ''
     stops, at = tour
     marks = [f"{i + 1}. {s}" + (' ✓' if i < at else ' ← NEXT' if i == at else '') for i, s in enumerate(stops)]
-    nxt = (f"next stop: {stops[at]} ({at + 1} of {len(stops)}); covered: {', '.join(stops[:at]) or 'none yet'}"
-           if at < len(stops) else "every stop is covered: close with a short recap and end Teach Mode")
+    nxt = (f"next stop: {stops[at]} ({at + 1} of {len(stops)}){_go_there(stops[at], scope.get('graph'), kg)}; "
+           f"covered: {', '.join(stops[:at]) or 'none yet'}"
+           if at < len(stops) else "every stop is covered: the tour is over; say so briefly, recap it, and propose "
+           "a new tour (Teach Mode stays on)")
     return f"tour plan: {' '.join(marks)} — {nxt}"
 
 
@@ -841,7 +892,7 @@ def learning_mode_section(runtime):
     return "\n".join([
         f"- **LEARNING MODE: {LEARNING_MODE_NAMES[mode].upper()} ON**",
         f"- **Learning Scope** (the Knowledge Graph context, kept from when the mode started, even when the talk moves "
-        f"elsewhere, until the learner moves the Knowledge Graph out of it): {learning_scope_text(scope)}.",
+        f"elsewhere, until the learner moves the Knowledge Graph out of it): {learning_scope_text(scope, (runtime or {}).get('knowledgeGraph'))}.",
         *([f"- **Graph moved:** {_graph_moved_text(mode, moved)}"] if moved else []),
         f"- **Rules:** {rules} {LEARNING_MODE_LIFECYCLE} {authority}",
     ])
@@ -1010,13 +1061,14 @@ def _kg_text(value, cap=300):
     return text if len(text) <= cap else text[:cap - 1] + "…"
 
 
-def _shown_at_text(shown, cap=40):
-    """`shownAt` ({label: ["scene 3, step 2", ...]}) in a line: where the open lesson shows each concept."""
+def _shown_at_text(shown, cap=40, width=30):
+    """`shownAt` ({label: ["scene 3, step 2", ...]}) in a line: where the open lesson shows each concept (or, with
+    `shownElsewhere`, where other lessons do: `"Title" (lesson id), scene 3, step 2`)."""
     if not isinstance(shown, dict):
         return ''
     items = []
     for label, at in list(shown.items())[:cap]:
-        where = [_kg_text(a, 30) for a in (at or [])[:3] if isinstance(a, str)] if isinstance(at, list) else []
+        where = [_kg_text(a, width) for a in (at or [])[:3] if isinstance(a, str)] if isinstance(at, list) else []
         if isinstance(label, str) and where:
             items.append(f"{_kg_text(label, 120)} → {' / '.join(where)}")
     return '; '.join(items)
@@ -1089,6 +1141,9 @@ def knowledge_graph_section(kg):
     places = _shown_at_text(kg.get('shownAt'))
     if places:
         lines.append(f"- Where this lesson shows them (`navigate_to` scene, step): {places}")
+    elsewhere = _shown_at_text(kg.get('shownElsewhere'), width=200)
+    if elsewhere:
+        lines.append(f"- Shown only in other lessons (`open_lesson` lesson, scene, step): {elsewhere}")
     recent = [_kg_text(r, 120) for r in (kg.get('recentFoci') or [])[:5] if isinstance(r, str)]
     if recent:
         lines.append(f"- Earlier foci (most recent first): {', '.join(recent)}")
