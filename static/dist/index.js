@@ -37531,10 +37531,15 @@ var KINDS = [{
 	icon: ILLUSTRATION_ICON,
 	name: "Structural Visualization"
 }];
-/** The visualizations a step's code file has, in the order their icons show. */
+/**
+* The visualizations a step's code file has, in the order their icons show. Only on the first step of the scene that
+* shows that file: a later step running the same code (a second run of it) would repeat the same pictures.
+*/
 function stepPreviews(spec, sceneIdx, stepIdx) {
 	const file = stepCodeFile(spec, sceneIdx, stepIdx);
-	return file ? KINDS.filter((k) => file[k.kind]).map((k) => k.kind) : [];
+	if (!file) return [];
+	for (let k = 0; k < stepIdx; k++) if (stepCodeFile(spec, sceneIdx, k) === file) return [];
+	return KINDS.filter((k) => file[k.kind]).map((k) => k.kind);
 }
 var card = null;
 var hideTimer = 0;
