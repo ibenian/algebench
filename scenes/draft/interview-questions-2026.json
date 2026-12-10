@@ -66,6 +66,22 @@
       "aliases": ["detect a cycle"],
       "markdown": "Finding whether a directed graph loops back on itself: a DFS that meets a node still on its stack, or Kahn's algorithm finishing with nodes left over."
     },
+    "three-colour DFS": {
+      "aliases": ["three-color DFS", "three-state DFS"],
+      "markdown": "A DFS that marks each node WHITE (not seen), GREY (entered, still on the current path) or BLACK (finished). Meeting a GREY node means a cycle; a BLACK one is safe, since all it leads to is finished."
+    },
+    "finish order": {
+      "aliases": ["DFS finish order"],
+      "markdown": "The order in which a DFS finishes its nodes. A node finishes only after everything its arrows lead to, so in a graph with no cycle the reversed finish order is a topological order."
+    },
+    "back edge": {
+      "aliases": ["back edges"],
+      "markdown": "In a DFS, an edge to a node still on the current path (a GREY one). A directed graph has a cycle exactly when a DFS of it finds one."
+    },
+    "longest chain": {
+      "aliases": ["critical path"],
+      "markdown": "The longest run of steps that must happen one after another. However many workers there are, the work takes at least that many rounds."
+    },
     "DAG": {
       "aliases": ["directed acyclic graph"],
       "markdown": "A directed graph with no cycles: dependencies, build steps, course prerequisites. Exactly the graphs that have a topological order."
@@ -326,7 +342,8 @@
         "category": "technique",
         "glossary": "topological sort",
         "refs": [
-          {"scene": 3, "label": "Course Schedule (topological sort)"}
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"}
         ]
       },
       {
@@ -336,8 +353,8 @@
         "glossary": "Kahn's algorithm",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 3, "label": "Course Schedule: The optimal solution"},
-          {"scene": 3, "step": 4, "label": "Course Schedule: Follow-up: levels that run in parallel"}
+          {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
+          {"scene": 3, "step": 6, "label": "Course Schedule: Follow-up: levels that run in parallel"}
         ]
       },
       {
@@ -347,8 +364,8 @@
         "glossary": "in-degree",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 3, "label": "Course Schedule: The optimal solution"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: The insight"}
+          {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
+          {"scene": 3, "step": 4, "label": "Course Schedule: The insight"}
         ]
       },
       {
@@ -358,7 +375,8 @@
         "glossary": "cycle detection",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: The insight"}
+          {"scene": 3, "step": 4, "label": "Course Schedule: The insight"},
+          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
       {
@@ -368,7 +386,38 @@
         "glossary": "DAG",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: The insight"}
+          {"scene": 3, "step": 4, "label": "Course Schedule: The insight"}
+        ]
+      },
+      {
+        "id": "dsa.three-state-dfs",
+        "label": "Three-State DFS",
+        "category": "technique",
+        "glossary": "three-colour DFS",
+        "refs": [
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"},
+          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
+        ]
+      },
+      {
+        "id": "dsa.dfs-finish-order",
+        "label": "DFS Finish Order",
+        "category": "technique",
+        "glossary": "finish order",
+        "refs": [
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"}
+        ]
+      },
+      {
+        "id": "dsa.back-edge",
+        "label": "Back Edge",
+        "category": "concept",
+        "glossary": "back edge",
+        "refs": [
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
       {
@@ -458,9 +507,11 @@
         "category": "technique",
         "glossary": "BFS",
         "refs": [
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
           {"scene": 5, "label": "Word Ladder"},
           {"scene": 13, "label": "Number of Islands"},
-          {"scene": 17, "label": "Web Crawler (then thread-safe)"}
+          {"scene": 17, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 3, "step": 7, "label": "Course Schedule: Follow-up: what fails downstream"}
         ]
       },
       {
@@ -615,7 +666,10 @@
         "category": "technique",
         "glossary": "DFS",
         "refs": [
-          {"scene": 13, "label": "Number of Islands"}
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 13, "label": "Number of Islands"},
+          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"},
+          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
       {
@@ -715,6 +769,16 @@
           {"scene": 2, "label": "LFU Cache"},
           {"scene": 21, "label": "Design a distributed cache"},
           {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.critical-path",
+        "label": "Longest Chain (Critical Path)",
+        "category": "concept",
+        "glossary": "longest chain",
+        "refs": [
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 3, "step": 6, "label": "Course Schedule: Follow-up: levels that run in parallel"}
         ]
       },
       {
@@ -1149,6 +1213,12 @@
       {"source": "dsa.course-schedule", "target": "dsa.in-degree", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.graph-cycle-detection", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.dag", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.three-state-dfs", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.dfs-finish-order", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.back-edge", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.critical-path", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 4 of the study plan (core tier)"},
       {"source": "sysd.rate-limiting", "target": "sysd.sliding-window-log", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "sysd.token-bucket", "type": "uses"},
@@ -1269,6 +1339,12 @@
       {"source": "dsa.lru-cache", "target": "dsa.cache-eviction", "type": "maintains"},
       {"source": "dsa.kahn", "target": "dsa.topological-sort", "type": "specializes"},
       {"source": "dsa.topological-sort", "target": "dsa.dag", "type": "uses"},
+      {"source": "dsa.three-state-dfs", "target": "dsa.dfs", "type": "specializes"},
+      {"source": "dsa.three-state-dfs", "target": "dsa.graph-cycle-detection", "type": "solves"},
+      {"source": "dsa.three-state-dfs", "target": "dsa.back-edge", "type": "uses"},
+      {"source": "dsa.dfs-finish-order", "target": "dsa.topological-sort", "type": "specializes"},
+      {"source": "dsa.dfs-finish-order", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.critical-path", "target": "dsa.dag", "type": "uses"},
       {"source": "dsa.bidirectional-bfs", "target": "dsa.bfs", "type": "specializes"},
       {"source": "dsa.memoization", "target": "dsa.dynamic-programming", "type": "part-of"},
       {"source": "dsa.binary-search-on-answer", "target": "dsa.binary-search", "type": "specializes"},
@@ -2623,6 +2699,133 @@
         ],
         "caption": "Correct but hopeless past about 10 courses: which course could safely go first?"
       }
+    },
+    {
+      "id": "course-schedule-dfs",
+      "path": "interview/course_schedule_dfs.py",
+      "language": "python",
+      "source": "def find_order_dfs(n, prerequisites):\n    adj = [[] for _ in range(n)]\n    for course, pre in prerequisites:\n        adj[pre].append(course)\n    WHITE, GREY, BLACK = 0, 1, 2       # not seen, on the path now, finished\n    color = [WHITE] * n\n    post = []                          # courses in the order they finish\n\n    def dfs(u):\n        color[u] = GREY\n        for v in adj[u]:\n            if color[v] == GREY:       # back to a course still on the path\n                return False           # a cycle\n            if color[v] == WHITE and not dfs(v):\n                return False\n        color[u] = BLACK\n        post.append(u)                 # everything that needs u is finished\n        return True\n\n    for c in range(n):\n        if color[c] == WHITE and not dfs(c):\n            return []\n    return post[::-1]                  # reversed finish order\n",
+      "sections": [
+        {"id": "cs-d-build", "title": "Arrows and colours", "from": 1, "to": 8, "hint": "WHITE: not seen; GREY: on the current path; BLACK: finished."},
+        {"id": "cs-d-dfs", "title": "Go deep, finish last", "from": 9, "to": 19, "hint": "A course finishes only after every course that needs it has. Meeting a GREY course means the path came back to itself: a cycle.", "prompt": "Explain why a GREY neighbour means a cycle but a BLACK one does not."},
+        {"id": "cs-d-run", "title": "Every course, then reverse", "from": 20, "to": 24, "hint": "Reversed finish order puts each course before everything that needs it. O(V + E)."}
+      ],
+      "structure": {
+        "title": "find_order_dfs: the finish order, reversed",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "pre → course",
+            "directed": true,
+            "nodes": [0, 1, 2, 3, 4, 5],
+            "edges": [
+              [0, 1],
+              [0, 2],
+              [1, 3],
+              [2, 3],
+              [3, 4],
+              [2, 5]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "out",
+            "layout": "column",
+            "items": [
+              {
+                "kind": "array",
+                "id": "post",
+                "label": "post: as they finish",
+                "indices": true,
+                "items": [4, 3, 1, 5, 2, 0]
+              },
+              {
+                "kind": "array",
+                "id": "order",
+                "label": "post[::-1]: the order",
+                "indices": true,
+                "tone": "good",
+                "items": [0, 2, 5, 1, 3, 4]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "post", "to": "order", "label": "reversed"}
+        ],
+        "caption": "Deepest first: 4 finishes first, 0 last. A GREY course met again is still on the path: a cycle."
+      },
+      "recipe": {
+        "title": "DFS: finish order, reversed",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Start", "text": "every course WHITE · post = []"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Enter u", "text": "color[u] = GREY: on the path"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Each v that needs u", "text": "GREY → a cycle · WHITE → dfs(v) · BLACK → skip", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Leave u", "text": "color[u] = BLACK · post.append(u)"},
+          {"kind": "box", "id": "s4", "shape": "rect", "title": "Answer", "text": "post[::-1] · O(V + E)", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"},
+          {"from": "s3", "to": "s4"}
+        ],
+        "caption": "What finishes last goes first. Kahn, later, builds the order from the front instead."
+      },
+      "annotations": [
+        {
+          "name": "find_order_dfs",
+          "text": "Topological order by depth-first search: reversed finish order, or `[]` on a cycle. $O(V + E)$.",
+          "concepts": {
+            "main": "dsa.dfs",
+            "related": ["dsa.three-state-dfs", "dsa.dfs-finish-order", "dsa.topological-sort", "dsa.graph-cycle-detection"]
+          }
+        },
+        {"name": "color", "text": "WHITE (0): not seen. GREY (1): entered, not finished: on the current path. BLACK (2): finished."},
+        {"name": "post", "text": "Courses as they finish. A course finishes after every course that needs it, so reversed it is an order."},
+        {"line": 12, "text": "A GREY course is an ancestor on the current path: the arrow back to it closes a cycle. A BLACK one is finished and safe."},
+        {"line": 23, "text": "Reversed: last finished first. Kahn builds the order from the front; DFS from the back."}
+      ],
+      "locations": [
+        {"line": 7, "scene": "topological-sort", "step": "dfs", "snapshot": 0, "label": "DFS · Arrows built. Three-colour DFS: every course starts WHITE, not seen yet."},
+        {"line": 21, "scene": "topological-sort", "step": "dfs", "snapshot": 1, "label": "DFS · 0 is not seen yet: search from it."},
+        {"line": 10, "scene": "topological-sort", "step": "dfs", "snapshot": 2, "label": "DFS · Enter 0: GREY, on the path 0."},
+        {"line": 14, "scene": "topological-sort", "step": "dfs", "snapshot": 3, "label": "DFS · 0 → 1: 1 is WHITE, not seen. Go into 1 first."},
+        {"line": 10, "scene": "topological-sort", "step": "dfs", "snapshot": 4, "label": "DFS · Enter 1: GREY, on the path 0 → 1."},
+        {"line": 14, "scene": "topological-sort", "step": "dfs", "snapshot": 5, "label": "DFS · 1 → 3: 3 is WHITE, not seen. Go into 3 first."},
+        {"line": 10, "scene": "topological-sort", "step": "dfs", "snapshot": 6, "label": "DFS · Enter 3: GREY, on the path 0 → 1 → 3."},
+        {"line": 14, "scene": "topological-sort", "step": "dfs", "snapshot": 7, "label": "DFS · 3 → 4: 4 is WHITE, not seen. Go into 4 first."},
+        {"line": 10, "scene": "topological-sort", "step": "dfs", "snapshot": 8, "label": "DFS · Enter 4: GREY, on the path 0 → 1 → 3 → 4."},
+        {"line": 17, "scene": "topological-sort", "step": "dfs", "snapshot": 9, "label": "DFS · 4 finished: BLACK. Everything that needs it is done. post = [4]."},
+        {"line": 11, "scene": "topological-sort", "step": "dfs", "snapshot": 10, "label": "DFS · Back in 3, on the path 0 → 1 → 3."},
+        {"line": 17, "scene": "topological-sort", "step": "dfs", "snapshot": 11, "label": "DFS · 3 finished: BLACK. Everything that needs it is done. post = [4, 3]."},
+        {"line": 11, "scene": "topological-sort", "step": "dfs", "snapshot": 12, "label": "DFS · Back in 1, on the path 0 → 1."},
+        {"line": 17, "scene": "topological-sort", "step": "dfs", "snapshot": 13, "label": "DFS · 1 finished: BLACK. Everything that needs it is done. post = [4, 3, 1]."},
+        {"line": 11, "scene": "topological-sort", "step": "dfs", "snapshot": 14, "label": "DFS · Back in 0, on the path 0."},
+        {"line": 14, "scene": "topological-sort", "step": "dfs", "snapshot": 15, "label": "DFS · 0 → 2: 2 is WHITE, not seen. Go into 2 first."},
+        {"line": 10, "scene": "topological-sort", "step": "dfs", "snapshot": 16, "label": "DFS · Enter 2: GREY, on the path 0 → 2."},
+        {"line": 14, "scene": "topological-sort", "step": "dfs", "snapshot": 17, "label": "DFS · 2 → 3: 3 is BLACK, already finished. Nothing to do."},
+        {"line": 14, "scene": "topological-sort", "step": "dfs", "snapshot": 18, "label": "DFS · 2 → 5: 5 is WHITE, not seen. Go into 5 first."},
+        {"line": 10, "scene": "topological-sort", "step": "dfs", "snapshot": 19, "label": "DFS · Enter 5: GREY, on the path 0 → 2 → 5."},
+        {"line": 17, "scene": "topological-sort", "step": "dfs", "snapshot": 20, "label": "DFS · 5 finished: BLACK. Everything that needs it is done. post = [4, 3, 1, 5]."},
+        {"line": 11, "scene": "topological-sort", "step": "dfs", "snapshot": 21, "label": "DFS · Back in 2, on the path 0 → 2."},
+        {"line": 17, "scene": "topological-sort", "step": "dfs", "snapshot": 22, "label": "DFS · 2 finished: BLACK. Everything that needs it is done. post = [4, 3, 1, 5, 2]."},
+        {"line": 11, "scene": "topological-sort", "step": "dfs", "snapshot": 23, "label": "DFS · Back in 0, on the path 0."},
+        {"line": 17, "scene": "topological-sort", "step": "dfs", "snapshot": 24, "label": "DFS · 0 finished: BLACK. Everything that needs it is done. post = [4, 3, 1, 5, 2, 0]."},
+        {"line": 21, "scene": "topological-sort", "step": "dfs", "snapshot": 25, "label": "DFS · 1 is finished already: skip it."},
+        {"line": 21, "scene": "topological-sort", "step": "dfs", "snapshot": 26, "label": "DFS · 2 is finished already: skip it."},
+        {"line": 21, "scene": "topological-sort", "step": "dfs", "snapshot": 27, "label": "DFS · 3 is finished already: skip it."},
+        {"line": 21, "scene": "topological-sort", "step": "dfs", "snapshot": 28, "label": "DFS · 4 is finished already: skip it."},
+        {"line": 21, "scene": "topological-sort", "step": "dfs", "snapshot": 29, "label": "DFS · 5 is finished already: skip it."},
+        {"line": 23, "scene": "topological-sort", "step": "dfs", "snapshot": 30, "label": "DFS · The finish order, reversed: 0, 2, 5, 1, 3, 4. Each course finished after all that need it, so reversed it comes before them."}
+      ]
     },
     {
       "id": "course-levels",
@@ -12951,7 +13154,7 @@
           },
           {
             "line": 18,
-            "message": "4 levels: [0]  [1, 2]  [3, 5]  [4]. With enough workers, 4 rounds instead of 6.",
+            "message": "4 levels: [0]  [1, 2]  [3, 5]  [4]. With enough workers, 4 rounds instead of 6: the longest chain.",
             "u": -1,
             "v": -1,
             "indeg": [0, 0, 0, 0, 0, 0],
@@ -13117,6 +13320,554 @@
             "result": "3, 5, 4"
           }
         ],
+        "cs_dfs": [
+          {
+            "line": 7,
+            "message": "Arrows built. Three-colour DFS: every course starts WHITE, not seen yet.",
+            "u": -1,
+            "v": -1,
+            "c": -1,
+            "color": [0, 0, 0, 0, 0, 0],
+            "path": [],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 21,
+            "message": "0 is not seen yet: search from it.",
+            "u": -1,
+            "v": -1,
+            "c": 0,
+            "color": [0, 0, 0, 0, 0, 0],
+            "path": [],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 0: GREY, on the path 0.",
+            "u": 0,
+            "v": -1,
+            "c": 0,
+            "color": [1, 0, 0, 0, 0, 0],
+            "path": [0],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "0 → 1: 1 is WHITE, not seen. Go into 1 first.",
+            "u": 0,
+            "v": 1,
+            "c": 0,
+            "color": [1, 0, 0, 0, 0, 0],
+            "path": [0],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 1: GREY, on the path 0 → 1.",
+            "u": 1,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 0, 0, 0],
+            "path": [0, 1],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "1 → 3: 3 is WHITE, not seen. Go into 3 first.",
+            "u": 1,
+            "v": 3,
+            "c": 0,
+            "color": [1, 1, 0, 0, 0, 0],
+            "path": [0, 1],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 3: GREY, on the path 0 → 1 → 3.",
+            "u": 3,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 0, 0],
+            "path": [0, 1, 3],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "3 → 4: 4 is WHITE, not seen. Go into 4 first.",
+            "u": 3,
+            "v": 4,
+            "c": 0,
+            "color": [1, 1, 0, 1, 0, 0],
+            "path": [0, 1, 3],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 4: GREY, on the path 0 → 1 → 3 → 4.",
+            "u": 4,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 1, 0],
+            "path": [0, 1, 3, 4],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "4 finished: BLACK. Everything that needs it is done. post = [4].",
+            "u": 4,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 2, 0],
+            "path": [0, 1, 3],
+            "post": [4],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Back in 3, on the path 0 → 1 → 3.",
+            "u": 3,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 2, 0],
+            "path": [0, 1, 3],
+            "post": [4],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "3 finished: BLACK. Everything that needs it is done. post = [4, 3].",
+            "u": 3,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 2, 2, 0],
+            "path": [0, 1],
+            "post": [4, 3],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Back in 1, on the path 0 → 1.",
+            "u": 1,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 2, 2, 0],
+            "path": [0, 1],
+            "post": [4, 3],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "1 finished: BLACK. Everything that needs it is done. post = [4, 3, 1].",
+            "u": 1,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 0, 2, 2, 0],
+            "path": [0],
+            "post": [4, 3, 1],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Back in 0, on the path 0.",
+            "u": 0,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 0, 2, 2, 0],
+            "path": [0],
+            "post": [4, 3, 1],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "0 → 2: 2 is WHITE, not seen. Go into 2 first.",
+            "u": 0,
+            "v": 2,
+            "c": 0,
+            "color": [1, 2, 0, 2, 2, 0],
+            "path": [0],
+            "post": [4, 3, 1],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 2: GREY, on the path 0 → 2.",
+            "u": 2,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 1, 2, 2, 0],
+            "path": [0, 2],
+            "post": [4, 3, 1],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "2 → 3: 3 is BLACK, already finished. Nothing to do.",
+            "u": 2,
+            "v": 3,
+            "c": 0,
+            "color": [1, 2, 1, 2, 2, 0],
+            "path": [0, 2],
+            "post": [4, 3, 1],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "2 → 5: 5 is WHITE, not seen. Go into 5 first.",
+            "u": 2,
+            "v": 5,
+            "c": 0,
+            "color": [1, 2, 1, 2, 2, 0],
+            "path": [0, 2],
+            "post": [4, 3, 1],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 5: GREY, on the path 0 → 2 → 5.",
+            "u": 5,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 1, 2, 2, 1],
+            "path": [0, 2, 5],
+            "post": [4, 3, 1],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "5 finished: BLACK. Everything that needs it is done. post = [4, 3, 1, 5].",
+            "u": 5,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 1, 2, 2, 2],
+            "path": [0, 2],
+            "post": [4, 3, 1, 5],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Back in 2, on the path 0 → 2.",
+            "u": 2,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 1, 2, 2, 2],
+            "path": [0, 2],
+            "post": [4, 3, 1, 5],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "2 finished: BLACK. Everything that needs it is done. post = [4, 3, 1, 5, 2].",
+            "u": 2,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 2, 2, 2, 2],
+            "path": [0],
+            "post": [4, 3, 1, 5, 2],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Back in 0, on the path 0.",
+            "u": 0,
+            "v": -1,
+            "c": 0,
+            "color": [1, 2, 2, 2, 2, 2],
+            "path": [0],
+            "post": [4, 3, 1, 5, 2],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "0 finished: BLACK. Everything that needs it is done. post = [4, 3, 1, 5, 2, 0].",
+            "u": 0,
+            "v": -1,
+            "c": 0,
+            "color": [2, 2, 2, 2, 2, 2],
+            "path": [],
+            "post": [4, 3, 1, 5, 2, 0],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 21,
+            "message": "1 is finished already: skip it.",
+            "u": -1,
+            "v": -1,
+            "c": 1,
+            "color": [2, 2, 2, 2, 2, 2],
+            "path": [],
+            "post": [4, 3, 1, 5, 2, 0],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 21,
+            "message": "2 is finished already: skip it.",
+            "u": -1,
+            "v": -1,
+            "c": 2,
+            "color": [2, 2, 2, 2, 2, 2],
+            "path": [],
+            "post": [4, 3, 1, 5, 2, 0],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 21,
+            "message": "3 is finished already: skip it.",
+            "u": -1,
+            "v": -1,
+            "c": 3,
+            "color": [2, 2, 2, 2, 2, 2],
+            "path": [],
+            "post": [4, 3, 1, 5, 2, 0],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 21,
+            "message": "4 is finished already: skip it.",
+            "u": -1,
+            "v": -1,
+            "c": 4,
+            "color": [2, 2, 2, 2, 2, 2],
+            "path": [],
+            "post": [4, 3, 1, 5, 2, 0],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 21,
+            "message": "5 is finished already: skip it.",
+            "u": -1,
+            "v": -1,
+            "c": 5,
+            "color": [2, 2, 2, 2, 2, 2],
+            "path": [],
+            "post": [4, 3, 1, 5, 2, 0],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 23,
+            "message": "The finish order, reversed: 0, 2, 5, 1, 3, 4. Each course finished after all that need it, so reversed it comes before them.",
+            "u": -1,
+            "v": -1,
+            "c": 5,
+            "color": [2, 2, 2, 2, 2, 2],
+            "path": [],
+            "post": [4, 3, 1, 5, 2, 0],
+            "back": -1,
+            "result": "0, 2, 5, 1, 3, 4"
+          }
+        ],
+        "cs_dfs_cyc": [
+          {
+            "line": 7,
+            "message": "Arrows built. Three-colour DFS: every course starts WHITE, not seen yet.",
+            "u": -1,
+            "v": -1,
+            "c": -1,
+            "color": [0, 0, 0, 0, 0, 0],
+            "path": [],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 21,
+            "message": "0 is not seen yet: search from it.",
+            "u": -1,
+            "v": -1,
+            "c": 0,
+            "color": [0, 0, 0, 0, 0, 0],
+            "path": [],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 0: GREY, on the path 0.",
+            "u": 0,
+            "v": -1,
+            "c": 0,
+            "color": [1, 0, 0, 0, 0, 0],
+            "path": [0],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "0 → 1: 1 is WHITE, not seen. Go into 1 first.",
+            "u": 0,
+            "v": 1,
+            "c": 0,
+            "color": [1, 0, 0, 0, 0, 0],
+            "path": [0],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 1: GREY, on the path 0 → 1.",
+            "u": 1,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 0, 0, 0],
+            "path": [0, 1],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "1 → 3: 3 is WHITE, not seen. Go into 3 first.",
+            "u": 1,
+            "v": 3,
+            "c": 0,
+            "color": [1, 1, 0, 0, 0, 0],
+            "path": [0, 1],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 3: GREY, on the path 0 → 1 → 3.",
+            "u": 3,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 0, 0],
+            "path": [0, 1, 3],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 14,
+            "message": "3 → 4: 4 is WHITE, not seen. Go into 4 first.",
+            "u": 3,
+            "v": 4,
+            "c": 0,
+            "color": [1, 1, 0, 1, 0, 0],
+            "path": [0, 1, 3],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "Enter 4: GREY, on the path 0 → 1 → 3 → 4.",
+            "u": 4,
+            "v": -1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 1, 0],
+            "path": [0, 1, 3, 4],
+            "post": [],
+            "back": -1,
+            "result": ""
+          },
+          {
+            "line": 12,
+            "message": "4 → 1: 1 is GREY, still on the path 0 → 1 → 3 → 4. A back edge.",
+            "u": 4,
+            "v": 1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 1, 0],
+            "path": [0, 1, 3, 4],
+            "post": [],
+            "back": 1,
+            "result": ""
+          },
+          {
+            "line": 13,
+            "message": "A cycle: 0 → 1 → 3 → 4 → 1. No order can put each of these first.",
+            "u": 4,
+            "v": 1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 1, 0],
+            "path": [0, 1, 3, 4],
+            "post": [],
+            "back": 1,
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "A cycle was found: return [], no order exists.",
+            "u": 4,
+            "v": 1,
+            "c": 0,
+            "color": [1, 1, 0, 1, 1, 0],
+            "path": [0, 1, 3, 4],
+            "post": [],
+            "back": 1,
+            "result": ""
+          }
+        ],
+        "cs_nodes_cyc": [
+          {
+            "x": -4.5,
+            "y": 2.4,
+            "adj": [1, 2]
+          },
+          {
+            "x": -2.0,
+            "y": 3.5,
+            "adj": [3]
+          },
+          {
+            "x": -2.0,
+            "y": 1.3,
+            "adj": [3, 5]
+          },
+          {
+            "x": 0.5,
+            "y": 2.4,
+            "adj": [4]
+          },
+          {
+            "x": 3.0,
+            "y": 2.4,
+            "adj": [1]
+          },
+          {"x": 0.5, "y": 0.2, "adj": []}
+        ],
         "cs_tones": [
           {"color": "#77bfae"},
           {"color": "#9dbde3"},
@@ -13129,6 +13880,12 @@
           {"text": "taking now", "color": "#f1c65b"},
           {"text": "taken", "color": "#3a4757"}
         ],
+        "cs_key_dfs": [
+          {"text": "WHITE: not seen", "color": "#56677c"},
+          {"text": "GREY: on the path", "color": "#e67db0"},
+          {"text": "visiting now", "color": "#f1c65b"},
+          {"text": "BLACK: finished", "color": "#3a4757"}
+        ],
         "cs_key_down": [
           {"text": "failed", "color": "#e0645c"},
           {"text": "down too", "color": "#e67db0"},
@@ -13136,7 +13893,7 @@
           {"text": "still up", "color": "#56677c"}
         ]
       },
-      "markdown": "# 2. Course Schedule (topological sort)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Topological sort (Kahn / DFS)\n\n**Why it is here.** Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Course Schedule | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Find a valid dependency order (+ affected services, cycle on a new edge) | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Order a framework dependency graph for parallel Xcode compilation | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | Topological sort problem (Ads org) | Senior | Onsite coding | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 207: Course Schedule\n- LeetCode 210: Course Schedule II\n\n## Follow-ups interviewers ask\n\n- Return the order, not just yes/no (LC 210)\n- Group into levels that can run in parallel (Apple)\n- Which services fail when one shuts down (Amazon)\n- Does adding an edge create a cycle (Amazon)\n\n## Already in AlgeBench\n\n- Graph algorithms: topological sort\n- Graph algorithms: cycle detection\n\n## The steps of this scene\n\n1. **The problem**: Can every course be finished given its prerequisites, and in what order?\n2. **Brute force first**: Try orders until one works: factorial time.\n3. **The insight**: A course with nothing left to wait for can go now. Taking it frees others; a cycle is what never frees up.\n4. **The optimal solution**: Kahn's algorithm: count indegrees, take zeros from a queue, and compare the count taken with n.\n5. **Follow-up: levels that run in parallel**: Take each round of zeros together: the build steps that can compile at once.\n6. **Follow-up: what fails downstream**: From a failed service, everything reachable along the dependency edges.\n7. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 3. Rate limiter (coding and design).",
+      "markdown": "# 2. Course Schedule (topological sort)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Topological sort (Kahn / DFS)\n\n**Why it is here.** Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Course Schedule | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Find a valid dependency order (+ affected services, cycle on a new edge) | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Order a framework dependency graph for parallel Xcode compilation | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | Topological sort problem (Ads org) | Senior | Onsite coding | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 207: Course Schedule\n- LeetCode 210: Course Schedule II\n\n## Follow-ups interviewers ask\n\n- Return the order, not just yes/no (LC 210)\n- Group into levels that can run in parallel (Apple)\n- Which services fail when one shuts down (Amazon)\n- Does adding an edge create a cycle (Amazon)\n\n## Already in AlgeBench\n\n- Graph algorithms: topological sort\n- Graph algorithms: cycle detection\n\n## The steps of this scene\n\n1. **The problem**: Can every course be finished given its prerequisites, and in what order?\n2. **The DFS solution**: Go deep, finish last: three colours and the reversed finish order.\n3. **DFS meets a cycle**: A course met again while still on the path is a cycle.\n4. **Brute force first**: Try orders until one works: factorial time.\n5. **The insight**: A course with nothing left to wait for can go now. Taking it frees others; a cycle is what never frees up.\n6. **The optimal solution**: Kahn's algorithm: count indegrees, take zeros from a queue, and compare the count taken with n.\n7. **Follow-up: levels that run in parallel**: Take each round of zeros together: the build steps that can compile at once.\n8. **Follow-up: what fails downstream**: From a failed service, everything reachable along the dependency edges.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 3. Rate limiter (coding and design).",
       "prompt": "Interview question 2 of the study list: Course Schedule (topological sort). Pattern: Topological sort (Kahn / DFS). Asked at Google, Amazon, Apple, Netflix. Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Return the order, not just yes/no (LC 210); Group into levels that can run in parallel (Apple); Which services fail when one shuts down (Amazon); Does adding an edge create a cycle (Amazon)).",
       "elements": [
         {
@@ -13370,6 +14127,284 @@
               "position": [-0.5, -3.9, 0],
               "color": "#f1c65b",
               "fontSize": 13
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [0.0, -0.3, 15.0],
+            "target": [0.0, -0.3, 0]
+          },
+          "id": "dfs",
+          "title": "The DFS solution",
+          "description": "The intuitive first answer: a three-colour DFS. Go as deep as the arrows lead; a course finishes once every course that needs it has. Reversed, the finish order is an order. O(V + E).",
+          "descriptionExpr": "dataTable('cs_dfs', frame, 'message')",
+          "prompt": "Step through. When a course turns BLACK, ask why everything that needs it is already finished. At the end, ask why the finish order is reversed. Later, after Kahn, compare the two orders (both valid, different).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 30, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "course-schedule-dfs",
+            "lineExpr": "dataTable('cs_dfs', frame, 'line')",
+            "codeNames": {"WHITE": "0", "GREY": "1", "BLACK": "2"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "cs-graph",
+              "type": "graph",
+              "label": "pre → course",
+              "labelSide": "top",
+              "lengthExpr": "6",
+              "valueExpr": "idx",
+              "positionExpr": ["dataTable('cs_nodes', idx, 'x')", "dataTable('cs_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.85,
+              "nodeHeight": 0.85,
+              "nodeCornerRadius": 0.42,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('cs_dfs', frame, 'back') ? '#e0645c' : (idx == dataTable('cs_dfs', frame, 'u') ? '#f1c65b' : (arrayAt(dataTable('cs_dfs', frame, 'color'), idx) == 2 ? '#3a4757' : (arrayAt(dataTable('cs_dfs', frame, 'color'), idx) == 1 ? '#e67db0' : (idx == dataTable('cs_dfs', frame, 'v') ? '#58c9a3' : '#56677c'))))",
+              "connectTo": {"indexExpr": "dataTable('cs_nodes', idx, 'adj')", "pinned": true, "arrow": true, "bendExpr": "0.06", "color": "#7f93aa", "colorExpr": "idx == dataTable('cs_dfs', frame, 'u') and to == dataTable('cs_dfs', frame, 'v') ? (dataTable('cs_dfs', frame, 'back') >= 0 ? '#e0645c' : '#f1c65b') : ''", "highlightExpr": "not equalText(idx == dataTable('cs_dfs', frame, 'u') and to == dataTable('cs_dfs', frame, 'v') ? (dataTable('cs_dfs', frame, 'back') >= 0 ? '#e0645c' : '#f1c65b') : '', '')", "widthExpr": "1.4"}
+            },
+            {
+              "id": "cs-d-color",
+              "type": "array",
+              "label": "color",
+              "labelSide": "left",
+              "origin": [-3.6, -1.3, 0],
+              "cellSize": 0.95,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "6",
+              "valueExpr": "arrayAt(dataTable('cs_dfs', frame, 'color'), idx)",
+              "colorExpr": "arrayAt(dataTable('cs_dfs', frame, 'color'), idx) == 2 ? '#3a4757' : (arrayAt(dataTable('cs_dfs', frame, 'color'), idx) == 1 ? '#e67db0' : '')",
+              "highlightExpr": "idx == dataTable('cs_dfs', frame, 'v')",
+              "codeSymbol": "color"
+            },
+            {
+              "id": "cs-d-path",
+              "type": "array",
+              "label": "path",
+              "labelSide": "left",
+              "origin": [-3.6, -2.5, 0],
+              "cellSize": 0.95,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('cs_dfs', frame, 'path'))",
+              "valueExpr": "arrayAt(dataTable('cs_dfs', frame, 'path'), idx)",
+              "color": "#e67db0",
+              "showIndices": false
+            },
+            {
+              "id": "cs-d-post",
+              "type": "array",
+              "label": "post",
+              "labelSide": "left",
+              "origin": [-3.6, -3.7, 0],
+              "cellSize": 0.95,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('cs_dfs', frame, 'post'))",
+              "valueExpr": "arrayAt(dataTable('cs_dfs', frame, 'post'), idx)",
+              "color": "#77bfae",
+              "codeSymbol": "post",
+              "showIndices": false
+            },
+            {
+              "id": "cs-u",
+              "type": "expression_label",
+              "position": [4.4, -1.3, 0],
+              "textExpr": "dataTable('cs_dfs', frame, 'u') < 0 ? 'u: —' : concat('u = ', string(dataTable('cs_dfs', frame, 'u')))"
+            },
+            {
+              "id": "cs-v",
+              "type": "expression_label",
+              "position": [4.4, -2.2, 0],
+              "textExpr": "dataTable('cs_dfs', frame, 'v') < 0 ? 'v: —' : concat('v = ', string(dataTable('cs_dfs', frame, 'v')))"
+            },
+            {
+              "id": "cs-result",
+              "type": "expression_label",
+              "position": [4.4, -3.4, 0],
+              "textExpr": "dataTable('cs_dfs', frame, 'back') >= 0 ? 'cycle: no order' : (equalText(dataTable('cs_dfs', frame, 'result'), '') ? '' : concat('order: ', dataTable('cs_dfs', frame, 'result')))"
+            },
+            {
+              "id": "cs-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('cs_key_dfs', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-4.05 + idx * 2.7", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('cs_key_dfs', idx, 'color')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [0.0, -0.3, 15.0],
+            "target": [0.0, -0.3, 0]
+          },
+          "id": "dfs-cycle",
+          "title": "DFS meets a cycle",
+          "description": "What if 1 also needed 4 (an arrow 4 → 1)? The search walks 0 → 1 → 3 → 4 and meets 1 again while it is still GREY, on the path. That arrow is a back edge: a cycle, so no order exists.",
+          "descriptionExpr": "dataTable('cs_dfs_cyc', frame, 'message')",
+          "prompt": "Before stepping, ask the learner to predict where the search first meets a GREY course. At the red arrow, ask why GREY means a cycle and BLACK would not (a BLACK course and everything its arrows lead to are finished, so it cannot lead back to the path).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 11, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "course-schedule-dfs",
+            "lineExpr": "dataTable('cs_dfs_cyc', frame, 'line')",
+            "codeNames": {"WHITE": "0", "GREY": "1", "BLACK": "2"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "cs-graph",
+              "type": "graph",
+              "label": "pre → course",
+              "labelSide": "top",
+              "lengthExpr": "6",
+              "valueExpr": "idx",
+              "positionExpr": ["dataTable('cs_nodes', idx, 'x')", "dataTable('cs_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.85,
+              "nodeHeight": 0.85,
+              "nodeCornerRadius": 0.42,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('cs_dfs_cyc', frame, 'back') ? '#e0645c' : (idx == dataTable('cs_dfs_cyc', frame, 'u') ? '#f1c65b' : (arrayAt(dataTable('cs_dfs_cyc', frame, 'color'), idx) == 2 ? '#3a4757' : (arrayAt(dataTable('cs_dfs_cyc', frame, 'color'), idx) == 1 ? '#e67db0' : (idx == dataTable('cs_dfs_cyc', frame, 'v') ? '#58c9a3' : '#56677c'))))",
+              "connectTo": {"indexExpr": "dataTable('cs_nodes_cyc', idx, 'adj')", "pinned": true, "arrow": true, "bendExpr": "0.06", "color": "#7f93aa", "colorExpr": "idx == dataTable('cs_dfs_cyc', frame, 'u') and to == dataTable('cs_dfs_cyc', frame, 'v') ? (dataTable('cs_dfs_cyc', frame, 'back') >= 0 ? '#e0645c' : '#f1c65b') : ''", "highlightExpr": "not equalText(idx == dataTable('cs_dfs_cyc', frame, 'u') and to == dataTable('cs_dfs_cyc', frame, 'v') ? (dataTable('cs_dfs_cyc', frame, 'back') >= 0 ? '#e0645c' : '#f1c65b') : '', '')", "widthExpr": "1.4"}
+            },
+            {
+              "id": "cs-d-color",
+              "type": "array",
+              "label": "color",
+              "labelSide": "left",
+              "origin": [-3.6, -1.3, 0],
+              "cellSize": 0.95,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "6",
+              "valueExpr": "arrayAt(dataTable('cs_dfs_cyc', frame, 'color'), idx)",
+              "colorExpr": "arrayAt(dataTable('cs_dfs_cyc', frame, 'color'), idx) == 2 ? '#3a4757' : (arrayAt(dataTable('cs_dfs_cyc', frame, 'color'), idx) == 1 ? '#e67db0' : '')",
+              "highlightExpr": "idx == dataTable('cs_dfs_cyc', frame, 'v')",
+              "codeSymbol": "color"
+            },
+            {
+              "id": "cs-d-path",
+              "type": "array",
+              "label": "path",
+              "labelSide": "left",
+              "origin": [-3.6, -2.5, 0],
+              "cellSize": 0.95,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('cs_dfs_cyc', frame, 'path'))",
+              "valueExpr": "arrayAt(dataTable('cs_dfs_cyc', frame, 'path'), idx)",
+              "color": "#e67db0",
+              "showIndices": false
+            },
+            {
+              "id": "cs-d-post",
+              "type": "array",
+              "label": "post",
+              "labelSide": "left",
+              "origin": [-3.6, -3.7, 0],
+              "cellSize": 0.95,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('cs_dfs_cyc', frame, 'post'))",
+              "valueExpr": "arrayAt(dataTable('cs_dfs_cyc', frame, 'post'), idx)",
+              "color": "#77bfae",
+              "codeSymbol": "post",
+              "showIndices": false
+            },
+            {
+              "id": "cs-u",
+              "type": "expression_label",
+              "position": [4.4, -1.3, 0],
+              "textExpr": "dataTable('cs_dfs_cyc', frame, 'u') < 0 ? 'u: —' : concat('u = ', string(dataTable('cs_dfs_cyc', frame, 'u')))"
+            },
+            {
+              "id": "cs-v",
+              "type": "expression_label",
+              "position": [4.4, -2.2, 0],
+              "textExpr": "dataTable('cs_dfs_cyc', frame, 'v') < 0 ? 'v: —' : concat('v = ', string(dataTable('cs_dfs_cyc', frame, 'v')))"
+            },
+            {
+              "id": "cs-result",
+              "type": "expression_label",
+              "position": [4.4, -3.4, 0],
+              "textExpr": "dataTable('cs_dfs_cyc', frame, 'back') >= 0 ? 'cycle: no order' : (equalText(dataTable('cs_dfs_cyc', frame, 'result'), '') ? '' : concat('order: ', dataTable('cs_dfs_cyc', frame, 'result')))"
+            },
+            {
+              "id": "cs-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('cs_key_dfs', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-4.05 + idx * 2.7", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('cs_key_dfs', idx, 'color')"
             }
           ]
         },
