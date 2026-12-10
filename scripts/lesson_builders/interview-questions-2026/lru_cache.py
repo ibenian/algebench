@@ -674,8 +674,6 @@ def steps(card_ids, keep):
          'description': 'The map finds a node in O(1); the doubly linked list moves or drops a node in O(1). Each does what the other cannot.',
          'prompt': 'Explain why both structures are needed: a map alone has no order; a list alone must be searched. Ask why the list must be doubly linked (unlinking needs the node before it) and why the node stores its key (eviction must delete the map entry).',
          'remove': clear,
-         # The code the picture is of: without it the Code panel keeps the brute-force file (a plain list) from before.
-         'codeRef': {'file': 'lru-cache', 'line': line_of(OPTIMAL_SOURCE, 'self.map = {}')},
          'add': [*keep, *at_frame([e for e in optimal_elements() if e['id'] in ('list', 'map')], moment),
                  note('why-map', 'map: key → node, found in O(1)', [4.6, -2.3, 0], BLUE),
                  note('why-list', 'list: order = recency; unlink and relink in O(1)', [1.8, 3.4, 0], TEAL),

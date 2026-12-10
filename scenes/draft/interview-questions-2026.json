@@ -7635,7 +7635,6 @@
             {"id": "*"},
             {"type": "slider"}
           ],
-          "codeRef": {"file": "lru-cache", "line": 10},
           "add": [
             {
               "id": "grid",
@@ -13461,7 +13460,6 @@
           "title": "The insight",
           "description": "A course that waits for nothing (indegree 0, pink) can go now. Taking it frees the courses that needed it. On a cycle every course waits for another, so none of them ever gets to 0: what is never taken is the cycle.",
           "prompt": "Show the pink course 0: nothing points at it. Ask what taking it changes (1 and 2 each lose a prerequisite). Then ask: if 1 also needed 4, which courses could never be taken (1, 3 and 4 wait on each other), and how would an algorithm notice (they never reach indegree 0)?",
-          "codeRef": {"file": "course-schedule", "line": 10},
           "remove": [
             {"id": "*"},
             {"type": "slider"}

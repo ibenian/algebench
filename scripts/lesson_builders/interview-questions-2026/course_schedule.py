@@ -502,7 +502,6 @@ def steps(card_ids, keep):
         {'id': 'insight', 'camera': still, 'title': 'The insight',
          'description': 'A course that waits for nothing (indegree 0, pink) can go now. Taking it frees the courses that needed it. On a cycle every course waits for another, so none of them ever gets to 0: what is never taken is the cycle.',
          'prompt': 'Show the pink course 0: nothing points at it. Ask what taking it changes (1 and 2 each lose a prerequisite). Then ask: if 1 also needed 4, which courses could never be taken (1, 3 and 4 wait on each other), and how would an algorithm notice (they never reach indegree 0)?',
-         'codeRef': {'file': 'course-schedule', 'line': line_of(SOURCE, 'queue = deque(')},
          'remove': clear, 'add': [*keep, at_frame(plain, ready), at_frame(indeg, ready),
                                   *side('cs-ins', [('pink: indegree 0, take it; that frees 1 and 2', PINK),
                                                    ('if 1 also needed 4: 1 → 3 → 4 → 1 never reach 0', RED),
