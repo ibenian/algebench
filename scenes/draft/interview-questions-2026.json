@@ -2145,7 +2145,188 @@
         {"line": 26, "scene": "lfu-cache", "step": "run", "snapshot": 80, "label": "LFU · Done: every call in O(1). Key 1, used often, outlived 2, used once, though 2 was more recent."}
       ]
     },
-    {"id": "lfu-remove", "path": "interview/lfu_remove.py", "language": "python", "source": "class LFUCache:\n    # ... __init__, _touch, get and put as before ...\n\n    def remove(self, key):\n        if key not in self.vals:\n            return\n        c = self.counts.pop(key)\n        del self.vals[key]\n        del self.groups[c][key]\n        if not self.groups[c]:\n            del self.groups[c]\n            if self.min_count == c:\n                # No key moved up and none came in: the next count in use could be any of them.\n                self.min_count = min(self.groups) if self.groups else 0   # O(groups), up to O(n)"}
+    {
+      "id": "lfu-remove",
+      "path": "interview/lfu_remove.py",
+      "language": "python",
+      "source": "class LFUCache:\n    # ... __init__, _touch, get and put as before ...\n\n    def remove(self, key):\n        if key not in self.vals:\n            return\n        c = self.counts.pop(key)\n        del self.vals[key]\n        del self.groups[c][key]\n        if not self.groups[c]:\n            del self.groups[c]\n            if self.min_count == c:\n                # No key moved up and none came in: the next count in use could be any of them.\n                self.min_count = min(self.groups) if self.groups else 0   # O(groups), up to O(n)",
+      "sections": [
+        {"id": "lfu-rm-miss", "title": "A missing key: nothing to remove", "from": 1, "to": 6, "hint": "The cache holds only what vals holds: a key not there has no count and no group."},
+        {"id": "lfu-rm-out", "title": "Out of vals, counts and its group", "from": 7, "to": 9, "hint": "Three O(1) deletes: the count says which group the key is in, and an OrderedDict deletes any key."},
+        {"id": "lfu-rm-min", "title": "The lowest group emptied: search for the next", "from": 10, "to": 14, "hint": "No key moved up and none came in, so min_count cannot follow along: the next count in use could be any of them.", "prompt": "Explain why remove, unlike get and put, has to search for the new min_count, what that costs, and how keeping the groups in a linked list by count makes it O(1)."}
+      ],
+      "annotations": [
+        {
+          "name": "remove",
+          "text": "Deletes a key: $O(1)$, except when it empties the lowest group, where finding the next lowest is $O(\\text{groups})$, up to $O(n)$.",
+          "concepts": {
+            "main": "dsa.lfu-cache",
+            "related": ["dsa.cache-eviction"]
+          },
+          "see": {"file": "lfu-cache", "label": "the LFU cache it extends"}
+        },
+        {"name": "self.counts", "text": "How many times each key has been used. `pop` reads the key's count, which names its group, and forgets it."},
+        {"name": "groups", "text": "Count → an `OrderedDict` of the keys used that many times. Deleting a key from its group is $O(1)$."},
+        {"name": "self.groups", "text": "Count → an `OrderedDict` of the keys used that many times. Deleting a key from its group is $O(1)$."},
+        {"name": "self.min_count", "text": "The lowest count in use: what eviction reads. get and put keep it right by +1 or a reset to 1; remove can leave a gap of any size below the next count."},
+        {"line": 12, "text": "Only an emptied *lowest* group matters: emptying any other leaves min_count right."},
+        {"line": 14, "text": "`min(self.groups)` looks at every count in use: $O(\\text{groups})$, up to $O(n)$. With the groups in a linked list ordered by count, the next lowest is the next node: $O(1)$ (LeetCode 432)."}
+      ],
+      "structure": {
+        "title": "remove(3): the lowest group empties, and no key moves up",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "states",
+            "layout": "row",
+            "items": [
+              {
+                "kind": "group",
+                "id": "before",
+                "frame": true,
+                "title": "before remove(3)",
+                "layout": "row",
+                "items": [
+                  {"kind": "value", "id": "min-before", "label": "self.min_count", "value": 2, "tone": "warn"},
+                  {
+                    "kind": "map",
+                    "id": "g-before",
+                    "label": "self.groups",
+                    "header": ["count", "keys"],
+                    "entries": [
+                      {
+                        "key": 2,
+                        "value": {
+                          "kind": "list",
+                          "id": "g-before-g2",
+                          "doubly": true,
+                          "null": false,
+                          "head": false,
+                          "tail": false,
+                          "items": [
+                            {"id": "k3", "value": 3, "tone": "bad"}
+                          ]
+                        }
+                      },
+                      {
+                        "key": 4,
+                        "value": {
+                          "kind": "list",
+                          "id": "g-before-g4",
+                          "doubly": true,
+                          "null": false,
+                          "head": false,
+                          "tail": false,
+                          "items": [
+                            {"id": "k1", "value": 1}
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "after",
+                "frame": true,
+                "title": "after: min(self.groups)",
+                "layout": "row",
+                "items": [
+                  {"kind": "value", "id": "min-after", "label": "self.min_count", "value": 4, "tone": "good"},
+                  {
+                    "kind": "map",
+                    "id": "g-after",
+                    "label": "self.groups",
+                    "header": ["count", "keys"],
+                    "entries": [
+                      {
+                        "key": 4,
+                        "value": {
+                          "kind": "list",
+                          "id": "g-after-g4",
+                          "doubly": true,
+                          "null": false,
+                          "head": false,
+                          "tail": false,
+                          "items": [
+                            {"id": "k1", "value": 1}
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "note": "count 3 has no keys: a search, O(groups), finds 4"
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "fix",
+            "frame": true,
+            "title": "O(1) remove: the groups in a doubly linked list by count (LeetCode 432)",
+            "items": [
+              {
+                "kind": "list",
+                "id": "buckets",
+                "doubly": true,
+                "null": false,
+                "head": "min",
+                "tail": false,
+                "items": [
+                  {
+                    "id": "c2",
+                    "fields": [
+                      {"name": "count", "value": 2},
+                      {"name": "keys", "value": "3"}
+                    ],
+                    "tone": "muted"
+                  },
+                  {
+                    "id": "c4",
+                    "fields": [
+                      {"name": "count", "value": 4},
+                      {"name": "keys", "value": "1"}
+                    ],
+                    "tone": "good"
+                  }
+                ],
+                "note": "group 2 empties: unlink it, and the head is the new lowest"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "lowest", "from": "min-before", "to": "g-before.2.key", "line": "dashed", "tone": "warn", "label": "lowest"},
+          {"id": "next-lowest", "from": "min-after", "to": "g-after.4.key", "line": "dashed", "tone": "good", "label": "found"}
+        ],
+        "caption": "get and put move min_count by +1 or back to 1; remove can leave a gap, so it searches, unless the groups are linked in count order."
+      },
+      "recipe": {
+        "title": "remove(key) on the LFU cache",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Missing key", "text": "not in vals → return"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Take it out", "text": "c = counts.pop(key) · del vals[key] · del groups[c][key]: O(1)"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Group c empty?", "text": "del groups[c]"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "It was the lowest", "text": "min_count = min(groups): O(groups), up to O(n)", "tone": "accent"},
+          {"kind": "box", "id": "s4", "shape": "rect", "title": "O(1) instead", "text": "groups in a doubly linked list by count · unlink the empty one · head = lowest", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"},
+          {"from": "s3", "to": "s4"}
+        ],
+        "caption": "Only remove can empty the lowest group with nothing moving up: that is where the search comes back."
+      }
+    }
   ],
   "codeDerivations": [
     {

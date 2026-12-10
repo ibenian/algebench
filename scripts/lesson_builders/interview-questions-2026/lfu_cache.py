@@ -377,6 +377,75 @@ REMOVE_SOURCE = """class LFUCache:
                 self.min_count = min(self.groups) if self.groups else 0   # O(groups), up to O(n)"""
 
 
+def sections_remove():
+    s = REMOVE_SOURCE
+    return [
+        {'id': 'lfu-rm-miss', 'title': 'A missing key: nothing to remove', 'from': line_of(s, 'class LFUCache'), 'to': line_of(s, 'return'),
+         'hint': 'The cache holds only what vals holds: a key not there has no count and no group.'},
+        {'id': 'lfu-rm-out', 'title': 'Out of vals, counts and its group', 'from': line_of(s, 'c = self.counts.pop(key)'), 'to': line_of(s, 'del self.groups[c][key]'),
+         'hint': 'Three O(1) deletes: the count says which group the key is in, and an OrderedDict deletes any key.'},
+        {'id': 'lfu-rm-min', 'title': 'The lowest group emptied: search for the next', 'from': line_of(s, 'if not self.groups[c]'), 'to': line_of(s, 'min(self.groups)'),
+         'hint': 'No key moved up and none came in, so min_count cannot follow along: the next count in use could be any of them.',
+         'prompt': 'Explain why remove, unlike get and put, has to search for the new min_count, what that costs, and how keeping the groups in a linked list by count makes it O(1).'},
+    ]
+
+
+def annotations_remove():
+    s = REMOVE_SOURCE
+    return [
+        {'name': 'remove', 'text': 'Deletes a key: $O(1)$, except when it empties the lowest group, where finding the next lowest is $O(\\text{groups})$, up to $O(n)$.',
+         'concepts': {'main': 'dsa.lfu-cache', 'related': ['dsa.cache-eviction']}, 'see': {'file': 'lfu-cache', 'label': 'the LFU cache it extends'}},
+        {'name': 'counts', 'text': 'How many times each key has been used. `pop` reads the key\'s count, which names its group, and forgets it.'},
+        {'name': 'groups', 'text': 'Count → an `OrderedDict` of the keys used that many times. Deleting a key from its group is $O(1)$.'},
+        {'name': 'min_count', 'text': 'The lowest count in use: what eviction reads. get and put keep it right by +1 or a reset to 1; remove can leave a gap of any size below the next count.'},
+        {'line': line_of(s, 'if self.min_count == c'), 'text': 'Only an emptied *lowest* group matters: emptying any other leaves min_count right.'},
+        {'line': line_of(s, 'min(self.groups)'), 'text': '`min(self.groups)` looks at every count in use: $O(\\text{groups})$, up to $O(n)$. With the groups in a linked list ordered by count, the next lowest is the next node: $O(1)$ (LeetCode 432).'},
+    ]
+
+
+def structure_remove():
+    """remove(3) on the run's final state: the lowest group empties, and min_count must jump past an unused count. Then
+    the O(1) fix: the groups in a doubly linked list by count, so the next lowest is the next node."""
+    def groups(sid, entries):
+        return {'kind': 'map', 'id': sid, 'label': 'self.groups', 'header': ['count', 'keys'],
+                'entries': [{'key': c, 'value': {'kind': 'list', 'id': f'{sid}-g{c}', 'doubly': True, 'null': False, 'head': False, 'tail': False,
+                                                 'items': [{'id': f'k{k}', 'value': k} | ({'tone': tone} if tone else {}) for k, tone in keys]}}
+                            for c, keys in entries]}
+    bucket = lambda c, keys, tone=None: {'id': f'c{c}', 'fields': [{'name': 'count', 'value': c}, {'name': 'keys', 'value': keys}]} | ({'tone': tone} if tone else {})
+    return {
+        'title': 'remove(3): the lowest group empties, and no key moves up',
+        'layout': 'column', 'gap': 'lg', 'align': 'center',
+        'items': [
+            {'kind': 'group', 'id': 'states', 'layout': 'row', 'items': [
+                {'kind': 'group', 'id': 'before', 'frame': True, 'title': 'before remove(3)', 'layout': 'row', 'items': [
+                    {'kind': 'value', 'id': 'min-before', 'label': 'self.min_count', 'value': 2, 'tone': 'warn'},
+                    groups('g-before', [(2, [(3, 'bad')]), (4, [(1, None)])])]},
+                {'kind': 'group', 'id': 'after', 'frame': True, 'title': 'after: min(self.groups)', 'layout': 'row', 'items': [
+                    {'kind': 'value', 'id': 'min-after', 'label': 'self.min_count', 'value': 4, 'tone': 'good'},
+                    groups('g-after', [(4, [(1, None)])])],
+                 'note': 'count 3 has no keys: a search, O(groups), finds 4'},
+            ]},
+            {'kind': 'group', 'id': 'fix', 'frame': True, 'title': 'O(1) remove: the groups in a doubly linked list by count (LeetCode 432)', 'items': [
+                {'kind': 'list', 'id': 'buckets', 'doubly': True, 'null': False, 'head': 'min', 'tail': False,
+                 'items': [bucket(2, '3', 'muted'), bucket(4, '1', 'good')],
+                 'note': 'group 2 empties: unlink it, and the head is the new lowest'}]},
+        ],
+        'links': [{'id': 'lowest', 'from': 'min-before', 'to': 'g-before.2.key', 'line': 'dashed', 'tone': 'warn', 'label': 'lowest'},
+                  {'id': 'next-lowest', 'from': 'min-after', 'to': 'g-after.4.key', 'line': 'dashed', 'tone': 'good', 'label': 'found'}],
+        'caption': 'get and put move min_count by +1 or back to 1; remove can leave a gap, so it searches, unless the groups are linked in count order.',
+    }
+
+
+def recipe_remove():
+    return recipe('remove(key) on the LFU cache', [
+        {'title': 'Missing key', 'text': 'not in vals → return'},
+        {'title': 'Take it out', 'text': 'c = counts.pop(key) · del vals[key] · del groups[c][key]: O(1)'},
+        {'title': 'Group c empty?', 'text': 'del groups[c]'},
+        {'title': 'It was the lowest', 'text': 'min_count = min(groups): O(groups), up to O(n)', 'tone': 'accent'},
+        {'title': 'O(1) instead', 'text': 'groups in a doubly linked list by count · unlink the empty one · head = lowest', 'tone': 'good'},
+    ], 'Only remove can empty the lowest group with nothing moving up: that is where the search comes back.')
+
+
 def at_frame(elements, frame):
     """Elements read at one frame of the run: a still picture, for a step without the slider."""
     return json.loads(json.dumps(elements).replace(', frame, ', f', {frame}, '))
@@ -437,4 +506,7 @@ def scene_parts(keep):
          'prompt': 'Suggest writing LFU twice: with defaultdict(OrderedDict), then without it (a doubly linked list per count, like the LRU\'s Node). Then LeetCode 432, which keeps buckets by count in a linked list so both min and max are O(1).',
          'remove': clear, 'add': [*keep]},
     ]
-    return [file, {'id': 'lfu-remove', 'path': 'interview/lfu_remove.py', 'language': 'python', 'source': REMOVE_SOURCE}], data, steps
+    remove = {'id': 'lfu-remove', 'path': 'interview/lfu_remove.py', 'language': 'python', 'source': REMOVE_SOURCE,
+              'sections': cover(REMOVE_SOURCE, sections_remove()), 'annotations': hoverable(REMOVE_SOURCE, annotations_remove()),
+              'structure': structure_remove(), 'recipe': recipe_remove()}
+    return [file, remove], data, steps
