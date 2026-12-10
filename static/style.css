@@ -6725,8 +6725,19 @@ body:has(.push-array) #legend { display: none; }
 .cp-meter::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--fill, 0%); border-radius: 2px; background: #e3b04f; }
 .cp-mark.miss { border-left-color: #e0645c; } .cp-mark.miss .cp-status { color: #e0645c; }
 .cp-mark.noted .cp-n { opacity: 1; color: #d36ba6; text-decoration: underline dotted; }
-.cp-mark.cp-flash { animation: cp-flash .9s ease-out; }
+/* A line's ✓ as it appears (code-practice.ts rewardAt): the row and its typed text glow, the ✓ pops, a spark flies off.
+   --flash-delay resumes it after a redraw. */
+.cp-mark.cp-flash, .cp-line.cp-flash { animation: cp-flash .9s ease-out var(--flash-delay, 0ms); }
 @keyframes cp-flash { 0% { background: color-mix(in srgb, #4fb39a 55%, transparent); } 100% { background: transparent; } }
+.cp-mark.cp-flash .cp-status { animation: cp-check-pop .5s cubic-bezier(.2, 1.7, .4, 1) var(--flash-delay, 0ms) both; }
+@keyframes cp-check-pop { 0% { transform: scale(.2); opacity: 0; } 55% { transform: scale(1.6); opacity: 1; } 100% { transform: scale(1); } }
+.cp-mark.cp-flash .cp-status::after { content: '✦'; position: absolute; left: 60%; top: 0; color: #f1c65b; font-size: .8em; pointer-events: none;
+    animation: cp-check-spark .8s ease-out var(--flash-delay, 0ms) both; }
+@keyframes cp-check-spark { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(.9em, -.9em) scale(1.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .cp-mark.cp-flash .cp-status, .cp-mark.cp-flash .cp-status::after { animation: none; }
+    .cp-mark.cp-flash .cp-status::after { content: none; }
+}
 .cp-stack { position: relative; flex: 1; min-width: max-content; padding: 4px 0; }
 .cp-paint, .cp-input { font: inherit; tab-size: 4; white-space: pre; margin: 0; padding: 0 16px 0 .67em; letter-spacing: normal; }
 .cp-paint { color: var(--text-color); pointer-events: none; min-height: 3.8em; }

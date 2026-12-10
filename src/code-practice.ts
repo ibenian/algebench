@@ -33,6 +33,7 @@ import { renderMarkdown, sendAiPrompt } from '/labels.js';
 import { editsBetween, keystrokes, backspaces, keyDelay, findSelection } from '/code-assist-play.js';
 import { createCodeCanvas } from '/code-canvas.js';
 import { createMicrofeedback, planFeedback, isCue, nextCueOf } from '/code-microfeedback.js';
+import { playChime } from '/chime.js';
 import type { Achievement, FeedbackEvent } from '/code-microfeedback.js';
 import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
@@ -457,6 +458,21 @@ export function setupCodePractice(): void {
     const focusReportDefault = () => Math.round(window.innerHeight * .34);
     let attempt: Attempt = {text: '', peeked: [], reviews: {}, celebrated: []};
     let score: PracticeScore | null = null, tokens: CodeToken[] = [], tokenText = '';
+    /**
+     * A line's ✓ is rewarded as it appears: a ding, and its mark popping with a sparkle and the line glowing. The
+     * gutter and the painted text are redrawn on every keystroke, so each typed row's reward start is kept here and
+     * the redraw resumes it where it was (a negative delay), or the next key would cut it off.
+     */
+    const rewardAt = new Map<number, number>();
+    const REWARD_MS = 900;
+    const rewarding = (j: number): number | null => {
+        const at = rewardAt.get(j);
+        if (at == null) return null;
+        const elapsed = performance.now() - at;
+        if (elapsed < REWARD_MS) return elapsed;
+        rewardAt.delete(j);return null;
+    };
+    const markReward = (row: HTMLElement, elapsed: number) => { row.classList.add('cp-flash');row.style.setProperty('--flash-delay', `${-Math.round(elapsed)}ms`); };
     // Bug hunt: the assistant slipped one bug into the code and the learner looks for it. `saved` is the attempt as
     // it was (the hunt works on a copy, and nothing of it is stored); `before` the editor to put back; `secret` the
     // assistant's private note on the bug; `seen` the editor at the last turn, to tell what the learner added since.
@@ -827,6 +843,8 @@ export function setupCodePractice(): void {
                 : 'No line of the code is like this one';
             const note = notes.get(j + 1);
             if (note) { row.classList.add('noted');row.title += `\nCoach: ${note}`; }
+            const flash = t.exact ? rewarding(j) : null;
+            if (flash != null) markReward(row, flash);
             row.append(n, mark);return row;
         }));
         paintLines(typedLines);
@@ -888,6 +906,8 @@ export function setupCodePractice(): void {
             if (t && !t.neutral) row.classList.add(t.exact ? 'exact' : t.reference != null ? 'fuzzy' : text.trim() ? 'miss' : '');
             row.textContent = text || ' ';
             if (fresh && text) paintTokens(row, lineTokens(tokens, j + 1));
+            const flash = t?.exact ? rewarding(j) : null;
+            if (flash != null) markReward(row, flash);
             return row;
         }));
         // Room for the caret past the last character.
@@ -997,10 +1017,19 @@ export function setupCodePractice(): void {
     const meaningOk = new Map<string, Set<string>>();
     /** Lines just typed exactly flash; a section or the block reaching 100% is congratulated, once. */
     function cheerFor(before: PracticeScore, after: PracticeScore) {
+        // Every new ✓ the learner typed (not a line the AI assistant typed) is rewarded: seen and heard.
+        const aiTyped = new Set(after.lines.filter(l => l.assisted && l.typed != null).map(l => l.typed!));
+        let lines = 0;
         after.typed.forEach((t, j) => {
-            if (t.exact && !before.typed[j]?.exact) gutter.children[j]?.classList.add('cp-flash');
+            if (!t.exact || before.typed[j]?.exact || aiTyped.has(j)) return;
+            rewardAt.set(j, performance.now());lines++;
+            for (const row of [gutter.children[j], paint.children[j]]) if (row instanceof HTMLElement) markReward(row, 0);
         });
         const was = new Map(before.sections.map(s => [s.id, s.score]));
+        // One sound a keystroke: a section or the block completed by it rings the bigger one.
+        const completed = after.sections.some(s => s.score === 100 && was.get(s.id) !== 100) || (after.total === 100 && before.total !== 100);
+        if (completed) playChime('achieve');
+        else if (lines) playChime('line');
         const say = showCheer;
         for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
         const names = after.renamed ? ', with names of your own' : '';

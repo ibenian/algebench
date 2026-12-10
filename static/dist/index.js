@@ -60511,6 +60511,8 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 *   as one leaves.
 * - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
 *   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
+* - line: Type along's, a line typed exactly right (its ✓): one quick, light "ding" of two high notes, the smallest
+*   reward, quieter than achieve so a run of lines never tires the ear.
 * - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
 *   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
 */
@@ -60542,6 +60544,14 @@ var CUES = {
 		ring: .3,
 		wave: "triangle",
 		peak: .09
+	},
+	/** G6 then C7, almost together: a light ding, sine, soft. */
+	line: {
+		notes: [1568, 2093],
+		step: .045,
+		ring: .2,
+		wave: "sine",
+		peak: .06
 	},
 	/** D6, G6: a rounded "here it is", sine, soft. */
 	reveal: {
@@ -62011,6 +62021,25 @@ function setupCodePractice() {
 		celebrated: []
 	};
 	let score = null, tokens = [], tokenText = "";
+	/**
+	* A line's ✓ is rewarded as it appears: a ding, and its mark popping with a sparkle and the line glowing. The
+	* gutter and the painted text are redrawn on every keystroke, so each typed row's reward start is kept here and
+	* the redraw resumes it where it was (a negative delay), or the next key would cut it off.
+	*/
+	const rewardAt = /* @__PURE__ */ new Map();
+	const REWARD_MS = 900;
+	const rewarding = (j) => {
+		const at = rewardAt.get(j);
+		if (at == null) return null;
+		const elapsed = performance.now() - at;
+		if (elapsed < REWARD_MS) return elapsed;
+		rewardAt.delete(j);
+		return null;
+	};
+	const markReward = (row, elapsed) => {
+		row.classList.add("cp-flash");
+		row.style.setProperty("--flash-delay", `${-Math.round(elapsed)}ms`);
+	};
 	const huntPast = [];
 	let hunt = null, huntIdle = 0;
 	const SAID = {
@@ -62501,6 +62530,8 @@ function setupCodePractice() {
 				row.classList.add("noted");
 				row.title += `\nCoach: ${note}`;
 			}
+			const flash = t.exact ? rewarding(j) : null;
+			if (flash != null) markReward(row, flash);
 			row.append(n, mark);
 			return row;
 		}));
@@ -62568,6 +62599,8 @@ function setupCodePractice() {
 			if (t && !t.neutral) row.classList.add(t.exact ? "exact" : t.reference != null ? "fuzzy" : text.trim() ? "miss" : "");
 			row.textContent = text || " ";
 			if (fresh && text) paintTokens(row, lineTokens(tokens, j + 1));
+			const flash = t?.exact ? rewarding(j) : null;
+			if (flash != null) markReward(row, flash);
 			return row;
 		}));
 		paint.append(el("div", "cp-line"));
@@ -62728,10 +62761,17 @@ function setupCodePractice() {
 	const meaningOk = /* @__PURE__ */ new Map();
 	/** Lines just typed exactly flash; a section or the block reaching 100% is congratulated, once. */
 	function cheerFor(before, after) {
+		const aiTyped = new Set(after.lines.filter((l) => l.assisted && l.typed != null).map((l) => l.typed));
+		let lines = 0;
 		after.typed.forEach((t, j) => {
-			if (t.exact && !before.typed[j]?.exact) gutter.children[j]?.classList.add("cp-flash");
+			if (!t.exact || before.typed[j]?.exact || aiTyped.has(j)) return;
+			rewardAt.set(j, performance.now());
+			lines++;
+			for (const row of [gutter.children[j], paint.children[j]]) if (row instanceof HTMLElement) markReward(row, 0);
 		});
 		const was = new Map(before.sections.map((s) => [s.id, s.score]));
+		if (after.sections.some((s) => s.score === 100 && was.get(s.id) !== 100) || after.total === 100 && before.total !== 100) playChime("achieve");
+		else if (lines) playChime("line");
 		const say = showCheer;
 		for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
 		const names = after.renamed ? ", with names of your own" : "";
