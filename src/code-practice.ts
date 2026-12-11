@@ -796,6 +796,35 @@ export function setupCodePractice(): void {
     }
 
     let hadText = false;
+    /**
+     * The learner's caret, kept in view as they type or move it. The editor grows with the code, so what scrolls may
+     * be the editor or a panel around it (focus mode's body): each one that scrolls, from the editor out to Type
+     * along's own box, is moved just enough. Sideways, only the editor pans, as for the AI's caret.
+     */
+    let caretFrame = 0;
+    function followCaret() {
+        cancelAnimationFrame(caretFrame);
+        caretFrame = requestAnimationFrame(() => {
+            if (document.activeElement !== input) return;
+            const offset = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd;
+            const before = input.value.slice(0, offset).split('\n'), line = before.length - 1, col = before[line]!.length;
+            const row = paint.children[line] as HTMLElement | undefined;
+            if (!row) return;
+            measure();
+            const r = row.getBoundingClientRect(), margin = Math.min(24, r.height);
+            for (let box: HTMLElement | null = editor; box && root.contains(box); box = box.parentElement) {
+                if (!/(auto|scroll)/.test(getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight) continue;
+                const view = box.getBoundingClientRect(), top = r.top - view.top, bottom = r.bottom - view.top;
+                if (bottom > box.clientHeight - 6) box.scrollTop += bottom - box.clientHeight + margin;
+                else if (top < 6) box.scrollTop -= 6 - top + margin;
+                else continue;
+                break;   // scrolled: the panels outside it see the caret where it now is, in view
+            }
+            const x = gutter.offsetWidth + row.offsetLeft + col * charWidth;
+            if (x + 40 > editor.scrollLeft + editor.clientWidth) editor.scrollLeft = x + 60 - editor.clientWidth;
+            else if (x - gutter.offsetWidth < editor.scrollLeft + 20) editor.scrollLeft = Math.max(0, x - gutter.offsetWidth - 40);
+        });
+    }
     function render(celebrate = true) {
         if (!current) return;
         paintDerivationProgress();
@@ -3575,6 +3604,9 @@ export function setupCodePractice(): void {
     });
     input.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) render(false); });
     input.addEventListener('click', () => render(false));
+    // Typing, or moving the caret with keys (Enter, arrows, Page Down, Home and End), keeps it in view.
+    input.addEventListener('input', followCaret);
+    input.addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End|Enter|Backspace|Delete)/.test(e.key)) followCaret(); });
     const paintOpen = () => {
         const open = root.classList.contains('open');
         head.classList.toggle('side-section-folded', !open);
