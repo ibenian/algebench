@@ -37,6 +37,10 @@
       "aliases": ["locks", "mutex", "threading.Lock"],
       "markdown": "Lets one thread at a time run a block of code (`with lock:`). It makes a read-then-write sequence atomic, at the cost of threads waiting for each other."
     },
+    "critical section": {
+      "aliases": ["critical sections"],
+      "markdown": "Code that touches shared state and must run in one thread at a time."
+    },
     "race condition": {
       "aliases": ["data race"],
       "markdown": "A bug where the result depends on how threads or servers interleave: two of them read the same state, both decide, and one write silently overwrites the other."
@@ -48,6 +52,14 @@
     "O(1)": {
       "aliases": ["constant time"],
       "markdown": "Constant time: the cost does not grow with the input size $n$. $O(n)$ grows in step with $n$; $O(\\log n)$ grows by one step each time $n$ doubles."
+    },
+    "deque": {
+      "aliases": ["deques"],
+      "markdown": "A double-ended queue: push and pop at both ends in $O(1)$ (Python `collections.deque`). BFS and Kahn's algorithm use it as a plain queue: in at the back, out at the front. A list's `pop(0)` would be $O(n)$."
+    },
+    "permutation": {
+      "aliases": ["permutations"],
+      "markdown": "One way to order all the items. $n$ items have $n!$ permutations, so trying each one is hopeless past about 10 items."
     },
     "course schedule": {"markdown": "Given courses and prerequisite pairs, can you take them all (no cycle), and in what order? The classic topological-sort question."},
     "topological sort": {
@@ -411,6 +423,27 @@
         ]
       },
       {
+        "id": "dsa.deque",
+        "label": "Deque",
+        "category": "data-structure",
+        "glossary": "deque",
+        "refs": [
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
+          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"}
+        ]
+      },
+      {
+        "id": "cs.critical-section",
+        "label": "Critical Section",
+        "category": "concept",
+        "glossary": "critical section",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"}
+        ]
+      },
+      {
         "id": "dsa.back-edge",
         "label": "Back Edge",
         "category": "concept",
@@ -720,7 +753,8 @@
         "refs": [
           {"scene": 5, "label": "Word Ladder"},
           {"scene": 13, "label": "Number of Islands"},
-          {"scene": 17, "label": "Web Crawler (then thread-safe)"}
+          {"scene": 17, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"}
         ]
       },
       {
@@ -747,7 +781,8 @@
         "glossary": "O(1)",
         "refs": [
           {"scene": 1, "label": "LRU Cache"},
-          {"scene": 1, "step": 1, "label": "LRU Cache: Brute force first"}
+          {"scene": 1, "step": 1, "label": "LRU Cache: Brute force first"},
+          {"scene": 3, "step": 1, "label": "Course Schedule: Brute force first"}
         ]
       },
       {
@@ -802,7 +837,8 @@
           {"scene": 2, "label": "LFU Cache"},
           {"scene": 21, "label": "Design a distributed cache"},
           {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution"},
-          {"scene": 2, "step": 2, "label": "LFU Cache: The insight: a group per count"}
+          {"scene": 2, "step": 2, "label": "LFU Cache: The insight: a group per count"},
+          {"scene": 2, "step": 5, "label": "LFU Cache: Solution: find the next lowest group"}
         ]
       },
       {
@@ -814,6 +850,7 @@
           {"scene": 2, "label": "LFU Cache"},
           {"scene": 2, "step": 2, "label": "LFU Cache: The insight: a group per count"},
           {"scene": 2, "step": 3, "label": "LFU Cache: Run it: counts and min_count"},
+          {"scene": 2, "step": 5, "label": "LFU Cache: Solution: find the next lowest group"},
           {"scene": 1, "step": 6, "label": "LRU Cache: Practice next"}
         ]
       },
@@ -1201,6 +1238,7 @@
       {"source": "dsa.lru-cache", "target": "dsa.sentinel", "type": "uses"},
       {"source": "dsa.lru-cache", "target": "dsa.cache-eviction", "type": "uses"},
       {"source": "dsa.lru-cache", "target": "cs.mutex", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "cs.critical-section", "type": "uses"},
       {"source": "dsa.lru-cache", "target": "cs.time-complexity", "type": "uses"},
       {"source": "dsa.lfu-cache", "target": "iq.interview-study-2026", "type": "part-of", "description": "Scene 2 of the study plan, the follow-up to lru-cache"},
       {"source": "dsa.lfu-cache", "target": "dsa.lru-cache", "type": "uses"},
@@ -1218,6 +1256,7 @@
       {"source": "dsa.course-schedule", "target": "dsa.dfs-finish-order", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.back-edge", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.deque", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.critical-path", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 4 of the study plan (core tier)"},
       {"source": "sysd.rate-limiting", "target": "sysd.sliding-window-log", "type": "uses"},
@@ -1345,6 +1384,8 @@
       {"source": "dsa.dfs-finish-order", "target": "dsa.topological-sort", "type": "specializes"},
       {"source": "dsa.dfs-finish-order", "target": "dsa.dfs", "type": "uses"},
       {"source": "dsa.critical-path", "target": "dsa.dag", "type": "uses"},
+      {"source": "dsa.bfs", "target": "dsa.deque", "type": "uses"},
+      {"source": "dsa.kahn", "target": "dsa.deque", "type": "uses"},
       {"source": "dsa.bidirectional-bfs", "target": "dsa.bfs", "type": "specializes"},
       {"source": "dsa.memoization", "target": "dsa.dynamic-programming", "type": "part-of"},
       {"source": "dsa.binary-search-on-answer", "target": "dsa.binary-search", "type": "specializes"},
@@ -1353,6 +1394,8 @@
       {"source": "dsa.longest-substring-without-repeats", "target": "dsa.minimum-window-substring", "type": "related-to"},
       {"source": "sysd.race-condition", "target": "cs.mutex", "type": "related-to"},
       {"source": "cs.mutex", "target": "sysd.race-condition", "type": "solves"},
+      {"source": "cs.mutex", "target": "cs.critical-section", "type": "maintains"},
+      {"source": "cs.critical-section", "target": "sysd.race-condition", "type": "solves"},
       {"source": "sysd.server-side-script", "target": "sysd.race-condition", "type": "solves"},
       {"source": "sysd.consistent-hashing", "target": "sysd.sharding", "type": "part-of"},
       {"source": "sysd.bm25", "target": "sysd.inverted-index", "type": "uses"},
@@ -2042,7 +2085,7 @@
           "text": "Held by one thread at a time. Another that calls `acquire` waits until it is released.",
           "concepts": {
             "main": "cs.mutex",
-            "related": ["sysd.race-condition"]
+            "related": ["cs.critical-section", "sysd.race-condition"]
           }
         },
         {
@@ -2503,7 +2546,11 @@
           "text": "In-degree: how many prerequisites each course still waits for. 0 means it can be taken now.",
           "concepts": {"main": "dsa.in-degree"}
         },
-        {"name": "queue", "text": "The courses ready now (indegree 0), first ready first taken. A stack works as well: any ready course can go next."},
+        {
+          "name": "queue",
+          "text": "The courses ready now (indegree 0), first ready first taken. A stack works as well: any ready course can go next.",
+          "concepts": {"main": "dsa.deque"}
+        },
         {"name": "order", "text": "The courses in the order they were taken: every prerequisite before the courses that need it."},
         {
           "line": 19,
@@ -3179,7 +3226,14 @@
           "text": "The services already found down: each is queued once, so a diamond (two paths to one service) is not counted twice.",
           "concepts": {"main": "dsa.visited-set"}
         },
-        {"name": "queue", "text": "Services found down whose own dependents are not checked yet."},
+        {
+          "name": "queue",
+          "text": "Services found down whose own dependents are not checked yet.",
+          "concepts": {
+            "main": "dsa.deque",
+            "related": ["dsa.bfs"]
+          }
+        },
         {"line": 7, "text": "`service` needs `needs`, so the arrow is stored backward: from `needs` to `service`, the way a failure spreads."},
         {"line": 13, "text": "Checked when a service is queued, not when it is taken out, so it is never in the queue twice. It also makes a cycle safe."},
         {"line": 16, "text": "The question is what else is affected, so the failed service itself is left out."}

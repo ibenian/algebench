@@ -540,7 +540,7 @@ def sections_threads(s):
 
 def annotations_threads(s):
     return [
-        {'name': 'lock', 'text': 'Held by one thread at a time. Another that calls `acquire` waits until it is released.', 'concepts': {'main': 'cs.mutex', 'related': ['sysd.race-condition']}},
+        {'name': 'lock', 'text': 'Held by one thread at a time. Another that calls `acquire` waits until it is released.', 'concepts': {'main': 'cs.mutex', 'related': ['cs.critical-section', 'sysd.race-condition']}},
         {'name': 'cache', 'text': 'The LRU cache both threads share: a map and a recency list.', 'concepts': {'main': 'dsa.lru-cache'}, 'see': {'file': 'lru-cache', 'label': 'the cache itself'}},
         {'name': 'full', 'text': 'No room left. The lock keeps this true until the eviction below: without it, another thread could change the size in between.', 'concepts': {'main': 'sysd.race-condition'}},
         {'name': 'lru', 'text': 'The least recently used node: the last in the list.', 'concepts': {'main': 'dsa.cache-eviction'}},
