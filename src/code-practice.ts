@@ -551,10 +551,21 @@ export function setupCodePractice(): void {
      * once the chat is done (the newest review, if more came meanwhile).
      */
     let held: {text: string; then?: () => void} | null = null, holdTimer = 0;
+    /** Type along was just opened: the coach's first word since then doesn't wait for the chat, it takes the floor. */
+    let freshOpen = false;
+    /** Type along was opened to be used now: whatever was talking before (a walk-through, a reply read aloud, an
+     *  animation's narration) stops, once, as the coach starts to speak. */
+    function claimFloor() {
+        if (!freshOpen || !speakOn()) return;
+        freshOpen = false;
+        clearInterval(holdTimer);holdTimer = 0;held = null;
+        window.algebenchStopSpeech?.();
+    }
     function speakReview(text: string, then?: () => void) {
         // A greeting not yet heard goes first, so the first review doesn't cut it off.
         if (greeting && text) { text = `${greeting} ${text}`;greeting = ''; }
         spoken = text;
+        if (text) claimFloor();
         if (chatTalking()) {
             // A newer review replaces the one waiting, but a concept that one was to hand over still goes.
             const before = held?.then;
@@ -624,6 +635,7 @@ export function setupCodePractice(): void {
         void aiLine('the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.',
             'Your code is as you left it. Carry on, or ask me for a hand.').then(text => {
             if (key !== at || assisting || report.querySelector('.chat-msg')) return;
+            claimFloor();
             offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
@@ -674,7 +686,7 @@ export function setupCodePractice(): void {
     function hushCoach() {
         stopAssist();
         if (hunt) { attempt = hunt.saved;hunt = null;modesChanged();clearTimeout(huntIdle);root.classList.remove('cp-hunting'); }
-        reviewSeq++;greeting = '';
+        reviewSeq++;greeting = '';freshOpen = false;
         if (spoken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         spoken = '';
     }
@@ -3574,7 +3586,7 @@ export function setupCodePractice(): void {
         root.classList.toggle('open');paintOpen();savePrefs();
         // Opened on an empty editor, the coach says how to start, as on reaching an empty block; with code typed, it
         // reviews what is new since its last word.
-        if (root.classList.contains('open')) { void review(!input.value.trim());standby(); }
+        if (root.classList.contains('open')) { freshOpen = true;void review(!input.value.trim());standby(); }
         // Folded away, the coach is put aside too: its speech stops and a review still coming isn't shown.
         else hushCoach();
     };

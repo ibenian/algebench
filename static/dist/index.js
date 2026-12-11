@@ -62209,12 +62209,25 @@ function setupCodePractice() {
 	* once the chat is done (the newest review, if more came meanwhile).
 	*/
 	let held = null, holdTimer = 0;
+	/** Type along was just opened: the coach's first word since then doesn't wait for the chat, it takes the floor. */
+	let freshOpen = false;
+	/** Type along was opened to be used now: whatever was talking before (a walk-through, a reply read aloud, an
+	*  animation's narration) stops, once, as the coach starts to speak. */
+	function claimFloor() {
+		if (!freshOpen || !speakOn()) return;
+		freshOpen = false;
+		clearInterval(holdTimer);
+		holdTimer = 0;
+		held = null;
+		window.algebenchStopSpeech?.();
+	}
 	function speakReview(text, then) {
 		if (greeting && text) {
 			text = `${greeting} ${text}`;
 			greeting = "";
 		}
 		spoken = text;
+		if (text) claimFloor();
 		if (chatTalking()) {
 			const before = held?.then;
 			held = {
@@ -62303,6 +62316,7 @@ function setupCodePractice() {
 		const at = key;
 		aiLine("the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.", "Your code is as you left it. Carry on, or ask me for a hand.").then((text) => {
 			if (key !== at || assisting || report.querySelector(".chat-msg")) return;
+			claimFloor();
 			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
@@ -62388,6 +62402,7 @@ function setupCodePractice() {
 		}
 		reviewSeq++;
 		greeting = "";
+		freshOpen = false;
 		if (spoken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		spoken = "";
 	}
@@ -66602,6 +66617,7 @@ function setupCodePractice() {
 		paintOpen();
 		savePrefs();
 		if (root.classList.contains("open")) {
+			freshOpen = true;
 			review(!input.value.trim());
 			standby();
 		} else hushCoach();
