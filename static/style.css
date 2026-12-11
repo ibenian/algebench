@@ -6707,7 +6707,9 @@ body:has(.push-array) #legend { display: none; }
 .cp-editor { flex: 1 1 80px; min-height: 80px; overflow: auto; display: flex; align-items: flex-start; border: 1px solid var(--border-color); border-radius: 6px;
     background: color-mix(in srgb, var(--page-bg) 60%, var(--panel-bg)); font: var(--cp-font, 12px)/1.9 ui-monospace, monospace; }
 .cp-editor:focus-within { border-color: var(--accent-color); }
-.cp-gutter { flex: 0 0 auto; position: sticky; left: 0; z-index: 1; background: inherit; padding: 4px 0; min-height: 100%; }
+/* The space before the code is the gutter's, not the code's: it stays put when the code scrolls sideways, so the marks
+   that stand past a row's edge (the eye, the AI's spark) never land on code scrolled under them. */
+.cp-gutter { flex: 0 0 auto; position: sticky; left: 0; z-index: 1; background: inherit; padding: 4px .67em 4px 0; min-height: 100%; }
 .cp-mark { display: flex; gap: 4px; height: 1.9em; padding: 0 .5em 0 4px; border-left: 3px solid transparent; }
 .cp-n { width: 2.2em; text-align: right; opacity: .45; }
 .cp-status { position: relative; flex: none; width: calc(var(--cp-font, 12px) * 2.4); text-align: center; font-weight: 700; }   /* px, not em: a smaller score still lines up */
@@ -6739,7 +6741,7 @@ body:has(.push-array) #legend { display: none; }
     .cp-mark.cp-flash .cp-status::after { content: none; }
 }
 .cp-stack { position: relative; flex: 1; min-width: max-content; padding: 4px 0; }
-.cp-paint, .cp-input { font: inherit; tab-size: 4; white-space: pre; margin: 0; padding: 0 16px 0 .67em; letter-spacing: normal; }
+.cp-paint, .cp-input { font: inherit; tab-size: 4; white-space: pre; margin: 0; padding: 0 16px 0 0; letter-spacing: normal; }
 .cp-paint { color: var(--text-color); pointer-events: none; min-height: 3.8em; }
 .cp-line { height: 1.9em; }
 .cp-line.exact { background: color-mix(in srgb, #4fb39a 10%, transparent); }
