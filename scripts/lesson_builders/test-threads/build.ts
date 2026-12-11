@@ -115,6 +115,10 @@ function codeFile(sc: Scenario, location: Json): Json {
 export function exportRun(id: string, table: string, scene: string, step: string): Json {
     const sc = scenarios().find(x => x.id === id);
     if (!sc) throw new Error(`no thread scenario "${id}"`);
+    return exportScenario(sc, table, scene, step);
+}
+/** The same for a run that lesson defines itself (interview-questions-2026/rate_limiter_threads.ts). */
+export function exportScenario(sc: Scenario, table: string, scene: string, step: string): Json {
     const rows = lessonRows(sc);
     return { codeFile: codeFile(sc, { scene, step }), table, rows, step: { ...runStep(sc, rows, table, true), id: step } };
 }

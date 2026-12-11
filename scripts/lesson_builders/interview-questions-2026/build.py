@@ -19,6 +19,7 @@ import knowledge  # noqa: E402
 import lru_cache  # noqa: E402
 import lfu_cache  # noqa: E402
 import course_schedule  # noqa: E402
+import rate_limiter  # noqa: E402
 import derivations  # noqa: E402
 from questions import COMPANIES, COMPANY_COLOR, EVIDENCE, QUESTIONS, TIER_FILL, TIERS  # noqa: E402
 
@@ -33,7 +34,7 @@ NAV = '#3c4a5c'       # back to the map, on to the next question
 TEXT = '#c9d4e2'
 ORDER = ['core', 'next', 'design', 'skim']
 # Questions whose steps are built (each module's steps(card_ids, keep) gives its code files, data and steps).
-BUILT = {'lru-cache': lru_cache.steps, 'topological-sort': course_schedule.steps}
+BUILT = {'lru-cache': lru_cache.steps, 'topological-sort': course_schedule.steps, 'rate-limiter': rate_limiter.steps}
 # Follow-up scenes, each after its question: (its description, scene_parts(keep) giving its code files, data and steps).
 FOLLOW_UPS = [(lfu_cache.FOLLOW_UP, lfu_cache.scene_parts)]
 FOLLOWS = {f['after']: f for f, _ in FOLLOW_UPS}
