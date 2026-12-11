@@ -275,7 +275,7 @@ def levels_trace():
     def emit(line, message):
         frames.append({'line': line, 'message': message, 'u': st['u'], 'v': st['v'], 'indeg': list(indeg),
                        'level': list(st['level']), 'nxt': list(st['nxt']), 'lvl': list(st['lvl']),
-                       'levelsText': '  '.join(f'[{", ".join(map(str, l))}]' for l in st['levels']) or '—', 'n': N})
+                       'levelsText': '  '.join(f'[{", ".join(map(str, l))}]' for l in st['levels']) or 'none yet', 'n': N})
 
     emit(L('indeg[course] += 1'), 'Arrows and indegrees, as in Kahn: ' + ', '.join(f'indeg[{c}] = {d}' for c, d in enumerate(indeg)) + '.')
     st['level'] = [c for c in range(N) if indeg[c] == 0]
@@ -302,7 +302,7 @@ def levels_trace():
             st['v'] = -1
         st['u'] = -1
         st['level'] = st['nxt']
-        emit(L('level = nxt'), f'Next round: {", ".join(map(str, st["level"]))}.' if st['level'] else 'No course is ready for another round.')
+        emit(L('level = nxt'), f'Next round: {", ".join(map(str, st["level"]))}.' if st['level'] else 'Nothing is ready for another round.')
     emit(L('return levels if'), f'{len(st["levels"])} levels: {frames[-1]["levelsText"]}. With enough workers, {len(st["levels"])} rounds instead of {N}: the longest chain.')
     assert st['levels'] == EXPECTED_LEVELS, st['levels']
     return frames
@@ -313,9 +313,9 @@ def affected_trace():
     st = {'u': -1, 'v': -1, 'seen': [FAILED], 'queue': [FAILED]}
     frames = []
 
-    def emit(line, message, result=''):
-        frames.append({'line': line, 'message': message, 'u': st['u'], 'v': st['v'], 'seen': list(st['seen']),
-                       'queue': list(st['queue']), 'result': result})
+    def emit(line, message):
+        frames.append({'line': line, 'message': message, 'u': st['u'], 'v': st['v'], 'seen': list(st['seen']), 'queue': list(st['queue']),
+                       'result': ', '.join(str(s) for s in st['seen'] if s != FAILED) or 'none yet'})
 
     emit(L('queue = deque([failed])'), f'Service {FAILED} shuts down. Start from it.')
     while True:
@@ -336,7 +336,7 @@ def affected_trace():
         st['v'] = -1
     st['u'] = -1
     down = [s for s in st['seen'] if s != FAILED]
-    emit(L('return seen - {failed}'), f'Down with {FAILED}: {", ".join(map(str, down))}. Services 0 and 1 are upstream and keep running.', ', '.join(map(str, down)))
+    emit(L('return seen - {failed}'), f'Down with {FAILED}: {", ".join(map(str, down))}. Services 0 and 1 are upstream and keep running.')
     assert down == EXPECTED_AFFECTED, down
     return frames
 
@@ -395,7 +395,7 @@ def kahn_elements():
         {'id': 'cs-v', 'type': 'expression_label', 'position': [3.6, -2.2, 0],
          'textExpr': f"{c('v')} < 0 ? 'v: —' : concat('v = ', string({c('v')}))"},
         {'id': 'cs-result', 'type': 'expression_label', 'position': [3.6, -3.4, 0],
-         'textExpr': f"equalText({c('result')}, '') ? '' : concat('order: ', {c('result')})"},
+         'textExpr': f"equalText({c('result')}, '') ? 'order: —' : concat('order: ', {c('result')})"},
         legend('cs_key_kahn'),
     ]
 
@@ -417,7 +417,7 @@ def dfs_elements(table, nodes=NODES_TABLE):
         {'id': 'cs-v', 'type': 'expression_label', 'position': [4.4, -2.2, 0],
          'textExpr': f"{c('v')} < 0 ? 'v: —' : concat('v = ', string({c('v')}))"},
         {'id': 'cs-result', 'type': 'expression_label', 'position': [4.4, -3.4, 0],
-         'textExpr': f"{c('back')} >= 0 ? 'cycle: no order' : (equalText({c('result')}, '') ? '' : concat('order: ', {c('result')}))"},
+         'textExpr': f"{c('back')} >= 0 ? 'cycle: no order' : (equalText({c('result')}, '') ? 'order: —' : concat('order: ', {c('result')}))"},
         legend('cs_key_dfs'),
     ]
 
@@ -447,7 +447,7 @@ def affected_elements():
         array('cs-a-queue', 'queue', DOWN, 'queue', [-3.6, -1.3, 0], color=GOLD, symbol='queue'),
         array('cs-a-seen', 'seen', DOWN, 'seen', [-3.6, -2.5, 0], color=PINK, symbol='seen'),
         {'id': 'cs-a-result', 'type': 'expression_label', 'position': [-1.0, -3.7, 0],
-         'textExpr': f"equalText({c('result')}, '') ? '' : concat('down: ', {c('result')})"},
+         'textExpr': f"concat('fails with {FAILED}: ', {c('result')})"},
         legend('cs_key_down'),
     ]
 
@@ -473,11 +473,12 @@ def annotations():
         {'name': 'find_order', 'text': "Kahn's algorithm: a topological order of the courses, or `[]` when the prerequisites have a cycle. $O(V + E)$ time and space.",
          'concepts': {'main': 'dsa.kahn', 'related': ['dsa.topological-sort', 'dsa.in-degree', 'dsa.graph-cycle-detection']}},
         {'name': 'adj', 'text': 'The arrows, stored at their start: `adj[pre]` lists the courses that need `pre`, the ones taking it may free.'},
-        {'name': 'indeg', 'text': 'In-degree: how many prerequisites each course still waits for. 0 means it can be taken now.'},
+        {'name': 'indeg', 'text': 'In-degree: how many prerequisites each course still waits for. 0 means it can be taken now.', 'concepts': {'main': 'dsa.in-degree'}},
         {'name': 'queue', 'text': 'The courses ready now (indegree 0), first ready first taken. A stack works as well: any ready course can go next.'},
         {'name': 'order', 'text': 'The courses in the order they were taken: every prerequisite before the courses that need it.'},
-        {'line': line_of(s, 'return order if'), 'text': 'On a cycle every course waits for another on it: none ever reaches 0, so none is taken.'},
+        {'line': line_of(s, 'return order if'), 'text': 'On a cycle every course waits for another on it: none ever reaches 0, so none is taken.', 'concepts': {'main': 'dsa.graph-cycle-detection'}},
         {'name': 'can_finish', 'text': 'LeetCode 207 asks only yes or no: all n taken.'},
+        {'line': line_of(s, 'if indeg[v] == 0'), 'text': 'The last thing `v` waited for has just been taken. It reaches 0 only once, so it joins the queue only once.'},
     ]
 
 
@@ -536,6 +537,118 @@ def recipe_brute():
         {'title': 'Check', 'text': 'all(pos[pre] < pos[course]) → return order', 'tone': 'accent'},
         {'title': 'None works', 'text': 'return [] : a cycle · O(n! · E)', 'tone': 'bad'},
     ], 'Correct but hopeless past about 10 courses: which course could safely go first?')
+
+
+def sections_brute():
+    s = BRUTE_SOURCE
+    return [
+        {'id': 'cs-b-try', 'title': 'Try every order', 'from': line_of(s, 'from itertools'), 'to': line_of(s, 'for order in permutations'),
+         'hint': 'n courses can be lined up in n! ways. One of them works, unless there is a cycle.'},
+        {'id': 'cs-b-check', 'title': 'Is every prerequisite first?', 'from': line_of(s, 'pos = {'), 'to': line_of(s, 'return list(order)'),
+         'hint': 'Note where each course sits, then compare the two ends of each arrow.',
+         'prompt': 'Explain how the positions make each arrow a single comparison, and what the whole check costs for one order.'},
+        {'id': 'cs-b-none', 'title': 'No order works: a cycle', 'from': line_of(s, 'return []'), 'to': line_of(s, 'return []'),
+         'hint': 'It can only say so after all n! orders have failed.'},
+    ]
+
+
+def annotations_brute():
+    s = BRUTE_SOURCE
+    return [
+        {'name': 'find_order_brute', 'text': 'Every order of the n courses until one keeps each prerequisite first: $O(n! \\cdot E)$.',
+         'concepts': {'main': 'dsa.course-schedule', 'related': ['dsa.topological-sort', 'cs.time-complexity']},
+         'see': {'file': 'course-schedule', 'label': 'the O(V + E) version'}},
+        {'name': 'permutations', 'text': 'From `itertools`: every order of the courses, one at a time, so they are never all in memory at once.'},
+        {'name': 'pos', 'text': 'Course → where it sits in this order. Without it, each comparison would have to search the order.'},
+        {'line': line_of(s, 'permutations(range(n))'), 'text': '6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$.'},
+        {'line': line_of(s, 'if all('), 'text': '`all` stops at the first arrow that points backward, so a bad order is often dropped early. There are still $n!$ orders.'},
+        {'line': line_of(s, 'return []'), 'text': 'With a cycle, every order puts some course before its prerequisite. Proving that this way takes all $n!$ tries.',
+         'concepts': {'main': 'dsa.graph-cycle-detection'}},
+    ]
+
+
+def sections_insight():
+    s = INSIGHT_SOURCE
+    return [
+        {'id': 'cs-i-waits', 'title': 'What each course waits for', 'from': line_of(s, 'def find_order_simple'), 'to': line_of(s, 'order = []'),
+         'hint': 'One set per course: its prerequisites not taken yet.'},
+        {'id': 'cs-i-free', 'title': 'Find a course that waits for nothing', 'from': line_of(s, 'while waits'), 'to': line_of(s, 'return []'),
+         'hint': 'An empty set means the course can go now. If every set has something in it, the courses left wait on each other.',
+         'prompt': 'Explain why a course with an empty set is always safe to take, and why having none means there is a cycle.'},
+        {'id': 'cs-i-take', 'title': 'Take it, and free the others', 'from': line_of(s, 'del waits[free]'), 'to': line_of(s, 'return order'),
+         'hint': 'Nobody waits for a taken course any more, so cross it off every set. That may free the next one.'},
+    ]
+
+
+def annotations_insight():
+    s = INSIGHT_SOURCE
+    return [
+        {'name': 'find_order_simple', 'text': 'The insight as plain code: keep taking a course that waits for nothing. It looks through all the courses each time: $O(V^2 + E)$.',
+         'concepts': {'main': 'dsa.topological-sort', 'related': ['dsa.in-degree', 'dsa.graph-cycle-detection']}},
+        {'name': 'waits', 'text': 'For each course not taken yet, the prerequisites it still waits for.', 'concepts': {'main': 'dsa.in-degree'}},
+        {'name': 'free', 'text': 'A course that waits for nothing. If several do, any of them is safe: taking one never blocks another.'},
+        {'name': 'order', 'text': 'The courses taken so far: each one after everything it needed.'},
+        {'line': line_of(s, 'free = next('), 'text': 'The first course with an empty set, or `None`. The search starts over each time: what could remember the ready ones instead?'},
+        {'line': line_of(s, 'return []'), 'text': 'Courses are left but none is free: they wait on each other, so there is a cycle.', 'concepts': {'main': 'dsa.graph-cycle-detection'}},
+        {'line': line_of(s, 'for left in'), 'endLine': line_of(s, 'left.discard(free)'), 'text': 'Cross the taken course off every set. `discard` does nothing where it is absent; `remove` would raise a `KeyError`.'},
+    ]
+
+
+def sections_levels():
+    s = LEVELS_SOURCE
+    return [
+        {'id': 'cs-l-build', 'title': 'Arrows and indegrees', 'from': line_of(s, 'def build_levels'), 'to': line_of(s, 'indeg[course] += 1'),
+         'hint': 'The same start as before: who needs each one, and how many each still waits for.'},
+        {'id': 'cs-l-first', 'title': 'The first round', 'from': line_of(s, 'level = [c for'), 'to': line_of(s, 'levels = []'),
+         'hint': 'Everything that waits for nothing can start at once.'},
+        {'id': 'cs-l-rounds', 'title': 'A whole round at a time', 'from': line_of(s, 'while level'), 'to': line_of(s, 'level = nxt'),
+         'hint': 'Finish the round, then start everything it freed. Those go in a separate list, so rounds never mix.',
+         'prompt': 'Explain why one round can build in parallel, and why what it frees must wait for the next round.'},
+        {'id': 'cs-l-check', 'title': 'All built, or a cycle', 'from': line_of(s, 'return levels if'), 'to': line_of(s, 'return levels if'),
+         'hint': 'The sizes of the rounds must add up to n.'},
+    ]
+
+
+def annotations_levels():
+    s = LEVELS_SOURCE
+    return [
+        {'name': 'build_levels', 'text': 'Kahn, a whole round of indegree-0 courses at a time: each round can build in parallel. $O(V + E)$.',
+         'concepts': {'main': 'dsa.kahn', 'related': ['dsa.critical-path', 'dsa.bfs']}, 'see': {'file': 'course-schedule', 'label': 'one course at a time'}},
+        {'name': 'adj', 'text': 'The arrows, stored at their start: `adj[pre]` lists what needs `pre`.'},
+        {'name': 'indeg', 'text': 'How many prerequisites each one still waits for.', 'concepts': {'main': 'dsa.in-degree'}},
+        {'name': 'level', 'text': 'This round: every course whose prerequisites are all in earlier rounds.'},
+        {'name': 'levels', 'text': 'All the rounds, in order. How many there are is the length of the longest chain: no number of workers can finish in fewer.', 'concepts': {'main': 'dsa.critical-path'}},
+        {'name': 'nxt', 'text': 'The courses this round frees: the next round.'},
+        {'line': line_of(s, 'if indeg[v] == 0'), 'text': 'Its last prerequisite is in this round, so it belongs to the next one.'},
+        {'line': line_of(s, 'return levels if'), 'text': 'Fewer than n in all the rounds: some wait on each other.', 'concepts': {'main': 'dsa.graph-cycle-detection'}},
+    ]
+
+
+def sections_affected():
+    s = AFFECTED_SOURCE
+    return [
+        {'id': 'cs-a-build', 'title': 'Who needs each service', 'from': line_of(s, 'from collections'), 'to': line_of(s, 'dependents[needs].append'),
+         'hint': 'The input says what a service needs; a failure spreads the other way, so store who needs it.'},
+        {'id': 'cs-a-start', 'title': 'Start from the failure', 'from': line_of(s, 'seen = {failed}'), 'to': line_of(s, 'queue = deque([failed])')},
+        {'id': 'cs-a-spread', 'title': 'Spread to whatever needs it', 'from': line_of(s, 'while queue'), 'to': line_of(s, 'queue.append(v)'),
+         'hint': 'Whatever needs a service that is down is affected too. Visit each service once.',
+         'prompt': 'Explain why this is a breadth-first search, and what seen protects against.'},
+        {'id': 'cs-a-result', 'title': 'Everything reached, except the failed one', 'from': line_of(s, 'return seen'), 'to': line_of(s, 'return seen')},
+    ]
+
+
+def annotations_affected():
+    s = AFFECTED_SOURCE
+    return [
+        {'name': 'affected', 'text': 'Every service that needs the failed one, directly or through others: a BFS along the dependency arrows, $O(V + E)$.',
+         'concepts': {'main': 'dsa.bfs', 'related': ['dsa.visited-set']}},
+        {'name': 'dependents', 'text': 'The arrows, stored at what is needed: `dependents[s]` lists the services that break when `s` does.'},
+        {'name': 'seen', 'text': 'The services already found down: each is queued once, so a diamond (two paths to one service) is not counted twice.', 'concepts': {'main': 'dsa.visited-set'}},
+        {'name': 'queue', 'text': 'Services found down whose own dependents are not checked yet.'},
+        {'line': line_of(s, 'dependents[needs].append'), 'text': '`service` needs `needs`, so the arrow is stored backward: from `needs` to `service`, the way a failure spreads.'},
+        {'line': line_of(s, 'if v not in seen'), 'text': 'Checked when a service is queued, not when it is taken out, so it is never in the queue twice. It also makes a cycle safe.'},
+        {'line': line_of(s, 'return seen'), 'text': 'The question is what else is affected, so the failed service itself is left out.'},
+    ]
 
 
 def sections_dfs():
@@ -670,35 +783,29 @@ def steps(card_ids, keep):
          'sections': cover(SOURCE, sections()), 'annotations': hoverable(SOURCE, annotations()), 'structure': structure(), 'recipe': recipe_kahn(),
          'locations': [{'line': f['line'], 'scene': 'topological-sort', 'step': 'optimal', 'snapshot': k, 'label': f"Kahn · {f['message']}"} for k, f in enumerate(kahn)]},
         {'id': 'course-schedule-brute', 'path': 'interview/course_schedule_brute.py', 'language': 'python', 'source': BRUTE_SOURCE,
-         'annotations': hoverable(BRUTE_SOURCE, [
-             {'name': 'find_order_brute', 'text': 'Every order of the n courses until one keeps each prerequisite first: $O(n! \\cdot E)$.'},
-             {'line': line_of(BRUTE_SOURCE, 'permutations(range(n))'), 'text': '6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$.'}]),
+         'sections': cover(BRUTE_SOURCE, sections_brute()), 'annotations': hoverable(BRUTE_SOURCE, annotations_brute()),
          'structure': structure_brute(), 'recipe': recipe_brute()},
         {'id': 'course-schedule-simple', 'path': 'interview/course_schedule_simple.py', 'language': 'python', 'source': INSIGHT_SOURCE, 'structure': structure_insight(),
-         'annotations': hoverable(INSIGHT_SOURCE, [
-             {'name': 'find_order_simple', 'text': 'The insight as plain code: keep taking a course that waits for nothing. It searches all of them each time, $O(V^2 + E)$; Kahn keeps the ready ones in a queue instead.'},
-             {'name': 'waits', 'text': 'For each course not taken yet, the prerequisites it still waits for.'},
-             {'line': line_of(INSIGHT_SOURCE, 'return []'), 'text': 'Courses are left but none is free: they wait on each other, so there is a cycle.'}])},
+         'sections': cover(INSIGHT_SOURCE, sections_insight()), 'annotations': hoverable(INSIGHT_SOURCE, annotations_insight())},
         {'id': 'course-schedule-dfs', 'path': 'interview/course_schedule_dfs.py', 'language': 'python', 'source': DFS_SOURCE,
          'sections': cover(DFS_SOURCE, sections_dfs()), 'structure': structure_dfs(), 'recipe': recipe_dfs(),
          'annotations': hoverable(DFS_SOURCE, [
              {'name': 'find_order_dfs', 'text': 'Topological order by depth-first search: reversed finish order, or `[]` on a cycle. $O(V + E)$.',
               'concepts': {'main': 'dsa.dfs', 'related': ['dsa.three-state-dfs', 'dsa.dfs-finish-order', 'dsa.topological-sort', 'dsa.graph-cycle-detection']}},
-             {'name': 'color', 'text': 'WHITE (0): not seen. GREY (1): entered, not finished: on the current path. BLACK (2): finished.'},
-             {'name': 'post', 'text': 'Courses as they finish. A course finishes after every course that needs it, so reversed it is an order.'},
-             {'line': line_of(DFS_SOURCE, 'if color[v] == GREY'), 'text': 'A GREY course is an ancestor on the current path: the arrow back to it closes a cycle. A BLACK one is finished and safe.'},
+             {'name': 'color', 'text': 'WHITE (0): not seen. GREY (1): entered, not finished: on the current path. BLACK (2): finished.', 'concepts': {'main': 'dsa.three-state-dfs'}},
+             {'name': 'post', 'text': 'Courses as they finish. A course finishes after every course that needs it, so reversed it is an order.', 'concepts': {'main': 'dsa.dfs-finish-order'}},
+             {'name': 'adj', 'text': 'The arrows, stored at their start: `adj[pre]` lists the courses that need `pre`.'},
+             {'name': 'dfs', 'text': 'Finishes `u` and everything that needs it. Returns `False` as soon as it meets a cycle.', 'concepts': {'main': 'dsa.dfs', 'related': ['dsa.recursion']}},
+             {'line': line_of(DFS_SOURCE, 'if color[v] == WHITE'), 'text': 'Only a course not seen yet is entered, so each is visited once. A `False` from deeper down is passed straight up.'},
+             {'line': line_of(DFS_SOURCE, 'for c in range(n)'), 'endLine': line_of(DFS_SOURCE, 'return []'), 'text': 'One start may not reach every course, so try each. A course already finished is skipped.'},
+             {'line': line_of(DFS_SOURCE, 'if color[v] == GREY'), 'text': 'A GREY course is an ancestor on the current path: the arrow back to it closes a cycle. A BLACK one is finished and safe.', 'concepts': {'main': 'dsa.back-edge', 'related': ['dsa.graph-cycle-detection']}},
              {'line': line_of(DFS_SOURCE, 'return post[::-1]'), 'text': 'Reversed: last finished first. Kahn builds the order from the front; DFS from the back.'}]),
          'locations': [{'line': f['line'], 'scene': 'topological-sort', 'step': 'dfs', 'snapshot': k, 'label': f"DFS · {f['message']}"} for k, f in enumerate(deep)]},
         {'id': 'course-levels', 'path': 'interview/course_levels.py', 'language': 'python', 'source': LEVELS_SOURCE,
-         'annotations': hoverable(LEVELS_SOURCE, [
-             {'name': 'build_levels', 'text': 'Kahn, a whole round of indegree-0 courses at a time: each round can build in parallel.'},
-             {'name': 'level', 'text': 'This round: every course whose prerequisites are all in earlier rounds.'},
-             {'name': 'nxt', 'text': 'The courses this round frees: the next round.'}]),
+         'sections': cover(LEVELS_SOURCE, sections_levels()), 'annotations': hoverable(LEVELS_SOURCE, annotations_levels()),
          'structure': structure_levels(), 'recipe': recipe_levels()},
         {'id': 'service-affected', 'path': 'interview/affected_services.py', 'language': 'python', 'source': AFFECTED_SOURCE,
-         'annotations': hoverable(AFFECTED_SOURCE, [
-             {'name': 'affected', 'text': 'Every service that needs the failed one, directly or through others: a BFS along the dependency arrows, $O(V + E)$.'},
-             {'name': 'seen', 'text': 'The services already found down: each is queued once, so a diamond (two paths to one service) is not counted twice.'}]),
+         'sections': cover(AFFECTED_SOURCE, sections_affected()), 'annotations': hoverable(AFFECTED_SOURCE, annotations_affected()),
          'structure': structure_affected(), 'recipe': recipe_affected()},
     ]
     pairs = [note(f'cs-pair-{i}', f'[{c}, {p}]: {c} needs {p}', [-2.6 + 4.6 * (i // 3), -1.0 - 0.85 * (i % 3), 0], '#c9d4e2', 12) for i, (c, p) in enumerate(PREREQS)]
@@ -742,14 +849,26 @@ def steps(card_ids, keep):
          'prompt': 'Step through. While the arrows are counted, ask what indeg means. At each take, ask the learner to predict which courses become ready. At the end, ask what len(order) < n would have meant.',
          'sliders': slider(kahn), 'codeRef': {'file': 'course-schedule', 'lineExpr': col(TABLE, 'line')},
          'remove': clear, 'add': [*keep, *run]},
-        {'id': 'levels', 'camera': VIEW, 'title': 'Follow-up: levels that run in parallel',
-         'description': "Apple's version: order the frameworks so independent ones compile at once. Take every course at indegree 0 together as one level, then the ones they free: 4 levels here, the longest chain.",
+        {'id': 'levels-problem', 'camera': still, 'title': 'Follow-up: levels that run in parallel',
+         'description': f"Apple's version. {N} frameworks; a pair [a, b] means a needs b compiled first. Frameworks that don't wait for each other can compile at the same time. Group them into rounds, as few as possible, and return the rounds in order, or None if there is a cycle.",
+         'prompt': 'State the follow-up before solving it: the same graph, but the answer is rounds instead of one order, and everything in a round runs at the same time. Ask the learner to group these six by hand, and to say what decides how few rounds are possible. Do not show the algorithm yet.',
+         'remove': clear, 'add': [*keep, at_frame({**grey, 'label': 'framework → what needs it'}, 0),
+                                  *side('cs-lq', [('[1, 0]: framework 1 needs 0 compiled first', '#c9d4e2'), ('any number can compile at the same time', '#c9d4e2'),
+                                                  ('return the rounds, as few as possible', '#c9d4e2'), ('Which ones can compile together?', GOLD)])]},
+        {'id': 'levels', 'camera': VIEW, 'title': 'Solution: a whole round at a time',
+         'description': "Take every course at indegree 0 together as one level, then the ones they free: 4 levels here, the longest chain.",
          'descriptionExpr': col(LEVELS, 'message'),
          'prompt': 'Step through the rounds. Ask why 3 and 5 can build together but 3 and 4 cannot. Ask how many rounds with unlimited workers (the longest chain of prerequisites) and how the code differs from plain Kahn (a whole level per loop instead of one course).',
          'sliders': slider(levels), 'codeRef': {'file': 'course-levels', 'lineExpr': col(LEVELS, 'line')},
          'remove': clear, 'add': [*keep, *levels_elements()]},
-        {'id': 'affected', 'camera': VIEW, 'title': 'Follow-up: what fails downstream',
-         'description': f"Amazon's version: service {FAILED} shuts down; which others fail? Everything that needs it, directly or through others: a BFS from it along the dependency arrows. Here {', '.join(map(str, EXPECTED_AFFECTED))}.",
+        {'id': 'affected-problem', 'camera': still, 'title': 'Follow-up: what fails downstream',
+         'description': f"Amazon's version. {N} services; a pair [a, b] means a needs b running. Service {FAILED} shuts down. A service fails when anything it needs has failed. Return every other service that fails.",
+         'prompt': 'State the follow-up before solving it: the same graph, now as services, and one shuts down. Ask the learner to name every service that fails by hand, and which way along the arrows a failure spreads. Do not show the algorithm yet.',
+         'remove': clear, 'add': [*keep, at_frame({**grey, 'label': 'service → what needs it', 'colorExpr': f"idx == {FAILED} ? '{RED}' : '{GREY}'"}, 0),
+                                  *side('cs-aq', [('[3, 2]: service 3 needs 2 running', '#c9d4e2'), (f'service {FAILED} shuts down', RED),
+                                                  ('a service fails if anything it needs fails', '#c9d4e2'), ('Which others fail?', GOLD)])]},
+        {'id': 'affected', 'camera': VIEW, 'title': 'Solution: search from the failure',
+         'description': f"Everything that needs service {FAILED} fails, directly or through others: a BFS from it along the dependency arrows. Here {', '.join(map(str, EXPECTED_AFFECTED))}.",
          'descriptionExpr': col(DOWN, 'message'),
          'prompt': 'Step through the BFS. Ask why 0 and 1 survive (they are upstream). Then the other Amazon follow-up: does adding "a needs b" create a cycle? Ask which search answers it (from a along these arrows: if b is reachable, the new arrow b → a closes a cycle).',
          'sliders': slider(down), 'codeRef': {'file': 'service-affected', 'lineExpr': col(DOWN, 'line')},

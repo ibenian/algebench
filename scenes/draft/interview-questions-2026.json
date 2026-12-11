@@ -354,7 +354,7 @@
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
           {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
-          {"scene": 3, "step": 6, "label": "Course Schedule: Follow-up: levels that run in parallel"}
+          {"scene": 3, "step": 7, "label": "Course Schedule: Solution: a whole round at a time"}
         ]
       },
       {
@@ -480,7 +480,7 @@
         "refs": [
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 22, "label": "Design a ticket booking system"},
-          {"scene": 1, "step": 4, "label": "LRU Cache: Follow-up: make it thread-safe"}
+          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"}
         ]
       },
       {
@@ -511,7 +511,7 @@
           {"scene": 5, "label": "Word Ladder"},
           {"scene": 13, "label": "Number of Islands"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
-          {"scene": 3, "step": 7, "label": "Course Schedule: Follow-up: what fails downstream"}
+          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"}
         ]
       },
       {
@@ -778,7 +778,7 @@
         "glossary": "longest chain",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 6, "label": "Course Schedule: Follow-up: levels that run in parallel"}
+          {"scene": 3, "step": 7, "label": "Course Schedule: Solution: a whole round at a time"}
         ]
       },
       {
@@ -814,7 +814,7 @@
           {"scene": 2, "label": "LFU Cache"},
           {"scene": 2, "step": 2, "label": "LFU Cache: The insight: a group per count"},
           {"scene": 2, "step": 3, "label": "LFU Cache: Run it: counts and min_count"},
-          {"scene": 1, "step": 5, "label": "LRU Cache: Practice next"}
+          {"scene": 1, "step": 6, "label": "LRU Cache: Practice next"}
         ]
       },
       {
@@ -827,7 +827,7 @@
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 15, "label": "In-memory File System"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
-          {"scene": 1, "step": 4, "label": "LRU Cache: Follow-up: make it thread-safe"}
+          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"}
         ]
       },
       {
@@ -1398,6 +1398,8 @@
           "text": "The least recently used key: the front of `order`.",
           "concepts": {"main": "dsa.cache-eviction"}
         },
+        {"name": "get", "text": "The value, or -1 if the key is not here. A hit counts as a use."},
+        {"name": "put", "text": "Stores a value and counts it as a use. If that makes one key too many, the front of `order` goes."},
         {
           "line": 9,
           "text": "`list.remove` scans from the front until it finds the key, then shifts the rest left: $O(n)$.",
@@ -1561,6 +1563,8 @@
           "text": "The least recently used node: the last real node, just before tail.",
           "concepts": {"main": "dsa.cache-eviction"}
         },
+        {"name": "get", "text": "The value, or -1 if the key is not here. A hit counts as a use, so its node moves to the front."},
+        {"name": "put", "text": "Stores a value as the most recent. If that makes one key too many, the least recently used one goes."},
         {"line": 39, "text": "Why a node stores its key: eviction starts from the list and must find the map entry to delete."},
         {
           "line": 23,
@@ -1568,6 +1572,7 @@
           "concepts": {"main": "cs.time-complexity"}
         },
         {"line": 15, "text": "Two writes unlink the node; it needs its `prev` pointer to do so, which is why the list is doubly linked."},
+        {"line": 31, "endLine": 32, "text": "The key is here already: unlink its old node, so the list never holds the key twice. The map entry is overwritten just below."},
         {"line": 19, "endLine": 20, "text": "Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost."}
       ],
       "structure": {
@@ -2025,6 +2030,50 @@
       },
       "locations": [
         {"line": 1, "scene": "lru-cache", "step": "thread-safe", "label": "A thread-safe LRU cache"}
+      ],
+      "sections": [
+        {"id": "t-shared", "title": "One lock for the cache", "from": 1, "to": 3, "hint": "The map and the list must agree, so one lock guards both."},
+        {"id": "t-get", "title": "get: lock, look up, move, unlock", "from": 4, "to": 11, "hint": "A hit moves its node to the front: get writes too, so it needs the lock.", "prompt": "Explain why get must hold the lock although it only looks like a read, and what could go wrong if it did not."},
+        {"id": "t-put", "title": "put: lock, evict, insert, unlock", "from": 12, "to": 20, "hint": "Eviction and insertion each change both the map and the list. No other thread may see them halfway."}
+      ],
+      "annotations": [
+        {
+          "name": "lock",
+          "text": "Held by one thread at a time. Another that calls `acquire` waits until it is released.",
+          "concepts": {
+            "main": "cs.mutex",
+            "related": ["sysd.race-condition"]
+          }
+        },
+        {
+          "name": "cache",
+          "text": "The LRU cache both threads share: a map and a recency list.",
+          "concepts": {"main": "dsa.lru-cache"},
+          "see": {"file": "lru-cache", "label": "the cache itself"}
+        },
+        {
+          "name": "full",
+          "text": "No room left. The lock keeps this true until the eviction below: without it, another thread could change the size in between.",
+          "concepts": {"main": "sysd.race-condition"}
+        },
+        {
+          "name": "lru",
+          "text": "The least recently used node: the last in the list.",
+          "concepts": {"main": "dsa.cache-eviction"}
+        },
+        {
+          "line": 5,
+          "text": "Waits here if the other thread holds the lock. Real code uses `with lock:`, which releases it even on an exception.",
+          "concepts": {"main": "cs.mutex"}
+        },
+        {"line": 8, "text": "The reason get needs the lock: it changes the list, so this read is also a write."},
+        {
+          "line": 16,
+          "endLine": 17,
+          "text": "Out of the list, then out of the map. Between the two lines they disagree; the lock hides that from other threads.",
+          "concepts": {"main": "sysd.race-condition"}
+        },
+        {"line": 12, "text": "Shortened for the run: it assumes a new key. A full put first checks whether the key is already in the map."}
       ]
     },
     {
@@ -2053,6 +2102,22 @@
         {"name": "self.counts", "text": "How many times each key has been used: which group it is in."},
         {"name": "_touch", "text": "A use: move the key from group c to the end of group c + 1, and raise min_count if group c was the lowest and is now empty."},
         {"name": "self._touch", "text": "A use: move the key from group c to the end of group c + 1, and raise min_count if group c was the lowest and is now empty."},
+        {"name": "capacity", "text": "How many keys fit. A new key when full makes one go."},
+        {"name": "self.capacity", "text": "How many keys fit. A new key when full makes one go."},
+        {
+          "name": "self.vals",
+          "text": "Key → value. Lookups are $O(1)$; which key goes next is decided by `groups`.",
+          "concepts": {"main": "dsa.hash-map"}
+        },
+        {"name": "get", "text": "The value, or -1 if the key is not here. A hit counts as a use, so the key moves up a group."},
+        {"name": "put", "text": "An existing key gets its new value and counts as a use. A new one first makes room if the cache is full."},
+        {
+          "name": "old",
+          "text": "The evicted key: least used, and of those the least recently used.",
+          "concepts": {"main": "dsa.cache-eviction"}
+        },
+        {"line": 17, "endLine": 18, "text": "Its group was the lowest and is now empty. The key just moved to `c + 1`, so that is the new lowest."},
+        {"line": 33, "text": "Make room before adding. Evicting after would throw out the new key itself: its count of 1 is often the lowest."},
         {"line": 34, "text": "`popitem(last=False)` takes the oldest entry: the least recent key of the least used group."},
         {"line": 42, "text": "A new key has count 1, the lowest possible, so min_count is 1 again whatever it was."}
       ],
@@ -2249,6 +2314,11 @@
         {"name": "groups", "text": "Count → an `OrderedDict` of the keys used that many times. Deleting a key from its group is $O(1)$."},
         {"name": "self.groups", "text": "Count → an `OrderedDict` of the keys used that many times. Deleting a key from its group is $O(1)$."},
         {"name": "self.min_count", "text": "The lowest count in use: what eviction reads. get and put keep it right by +1 or a reset to 1; remove can leave a gap of any size below the next count."},
+        {
+          "name": "self.vals",
+          "text": "Key → value.",
+          "concepts": {"main": "dsa.hash-map"}
+        },
         {"line": 12, "text": "Only an emptied *lowest* group matters: emptying any other leaves min_count right."},
         {"line": 14, "text": "`min(self.groups)` looks at every count in use: $O(\\text{groups})$, up to $O(n)$. With the groups in a linked list ordered by count, the next lowest is the next node: $O(1)$ (LeetCode 432)."}
       ],
@@ -2428,11 +2498,20 @@
           }
         },
         {"name": "adj", "text": "The arrows, stored at their start: `adj[pre]` lists the courses that need `pre`, the ones taking it may free."},
-        {"name": "indeg", "text": "In-degree: how many prerequisites each course still waits for. 0 means it can be taken now."},
+        {
+          "name": "indeg",
+          "text": "In-degree: how many prerequisites each course still waits for. 0 means it can be taken now.",
+          "concepts": {"main": "dsa.in-degree"}
+        },
         {"name": "queue", "text": "The courses ready now (indegree 0), first ready first taken. A stack works as well: any ready course can go next."},
         {"name": "order", "text": "The courses in the order they were taken: every prerequisite before the courses that need it."},
-        {"line": 19, "text": "On a cycle every course waits for another on it: none ever reaches 0, so none is taken."},
-        {"name": "can_finish", "text": "LeetCode 207 asks only yes or no: all n taken."}
+        {
+          "line": 19,
+          "text": "On a cycle every course waits for another on it: none ever reaches 0, so none is taken.",
+          "concepts": {"main": "dsa.graph-cycle-detection"}
+        },
+        {"name": "can_finish", "text": "LeetCode 207 asks only yes or no: all n taken."},
+        {"line": 17, "text": "The last thing `v` waited for has just been taken. It reaches 0 only once, so it joins the queue only once."}
       ],
       "structure": {
         "title": "adj and indeg for [[1,0],[2,0],[3,1],[3,2],[4,3],[5,2]]",
@@ -2617,9 +2696,30 @@
       "path": "interview/course_schedule_brute.py",
       "language": "python",
       "source": "from itertools import permutations\n\n\ndef find_order_brute(n, prerequisites):\n    for order in permutations(range(n)):          # n! orders\n        pos = {c: i for i, c in enumerate(order)}\n        if all(pos[pre] < pos[course] for course, pre in prerequisites):\n            return list(order)                    # every prerequisite first\n    return []                                     # none works: a cycle\n",
+      "sections": [
+        {"id": "cs-b-try", "title": "Try every order", "from": 1, "to": 5, "hint": "n courses can be lined up in n! ways. One of them works, unless there is a cycle."},
+        {"id": "cs-b-check", "title": "Is every prerequisite first?", "from": 6, "to": 8, "hint": "Note where each course sits, then compare the two ends of each arrow.", "prompt": "Explain how the positions make each arrow a single comparison, and what the whole check costs for one order."},
+        {"id": "cs-b-none", "title": "No order works: a cycle", "from": 9, "to": 10, "hint": "It can only say so after all n! orders have failed."}
+      ],
       "annotations": [
-        {"name": "find_order_brute", "text": "Every order of the n courses until one keeps each prerequisite first: $O(n! \\cdot E)$."},
-        {"line": 5, "text": "6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$."}
+        {
+          "name": "find_order_brute",
+          "text": "Every order of the n courses until one keeps each prerequisite first: $O(n! \\cdot E)$.",
+          "concepts": {
+            "main": "dsa.course-schedule",
+            "related": ["dsa.topological-sort", "cs.time-complexity"]
+          },
+          "see": {"file": "course-schedule", "label": "the O(V + E) version"}
+        },
+        {"name": "permutations", "text": "From `itertools`: every order of the courses, one at a time, so they are never all in memory at once."},
+        {"name": "pos", "text": "Course → where it sits in this order. Without it, each comparison would have to search the order."},
+        {"line": 5, "text": "6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$."},
+        {"line": 7, "text": "`all` stops at the first arrow that points backward, so a bad order is often dropped early. There are still $n!$ orders."},
+        {
+          "line": 9,
+          "text": "With a cycle, every order puts some course before its prerequisite. Proving that this way takes all $n!$ tries.",
+          "concepts": {"main": "dsa.graph-cycle-detection"}
+        }
       ],
       "structure": {
         "title": "find_order_brute: try every order, check every arrow",
@@ -2771,10 +2871,34 @@
         ],
         "caption": "Green: no arrow points at it, so take it, and its arrows go too. With the cycle, 0, 2 and 5 go; then 1, 3 and 4 wait on each other forever."
       },
+      "sections": [
+        {"id": "cs-i-waits", "title": "What each course waits for", "from": 1, "to": 5, "hint": "One set per course: its prerequisites not taken yet."},
+        {"id": "cs-i-free", "title": "Find a course that waits for nothing", "from": 6, "to": 9, "hint": "An empty set means the course can go now. If every set has something in it, the courses left wait on each other.", "prompt": "Explain why a course with an empty set is always safe to take, and why having none means there is a cycle."},
+        {"id": "cs-i-take", "title": "Take it, and free the others", "from": 10, "to": 15, "hint": "Nobody waits for a taken course any more, so cross it off every set. That may free the next one."}
+      ],
       "annotations": [
-        {"name": "find_order_simple", "text": "The insight as plain code: keep taking a course that waits for nothing. It searches all of them each time, $O(V^2 + E)$; Kahn keeps the ready ones in a queue instead."},
-        {"name": "waits", "text": "For each course not taken yet, the prerequisites it still waits for."},
-        {"line": 9, "text": "Courses are left but none is free: they wait on each other, so there is a cycle."}
+        {
+          "name": "find_order_simple",
+          "text": "The insight as plain code: keep taking a course that waits for nothing. It looks through all the courses each time: $O(V^2 + E)$.",
+          "concepts": {
+            "main": "dsa.topological-sort",
+            "related": ["dsa.in-degree", "dsa.graph-cycle-detection"]
+          }
+        },
+        {
+          "name": "waits",
+          "text": "For each course not taken yet, the prerequisites it still waits for.",
+          "concepts": {"main": "dsa.in-degree"}
+        },
+        {"name": "free", "text": "A course that waits for nothing. If several do, any of them is safe: taking one never blocks another."},
+        {"name": "order", "text": "The courses taken so far: each one after everything it needed."},
+        {"line": 7, "text": "The first course with an empty set, or `None`. The search starts over each time: what could remember the ready ones instead?"},
+        {
+          "line": 9,
+          "text": "Courses are left but none is free: they wait on each other, so there is a cycle.",
+          "concepts": {"main": "dsa.graph-cycle-detection"}
+        },
+        {"line": 12, "endLine": 13, "text": "Cross the taken course off every set. `discard` does nothing where it is absent; `remove` would raise a `KeyError`."}
       ]
     },
     {
@@ -2865,9 +2989,35 @@
             "related": ["dsa.three-state-dfs", "dsa.dfs-finish-order", "dsa.topological-sort", "dsa.graph-cycle-detection"]
           }
         },
-        {"name": "color", "text": "WHITE (0): not seen. GREY (1): entered, not finished: on the current path. BLACK (2): finished."},
-        {"name": "post", "text": "Courses as they finish. A course finishes after every course that needs it, so reversed it is an order."},
-        {"line": 12, "text": "A GREY course is an ancestor on the current path: the arrow back to it closes a cycle. A BLACK one is finished and safe."},
+        {
+          "name": "color",
+          "text": "WHITE (0): not seen. GREY (1): entered, not finished: on the current path. BLACK (2): finished.",
+          "concepts": {"main": "dsa.three-state-dfs"}
+        },
+        {
+          "name": "post",
+          "text": "Courses as they finish. A course finishes after every course that needs it, so reversed it is an order.",
+          "concepts": {"main": "dsa.dfs-finish-order"}
+        },
+        {"name": "adj", "text": "The arrows, stored at their start: `adj[pre]` lists the courses that need `pre`."},
+        {
+          "name": "dfs",
+          "text": "Finishes `u` and everything that needs it. Returns `False` as soon as it meets a cycle.",
+          "concepts": {
+            "main": "dsa.dfs",
+            "related": ["dsa.recursion"]
+          }
+        },
+        {"line": 14, "text": "Only a course not seen yet is entered, so each is visited once. A `False` from deeper down is passed straight up."},
+        {"line": 20, "endLine": 22, "text": "One start may not reach every course, so try each. A course already finished is skipped."},
+        {
+          "line": 12,
+          "text": "A GREY course is an ancestor on the current path: the arrow back to it closes a cycle. A BLACK one is finished and safe.",
+          "concepts": {
+            "main": "dsa.back-edge",
+            "related": ["dsa.graph-cycle-detection"]
+          }
+        },
         {"line": 23, "text": "Reversed: last finished first. Kahn builds the order from the front; DFS from the back."}
       ],
       "locations": [
@@ -2909,10 +3059,41 @@
       "path": "interview/course_levels.py",
       "language": "python",
       "source": "def build_levels(n, prerequisites):\n    adj = [[] for _ in range(n)]\n    indeg = [0] * n\n    for course, pre in prerequisites:\n        adj[pre].append(course)\n        indeg[course] += 1\n    level = [c for c in range(n) if indeg[c] == 0]\n    levels = []\n    while level:\n        levels.append(level)        # all of these can build at once\n        nxt = []\n        for u in level:\n            for v in adj[u]:\n                indeg[v] -= 1\n                if indeg[v] == 0:\n                    nxt.append(v)   # ready once this round is done\n        level = nxt\n    return levels if sum(map(len, levels)) == n else None   # None: a cycle\n",
+      "sections": [
+        {"id": "cs-l-build", "title": "Arrows and indegrees", "from": 1, "to": 6, "hint": "The same start as before: who needs each one, and how many each still waits for."},
+        {"id": "cs-l-first", "title": "The first round", "from": 7, "to": 8, "hint": "Everything that waits for nothing can start at once."},
+        {"id": "cs-l-rounds", "title": "A whole round at a time", "from": 9, "to": 17, "hint": "Finish the round, then start everything it freed. Those go in a separate list, so rounds never mix.", "prompt": "Explain why one round can build in parallel, and why what it frees must wait for the next round."},
+        {"id": "cs-l-check", "title": "All built, or a cycle", "from": 18, "to": 19, "hint": "The sizes of the rounds must add up to n."}
+      ],
       "annotations": [
-        {"name": "build_levels", "text": "Kahn, a whole round of indegree-0 courses at a time: each round can build in parallel."},
+        {
+          "name": "build_levels",
+          "text": "Kahn, a whole round of indegree-0 courses at a time: each round can build in parallel. $O(V + E)$.",
+          "concepts": {
+            "main": "dsa.kahn",
+            "related": ["dsa.critical-path", "dsa.bfs"]
+          },
+          "see": {"file": "course-schedule", "label": "one course at a time"}
+        },
+        {"name": "adj", "text": "The arrows, stored at their start: `adj[pre]` lists what needs `pre`."},
+        {
+          "name": "indeg",
+          "text": "How many prerequisites each one still waits for.",
+          "concepts": {"main": "dsa.in-degree"}
+        },
         {"name": "level", "text": "This round: every course whose prerequisites are all in earlier rounds."},
-        {"name": "nxt", "text": "The courses this round frees: the next round."}
+        {
+          "name": "levels",
+          "text": "All the rounds, in order. How many there are is the length of the longest chain: no number of workers can finish in fewer.",
+          "concepts": {"main": "dsa.critical-path"}
+        },
+        {"name": "nxt", "text": "The courses this round frees: the next round."},
+        {"line": 15, "text": "Its last prerequisite is in this round, so it belongs to the next one."},
+        {
+          "line": 18,
+          "text": "Fewer than n in all the rounds: some wait on each other.",
+          "concepts": {"main": "dsa.graph-cycle-detection"}
+        }
       ],
       "structure": {
         "title": "build_levels: each round of zeros builds together",
@@ -2977,9 +3158,31 @@
       "path": "interview/affected_services.py",
       "language": "python",
       "source": "from collections import deque\n\n\ndef affected(n, dependencies, failed):\n    dependents = [[] for _ in range(n)]   # service -> the services that need it\n    for service, needs in dependencies:\n        dependents[needs].append(service)\n    seen = {failed}\n    queue = deque([failed])\n    while queue:\n        u = queue.popleft()\n        for v in dependents[u]:\n            if v not in seen:             # each service once\n                seen.add(v)\n                queue.append(v)\n    return seen - {failed}                # everything downstream of it\n",
+      "sections": [
+        {"id": "cs-a-build", "title": "Who needs each service", "from": 1, "to": 7, "hint": "The input says what a service needs; a failure spreads the other way, so store who needs it."},
+        {"id": "cs-a-start", "title": "Start from the failure", "from": 8, "to": 9},
+        {"id": "cs-a-spread", "title": "Spread to whatever needs it", "from": 10, "to": 15, "hint": "Whatever needs a service that is down is affected too. Visit each service once.", "prompt": "Explain why this is a breadth-first search, and what seen protects against."},
+        {"id": "cs-a-result", "title": "Everything reached, except the failed one", "from": 16, "to": 17}
+      ],
       "annotations": [
-        {"name": "affected", "text": "Every service that needs the failed one, directly or through others: a BFS along the dependency arrows, $O(V + E)$."},
-        {"name": "seen", "text": "The services already found down: each is queued once, so a diamond (two paths to one service) is not counted twice."}
+        {
+          "name": "affected",
+          "text": "Every service that needs the failed one, directly or through others: a BFS along the dependency arrows, $O(V + E)$.",
+          "concepts": {
+            "main": "dsa.bfs",
+            "related": ["dsa.visited-set"]
+          }
+        },
+        {"name": "dependents", "text": "The arrows, stored at what is needed: `dependents[s]` lists the services that break when `s` does."},
+        {
+          "name": "seen",
+          "text": "The services already found down: each is queued once, so a diamond (two paths to one service) is not counted twice.",
+          "concepts": {"main": "dsa.visited-set"}
+        },
+        {"name": "queue", "text": "Services found down whose own dependents are not checked yet."},
+        {"line": 7, "text": "`service` needs `needs`, so the arrow is stored backward: from `needs` to `service`, the way a failure spreads."},
+        {"line": 13, "text": "Checked when a service is queued, not when it is taken out, so it is never in the queue twice. It also makes a cycle safe."},
+        {"line": 16, "text": "The question is what else is affected, so the failed service itself is left out."}
       ],
       "structure": {
         "title": "affected(failed=2): everything downstream",
@@ -7517,7 +7720,7 @@
           }
         ]
       },
-      "markdown": "# 1. LRU Cache\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (Medium–Hard with locks) · **Pattern:** Hash map + doubly linked list\n\n**Why it is here.** The only question all five companies asked. Netflix and Apple add a thread-safety follow-up, so it doubles as a concurrency question.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | LRU Cache | E3 (SDE I)+ | Onsite coding | 2026 | Frequency list |\n| Google | LRU Cache | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Implement LRU cache with O(1) ops | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Siri model cache with LRU eviction and thread safety | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | LRU Cache (follow-up: thread safety) | Senior | Onsite round 1 (algorithms) | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 146: LRU Cache\n\n## Follow-ups interviewers ask\n\n- Make it thread-safe (Netflix, Apple)\n- Add a TTL per entry\n- LFU instead of LRU (LC 460)\n\n## Already in AlgeBench\n\n- Structure showcase: LRU sketch\n\n## The steps of this scene\n\n1. **The problem**: get and put in O(1), evicting the least recently used key when full.\n2. **Brute force first**: A list ordered by use: O(n) to find a key and move it to the front.\n3. **The insight**: A hash map finds the node in O(1); a doubly linked list moves it and drops the tail in O(1). Each covers what the other cannot.\n4. **The optimal solution**: The map from key to node, the list with sentinel head and tail, and the four pointer updates of a move.\n5. **Follow-up: make it thread-safe**: One lock around get and put first, then why a read is a write here (it moves the node), and striping by key.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 2. Course Schedule (topological sort).",
+      "markdown": "# 1. LRU Cache\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (Medium–Hard with locks) · **Pattern:** Hash map + doubly linked list\n\n**Why it is here.** The only question all five companies asked. Netflix and Apple add a thread-safety follow-up, so it doubles as a concurrency question.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | LRU Cache | E3 (SDE I)+ | Onsite coding | 2026 | Frequency list |\n| Google | LRU Cache | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Implement LRU cache with O(1) ops | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Siri model cache with LRU eviction and thread safety | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | LRU Cache (follow-up: thread safety) | Senior | Onsite round 1 (algorithms) | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 146: LRU Cache\n\n## Follow-ups interviewers ask\n\n- Make it thread-safe (Netflix, Apple)\n- Add a TTL per entry\n- LFU instead of LRU (LC 460)\n\n## Already in AlgeBench\n\n- Structure showcase: LRU sketch\n\n## The steps of this scene\n\n1. **The problem**: get and put in O(1), evicting the least recently used key when full.\n2. **Brute force first**: A list ordered by use: O(n) to find a key and move it to the front.\n3. **The insight**: A hash map finds the node in O(1); a doubly linked list moves it and drops the tail in O(1). Each covers what the other cannot.\n4. **The optimal solution**: The map from key to node, the list with sentinel head and tail, and the four pointer updates of a move.\n5. **Follow-up: make it thread-safe**: Several threads call get and put on one cache: the result must be as if the calls ran one after another.\n6. **Solution: one lock**: One lock around get and put first, then why a read is a write here (it moves the node), and striping by key.\n7. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 2. Course Schedule (topological sort).",
       "prompt": "Interview question 1 of the study list: LRU Cache. Pattern: Hash map + doubly linked list. Asked at Meta, Google, Amazon, Apple, Netflix. The only question all five companies asked. Netflix and Apple add a thread-safety follow-up, so it doubles as a concurrency question. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Make it thread-safe (Netflix, Apple); Add a TTL per entry; LFU instead of LRU (LC 460)).",
       "elements": [
         {
@@ -7898,7 +8101,7 @@
               "id": "returned",
               "type": "expression_label",
               "position": [6.6, -2.5, 0],
-              "textExpr": "equalText(dataTable('brute', frame, 'ret'), '') ? '' : concat('returns ', dataTable('brute', frame, 'ret'))"
+              "textExpr": "equalText(dataTable('brute', frame, 'ret'), '') ? 'returns —' : concat('returns ', dataTable('brute', frame, 'ret'))"
             }
           ]
         },
@@ -8163,7 +8366,127 @@
               "id": "returned",
               "type": "expression_label",
               "position": [6.6, -3.2, 0],
-              "textExpr": "equalText(dataTable('trace', frame, 'ret'), '') ? '' : concat('returns ', dataTable('trace', frame, 'ret'))"
+              "textExpr": "equalText(dataTable('trace', frame, 'ret'), '') ? 'returns —' : concat('returns ', dataTable('trace', frame, 'ret'))"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "thread-safe-problem",
+          "title": "Follow-up: make it thread-safe",
+          "description": "Many threads now share one cache. Here, with 2 and 1 cached, T1 calls get(1) while T2 calls put(3, 30). Whatever the timing, the result must be as if one call ran after the other, and the map and the list must always agree.",
+          "prompt": "State the follow-up before solving it: several threads call get and put on one cache at the same time. Ask the learner for the two results that are allowed (T1 first: get(1) returns 10 and 2 is evicted; T2 first: 1 is evicted and get(1) returns -1), and what could go wrong if the two calls mix. Do not reveal the lock yet.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "list",
+              "type": "graph",
+              "label": "recency list",
+              "labelSide": "top",
+              "labelSize": 0.45,
+              "labelPosition": [-3.245, 1.45, 0],
+              "lengthExpr": "dataTable('trace', 18, 'n')",
+              "valueExpr": "arrayAt(dataTable('trace', 18, 'texts'), idx)",
+              "idExpr": "arrayAt(dataTable('trace', 18, 'ids'), idx)",
+              "animateMoves": true,
+              "animationMs": 500,
+              "positionExpr": ["arrayAt(dataTable('trace', 18, 'xs'), idx)", "arrayAt(dataTable('trace', 18, 'ys'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.45,
+              "nodeHeight": 0.72,
+              "nodeCornerRadius": 0.18,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('trace', 18, 'lru') ? '#e67db0' : (idx == dataTable('trace', 18, 'node') ? '#f1c65b' : (equalText(arrayAt(dataTable('trace', 18, 'ids'), idx), 'head') or equalText(arrayAt(dataTable('trace', 18, 'ids'), idx), 'tail') ? '#56677c' : '#9dbde3'))",
+              "connectTo": [
+                {
+                  "indexExpr": "arrayAt(dataTable('trace', 18, 'nxt'), idx)",
+                  "pinned": true,
+                  "arrow": true,
+                  "arcCenterExpr": ["arrayAt(dataTable('trace', 18, 'nxtCx'), idx)", "arrayAt(dataTable('trace', 18, 'nxtCy'), idx)", "0"],
+                  "colorExpr": "'#58c9a3'",
+                  "labelExpr": "'next'"
+                },
+                {
+                  "indexExpr": "arrayAt(dataTable('trace', 18, 'prv'), idx)",
+                  "pinned": true,
+                  "arrow": true,
+                  "arcCenterExpr": ["arrayAt(dataTable('trace', 18, 'prvCx'), idx)", "arrayAt(dataTable('trace', 18, 'prvCy'), idx)", "0"],
+                  "colorExpr": "'#ba8bea'",
+                  "labelExpr": "'prev'"
+                }
+              ],
+              "markers": [
+                {"type": "step_marker", "indexName": "node", "indexExpr": "dataTable('trace', 18, 'node')", "visibleExpr": "dataTable('trace', 18, 'node') >= 0", "color": "#f1c65b", "valueExpr": "arrayAt(dataTable('trace', 18, 'texts'), dataTable('trace', 18, 'node'))"},
+                {"type": "step_marker", "indexName": "lru", "indexExpr": "dataTable('trace', 18, 'lru')", "visibleExpr": "dataTable('trace', 18, 'lru') >= 0", "color": "#e67db0", "valueExpr": "arrayAt(dataTable('trace', 18, 'texts'), dataTable('trace', 18, 'lru'))"}
+              ]
+            },
+            {
+              "id": "map",
+              "type": "dict",
+              "itemType": "text",
+              "label": "map",
+              "origin": [-2.6, -2.3, 0],
+              "labelSide": "left",
+              "cellSize": 1.3,
+              "fontSize": 16,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('trace', 18, 'keys'))",
+              "keyExpr": "arrayAt(dataTable('trace', 18, 'keys'), idx)",
+              "valueExpr": "arrayAt(dataTable('trace', 18, 'refs'), idx)",
+              "highlightExpr": "idx == dataTable('trace', 18, 'look')",
+              "connectTo": {"object": "list", "indexExpr": "arrayAt(dataTable('trace', 18, 'targets'), idx)", "arrow": true, "pinned": true, "color": "#7f93aa", "highlightExpr": "idx == dataTable('trace', 18, 'look')"}
+            },
+            {
+              "id": "ts-t1",
+              "type": "text",
+              "text": "T1: get(1)",
+              "position": [-0.6, 4.2, 0],
+              "color": "#58c9a3",
+              "fontSize": 15
+            },
+            {
+              "id": "ts-t2",
+              "type": "text",
+              "text": "T2: put(3, 30)",
+              "position": [4.2, 4.2, 0],
+              "color": "#e67db0",
+              "fontSize": 15
+            },
+            {
+              "id": "ts-same",
+              "type": "text",
+              "text": "at the same time, on the same cache",
+              "position": [1.8, 3.4, 0],
+              "color": "#c9d4e2",
+              "fontSize": 13
+            },
+            {
+              "id": "ts-q",
+              "type": "text",
+              "text": "What could go wrong?",
+              "position": [1.8, -3.6, 0],
+              "color": "#f1c65b",
+              "fontSize": 15
             }
           ]
         },
@@ -8173,7 +8496,7 @@
             "target": [0, 0, 0]
           },
           "id": "thread-safe",
-          "title": "Follow-up: make it thread-safe",
+          "title": "Solution: one lock",
           "description": "One lock guards both the map and the list. T1 (get) takes it first, so T2 (put) waits; then T2 evicts and inserts with the two consistent again. get takes the lock too: it moves a node, so a read is a write here.",
           "descriptionExpr": "dataTable('lru_threads', frame, 'message')",
           "prompt": "Netflix and Apple ask this follow-up. Step through the run: T1 holds the lock while it reads the map and moves a node, and T2 waits on its lane. Explain the race without the lock: two threads in _add_front at once both read head.next, and one node drops out of the list while the map still points at it. Then discuss why a read-write lock does not help (get writes), and sharding the cache by hash(key), one lock per shard, to cut contention.",
@@ -11210,7 +11533,7 @@
           }
         ]
       },
-      "markdown": "# LFU Cache\n\n**Follow-up to 1. LRU Cache** · **Difficulty:** Hard · **Pattern:** Hash map + a doubly linked list per use count\n\n**Why it is here.** The follow-up interviewers ask after LRU Cache: the same O(1) idea, with frequency on top of recency. We found no recent reports of it asked on its own at these companies, so it has no Asked-at table.\n\n## Why min_count needs no search\n\nEviction reads `groups[min_count]` and nothing else, so `min_count` must always name the lowest count in use. It never searches for it, because **the only operations are `get` and `put`**, and each one changes the lowest count in a way we can see:\n\n- **A use** (a `get` hit or a `put` on a cached key) moves its key from count `c` to `c + 1`. If that empties group `c` and `c` was the lowest, the key that left is now in `c + 1`: the new lowest is `min_count + 1`, never further.\n- **A new key** starts at count 1, the lowest possible: `min_count = 1`. Eviction only happens just before one, so it never needs the next count up either.\n\n| call | groups | min_count |\n| --- | --- | --- |\n| put A, put B | {1: [A, B]} | 1 |\n| get A, get B | {2: [A, B]}: no group 1 | 2 (group 1 emptied, B went to 2) |\n| put C | evict A, then {1: [C], 2: [B]} | 1 (a new key) |\n\n**This is why LFU has no `remove`.** A `remove(key)` could empty the lowest group with no key moving up and no new key coming in, and the next lowest count could be anywhere: `{1: [A], 50: [B]}`, remove A, and the minimum is 50. Finding it means a search: `min(self.groups)` looks at every group, O(n) in the worst case, or a sorted structure, O(log n). That is the extra complexity `remove` adds (the scene's remove step shows it). To keep `remove` O(1), put the groups themselves in a doubly linked list ordered by count, unlinking each group as it empties: the lowest is always the first group. That is LeetCode 432, All O(1) Data Structure.\n\n## Problems\n\n- LeetCode 460: LFU Cache\n\n## The steps of this scene\n\n1. **The problem**: Capacity 2. get and put in O(1); when full, evict the key used the fewest times, and among those the least recent. A get hit and a put on a cached key each count as a use.\n2. **Brute force: count, then scan**: Keep each key's use count and the time of its last use. To evict, scan every key for the smallest count, the oldest last use among ties: O(n) per put that evicts.\n3. **The insight: a group per count**: groups[c]: the keys used c times, least recent first. Evict the front of groups[min_count]: no search. min_count stays right because the only calls are get and put: a use raises it by at most 1, a new key resets it to 1. A remove would break this.\n4. **Run it: counts and min_count**: Step through the eight calls: keys glide up a row per use; the chart below plots each key's count (+1 per use, 0 when evicted) and min_count in gold, with what each call changed written above it.\n5. **Follow-up: add remove(key)**: remove(3) here empties group 2, the lowest, and no key moves up: the next lowest is 4, not 3. min_count can no longer follow along, so remove must look for it: min(self.groups), O(n). An O(1) remove needs more structure: the groups in a linked list by count.\n6. **Practice next**: LeetCode 460 LFU Cache from scratch, first with OrderedDict, then with a hand-made doubly linked list per count. Then add remove(key) and keep it O(1): the groups themselves in a linked list ordered by count, the idea of 432 All O(1) Data Structure.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 2. Course Schedule (topological sort).",
+      "markdown": "# LFU Cache\n\n**Follow-up to 1. LRU Cache** · **Difficulty:** Hard · **Pattern:** Hash map + a doubly linked list per use count\n\n**Why it is here.** The follow-up interviewers ask after LRU Cache: the same O(1) idea, with frequency on top of recency. We found no recent reports of it asked on its own at these companies, so it has no Asked-at table.\n\n## Why min_count needs no search\n\nEviction reads `groups[min_count]` and nothing else, so `min_count` must always name the lowest count in use. It never searches for it, because **the only operations are `get` and `put`**, and each one changes the lowest count in a way we can see:\n\n- **A use** (a `get` hit or a `put` on a cached key) moves its key from count `c` to `c + 1`. If that empties group `c` and `c` was the lowest, the key that left is now in `c + 1`: the new lowest is `min_count + 1`, never further.\n- **A new key** starts at count 1, the lowest possible: `min_count = 1`. Eviction only happens just before one, so it never needs the next count up either.\n\n| call | groups | min_count |\n| --- | --- | --- |\n| put A, put B | {1: [A, B]} | 1 |\n| get A, get B | {2: [A, B]}: no group 1 | 2 (group 1 emptied, B went to 2) |\n| put C | evict A, then {1: [C], 2: [B]} | 1 (a new key) |\n\n**This is why LFU has no `remove`.** A `remove(key)` could empty the lowest group with no key moving up and no new key coming in, and the next lowest count could be anywhere: `{1: [A], 50: [B]}`, remove A, and the minimum is 50. Finding it means a search: `min(self.groups)` looks at every group, O(n) in the worst case, or a sorted structure, O(log n). That is the extra complexity `remove` adds (the scene's remove step shows it). To keep `remove` O(1), put the groups themselves in a doubly linked list ordered by count, unlinking each group as it empties: the lowest is always the first group. That is LeetCode 432, All O(1) Data Structure.\n\n## Problems\n\n- LeetCode 460: LFU Cache\n\n## The steps of this scene\n\n1. **The problem**: Capacity 2. get and put in O(1); when full, evict the key used the fewest times, and among those the least recent. A get hit and a put on a cached key each count as a use.\n2. **Brute force: count, then scan**: Keep each key's use count and the time of its last use. To evict, scan every key for the smallest count, the oldest last use among ties: O(n) per put that evicts.\n3. **The insight: a group per count**: groups[c]: the keys used c times, least recent first. Evict the front of groups[min_count]: no search. min_count stays right because the only calls are get and put: a use raises it by at most 1, a new key resets it to 1. A remove would break this.\n4. **Run it: counts and min_count**: Step through the eight calls: keys glide up a row per use; the chart below plots each key's count (+1 per use, 0 when evicted) and min_count in gold, with what each call changed written above it.\n5. **Follow-up: add remove(key)**: Add a third call, remove(key): delete the key from the cache, or do nothing if it is not there. get and put stay O(1), and the next eviction must still drop the least used key. Here 1 has been used 4 times and 3 twice. Now call remove(3): what must change?\n6. **Solution: find the next lowest group**: remove(3) here empties group 2, the lowest, and no key moves up: the next lowest is 4, not 3. min_count can no longer follow along, so remove must look for it: min(self.groups), O(n). An O(1) remove needs more structure: the groups in a linked list by count.\n7. **Practice next**: LeetCode 460 LFU Cache from scratch, first with OrderedDict, then with a hand-made doubly linked list per count. Then add remove(key) and keep it O(1): the groups themselves in a linked list ordered by count, the idea of 432 All O(1) Data Structure.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 2. Course Schedule (topological sort).",
       "prompt": "A follow-up to interview question 1, LRU Cache: LFU Cache (LeetCode 460). Pattern: Hash map + a doubly linked list per use count. The follow-up interviewers ask after LRU Cache: the same O(1) idea, with frequency on top of recency. We found no recent reports of it asked on its own at these companies, so it has no Asked-at table. Help the learner get from LRU to LFU: what changes in the eviction rule, the brute force, the insight, the O(1) solution.",
       "elements": [
         {
@@ -11753,7 +12076,7 @@
               "id": "lfu-returned",
               "type": "expression_label",
               "position": [5.6, -2.9, 0],
-              "textExpr": "equalText(dataTable('lfu', frame, 'ret'), '') ? '' : concat('returns ', dataTable('lfu', frame, 'ret'))"
+              "textExpr": "equalText(dataTable('lfu', frame, 'ret'), '') ? 'returns —' : concat('returns ', dataTable('lfu', frame, 'ret'))"
             },
             {
               "id": "lfu-chart",
@@ -11790,8 +12113,111 @@
             "position": [1.0, 0.9, 14.5],
             "target": [1.0, 0.9, 0]
           },
-          "id": "remove",
+          "id": "remove-problem",
           "title": "Follow-up: add remove(key)",
+          "description": "Add a third call, remove(key): delete the key from the cache, or do nothing if it is not there. get and put stay O(1), and the next eviction must still drop the least used key. Here 1 has been used 4 times and 3 twice. Now call remove(3): what must change?",
+          "prompt": "State the follow-up before solving it: remove(key) deletes a key at any time, and evictions must stay correct. Ask the learner what remove(3) must change here (the value, the count, the group, and something else), and let them find out that min_count is the hard part. Do not reveal it.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "lfu-rows",
+              "type": "graph",
+              "label": "self.groups: each row least recent first",
+              "labelSide": "top",
+              "labelSize": 0.45,
+              "labelPosition": [-2.35, 2.25, 0],
+              "lengthExpr": "4",
+              "valueExpr": "concat('used ', string(idx + 1), '×')",
+              "positionExpr": ["-4.35", "-2.2 + idx * 1.2", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.12,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx + 1 == dataTable('lfu', 80, 'min') ? '#f1c65b' : (arrayAt(dataTable('lfu', 80, 'rowsUsed'), idx) == 1 ? '#56677c' : '#252d37')"
+            },
+            {
+              "id": "lfu-keys",
+              "type": "graph",
+              "label": "keys",
+              "lengthExpr": "dataTable('lfu', 80, 'n')",
+              "valueExpr": "arrayAt(dataTable('lfu', 80, 'texts'), idx)",
+              "idExpr": "arrayAt(dataTable('lfu', 80, 'ids'), idx)",
+              "animateMoves": true,
+              "animationMs": 500,
+              "positionExpr": ["arrayAt(dataTable('lfu', 80, 'xs'), idx)", "arrayAt(dataTable('lfu', 80, 'ys'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.45,
+              "nodeHeight": 0.62,
+              "nodeCornerRadius": 0.18,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('lfu', 80, 'tone'), idx), 'pink') ? '#e67db0' : (equalText(arrayAt(dataTable('lfu', 80, 'tone'), idx), 'gold') ? '#f1c65b' : '#9dbde3')"
+            },
+            {
+              "id": "lfu-min",
+              "type": "expression_label",
+              "position": [5.6, -1.7, 0],
+              "textExpr": "concat('self.min_count = ', string(dataTable('lfu', 80, 'min')))"
+            },
+            {
+              "id": "lfu-rq-0",
+              "type": "text",
+              "text": "remove(key): delete it,",
+              "position": [0.6, 5.4, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rq-1",
+              "type": "text",
+              "text": "or do nothing if it is missing",
+              "position": [0.6, 4.62, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rq-2",
+              "type": "text",
+              "text": "get and put stay O(1)",
+              "position": [0.6, 3.8400000000000003, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "lfu-rq-q",
+              "type": "text",
+              "text": "remove(3): what must change?",
+              "position": [0.6, 3.0600000000000005, 0],
+              "color": "#f1c65b",
+              "fontSize": 13
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.0, 0.9, 14.5],
+            "target": [1.0, 0.9, 0]
+          },
+          "id": "remove",
+          "title": "Solution: find the next lowest group",
           "description": "remove(3) here empties group 2, the lowest, and no key moves up: the next lowest is 4, not 3. min_count can no longer follow along, so remove must look for it: min(self.groups), O(n). An O(1) remove needs more structure: the groups in a linked list by count.",
           "prompt": "The extra complexity of remove: with only get and put, min_count changes by +1 (a use) or to 1 (a new key), so it never searches. remove(key) can empty the lowest group with no key moving up and none coming in, so the next lowest count could be any of them: min(self.groups) is O(number of groups), up to O(n). Ask the learner where the next lowest is after remove(3) here (4: counts 3 is empty), then how to make it O(1) again: keep the groups themselves in a doubly linked list ordered by count, unlinking a group when it empties; the lowest is always the first group (LeetCode 432).",
           "codeRef": {"file": "lfu-remove", "line": 14},
@@ -12926,7 +13352,7 @@
             "level": [],
             "nxt": [],
             "lvl": [-1, -1, -1, -1, -1, -1],
-            "levelsText": "—",
+            "levelsText": "none yet",
             "n": 6
           },
           {
@@ -12938,7 +13364,7 @@
             "level": [0],
             "nxt": [],
             "lvl": [-1, -1, -1, -1, -1, -1],
-            "levelsText": "—",
+            "levelsText": "none yet",
             "n": 6
           },
           {
@@ -12950,7 +13376,7 @@
             "level": [0],
             "nxt": [],
             "lvl": [-1, -1, -1, -1, -1, -1],
-            "levelsText": "—",
+            "levelsText": "none yet",
             "n": 6
           },
           {
@@ -13207,7 +13633,7 @@
           },
           {
             "line": 17,
-            "message": "No course is ready for another round.",
+            "message": "Nothing is ready for another round.",
             "u": -1,
             "v": -1,
             "indeg": [0, 0, 0, 0, 0, 0],
@@ -13250,7 +13676,7 @@
             "v": -1,
             "seen": [2],
             "queue": [2],
-            "result": ""
+            "result": "none yet"
           },
           {
             "line": 10,
@@ -13259,7 +13685,7 @@
             "v": -1,
             "seen": [2],
             "queue": [2],
-            "result": ""
+            "result": "none yet"
           },
           {
             "line": 11,
@@ -13268,7 +13694,7 @@
             "v": -1,
             "seen": [2],
             "queue": [],
-            "result": ""
+            "result": "none yet"
           },
           {
             "line": 13,
@@ -13277,7 +13703,7 @@
             "v": 3,
             "seen": [2],
             "queue": [],
-            "result": ""
+            "result": "none yet"
           },
           {
             "line": 15,
@@ -13286,7 +13712,7 @@
             "v": 3,
             "seen": [2, 3],
             "queue": [3],
-            "result": ""
+            "result": "3"
           },
           {
             "line": 13,
@@ -13295,7 +13721,7 @@
             "v": 5,
             "seen": [2, 3],
             "queue": [3],
-            "result": ""
+            "result": "3"
           },
           {
             "line": 15,
@@ -13304,7 +13730,7 @@
             "v": 5,
             "seen": [2, 3, 5],
             "queue": [3, 5],
-            "result": ""
+            "result": "3, 5"
           },
           {
             "line": 10,
@@ -13313,7 +13739,7 @@
             "v": -1,
             "seen": [2, 3, 5],
             "queue": [3, 5],
-            "result": ""
+            "result": "3, 5"
           },
           {
             "line": 11,
@@ -13322,7 +13748,7 @@
             "v": -1,
             "seen": [2, 3, 5],
             "queue": [5],
-            "result": ""
+            "result": "3, 5"
           },
           {
             "line": 13,
@@ -13331,7 +13757,7 @@
             "v": 4,
             "seen": [2, 3, 5],
             "queue": [5],
-            "result": ""
+            "result": "3, 5"
           },
           {
             "line": 15,
@@ -13340,7 +13766,7 @@
             "v": 4,
             "seen": [2, 3, 5, 4],
             "queue": [5, 4],
-            "result": ""
+            "result": "3, 5, 4"
           },
           {
             "line": 10,
@@ -13349,7 +13775,7 @@
             "v": -1,
             "seen": [2, 3, 5, 4],
             "queue": [5, 4],
-            "result": ""
+            "result": "3, 5, 4"
           },
           {
             "line": 11,
@@ -13358,7 +13784,7 @@
             "v": -1,
             "seen": [2, 3, 5, 4],
             "queue": [4],
-            "result": ""
+            "result": "3, 5, 4"
           },
           {
             "line": 10,
@@ -13367,7 +13793,7 @@
             "v": -1,
             "seen": [2, 3, 5, 4],
             "queue": [4],
-            "result": ""
+            "result": "3, 5, 4"
           },
           {
             "line": 11,
@@ -13376,7 +13802,7 @@
             "v": -1,
             "seen": [2, 3, 5, 4],
             "queue": [],
-            "result": ""
+            "result": "3, 5, 4"
           },
           {
             "line": 10,
@@ -13385,7 +13811,7 @@
             "v": -1,
             "seen": [2, 3, 5, 4],
             "queue": [],
-            "result": ""
+            "result": "3, 5, 4"
           },
           {
             "line": 16,
@@ -13970,7 +14396,7 @@
           {"text": "still up", "color": "#56677c"}
         ]
       },
-      "markdown": "# 2. Course Schedule (topological sort)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Topological sort (Kahn / DFS)\n\n**Why it is here.** Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Course Schedule | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Find a valid dependency order (+ affected services, cycle on a new edge) | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Order a framework dependency graph for parallel Xcode compilation | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | Topological sort problem (Ads org) | Senior | Onsite coding | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 207: Course Schedule\n- LeetCode 210: Course Schedule II\n\n## Follow-ups interviewers ask\n\n- Return the order, not just yes/no (LC 210)\n- Group into levels that can run in parallel (Apple)\n- Which services fail when one shuts down (Amazon)\n- Does adding an edge create a cycle (Amazon)\n\n## Already in AlgeBench\n\n- Graph algorithms: topological sort\n- Graph algorithms: cycle detection\n\n## The steps of this scene\n\n1. **The problem**: Can every course be finished given its prerequisites, and in what order?\n2. **Brute force first**: Try orders until one works: factorial time.\n3. **The DFS solution**: Go deep, finish last: three colours and the reversed finish order.\n4. **DFS meets a cycle**: A course met again while still on the path is a cycle.\n5. **The insight**: A course with nothing left to wait for can go now. Taking it frees others; a cycle is what never frees up.\n6. **The optimal solution**: Kahn's algorithm: count indegrees, take zeros from a queue, and compare the count taken with n.\n7. **Follow-up: levels that run in parallel**: Take each round of zeros together: the build steps that can compile at once.\n8. **Follow-up: what fails downstream**: From a failed service, everything reachable along the dependency edges.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 3. Rate limiter (coding and design).",
+      "markdown": "# 2. Course Schedule (topological sort)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Topological sort (Kahn / DFS)\n\n**Why it is here.** Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Course Schedule | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Find a valid dependency order (+ affected services, cycle on a new edge) | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Order a framework dependency graph for parallel Xcode compilation | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | Topological sort problem (Ads org) | Senior | Onsite coding | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 207: Course Schedule\n- LeetCode 210: Course Schedule II\n\n## Follow-ups interviewers ask\n\n- Return the order, not just yes/no (LC 210)\n- Group into levels that can run in parallel (Apple)\n- Which services fail when one shuts down (Amazon)\n- Does adding an edge create a cycle (Amazon)\n\n## Already in AlgeBench\n\n- Graph algorithms: topological sort\n- Graph algorithms: cycle detection\n\n## The steps of this scene\n\n1. **The problem**: Can every course be finished given its prerequisites, and in what order?\n2. **Brute force first**: Try orders until one works: factorial time.\n3. **The DFS solution**: Go deep, finish last: three colours and the reversed finish order.\n4. **DFS meets a cycle**: A course met again while still on the path is a cycle.\n5. **The insight**: A course with nothing left to wait for can go now. Taking it frees others; a cycle is what never frees up.\n6. **The optimal solution**: Kahn's algorithm: count indegrees, take zeros from a queue, and compare the count taken with n.\n7. **Follow-up: levels that run in parallel**: Group the courses into as few rounds as possible, where everything in a round can run at once.\n8. **Solution: a whole round at a time**: Take each round of zeros together: the build steps that can compile at once.\n9. **Follow-up: what fails downstream**: One service shuts down: name every other service that fails with it.\n10. **Solution: search from the failure**: From a failed service, everything reachable along the dependency edges.\n11. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 3. Rate limiter (coding and design).",
       "prompt": "Interview question 2 of the study list: Course Schedule (topological sort). Pattern: Topological sort (Kahn / DFS). Asked at Google, Amazon, Apple, Netflix. Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Return the order, not just yes/no (LC 210); Group into levels that can run in parallel (Apple); Which services fail when one shuts down (Amazon); Does adding an edge create a cycle (Amazon)).",
       "elements": [
         {
@@ -14403,7 +14829,7 @@
               "id": "cs-result",
               "type": "expression_label",
               "position": [4.4, -3.4, 0],
-              "textExpr": "dataTable('cs_dfs', frame, 'back') >= 0 ? 'cycle: no order' : (equalText(dataTable('cs_dfs', frame, 'result'), '') ? '' : concat('order: ', dataTable('cs_dfs', frame, 'result')))"
+              "textExpr": "dataTable('cs_dfs', frame, 'back') >= 0 ? 'cycle: no order' : (equalText(dataTable('cs_dfs', frame, 'result'), '') ? 'order: —' : concat('order: ', dataTable('cs_dfs', frame, 'result')))"
             },
             {
               "id": "cs-legend",
@@ -14542,7 +14968,7 @@
               "id": "cs-result",
               "type": "expression_label",
               "position": [4.4, -3.4, 0],
-              "textExpr": "dataTable('cs_dfs_cyc', frame, 'back') >= 0 ? 'cycle: no order' : (equalText(dataTable('cs_dfs_cyc', frame, 'result'), '') ? '' : concat('order: ', dataTable('cs_dfs_cyc', frame, 'result')))"
+              "textExpr": "dataTable('cs_dfs_cyc', frame, 'back') >= 0 ? 'cycle: no order' : (equalText(dataTable('cs_dfs_cyc', frame, 'result'), '') ? 'order: —' : concat('order: ', dataTable('cs_dfs_cyc', frame, 'result')))"
             },
             {
               "id": "cs-legend",
@@ -14764,7 +15190,7 @@
               "id": "cs-result",
               "type": "expression_label",
               "position": [3.6, -3.4, 0],
-              "textExpr": "equalText(dataTable('cs_kahn', frame, 'result'), '') ? '' : concat('order: ', dataTable('cs_kahn', frame, 'result'))"
+              "textExpr": "equalText(dataTable('cs_kahn', frame, 'result'), '') ? 'order: —' : concat('order: ', dataTable('cs_kahn', frame, 'result'))"
             },
             {
               "id": "cs-legend",
@@ -14790,9 +15216,86 @@
             "position": [0.0, -0.3, 15.0],
             "target": [0.0, -0.3, 0]
           },
-          "id": "levels",
+          "id": "levels-problem",
           "title": "Follow-up: levels that run in parallel",
-          "description": "Apple's version: order the frameworks so independent ones compile at once. Take every course at indegree 0 together as one level, then the ones they free: 4 levels here, the longest chain.",
+          "description": "Apple's version. 6 frameworks; a pair [a, b] means a needs b compiled first. Frameworks that don't wait for each other can compile at the same time. Group them into rounds, as few as possible, and return the rounds in order, or None if there is a cycle.",
+          "prompt": "State the follow-up before solving it: the same graph, but the answer is rounds instead of one order, and everything in a round runs at the same time. Ask the learner to group these six by hand, and to say what decides how few rounds are possible. Do not show the algorithm yet.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "cs-graph",
+              "type": "graph",
+              "label": "framework → what needs it",
+              "labelSide": "top",
+              "lengthExpr": "6",
+              "valueExpr": "idx",
+              "positionExpr": ["dataTable('cs_nodes', idx, 'x')", "dataTable('cs_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.85,
+              "nodeHeight": 0.85,
+              "nodeCornerRadius": 0.42,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#56677c'",
+              "connectTo": {"indexExpr": "dataTable('cs_nodes', idx, 'adj')", "pinned": true, "arrow": true, "bendExpr": "0.06", "color": "#7f93aa", "widthExpr": "1.6"}
+            },
+            {
+              "id": "cs-lq-0",
+              "type": "text",
+              "text": "[1, 0]: framework 1 needs 0 compiled first",
+              "position": [-0.5, -1.0, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-lq-1",
+              "type": "text",
+              "text": "any number can compile at the same time",
+              "position": [-0.5, -1.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-lq-2",
+              "type": "text",
+              "text": "return the rounds, as few as possible",
+              "position": [-0.5, -2.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-lq-3",
+              "type": "text",
+              "text": "Which ones can compile together?",
+              "position": [-0.5, -3.7, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [0.0, -0.3, 15.0],
+            "target": [0.0, -0.3, 0]
+          },
+          "id": "levels",
+          "title": "Solution: a whole round at a time",
+          "description": "Take every course at indegree 0 together as one level, then the ones they free: 4 levels here, the longest chain.",
           "descriptionExpr": "dataTable('cs_levels', frame, 'message')",
           "prompt": "Step through the rounds. Ask why 3 and 5 can build together but 3 and 4 cannot. Ask how many rounds with unlimited workers (the longest chain of prerequisites) and how the code differs from plain Kahn (a whole level per loop instead of one course).",
           "sliders": [
@@ -14928,9 +15431,86 @@
             "position": [0.0, -0.3, 15.0],
             "target": [0.0, -0.3, 0]
           },
-          "id": "affected",
+          "id": "affected-problem",
           "title": "Follow-up: what fails downstream",
-          "description": "Amazon's version: service 2 shuts down; which others fail? Everything that needs it, directly or through others: a BFS from it along the dependency arrows. Here 3, 5, 4.",
+          "description": "Amazon's version. 6 services; a pair [a, b] means a needs b running. Service 2 shuts down. A service fails when anything it needs has failed. Return every other service that fails.",
+          "prompt": "State the follow-up before solving it: the same graph, now as services, and one shuts down. Ask the learner to name every service that fails by hand, and which way along the arrows a failure spreads. Do not show the algorithm yet.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "cs-graph",
+              "type": "graph",
+              "label": "service → what needs it",
+              "labelSide": "top",
+              "lengthExpr": "6",
+              "valueExpr": "idx",
+              "positionExpr": ["dataTable('cs_nodes', idx, 'x')", "dataTable('cs_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.85,
+              "nodeHeight": 0.85,
+              "nodeCornerRadius": 0.42,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == 2 ? '#e0645c' : '#56677c'",
+              "connectTo": {"indexExpr": "dataTable('cs_nodes', idx, 'adj')", "pinned": true, "arrow": true, "bendExpr": "0.06", "color": "#7f93aa", "widthExpr": "1.6"}
+            },
+            {
+              "id": "cs-aq-0",
+              "type": "text",
+              "text": "[3, 2]: service 3 needs 2 running",
+              "position": [-0.5, -1.0, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-aq-1",
+              "type": "text",
+              "text": "service 2 shuts down",
+              "position": [-0.5, -1.9, 0],
+              "color": "#e0645c",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-aq-2",
+              "type": "text",
+              "text": "a service fails if anything it needs fails",
+              "position": [-0.5, -2.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-aq-3",
+              "type": "text",
+              "text": "Which others fail?",
+              "position": [-0.5, -3.7, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [0.0, -0.3, 15.0],
+            "target": [0.0, -0.3, 0]
+          },
+          "id": "affected",
+          "title": "Solution: search from the failure",
+          "description": "Everything that needs service 2 fails, directly or through others: a BFS from it along the dependency arrows. Here 3, 5, 4.",
           "descriptionExpr": "dataTable('cs_affected', frame, 'message')",
           "prompt": "Step through the BFS. Ask why 0 and 1 survive (they are upstream). Then the other Amazon follow-up: does adding \"a needs b\" create a cycle? Ask which search answers it (from a along these arrows: if b is reachable, the new arrow b → a closes a cycle).",
           "sliders": [
@@ -15009,7 +15589,7 @@
               "id": "cs-a-result",
               "type": "expression_label",
               "position": [-1.0, -3.7, 0],
-              "textExpr": "equalText(dataTable('cs_affected', frame, 'result'), '') ? '' : concat('down: ', dataTable('cs_affected', frame, 'result'))"
+              "textExpr": "concat('fails with 2: ', dataTable('cs_affected', frame, 'result'))"
             },
             {
               "id": "cs-legend",

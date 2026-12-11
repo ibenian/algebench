@@ -369,7 +369,7 @@ def optimal_elements(table='trace'):
         {'id': 'size', 'type': 'expression_label', 'position': [5.6, -2.3, 0],
          'textExpr': f"concat('size ', {c('size')}, ' / capacity {CAPACITY}')"},
         {'id': 'returned', 'type': 'expression_label', 'position': [6.6, -3.2, 0],
-         'textExpr': f"equalText({c('ret')}, '') ? '' : concat('returns ', {c('ret')})"},
+         'textExpr': f"equalText({c('ret')}, '') ? 'returns —' : concat('returns ', {c('ret')})"},
     ]
 
 
@@ -387,7 +387,7 @@ def brute_elements(table='brute'):
         {'id': 'checks', 'type': 'expression_label', 'position': [6.6, -1.6, 0],
          'textExpr': f"concat('list steps so far: ', {c('checks')})"},
         {'id': 'returned', 'type': 'expression_label', 'position': [6.6, -2.5, 0],
-         'textExpr': f"equalText({c('ret')}, '') ? '' : concat('returns ', {c('ret')})"},
+         'textExpr': f"equalText({c('ret')}, '') ? 'returns —' : concat('returns ', {c('ret')})"},
     ]
 
 
@@ -459,9 +459,12 @@ def annotations_optimal():
         {'name': '_remove', 'text': 'Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked.'},
         {'name': '_add_front', 'text': 'Links a node right after head: four pointer writes, O(1).'},
         {'name': 'lru', 'text': 'The least recently used node: the last real node, just before tail.', 'concepts': {'main': 'dsa.cache-eviction'}},
+        {'name': 'get', 'text': 'The value, or -1 if the key is not here. A hit counts as a use, so its node moves to the front.'},
+        {'name': 'put', 'text': 'Stores a value as the most recent. If that makes one key too many, the least recently used one goes.'},
         {'line': line_of(s, 'del self.map[lru.key]'), 'text': 'Why a node stores its key: eviction starts from the list and must find the map entry to delete.'},
         {'line': line_of(s, 'if key not in self.map'), 'text': 'One hash lookup: $O(1)$ on average, whatever the cache size.', 'concepts': {'main': 'cs.time-complexity'}},
         {'line': line_of(s, 'node.prev.next, node.next.prev'), 'text': 'Two writes unlink the node; it needs its `prev` pointer to do so, which is why the list is doubly linked.'},
+        {'line': line_of(s, 'if key in self.map'), 'endLine': line_of(s, 'self._remove(self.map[key])'), 'text': 'The key is here already: unlink its old node, so the list never holds the key twice. The map entry is overwritten just below.'},
         {'line': line_of(s, 'self.head.next.prev = node'), 'endLine': line_of(s, 'self.head.next = node', 'self.head.next.prev'), 'text': 'Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost.'},
     ]
 
@@ -491,6 +494,8 @@ def annotations_brute():
         {'name': 'order', 'text': 'The keys from least to most recently used. The front is the next to evict.'},
         {'name': '_touch', 'text': 'Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step.'},
         {'name': 'lru', 'text': 'The least recently used key: the front of `order`.', 'concepts': {'main': 'dsa.cache-eviction'}},
+        {'name': 'get', 'text': 'The value, or -1 if the key is not here. A hit counts as a use.'},
+        {'name': 'put', 'text': 'Stores a value and counts it as a use. If that makes one key too many, the front of `order` goes.'},
         {'line': line_of(s, 'self.order.remove(key)'), 'text': '`list.remove` scans from the front until it finds the key, then shifts the rest left: $O(n)$.', 'concepts': {'main': 'cs.time-complexity'}},
         {'line': line_of(s, 'lru = self.order.pop(0)'), 'text': '`pop(0)` shifts every remaining key one place left: $O(n)$ again. A `deque` would make this $O(1)$ but not the `remove`.'},
         {'line': line_of(s, 'if len(self.vals) > self.capacity'), 'text': 'One key too many: evict. It is checked after the new key is stored, so the cache briefly holds capacity + 1.'},
@@ -518,6 +523,31 @@ def annotations_locked():
         {'line': line_of(s, 'with self.lock:              # get moves'), 'text': 'Without the lock two threads can run `_add_front` at once: both read the same `head.next`, and one node drops out of the list while the map still points at it.',
          'concepts': {'main': 'sysd.race-condition', 'related': ['cs.mutex']}},
         {'name': 'super', 'text': 'Calls the plain cache\'s `get` / `put`; this class only adds the locking around them.'},
+    ]
+
+
+def sections_threads(s):
+    return [
+        {'id': 't-shared', 'title': 'One lock for the cache', 'from': line_of(s, 'lock = threading.Lock()'), 'to': line_of(s, 'cache = LRUCache(2)'),
+         'hint': 'The map and the list must agree, so one lock guards both.'},
+        {'id': 't-get', 'title': 'get: lock, look up, move, unlock', 'from': line_of(s, 'def get'), 'to': line_of(s, 'return node.value'),
+         'hint': 'A hit moves its node to the front: get writes too, so it needs the lock.',
+         'prompt': 'Explain why get must hold the lock although it only looks like a read, and what could go wrong if it did not.'},
+        {'id': 't-put', 'title': 'put: lock, evict, insert, unlock', 'from': line_of(s, 'def put'), 'to': line_of(s, 'lock.release()', 'def put'),
+         'hint': 'Eviction and insertion each change both the map and the list. No other thread may see them halfway.'},
+    ]
+
+
+def annotations_threads(s):
+    return [
+        {'name': 'lock', 'text': 'Held by one thread at a time. Another that calls `acquire` waits until it is released.', 'concepts': {'main': 'cs.mutex', 'related': ['sysd.race-condition']}},
+        {'name': 'cache', 'text': 'The LRU cache both threads share: a map and a recency list.', 'concepts': {'main': 'dsa.lru-cache'}, 'see': {'file': 'lru-cache', 'label': 'the cache itself'}},
+        {'name': 'full', 'text': 'No room left. The lock keeps this true until the eviction below: without it, another thread could change the size in between.', 'concepts': {'main': 'sysd.race-condition'}},
+        {'name': 'lru', 'text': 'The least recently used node: the last in the list.', 'concepts': {'main': 'dsa.cache-eviction'}},
+        {'line': line_of(s, 'lock.acquire()'), 'text': 'Waits here if the other thread holds the lock. Real code uses `with lock:`, which releases it even on an exception.', 'concepts': {'main': 'cs.mutex'}},
+        {'line': line_of(s, 'cache.list.move_to_front'), 'text': 'The reason get needs the lock: it changes the list, so this read is also a write.'},
+        {'line': line_of(s, 'lru = cache.list.pop_back()'), 'endLine': line_of(s, 'del cache.map'), 'text': 'Out of the list, then out of the map. Between the two lines they disagree; the lock hides that from other threads.', 'concepts': {'main': 'sysd.race-condition'}},
+        {'line': line_of(s, 'def put'), 'text': 'Shortened for the run: it assumes a new key. A full put first checks whether the key is already in the map.'},
     ]
 
 
@@ -645,6 +675,8 @@ def steps(card_ids, keep):
     # The insight shows one moment of the optimal run: just after get(1) moved node 1 to the front.
     moment = next(k for k, f in enumerate(optimal) if f['op'] == 2 and 'most recent' in f['message'])
     final = optimal[-1]
+    # The thread-safe question starts from a full cache: both puts are done, nothing else is.
+    shared = max(k for k, f in enumerate(optimal) if f['op'] == 1)
     problem_answers = {'id': 'answers', 'type': 'graph', 'label': 'expected', 'lengthExpr': str(len(OPS)),
                        'valueExpr': "arrayAt(dataTable('lru_input', 0, 'expected'), idx)",
                        'positionExpr': [OPS_X, '4.0', '0'], 'nodeShape': 'rect', 'nodeWidth': OPS_W, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
@@ -652,6 +684,8 @@ def steps(card_ids, keep):
                        'colorExpr': "equalText(arrayAt(dataTable('lru_input', 0, 'expected'), idx), '-1') ? '#7a3550' : (equalText(arrayAt(dataTable('lru_input', 0, 'expected'), idx), 'null') ? '#1f262f' : '#2c5a4c')"}
     threaded = threaded_run()
     files.append(threaded['codeFile'])
+    source = threaded['codeFile']['source']
+    threaded['codeFile'] |= {'sections': cover(source, sections_threads(source)), 'annotations': hoverable(source, annotations_threads(source))}
     data = {'trace': optimal, 'brute': brute, 'lru_input': [{'calls': [call(op) for op in OPS], 'expected': EXPECTED}],
             threaded['table']: threaded['rows']}
     run = threaded['step']
@@ -682,7 +716,16 @@ def steps(card_ids, keep):
          'descriptionExpr': col('trace', 'message'),
          'prompt': 'The learner is stepping through the hash map + doubly linked list version. At each pointer write, ask what the list looks like after it; at each put, ask whether it evicts and which node.',
          'remove': clear, 'sliders': slider(optimal), 'codeRef': code_ref('lru-cache', 'trace'), 'add': [*keep, *optimal_elements()]},
-        {'id': 'thread-safe', 'title': 'Follow-up: make it thread-safe',
+        {'id': 'thread-safe-problem', 'title': 'Follow-up: make it thread-safe',
+         'description': 'Many threads now share one cache. Here, with 2 and 1 cached, T1 calls get(1) while T2 calls put(3, 30). Whatever the timing, the result must be as if one call ran after the other, and the map and the list must always agree.',
+         'prompt': 'State the follow-up before solving it: several threads call get and put on one cache at the same time. Ask the learner for the two results that are allowed (T1 first: get(1) returns 10 and 2 is evicted; T2 first: 1 is evicted and get(1) returns -1), and what could go wrong if the two calls mix. Do not reveal the lock yet.',
+         'remove': clear,
+         'add': [*keep, *at_frame([e for e in optimal_elements() if e['id'] in ('list', 'map')], shared),
+                 note('ts-t1', 'T1: get(1)', [-0.6, 4.2, 0], TEAL, 15),
+                 note('ts-t2', 'T2: put(3, 30)', [4.2, 4.2, 0], PINK, 15),
+                 note('ts-same', 'at the same time, on the same cache', [1.8, 3.4, 0]),
+                 note('ts-q', 'What could go wrong?', [1.8, -3.6, 0], GOLD, 15)]},
+        {'id': 'thread-safe', 'title': 'Solution: one lock',
          'description': 'One lock guards both the map and the list. T1 (get) takes it first, so T2 (put) waits; then T2 evicts and inserts with the two consistent again. get takes the lock too: it moves a node, so a read is a write here.',
          'descriptionExpr': run['descriptionExpr'],
          'prompt': 'Netflix and Apple ask this follow-up. Step through the run: T1 holds the lock while it reads the map and moves a node, and T2 waits on its lane. Explain the race without the lock: two threads in _add_front at once both read head.next, and one node drops out of the list while the map still points at it. Then discuss why a read-write lock does not help (get writes), and sharding the cache by hash(key), one lock per shard, to cut contention.',
