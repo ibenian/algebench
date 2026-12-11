@@ -80,11 +80,20 @@ test('overlapping marker badges climb into separate tiers, clear ones stay put',
     assert.deepEqual(markerLifts([box(30), box(0)]), [29, 0], 'placement runs left to right regardless of input order');
 });
 
-test('a label row asks about what it shows: its text, formula and author note, without plumbing', () => {
-    const full = labelAskMessage({text:'total = 18', tooltip:'\\text{total} = 5 + 13', prompt:'The pair sum.'});
-    assert.equal(full, 'Explain: total = 18\nComputed as $\\text{total} = 5 + 13$\nThe pair sum.');
-    assert.equal(labelAskMessage({text:'k = 3'}), 'Explain: k = 3', 'optional parts are left out');
-    assert.doesNotMatch(full, /Scalar variables|Current scene|lesson step/);
+test('a label row asks about what it shows; its formula and author note go to the tutor unseen', () => {
+    assert.deepEqual(labelAskMessage({text:'total = 18', tooltip:'\\text{total} = 5 + 13', prompt:'The pair sum.'}), {
+        display: 'Explain: total = 18',
+        text: 'Explain: total = 18\nComputed as $\\text{total} = 5 + 13$\nThe pair sum.',
+        context: 'total = 18\nComputed as $\\text{total} = 5 + 13$\nThe pair sum.',
+    });
+    assert.equal(labelAskMessage({text:'k = 3'}), 'Explain: k = 3', 'nothing hidden: just the question');
+});
+
+test('a long label is cut in the question shown, not in the one sent', () => {
+    const long = 'a long label '.repeat(10);
+    const ask = labelAskMessage({text: long}) as {text: string; display: string};
+    assert.ok(ask.display.length < 75 && ask.display.endsWith('…'), ask.display);
+    assert.equal(ask.text, `Explain: ${long.trim()}`);
 });
 
 test('a value marker shows its value on its own row, never merged into the index row', () => {

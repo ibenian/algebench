@@ -1237,7 +1237,8 @@ function _makeAiAskButton(
         // Messages are built from source text (labels, descriptions), so
         // glossary markers are stripped here once for every Ask AI button.
         const ask = getMessage();
-        const message = ask ? stripGlossaryMarkers(askText(ask)) : null, display = ask ? askDisplay(ask) : undefined;
+        const message = ask ? stripGlossaryMarkers(askText(ask)) : null, shown = ask ? askDisplay(ask) : undefined;
+        const display = shown && stripGlossaryMarkers(shown);
         if (!message) return;
         // A short question shown in its place makes it the learner's own question, posted as such.
         const silent = silentAsk && !display;

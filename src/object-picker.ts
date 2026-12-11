@@ -27,6 +27,8 @@ import type { LessonFormat } from '/types/lesson.js';
 import { state } from '/state.js';
 import { withDataOffset, dataToWorld, closestOnSegmentToRay } from '/coords.js';
 import { makeAiAskButton } from '/labels.js';
+import type { AiAsk } from '/labels.js';
+import { shortAsk } from '/annotation-layout.js';
 import { setOrbitPivot, setRotationPivotPicker } from '/camera.js';
 import type { AppState } from '/state.js';
 import type { Vec3 } from '/coords.js';
@@ -842,16 +844,13 @@ function autoPromptFor(id: string | null, reg: PickerReg): string {
     return `Explain what ${name} represents here and how it relates to the other objects in this scene.`;
 }
 
-/** The message sent on click: the author's per-object `prompt` if set, otherwise
- *  an auto-generated ask from the label — with the camera-relative view context
- *  appended. */
-function buildObjectAskMessage(id: string | null): string {
+/** The question sent on click: the chat shows the object's name; the author's per-object `prompt` (else an
+ *  auto-generated ask) and the camera-relative view context go to the tutor only. */
+function buildObjectAskMessage(id: string | null): AiAsk {
     const reg = id && state.elementRegistry[id];
     if (!reg) return 'Explain this object in the 3D scene.';
-    const ask = (reg.prompt || '').trim() || autoPromptFor(id, reg);
-    // `!` — `reg` is only truthy when `id` was, per the `&&` above.
-    const ctx = buildViewContext(id!, reg);
-    return ctx ? `${ask}\n\n${ctx}` : ask;
+    // `!`: `reg` is only truthy when `id` was, per the `&&` above.
+    return shortAsk(elementName(id, reg) || 'this object', [(reg.prompt || '').trim() || autoPromptFor(id, reg), buildViewContext(id!, reg)]);
 }
 
 // ----- setup -----

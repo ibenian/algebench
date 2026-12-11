@@ -1405,16 +1405,30 @@ function annotationContainerTitle(rows) {
 		return parts.length > 1 && parts.every((part) => part.trim().length > 0);
 	}) ? "Vars" : "Labels";
 }
+/** The most of a name a question shows in the chat; the tutor still gets all of it. */
+var ASK_NAME_MAX = 60;
+/** An Ask-AI question about something named: the chat shows "Explain: name", short, and `details` (the author's
+*  prompt, how it was computed, where it stands) go to the tutor only. Just the question when nothing is hidden. */
+function shortAsk(name, details) {
+	const full = name.replace(/\s+/g, " ").trim();
+	const shown = full.length > ASK_NAME_MAX ? full.slice(0, 59).trimEnd() + "…" : full;
+	const display = `Explain: ${shown}`;
+	const hidden = details.map((d) => d?.trim()).filter(Boolean).join("\n");
+	if (!hidden && shown === full) return display;
+	const context = hidden ? `${full}\n${hidden}` : full;
+	return {
+		text: `Explain: ${context}`,
+		display,
+		context
+	};
+}
 /**
-* The question a label row's Ask-AI button posts as the learner's message: the row as shown, how it was
-* computed, and the author's note. The scene, step and slider values reach the tutor with every message
-* already, so repeating them here would only clutter the question the learner sees.
+* The question a label row's Ask-AI button posts as the learner's message: the row as shown. How it was computed
+* and the author's note go along unseen. The scene, step and slider values reach the tutor with every message
+* already, so they are not repeated.
 */
 function labelAskMessage(o) {
-	const lines = [`Explain: ${o.text}`];
-	if (o.tooltip) lines.push(`Computed as $${o.tooltip}$`);
-	if (o.prompt) lines.push(o.prompt);
-	return lines.join("\n");
+	return shortAsk(o.text, [o.tooltip && `Computed as $${o.tooltip}$`, o.prompt]);
 }
 //#endregion
 //#region src/code-symbols.ts
@@ -4870,7 +4884,8 @@ function _makeAiAskButton(className, title, getMessage, silentAsk) {
 	btn.addEventListener("click", (e) => {
 		e.stopPropagation();
 		const ask = getMessage();
-		const message = ask ? stripGlossaryMarkers(askText(ask)) : null, display = ask ? askDisplay(ask) : void 0;
+		const message = ask ? stripGlossaryMarkers(askText(ask)) : null, shown = ask ? askDisplay(ask) : void 0;
+		const display = shown && stripGlossaryMarkers(shown);
 		if (!message) return;
 		const silent = silentAsk && !display;
 		holdStateForAsk();
@@ -21049,6 +21064,13 @@ function autoDomain(values, pad = .05) {
 	const { step } = niceTicks(lo, hi);
 	return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
 }
+/** The ink for a bar's own text: dark on a light bar, light on a dark one. A see-through bar darkens toward the
+*  paper behind it, which is dark unless the chart's `paperInk` is. Colours are 0-1 RGB; gives a CSS colour. */
+function barInk(bar, opacity, paperInk) {
+	const luma = (c) => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+	const paper = luma(paperInk) > .5 ? .08 : .95;
+	return luma(bar) * opacity + paper * (1 - opacity) > .45 ? "#1b1606" : "#f4f6fa";
+}
 /** Format a tick value to the decimals its step needs — no trailing noise. */
 function formatTick(v, step) {
 	const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
@@ -22209,7 +22231,7 @@ function renderChart(el, view) {
 				if (fontPx < 6) continue;
 				drawLatex(ink.ctx, b.text, X((h0 + h1) / 2), Y(mid), {
 					fontPx,
-					color: "#1b1606",
+					color: barInk(b.hl ? HIGHLIGHT : v.color, v.opacity, inkRgb),
 					align: "center",
 					vAlign: "middle"
 				});
@@ -72240,15 +72262,12 @@ function buildViewContext(id, reg) {
 function autoPromptFor(id, reg) {
 	return `Explain what ${elementName(id, reg)} represents here and how it relates to the other objects in this scene.`;
 }
-/** The message sent on click: the author's per-object `prompt` if set, otherwise
-*  an auto-generated ask from the label — with the camera-relative view context
-*  appended. */
+/** The question sent on click: the chat shows the object's name; the author's per-object `prompt` (else an
+*  auto-generated ask) and the camera-relative view context go to the tutor only. */
 function buildObjectAskMessage(id) {
 	const reg = id && state.elementRegistry[id];
 	if (!reg) return "Explain this object in the 3D scene.";
-	const ask = (reg.prompt || "").trim() || autoPromptFor(id, reg);
-	const ctx = buildViewContext(id, reg);
-	return ctx ? `${ask}\n\n${ctx}` : ask;
+	return shortAsk(elementName(id, reg) || "this object", [(reg.prompt || "").trim() || autoPromptFor(id, reg), buildViewContext(id, reg)]);
 }
 function onPointerMove(e) {
 	if (isScrubbing()) return;

@@ -280,6 +280,14 @@ export function autoDomain(values: number[], pad = 0.05): [number, number] {
     return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
 }
 
+/** The ink for a bar's own text: dark on a light bar, light on a dark one. A see-through bar darkens toward the
+ *  paper behind it, which is dark unless the chart's `paperInk` is. Colours are 0-1 RGB; gives a CSS colour. */
+export function barInk(bar: readonly number[], opacity: number, paperInk: readonly number[]): string {
+    const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const paper = luma(paperInk) > 0.5 ? 0.08 : 0.95;
+    return luma(bar) * opacity + paper * (1 - opacity) > 0.45 ? '#1b1606' : '#f4f6fa';
+}
+
 /** Format a tick value to the decimals its step needs — no trailing noise. */
 export function formatTick(v: number, step: number): string {
     const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
@@ -1301,7 +1309,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
                 });
             });
         }
-        // Bar labels: centred inside each bar on the ink sheet above the bars, in dark ink for the light bar colours.
+        // Bar labels: centred inside each bar on the ink sheet above the bars, in dark or light ink as the bar is light or dark.
         if (ink) {
             ink.ctx.clearRect(0, 0, cw, ch);
             for (const v of intervalSets) {
@@ -1313,7 +1321,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
                     const widthPx = (h1 - h0) * pxPer, heightPx = (v1 - v0) * pxPer;
                     const fontPx = Math.min(pxPer * 0.3, heightPx * 0.72, fitLatexPx(b.text, widthPx * 0.9, pxPer * 0.3));
                     if (fontPx < 6) continue;   // a bar too small to hold readable text stays plain
-                    drawLatex(ink.ctx, b.text, X((h0 + h1) / 2), Y(mid), { fontPx, color: '#1b1606', align: 'center', vAlign: 'middle' });
+                    drawLatex(ink.ctx, b.text, X((h0 + h1) / 2), Y(mid), { fontPx, color: barInk(b.hl ? HIGHLIGHT : v.color, v.opacity, inkRgb), align: 'center', vAlign: 'middle' });
                 }
             }
             ink.tex.needsUpdate = true;

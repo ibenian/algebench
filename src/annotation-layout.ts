@@ -1,3 +1,4 @@
+import type { AiAsk } from '/labels.js';
 /** Presentation-only grouping. No renderer reads another renderer's state. */
 /** Keep a dragged badge reachable, even when the pointer leaves the viewport. */
 export function annotationDragPosition(x:number,y:number,width:number,height:number,viewportWidth:number,viewportHeight:number):{x:number;y:number} {
@@ -104,14 +105,26 @@ export function annotationContainerTitle(rows: string[]): 'Vars' | 'Labels' {
     }) ? 'Vars' : 'Labels';
 }
 
+/** The most of a name a question shows in the chat; the tutor still gets all of it. */
+const ASK_NAME_MAX = 60;
+
+/** An Ask-AI question about something named: the chat shows "Explain: name", short, and `details` (the author's
+ *  prompt, how it was computed, where it stands) go to the tutor only. Just the question when nothing is hidden. */
+export function shortAsk(name: string, details: (string | null | undefined)[]): AiAsk {
+    const full = name.replace(/\s+/g, ' ').trim();
+    const shown = full.length > ASK_NAME_MAX ? full.slice(0, ASK_NAME_MAX - 1).trimEnd() + '…' : full;
+    const display = `Explain: ${shown}`;
+    const hidden = details.map(d => d?.trim()).filter(Boolean).join('\n');
+    if (!hidden && shown === full) return display;
+    const context = hidden ? `${full}\n${hidden}` : full;
+    return {text: `Explain: ${context}`, display, context};
+}
+
 /**
- * The question a label row's Ask-AI button posts as the learner's message: the row as shown, how it was
- * computed, and the author's note. The scene, step and slider values reach the tutor with every message
- * already, so repeating them here would only clutter the question the learner sees.
+ * The question a label row's Ask-AI button posts as the learner's message: the row as shown. How it was computed
+ * and the author's note go along unseen. The scene, step and slider values reach the tutor with every message
+ * already, so they are not repeated.
  */
-export function labelAskMessage(o: {text: string; tooltip?: string; prompt?: string | null}): string {
-    const lines = [`Explain: ${o.text}`];
-    if (o.tooltip) lines.push(`Computed as $${o.tooltip}$`);
-    if (o.prompt) lines.push(o.prompt);
-    return lines.join('\n');
+export function labelAskMessage(o: {text: string; tooltip?: string; prompt?: string | null}): AiAsk {
+    return shortAsk(o.text, [o.tooltip && `Computed as $${o.tooltip}$`, o.prompt]);
 }

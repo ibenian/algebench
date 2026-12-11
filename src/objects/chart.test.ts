@@ -9,7 +9,7 @@ const g = globalThis as unknown as { math: typeof mathjs; window: typeof globalT
 g.math = mathjs;
 g.window ??= globalThis;
 
-const { niceTicks, autoDomain, formatTick, axisLabelList, staticTickLabel, intervalBars } = await import('/objects/chart.js');
+const { niceTicks, autoDomain, formatTick, axisLabelList, staticTickLabel, intervalBars, barInk } = await import('/objects/chart.js');
 
 test('niceTicks lands on multiples of 1, 2 or 5 times a power of ten', () => {
     assert.deepEqual(niceTicks(0, 1).ticks, [0, 0.2, 0.4, 0.6, 0.8, 1]);
@@ -312,4 +312,12 @@ test('a chart is sampled again only when a slider moved, unless it reads the clo
     assert.equal(a, sliderInputsKey({frame: {value: 3}, wq: {values: [1, 2]}}));
     assert.notEqual(a, sliderInputsKey({frame: {value: 4}, wq: {values: [1, 2]}}));
     assert.notEqual(a, sliderInputsKey({frame: {value: 3}, wq: {values: [1, 5]}}));
+});
+
+test('a bar label is dark on a light bar and light on a dark one, seen through its opacity', () => {
+    const white = [0.9, 0.9, 0.9], gold = [0.95, 0.78, 0.36], slate = [0.3, 0.45, 0.6];
+    assert.equal(barInk(gold, 0.85, white), '#1b1606');
+    assert.equal(barInk(slate, 0.85, white), '#f4f6fa');
+    assert.equal(barInk(gold, 0.3, white), '#f4f6fa', 'a faint bar shows the dark paper');
+    assert.equal(barInk(slate, 0.3, [0.1, 0.1, 0.1]), '#1b1606', 'or the light paper');
 });
