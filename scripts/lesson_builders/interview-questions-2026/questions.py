@@ -43,9 +43,9 @@ def step(id, title, shows):
 
 
 # The steps most algorithm questions follow; a question adds its own follow-ups after them.
-def algorithm_steps(problem, brute, insight, optimal, *follow_ups, first=()):
-    """first: steps between the problem and the brute force, for a question with a more intuitive answer to try first."""
-    return [step('problem', 'The problem', problem), *first, step('brute-force', 'Brute force first', brute),
+def algorithm_steps(problem, brute, insight, optimal, *follow_ups, after_brute=()):
+    """after_brute: steps between the brute force and the insight, for a question with another answer to see first."""
+    return [step('problem', 'The problem', problem), step('brute-force', 'Brute force first', brute), *after_brute,
             step('insight', 'The insight', insight), step('optimal', 'The optimal solution', optimal),
             *follow_ups, step('practice', 'Practice next', 'Related problems that use the same pattern, easiest first.')]
 
@@ -94,8 +94,8 @@ QUESTIONS = [
          "Kahn's algorithm: count indegrees, take zeros from a queue, and compare the count taken with n.",
          step('levels', 'Follow-up: levels that run in parallel', 'Take each round of zeros together: the build steps that can compile at once.'),
          step('affected', 'Follow-up: what fails downstream', 'From a failed service, everything reachable along the dependency edges.'),
-         first=(step('dfs', 'The DFS solution', 'Go deep, finish last: three colours and the reversed finish order.'),
-                step('dfs-cycle', 'DFS meets a cycle', 'A course met again while still on the path is a cycle.')))},
+         after_brute=(step('dfs', 'The DFS solution', 'Go deep, finish last: three colours and the reversed finish order.'),
+                      step('dfs-cycle', 'DFS meets a cycle', 'A course met again while still on the path is a cycle.')))},
     {'id': 'rate-limiter', 'short': 'Rate limiter', 'title': 'Rate limiter (coding and design)', 'tier': 'core', 'lc': [],
      'difficulty': 'Medium (Medium–Hard distributed)', 'pattern': 'Sliding window log → token bucket → sliding window counter',
      'why': 'Netflix asked it as a three-stage coding question (first-hand report); Google, Amazon and Apple ask it as coding or design. One topic covers a coding round and a design round.',

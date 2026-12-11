@@ -343,7 +343,7 @@
         "glossary": "topological sort",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"}
+          {"scene": 3, "step": 2, "label": "Course Schedule: The DFS solution"}
         ]
       },
       {
@@ -376,7 +376,7 @@
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
           {"scene": 3, "step": 4, "label": "Course Schedule: The insight"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
+          {"scene": 3, "step": 3, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
       {
@@ -396,8 +396,8 @@
         "glossary": "three-colour DFS",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
+          {"scene": 3, "step": 2, "label": "Course Schedule: The DFS solution"},
+          {"scene": 3, "step": 3, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
       {
@@ -407,7 +407,7 @@
         "glossary": "finish order",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"}
+          {"scene": 3, "step": 2, "label": "Course Schedule: The DFS solution"}
         ]
       },
       {
@@ -417,7 +417,7 @@
         "glossary": "back edge",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
+          {"scene": 3, "step": 3, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
       {
@@ -668,8 +668,8 @@
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
           {"scene": 13, "label": "Number of Islands"},
-          {"scene": 3, "step": 1, "label": "Course Schedule: The DFS solution"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: DFS meets a cycle"}
+          {"scene": 3, "step": 2, "label": "Course Schedule: The DFS solution"},
+          {"scene": 3, "step": 3, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
       {
@@ -2699,6 +2699,83 @@
         ],
         "caption": "Correct but hopeless past about 10 courses: which course could safely go first?"
       }
+    },
+    {
+      "id": "course-schedule-simple",
+      "path": "interview/course_schedule_simple.py",
+      "language": "python",
+      "source": "def find_order_simple(n, prerequisites):\n    waits = {c: set() for c in range(n)}       # course -> what it still waits for\n    for course, pre in prerequisites:\n        waits[course].add(pre)\n    order = []\n    while waits:\n        free = next((c for c in waits if not waits[c]), None)\n        if free is None:\n            return []                          # all left wait on each other: a cycle\n        del waits[free]                        # waits for nothing: take it\n        order.append(free)\n        for left in waits.values():\n            left.discard(free)                 # one thing fewer to wait for\n    return order\n",
+      "structure": {
+        "title": "Take whatever waits for nothing",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "graph",
+            "id": "a",
+            "label": "start: 0 is free",
+            "directed": true,
+            "nodes": [
+              {"id": "a0", "label": "0", "tone": "good"},
+              {"id": "a1", "label": "1"},
+              {"id": "a2", "label": "2"},
+              {"id": "a3", "label": "3"},
+              {"id": "a4", "label": "4"},
+              {"id": "a5", "label": "5"}
+            ],
+            "edges": [
+              ["a0", "a1"],
+              ["a0", "a2"],
+              ["a1", "a3"],
+              ["a2", "a3"],
+              ["a3", "a4"],
+              ["a2", "a5"]
+            ]
+          },
+          {
+            "kind": "graph",
+            "id": "b",
+            "label": "0 taken: 1 and 2 free",
+            "directed": true,
+            "nodes": [
+              {"id": "b1", "label": "1", "tone": "good"},
+              {"id": "b2", "label": "2", "tone": "good"},
+              {"id": "b3", "label": "3"},
+              {"id": "b4", "label": "4"},
+              {"id": "b5", "label": "5"}
+            ],
+            "edges": [
+              ["b1", "b3"],
+              ["b2", "b3"],
+              ["b3", "b4"],
+              ["b2", "b5"]
+            ]
+          },
+          {
+            "kind": "graph",
+            "id": "x",
+            "label": "if 1 needed 4: stuck",
+            "directed": true,
+            "nodes": [
+              {"id": "x1", "label": "1", "tone": "bad"},
+              {"id": "x3", "label": "3", "tone": "bad"},
+              {"id": "x4", "label": "4", "tone": "bad"}
+            ],
+            "edges": [
+              ["x1", "x3"],
+              ["x3", "x4"],
+              ["x4", "x1"]
+            ]
+          }
+        ],
+        "caption": "Green: no arrow points at it, so take it, and its arrows go too. With the cycle, 0, 2 and 5 go; then 1, 3 and 4 wait on each other forever."
+      },
+      "annotations": [
+        {"name": "find_order_simple", "text": "The insight as plain code: keep taking a course that waits for nothing. It searches all of them each time, $O(V^2 + E)$; Kahn keeps the ready ones in a queue instead."},
+        {"name": "waits", "text": "For each course not taken yet, the prerequisites it still waits for."},
+        {"line": 9, "text": "Courses are left but none is free: they wait on each other, so there is a cycle."}
+      ]
     },
     {
       "id": "course-schedule-dfs",
@@ -13893,7 +13970,7 @@
           {"text": "still up", "color": "#56677c"}
         ]
       },
-      "markdown": "# 2. Course Schedule (topological sort)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Topological sort (Kahn / DFS)\n\n**Why it is here.** Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Course Schedule | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Find a valid dependency order (+ affected services, cycle on a new edge) | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Order a framework dependency graph for parallel Xcode compilation | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | Topological sort problem (Ads org) | Senior | Onsite coding | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 207: Course Schedule\n- LeetCode 210: Course Schedule II\n\n## Follow-ups interviewers ask\n\n- Return the order, not just yes/no (LC 210)\n- Group into levels that can run in parallel (Apple)\n- Which services fail when one shuts down (Amazon)\n- Does adding an edge create a cycle (Amazon)\n\n## Already in AlgeBench\n\n- Graph algorithms: topological sort\n- Graph algorithms: cycle detection\n\n## The steps of this scene\n\n1. **The problem**: Can every course be finished given its prerequisites, and in what order?\n2. **The DFS solution**: Go deep, finish last: three colours and the reversed finish order.\n3. **DFS meets a cycle**: A course met again while still on the path is a cycle.\n4. **Brute force first**: Try orders until one works: factorial time.\n5. **The insight**: A course with nothing left to wait for can go now. Taking it frees others; a cycle is what never frees up.\n6. **The optimal solution**: Kahn's algorithm: count indegrees, take zeros from a queue, and compare the count taken with n.\n7. **Follow-up: levels that run in parallel**: Take each round of zeros together: the build steps that can compile at once.\n8. **Follow-up: what fails downstream**: From a failed service, everything reachable along the dependency edges.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 3. Rate limiter (coding and design).",
+      "markdown": "# 2. Course Schedule (topological sort)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Topological sort (Kahn / DFS)\n\n**Why it is here.** Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Google | Course Schedule | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Find a valid dependency order (+ affected services, cycle on a new edge) | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n| Apple | Order a framework dependency graph for parallel Xcode compilation | ICT3 | Onsite coding | Jan 2026 | Prep-site sample |\n| Netflix | Topological sort problem (Ads org) | Senior | Onsite coding | 2026 | Candidate report |\n\n## Problems\n\n- LeetCode 207: Course Schedule\n- LeetCode 210: Course Schedule II\n\n## Follow-ups interviewers ask\n\n- Return the order, not just yes/no (LC 210)\n- Group into levels that can run in parallel (Apple)\n- Which services fail when one shuts down (Amazon)\n- Does adding an edge create a cycle (Amazon)\n\n## Already in AlgeBench\n\n- Graph algorithms: topological sort\n- Graph algorithms: cycle detection\n\n## The steps of this scene\n\n1. **The problem**: Can every course be finished given its prerequisites, and in what order?\n2. **Brute force first**: Try orders until one works: factorial time.\n3. **The DFS solution**: Go deep, finish last: three colours and the reversed finish order.\n4. **DFS meets a cycle**: A course met again while still on the path is a cycle.\n5. **The insight**: A course with nothing left to wait for can go now. Taking it frees others; a cycle is what never frees up.\n6. **The optimal solution**: Kahn's algorithm: count indegrees, take zeros from a queue, and compare the count taken with n.\n7. **Follow-up: levels that run in parallel**: Take each round of zeros together: the build steps that can compile at once.\n8. **Follow-up: what fails downstream**: From a failed service, everything reachable along the dependency edges.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 3. Rate limiter (coding and design).",
       "prompt": "Interview question 2 of the study list: Course Schedule (topological sort). Pattern: Topological sort (Kahn / DFS). Asked at Google, Amazon, Apple, Netflix. Asked at four companies under different stories: courses, service dependencies, build order. Recognizing the dependency graph is most of the work. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Return the order, not just yes/no (LC 210); Group into levels that can run in parallel (Apple); Which services fail when one shuts down (Amazon); Does adding an edge create a cycle (Amazon)).",
       "elements": [
         {
@@ -14135,9 +14212,87 @@
             "position": [0.0, -0.3, 15.0],
             "target": [0.0, -0.3, 0]
           },
+          "id": "brute-force",
+          "title": "Brute force first",
+          "description": "Try every order of the courses until one puts each prerequisite first: n! orders, each checked against every pair. 6 courses: 720 orders; 20 courses: 2.4 × 10¹⁸.",
+          "prompt": "Have the learner state the brute force and its cost, O(n!·E), then ask what a faster method would have to notice: which course could safely go first?",
+          "codeRef": {"file": "course-schedule-brute", "line": 5},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "cs-graph",
+              "type": "graph",
+              "label": "pre → course",
+              "labelSide": "top",
+              "lengthExpr": "6",
+              "valueExpr": "idx",
+              "positionExpr": ["dataTable('cs_nodes', idx, 'x')", "dataTable('cs_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.85,
+              "nodeHeight": 0.85,
+              "nodeCornerRadius": 0.42,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#56677c'",
+              "connectTo": {"indexExpr": "dataTable('cs_nodes', idx, 'adj')", "pinned": true, "arrow": true, "bendExpr": "0.06", "color": "#7f93aa", "widthExpr": "1.6"}
+            },
+            {
+              "id": "cs-brute-0",
+              "type": "text",
+              "text": "try 0 1 2 3 4 5: every arrow forward ✓",
+              "position": [-0.5, -1.0, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-brute-1",
+              "type": "text",
+              "text": "try 1 0 2 3 4 5: 1 before 0 ✗",
+              "position": [-0.5, -1.9, 0],
+              "color": "#e0645c",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-brute-2",
+              "type": "text",
+              "text": "n! orders × E checks: 720 for 6 courses",
+              "position": [-0.5, -2.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "cs-brute-3",
+              "type": "text",
+              "text": "Which course can safely go first?",
+              "position": [-0.5, -3.7, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [0.0, -0.3, 15.0],
+            "target": [0.0, -0.3, 0]
+          },
           "id": "dfs",
           "title": "The DFS solution",
-          "description": "The intuitive first answer: a three-colour DFS. Go as deep as the arrows lead; a course finishes once every course that needs it has. Reversed, the finish order is an order. O(V + E).",
+          "description": "The intuitive fast answer: a three-colour DFS. Go as deep as the arrows lead; a course finishes once every course that needs it has. Reversed, the finish order is an order. O(V + E).",
           "descriptionExpr": "dataTable('cs_dfs', frame, 'message')",
           "prompt": "Step through. When a course turns BLACK, ask why everything that needs it is already finished. At the end, ask why the finish order is reversed. Later, after Kahn, compare the two orders (both valid, different).",
           "sliders": [
@@ -14413,88 +14568,11 @@
             "position": [0.0, -0.3, 15.0],
             "target": [0.0, -0.3, 0]
           },
-          "id": "brute-force",
-          "title": "Brute force first",
-          "description": "Try every order of the courses until one puts each prerequisite first: n! orders, each checked against every pair. 6 courses: 720 orders; 20 courses: 2.4 × 10¹⁸.",
-          "prompt": "Have the learner state the brute force and its cost, O(n!·E), then ask what a faster method would have to notice: which course could safely go first?",
-          "codeRef": {"file": "course-schedule-brute", "line": 5},
-          "remove": [
-            {"id": "*"},
-            {"type": "slider"}
-          ],
-          "add": [
-            {
-              "id": "grid",
-              "type": "grid",
-              "plane": "xy",
-              "range": [
-                [-7, 10],
-                [-5, 5]
-              ],
-              "divisions": [17, 10],
-              "opacity": 0.09
-            },
-            {
-              "id": "cs-graph",
-              "type": "graph",
-              "label": "pre → course",
-              "labelSide": "top",
-              "lengthExpr": "6",
-              "valueExpr": "idx",
-              "positionExpr": ["dataTable('cs_nodes', idx, 'x')", "dataTable('cs_nodes', idx, 'y')", "0"],
-              "nodeShape": "rect",
-              "nodeWidth": 0.85,
-              "nodeHeight": 0.85,
-              "nodeCornerRadius": 0.42,
-              "valueLabel": "inside",
-              "showIndices": false,
-              "axisLabels": "plane",
-              "colorExpr": "'#56677c'",
-              "connectTo": {"indexExpr": "dataTable('cs_nodes', idx, 'adj')", "pinned": true, "arrow": true, "bendExpr": "0.06", "color": "#7f93aa", "widthExpr": "1.6"}
-            },
-            {
-              "id": "cs-brute-0",
-              "type": "text",
-              "text": "try 0 1 2 3 4 5: every arrow forward ✓",
-              "position": [-0.5, -1.0, 0],
-              "color": "#58c9a3",
-              "fontSize": 12
-            },
-            {
-              "id": "cs-brute-1",
-              "type": "text",
-              "text": "try 1 0 2 3 4 5: 1 before 0 ✗",
-              "position": [-0.5, -1.9, 0],
-              "color": "#e0645c",
-              "fontSize": 12
-            },
-            {
-              "id": "cs-brute-2",
-              "type": "text",
-              "text": "n! orders × E checks: 720 for 6 courses",
-              "position": [-0.5, -2.8, 0],
-              "color": "#c9d4e2",
-              "fontSize": 12
-            },
-            {
-              "id": "cs-brute-3",
-              "type": "text",
-              "text": "Which course can safely go first?",
-              "position": [-0.5, -3.7, 0],
-              "color": "#f1c65b",
-              "fontSize": 12
-            }
-          ]
-        },
-        {
-          "camera": {
-            "position": [0.0, -0.3, 15.0],
-            "target": [0.0, -0.3, 0]
-          },
           "id": "insight",
           "title": "The insight",
           "description": "A course that waits for nothing (indegree 0, pink) can go now. Taking it frees the courses that needed it. On a cycle every course waits for another, so none of them ever gets to 0: what is never taken is the cycle.",
           "prompt": "Show the pink course 0: nothing points at it. Ask what taking it changes (1 and 2 each lose a prerequisite). Then ask: if 1 also needed 4, which courses could never be taken (1, 3 and 4 wait on each other), and how would an algorithm notice (they never reach indegree 0)?",
+          "codeRef": {"file": "course-schedule-simple", "line": 7},
           "remove": [
             {"id": "*"},
             {"type": "slider"}

@@ -70,6 +70,22 @@ def find_order_brute(n, prerequisites):
     return []                                     # none works: a cycle
 """
 
+INSIGHT_SOURCE = """def find_order_simple(n, prerequisites):
+    waits = {c: set() for c in range(n)}       # course -> what it still waits for
+    for course, pre in prerequisites:
+        waits[course].add(pre)
+    order = []
+    while waits:
+        free = next((c for c in waits if not waits[c]), None)
+        if free is None:
+            return []                          # all left wait on each other: a cycle
+        del waits[free]                        # waits for nothing: take it
+        order.append(free)
+        for left in waits.values():
+            left.discard(free)                 # one thing fewer to wait for
+    return order
+"""
+
 DFS_SOURCE = """def find_order_dfs(n, prerequisites):
     adj = [[] for _ in range(n)]
     for course, pre in prerequisites:
@@ -535,6 +551,33 @@ def sections_dfs():
     ]
 
 
+def waits_for(edges, taken=()):
+    """What each course not taken still waits for."""
+    return {c: [p for x, p in edges if x == c and p not in taken] for c in range(N) if c not in taken}
+
+
+def structure_insight():
+    """The courses left, the free ones green: at the start, once 0 is taken, and where a cycle (1 also needs 4) gets stuck."""
+    def left(id, label, edges, taken=(), tone='good'):
+        waits = waits_for(edges, taken)
+        # Free courses are green; when none is free, all that is left is the cycle.
+        marked = [c for c, w in waits.items() if not w] if tone == 'good' else list(waits)
+        return {'kind': 'graph', 'id': id, 'label': label, 'directed': True,
+                'nodes': [{'id': f'{id}{c}', 'label': str(c)} | ({'tone': tone} if c in marked else {}) for c in waits],
+                'edges': [[f'{id}{p}', f'{id}{c}'] for c, p in edges if c in waits and p in waits]}
+    looped, taken = [*PREREQS, CYCLE_EDGE], ()
+    while free := [c for c, w in waits_for(looped, taken).items() if not w]:
+        taken += tuple(free)
+    assert sorted(taken) == [0, 2, 5], taken
+    return {
+        'title': 'Take whatever waits for nothing',
+        'layout': 'row', 'gap': 'lg', 'align': 'center',
+        'items': [left('a', 'start: 0 is free', PREREQS), left('b', '0 taken: 1 and 2 free', PREREQS, (0,)),
+                  left('x', 'if 1 needed 4: stuck', looped, taken, 'bad')],
+        'caption': 'Green: no arrow points at it, so take it, and its arrows go too. With the cycle, 0, 2 and 5 go; then 1, 3 and 4 wait on each other forever.',
+    }
+
+
 def structure_dfs():
     post = EXPECTED_DFS[::-1]
     return {
@@ -631,6 +674,11 @@ def steps(card_ids, keep):
              {'name': 'find_order_brute', 'text': 'Every order of the n courses until one keeps each prerequisite first: $O(n! \\cdot E)$.'},
              {'line': line_of(BRUTE_SOURCE, 'permutations(range(n))'), 'text': '6 courses: 720 orders; 20 courses: about $2.4 \\times 10^{18}$.'}]),
          'structure': structure_brute(), 'recipe': recipe_brute()},
+        {'id': 'course-schedule-simple', 'path': 'interview/course_schedule_simple.py', 'language': 'python', 'source': INSIGHT_SOURCE, 'structure': structure_insight(),
+         'annotations': hoverable(INSIGHT_SOURCE, [
+             {'name': 'find_order_simple', 'text': 'The insight as plain code: keep taking a course that waits for nothing. It searches all of them each time, $O(V^2 + E)$; Kahn keeps the ready ones in a queue instead.'},
+             {'name': 'waits', 'text': 'For each course not taken yet, the prerequisites it still waits for.'},
+             {'line': line_of(INSIGHT_SOURCE, 'return []'), 'text': 'Courses are left but none is free: they wait on each other, so there is a cycle.'}])},
         {'id': 'course-schedule-dfs', 'path': 'interview/course_schedule_dfs.py', 'language': 'python', 'source': DFS_SOURCE,
          'sections': cover(DFS_SOURCE, sections_dfs()), 'structure': structure_dfs(), 'recipe': recipe_dfs(),
          'annotations': hoverable(DFS_SOURCE, [
@@ -661,8 +709,15 @@ def steps(card_ids, keep):
          'prompt': 'Teach LeetCode 207 and 210 from this graph. First ask the learner to turn the pairs into arrows (pre → course), then to name a valid order by hand, and what would make the answer "impossible".',
          'remove': clear, 'add': [*keep, at_frame(grey, 0), *pairs,
                                   note('cs-q', 'An order with every arrow pointing forward?', [-0.5, -3.9, 0], GOLD, 13)]},
+        {'id': 'brute-force', 'camera': still, 'title': 'Brute force first',
+         'description': 'Try every order of the courses until one puts each prerequisite first: n! orders, each checked against every pair. 6 courses: 720 orders; 20 courses: 2.4 × 10¹⁸.',
+         'prompt': 'Have the learner state the brute force and its cost, O(n!·E), then ask what a faster method would have to notice: which course could safely go first?',
+         'codeRef': {'file': 'course-schedule-brute', 'line': line_of(BRUTE_SOURCE, 'permutations(range(n))')},
+         'remove': clear, 'add': [*keep, at_frame(grey, 0),
+                                  *side('cs-brute', [('try 0 1 2 3 4 5: every arrow forward ✓', TEAL), ('try 1 0 2 3 4 5: 1 before 0 ✗', RED),
+                                                     ('n! orders × E checks: 720 for 6 courses', '#c9d4e2'), ('Which course can safely go first?', GOLD)])]},
         {'id': 'dfs', 'camera': VIEW, 'title': 'The DFS solution',
-         'description': 'The intuitive first answer: a three-colour DFS. Go as deep as the arrows lead; a course finishes once every course that needs it has. Reversed, the finish order is an order. O(V + E).',
+         'description': 'The intuitive fast answer: a three-colour DFS. Go as deep as the arrows lead; a course finishes once every course that needs it has. Reversed, the finish order is an order. O(V + E).',
          'descriptionExpr': col(DFS, 'message'),
          'prompt': 'Step through. When a course turns BLACK, ask why everything that needs it is already finished. At the end, ask why the finish order is reversed. Later, after Kahn, compare the two orders (both valid, different).',
          'sliders': slider(deep), 'codeRef': {'file': 'course-schedule-dfs', 'lineExpr': col(DFS, 'line'), 'codeNames': COLOR_NAMES},
@@ -673,16 +728,10 @@ def steps(card_ids, keep):
          'prompt': 'Before stepping, ask the learner to predict where the search first meets a GREY course. At the red arrow, ask why GREY means a cycle and BLACK would not (a BLACK course and everything its arrows lead to are finished, so it cannot lead back to the path).',
          'sliders': slider(looped), 'codeRef': {'file': 'course-schedule-dfs', 'lineExpr': col(DFS_CYC, 'line'), 'codeNames': COLOR_NAMES},
          'remove': clear, 'add': [*keep, *dfs_elements(DFS_CYC, NODES_CYC)]},
-        {'id': 'brute-force', 'camera': still, 'title': 'Brute force first',
-         'description': 'Try every order of the courses until one puts each prerequisite first: n! orders, each checked against every pair. 6 courses: 720 orders; 20 courses: 2.4 × 10¹⁸.',
-         'prompt': 'Have the learner state the brute force and its cost, O(n!·E), then ask what a faster method would have to notice: which course could safely go first?',
-         'codeRef': {'file': 'course-schedule-brute', 'line': line_of(BRUTE_SOURCE, 'permutations(range(n))')},
-         'remove': clear, 'add': [*keep, at_frame(grey, 0),
-                                  *side('cs-brute', [('try 0 1 2 3 4 5: every arrow forward ✓', TEAL), ('try 1 0 2 3 4 5: 1 before 0 ✗', RED),
-                                                     ('n! orders × E checks: 720 for 6 courses', '#c9d4e2'), ('Which course can safely go first?', GOLD)])]},
         {'id': 'insight', 'camera': still, 'title': 'The insight',
          'description': 'A course that waits for nothing (indegree 0, pink) can go now. Taking it frees the courses that needed it. On a cycle every course waits for another, so none of them ever gets to 0: what is never taken is the cycle.',
          'prompt': 'Show the pink course 0: nothing points at it. Ask what taking it changes (1 and 2 each lose a prerequisite). Then ask: if 1 also needed 4, which courses could never be taken (1, 3 and 4 wait on each other), and how would an algorithm notice (they never reach indegree 0)?',
+         'codeRef': {'file': 'course-schedule-simple', 'line': line_of(INSIGHT_SOURCE, 'free = next(')},
          'remove': clear, 'add': [*keep, at_frame(plain, ready), at_frame(indeg, ready),
                                   *side('cs-ins', [('pink: indegree 0, take it; that frees 1 and 2', PINK),
                                                    ('if 1 also needed 4: 1 → 3 → 4 → 1 never reach 0', RED),
