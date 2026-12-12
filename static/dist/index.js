@@ -29404,9 +29404,9 @@ var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-
 * Per browser, as the other stores are: a private window or cleared site data starts empty, and a browser that
 * refuses IndexedDB makes every call reject (pinning then does nothing).
 */
-var DB_NAME$5 = "algebench-illustrations";
-var DB_VERSION$5 = 1;
-var STORE$4 = "pinned";
+var DB_NAME$6 = "algebench-illustrations";
+var DB_VERSION$6 = 1;
+var STORE$5 = "pinned";
 var illustrationWhere = (at) => `${at.lesson}|${at.path}`;
 /** An illustration's id from the diagram itself (FNV-1a over its JSON): pinned again, it is the same pin. */
 function illustrationIdOf(diagram) {
@@ -29419,20 +29419,20 @@ function illustrationIdOf(diagram) {
 }
 /** Pins changed (saved or deleted): lists refresh. */
 var PINNED_ILLUSTRATIONS_EVENT = "algebench:pinnedillustrations";
-function promised$5(req) {
+function promised$6(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$5(tx) {
+function done$6(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
 		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
 	});
 }
-var usable$1 = (r) => {
+var usable$2 = (r) => {
 	const o = r;
 	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.diagram && typeof o.diagram === "object";
 };
@@ -29441,12 +29441,12 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$5, DB_VERSION$5);
+			const req = factory.open(DB_NAME$6, DB_VERSION$6);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$4)) d.createObjectStore(STORE$4, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$5)) d.createObjectStore(STORE$5, { keyPath: "id" }).createIndex("where", "where");
 			};
-			return promised$5(req);
+			return promised$6(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -29464,21 +29464,21 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("where").getAll(illustrationWhere(at)))).filter(usable$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).index("where").getAll(illustrationWhere(at)))).filter(usable$2).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async get(id) {
-			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
-			return usable$1(r) ? r : null;
+			const r = await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).get(id));
+			return usable$2(r) ? r : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			tx.objectStore(STORE$4).put(rec);
-			await done$5(tx);
+			const tx = (await conn()).transaction(STORE$5, "readwrite");
+			tx.objectStore(STORE$5).put(rec);
+			await done$6(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			tx.objectStore(STORE$4).delete(id);
-			await done$5(tx);
+			const tx = (await conn()).transaction(STORE$5, "readwrite");
+			tx.objectStore(STORE$5).delete(id);
+			await done$6(tx);
 		}
 	};
 }
@@ -31923,9 +31923,9 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 }
 //#endregion
 //#region src/structure/animation-store.ts
-var DB_NAME$4 = "algebench-animations";
-var DB_VERSION$4 = 1;
-var STORE$3 = "pinned";
+var DB_NAME$5 = "algebench-animations";
+var DB_VERSION$5 = 1;
+var STORE$4 = "pinned";
 var whereOf = (at) => `${at.lesson}|${at.place}`;
 /** A pin's id from the animation itself (FNV-1a over its JSON): the same animation, pinned again from wherever it is
 *  drawn (a notebook cell drawn anew), is the same pin, found again and never kept twice. */
@@ -31937,20 +31937,20 @@ function pinIdOf(animation) {
 	}
 	return `anim-c${h.toString(36)}`;
 }
-function promised$4(req) {
+function promised$5(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$4(tx) {
+function done$5(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
 		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
 	});
 }
-var usable = (r) => {
+var usable$1 = (r) => {
 	const o = r;
 	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.animation && Array.isArray(o.animation.steps);
 };
@@ -31959,12 +31959,12 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$4, DB_VERSION$4);
+			const req = factory.open(DB_NAME$5, DB_VERSION$5);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$3)) d.createObjectStore(STORE$3, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$4)) d.createObjectStore(STORE$4, { keyPath: "id" }).createIndex("where", "where");
 			};
-			return promised$4(req);
+			return promised$5(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -31982,24 +31982,24 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).index("where").getAll(whereOf(at)))).filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("where").getAll(whereOf(at)))).filter(usable$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async listLesson(lesson) {
-			return (await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).getAll())).filter(usable).filter((r) => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).getAll())).filter(usable$1).filter((r) => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async get(id) {
-			const r = await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(id));
-			return usable(r) ? r : null;
+			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
+			return usable$1(r) ? r : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$3, "readwrite");
-			tx.objectStore(STORE$3).put(rec);
-			await done$4(tx);
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).put(rec);
+			await done$5(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$3, "readwrite");
-			tx.objectStore(STORE$3).delete(id);
-			await done$4(tx);
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).delete(id);
+			await done$5(tx);
 		}
 	};
 }
@@ -33834,22 +33834,22 @@ function truthOf(value) {
 }
 //#endregion
 //#region src/watch-store.ts
-var DB_NAME$3 = "algebench-watches";
-var DB_VERSION$3 = 1;
-var STORE$2 = "watches";
+var DB_NAME$4 = "algebench-watches";
+var DB_VERSION$4 = 1;
+var STORE$3 = "watches";
 var watchKey = (w) => [
 	w.lesson,
 	w.file,
 	w.line,
 	w.expr
 ].join("\0");
-function promised$3(req) {
+function promised$4(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$3(tx) {
+function done$4(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -33857,12 +33857,12 @@ function done$3(tx) {
 	});
 }
 function openDb$2(factory) {
-	const req = factory.open(DB_NAME$3, DB_VERSION$3);
+	const req = factory.open(DB_NAME$4, DB_VERSION$4);
 	req.onupgradeneeded = () => {
 		const db = req.result;
-		if (!db.objectStoreNames.contains(STORE$2)) db.createObjectStore(STORE$2, { keyPath: "key" }).createIndex("lesson", "lesson");
+		if (!db.objectStoreNames.contains(STORE$3)) db.createObjectStore(STORE$3, { keyPath: "key" }).createIndex("lesson", "lesson");
 	};
-	return promised$3(req);
+	return promised$4(req);
 }
 var valid = (w) => !!w && typeof w.lesson === "string" && typeof w.file === "string" && Number.isInteger(w.line) && typeof w.expr === "string";
 /** In memory, for a browser without IndexedDB: the watches last the session. */
@@ -33903,7 +33903,7 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	return {
 		async list(lesson) {
 			try {
-				return (await promised$3((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
+				return (await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
 					lesson,
 					file,
 					line,
@@ -33915,25 +33915,168 @@ function createWatchStore(factory = globalThis.indexedDB) {
 		},
 		async add(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$2, "readwrite");
-				tx.objectStore(STORE$2).put({
+				const tx = (await conn()).transaction(STORE$3, "readwrite");
+				tx.objectStore(STORE$3).put({
 					...w,
 					key: watchKey(w),
 					addedAt: Date.now()
 				});
-				await done$3(tx);
+				await done$4(tx);
 			} catch {
 				await fallback.add(w);
 			}
 		},
 		async remove(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$2, "readwrite");
-				tx.objectStore(STORE$2).delete(watchKey(w));
-				await done$3(tx);
+				const tx = (await conn()).transaction(STORE$3, "readwrite");
+				tx.objectStore(STORE$3).delete(watchKey(w));
+				await done$4(tx);
 			} catch {
 				await fallback.remove(w);
 			}
+		}
+	};
+}
+//#endregion
+//#region src/pseudocode-store.ts
+var DB_NAME$3 = "algebench-pseudocode";
+var DB_VERSION$3 = 1;
+var STORE$2 = "pinned";
+var pseudocodeWhere = (at) => `${at.lesson}|${at.path}`;
+/** A source's identity (FNV-1a over its text, and its length). */
+function sourceKeyOf(source) {
+	let h = 2166136261;
+	for (let i = 0; i < source.length; i++) {
+		h ^= source.charCodeAt(i);
+		h = Math.imul(h, 16777619) >>> 0;
+	}
+	return `${source.length}-${h.toString(36)}`;
+}
+function promised$3(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$3(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+var usable = (r) => {
+	const o = r;
+	return !!o && typeof o.where === "string" && typeof o.sourceKey === "string" && !!o.content && typeof o.content.pseudocode === "string" && Array.isArray(o.content.sections);
+};
+function createPseudocodeStore(factory = globalThis.indexedDB) {
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
+		db ??= (() => {
+			const req = factory.open(DB_NAME$3, DB_VERSION$3);
+			req.onupgradeneeded = () => {
+				const d = req.result;
+				if (!d.objectStoreNames.contains(STORE$2)) d.createObjectStore(STORE$2, { keyPath: "where" });
+			};
+			return promised$3(req);
+		})().then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	return {
+		async get(at) {
+			const r = await promised$3((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).get(pseudocodeWhere(at)));
+			return usable(r) ? r : null;
+		},
+		async save(rec) {
+			const tx = (await conn()).transaction(STORE$2, "readwrite");
+			tx.objectStore(STORE$2).put(rec);
+			await done$3(tx);
+		},
+		async delete(at) {
+			const tx = (await conn()).transaction(STORE$2, "readwrite");
+			tx.objectStore(STORE$2).delete(pseudocodeWhere(at));
+			await done$3(tx);
+		}
+	};
+}
+/** The one store the app uses. */
+var pseudocodeStore = createPseudocodeStore();
+//#endregion
+//#region src/generated-pseudocode.ts
+/** The suffix that marks a generated file's id (`<code id>~pseudo`). */
+var GENERATED_SUFFIX = "~pseudo";
+function pseudocodeFileFor(code, content) {
+	return {
+		id: code.id + GENERATED_SUFFIX,
+		path: code.path.replace(/\.[^./]*$/, "") + ".pseudo",
+		language: "pseudocode",
+		source: content.pseudocode,
+		...content.sections.length ? { sections: content.sections } : {},
+		...content.annotations?.length ? { annotations: content.annotations } : {}
+	};
+}
+function createGeneratedPseudocode(store, lesson, now = Date.now) {
+	const memory = /* @__PURE__ */ new Map(), discarded = /* @__PURE__ */ new Set();
+	const place = (code) => ({
+		lesson: lesson(),
+		path: code.path
+	});
+	const key = (code) => `${pseudocodeWhere(place(code))}|${sourceKeyOf(code.source)}`;
+	const add = (code, content) => {
+		const file = pseudocodeFileFor(code, content);
+		memory.set(key(code), {
+			file,
+			content: structuredClone(content)
+		});
+		discarded.delete(key(code));
+		return file;
+	};
+	return {
+		get: (code) => memory.get(key(code))?.file,
+		isGenerated: (file) => file.id.endsWith("~pseudo") && [...memory.values()].some((m) => m.file.id === file.id),
+		add,
+		async isPinned(code) {
+			const held = memory.get(key(code)), rec = held ? await store.get(place(code)) : null;
+			return !!held && !!rec && rec.sourceKey === sourceKeyOf(code.source) && rec.content.pseudocode === held.content.pseudocode;
+		},
+		async pin(code) {
+			const held = memory.get(key(code));
+			if (!held) return;
+			await store.save({
+				...place(code),
+				where: pseudocodeWhere(place(code)),
+				sourceKey: sourceKeyOf(code.source),
+				content: structuredClone(held.content),
+				savedAt: now()
+			});
+		},
+		async unpin(code) {
+			await store.delete(place(code));
+		},
+		discard(code) {
+			memory.delete(key(code));
+			discarded.add(key(code));
+		},
+		async restore(code) {
+			const held = memory.get(key(code));
+			if (held) return held.file;
+			if (discarded.has(key(code))) return void 0;
+			const rec = await store.get(place(code));
+			if (!rec || rec.sourceKey !== sourceKeyOf(code.source) || memory.has(key(code)) || discarded.has(key(code))) return memory.get(key(code))?.file;
+			return add(code, rec.content);
 		}
 	};
 }
@@ -35112,7 +35255,60 @@ function setupCodePanel() {
 		if (picked === selected) picked = other;
 		open(other);
 	});
+	const pinGen = document.createElement("button");
+	pinGen.type = "button";
+	pinGen.className = "code-copy-btn code-ill-pin code-pseudo-pin";
+	pinGen.innerHTML = PIN_ICON;
+	pinGen.hidden = true;
+	pinGen.setAttribute("aria-pressed", "false");
+	const dropGen = document.createElement("button");
+	dropGen.type = "button";
+	dropGen.className = "code-copy-btn code-pseudo-discard";
+	dropGen.textContent = "×";
+	dropGen.hidden = true;
+	dropGen.title = "Discard this generated pseudocode (a pinned one stays kept until you pin another)";
+	dropGen.setAttribute("aria-label", dropGen.title);
+	/** The code whose generated pseudocode is shown, or null when what is shown isn't generated pseudocode. */
+	const generatedCode = () => selected && generated.isGenerated(selected) ? pseudoPair(selected, files, cameFrom) ?? null : null;
+	async function paintPin() {
+		const code = generatedCode();
+		if (!code) return;
+		const kept = await generated.isPinned(code).catch(() => false);
+		if (generatedCode() !== code) return;
+		const t = kept ? "Unpin: no longer kept for this file (it stays on this page)" : "Pin: keep this pseudocode for this file, in later sessions too";
+		pinGen.setAttribute("aria-pressed", String(kept));
+		pinGen.title = t;
+		pinGen.setAttribute("aria-label", t);
+	}
+	pinGen.addEventListener("click", () => void (async () => {
+		const code = generatedCode();
+		if (!code) return;
+		try {
+			if (pinGen.getAttribute("aria-pressed") === "true") await generated.unpin(code);
+			else await generated.pin(code);
+		} catch (e) {
+			console.warn("[code ⇄ pseudocode] pin failed:", e instanceof Error ? e.message : e);
+		}
+		await paintPin();
+	})());
+	dropGen.addEventListener("click", () => {
+		const code = generatedCode();
+		if (!code || !selected) return;
+		const id = selected.id;
+		generated.discard(code);
+		generateErrors.delete(genKey(code));
+		if (picked?.id === id) picked = code;
+		files = files.filter((f) => f.id !== id);
+		tree.replaceChildren();
+		build(fileTree(files), tree);
+		open(code);
+		pseudoOn = true;
+		showPseudoEmpty(code);
+	});
 	function paintPseudo() {
+		const gen = !!generatedCode();
+		pinGen.hidden = dropGen.hidden = !gen;
+		if (gen) paintPin();
 		const other = selected ? pseudoPair(selected, files, cameFrom) : null, empty = !!selected && emptyFor === selected, on = empty || !!selected && isPseudoPath(selected.path);
 		pseudoBtn.hidden = !selected || isPseudoFile(selected) && !other;
 		pseudoBtn.setAttribute("aria-pressed", String(on));
@@ -35121,16 +35317,32 @@ function setupCodePanel() {
 	/** Pseudocode by language or name: never offered pseudocode of its own. */
 	const isPseudoFile = (file) => isPseudoPath(file.path) || codeLanguage(file) === "pseudocode";
 	/**
-	* Pseudocode generated on demand (the pseudocode_generation expert), kept in memory only, for this page: by
-	* lesson, file and source, so a changed file is not given an old one. Added to the panel's files, it pairs with
-	* its code by name like an authored one, so switching, sections, the modes and Type along work on it unchanged.
+	* Pseudocode generated on demand (the pseudocode_generation expert): in memory for this page, by lesson, file and
+	* source, and in IndexedDB once pinned (generated-pseudocode.ts). Added to the panel's files, it pairs with its code
+	* by name like an authored one, so switching, sections, the modes and Type along work on it unchanged.
 	*/
-	const generatedPseudo = /* @__PURE__ */ new Map(), generating = /* @__PURE__ */ new Map(), generateErrors = /* @__PURE__ */ new Map();
-	const genKey = (code) => `${lessonId()}|${code.id}|${code.source.length}|${code.source}`;
+	const generated = createGeneratedPseudocode(pseudocodeStore, lessonId);
+	const generating = /* @__PURE__ */ new Map(), generateErrors = /* @__PURE__ */ new Map();
+	const genKey = (code) => `${lessonId()}|${code.path}|${code.source.length}|${code.source}`;
 	const generatedFor = (list) => list.flatMap((f) => {
-		const g = generatedPseudo.get(genKey(f));
+		const g = generated.get(f);
 		return g && !pseudoPair(f, list) ? [g] : [];
 	});
+	/** Pinned pseudocode for the lesson's code comes back as it loads (a new session), each for its current source. */
+	async function restoreGenerated(own) {
+		const at = lesson;
+		const fresh = (await Promise.all(own.filter((f) => !isPseudoFile(f) && !pseudoPair(f, own)).map((f) => generated.restore(f).catch(() => void 0)))).filter((f) => !!f).filter((f) => !files.some((x) => x.id === f.id));
+		if (lesson !== at || !fresh.length) return;
+		files = withPairedVisuals([...files, ...fresh]);
+		tree.replaceChildren();
+		build(fileTree(files), tree);
+		const waiting = emptyFor && selected === emptyFor ? files.find((f) => f.id === generated.get(emptyFor)?.id) : void 0;
+		if (waiting) {
+			cameFrom = selected;
+			open(waiting);
+		}
+		paintPseudo();
+	}
 	/** The code whose missing pseudocode the panel shows as an empty state (selected stays that code). */
 	let emptyFor;
 	function showPseudoEmpty(code) {
@@ -35146,7 +35358,7 @@ function setupCodePanel() {
 		head.className = "code-pseudo-empty-title";
 		head.textContent = `No pseudocode for ${code.path.split("/").pop()} yet`;
 		const what = document.createElement("p");
-		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}, and notes on hover. It is kept only while this page is open.`;
+		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}, and notes on hover. It stays while this page is open; pin it to keep it for this file.`;
 		const go = document.createElement("button");
 		go.type = "button";
 		go.className = "code-pseudo-generate";
@@ -35205,15 +35417,11 @@ function setupCodePanel() {
 					context: String(state.lessonSpec?.title ?? "")
 				}, { timeoutMs: 24e4 });
 				if (!out.result?.pseudocode) throw new Error(out.reason || "No pseudocode came back.");
-				const file = {
-					id: `${code.id}~pseudo`,
-					path: code.path.replace(/\.[^./]*$/, "") + ".pseudo",
-					language: "pseudocode",
-					source: out.result.pseudocode,
-					...out.result.sections.length ? { sections: out.result.sections } : {},
+				const file = generated.add(code, {
+					pseudocode: out.result.pseudocode,
+					sections: out.result.sections ?? [],
 					...out.result.annotations?.length ? { annotations: out.result.annotations } : {}
-				};
-				generatedPseudo.set(key, file);
+				});
 				files = withPairedVisuals([...files.filter((f) => f.id !== file.id), file]);
 				tree.replaceChildren();
 				build(fileTree(files), tree);
@@ -35295,7 +35503,13 @@ function setupCodePanel() {
 	const viewTools = document.createElement("span");
 	viewTools.className = "code-view-tools";
 	viewTools.append(fontTools(), viewSettingsMenu());
-	titleTools.append(pseudoBtn, modes, hideCode, typeAlong, copyFile, keepCode, ask, codePromptsMenu(), viewTools);
+	const pseudoTools = document.createElement("span");
+	pseudoTools.className = "code-pseudo-tools";
+	pseudoTools.append(pseudoBtn, pinGen, dropGen);
+	const secondRow = document.createElement("div");
+	secondRow.className = "code-file-row2";
+	secondRow.append(pseudoTools, viewTools);
+	titleTools.append(modes, hideCode, typeAlong, copyFile, keepCode, ask, codePromptsMenu(), secondRow);
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
 	split.className = "code-tree-resize";
@@ -37660,7 +37874,7 @@ function setupCodePanel() {
 			button.type = "button";
 			button.textContent = file.path.split("/").pop() ?? file.path;
 			button.dataset.file = file.id;
-			button.title = file.id.endsWith("~pseudo") ? `${file.path} · generated, kept only while this page is open` : file.path;
+			button.title = generated.isGenerated(file) ? `${file.path} · generated (📌 keeps it for this file)` : file.path;
 			button.onclick = () => {
 				picked = file;
 				pseudoOn = isPseudoPath(file.path) && !!pseudoPair(file, files);
@@ -37676,6 +37890,7 @@ function setupCodePanel() {
 			const own = lesson?.codeFiles ?? [];
 			files = withPairedVisuals([...own, ...generatedFor(own)]);
 			emptyFor = void 0;
+			restoreGenerated(own);
 			pseudoOn = false;
 			cameFrom = void 0;
 			tree.replaceChildren();

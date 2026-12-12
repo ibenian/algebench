@@ -5932,6 +5932,9 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-pseudo-empty-status { display: flex; align-items: center; gap: 8px; min-height: 1.4em; font-size: .9em; opacity: .8; }
 .code-typealong-btn[hidden] { display: none; }
 /* Font size, fullscreen and settings stay on one line together when the title bar's tools wrap. */
+/* The tools' second row, always its own line, at the right: the pseudocode controls, then the view's. */
+.code-file-row2 { flex: 1 0 100%; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.code-pseudo-tools { display: inline-flex; align-items: center; gap: 6px; }
 .code-view-tools { flex: none; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 /* The code's font size: A−, the size, A+, as on Type along's editor. */
 .code-font { flex: none; display: inline-flex; align-items: center; gap: 2px; }
