@@ -76,6 +76,27 @@ BUCKET_SOURCE = '''class TokenBucket:
         return allowed
 '''
 
+# The token bucket in structured pseudocode (docs/pseudocode-language.md): the same steps as BUCKET_SOURCE, line for
+# line in meaning. Paired with it by name (rate_limiter_bucket.py ↔ .pseudo), the Code panel switches between the two.
+BUCKET_PSEUDO = '''Function Create-Token-Bucket(capacity, rate):
+    // capacity: the most tokens a user can save up; rate: tokens added per second
+    buckets ← an empty map from user to (tokens, last update)
+
+Function Allow-Request(user, now):
+    If the user has no bucket yet:
+        tokens ← capacity        // a new user starts full
+        last ← now
+    Otherwise:
+        (tokens, last) ← the user's bucket
+    // Refill with no timer: the seconds since the last update × the rate, never above the capacity
+    tokens ← min(capacity, tokens + (now - last) × rate)
+    allowed ← tokens ≥ 1
+    If allowed:
+        tokens ← tokens - 1      // spend one
+    Save (tokens, now) as the user's bucket        // even when refused
+    Return allowed
+'''
+
 COUNTER_SOURCE = '''class SlidingCounter:
     def __init__(self, limit, window):
         self.limit, self.window = limit, window
@@ -715,6 +736,60 @@ def compare_elements():
     return [*out, note('rl-cmp-key', 'gold: not what the exact log says', [2.3, -2.4, 0], GOLD, 12)]
 
 
+def bucket_proofs():
+    """The token bucket's two facts, proved: the one-line refill is exact (no timer), and what it lets through in any
+    stretch of time is at most a burst plus the refill, C + rT."""
+    C, r, T = LIMIT, num(RATE), WINDOW
+    most = LIMIT + RATE * WINDOW
+    return [
+        {'id': 'bucket-lazy-refill', 'title': 'Why no timer is needed', 'technique': 'induction', 'domain': 'algorithms',
+         'techniqueHint': 'A timer would add tokens in many small ticks; induction on the ticks shows one update at the request gives the same number.',
+         'goal': r'Refilling once, at the request, for all the time since $t_0$ gives the tokens a timer ticking in between would: $\min(C, \tau_0 + \Delta t\, r)$',
+         'prompt': 'Prove that the lazy refill on line 7 of the token bucket equals a timer that refills continuously, capped at the capacity. Have the learner check the key lemma with numbers first (capacity 3: tokens 2.8, add 0.5 then 0.5, versus 1.0 at once), and only then read the two cases.',
+         'steps': [
+             {'id': 'timer', 'type': 'definition', 'label': 'What a timer would do',
+              'math': r'\tau_k = \min(C, \tau_{k-1} + \delta_k r)',
+              'justification': r'Tick $k$ adds $\delta_k$ seconds of refill, capped at the capacity $C$; the ticks add up to the time since the last request, $\delta_1 + \cdots + \delta_n = \Delta t$. Between two requests nothing is spent',
+              'explanation': f'Here $C = {C}$ tokens and $r = {r}$ tokens a second. The code instead does one update when the request comes: `tokens = min(self.capacity, tokens + (now - last) * self.rate)`.'},
+             {'id': 'lemma', 'type': 'lemma', 'label': 'Two capped refills are one',
+              'math': r'\min(C, \min(C, a) + b) = \min(C, a + b)',
+              'justification': r'For any $b \ge 0$. If $a \le C$, the inner cap does nothing and both sides read $\min(C, a + b)$. If $a > C$, both sides are $C$: the left is $\min(C, C + b)$, the right has $a + b > C$',
+              'explanation': 'The cap can be applied once, at the end, instead of after every tick: adding more never brings a full bucket below full.',
+              'prompt': 'Have the learner try both cases with numbers before reading them: a = 2.8 and a = 3.4, with C = 3 and b = 0.5.'},
+             {'id': 'induct', 'type': 'step', 'label': 'Merge the ticks one at a time',
+              'math': r'\min(C, \min(C, \tau_0 + \delta_1 r) + \delta_2 r) = \min(C, \tau_0 + (\delta_1 + \delta_2) r)',
+              'justification': r'The lemma, with $a = \tau_0 + \delta_1 r$ and $b = \delta_2 r$. Repeating it merges every tick into one',
+              'explanation': 'After $k$ ticks the bucket holds $\\min(C, \\tau_0 + (\\delta_1 + \\cdots + \\delta_k) r)$, whatever the ticks were: that is the induction.'},
+             {'id': 'exact', 'type': 'conclusion', 'label': 'One update is exact',
+              'math': r'\tau = \min(C, \tau_0 + r \Delta t)',
+              'justification': 'The same number of tokens as any timer, with no timer and no work while the user is idle',
+              'explanation': 'This is why the bucket keeps two numbers per user, the tokens and when they were counted, and touches them only when that user asks.'},
+         ]},
+        {'id': 'bucket-burst-bound', 'title': f'At most C + rT in any T seconds', 'technique': 'invariant', 'domain': 'algorithms',
+         'techniqueHint': 'Count tokens in and out over the stretch: the bucket never goes below zero and never starts above full.',
+         'goal': rf'In any $T$ seconds the bucket lets through at most $C + rT$ requests: here ${C} + {r} \times {T} = {num(most)}$ in any {T} seconds',
+         'prompt': f'Prove the token bucket\'s guarantee: over any stretch of T seconds at most C + rT requests get through. Then connect it to the step: the rule was {LIMIT} in any {WINDOW} seconds, the bucket allows up to {num(most)}, which is the burst it allows on purpose. Ask the learner to build the worst case (start full, spend all, then one each 1/r seconds).',
+         'steps': [
+             {'id': 'balance', 'type': 'definition', 'label': 'Tokens in, tokens out',
+              'math': r'\tau_{\text{end}} = \tau_{\text{start}} + R - A',
+              'justification': r'Over the stretch: $R$ tokens refilled, $A$ requests let through, one token each',
+              'explanation': 'Only two things change the bucket: the refill adds, a request let through takes one away.'},
+             {'id': 'bounds', 'type': 'step', 'label': 'What each term can be',
+              'math': r'R \le r T',
+              'justification': r'The refill is at most the rate times the time (less when the cap stops it). And $\tau_{\text{start}} \le C$: the bucket is never above full; $\tau_{\text{end}} \ge 0$: a token is spent only when there is a whole one',
+              'explanation': '`allowed = tokens >= 1` is what keeps the tokens from going negative: the invariant $\\tau \\ge 0$ holds after every request.'},
+             {'id': 'bound', 'type': 'conclusion', 'label': 'The bound',
+              'math': r'A = \tau_{\text{start}} + R - \tau_{\text{end}} \le C + r T',
+              'justification': 'Rearrange the balance and use the three bounds',
+              'explanation': f'With $C = {C}$, $r = {r}$ and $T = {T}$: at most ${num(most)}$ in any {T} seconds, twice the rule\'s {LIMIT}. Over a long time $A / T \\le r + C / T$, which tends to $r$: the burst is a one-off.'},
+             {'id': 'tight', 'type': 'step', 'label': 'It can be reached',
+              'math': rf'A = C + r T = {num(most)}',
+              'justification': r'Requests at $t = 0, 0, 0, \tfrac{10}{3}, \tfrac{20}{3}, 10$: start full and spend all three at once, then one each time a whole token has dripped in ($1 / r$ seconds). All six get through in $[0, 10]$',
+              'explanation': 'So the bound is not loose: a token bucket really does allow a burst of $C$ on top of the rate. When the rule must hold exactly, use the sliding log or the sliding counter instead.'},
+         ]},
+    ]
+
+
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows."""
     runs = {FIXED: fixed_trace(), LOG: log_trace(), BUCKET: bucket_trace(), COUNTER: counter_trace(), REDIS: redis_trace()}
@@ -736,6 +811,7 @@ def steps(card_ids, keep):
         file('rl-fixed', 'rate_limiter_fixed', FIXED_SOURCE, FIXED, structure_fixed(), where(FIXED, 'fixed-window', 'Fixed window')),
         file('rl-log', 'rate_limiter_log', LOG_SOURCE, LOG, structure_log(), where(LOG, 'sliding-log', 'Log')),
         file('rl-bucket', 'rate_limiter_bucket', BUCKET_SOURCE, BUCKET, structure_bucket(), where(BUCKET, 'token-bucket', 'Bucket')),
+        {'id': 'rl-bucket-pseudo', 'path': 'interview/rate_limiter_bucket.pseudo', 'language': 'pseudocode', 'source': BUCKET_PSEUDO},
         file('rl-counter', 'rate_limiter_counter', COUNTER_SOURCE, COUNTER, structure_counter(), where(COUNTER, 'sliding-counter', 'Counter')),
         file('rl-race', 'rate_limiter_race', BUCKET_SOURCE, 'race', structure_race(), [{'line': r['line'], 'scene': SCENE, 'step': 'race', 'snapshot': k, 'label': f"Two threads, no lock · {r['message']}"} for k, r in enumerate(threads['race']['rows'])]),
         file('rl-locked', 'rate_limiter_locked', LOCKED_SOURCE, 'locked', structure_locked(), [{'line': r['line'], 'scene': SCENE, 'step': 'concurrency', 'snapshot': k, 'label': f"One lock · {r['message']}"} for k, r in enumerate(threads['locked']['rows'])]),
@@ -775,6 +851,7 @@ def steps(card_ids, keep):
         {'id': 'token-bucket', 'title': 'Solution: token bucket',
          'description': f'Keep an allowance: up to {LIMIT} tokens, refilled at {num(RATE)} a second. A request spends one.',
          'prompt': 'Step through. Before each refill, have the learner work out the tokens. Ask why t = 11 gets in here but not with the log (the bucket refilled while requests came). Ask which number sets the burst (capacity) and which the long-run rate (rate), and why no timer is needed.',
+         'proof': bucket_proofs(),
          **play(BUCKET, 'rl-bucket', bucket_elements())},
         {'id': 'sliding-counter-problem', 'title': 'Stage 3: small, and close to exact',
          'description': f'Netflix\'s last stage. The token bucket is small, but it let t = 11 through, which the rule "{LIMIT} in any {WINDOW} seconds" forbids. Keep to that rule as closely as you can, still with a fixed amount of memory per user.',

@@ -5947,6 +5947,38 @@ function lineActionsFor(file, first, last, scene, hasSlider) {
 		return true;
 	});
 }
+/** A path without its last extension: `a/b.redis.pseudo` → `a/b.redis`. The stem a code file and its pseudocode share. */
+var pathStem = (path) => path.replace(/\.[^./]*$/, "");
+/** A pseudocode file by its name (`.pseudo`), the convention that pairs it with code. */
+var isPseudoPath = (path) => /\.pseudo$/i.test(path);
+/**
+* The other side of a code file and its pseudocode, paired by name in the same folder (the whole path but the last
+* extension): `x/bucket.py` ↔ `x/bucket.pseudo`. From pseudocode, the code `prefer` names when it is a counterpart
+* (the code it was opened from), else the first. Null when there is none.
+*/
+function pseudoPair(file, files, prefer) {
+	const stem = pathStem(file.path);
+	if (!isPseudoPath(file.path)) return files.find((f) => f !== file && isPseudoPath(f.path) && pathStem(f.path) === stem) ?? null;
+	const code = files.filter((f) => f !== file && !isPseudoPath(f.path) && pathStem(f.path) === stem);
+	return (prefer && code.includes(prefer) ? prefer : code[0]) ?? null;
+}
+/**
+* Pseudocode with no illustration of its own shows its code's: the same structure diagram (Visual Cue reveals it as
+* the learner writes) and recipe. Line-bound data (sections, annotations, locations) stays each file's own.
+* Unpaired files come back as they are.
+*/
+function withPairedVisuals(files) {
+	return files.map((file) => {
+		if (!isPseudoPath(file.path) || file.structure && file.recipe) return file;
+		const code = pseudoPair(file, files);
+		if (!code || !code.structure && !code.recipe) return file;
+		return {
+			...file,
+			...!file.structure && code.structure ? { structure: code.structure } : {},
+			...!file.recipe && code.recipe ? { recipe: code.recipe } : {}
+		};
+	});
+}
 //#endregion
 //#region src/step-code-links.ts
 /** Step captions link into the same authored locations used by the code browser. */
@@ -34881,6 +34913,19 @@ function setupCodePanel() {
 	let first = 0, last = 0, excerpt = "", active = null, followed;
 	/** The file the learner picked from the tree: it stays on steps with no code of their own. */
 	let picked;
+	/** Pseudocode in place of its code (the toolbar's Pseudocode switch): kept as the steps move on, until switched
+	*  back or a file is picked. cameFrom: the code it was opened from, the way back. */
+	let pseudoOn = false, cameFrom;
+	/** Paired pseudocode is hidden (the veil) while Type along is open, until Compare shows it. autoHid: hidden by that. */
+	let autoHid = false;
+	/** The file to show for one a step names: its pseudocode while the switch is on. */
+	const shownFor = (file) => pseudoOn && !isPseudoPath(file.path) ? pseudoPair(file, files) ?? file : file;
+	function follow(file) {
+		followed = file;
+		const shown = shownFor(file);
+		if (shown !== file) cameFrom = file;
+		open(shown);
+	}
 	let references = [], codeCalls = [], codeUses = [];
 	let finding = null;
 	const docEntries = /* @__PURE__ */ new WeakMap(), docHtml = /* @__PURE__ */ new Map();
@@ -34941,7 +34986,10 @@ function setupCodePanel() {
 	hideCode.setAttribute("aria-pressed", "false");
 	hideCode.innerHTML = HIDE_CODE_ICON;
 	hideCode.addEventListener("click", () => {
-		if (selected) setHidden(!veiled);
+		if (selected) {
+			autoHid = false;
+			setHidden(!veiled);
+		}
 	});
 	const typeAlong = document.createElement("button");
 	typeAlong.type = "button";
@@ -34954,6 +35002,38 @@ function setupCodePanel() {
 	window.addEventListener("algebench:practiceavailable", (e) => {
 		typeAlong.hidden = !e.detail.available;
 	});
+	const pseudoBtn = document.createElement("button");
+	pseudoBtn.type = "button";
+	pseudoBtn.className = "code-pseudo-btn";
+	pseudoBtn.textContent = "Pseudocode";
+	pseudoBtn.hidden = true;
+	pseudoBtn.setAttribute("aria-pressed", "false");
+	pseudoBtn.addEventListener("click", () => {
+		const other = selected ? pseudoPair(selected, files, cameFrom) : null;
+		if (!selected || !other) return;
+		pseudoOn = isPseudoPath(other.path);
+		if (pseudoOn) cameFrom = selected;
+		if (picked === selected) picked = other;
+		open(other);
+	});
+	function paintPseudo() {
+		const other = selected ? pseudoPair(selected, files, cameFrom) : null, on = !!selected && isPseudoPath(selected.path);
+		pseudoBtn.hidden = !other;
+		pseudoBtn.setAttribute("aria-pressed", String(on));
+		pseudoBtn.title = on ? `Back to the code (${other?.path})` : `Pseudocode: the same algorithm in plain steps (${other?.path})`;
+	}
+	/** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
+	*  veil this put up comes down. Standalone pseudocode is left as it is. */
+	function syncVeil() {
+		const paired = !!selected && isPseudoPath(selected.path) && !!pseudoPair(selected, files);
+		if (paired && practising() && !veiled) {
+			autoHid = true;
+			setHidden(true);
+		} else if (!paired && autoHid) {
+			autoHid = false;
+			if (veiled) setHidden(false);
+		}
+	}
 	const copyFile = copyButton("code-copy-file", "Copy the whole file", () => selected?.source ?? "");
 	const keepCode = document.createElement("button");
 	keepCode.type = "button";
@@ -35004,7 +35084,7 @@ function setupCodePanel() {
 	const viewTools = document.createElement("span");
 	viewTools.className = "code-view-tools";
 	viewTools.append(fontTools(), viewSettingsMenu());
-	titleTools.append(modes, hideCode, typeAlong, copyFile, keepCode, ask, codePromptsMenu(), viewTools);
+	titleTools.append(pseudoBtn, modes, hideCode, typeAlong, copyFile, keepCode, ask, codePromptsMenu(), viewTools);
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
 	split.className = "code-tree-resize";
@@ -35699,16 +35779,14 @@ function setupCodePanel() {
 			const target = resolveCodeRef(files, ref, evaluate);
 			const named = target ? null : files.find((f) => f.id === ref.file);
 			if (named) {
-				if ((entering || named !== followed) && named !== selected) {
-					followed = named;
-					open(named);
+				if ((entering || named !== followed) && shownFor(named) !== selected) {
+					follow(named);
 					return;
 				}
 				followed = named;
 			}
-			if (target && (entering || target.file !== followed) && target.file !== selected) {
-				followed = target.file;
-				open(target.file);
+			if (target && (entering || target.file !== followed) && shownFor(target.file) !== selected) {
+				follow(target.file);
 				return;
 			}
 			if (!named) followed = target?.file;
@@ -36738,7 +36816,9 @@ function setupCodePanel() {
 		titleText.textContent = "No code for this step · pick a file above";
 		tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", "false"));
 		paintTop();
+		paintPseudo();
 		publishView(null);
+		syncVeil();
 	}
 	function open(file) {
 		selected = file;
@@ -36801,8 +36881,10 @@ function setupCodePanel() {
 			body.querySelectorAll(".code-line code").forEach((code) => paintTokens(code, lineTokens(tokens, Number(code.dataset.line))));
 		});
 		tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.file === file.id)));
+		paintPseudo();
 		renderStructure$1();
 		refreshBinding();
+		syncVeil();
 		analyzeCode(file).then((analysis) => {
 			if (analysis && selected === file) {
 				markSymbols(analysis.references);
@@ -37332,6 +37414,8 @@ function setupCodePanel() {
 			button.title = file.path;
 			button.onclick = () => {
 				picked = file;
+				pseudoOn = isPseudoPath(file.path) && !!pseudoPair(file, files);
+				cameFrom = void 0;
 				open(file);
 			};
 			parent.append(button);
@@ -37340,7 +37424,9 @@ function setupCodePanel() {
 	function refresh() {
 		if (lesson !== state.lessonSpec) {
 			lesson = state.lessonSpec;
-			files = lesson?.codeFiles ?? [];
+			files = withPairedVisuals(lesson?.codeFiles ?? []);
+			pseudoOn = false;
+			cameFrom = void 0;
 			tree.replaceChildren();
 			body.replaceChildren();
 			structPane.replaceChildren();
@@ -37387,6 +37473,7 @@ function setupCodePanel() {
 	window.addEventListener("algebench:labelshidden", scheduleInline);
 	window.addEventListener("algebench:practiceopen", () => {
 		if (selected && settings.structureMode !== "plain") codeSections(selected).forEach(paintReveal);
+		syncVeil();
 	});
 	window.addEventListener("algebench:sliderchange", () => refreshBinding());
 	/** The file executing now and its executing lines, from the scene's codeRef, else the open file's activeLineExpr. */

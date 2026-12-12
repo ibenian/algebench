@@ -82,3 +82,32 @@ export function lineActionsFor(file: CodeFile, first: number, last: number, scen
         return true;
     });
 }
+
+/** A path without its last extension: `a/b.redis.pseudo` → `a/b.redis`. The stem a code file and its pseudocode share. */
+const pathStem = (path: string): string => path.replace(/\.[^./]*$/, '');
+/** A pseudocode file by its name (`.pseudo`), the convention that pairs it with code. */
+export const isPseudoPath = (path: string): boolean => /\.pseudo$/i.test(path);
+/**
+ * The other side of a code file and its pseudocode, paired by name in the same folder (the whole path but the last
+ * extension): `x/bucket.py` ↔ `x/bucket.pseudo`. From pseudocode, the code `prefer` names when it is a counterpart
+ * (the code it was opened from), else the first. Null when there is none.
+ */
+export function pseudoPair(file: CodeFile, files: readonly CodeFile[], prefer?: CodeFile): CodeFile | null {
+    const stem = pathStem(file.path);
+    if (!isPseudoPath(file.path)) return files.find(f => f !== file && isPseudoPath(f.path) && pathStem(f.path) === stem) ?? null;
+    const code = files.filter(f => f !== file && !isPseudoPath(f.path) && pathStem(f.path) === stem);
+    return (prefer && code.includes(prefer) ? prefer : code[0]) ?? null;
+}
+/**
+ * Pseudocode with no illustration of its own shows its code's: the same structure diagram (Visual Cue reveals it as
+ * the learner writes) and recipe. Line-bound data (sections, annotations, locations) stays each file's own.
+ * Unpaired files come back as they are.
+ */
+export function withPairedVisuals(files: readonly CodeFile[]): CodeFile[] {
+    return files.map(file => {
+        if (!isPseudoPath(file.path) || (file.structure && file.recipe)) return file;
+        const code = pseudoPair(file, files);
+        if (!code || (!code.structure && !code.recipe)) return file;
+        return {...file, ...(!file.structure && code.structure ? {structure: code.structure} : {}), ...(!file.recipe && code.recipe ? {recipe: code.recipe} : {})};
+    });
+}

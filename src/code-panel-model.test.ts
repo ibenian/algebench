@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCodeRef, fileTree, relatedLocations, markedSegments, activeCodeLines, stepCodeLocations, lineActionsFor } from './code-panel-model.js';
+import { resolveCodeRef, fileTree, relatedLocations, markedSegments, activeCodeLines, stepCodeLocations, lineActionsFor, pseudoPair, isPseudoPath, withPairedVisuals } from './code-panel-model.js';
 import type { CodeFile } from './code-panel-model.js';
 test('file browser preserves full paths and groups folders independently of lesson steps',()=>{
  const a={id:'a',path:'brackets/main.py',source:'a'},b={id:'b',path:'brackets/helpers/main.py',source:'b'};
@@ -123,4 +123,21 @@ test('a scene codeRef resolves the executing file and line per step, fileExpr in
  assert.deepEqual(resolveCodeRef(files,{fileExpr:'file',lineExpr:'line'},evaluate),{file:files[1],line:2});
  state.file='unknown';
  assert.equal(resolveCodeRef(files,{fileExpr:'file',lineExpr:'line'},evaluate),null,'an unknown file marks nothing');
+});
+test('code and pseudocode pair by their path without the last extension, in the same folder',()=>{
+ const py={id:'py',path:'i/bucket.py',source:''},ps={id:'ps',path:'i/bucket.pseudo',source:''},ts={id:'ts',path:'i/bucket.ts',source:''},
+  redis={id:'r',path:'i/bucket.redis.pseudo',source:''},other={id:'o',path:'j/bucket.py',source:''},lone={id:'l',path:'i/race.py',source:''};
+ const all=[py,ps,ts,redis,other,lone];
+ assert.equal(pseudoPair(py,all),ps);assert.equal(pseudoPair(ts,all),ps);
+ assert.equal(pseudoPair(ps,all),py);assert.equal(pseudoPair(ps,all,ts),ts);assert.equal(pseudoPair(ps,all,lone),py);
+ assert.equal(pseudoPair(other,all),null);assert.equal(pseudoPair(lone,all),null);assert.equal(pseudoPair(redis,all),null);
+ assert.equal(isPseudoPath('a/b.PSEUDO'),true);assert.equal(isPseudoPath('a/pseudo.py'),false);
+});
+test('pseudocode without an illustration borrows its code\'s; its own and unpaired files are kept',()=>{
+ const structure={nodes:[]},recipe={title:'r'};
+ const py={id:'py',path:'i/b.py',source:'',structure,recipe,sections:[{name:'s',from:1,to:2}]} as unknown as CodeFile;
+ const ps={id:'ps',path:'i/b.pseudo',source:''},own={id:'own',path:'i/c.pseudo',source:'',structure:{mine:1}} as unknown as CodeFile;
+ const [a,b,c]=withPairedVisuals([py,ps,own]);
+ assert.equal(a,py);assert.equal(c,own);
+ assert.equal(b!.structure,structure);assert.equal(b!.recipe,recipe);assert.equal(b!.id,'ps');assert.equal(b!.sections,undefined);
 });

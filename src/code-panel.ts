@@ -7,7 +7,7 @@ import { annotationFor, annotatedExpressions, annotatedBlockAt } from '/code-ann
 import type { CodeAnnotation } from '/code-annotations.js';
 import { techAnnotations } from '/pseudocode-tech.js';
 import { navigateTo, addTransientElements } from '/scene-loader.js';
-import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef } from '/code-panel-model.js';
+import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef, pseudoPair, isPseudoPath, withPairedVisuals } from '/code-panel-model.js';
 import { setCodeFocus } from '/code-focus.js';
 import { mergeRanges, inRanges, toggleRanges, rangesLabel, rangesText, type LineRange } from '/code-line-ranges.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
@@ -656,6 +656,14 @@ export function setupCodePanel(): void {
     let first=0,last=0,excerpt='',active: CompiledExpr|null=null,followed: CodeFile | undefined;
     /** The file the learner picked from the tree: it stays on steps with no code of their own. */
     let picked: CodeFile | undefined;
+    /** Pseudocode in place of its code (the toolbar's Pseudocode switch): kept as the steps move on, until switched
+     *  back or a file is picked. cameFrom: the code it was opened from, the way back. */
+    let pseudoOn=false,cameFrom: CodeFile | undefined;
+    /** Paired pseudocode is hidden (the veil) while Type along is open, until Compare shows it. autoHid: hidden by that. */
+    let autoHid=false;
+    /** The file to show for one a step names: its pseudocode while the switch is on. */
+    const shownFor=(file:CodeFile)=>pseudoOn&&!isPseudoPath(file.path)?pseudoPair(file,files)??file:file;
+    function follow(file:CodeFile){followed=file;const shown=shownFor(file);if(shown!==file)cameFrom=file;open(shown);}
     let references: CodeReference[]=[],codeCalls: CodeCall[]=[],codeUses: CodeUse[]=[];
     // The uses of a variable lit from its tooltip: each kind (Reads, Updates, Grows, Shrinks) switched on with its lines.
     let finding:{name:string;kinds:Map<CodeUseKind,number[]>;notes:CodeUseNote[]}|null=null;
@@ -690,7 +698,7 @@ export function setupCodePanel(): void {
     hideCode.title='Hide code: practise the running block from memory (the same switch as Type along\'s Hide code)';
     hideCode.setAttribute('aria-label','Hide code');hideCode.setAttribute('aria-pressed','false');
     hideCode.innerHTML=HIDE_CODE_ICON;
-    hideCode.addEventListener('click',()=>{if(selected)setHidden(!veiled);});
+    hideCode.addEventListener('click',()=>{if(selected){autoHid=false;setHidden(!veiled);}});
     // Type along in focus mode, from the read-only code: one click to type the running block (Type along's own focus
     // switch). Shown only while Type along has a block to practise here.
     const typeAlong=document.createElement('button');typeAlong.type='button';typeAlong.className='code-hide-btn code-typealong-btn';
@@ -698,6 +706,29 @@ export function setupCodePanel(): void {
     typeAlong.innerHTML=WINDOW_FULLSCREEN_ICON;typeAlong.hidden=true;
     typeAlong.addEventListener('click',()=>window.dispatchEvent(new CustomEvent('algebench:practicefocus')));
     window.addEventListener('algebench:practiceavailable',e=>{typeAlong.hidden=!(e as CustomEvent<{available:boolean}>).detail.available;});
+    // Code ⇄ its pseudocode, paired by name (bucket.py ↔ bucket.pseudo): shown only when the open file has a partner.
+    const pseudoBtn=document.createElement('button');pseudoBtn.type='button';pseudoBtn.className='code-pseudo-btn';
+    pseudoBtn.textContent='Pseudocode';pseudoBtn.hidden=true;pseudoBtn.setAttribute('aria-pressed','false');
+    pseudoBtn.addEventListener('click',()=>{
+        const other=selected?pseudoPair(selected,files,cameFrom):null;
+        if(!selected||!other)return;
+        pseudoOn=isPseudoPath(other.path);
+        if(pseudoOn)cameFrom=selected;
+        if(picked===selected)picked=other;   // a picked file stays picked, as its other side
+        open(other);
+    });
+    function paintPseudo(){
+        const other=selected?pseudoPair(selected,files,cameFrom):null,on=!!selected&&isPseudoPath(selected.path);
+        pseudoBtn.hidden=!other;pseudoBtn.setAttribute('aria-pressed',String(on));
+        pseudoBtn.title=on?`Back to the code (${other?.path})`:`Pseudocode: the same algorithm in plain steps (${other?.path})`;
+    }
+    /** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
+     *  veil this put up comes down. Standalone pseudocode is left as it is. */
+    function syncVeil(){
+        const paired=!!selected&&isPseudoPath(selected.path)&&!!pseudoPair(selected,files);
+        if(paired&&practising()&&!veiled){autoHid=true;setHidden(true);}
+        else if(!paired&&autoHid){autoHid=false;if(veiled)setHidden(false);}
+    }
     const copyFile=copyButton('code-copy-file','Copy the whole file',()=>selected?.source??'');
     // Kept in the notebook as a code cell: what is selected in the code (text dragged over, else the lines picked),
     // else the whole file; linked back to its lines here.
@@ -729,7 +760,7 @@ export function setupCodePanel(): void {
     // How the panel looks (font size, settings) is one group: when the bar wraps, they go together (fullscreen is on the tab row above).
     const viewTools=document.createElement('span');viewTools.className='code-view-tools';
     viewTools.append(fontTools(),viewSettingsMenu());
-    titleTools.append(modes,hideCode,typeAlong,copyFile,keepCode,ask,codePromptsMenu(),viewTools);
+    titleTools.append(pseudoBtn,modes,hideCode,typeAlong,copyFile,keepCode,ask,codePromptsMenu(),viewTools);
     title.append(titleText,titleTools);
     // The edge between the file list and the code resizes them, as Type along's top edge does: the code starts at
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.
@@ -1175,10 +1206,10 @@ export function setupCodePanel(): void {
             // about a file rather than a run through it.
             const named=target?null:files.find(f=>f.id===ref.file);
             if(named){
-                if((entering||named!==followed)&&named!==selected){followed=named;open(named);return;}
+                if((entering||named!==followed)&&shownFor(named)!==selected){follow(named);return;}
                 followed=named;
             }
-            if(target&&(entering||target.file!==followed)&&target.file!==selected){followed=target.file;open(target.file);return;}
+            if(target&&(entering||target.file!==followed)&&shownFor(target.file)!==selected){follow(target.file);return;}
             if(!named)followed=target?.file;
             if(target&&target.file===selected){
                 lines=new Set([target.line]);
@@ -1888,9 +1919,11 @@ export function setupCodePanel(): void {
         actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);body.replaceChildren();structPane.replaceChildren();execution.textContent='';
         titleText.textContent='No code for this step · pick a file above';
         tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed','false'));
-        paintTop();
+        paintTop();paintPseudo();
         // Type along follows the open file: none now.
         publishView(null);
+        // The veil paired pseudocode put up goes with it.
+        syncVeil();
     }
     function open(file: CodeFile) {
         selected=file;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
@@ -1925,8 +1958,10 @@ export function setupCodePanel(): void {
             body.querySelectorAll<HTMLElement>('.code-line code').forEach(code=>paintTokens(code,lineTokens(tokens,Number(code.dataset.line))));
         });
         tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===file.id)));
+        paintPseudo();
         renderStructure();
         refreshBinding();
+        syncVeil();
         void analyzeCode(file).then(analysis=>{if(analysis&&selected===file){markSymbols(analysis.references);codeCalls=analysis.calls??[];codeUses=analysis.uses??[];markCalls(analysis.functions??[],codeCalls);scheduleInline();}});
     }
     /**
@@ -2276,11 +2311,11 @@ export function setupCodePanel(): void {
     body.addEventListener('keydown',event=>{if(event.key==='Escape'&&first){event.stopPropagation();unchoose();}});
     function build(node: FileTree,parent: HTMLElement) {
         for(const [name,folder] of [...node.folders].sort(([a],[b])=>a.localeCompare(b))){const details=document.createElement('details');details.open=true;const summary=document.createElement('summary');summary.textContent=name;details.append(summary);build(folder,details);parent.append(details);}
-        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=file.path;button.onclick=()=>{picked=file;open(file);};parent.append(button);}
+        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=file.path;button.onclick=()=>{picked=file;pseudoOn=isPseudoPath(file.path)&&!!pseudoPair(file,files);cameFrom=undefined;open(file);};parent.append(button);}
     }
     function refresh() {
         if(lesson!==state.lessonSpec){
-            lesson=state.lessonSpec;files=(lesson as LessonFormat|null)?.codeFiles??[];tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
+            lesson=state.lessonSpec;files=withPairedVisuals((lesson as LessonFormat|null)?.codeFiles??[]);pseudoOn=false;cameFrom=undefined;tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
             selected=followed=picked=undefined;boundScene=-1;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
             // A lesson without code still repaints the open tab, so nothing of the lesson before stays on it.
             if(files[0])open(files[0]);else{titleText.textContent='This lesson has no code files.';paintTop();}
@@ -2318,7 +2353,10 @@ export function setupCodePanel(): void {
     window.addEventListener('algebench:navchange',refresh);
     // A step's removed labels fade out before they hide: until then their values would still show inline.
     window.addEventListener('algebench:labelshidden',scheduleInline);
-    window.addEventListener('algebench:practiceopen',()=>{if(selected&&settings.structureMode!=='plain')codeSections(selected).forEach(paintReveal);});
+    window.addEventListener('algebench:practiceopen',()=>{
+        if(selected&&settings.structureMode!=='plain')codeSections(selected).forEach(paintReveal);
+        syncVeil();
+    });
     window.addEventListener('algebench:sliderchange',()=>refreshBinding());
     // The tutor's view of the code: the file and lines executing now, their section, and the function holding them.
     // Worked out afresh from the scene's codeRef (or the open file's activeLineExpr), so it is right whether or not
