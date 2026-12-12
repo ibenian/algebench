@@ -35146,7 +35146,7 @@ function setupCodePanel() {
 		head.className = "code-pseudo-empty-title";
 		head.textContent = `No pseudocode for ${code.path.split("/").pop()} yet`;
 		const what = document.createElement("p");
-		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}. It is kept only while this page is open.`;
+		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}, and notes on hover. It is kept only while this page is open.`;
 		const go = document.createElement("button");
 		go.type = "button";
 		go.className = "code-pseudo-generate";
@@ -35163,7 +35163,7 @@ function setupCodePanel() {
 				const dots = document.createElement("div");
 				dots.className = "chat-loading";
 				dots.innerHTML = "<span></span><span></span><span></span>";
-				status.append(dots, "Writing the pseudocode and checking its sections…");
+				status.append(dots, "Writing the pseudocode and its notes, and checking its sections…");
 			} else if (error) status.textContent = error;
 		};
 		go.addEventListener("click", () => {
@@ -35195,6 +35195,13 @@ function setupCodePanel() {
 						to,
 						...hint ? { hint } : {}
 					})),
+					annotations: (code.annotations ?? []).filter((a) => a.text && (a.name || a.line)).map(({ name, line, endLine, text, concepts }) => ({
+						name,
+						line,
+						endLine,
+						text,
+						concepts
+					})),
 					context: String(state.lessonSpec?.title ?? "")
 				}, { timeoutMs: 24e4 });
 				if (!out.result?.pseudocode) throw new Error(out.reason || "No pseudocode came back.");
@@ -35203,7 +35210,8 @@ function setupCodePanel() {
 					path: code.path.replace(/\.[^./]*$/, "") + ".pseudo",
 					language: "pseudocode",
 					source: out.result.pseudocode,
-					...out.result.sections.length ? { sections: out.result.sections } : {}
+					...out.result.sections.length ? { sections: out.result.sections } : {},
+					...out.result.annotations?.length ? { annotations: out.result.annotations } : {}
 				};
 				generatedPseudo.set(key, file);
 				files = withPairedVisuals([...files.filter((f) => f.id !== file.id), file]);

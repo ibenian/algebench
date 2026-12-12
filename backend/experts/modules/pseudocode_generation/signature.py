@@ -1,8 +1,8 @@
 """The pseudocode-generation expert's signature: a program in, its algorithm as structured pseudocode out.
 
-Every input is ``str``. The pseudocode follows docs/pseudocode-language.md (condensed below); the sections are written
-one per line as ``id: from-to``, with the program's own ids. The handler checks them by rule and asks again with what
-was wrong. The ``desc``s and the docstring are prompt surface.
+Every input is ``str``. The pseudocode follows docs/pseudocode-language.md (condensed below); its sections are marked
+in it, a ``@section <id>`` line above each, so no line is ever counted by the model; hover notes quote the text they
+explain for the same reason. The handler finds the ranges, checks them by rule and asks again with what was wrong. The ``desc``s and the docstring are prompt surface.
 """
 from __future__ import annotations
 
@@ -40,10 +40,23 @@ class PseudocodeGenerationSig(dspy.Signature):
 
     SECTIONS. `sections` lists the program's sections (an id, a title, its lines, maybe a hint): the steps of the idea a
     lesson teaches. When it is not `none`, the pseudocode has exactly the same sections: each id once, none renamed,
-    none left out, none added, each covering the pseudocode lines that do what that section of the program does. They
-    may be in another order and of another length than in the program. Ranges are 1-based, inclusive, counted on the
-    pseudocode as you write it (blank lines count), do not overlap, and may leave blank lines between them. Write them
-    in `pseudocode_sections`, one per line, as `id: from-to`. When `sections` is `none`, write `none` there.
+    none left out, none added. Mark them in the pseudocode itself: a line `@section <id>` (alone on its line, no indent
+    needed) right above the first line of that section; the section runs to the next marker or the end. Put each
+    pseudocode line under the marker of the program section it does; sections may come in another order and be of
+    another length than in the program. Start with the first section's marker. When `sections` is `none`, write no
+    markers.
+
+    ANNOTATIONS. Write hover notes for the pseudocode (`pseudocode_annotations`), the way a good textbook margin explains
+    it: what each name means (its role and units, not its type), why a block is there, what a non-obvious expression
+    computes. Short: one or two plain sentences, markdown and $math$ allowed. Every name the pseudocode introduces
+    (state, parameters, values it computes) gets one; add a block note for each step whose purpose isn't obvious, and an
+    expression note for a formula worth unpacking. `annotations` lists the program's own notes: where a name means the
+    same, say the same thing in the pseudocode's words. Never give line numbers: quote. One per line, in one of three
+    forms:
+        name | text                                 a name as the pseudocode writes it (each name once)
+        `first line` .. `last line` | text          a block: its first and last lines, each copied whole (without indent)
+        `expression` | text                         an expression copied exactly from the pseudocode, long enough to
+                                                    be found in only one place
 
     When `feedback` names problems with an earlier attempt, fix each of them and keep the rest.
     """
@@ -51,12 +64,13 @@ class PseudocodeGenerationSig(dspy.Signature):
     language: str = dspy.InputField(desc="the program's language (python, typescript, lua, …)")
     source: str = dspy.InputField(desc="the program, its lines numbered `n | text`")
     sections: str = dspy.InputField(desc="the program's sections, one per line as `id | title | lines a–b | hint`; `none` when it has none")
+    annotations: str = dspy.InputField(desc="the program's own hover notes, one per line as `name | text` or `lines a-b | text` (program lines); `none` when it has none")
     context: str = dspy.InputField(desc="where it is taught (the lesson, the file's path); may be empty")
     feedback: str = dspy.InputField(desc="problems found in an earlier attempt, one per line, with that attempt; `none` on the first try")
 
     plan: str = dspy.OutputField(desc="the algorithm in a few lines, and which source lines each part stands for")
-    pseudocode: str = dspy.OutputField(desc="the pseudocode, by the convention, and nothing else: no fences, no line numbers")
-    pseudocode_sections: str = dspy.OutputField(desc="one line per section, `id: from-to` on the pseudocode's lines; `none` when `sections` is `none`")
+    pseudocode: str = dspy.OutputField(desc="the pseudocode, by the convention, with a `@section <id>` line above each section; no fences, no line numbers")
+    pseudocode_annotations: str = dspy.OutputField(desc="the pseudocode's hover notes, one per line in the forms above, quoting the pseudocode")
 
 
 #: The convention goes after the docstring (a docstring must be a plain literal to be one).

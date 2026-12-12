@@ -1,6 +1,8 @@
 """The wire shape of ``POST /api/expert/pseudocode_generation``. Nothing here is stored."""
 from __future__ import annotations
 
+from typing import Any, Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -16,6 +18,17 @@ class SourceSection(BaseModel):
     hint: str = Field(default="", max_length=1000)
 
 
+class SourceAnnotation(BaseModel):
+    """One of the program's hover notes (codeFiles[].annotations): what its names mean, to stay consistent with."""
+    model_config = ConfigDict(extra="ignore")
+
+    name: str = Field(default="", max_length=200)
+    line: Optional[int] = None
+    endLine: Optional[int] = None
+    text: str = Field(default="", max_length=2000)
+    concepts: Optional[dict[str, Any]] = None
+
+
 class PseudocodeGenerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -27,5 +40,7 @@ class PseudocodeGenerationRequest(BaseModel):
     path: str = Field(default="", max_length=400)
     #: Its sections, when it has any: the pseudocode gets exactly these ids.
     sections: list[SourceSection] = Field(default_factory=list, max_length=200)
+    #: Its hover notes, when it has any: the pseudocode's own notes stay consistent with them.
+    annotations: list[SourceAnnotation] = Field(default_factory=list, max_length=300)
     #: Anything else that helps: the lesson, what the code is for.
     context: str = Field(default="", max_length=4000)

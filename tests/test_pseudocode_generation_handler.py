@@ -20,33 +20,46 @@ def test_inputs_cover_the_signature_with_the_sections_listed():
     assert set(inputs) == set(INPUT_FIELDS)
     assert "init | One map | lines 1–3" in inputs["sections"] and "decide | Decide | lines 5–7 | At least one" in inputs["sections"]
     assert "1 | class B:" in inputs["source"] and h.render_inputs(_req([]))["sections"] == "none"
+MARKED = "@section init\nFunction Create():\n    b ← an empty map\n\n@section decide\nFunction Allow(u):\n    t ← the user's tokens, else 3\n    Return t ≥ 1"
 
 
-def test_exact_ids_on_valid_ranges_pass():
-    secs, bad = h.parse_sections("init: 1-2\ndecide: 4–6")
-    assert bad == [] and h.problems_of(PSEUDO, secs, ["init", "decide"]) == []
+def test_markers_give_the_ranges_and_are_removed():
+    text, secs = h.split_marked(MARKED)
+    assert text == PSEUDO and secs == [("init", 1, 2), ("decide", 4, 6)]
+    assert h.problems_of(text, secs, ["init", "decide"], cover=True) == []
 
 
-def test_missing_extra_duplicate_and_bad_ranges_are_each_named():
-    secs, _ = h.parse_sections("init: 1-2\ninit: 4-4\nextra: 5-6\nwhere: 0-9")
-    p = "\n".join(h.problems_of(PSEUDO, secs, ["init", "decide"]))
-    assert 'section "decide" is missing' in p
-    assert 'section "extra" is not one of' in p and 'section "where" is not one of' in p
-    assert 'section "init" is given 2 times' in p
-    assert 'section "where": lines 0–9 are not a range' in p
+def test_blank_lines_and_a_leading_marker_are_trimmed_and_an_empty_section_is_named():
+    text, secs = h.split_marked("\n@section init\n\nFunction Create():\n\n@section decide\n\n")
+    assert text == "Function Create():" and secs == [("init", 1, 1), ("decide", 0, -1)]
+    assert 'section "decide" has no lines under its @section marker' in h.problems_of(text, secs, ["init", "decide"])
 
 
-def test_overlaps_blank_ranges_and_unreadable_lines_are_problems():
-    secs, bad = h.parse_sections("init: 1-4\ndecide: 3-6\nthe rest")
-    assert bad and "is not `id: from-to`" in bad[0]
-    assert any("overlap" in x for x in h.problems_of(PSEUDO, secs, ["init", "decide"]))
-    secs, _ = h.parse_sections("init: 3-3\ndecide: 4-6")
-    assert any("are blank" in x for x in h.problems_of(PSEUDO, secs, ["init", "decide"]))
+def test_missing_extra_and_duplicate_ids_are_each_named():
+    text, secs = h.split_marked("@section init\nA\n@section init\nB\n@section extra\nC")
+    p = "\n".join(h.problems_of(text, secs, ["init", "decide"]))
+    assert 'section "decide" is missing' in p and 'section "extra" is not one of' in p and 'section "init" is given 2 times' in p
+
+
+def test_lines_before_the_first_marker_open_the_first_section():
+    text, secs = h.split_marked("Function Create():\n@section init\n    b ← an empty map\n@section decide\n    Return b")
+    assert secs == [("init", 1, 2), ("decide", 3, 3)] and h.problems_of(text, secs, ["init", "decide"], cover=True) == []
+
+
+def test_a_line_in_no_section_is_a_problem_when_the_program_is_all_sections():
+    gap = h.problems_of(PSEUDO, [("init", 1, 2), ("decide", 4, 5)], ["init", "decide"], cover=True)
+    assert len(gap) == 1 and 'line 6 ("Return t ≥ 1") is in no section' in gap[0]
 
 
 def test_no_source_sections_needs_none():
     assert h.problems_of(PSEUDO, [], []) == []
     assert h.problems_of("  ", [], []) == ["pseudocode: it is empty"]
+
+
+def test_when_the_program_is_all_sections():
+    from backend.experts.handlers.pseudocode_generation.models import SourceSection
+    assert h.covers_all(SOURCE, [SourceSection(**x) for x in SECTIONS])
+    assert not h.covers_all(SOURCE, [SourceSection(**SECTIONS[0])])
 
 
 def _stub(monkeypatch, drafts):
@@ -60,28 +73,76 @@ def _stub(monkeypatch, drafts):
 
 
 def test_a_failed_check_is_fed_back_and_the_clean_retry_is_returned(monkeypatch):
-    calls = _stub(monkeypatch, [PseudocodeDraft(pseudocode=PSEUDO, sections="init: 1-2\nrefill: 4-6"),
-                                PseudocodeDraft(pseudocode="```\n" + PSEUDO + "\n```", sections="decide: 4-6\ninit: 1-2")])
+    calls = _stub(monkeypatch, [PseudocodeDraft(pseudocode=MARKED.replace("@section decide", "@section refill")),
+                                PseudocodeDraft(pseudocode="```\n" + MARKED + "\n```")])
     out = h.pseudocode_generation(_req())
     assert len(calls) == 2 and calls[0]["feedback"] == "none"
-    assert 'section "decide" is missing' in calls[1]["feedback"] and 'section "refill" is not one of' in calls[1]["feedback"]
+    assert 'section "decide" is missing' in calls[1]["feedback"] and "@section refill" in calls[1]["feedback"]
     assert out["result"]["pseudocode"] == PSEUDO
     assert out["result"]["sections"] == [{"id": "init", "title": "One map", "from": 1, "to": 2},
                                          {"id": "decide", "title": "Decide", "from": 4, "to": 6, "hint": "At least one"}]
+    assert out["result"]["annotations"] == []
 
 
 def test_retries_are_bounded_and_end_in_a_reason(monkeypatch):
-    bad = PseudocodeDraft(pseudocode=PSEUDO, sections="init: 1-2")
-    calls = _stub(monkeypatch, [bad] * h.MAX_ATTEMPTS)
-    out = h.pseudocode_generation(_req())
-    assert len(calls) == h.MAX_ATTEMPTS and out == {"reason": h.FAILED}
+    calls = _stub(monkeypatch, [PseudocodeDraft(pseudocode="@section init\nA")] * h.MAX_ATTEMPTS)
+    assert h.pseudocode_generation(_req()) == {"reason": h.FAILED} and len(calls) == h.MAX_ATTEMPTS
 
 
-def test_without_source_sections_any_written_sections_are_dropped(monkeypatch):
-    _stub(monkeypatch, [PseudocodeDraft(pseudocode=PSEUDO, sections="made-up: 1-2")])
-    assert h.pseudocode_generation(_req([])) == {"result": {"pseudocode": PSEUDO, "sections": []}}
+def test_without_source_sections_markers_are_dropped(monkeypatch):
+    _stub(monkeypatch, [PseudocodeDraft(pseudocode=MARKED)])
+    assert h.pseudocode_generation(_req([])) == {"result": {"pseudocode": PSEUDO, "sections": [], "annotations": []}}
 
 
 def test_a_failed_call_is_its_reason(monkeypatch):
     _stub(monkeypatch, [PseudocodeDraft(error="quota")])
     assert h.pseudocode_generation(_req()) == {"reason": "quota"}
+
+
+def test_notes_by_name_quoted_block_and_quoted_expression():
+    own = [h.SourceAnnotation(name="b", text="Each user's tokens.", concepts={"main": "sysd.token-bucket"})]
+    notes, bad = h.parse_annotations("b | The tokens each user has.\n`Function Allow(u):` .. `Return t ≥ 1` | Decide.\n`t ≥ 1` | One left.", PSEUDO, own)
+    assert bad == []
+    col = PSEUDO.split("\n")[5].index("t ≥ 1")
+    assert notes == [{"name": "b", "text": "The tokens each user has.", "concepts": {"main": "sysd.token-bucket"}},
+                     {"line": 4, "endLine": 6, "text": "Decide."},
+                     {"line": 6, "col": col, "endCol": col + 5, "text": "One left."}]
+
+
+def test_notes_that_do_not_hold_are_problems():
+    _, bad = h.parse_annotations("rate | No such name.\nb | Once.\nb | Twice.\n`Nope` .. `Return t ≥ 1` | Block.\n`t > 1` | Not there.\n`u` | Many.\nno separator", PSEUDO)
+    text = "\n".join(bad)
+    assert 'annotation "rate": no such name' in text and 'annotation "b" is given twice' in text
+    assert "`Nope` is not a whole line" in text and "`t > 1`: it is not written" in text and "`u`: it is written" in text
+    assert "is not `target | text`" in text
+    assert h.has_name(PSEUDO, "b") and not h.has_name(PSEUDO, "Allo")
+
+
+def test_a_bad_note_is_dropped_without_another_call(monkeypatch):
+    calls = _stub(monkeypatch, [PseudocodeDraft(pseudocode=MARKED, annotations="zz | Nope.\nb | The map.")])
+    out = h.pseudocode_generation(_req())
+    assert len(calls) == 1 and out["result"]["annotations"] == [{"name": "b", "text": "The map."}]
+
+
+def test_a_section_retry_carries_the_notes_problems_too(monkeypatch):
+    calls = _stub(monkeypatch, [PseudocodeDraft(pseudocode="@section init\nA", annotations="zz | Nope."), PseudocodeDraft(pseudocode=MARKED)])
+    h.pseudocode_generation(_req())
+    assert len(calls) == 2 and 'annotation "zz"' in calls[1]["feedback"] and 'section "decide" is missing' in calls[1]["feedback"]
+
+
+def test_the_codes_own_notes_are_sent():
+    req = PseudocodeGenerationRequest(source=SOURCE, sections=SECTIONS, annotations=[{"name": "u", "text": "The  user."}, {"line": 5, "endLine": 7, "text": "Allow."}])
+    assert h.render_inputs(req)["annotations"] == "u | The user.\nlines 5-7 | Allow."
+
+
+def test_a_repeated_block_end_is_placed_by_the_other_end():
+    text = "Function A():\n    Take the lock:\n        x ← 1\nFunction B():\n    Take the lock:\n        y ← 2"
+    notes, bad = h.parse_annotations("`Take the lock:` .. `y ← 2` | B's part.\n`Function A():` .. `Take the lock:` | A's start.", text)
+    assert bad == [] and notes == [{"line": 5, "endLine": 6, "text": "B's part."}, {"line": 1, "endLine": 2, "text": "A's start."}]
+    _, bad = h.parse_annotations("`Take the lock:` .. `Take the lock:` | Both repeat.", text)
+    assert bad and "2 lines of the pseudocode" in bad[0]
+
+
+def test_an_unquoted_phrase_written_once_is_kept_as_an_expression():
+    notes, bad = h.parse_annotations("Allow(u) | The check.", PSEUDO)
+    assert bad == [] and notes == [{"line": 4, "col": 9, "endCol": 17, "text": "The check."}]

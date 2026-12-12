@@ -5926,7 +5926,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-pseudo-empty { display: grid; justify-items: start; gap: 8px; max-width: 46ch; margin: 18px 16px; color: var(--text-color); font-family: var(--ui-font, inherit); }
 .code-pseudo-empty-title { font-weight: 600; }
 .code-pseudo-empty p { margin: 0; opacity: .75; line-height: 1.45; }
-.code-pseudo-generate { padding: 5px 12px; font: inherit; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent); border-radius: 6px; cursor: pointer; }
+.code-pseudo-generate { padding: 2px 9px; font: inherit; font-size: .82em; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent); border-radius: 6px; cursor: pointer; }
 .code-pseudo-generate:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-color) 24%, transparent); }
 .code-pseudo-generate:disabled { cursor: progress; opacity: .7; }
 .code-pseudo-empty-status { display: flex; align-items: center; gap: 8px; min-height: 1.4em; font-size: .9em; opacity: .8; }

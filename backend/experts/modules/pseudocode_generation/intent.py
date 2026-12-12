@@ -1,4 +1,4 @@
-"""Inputs -> pseudocode and its sections, as written. The one place an LM is called.
+"""Inputs -> pseudocode (its sections marked in it) and its notes, as written. The one place an LM is called.
 
 Requires DSPy to be configured first (``init_experts()`` / ``configure_dspy()``). The line adapter writes the answer
 (no escape layer: the text arrives as written); the handler checks it.
@@ -27,7 +27,7 @@ CALL_FAILED = "I couldn't write the pseudocode this time."
 class PseudocodeDraft(BaseModel):
     plan: str = ""
     pseudocode: str = ""
-    sections: str = ""
+    annotations: str = ""
     #: Set when the CALL failed.
     error: str = ""
 
@@ -55,4 +55,4 @@ def write(**inputs) -> PseudocodeDraft:
         log.exception("pseudocode_generation: the model call failed")
         return PseudocodeDraft(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
     return PseudocodeDraft(plan=str(getattr(out, "plan", "") or "").strip(), pseudocode=str(getattr(out, "pseudocode", "") or "").rstrip(),
-                           sections=str(getattr(out, "pseudocode_sections", "") or "").strip())
+                           annotations=str(getattr(out, "pseudocode_annotations", "") or "").strip())
