@@ -1,0 +1,58 @@
+"""Inputs -> pseudocode and its sections, as written. The one place an LM is called.
+
+Requires DSPy to be configured first (``init_experts()`` / ``configure_dspy()``). The line adapter writes the answer
+(no escape layer: the text arrives as written); the handler checks it.
+"""
+from __future__ import annotations
+
+import logging
+from functools import cache
+
+import dspy
+from pydantic import BaseModel
+
+from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
+from backend.util.model_errors import model_error_message
+
+from .signature import PseudocodeGenerationSig
+
+log = logging.getLogger(__name__)
+
+#: Asked for and waited on: a little thought for a correct one.
+_LM = scoped_lm(reasoning_effort="low")
+
+CALL_FAILED = "I couldn't write the pseudocode this time."
+
+
+class PseudocodeDraft(BaseModel):
+    plan: str = ""
+    pseudocode: str = ""
+    sections: str = ""
+    #: Set when the CALL failed.
+    error: str = ""
+
+
+class Writer(dspy.Module):
+    def __init__(self):
+        super().__init__()
+        self.predict = dspy.Predict(PseudocodeGenerationSig)
+
+    def forward(self, **inputs):
+        with _LM(), dspy.context(adapter=make_adapter(line_oriented=True)):
+            return self.predict(**inputs)
+
+
+@cache
+def _writer() -> Writer:
+    return Writer()
+
+
+def write(**inputs) -> PseudocodeDraft:
+    """Ask the model for the pseudocode; one more ask if the answer can't be read."""
+    try:
+        out = retry_on_parse_error(lambda: _writer()(**inputs), label="pseudocode_generation")
+    except Exception as e:
+        log.exception("pseudocode_generation: the model call failed")
+        return PseudocodeDraft(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
+    return PseudocodeDraft(plan=str(getattr(out, "plan", "") or "").strip(), pseudocode=str(getattr(out, "pseudocode", "") or "").rstrip(),
+                           sections=str(getattr(out, "pseudocode_sections", "") or "").strip())

@@ -46,6 +46,7 @@ import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
+import { invokeExpert } from '/expert-client.js';
 import type { Watch } from '/watch-store.js';
 import { lineJump, jumpArrowPath, waitingCalls, callArrowPath, JUMP_HOLD_MS, lineTransitions, movesAt } from '/code-jump.js';
 import type { LessonFormat, Scene, Element as LessonElement } from '/types/lesson.js';
@@ -730,17 +731,83 @@ export function setupCodePanel(): void {
     const pseudoBtn=document.createElement('button');pseudoBtn.type='button';pseudoBtn.className='code-pseudo-btn';
     pseudoBtn.textContent='Pseudocode';pseudoBtn.hidden=true;pseudoBtn.setAttribute('aria-pressed','false');
     pseudoBtn.addEventListener('click',()=>{
-        const other=selected?pseudoPair(selected,files,cameFrom):null;
-        if(!selected||!other)return;
+        if(!selected)return;
+        // On the empty state: back to its code.
+        if(emptyFor===selected){pseudoOn=false;open(selected);return;}
+        const other=pseudoPair(selected,files,cameFrom);
+        // Code with no pseudocode yet: the empty state, which generates one only when asked.
+        if(!other){if(!isPseudoFile(selected)){pseudoOn=true;showPseudoEmpty(selected);}return;}
         pseudoOn=isPseudoPath(other.path);
         if(pseudoOn)cameFrom=selected;
         if(picked===selected)picked=other;   // a picked file stays picked, as its other side
         open(other);
     });
     function paintPseudo(){
-        const other=selected?pseudoPair(selected,files,cameFrom):null,on=!!selected&&isPseudoPath(selected.path);
-        pseudoBtn.hidden=!other;pseudoBtn.setAttribute('aria-pressed',String(on));
-        pseudoBtn.title=on?`Back to the code (${other?.path})`:`Pseudocode: the same algorithm in plain steps (${other?.path})`;
+        const other=selected?pseudoPair(selected,files,cameFrom):null,empty=!!selected&&emptyFor===selected,on=empty||(!!selected&&isPseudoPath(selected.path));
+        // Any code file has it (its pseudocode, or the way to make one); pseudocode only when it has its code.
+        pseudoBtn.hidden=!selected||(isPseudoFile(selected)&&!other);pseudoBtn.setAttribute('aria-pressed',String(on));
+        pseudoBtn.title=empty?'Back to the code':on?`Back to the code (${other?.path})`:other?`Pseudocode: the same algorithm in plain steps (${other.path})`
+            :'Pseudocode: none for this file yet; you can generate it';
+    }
+    /** Pseudocode by language or name: never offered pseudocode of its own. */
+    const isPseudoFile=(file:CodeFile)=>isPseudoPath(file.path)||codeLanguage(file)==='pseudocode';
+    /**
+     * Pseudocode generated on demand (the pseudocode_generation expert), kept in memory only, for this page: by
+     * lesson, file and source, so a changed file is not given an old one. Added to the panel's files, it pairs with
+     * its code by name like an authored one, so switching, sections, the modes and Type along work on it unchanged.
+     */
+    const generatedPseudo=new Map<string,CodeFile>(),generating=new Map<string,Promise<void>>(),generateErrors=new Map<string,string>();
+    const genKey=(code:CodeFile)=>`${lessonId()}|${code.id}|${code.source.length}|${code.source}`;
+    const generatedFor=(list:readonly CodeFile[])=>list.flatMap(f=>{const g=generatedPseudo.get(genKey(f));return g&&!pseudoPair(f,list)?[g]:[];});
+    /** The code whose missing pseudocode the panel shows as an empty state (selected stays that code). */
+    let emptyFor:CodeFile|undefined;
+    function showPseudoEmpty(code:CodeFile){
+        emptyFor=code;first=last=0;ranges=[];actions.hidden=targets.hidden=true;
+        const stem=code.path.replace(/\.[^./]*$/,'');
+        titleText.textContent=`${stem}.pseudo · not generated`;
+        const box=document.createElement('div');box.className='code-pseudo-empty';
+        const head=document.createElement('div');head.className='code-pseudo-empty-title';head.textContent=`No pseudocode for ${code.path.split('/').pop()} yet`;
+        const what=document.createElement('p');
+        what.textContent=`Generate it from this code: the algorithm in plain steps${code.sections?.length?', with the same sections':''}. It is kept only while this page is open.`;
+        const go=document.createElement('button');go.type='button';go.className='code-pseudo-generate';go.textContent='Generate Pseudocode';
+        const status=document.createElement('div');status.className='code-pseudo-empty-status';status.setAttribute('role','status');
+        const paint=()=>{
+            const busy=generating.has(genKey(code)),error=generateErrors.get(genKey(code));
+            go.disabled=busy;go.textContent=busy?'Generating…':error?'Try again':'Generate Pseudocode';
+            status.replaceChildren();
+            if(busy){const dots=document.createElement('div');dots.className='chat-loading';dots.innerHTML='<span></span><span></span><span></span>';status.append(dots,'Writing the pseudocode and checking its sections…');}
+            else if(error)status.textContent=error;
+        };
+        go.addEventListener('click',()=>{void generatePseudo(code).then(()=>{if(emptyFor===code&&box.isConnected)paint();});paint();});
+        box.append(head,what,go,status);body.replaceChildren(box);paint();
+        paintPseudo();refreshBinding();
+    }
+    async function generatePseudo(code:CodeFile){
+        const key=genKey(code);
+        if(generating.has(key))return generating.get(key);
+        generateErrors.delete(key);
+        const run=(async()=>{
+            try{
+                const out=await invokeExpert('pseudocode_generation',{source:code.source,language:(code as {language?:string}).language??'',path:code.path,
+                    sections:(code.sections??[]).map(({id,title,from,to,hint})=>({id,title,from,to,...(hint?{hint}:{})})),
+                    context:String((state.lessonSpec as {title?:unknown}|null)?.title??'')},{timeoutMs:240_000}) as {result?:{pseudocode:string;sections:CodeSection[]};reason?:string};
+                if(!out.result?.pseudocode)throw new Error(out.reason||'No pseudocode came back.');
+                const file:CodeFile={id:`${code.id}~pseudo`,path:code.path.replace(/\.[^./]*$/,'')+'.pseudo',language:'pseudocode',source:out.result.pseudocode,
+                    ...(out.result.sections.length?{sections:out.result.sections}:{})};
+                generatedPseudo.set(key,file);
+                files=withPairedVisuals([...files.filter(f=>f.id!==file.id),file]);
+                tree.replaceChildren();build(fileTree(files),tree);
+                // Still waiting on it: shown now.
+                const made=files.find(f=>f.id===file.id)!;
+                if(emptyFor===code&&selected===code){cameFrom=code;open(made);}
+            }catch(e){
+                const why=e instanceof Error?e.message:String(e);
+                generateErrors.set(key,`Couldn't generate it: ${why}`);
+                console.warn('[code ⇄ pseudocode] generation failed:',why);
+            }finally{generating.delete(key);}
+        })();
+        generating.set(key,run);
+        return run;
     }
     /** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
      *  veil this put up comes down. Standalone pseudocode is left as it is. */
@@ -1250,6 +1317,8 @@ export function setupCodePanel(): void {
         // One the learner picked stays.
         else if(selected&&selected!==picked&&!active){closeFile();return;}
         else if(active)try{lines=activeCodeLines(evalExpr(active,0));}catch{ /* unavailable slider or data clears the active marker */ }
+        // The empty state shows no code: nothing marked, nothing to type.
+        if(emptyFor&&emptyFor===selected){execution.textContent='';lastLines=new Set();publishView(null);return;}
         const bound=!!ref||!!active;
         const signature=[...lines].join(', ');
         // Code outside the running function is paler; the structure follows execution into another function.
@@ -1335,7 +1404,7 @@ export function setupCodePanel(): void {
     }
     function publishView(running:{from:number;to:number}|null) {
         // A lesson without code files has no view: say so, or Type along keeps the last lesson's.
-        if(!selected){view=null;if(lastViewKey){lastViewKey='';window.dispatchEvent(new CustomEvent('algebench:codeview'));}return;}
+        if(!selected||emptyFor===selected){view=null;if(lastViewKey){lastViewKey='';window.dispatchEvent(new CustomEvent('algebench:codeview'));}return;}
         const file=selected,scope=running??{from:1,to:file.source.split('\n').length};
         const held=!!mirror?.held,pseudo=mirror;
         view={file,...scope,running:!!running,held,tone:id=>tones.get(id),shown:shownLines,hidden:()=>veiled,setHidden,
@@ -1975,7 +2044,7 @@ export function setupCodePanel(): void {
         syncVeil();
     }
     function open(file: CodeFile) {
-        selected=file;mirror=null;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
+        selected=file;mirror=null;emptyFor=undefined;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
         titleText.textContent=file.path+' · read only';body.replaceChildren();
         if(topView==='structure')paintTop();
         if(file.activeLineExpr)try{active=compileExpr(file.activeLineExpr);}catch{/* invalid expressions leave source readable */}
@@ -2360,11 +2429,11 @@ export function setupCodePanel(): void {
     body.addEventListener('keydown',event=>{if(event.key==='Escape'&&first){event.stopPropagation();unchoose();}});
     function build(node: FileTree,parent: HTMLElement) {
         for(const [name,folder] of [...node.folders].sort(([a],[b])=>a.localeCompare(b))){const details=document.createElement('details');details.open=true;const summary=document.createElement('summary');summary.textContent=name;details.append(summary);build(folder,details);parent.append(details);}
-        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=file.path;button.onclick=()=>{picked=file;pseudoOn=isPseudoPath(file.path)&&!!pseudoPair(file,files);cameFrom=undefined;open(file);};parent.append(button);}
+        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=file.id.endsWith('~pseudo')?`${file.path} · generated, kept only while this page is open`:file.path;button.onclick=()=>{picked=file;pseudoOn=isPseudoPath(file.path)&&!!pseudoPair(file,files);cameFrom=undefined;open(file);};parent.append(button);}
     }
     function refresh() {
         if(lesson!==state.lessonSpec){
-            lesson=state.lessonSpec;files=withPairedVisuals((lesson as LessonFormat|null)?.codeFiles??[]);pseudoOn=false;cameFrom=undefined;tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
+            lesson=state.lessonSpec;const own=(lesson as LessonFormat|null)?.codeFiles??[];files=withPairedVisuals([...own,...generatedFor(own)]);emptyFor=undefined;pseudoOn=false;cameFrom=undefined;tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
             selected=followed=picked=undefined;boundScene=-1;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
             // A lesson without code still repaints the open tab, so nothing of the lesson before stays on it.
             if(files[0])open(files[0]);else{titleText.textContent='This lesson has no code files.';paintTop();}

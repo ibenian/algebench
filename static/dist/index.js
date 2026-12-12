@@ -35093,18 +35093,137 @@ function setupCodePanel() {
 	pseudoBtn.hidden = true;
 	pseudoBtn.setAttribute("aria-pressed", "false");
 	pseudoBtn.addEventListener("click", () => {
-		const other = selected ? pseudoPair(selected, files, cameFrom) : null;
-		if (!selected || !other) return;
+		if (!selected) return;
+		if (emptyFor === selected) {
+			pseudoOn = false;
+			open(selected);
+			return;
+		}
+		const other = pseudoPair(selected, files, cameFrom);
+		if (!other) {
+			if (!isPseudoFile(selected)) {
+				pseudoOn = true;
+				showPseudoEmpty(selected);
+			}
+			return;
+		}
 		pseudoOn = isPseudoPath(other.path);
 		if (pseudoOn) cameFrom = selected;
 		if (picked === selected) picked = other;
 		open(other);
 	});
 	function paintPseudo() {
-		const other = selected ? pseudoPair(selected, files, cameFrom) : null, on = !!selected && isPseudoPath(selected.path);
-		pseudoBtn.hidden = !other;
+		const other = selected ? pseudoPair(selected, files, cameFrom) : null, empty = !!selected && emptyFor === selected, on = empty || !!selected && isPseudoPath(selected.path);
+		pseudoBtn.hidden = !selected || isPseudoFile(selected) && !other;
 		pseudoBtn.setAttribute("aria-pressed", String(on));
-		pseudoBtn.title = on ? `Back to the code (${other?.path})` : `Pseudocode: the same algorithm in plain steps (${other?.path})`;
+		pseudoBtn.title = empty ? "Back to the code" : on ? `Back to the code (${other?.path})` : other ? `Pseudocode: the same algorithm in plain steps (${other.path})` : "Pseudocode: none for this file yet; you can generate it";
+	}
+	/** Pseudocode by language or name: never offered pseudocode of its own. */
+	const isPseudoFile = (file) => isPseudoPath(file.path) || codeLanguage(file) === "pseudocode";
+	/**
+	* Pseudocode generated on demand (the pseudocode_generation expert), kept in memory only, for this page: by
+	* lesson, file and source, so a changed file is not given an old one. Added to the panel's files, it pairs with
+	* its code by name like an authored one, so switching, sections, the modes and Type along work on it unchanged.
+	*/
+	const generatedPseudo = /* @__PURE__ */ new Map(), generating = /* @__PURE__ */ new Map(), generateErrors = /* @__PURE__ */ new Map();
+	const genKey = (code) => `${lessonId()}|${code.id}|${code.source.length}|${code.source}`;
+	const generatedFor = (list) => list.flatMap((f) => {
+		const g = generatedPseudo.get(genKey(f));
+		return g && !pseudoPair(f, list) ? [g] : [];
+	});
+	/** The code whose missing pseudocode the panel shows as an empty state (selected stays that code). */
+	let emptyFor;
+	function showPseudoEmpty(code) {
+		emptyFor = code;
+		first = last = 0;
+		ranges = [];
+		actions.hidden = targets.hidden = true;
+		const stem = code.path.replace(/\.[^./]*$/, "");
+		titleText.textContent = `${stem}.pseudo · not generated`;
+		const box = document.createElement("div");
+		box.className = "code-pseudo-empty";
+		const head = document.createElement("div");
+		head.className = "code-pseudo-empty-title";
+		head.textContent = `No pseudocode for ${code.path.split("/").pop()} yet`;
+		const what = document.createElement("p");
+		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}. It is kept only while this page is open.`;
+		const go = document.createElement("button");
+		go.type = "button";
+		go.className = "code-pseudo-generate";
+		go.textContent = "Generate Pseudocode";
+		const status = document.createElement("div");
+		status.className = "code-pseudo-empty-status";
+		status.setAttribute("role", "status");
+		const paint = () => {
+			const busy = generating.has(genKey(code)), error = generateErrors.get(genKey(code));
+			go.disabled = busy;
+			go.textContent = busy ? "Generating…" : error ? "Try again" : "Generate Pseudocode";
+			status.replaceChildren();
+			if (busy) {
+				const dots = document.createElement("div");
+				dots.className = "chat-loading";
+				dots.innerHTML = "<span></span><span></span><span></span>";
+				status.append(dots, "Writing the pseudocode and checking its sections…");
+			} else if (error) status.textContent = error;
+		};
+		go.addEventListener("click", () => {
+			generatePseudo(code).then(() => {
+				if (emptyFor === code && box.isConnected) paint();
+			});
+			paint();
+		});
+		box.append(head, what, go, status);
+		body.replaceChildren(box);
+		paint();
+		paintPseudo();
+		refreshBinding();
+	}
+	async function generatePseudo(code) {
+		const key = genKey(code);
+		if (generating.has(key)) return generating.get(key);
+		generateErrors.delete(key);
+		const run = (async () => {
+			try {
+				const out = await invokeExpert("pseudocode_generation", {
+					source: code.source,
+					language: code.language ?? "",
+					path: code.path,
+					sections: (code.sections ?? []).map(({ id, title, from, to, hint }) => ({
+						id,
+						title,
+						from,
+						to,
+						...hint ? { hint } : {}
+					})),
+					context: String(state.lessonSpec?.title ?? "")
+				}, { timeoutMs: 24e4 });
+				if (!out.result?.pseudocode) throw new Error(out.reason || "No pseudocode came back.");
+				const file = {
+					id: `${code.id}~pseudo`,
+					path: code.path.replace(/\.[^./]*$/, "") + ".pseudo",
+					language: "pseudocode",
+					source: out.result.pseudocode,
+					...out.result.sections.length ? { sections: out.result.sections } : {}
+				};
+				generatedPseudo.set(key, file);
+				files = withPairedVisuals([...files.filter((f) => f.id !== file.id), file]);
+				tree.replaceChildren();
+				build(fileTree(files), tree);
+				const made = files.find((f) => f.id === file.id);
+				if (emptyFor === code && selected === code) {
+					cameFrom = code;
+					open(made);
+				}
+			} catch (e) {
+				const why = e instanceof Error ? e.message : String(e);
+				generateErrors.set(key, `Couldn't generate it: ${why}`);
+				console.warn("[code ⇄ pseudocode] generation failed:", why);
+			} finally {
+				generating.delete(key);
+			}
+		})();
+		generating.set(key, run);
+		return run;
 	}
 	/** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
 	*  veil this put up comes down. Standalone pseudocode is left as it is. */
@@ -35900,6 +36019,12 @@ function setupCodePanel() {
 		} else if (active) try {
 			lines = activeCodeLines(evalExpr(active, 0));
 		} catch {}
+		if (emptyFor && emptyFor === selected) {
+			execution.textContent = "";
+			lastLines = /* @__PURE__ */ new Set();
+			publishView(null);
+			return;
+		}
 		const bound = !!ref || !!active;
 		const signature = [...lines].join(", ");
 		const running = scopeOf(lines);
@@ -35984,7 +36109,7 @@ function setupCodePanel() {
 		refreshBinding();
 	}
 	function publishView(running) {
-		if (!selected) {
+		if (!selected || emptyFor === selected) {
 			view = null;
 			if (lastViewKey) {
 				lastViewKey = "";
@@ -36937,6 +37062,7 @@ function setupCodePanel() {
 	function open(file) {
 		selected = file;
 		mirror = null;
+		emptyFor = void 0;
 		references = [];
 		codeCalls = [];
 		codeUses = [];
@@ -37526,7 +37652,7 @@ function setupCodePanel() {
 			button.type = "button";
 			button.textContent = file.path.split("/").pop() ?? file.path;
 			button.dataset.file = file.id;
-			button.title = file.path;
+			button.title = file.id.endsWith("~pseudo") ? `${file.path} · generated, kept only while this page is open` : file.path;
 			button.onclick = () => {
 				picked = file;
 				pseudoOn = isPseudoPath(file.path) && !!pseudoPair(file, files);
@@ -37539,7 +37665,9 @@ function setupCodePanel() {
 	function refresh() {
 		if (lesson !== state.lessonSpec) {
 			lesson = state.lessonSpec;
-			files = withPairedVisuals(lesson?.codeFiles ?? []);
+			const own = lesson?.codeFiles ?? [];
+			files = withPairedVisuals([...own, ...generatedFor(own)]);
+			emptyFor = void 0;
 			pseudoOn = false;
 			cameFrom = void 0;
 			tree.replaceChildren();
