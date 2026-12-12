@@ -732,7 +732,7 @@ export function setupCodePractice(): void {
         // The block running now; in a scene that runs no code, the file open in the Code panel. A scene that runs
         // code types only its running block, so a moment between steps that runs nothing doesn't swap the attempt;
         // a file it never runs (a reference script) is typed whole when the Code panel opens it.
-        const shown = codeView(), live = shown && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
+        const shown = codeView(), live = shown && !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
         if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
         const v = live && pinned ? {...live, from: pinned.from, to: pinned.to} : live;
         // Another file opened in the Code panel to read, or a frame of this step where nothing runs (every thread

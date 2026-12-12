@@ -44,3 +44,58 @@ export function sectionsOutline(sections: CodeSection[]): string {
 export function sectionPrompt(section: CodeSection): CodePrompt {
     return {label: section.title, prompt: section.prompt ?? `Explain the section "${section.title}" of this code: what it achieves, why the code needs it at this point, and how it does it, using the values on screen right now.`};
 }
+
+/**
+ * Code and its pseudocode, section for section (docs/pseudocode-language.md): a section of one stands for the
+ * section of the other with the same id, whatever their lines, names or order. Only ids pair sections, never their
+ * order or titles. An id used twice in a file, or a section whose range is invalid, pairs with nothing; a section
+ * with no partner (missing from the pseudocode, or extra in it) is left out. Each such case is a warning; the
+ * valid pairs still work.
+ */
+export interface SectionMap {
+    /** The pseudocode's sections as it shows them (codeSections), in line order: extras included, so they split regions. */
+    pseudo: CodeSection[];
+    /** The code's sections as it shows them. */
+    code: CodeSection[];
+    /** The ids paired in both files. */
+    ids: Set<string>;
+    warnings: string[];
+}
+export function sectionMap(code: Pick<CodeFile, 'sections' | 'source' | 'path'>, pseudo: Pick<CodeFile, 'sections' | 'source' | 'path'>): SectionMap {
+    const warnings: string[] = [];
+    const usable = (file: Pick<CodeFile, 'sections' | 'source' | 'path'>) => {
+        const shown = codeSections(file), raw = file.sections ?? [];
+        const seen = new Map<string, number>();
+        for (const s of raw) seen.set(s.id, (seen.get(s.id) ?? 0) + 1);
+        const twice = new Set([...seen].filter(([, n]) => n > 1).map(([id]) => id));
+        for (const id of twice) warnings.push(`${file.path}: section id "${id}" is used more than once; it is not paired`);
+        for (const s of raw) if (!twice.has(s.id) && !shown.some(k => k.id === s.id)) warnings.push(`${file.path}: section "${s.id}" has an invalid or overlapping range (${s.from}–${s.to}); it is not paired`);
+        return {shown, ids: new Set(shown.map(s => s.id).filter(id => !twice.has(id)))};
+    };
+    const c = usable(code), p = usable(pseudo);
+    const ids = new Set([...c.ids].filter(id => p.ids.has(id)));
+    for (const id of c.ids) if (!ids.has(id) && !p.ids.has(id)) warnings.push(`${pseudo.path}: no section "${id}" for ${code.path}'s; that code maps to no pseudocode`);
+    for (const id of p.ids) if (!ids.has(id) && !c.ids.has(id)) warnings.push(`${pseudo.path}: section "${id}" has no partner in ${code.path}; it is left out of the mapping`);
+    return {pseudo: p.shown, code: c.shown, ids, warnings};
+}
+/**
+ * The pseudocode region for a range of the code (the running function): the paired sections that range overlaps,
+ * as one run of consecutive pseudocode sections. Where they fall apart (another section between), the run holding
+ * the section of the code line `at` (the executing one), else the first. `executing`: that line's section, when paired.
+ * Null when nothing in the range is paired: no other region is put in its place.
+ */
+export function mapRegion(map: SectionMap, range: {from: number; to: number}, at?: number): {from: number; to: number; ids: string[]; executing: string | null} | null {
+    const ids = new Set(map.code.filter(s => s.to >= range.from && s.from <= range.to && map.ids.has(s.id)).map(s => s.id));
+    if (!ids.size) return null;
+    const hit = at != null ? sectionAt(map.code, at)?.id : undefined;
+    const executing = hit && ids.has(hit) ? hit : null;
+    const runs: CodeSection[][] = [];
+    let run: CodeSection[] = [];
+    for (const s of map.pseudo) {
+        if (ids.has(s.id)) run.push(s);
+        else if (run.length) { runs.push(run);run = []; }
+    }
+    if (run.length) runs.push(run);
+    const chosen = (executing && runs.find(r => r.some(s => s.id === executing))) || runs[0]!;
+    return {from: chosen[0]!.from, to: chosen[chosen.length - 1]!.to, ids: chosen.map(s => s.id), executing: executing && chosen.some(s => s.id === executing) ? executing : null};
+}

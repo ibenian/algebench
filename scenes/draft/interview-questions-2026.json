@@ -3756,7 +3756,17 @@
         {"line": 13, "scene": "rate-limiter", "step": "token-bucket", "snapshot": 55, "label": "Bucket · Done: two numbers per user. Bursts up to 3, and 0.3 a second in the long run. The count in one 10-second stretch may pass 3: a burst plus the refill."}
       ]
     },
-    {"id": "rl-bucket-pseudo", "path": "interview/rate_limiter_bucket.pseudo", "language": "pseudocode", "source": "Function Create-Token-Bucket(capacity, rate):\n    // capacity: the most tokens a user can save up; rate: tokens added per second\n    buckets ← an empty map from user to (tokens, last update)\n\nFunction Allow-Request(user, now):\n    If the user has no bucket yet:\n        tokens ← capacity        // a new user starts full\n        last ← now\n    Otherwise:\n        (tokens, last) ← the user's bucket\n    // Refill with no timer: the seconds since the last update × the rate, never above the capacity\n    tokens ← min(capacity, tokens + (now - last) × rate)\n    allowed ← tokens ≥ 1\n    If allowed:\n        tokens ← tokens - 1      // spend one\n    Save (tokens, now) as the user's bucket        // even when refused\n    Return allowed\n"},
+    {
+      "id": "rl-bucket-pseudo",
+      "path": "interview/rate_limiter_bucket.pseudo",
+      "language": "pseudocode",
+      "source": "Function Create-Token-Bucket(capacity, rate):\n    // capacity: the most tokens a user can save up; rate: tokens added per second\n    buckets ← an empty map from user to (tokens, last update)\n\nFunction Allow-Request(user, now):\n    If the user has no bucket yet:\n        tokens ← capacity        // a new user starts full\n        last ← now\n    Otherwise:\n        (tokens, last) ← the user's bucket\n    // Refill with no timer: the seconds since the last update × the rate, never above the capacity\n    tokens ← min(capacity, tokens + (now - last) × rate)\n    allowed ← tokens ≥ 1\n    If allowed:\n        tokens ← tokens - 1      // spend one\n    Save (tokens, now) as the user's bucket        // even when refused\n    Return allowed\n",
+      "sections": [
+        {"id": "b-init", "title": "Two numbers per user", "from": 1, "to": 3, "hint": "How many tokens, and when that was true."},
+        {"id": "b-refill", "title": "Refill for the time that passed", "from": 5, "to": 12, "hint": "Worked out when a request comes: nothing runs in between."},
+        {"id": "b-spend", "title": "Spend one if there is one", "from": 13, "to": 17, "hint": "The bucket is saved either way, so the refill is not lost."}
+      ]
+    },
     {
       "id": "rl-counter",
       "path": "interview/rate_limiter_counter.py",

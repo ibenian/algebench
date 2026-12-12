@@ -290,6 +290,9 @@ interface AlgeBenchActiveCode {
   section?: { title: string; from: number; to: number; hint?: string };
   /** The function (top-level block) holding them, else the section, else a window around them. */
   scope: { from: number; to: number; source: string };
+  /** Set when the Code panel shows this pseudocode for the code being run (paired by section ids): `lines` is then
+   *  empty (pseudocode has no trace), `section` the one the running code maps to, and this the code line it stands for. */
+  pseudocodeOf?: { path: string; line: number; text: string };
 }
 
 interface AlgeBenchChatRuntimeContext {

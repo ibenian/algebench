@@ -1282,11 +1282,14 @@ def active_code_section(code):
     path = code.get('path')
     lines = [x for x in (code.get('lines') or []) if isinstance(x, dict) and isinstance(x.get('line'), int)]
     scope = code.get('scope') if isinstance(code.get('scope'), dict) else None
-    if not isinstance(path, str) or not lines or not scope or not isinstance(scope.get('from'), int) \
+    of = code.get('pseudocodeOf') if isinstance(code.get('pseudocodeOf'), dict) else None
+    if not isinstance(path, str) or not (lines or of) or not scope or not isinstance(scope.get('from'), int) \
             or not isinstance(scope.get('source'), str):
         return None
     executing = {x['line'] for x in lines}
     section = code.get('section') if isinstance(code.get('section'), dict) else None
+    if of:
+        return pseudocode_active_section(path, scope, section, of)
     where = ', '.join(f"line {x['line']}: `{str(x.get('text', '')).strip()[:160]}`" for x in lines[:4])
     in_section = f" — section \"{section.get('title')}\" (lines {section.get('from')}–{section.get('to')})" \
         if section and section.get('title') else ''
@@ -1301,6 +1304,27 @@ def active_code_section(code):
     block = (f"\n## Active Code\n`{path}`, lines {start}–{start + len(src) - 1}; ▶ marks the line executing now "
              f"(this source is displayed, not executed).{in_section and ' In' + in_section[2:] + '.'}{hint}\n"
              f"```\n{numbered}\n```")
+    return state_line, block
+
+
+def pseudocode_active_section(path, scope, section, of):
+    """The Active Code when the learner reads the pseudocode of the code being run (the Code panel pairs them by
+    section ids): the pseudocode's region and the section the running code maps to. The run's line is the code's,
+    named as what the pseudocode stands for; the pseudocode has no trace, so no line of it is marked as executing."""
+    in_section = f" — section \"{section.get('title')}\" (lines {section.get('from')}–{section.get('to')})" \
+        if section and section.get('title') else ''
+    code_at = f"`{of.get('path')}` line {of.get('line')}: `{str(of.get('text', '')).strip()[:160]}`"
+    state_line = (f"- **Shown as pseudocode:** the learner is reading `{path}`{in_section}, the pseudocode of the code "
+                  f"being run (now at {code_at}). Answer about the pseudocode, in its words and line numbers; "
+                  "the full region is under Active Code below.")
+    start = scope['from']
+    src = scope['source'].split('\n')[:ACTIVE_CODE_MAX_LINES]
+    width = len(str(start + len(src) - 1))
+    numbered = '\n'.join(f"  {str(start + i).rjust(width)}  {text}" for i, text in enumerate(src))
+    hint = f"\nSection hint: {section['hint']}" if section and isinstance(section.get('hint'), str) else ''
+    block = (f"\n## Active Code\n`{path}`, lines {start}–{start + len(src) - 1}: pseudocode, shown in place of "
+             f"`{of.get('path')}` and mapped to it by section. It has no trace of its own, so no line of it is marked "
+             f"as executing; the running code is in{in_section[2:] or ' this region'}.{hint}\n```\n{numbered}\n```")
     return state_line, block
 
 

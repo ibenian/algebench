@@ -33263,6 +33263,58 @@ function sectionPrompt(section) {
 		prompt: section.prompt ?? `Explain the section "${section.title}" of this code: what it achieves, why the code needs it at this point, and how it does it, using the values on screen right now.`
 	};
 }
+function sectionMap(code, pseudo) {
+	const warnings = [];
+	const usable = (file) => {
+		const shown = codeSections(file), raw = file.sections ?? [];
+		const seen = /* @__PURE__ */ new Map();
+		for (const s of raw) seen.set(s.id, (seen.get(s.id) ?? 0) + 1);
+		const twice = new Set([...seen].filter(([, n]) => n > 1).map(([id]) => id));
+		for (const id of twice) warnings.push(`${file.path}: section id "${id}" is used more than once; it is not paired`);
+		for (const s of raw) if (!twice.has(s.id) && !shown.some((k) => k.id === s.id)) warnings.push(`${file.path}: section "${s.id}" has an invalid or overlapping range (${s.from}–${s.to}); it is not paired`);
+		return {
+			shown,
+			ids: new Set(shown.map((s) => s.id).filter((id) => !twice.has(id)))
+		};
+	};
+	const c = usable(code), p = usable(pseudo);
+	const ids = new Set([...c.ids].filter((id) => p.ids.has(id)));
+	for (const id of c.ids) if (!ids.has(id) && !p.ids.has(id)) warnings.push(`${pseudo.path}: no section "${id}" for ${code.path}'s; that code maps to no pseudocode`);
+	for (const id of p.ids) if (!ids.has(id) && !c.ids.has(id)) warnings.push(`${pseudo.path}: section "${id}" has no partner in ${code.path}; it is left out of the mapping`);
+	return {
+		pseudo: p.shown,
+		code: c.shown,
+		ids,
+		warnings
+	};
+}
+/**
+* The pseudocode region for a range of the code (the running function): the paired sections that range overlaps,
+* as one run of consecutive pseudocode sections. Where they fall apart (another section between), the run holding
+* the section of the code line `at` (the executing one), else the first. `executing`: that line's section, when paired.
+* Null when nothing in the range is paired: no other region is put in its place.
+*/
+function mapRegion(map, range, at) {
+	const ids = new Set(map.code.filter((s) => s.to >= range.from && s.from <= range.to && map.ids.has(s.id)).map((s) => s.id));
+	if (!ids.size) return null;
+	const hit = at != null ? sectionAt(map.code, at)?.id : void 0;
+	const executing = hit && ids.has(hit) ? hit : null;
+	const runs = [];
+	let run = [];
+	for (const s of map.pseudo) if (ids.has(s.id)) run.push(s);
+	else if (run.length) {
+		runs.push(run);
+		run = [];
+	}
+	if (run.length) runs.push(run);
+	const chosen = executing && runs.find((r) => r.some((s) => s.id === executing)) || runs[0];
+	return {
+		from: chosen[0].from,
+		to: chosen[chosen.length - 1].to,
+		ids: chosen.map((s) => s.id),
+		executing: executing && chosen.some((s) => s.id === executing) ? executing : null
+	};
+}
 //#endregion
 //#region src/menu-placement.ts
 /**
@@ -34920,6 +34972,38 @@ function setupCodePanel() {
 	let autoHid = false;
 	/** The file to show for one a step names: its pseudocode while the switch is on. */
 	const shownFor = (file) => pseudoOn && !isPseudoPath(file.path) ? pseudoPair(file, files) ?? file : file;
+	/**
+	* Paired pseudocode shown for the code the step runs: the code's running function, found as for the code itself,
+	* carried over by section id (code-sections.ts sectionMap). scope: its pseudocode region, or null where the
+	* running code has no paired section (nothing is put in its place: held); executing: the paired section of the
+	* executing line. Null for code, for unpaired pseudocode, and for pseudocode with no section paired (read whole).
+	*/
+	let mirror = null;
+	const warnedMaps = /* @__PURE__ */ new Set();
+	function mirrorOf(code, pseudo, line) {
+		const map = sectionMap(code, pseudo), key = `${code.path}|${pseudo.path}`;
+		if (!warnedMaps.has(key)) {
+			warnedMaps.add(key);
+			for (const w of map.warnings) console.warn(`[code ⇄ pseudocode] ${w}`);
+		}
+		if (!map.ids.size) return null;
+		const codeScope = line ? inlineScope(code.source, /* @__PURE__ */ new Set([line])) : null;
+		const region = codeScope ? mapRegion(map, codeScope, line) : null;
+		return {
+			code,
+			map,
+			scope: region ? {
+				from: region.from,
+				to: region.to
+			} : null,
+			executing: new Set(region?.executing ? [region.executing] : []),
+			held: !region
+		};
+	}
+	/** The running function of the open file: the code's own, or for paired pseudocode its mapped region. */
+	function scopeOf(lines) {
+		return mirror ? mirror.scope : selected ? inlineScope(selected.source, lines) : null;
+	}
 	function follow(file) {
 		followed = file;
 		const shown = shownFor(file);
@@ -34941,7 +35025,7 @@ function setupCodePanel() {
 		const scope = first ? {
 			from: first,
 			to: last
-		} : inlineScope(selected.source, lastLines) ?? {
+		} : scopeOf(lastLines) ?? {
 			from: 1,
 			to: selected.source.split("\n").length
 		};
@@ -35182,7 +35266,7 @@ function setupCodePanel() {
 	}
 	function codeMessage(prompt) {
 		if (!selected || prompt.line && !first) return null;
-		const active = inlineScope(selected.source, lastLines) ?? (first ? inlineScope(selected.source, /* @__PURE__ */ new Set([first])) : null);
+		const active = scopeOf(lastLines) ?? (first ? inlineScope(selected.source, /* @__PURE__ */ new Set([first])) : null);
 		return codeMessageFor(prompt, first, last, first ? excerpt : "", active);
 	}
 	/** A prompt about lines from–to of the open file, with the state and the file's structure. */
@@ -35775,6 +35859,7 @@ function setupCodePanel() {
 		const ref = scene?.steps?.[state.currentStepIndex]?.codeRef ?? scene?.codeRef;
 		let calls = [], entry;
 		returns = /* @__PURE__ */ new Map();
+		mirror = null;
 		if (ref) {
 			const target = resolveCodeRef(files, ref, evaluate);
 			const named = target ? null : files.find((f) => f.id === ref.file);
@@ -35802,6 +35887,12 @@ function setupCodePanel() {
 						calls = waitingCalls(evaluate(ref.callsExpr), target.file.source.split("\n").length);
 					} catch {}
 				}
+			} else if (selected && isPseudoPath(selected.path)) {
+				const code = target?.file ?? named;
+				if (code && pseudoPair(code, files) === selected) {
+					if (target) runMoves(scene, ref);
+					mirror = mirrorOf(code, selected, target?.line ?? null);
+				}
 			}
 		} else if (selected && selected !== picked && !active) {
 			closeFile();
@@ -35811,7 +35902,7 @@ function setupCodePanel() {
 		} catch {}
 		const bound = !!ref || !!active;
 		const signature = [...lines].join(", ");
-		const running = selected ? inlineScope(selected.source, lines) : null;
+		const running = scopeOf(lines);
 		body.querySelectorAll(".code-line").forEach((row) => {
 			const line = Number(row.dataset.line), outside = !!running && (line < running.from || line > running.to);
 			row.classList.toggle("code-inactive", outside);
@@ -35821,7 +35912,7 @@ function setupCodePanel() {
 			lastScopeKey = scopeKey;
 			renderStructure$1(lines);
 		}
-		execution.textContent = bound ? signature ? "Active lines: " + signature : "No active lines at this position" : "";
+		execution.textContent = !bound ? "" : mirror ? mirror.executing.size ? `Active section: ${codeSections(selected).filter((s) => mirror.executing.has(s.id)).map((s) => s.title).join(", ")}` : mirror.scope ? `Active lines: ${mirror.scope.from}–${mirror.scope.to}` : "No matching pseudocode at this position" : signature ? "Active lines: " + signature : "No active lines at this position";
 		let firstActive;
 		body.querySelectorAll(".code-line").forEach((row) => {
 			const current = lines.has(Number(row.dataset.line));
@@ -35840,7 +35931,7 @@ function setupCodePanel() {
 		}
 		lastExecution = signature;
 		const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
-		drawArrows(place === lastPlace && lineJump(lastLines, lines) !== null ? stepInto() : null, calls, entry);
+		drawArrows(place === lastPlace && lineJump(lastLines, lines) !== null && !mirror ? stepInto() : null, calls, entry);
 		lastLines = lines;
 		lastPlace = place;
 		markExecutingSection();
@@ -35905,18 +35996,20 @@ function setupCodePanel() {
 			from: 1,
 			to: file.source.split("\n").length
 		};
+		const held = !!mirror?.held, pseudo = mirror;
 		view = {
 			file,
 			...scope,
 			running: !!running,
+			held,
 			tone: (id) => tones.get(id),
 			shown: shownLines,
 			hidden: () => veiled,
 			setHidden,
-			blocks: () => runBlocks(file.source),
-			jumpTo
+			blocks: pseudo ? () => mirrorBlocks(pseudo, file) : () => runBlocks(file.source),
+			jumpTo: (block) => jumpTo(codeBlocks.get(block) ?? block)
 		};
-		const key = `${file.id}:${scope.from}-${scope.to}:${!!running}`;
+		const key = `${file.id}:${scope.from}-${scope.to}:${!!running}:${held}`;
 		if (key !== lastViewKey) {
 			lastViewKey = key;
 			window.dispatchEvent(new CustomEvent("algebench:codeview"));
@@ -35947,6 +36040,26 @@ function setupCodePanel() {
 				run: false
 			});
 		});
+		return [...out.values()].sort((a, b) => a.from - b.from);
+	}
+	/** The code block a pseudocode block stands for: Type along's choice there moves the code's run. */
+	const codeBlocks = /* @__PURE__ */ new WeakMap();
+	/** Pseudocode's blocks: each of its code's run blocks, carried over by section id; one with no paired section is left out. */
+	function mirrorBlocks(m, pseudo) {
+		const out = /* @__PURE__ */ new Map(), lines = pseudo.source.split("\n");
+		for (const b of runBlocks(m.code.source)) {
+			const r = mapRegion(m.map, b);
+			if (!r || out.has(r.from)) continue;
+			const head = /^\s*(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(lines[r.from - 1] ?? "");
+			const block = {
+				name: head ? head[1] : b.name,
+				from: r.from,
+				to: r.to,
+				run: b.run
+			};
+			codeBlocks.set(block, b);
+			out.set(r.from, block);
+		}
 		return [...out.values()].sort((a, b) => a.from - b.from);
 	}
 	/** Move the run to the first state where `block` runs (its block then becomes the running one). */
@@ -36051,9 +36164,10 @@ function setupCodePanel() {
 					to: def
 				});
 			});
-		} else if (target.closest(".code-line-number")) ({incoming, outgoing} = movesAt(moves, line));
-		else {
-			const step = stepInto();
+		} else if (target.closest(".code-line-number")) {
+			if (!mirror) ({incoming, outgoing} = movesAt(moves, line));
+		} else {
+			const step = mirror ? null : stepInto();
 			if (step) incoming = [step];
 		}
 		for (const [list, kind] of [[incoming, "in"], [outgoing, "out"]]) for (const m of list) {
@@ -36174,7 +36288,7 @@ function setupCodePanel() {
 	}
 	/** The lines the structure covers: the running top-level function (with "running function only"), else all. */
 	function structureScope(lines) {
-		return settings.structureRunning && selected ? inlineScope(selected.source, lines) : null;
+		return settings.structureRunning && selected ? scopeOf(lines) : null;
 	}
 	function renderStructure$1(lines = lastLines) {
 		body.querySelectorAll(".code-section-head").forEach((n) => n.remove());
@@ -36279,7 +36393,7 @@ function setupCodePanel() {
 	/** The section running now is lit, so the titles-only view still says where execution is, and opens there. */
 	function markExecutingSection() {
 		const sections = selected ? codeSections(selected) : [];
-		running = new Set([...lastLines].map((line) => sectionAt(sections, line)?.id).filter((id) => !!id));
+		running = mirror ? new Set(mirror.executing) : new Set([...lastLines].map((line) => sectionAt(sections, line)?.id).filter((id) => !!id));
 		for (const key of [...shut]) if (!running.has(key.slice(key.indexOf(":") + 1))) shut.delete(key);
 		body.querySelectorAll(".code-section-head").forEach((head) => head.classList.toggle("executing", running.has(head.dataset.section)));
 		body.querySelectorAll(".code-section-head, .code-line[data-section]").forEach((el) => el.classList.toggle("code-section-away", running.size > 0 && !running.has(el.dataset.section)));
@@ -36822,6 +36936,7 @@ function setupCodePanel() {
 	}
 	function open(file) {
 		selected = file;
+		mirror = null;
 		references = [];
 		codeCalls = [];
 		codeUses = [];
@@ -36869,7 +36984,7 @@ function setupCodePanel() {
 			row.append(number, code);
 			if (text.trim()) row.append(makeSilentAiAskButton("ai-ask-btn code-line-ask", `Ask AI about line ${i + 1}`, () => {
 				choose(i + 1, i + 1, text);
-				return codeMessageFor(LINE_PROMPT, i + 1, i + 1, text, inlineScope(file.source, lastLines) ?? inlineScope(file.source, /* @__PURE__ */ new Set([i + 1])));
+				return codeMessageFor(LINE_PROMPT, i + 1, i + 1, text, scopeOf(lastLines) ?? inlineScope(file.source, /* @__PURE__ */ new Set([i + 1])));
 			}));
 			const definition = definitionAt(file.source, i + 1);
 			if (definition) row.append(copyButton("code-copy-def", `Copy ${definition.name} (lines ${definition.from}–${definition.to})`, () => file.source.split("\n").slice(definition.from - 1, definition.to).join("\n")));
@@ -36996,7 +37111,7 @@ function setupCodePanel() {
 		const askButton = () => makeSilentAiAskButton("ai-ask-btn code-doc-ask", "Ask AI to explain this", () => {
 			hideCodeTooltip();
 			choose(from, to, text);
-			return codeMessageFor(explainPrompt(subject, note?.text ?? null), from, to, text, inlineScope(file.source, lastLines) ?? inlineScope(file.source, /* @__PURE__ */ new Set([from])));
+			return codeMessageFor(explainPrompt(subject, note?.text ?? null), from, to, text, scopeOf(lastLines) ?? inlineScope(file.source, /* @__PURE__ */ new Set([from])));
 		});
 		const goButton = goTo && (() => {
 			const btn = document.createElement("button");
@@ -37500,6 +37615,11 @@ function setupCodePanel() {
 	}
 	presenterCode = () => {
 		const now = executing();
+		if (now && mirror && selected && now.file === mirror.code) return {
+			path: selected.path,
+			lines: selected.source.split("\n"),
+			running: []
+		};
 		if (now) return {
 			path: now.file.path,
 			lines: now.file.source.split("\n"),
@@ -37564,6 +37684,30 @@ function setupCodePanel() {
 	window.algebenchGetActiveCode = () => {
 		const now = executing();
 		if (!now) return null;
+		if (mirror?.scope && selected && now.file === mirror.code) {
+			const source = selected.source.split("\n"), { from, to } = mirror.scope, at = [...now.lines].sort((a, b) => a - b)[0];
+			const section = codeSections(selected).find((s) => mirror.executing.has(s.id));
+			return {
+				path: selected.path,
+				lines: [],
+				...section ? { section: {
+					title: section.title,
+					from: section.from,
+					to: section.to,
+					...section.hint ? { hint: section.hint } : {}
+				} } : {},
+				scope: {
+					from,
+					to,
+					source: source.slice(from - 1, to).join("\n")
+				},
+				pseudocodeOf: {
+					path: now.file.path,
+					line: at,
+					text: now.file.source.split("\n")[at - 1] ?? ""
+				}
+			};
+		}
 		const { file, lines } = now;
 		const source = file.source.split("\n"), at = [...lines].sort((a, b) => a - b);
 		const section = sectionAt(codeSections(file), at[0]);
@@ -62541,7 +62685,7 @@ function setupCodePractice() {
 	let pinned = null;
 	/** Follow the Code panel to the block running now; each block keeps its own attempt. */
 	function retarget() {
-		const shown = codeView(), live = shown && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
+		const shown = codeView(), live = shown && !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
 		if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
 		const v = live && pinned ? {
 			...live,

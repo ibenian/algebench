@@ -527,6 +527,16 @@ USER = {'name': 'user', 'text': 'Who is asking. Each user is limited apart from 
 NOW = {'name': 'now', 'text': 'When the request arrives, in seconds. Passed in, not read from the clock, so the limiter can be tested.'}
 
 
+def bucket_pseudo_sections():
+    """The pseudocode's sections, with the ids of the code's (sections(BUCKET)): the Code panel pairs them by id, so
+    the code's running function shows as its pseudocode region. Lines and titles are the pseudocode's own."""
+    s = BUCKET_PSEUDO
+    plan = [('b-init', 'Two numbers per user', 'Function Create-Token-Bucket', 'buckets ←', 'How many tokens, and when that was true.'),
+            ('b-refill', 'Refill for the time that passed', 'Function Allow-Request', 'tokens ← min(', 'Worked out when a request comes: nothing runs in between.'),
+            ('b-spend', 'Spend one if there is one', 'allowed ← tokens', 'Return allowed', 'The bucket is saved either way, so the refill is not lost.')]
+    return [{'id': i, 'title': t, 'from': line_of(s, a), 'to': line_of(s, b, a), 'hint': h} for i, t, a, b, h in plan]
+
+
 def sections(kind):
     s = {FIXED: FIXED_SOURCE, LOG: LOG_SOURCE, BUCKET: BUCKET_SOURCE, COUNTER: COUNTER_SOURCE, 'race': BUCKET_SOURCE, 'locked': LOCKED_SOURCE, REDIS: REDIS_SOURCE}[kind]
     plan = {
@@ -811,7 +821,7 @@ def steps(card_ids, keep):
         file('rl-fixed', 'rate_limiter_fixed', FIXED_SOURCE, FIXED, structure_fixed(), where(FIXED, 'fixed-window', 'Fixed window')),
         file('rl-log', 'rate_limiter_log', LOG_SOURCE, LOG, structure_log(), where(LOG, 'sliding-log', 'Log')),
         file('rl-bucket', 'rate_limiter_bucket', BUCKET_SOURCE, BUCKET, structure_bucket(), where(BUCKET, 'token-bucket', 'Bucket')),
-        {'id': 'rl-bucket-pseudo', 'path': 'interview/rate_limiter_bucket.pseudo', 'language': 'pseudocode', 'source': BUCKET_PSEUDO},
+        {'id': 'rl-bucket-pseudo', 'path': 'interview/rate_limiter_bucket.pseudo', 'language': 'pseudocode', 'source': BUCKET_PSEUDO, 'sections': bucket_pseudo_sections()},
         file('rl-counter', 'rate_limiter_counter', COUNTER_SOURCE, COUNTER, structure_counter(), where(COUNTER, 'sliding-counter', 'Counter')),
         file('rl-race', 'rate_limiter_race', BUCKET_SOURCE, 'race', structure_race(), [{'line': r['line'], 'scene': SCENE, 'step': 'race', 'snapshot': k, 'label': f"Two threads, no lock · {r['message']}"} for k, r in enumerate(threads['race']['rows'])]),
         file('rl-locked', 'rate_limiter_locked', LOCKED_SOURCE, 'locked', structure_locked(), [{'line': r['line'], 'scene': SCENE, 'step': 'concurrency', 'snapshot': k, 'label': f"One lock · {r['message']}"} for k, r in enumerate(threads['locked']['rows'])]),

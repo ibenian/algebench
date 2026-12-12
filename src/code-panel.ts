@@ -40,8 +40,8 @@ import { CODE_PROMPTS, LINE_PROMPT, LINE_VALUES_PROMPT, codePromptMessage, codeP
 export const CODE_FONT=12,CODE_FONT_MIN=9,CODE_FONT_MAX=48;
 export const clampCodeFont=(size:number):number=>Math.max(CODE_FONT_MIN,Math.min(CODE_FONT_MAX,Math.round(size)));
 import type { CodePrompt } from '/code-prompts.js';
-import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES } from '/code-sections.js';
-import type { CodeSection, StructureMode } from '/code-sections.js';
+import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES, sectionMap, mapRegion } from '/code-sections.js';
+import type { CodeSection, StructureMode, SectionMap } from '/code-sections.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
@@ -132,7 +132,9 @@ export interface CodeBlock { name: string; from: number; to: number; /** False f
 let structureRevealed: (path: string) => string[] | 'all' | null = () => null;
 export function setStructureReveal(fn: (path: string) => string[] | 'all' | null): void { structureRevealed = fn; }
 
-export interface CodeView { file: CodeFile; from: number; to: number; running: boolean; blocks(): CodeBlock[]; jumpTo(block: CodeBlock): void; tone(sectionId: string): string | undefined; shown(): Set<number>; hidden(): boolean; setHidden(on: boolean): void }
+export interface CodeView { file: CodeFile; from: number; to: number; running: boolean;
+    /** Paired pseudocode whose code runs where it has no section of its own: nothing to type now (the block in hand stays). */
+    held?: boolean; blocks(): CodeBlock[]; jumpTo(block: CodeBlock): void; tone(sectionId: string): string | undefined; shown(): Set<number>; hidden(): boolean; setHidden(on: boolean): void }
 let view: CodeView | null = null;
 export const codeView = (): CodeView | null => view;
 const PRESENT_CODE: [PresentCodeSetting, string][] = [['auto', 'Auto (the AI decides)'], ['with', 'Code + view'], ['only', 'Only code'], ['off', 'Off (no code pointing)']];
@@ -663,6 +665,24 @@ export function setupCodePanel(): void {
     let autoHid=false;
     /** The file to show for one a step names: its pseudocode while the switch is on. */
     const shownFor=(file:CodeFile)=>pseudoOn&&!isPseudoPath(file.path)?pseudoPair(file,files)??file:file;
+    /**
+     * Paired pseudocode shown for the code the step runs: the code's running function, found as for the code itself,
+     * carried over by section id (code-sections.ts sectionMap). scope: its pseudocode region, or null where the
+     * running code has no paired section (nothing is put in its place: held); executing: the paired section of the
+     * executing line. Null for code, for unpaired pseudocode, and for pseudocode with no section paired (read whole).
+     */
+    let mirror:{code:CodeFile;map:SectionMap;scope:{from:number;to:number}|null;executing:Set<string>;held:boolean}|null=null;
+    const warnedMaps=new Set<string>();
+    function mirrorOf(code:CodeFile,pseudo:CodeFile,line:number|null){
+        const map=sectionMap(code,pseudo),key=`${code.path}|${pseudo.path}`;
+        if(!warnedMaps.has(key)){warnedMaps.add(key);for(const w of map.warnings)console.warn(`[code ⇄ pseudocode] ${w}`);}
+        if(!map.ids.size)return null;
+        const codeScope=line?inlineScope(code.source,new Set([line])):null;
+        const region=codeScope?mapRegion(map,codeScope,line!):null;
+        return {code,map,scope:region?{from:region.from,to:region.to}:null,executing:new Set(region?.executing?[region.executing]:[]),held:!region};
+    }
+    /** The running function of the open file: the code's own, or for paired pseudocode its mapped region. */
+    function scopeOf(lines:Set<number>){return mirror?mirror.scope:selected?inlineScope(selected.source,lines):null;}
     function follow(file:CodeFile){followed=file;const shown=shownFor(file);if(shown!==file)cameFrom=file;open(shown);}
     let references: CodeReference[]=[],codeCalls: CodeCall[]=[],codeUses: CodeUse[]=[];
     // The uses of a variable lit from its tooltip: each kind (Reads, Updates, Grows, Shrinks) switched on with its lines.
@@ -678,7 +698,7 @@ export function setupCodePanel(): void {
     // ✦ in the header, beside ⋯: explains the selection, or with none, the active code (the function running now).
     const ask=makeAiAskButton('ai-ask-btn','Ask AI about this code: the selection, or the running function',()=>{
         if(!selected)return null;
-        const scope=first?{from:first,to:last}:inlineScope(selected.source,lastLines)??{from:1,to:selected.source.split('\n').length};
+        const scope=first?{from:first,to:last}:scopeOf(lastLines)??{from:1,to:selected.source.split('\n').length};
         const text=first?excerpt:selected.source.split('\n').slice(scope.from-1,scope.to).join('\n');
         // The scene, step, sliders and the running function are in the chat's context already: only what it lacks is sent.
         const ctx=contextScope();
@@ -817,7 +837,7 @@ export function setupCodePanel(): void {
     function codeMessage(prompt: CodePrompt) {
         if(!selected||(prompt.line&&!first))return null;
         // Answered for the active code only: the block running now, else the one holding the selection, else the file.
-        const active=inlineScope(selected.source,lastLines)??(first?inlineScope(selected.source,new Set([first])):null);
+        const active=scopeOf(lastLines)??(first?inlineScope(selected.source,new Set([first])):null);
         return codeMessageFor(prompt,first,last,first?excerpt:'',active);
     }
     /** A prompt about lines from–to of the open file, with the state and the file's structure. */
@@ -1199,7 +1219,7 @@ export function setupCodePanel(): void {
         }
         const ref=scene?.steps?.[state.currentStepIndex]?.codeRef??scene?.codeRef;
         let calls:number[]=[],entry:number|undefined;
-        returns=new Map();
+        returns=new Map();mirror=null;
         if(ref){
             const target=resolveCodeRef(files,ref,evaluate);
             // A codeRef naming a file with no running line (line 0) still opens that file, unmarked: a step
@@ -1217,6 +1237,14 @@ export function setupCodePanel(): void {
                 if(ref.returnsExpr)try{returns=callReturns(evaluate(ref.returnsExpr));}catch{/* nothing returned at this position */}
                 if(ref.callsExpr&&ref.callEntryLine){entry=ref.callEntryLine;try{calls=waitingCalls(evaluate(ref.callsExpr),target.file.source.split('\n').length);}catch{/* no stack at this position */}}
             }
+            // Its pseudocode shown instead: the code's run, carried over by section id (no trace of its own).
+            else if(selected&&isPseudoPath(selected.path)){
+                const code=target?.file??named;
+                if(code&&pseudoPair(code,files)===selected){
+                    if(target)runMoves(scene!,ref);
+                    mirror=mirrorOf(code,selected,target?.line??null);
+                }
+            }
         }
         // A step with no code of its own: the file an earlier step opened is not this step's, so it closes.
         // One the learner picked stays.
@@ -1225,14 +1253,16 @@ export function setupCodePanel(): void {
         const bound=!!ref||!!active;
         const signature=[...lines].join(', ');
         // Code outside the running function is paler; the structure follows execution into another function.
-        const running=selected?inlineScope(selected.source,lines):null;
+        const running=scopeOf(lines);
         body.querySelectorAll<HTMLElement>('.code-line').forEach(row=>{
             const line=Number(row.dataset.line),outside=!!running&&(line<running.from||line>running.to);
             row.classList.toggle('code-inactive',outside);
         });
         const scope=structureScope(lines),scopeKey=scope?`${scope.from}-${scope.to}`:'all';
         if(scopeKey!==lastScopeKey){lastScopeKey=scopeKey;renderStructure(lines);}
-        execution.textContent=bound?(signature?'Active lines: '+signature:'No active lines at this position'):'';
+        execution.textContent=!bound?'':mirror?(mirror.executing.size?`Active section: ${codeSections(selected!).filter(s=>mirror!.executing.has(s.id)).map(s=>s.title).join(', ')}`
+            :mirror.scope?`Active lines: ${mirror.scope.from}–${mirror.scope.to}`:'No matching pseudocode at this position')
+            :signature?'Active lines: '+signature:'No active lines at this position';
         let firstActive:HTMLElement|undefined;
         body.querySelectorAll<HTMLElement>('.code-line').forEach(row=>{
             const current=lines.has(Number(row.dataset.line));
@@ -1256,7 +1286,8 @@ export function setupCodePanel(): void {
         // own step into this state (trace[state - 1] → trace[state]), whichever way or how far the reader moved.
         const place=`${state.currentSceneIndex}/${state.currentStepIndex}`;
         const changed=place===lastPlace&&lineJump(lastLines,lines)!==null;
-        drawArrows(changed?stepInto():null,calls,entry);
+        // The arrows are the trace's, on the traced file's lines: none on pseudocode shown for it (no trace of its own).
+        drawArrows(changed&&!mirror?stepInto():null,calls,entry);
         lastLines=lines;lastPlace=place;
         markExecutingSection();
         markThreads();
@@ -1306,8 +1337,10 @@ export function setupCodePanel(): void {
         // A lesson without code files has no view: say so, or Type along keeps the last lesson's.
         if(!selected){view=null;if(lastViewKey){lastViewKey='';window.dispatchEvent(new CustomEvent('algebench:codeview'));}return;}
         const file=selected,scope=running??{from:1,to:file.source.split('\n').length};
-        view={file,...scope,running:!!running,tone:id=>tones.get(id),shown:shownLines,hidden:()=>veiled,setHidden,blocks:()=>runBlocks(file.source),jumpTo};
-        const key=`${file.id}:${scope.from}-${scope.to}:${!!running}`;
+        const held=!!mirror?.held,pseudo=mirror;
+        view={file,...scope,running:!!running,held,tone:id=>tones.get(id),shown:shownLines,hidden:()=>veiled,setHidden,
+            blocks:pseudo?()=>mirrorBlocks(pseudo,file):()=>runBlocks(file.source),jumpTo:block=>jumpTo(codeBlocks.get(block)??block)};
+        const key=`${file.id}:${scope.from}-${scope.to}:${!!running}:${held}`;
         if(key!==lastViewKey){lastViewKey=key;window.dispatchEvent(new CustomEvent('algebench:codeview'));}
     }
     /**
@@ -1329,6 +1362,20 @@ export function setupCodePanel(): void {
             const def=/^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(text),scope=def&&inlineScope(source,new Set([i+1]));
             if(def&&scope&&!out.has(scope.from))out.set(scope.from,{name:def[1]!,...scope,run:false});
         });
+        return [...out.values()].sort((a,b)=>a.from-b.from);
+    }
+    /** The code block a pseudocode block stands for: Type along's choice there moves the code's run. */
+    const codeBlocks=new WeakMap<CodeBlock,CodeBlock>();
+    /** Pseudocode's blocks: each of its code's run blocks, carried over by section id; one with no paired section is left out. */
+    function mirrorBlocks(m:NonNullable<typeof mirror>,pseudo:CodeFile):CodeBlock[] {
+        const out=new Map<number,CodeBlock>(),lines=pseudo.source.split('\n');
+        for(const b of runBlocks(m.code.source)){
+            const r=mapRegion(m.map,b);
+            if(!r||out.has(r.from))continue;
+            const head=/^\s*(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(lines[r.from-1]??'');
+            const block={name:head?head[1]!:b.name,from:r.from,to:r.to,run:b.run};
+            codeBlocks.set(block,b);out.set(r.from,block);
+        }
         return [...out.values()].sort((a,b)=>a.from-b.from);
     }
     /** Move the run to the first state where `block` runs (its block then becomes the running one). */
@@ -1409,10 +1456,12 @@ export function setupCodePanel(): void {
                 const from=Number(c.closest<HTMLElement>('.code-line')!.dataset.line);
                 if(from!==def&&!incoming.some(m=>m.from===from))incoming.push({from,to:def});
             });
-        } else if(target.closest('.code-line-number'))({incoming,outgoing}=movesAt(moves,line));
-        else {
+        } else if(target.closest('.code-line-number')){
+            // The run's moves are the traced file's lines: pseudocode shown for it has no trace of its own, so none.
+            if(!mirror)({incoming,outgoing}=movesAt(moves,line));
+        } else {
             // The step into the current state, in the run's own order: trace[state - 1] → trace[state].
-            const step=stepInto();
+            const step=mirror?null:stepInto();
             if(step)incoming=[step];
         }
         for(const [list,kind] of [[incoming,'in'],[outgoing,'out']] as const)for(const m of list){
@@ -1504,7 +1553,7 @@ export function setupCodePanel(): void {
     }
     /** The lines the structure covers: the running top-level function (with "running function only"), else all. */
     function structureScope(lines:Set<number>) {
-        return settings.structureRunning&&selected?inlineScope(selected.source,lines):null;
+        return settings.structureRunning&&selected?scopeOf(lines):null;
     }
     function renderStructure(lines=lastLines) {
         body.querySelectorAll('.code-section-head').forEach(n=>n.remove());
@@ -1566,7 +1615,7 @@ export function setupCodePanel(): void {
     /** The section running now is lit, so the titles-only view still says where execution is, and opens there. */
     function markExecutingSection() {
         const sections=selected?codeSections(selected):[];
-        running=new Set([...lastLines].map(line=>sectionAt(sections,line)?.id).filter((id):id is string=>!!id));
+        running=mirror?new Set(mirror.executing):new Set([...lastLines].map(line=>sectionAt(sections,line)?.id).filter((id):id is string=>!!id));
         // A section the reader closed while it ran opens again the next time it runs.
         for(const key of [...shut])if(!running.has(key.slice(key.indexOf(':')+1)))shut.delete(key);
         body.querySelectorAll<HTMLElement>('.code-section-head').forEach(head=>head.classList.toggle('executing',running.has(head.dataset.section!)));
@@ -1926,7 +1975,7 @@ export function setupCodePanel(): void {
         syncVeil();
     }
     function open(file: CodeFile) {
-        selected=file;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
+        selected=file;mirror=null;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
         titleText.textContent=file.path+' · read only';body.replaceChildren();
         if(topView==='structure')paintTop();
         if(file.activeLineExpr)try{active=compileExpr(file.activeLineExpr);}catch{/* invalid expressions leave source readable */}
@@ -1943,7 +1992,7 @@ export function setupCodePanel(): void {
             // ✦ after the code, before its values: selects the line and asks about it alone.
             if(text.trim())row.append(makeSilentAiAskButton('ai-ask-btn code-line-ask',`Ask AI about line ${i+1}`,()=>{
                 choose(i+1,i+1,text);
-                return codeMessageFor(LINE_PROMPT,i+1,i+1,text,inlineScope(file.source,lastLines)??inlineScope(file.source,new Set([i+1])));
+                return codeMessageFor(LINE_PROMPT,i+1,i+1,text,scopeOf(lastLines)??inlineScope(file.source,new Set([i+1])));
             }));
             // A def or class line copies the whole definition.
             const definition=definitionAt(file.source,i+1);
@@ -2050,7 +2099,7 @@ export function setupCodePanel(): void {
         const askButton=()=>makeSilentAiAskButton('ai-ask-btn code-doc-ask','Ask AI to explain this',()=>{
             hideCodeTooltip();
             choose(from,to,text);
-            return codeMessageFor(explainPrompt(subject,note?.text??null),from,to,text,inlineScope(file.source,lastLines)??inlineScope(file.source,new Set([from])));
+            return codeMessageFor(explainPrompt(subject,note?.text??null),from,to,text,scopeOf(lastLines)??inlineScope(file.source,new Set([from])));
         });
         // Go to the function: its def line is scrolled into view, with a link drawn from the button to lead the eye.
         const goButton=goTo&&(()=>{
@@ -2374,6 +2423,8 @@ export function setupCodePanel(): void {
     // so a walk-through can still point at what the reader is looking at.
     presenterCode=()=>{
         const now=executing();
+        // Its pseudocode on screen (mapped by section): the walk-through points at the pseudocode, which runs no line.
+        if(now&&mirror&&selected&&now.file===mirror.code)return {path:selected.path,lines:selected.source.split('\n'),running:[]};
         if(now)return {path:now.file.path,lines:now.file.source.split('\n'),running:[...now.lines].sort((a,b)=>a-b)};
         return selected&&shownPath()?{path:selected.path,lines:selected.source.split('\n'),running:[]}:null;
     };
@@ -2417,6 +2468,16 @@ export function setupCodePanel(): void {
     window.algebenchGetActiveCode=()=>{
         const now=executing();
         if(!now)return null;
+        // Its pseudocode on screen, mapped by section: the active code is the pseudocode's region, with the section the
+        // running code maps to; the traced line is named only as what it stands for (no ▶: the pseudocode has no trace).
+        if(mirror?.scope&&selected&&now.file===mirror.code){
+            const source=selected.source.split('\n'),{from,to}=mirror.scope,at=[...now.lines].sort((a,b)=>a-b)[0]!;
+            const section=codeSections(selected).find(s=>mirror!.executing.has(s.id));
+            return {path:selected.path,lines:[],
+                ...(section?{section:{title:section.title,from:section.from,to:section.to,...(section.hint?{hint:section.hint}:{})}}:{}),
+                scope:{from,to,source:source.slice(from-1,to).join('\n')},
+                pseudocodeOf:{path:now.file.path,line:at,text:now.file.source.split('\n')[at-1]??''}};
+        }
         const {file,lines}=now;
         const source=file.source.split('\n'),at=[...lines].sort((a,b)=>a-b);
         const section=sectionAt(codeSections(file),at[0]!);

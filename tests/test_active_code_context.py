@@ -63,3 +63,16 @@ def test_a_fixed_code_mode_is_told_even_with_no_code_running():
     """A file open in the Code panel but not running (an index scene): fullscreen's "only" still reaches the agent."""
     fixed = build_system_prompt({"runtime": {"presenter": True, "presenterCode": "only"}, "currentScene": {}})
     assert "always walk through the code alone" in fixed
+
+
+def test_pseudocode_shown_for_the_running_code_is_the_active_code_with_no_executing_line():
+    code = {'path': 'i/bucket.pseudo', 'lines': [],
+            'section': {'title': 'Refill', 'from': 5, 'to': 12},
+            'scope': {'from': 5, 'to': 7, 'source': 'Function Allow-Request(user, now):\n    If new:\n        tokens ← capacity'},
+            'pseudocodeOf': {'path': 'i/bucket.py', 'line': 7, 'text': '        tokens = min(self.capacity, tokens)'}}
+    state, block = active_code_section(code)
+    assert '`i/bucket.pseudo`' in state and 'section "Refill"' in state and '`i/bucket.py` line 7' in state
+    assert 'Answer about the pseudocode' in state
+    assert '▶' not in block and 'no trace of its own' in block and '5  Function Allow-Request' in block
+    # Without the pairing, an active code with no lines is still nothing.
+    assert active_code_section({**code, 'pseudocodeOf': None}) is None
