@@ -175,13 +175,14 @@ export class LessonPicker {
 
     isOpen(): boolean { return !this.opts.paletteEl.hidden; }
 
-    open(): void {
+    /** Open under `anchor` (another control that opens it, such as the › before the scene title), else under the button. */
+    open(anchor?: HTMLElement): void {
         const { paletteEl, backdropEl, searchEl, buttonEl } = this.opts;
         backdropEl.hidden = false;
         paletteEl.hidden = false;
         buttonEl.setAttribute('aria-expanded', 'true');
         searchEl.value = '';
-        this.position();
+        this.position(anchor);
         this.render('');
         setTimeout(() => searchEl.focus(), 0);
     }
@@ -203,13 +204,14 @@ export class LessonPicker {
         this.opts.onPick(id);
     }
 
-    /** Under the button, kept on screen; the palette's own CSS caps its size. */
-    private position(): void {
+    /** Under the button, kept on screen; the palette's own CSS caps its size. The button's right edge lines up with
+     *  the palette's; another anchor's left edge does (it sits on the left of the title bar). */
+    private position(anchor?: HTMLElement): void {
         const { buttonEl, paletteEl } = this.opts;
-        const r = buttonEl.getBoundingClientRect();
+        const r = (anchor ?? buttonEl).getBoundingClientRect();
         const margin = 8;
         const width = paletteEl.offsetWidth;
-        const left = Math.min(Math.max(margin, r.right - width), window.innerWidth - width - margin);
+        const left = Math.min(Math.max(margin, anchor ? r.left : r.right - width), window.innerWidth - width - margin);
         paletteEl.style.left = `${Math.max(margin, left)}px`;
         paletteEl.style.top = `${r.bottom + 6}px`;
         // The space actually left below the button, however little.

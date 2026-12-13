@@ -9010,7 +9010,7 @@ function setupDocSpeakButtons() {
 function updateTitle(spec) {
 	const titleEl = document.getElementById("scene-title");
 	const descEl = document.getElementById("scene-description");
-	const sourceEl = document.getElementById("scene-source-file");
+	const openEl = document.getElementById("scene-open");
 	if (spec && spec.title) titleEl.innerHTML = renderKaTeX$1(spec.title, false);
 	else titleEl.innerHTML = "AlgeBench";
 	updateStepTitle(null, -1);
@@ -9023,9 +9023,10 @@ function updateTitle(spec) {
 	} else if (spec && spec.title) descEl.innerHTML = "";
 	else descEl.innerHTML = "<div class=\"bo-body\">Load a scene to begin</div>";
 	updateBoardDockHeight();
-	if (sourceEl) {
-		sourceEl.textContent = overlayState.currentSceneSourceLabel ? `- ${overlayState.currentSceneSourceLabel}` : "- no file";
-		sourceEl.title = overlayState.currentSceneSourcePath || "";
+	if (openEl) {
+		const label = overlayState.currentSceneSourceLabel, path = overlayState.currentSceneSourcePath;
+		openEl.hidden = !(spec && spec.title);
+		openEl.title = label ? `File: ${label}${path && path !== label ? `\n${path}` : ""}` : "No file";
 	}
 }
 function buildLegend(elements) {
@@ -10055,12 +10056,13 @@ function setupBoardOverlays() {
 /** The current step's title beside the scene title in the title bar; hidden at the scene's start or for an untitled step. */
 function updateStepTitle(scene, stepIdx) {
 	const el = document.getElementById("scene-step-title");
-	if (!el) return;
+	const name = document.getElementById("scene-step-name");
+	if (!el || !name) return;
 	const title = stepIdx >= 0 ? scene?.steps?.[stepIdx]?.title : void 0;
 	const text = typeof title === "string" ? stripGlossaryMarkers(title).trim() : "";
 	el.hidden = !text;
-	el.innerHTML = text ? renderKaTeX$1(text, false) : "";
-	el.title = text ? `Step ${stepIdx + 1}: ${text}` : "";
+	name.innerHTML = text ? renderKaTeX$1(text, false) : "";
+	name.title = text ? `Step ${stepIdx + 1}: ${text}` : "";
 }
 function updateStepCaption(scene, stepIdx, preservePosition = false) {
 	const el = document.getElementById("step-caption");
@@ -43143,6 +43145,14 @@ function setupSceneDock() {
 		setTimeout(() => window.dispatchEvent(new Event("resize")), 250);
 	});
 	setupSceneDockResize(panel);
+	document.getElementById("scene-step-open")?.addEventListener("click", () => {
+		showSceneDockScenesTab();
+		updateTreeHighlight$1();
+		requestAnimationFrame(() => document.querySelector(".tree-step.active")?.scrollIntoView({
+			block: "center",
+			behavior: "smooth"
+		}));
+	});
 	prevBtn.addEventListener("click", () => stepPrev());
 	playBtn.addEventListener("click", () => toggleAutoPlay());
 	nextBtn.addEventListener("click", () => stepNext());
@@ -48571,13 +48581,14 @@ var LessonPicker = class {
 	isOpen() {
 		return !this.opts.paletteEl.hidden;
 	}
-	open() {
+	/** Open under `anchor` (another control that opens it, such as the › before the scene title), else under the button. */
+	open(anchor) {
 		const { paletteEl, backdropEl, searchEl, buttonEl } = this.opts;
 		backdropEl.hidden = false;
 		paletteEl.hidden = false;
 		buttonEl.setAttribute("aria-expanded", "true");
 		searchEl.value = "";
-		this.position();
+		this.position(anchor);
 		this.render("");
 		setTimeout(() => searchEl.focus(), 0);
 	}
@@ -48597,13 +48608,14 @@ var LessonPicker = class {
 		this.close();
 		this.opts.onPick(id);
 	}
-	/** Under the button, kept on screen; the palette's own CSS caps its size. */
-	position() {
+	/** Under the button, kept on screen; the palette's own CSS caps its size. The button's right edge lines up with
+	*  the palette's; another anchor's left edge does (it sits on the left of the title bar). */
+	position(anchor) {
 		const { buttonEl, paletteEl } = this.opts;
-		const r = buttonEl.getBoundingClientRect();
+		const r = (anchor ?? buttonEl).getBoundingClientRect();
 		const margin = 8;
 		const width = paletteEl.offsetWidth;
-		const left = Math.min(Math.max(margin, r.right - width), window.innerWidth - width - margin);
+		const left = Math.min(Math.max(margin, anchor ? r.left : r.right - width), window.innerWidth - width - margin);
 		paletteEl.style.left = `${Math.max(margin, left)}px`;
 		paletteEl.style.top = `${r.bottom + 6}px`;
 		paletteEl.style.maxHeight = `${Math.max(0, window.innerHeight - r.bottom - 6 - margin)}px`;
@@ -49346,6 +49358,12 @@ function setupScenesDropdown() {
 		onPick: async (id) => {
 			if (await loadBuiltinScene(id)) showSceneDockScenesTab();
 		}
+	});
+	const crumb = document.getElementById("scene-open");
+	crumb?.addEventListener("click", (e) => {
+		e.stopPropagation();
+		if (lessonPicker?.isOpen()) lessonPicker.close();
+		else lessonPicker?.open(crumb);
 	});
 }
 function pickVideoRecorderFormat() {

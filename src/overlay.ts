@@ -322,7 +322,7 @@ export function setupDocSpeakButtons(): void {
 export function updateTitle(spec: OverlayScene | null | undefined): void {
     const titleEl = document.getElementById('scene-title')!;
     const descEl = document.getElementById('scene-description')!;
-    const sourceEl = document.getElementById('scene-source-file');
+    const openEl = document.getElementById('scene-open');
     if (spec && spec.title) {
         titleEl.innerHTML = renderKaTeX(spec.title, false);
     } else {
@@ -343,9 +343,11 @@ export function updateTitle(spec: OverlayScene | null | undefined): void {
         descEl.innerHTML = '<div class="bo-body">Load a scene to begin</div>';
     }
     updateBoardDockHeight();
-    if (sourceEl) {
-        sourceEl.textContent = overlayState.currentSceneSourceLabel ? `- ${overlayState.currentSceneSourceLabel}` : '- no file';
-        sourceEl.title = overlayState.currentSceneSourcePath || '';
+    // The › before the scene title: its file on hover (the title bar no longer shows it), the lesson picker on click.
+    if (openEl) {
+        const label = overlayState.currentSceneSourceLabel, path = overlayState.currentSceneSourcePath;
+        openEl.hidden = !(spec && spec.title);
+        openEl.title = label ? `File: ${label}${path && path !== label ? `\n${path}` : ''}` : 'No file';
     }
 }
 
@@ -1717,12 +1719,13 @@ export function setupBoardOverlays(): void {
 /** The current step's title beside the scene title in the title bar; hidden at the scene's start or for an untitled step. */
 export function updateStepTitle(scene: OverlayScene | null | undefined, stepIdx: number): void {
     const el = document.getElementById('scene-step-title');
-    if (!el) return;
+    const name = document.getElementById('scene-step-name');
+    if (!el || !name) return;
     const title = stepIdx >= 0 ? scene?.steps?.[stepIdx]?.title : undefined;
     const text = typeof title === 'string' ? stripGlossaryMarkers(title).trim() : '';
     el.hidden = !text;
-    el.innerHTML = text ? renderKaTeX(text, false) : '';
-    el.title = text ? `Step ${stepIdx + 1}: ${text}` : '';
+    name.innerHTML = text ? renderKaTeX(text, false) : '';
+    name.title = text ? `Step ${stepIdx + 1}: ${text}` : '';
 }
 
 export function updateStepCaption(scene: OverlayScene | null | undefined, stepIdx: number, preservePosition = false): void {

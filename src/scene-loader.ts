@@ -1616,6 +1616,14 @@ export function setupSceneDock(): void {
 
     setupSceneDockResize(panel);
 
+    // The › before the step title opens the scene tree on the current step (the one before the scene title: ui.ts).
+    document.getElementById('scene-step-open')?.addEventListener('click', () => {
+        showSceneDockScenesTab();
+        updateTreeHighlight();
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('.tree-step.active')
+            ?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    });
+
     prevBtn.addEventListener('click', () => stepPrev());
     playBtn.addEventListener('click', () => toggleAutoPlay());
     nextBtn.addEventListener('click', () => stepNext());

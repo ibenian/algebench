@@ -343,6 +343,12 @@ export function setupScenesDropdown(): void {
             if (ok) showSceneDockScenesTab();
         },
     });
+    // The › before the scene title: the same picker, opened under it.
+    const crumb = document.getElementById('scene-open');
+    crumb?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (lessonPicker?.isOpen()) lessonPicker.close(); else lessonPicker?.open(crumb);
+    });
 }
 
 // ----- Video Export -----

@@ -62,20 +62,12 @@ html, body {
     align-items: center;
     gap: 8px;
 }
-#scene-source-file {
-    display: inline-block;
-    font-size: 11px;
-    color: var(--text-color);
-    max-width: 320px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: default;
-}
 
 #scene-title .katex { font-size: 1em; }
 /* The current step, after the scene title: smaller and muted, cut short before it crowds the chips. */
 #scene-step-title {
+    display: flex;
+    align-items: baseline;
     min-width: 0;
     max-width: 42vw;
     font-family: var(--font-display);
@@ -86,17 +78,25 @@ html, body {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-#scene-step-title::before { content: '›'; margin-right: 8px; opacity: 0.7; }
+#scene-step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The › before the scene title (lesson picker; its file on hover) and before the step title (scene tree, on the step). */
+.title-crumb {
+    flex: none;
+    padding: 0 5px;
+    font: inherit;
+    color: var(--text-muted, #9aa3ad);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    opacity: 0.75;
+}
+.title-crumb:hover { opacity: 1; color: var(--title-fg); border-color: var(--border-color); }
+.title-crumb[hidden] { display: none; }
+#scene-open { font-family: var(--font-display); font-size: 1.45em; line-height: 1.1; }
+#scene-step-open { margin-right: 6px; }
 #scene-step-title[hidden] { display: none; }
 #scene-step-title .katex { font-size: 1em; }
-/* The lesson's file and the active notebook: two chips, told apart by font and border. */
-#scene-source-file {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    padding: 2px 8px;
-    border: 1px dashed var(--border-color);
-    border-radius: 4px;
-    color: var(--text-muted, #9aa3ad);
-}
 #notebook-badge {
     display: inline-flex;
     align-items: center;
