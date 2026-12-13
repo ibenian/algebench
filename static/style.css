@@ -3777,6 +3777,8 @@ body.rotating-axis-z, body.rotating-axis-z * {
 }
 /* Narrowed to fit a narrow panel (chat.ts sets max-width): items wrap instead of being cut off. */
 .preset-more-menu[style*="max-width"] .preset-more-item { white-space: normal; }
+/* A menu that makes its items when it opens (the Animation tab's suggestions): what it is doing, or why it has none. */
+.preset-more-note { padding: 7px 10px; font: italic 12px var(--font-body); color: var(--text-muted, var(--text-color)); opacity: .75; white-space: normal; max-width: 260px; }
 .preset-more-item:hover, .preset-more-item:focus-visible { background: color-mix(in srgb, var(--accent-color) 14%, transparent); outline: none; }
 /* Chat Input Area */
 #chat-input-area {

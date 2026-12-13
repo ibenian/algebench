@@ -30745,6 +30745,169 @@ function pinnedIllustrationsButton(at, open) {
 	};
 }
 //#endregion
+//#region src/structure/animation-store.ts
+var DB_NAME$5 = "algebench-animations";
+var DB_VERSION$5 = 2;
+var STORE$4 = "pinned";
+var SUGGESTIONS = "suggestions";
+var whereOf = (at) => `${at.lesson}|${at.place}`;
+/** A pin's id from the animation itself (FNV-1a over its JSON): the same animation, pinned again from wherever it is
+*  drawn (a notebook cell drawn anew), is the same pin, found again and never kept twice. */
+function pinIdOf(animation) {
+	let h = 2166136261;
+	for (const ch of JSON.stringify(animation ?? null)) {
+		h ^= ch.charCodeAt(0);
+		h = Math.imul(h, 16777619) >>> 0;
+	}
+	return `anim-c${h.toString(36)}`;
+}
+function promised$5(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$5(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+var usable$1 = (r) => {
+	const o = r;
+	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.animation && Array.isArray(o.animation.steps);
+};
+function createAnimationStore(factory = globalThis.indexedDB) {
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
+		db ??= (() => {
+			const req = factory.open(DB_NAME$5, DB_VERSION$5);
+			req.onupgradeneeded = () => {
+				const d = req.result;
+				if (!d.objectStoreNames.contains(STORE$4)) d.createObjectStore(STORE$4, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(SUGGESTIONS)) d.createObjectStore(SUGGESTIONS, { keyPath: "key" });
+			};
+			return promised$5(req);
+		})().then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	return {
+		async list(at) {
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("where").getAll(whereOf(at)))).filter(usable$1).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async listLesson(lesson) {
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).getAll())).filter(usable$1).filter((r) => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async get(id) {
+			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
+			return usable$1(r) ? r : null;
+		},
+		async save(rec) {
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).put(rec);
+			await done$5(tx);
+		},
+		async delete(id) {
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).delete(id);
+			await done$5(tx);
+		},
+		async suggestions(key) {
+			const r = await promised$5((await conn()).transaction(SUGGESTIONS, "readonly").objectStore(SUGGESTIONS).get(key));
+			return r && r.key === key && Array.isArray(r.suggestions) && r.suggestions.length ? r : null;
+		},
+		async saveSuggestions(rec) {
+			const tx = (await conn()).transaction(SUGGESTIONS, "readwrite");
+			tx.objectStore(SUGGESTIONS).put(rec);
+			await done$5(tx);
+		}
+	};
+}
+/** The one store the app uses. */
+var animationStore = createAnimationStore();
+/** Dispatched on window when a pin is saved or removed, so the lists show it. */
+var PINNED_EVENT = "algebench:pinnedanimations";
+//#endregion
+//#region src/structure/animation-suggestions.ts
+/**
+* The Animation tab's suggestions (its ⋯ menu): animations worth making of the open file at this step, made by the
+* `animation_suggestions` expert from the code, the step's run and the lesson, the first time the menu opens there.
+* They are kept in IndexedDB (animation-store.ts) by lesson, scene/step and file, so every later visit reads them back
+* without asking again. A picked one's request goes to the Animate pipeline as if the learner had typed it.
+*/
+var MAX_CODE_LINES$2 = 400;
+var MAX_TRACE_FRAMES = 60;
+var suggestionsKey = (at, path) => `${at.lesson}|${at.place}|${path}`;
+/** The step's run, a frame a line (`frame: line n · what happened`), from its trace table's rows; '' without one. */
+function traceText(rows) {
+	if (!rows?.length) return "";
+	const said = (v) => typeof v === "string" ? v : "";
+	return rows.slice(0, MAX_TRACE_FRAMES).map((r, i) => {
+		const line = Number(r.line);
+		return [
+			`${i}:`,
+			Number.isFinite(line) && line > 0 ? `line ${line}` : "",
+			said(r.message) && `· ${said(r.message)}`
+		].filter(Boolean).join(" ");
+	}).join("\n").slice(0, 8e3);
+}
+/** Ask the expert; the suggestions, or an error with its reason. */
+async function requestAnimationSuggestions(ask) {
+	const code = [ask.path, ...ask.source.split("\n").slice(0, MAX_CODE_LINES$2).map((l, i) => `${i + 1}: ${l}`)].join("\n").slice(0, 16e3);
+	const out = await invokeExpert("animation_suggestions", {
+		code,
+		trace: ask.trace,
+		context: ask.context.slice(0, 4e3)
+	});
+	const got = (out.result?.suggestions ?? []).filter((s) => s && typeof s.label === "string" && typeof s.prompt === "string" && s.label && s.prompt);
+	if (!got.length) throw new Error(out.reason ?? "No animation suggestions came back.");
+	return got;
+}
+/**
+* The suggestions for `key`: those kept (in this session, else in the store), else made by `make` once and kept.
+* Two asks while one is being made share it; a failed one is not kept, so the next opening asks again.
+*/
+function suggestionsSource(store = animationStore) {
+	const known = /* @__PURE__ */ new Map();
+	return (key, make) => {
+		let p = known.get(key);
+		if (!p) {
+			p = (async () => {
+				const kept = await store.suggestions(key).catch(() => null);
+				if (kept) return kept.suggestions;
+				const made = await make();
+				await store.saveSuggestions({
+					key,
+					suggestions: made,
+					savedAt: Date.now()
+				}).catch(() => {});
+				return made;
+			})();
+			known.set(key, p);
+			p.catch(() => {
+				if (known.get(key) === p) known.delete(key);
+			});
+		}
+		return p;
+	};
+}
+/** The one the app uses. */
+var animationSuggestions = suggestionsSource();
+//#endregion
 //#region src/structure/animation.ts
 /**
 * Structural diagrams, animated: a short explanation played over a small scene of data structures (Animation
@@ -32998,92 +33161,6 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 	};
 }
 //#endregion
-//#region src/structure/animation-store.ts
-var DB_NAME$5 = "algebench-animations";
-var DB_VERSION$5 = 1;
-var STORE$4 = "pinned";
-var whereOf = (at) => `${at.lesson}|${at.place}`;
-/** A pin's id from the animation itself (FNV-1a over its JSON): the same animation, pinned again from wherever it is
-*  drawn (a notebook cell drawn anew), is the same pin, found again and never kept twice. */
-function pinIdOf(animation) {
-	let h = 2166136261;
-	for (const ch of JSON.stringify(animation ?? null)) {
-		h ^= ch.charCodeAt(0);
-		h = Math.imul(h, 16777619) >>> 0;
-	}
-	return `anim-c${h.toString(36)}`;
-}
-function promised$5(req) {
-	return new Promise((resolve, reject) => {
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
-	});
-}
-function done$5(tx) {
-	return new Promise((resolve, reject) => {
-		tx.oncomplete = () => resolve();
-		tx.onerror = () => reject(tx.error);
-		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
-	});
-}
-var usable$1 = (r) => {
-	const o = r;
-	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.animation && Array.isArray(o.animation.steps);
-};
-function createAnimationStore(factory = globalThis.indexedDB) {
-	let db = null;
-	const conn = () => {
-		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
-		db ??= (() => {
-			const req = factory.open(DB_NAME$5, DB_VERSION$5);
-			req.onupgradeneeded = () => {
-				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$4)) d.createObjectStore(STORE$4, { keyPath: "id" }).createIndex("where", "where");
-			};
-			return promised$5(req);
-		})().then((d) => {
-			d.onversionchange = () => {
-				d.close();
-				db = null;
-			};
-			d.onclose = () => {
-				db = null;
-			};
-			return d;
-		}, (e) => {
-			db = null;
-			throw e;
-		});
-		return db;
-	};
-	return {
-		async list(at) {
-			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("where").getAll(whereOf(at)))).filter(usable$1).sort((a, b) => b.savedAt - a.savedAt);
-		},
-		async listLesson(lesson) {
-			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).getAll())).filter(usable$1).filter((r) => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
-		},
-		async get(id) {
-			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
-			return usable$1(r) ? r : null;
-		},
-		async save(rec) {
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			tx.objectStore(STORE$4).put(rec);
-			await done$5(tx);
-		},
-		async delete(id) {
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			tx.objectStore(STORE$4).delete(id);
-			await done$5(tx);
-		}
-	};
-}
-/** The one store the app uses. */
-var animationStore = createAnimationStore();
-/** Dispatched on window when a pin is saved or removed, so the lists show it. */
-var PINNED_EVENT = "algebench:pinnedanimations";
-//#endregion
 //#region src/lesson-id.ts
 /**
 * A stable id for the lesson open now, for what the reader keeps per lesson (watches, Type along attempts): the
@@ -34413,6 +34490,7 @@ function menuPlacement(anchorLeft, menuWidth, boundsLeft, boundsRight, margin = 
 * The "⋯" beside an Ask-AI ✦: a menu of prompts sent to the tutor (sendAiPrompt: a click sends, ⌘/Ctrl-click puts the
 * question in the chat box to edit). One implementation for every panel that offers one (the Code panel, the
 * Knowledge Graph toolbar). Items are re-checked each time the menu opens, so their state follows what is on screen.
+* A menu with `load` makes its items when it opens (the Animation tab's suggestions), showing `loading` until they come.
 */
 function makeAiPromptsMenu(o) {
 	const wrap = document.createElement("span");
@@ -34444,7 +34522,7 @@ function makeAiPromptsMenu(o) {
 			toggle.focus();
 		}
 	};
-	const rows = o.items.map((entry) => {
+	const row = (entry) => {
 		const item = document.createElement("button");
 		item.type = "button";
 		item.className = "preset-more-item";
@@ -34466,25 +34544,64 @@ function makeAiPromptsMenu(o) {
 			entry,
 			item
 		};
-	});
-	toggle.addEventListener("click", (e) => {
-		e.stopPropagation();
-		if (!menu.hidden) {
-			close();
-			return;
-		}
+	};
+	const fixed = o.items.map(row);
+	let rows = fixed, opened = 0;
+	const note = (text) => {
+		const n = document.createElement("div");
+		n.className = "preset-more-note";
+		n.setAttribute("role", "status");
+		n.textContent = text;
+		return n;
+	};
+	const check = () => {
 		for (const { entry, item } of rows) {
 			item.hidden = !(entry.shown?.() ?? true);
 			item.disabled = entry.disabled?.() ?? false;
 			item.title = entry.title?.() ?? "Click to send · ⌘/Ctrl-click to edit";
 		}
-		menu.hidden = false;
+	};
+	const place = () => {
 		menu.style.left = "0px";
 		menu.style.maxWidth = "";
 		const bounds = (wrap.closest(o.boundsSelector) ?? document.documentElement).getBoundingClientRect();
 		const { offset, maxWidth } = menuPlacement(wrap.getBoundingClientRect().left, menu.getBoundingClientRect().width, Math.max(0, bounds.left), Math.min(bounds.right, document.documentElement.clientWidth));
 		menu.style.maxWidth = `${maxWidth}px`;
 		menu.style.left = `${offset}px`;
+	};
+	const reload = async (load) => {
+		const at = ++opened;
+		for (const { item } of rows.slice(fixed.length)) item.remove();
+		menu.querySelector(".preset-more-note")?.remove();
+		rows = fixed;
+		const waiting = note(o.loading ?? "Loading…");
+		menu.append(waiting);
+		let got = [], failed = "";
+		try {
+			got = await load();
+		} catch (e) {
+			failed = e.message;
+		}
+		if (at !== opened) return;
+		waiting.remove();
+		rows = [...fixed, ...got.map(row)];
+		if (!got.length) menu.append(note(failed || o.empty || "Nothing to show."));
+		check();
+		if (!menu.hidden) {
+			place();
+			if (document.activeElement === toggle || !menu.contains(document.activeElement)) menu.querySelector("button:not(:disabled):not([hidden])")?.focus();
+		}
+	};
+	toggle.addEventListener("click", (e) => {
+		e.stopPropagation();
+		if (!menu.hidden) {
+			close();
+			return;
+		}
+		check();
+		menu.hidden = false;
+		place();
+		if (o.load) reload(o.load);
 		toggle.setAttribute("aria-expanded", "true");
 		document.addEventListener("pointerdown", outside, true);
 		document.addEventListener("keydown", escape, true);
@@ -35620,7 +35737,8 @@ function setupCodePanel() {
 			structCopy,
 			structJsonBtn,
 			structKeep,
-			animateBtn
+			animateBtn,
+			animSuggest
 		]) b.hidden = !selected?.structure;
 		if (dockedAnimation() || animPending.isConnected) animEmpty.remove();
 		else if (!animEmpty.isConnected) animPane.append(animEmpty);
@@ -35865,7 +35983,40 @@ function setupCodePanel() {
 	} })));
 	structTools.append(illustrationSizeTools(), illustrateBtn, illustratePresets, pinnedIllustrations.el);
 	topTools.append(structTools);
-	animTools.prepend(animateBtn);
+	const animSuggest = makeAiPromptsMenu({
+		className: "code-illustrate-presets code-animate-suggestions",
+		buttonClassName: "code-prompts-btn code-illustrate-presets-btn",
+		title: "Animation suggestions: animations worth making of this code",
+		ariaLabel: "Animation suggestions for this code",
+		boundsSelector: ".tab-content, #dock-tab-code",
+		items: [],
+		loading: "Generating animation suggestions…",
+		empty: "No animation suggestions came back. Open ⋯ again to retry.",
+		load: async () => {
+			const file = selected, at = animationPlaceNow();
+			if (!file?.structure || !at) return [];
+			const { rows, file: traced } = currentTrace();
+			const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+			const caption = file.structure.caption;
+			return (await animationSuggestions(suggestionsKey(at, file.path), () => requestAnimationSuggestions({
+				path: file.path,
+				source: file.source,
+				trace: traced?.path === file.path ? traceText(rows) : "",
+				context: [
+					`Lesson: ${state.lessonSpec?.title ?? ""}`,
+					`Scene: ${scene?.title ?? ""}`,
+					`Step: ${scene?.steps?.[state.currentStepIndex]?.title ?? ""}`,
+					caption ? `The diagram's caption: ${caption}` : ""
+				].filter(Boolean).join("\n")
+			}))).map((sg) => ({
+				label: sg.label,
+				disabled: () => !selected?.structure || animating,
+				title: () => "Click to animate",
+				run: () => animate(sg.prompt, sg.label)
+			}));
+		}
+	});
+	animTools.prepend(animateBtn, animSuggest);
 	let animating = false;
 	/**
 	* The Illustration tab's ask (for ✦ Illustrate and 🎬 Animate): an optional prompt in the tab bar, in place of the
@@ -35929,13 +36080,14 @@ function setupCodePanel() {
 	animateBtn.addEventListener("click", () => {
 		if (selected?.structure && !animating) openPromptRow(animateBtn, "🎬 Animate", "What should it animate? (optional: empty dry-runs the key operations)", (ask) => animate(ask));
 	});
-	const animate = (ask) => void (async () => {
+	/** Animate `ask` (the learner's words, or a suggestion's request: `label` names the suggestion). */
+	const animate = (ask, label) => void (async () => {
 		const file = selected, diagram = file?.structure, host = document.getElementById("viewport");
 		if (animating || !file || !diagram || !host) return;
 		animating = true;
 		animateBtn.disabled = true;
 		animEmpty.textContent = ANIM_EMPTY;
-		animPendingLabel.textContent = `Animating ${file.path.split("/").pop()}`;
+		animPendingLabel.textContent = label ? `Generating animation: ${label}…` : `Animating ${file.path.split("/").pop()}`;
 		animPane.prepend(animPending);
 		topView = "animation";
 		try {

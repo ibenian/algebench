@@ -11,7 +11,7 @@ function fakeFactory() {
         const t: Record<string, unknown> = {};
         setImmediate(() => (t.oncomplete as () => void)?.());
         t.objectStore = () => ({
-            put: (v: Record<string, unknown>) => { rows.set(String(v.id), structuredClone(v)); },
+            put: (v: Record<string, unknown>) => { rows.set(String(v.id ?? v.key), structuredClone(v)); },
             get: (id: string) => req(rows.has(id) ? structuredClone(rows.get(id)) : undefined),
             delete: (id: string) => { rows.delete(id); },
             index: () => ({getAll: (w: string) => req([...rows.values()].filter(v => v.where === w).map(v => structuredClone(v)))}),
@@ -70,4 +70,13 @@ test('everything pinned in a lesson lists together, newest first, other lessons 
     await store.save(rec('b', '3/2', 3));
     await store.save({...rec('c', '1/0', 2), lesson: 'other', where: whereOf({lesson: 'other', place: '1/0'})});
     assert.deepEqual((await store.listLesson('algos')).map(r => r.id), ['b', 'a']);
+});
+
+test('suggestions are kept by their key and read back; none kept is null', async () => {
+    const {factory} = fakeFactory();
+    const store = createAnimationStore(factory);
+    assert.equal(await store.suggestions('algos|1/2|a.py'), null);
+    const rec = {key: 'algos|1/2|a.py', suggestions: [{label: 'Push and pop', prompt: 'Animate ...'}], savedAt: 5};
+    await store.saveSuggestions(rec);
+    assert.deepEqual(await store.suggestions('algos|1/2|a.py'), rec);
 });

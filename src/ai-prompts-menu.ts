@@ -2,6 +2,7 @@
  * The "⋯" beside an Ask-AI ✦: a menu of prompts sent to the tutor (sendAiPrompt: a click sends, ⌘/Ctrl-click puts the
  * question in the chat box to edit). One implementation for every panel that offers one (the Code panel, the
  * Knowledge Graph toolbar). Items are re-checked each time the menu opens, so their state follows what is on screen.
+ * A menu with `load` makes its items when it opens (the Animation tab's suggestions), showing `loading` until they come.
  */
 import { sendAiPrompt, type AiAsk } from '/labels.js';
 import { menuPlacement } from '/menu-placement.js';
@@ -34,6 +35,12 @@ export interface AiPromptsMenuOptions {
     silent?: boolean;
     /** Runs before an item sends (a host making room for the chat, say). */
     beforeSend?: () => void;
+    /** In place of `items`, or after them: the items made when the menu opens, each time (the host keeps them). */
+    load?: () => Promise<AiMenuItem[]>;
+    /** Shown in the menu while `load` runs. */
+    loading?: string;
+    /** Shown in the menu when `load` fails or comes back empty (its error's message, else this). */
+    empty?: string;
 }
 
 export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
@@ -48,7 +55,7 @@ export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
     };
     const outside = (e: Event) => { if (!wrap.contains(e.target as Node)) close(); };
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); toggle.focus(); } };
-    const rows = o.items.map((entry) => {
+    const row = (entry: AiMenuItem) => {
         const item = document.createElement('button'); item.type = 'button'; item.className = 'preset-more-item'; item.setAttribute('role', 'menuitem');
         item.textContent = entry.label;
         item.addEventListener('click', (e) => {
@@ -61,20 +68,46 @@ export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
         });
         menu.append(item);
         return { entry, item };
-    });
-    toggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (!menu.hidden) { close(); return; }
+    };
+    const fixed = o.items.map(row);
+    let rows = fixed, opened = 0;
+    const note = (text: string) => { const n = document.createElement('div'); n.className = 'preset-more-note'; n.setAttribute('role', 'status'); n.textContent = text; return n; };
+    const check = () => {
         for (const { entry, item } of rows) {
             item.hidden = !(entry.shown?.() ?? true);
             item.disabled = entry.disabled?.() ?? false;
             item.title = entry.title?.() ?? 'Click to send · ⌘/Ctrl-click to edit';
         }
-        menu.hidden = false; menu.style.left = '0px'; menu.style.maxWidth = '';
+    };
+    const place = () => {
+        menu.style.left = '0px'; menu.style.maxWidth = '';
         const bounds = (wrap.closest(o.boundsSelector) ?? document.documentElement).getBoundingClientRect();
         const { offset, maxWidth } = menuPlacement(wrap.getBoundingClientRect().left, menu.getBoundingClientRect().width,
             Math.max(0, bounds.left), Math.min(bounds.right, document.documentElement.clientWidth));
         menu.style.maxWidth = `${maxWidth}px`; menu.style.left = `${offset}px`;
+    };
+    // The loaded items, made again each time the menu opens: what is loaded can change with what is on screen.
+    const reload = async (load: () => Promise<AiMenuItem[]>) => {
+        const at = ++opened;
+        for (const { item } of rows.slice(fixed.length)) item.remove();
+        menu.querySelector('.preset-more-note')?.remove();
+        rows = fixed;
+        const waiting = note(o.loading ?? 'Loading…'); menu.append(waiting);
+        let got: AiMenuItem[] = [], failed = '';
+        try { got = await load(); } catch (e) { failed = (e as Error).message; }
+        if (at !== opened) return;
+        waiting.remove();
+        rows = [...fixed, ...got.map(row)];
+        if (!got.length) menu.append(note(failed || o.empty || 'Nothing to show.'));
+        check();
+        if (!menu.hidden) { place(); if (document.activeElement === toggle || !menu.contains(document.activeElement)) menu.querySelector<HTMLButtonElement>('button:not(:disabled):not([hidden])')?.focus(); }
+    };
+    toggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!menu.hidden) { close(); return; }
+        check();
+        menu.hidden = false; place();
+        if (o.load) void reload(o.load);
         toggle.setAttribute('aria-expanded', 'true');
         document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', escape, true);
         menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();

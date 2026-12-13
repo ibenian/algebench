@@ -21,6 +21,7 @@ import { enableStructureAsk } from '/structure/ask.js';
 import { ADD_DIAGRAM_EVENT, pinnedIllustrationsButton, requestDiagram } from '/structure/diagram-card.js';
 import { illustrationIdOf, illustrationStore, illustrationWhere, PINNED_ILLUSTRATIONS_EVENT } from '/structure/illustration-store.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
+import { animationSuggestions, requestAnimationSuggestions, suggestionsKey, traceText } from '/structure/animation-suggestions.js';
 import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, registerAnimationDock, replayAnimation, requestAnimation } from '/structure/animation-present.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
@@ -274,7 +275,7 @@ export function setupCodePanel(): void {
         structTools.hidden=topView!=='structure'||!selected||!!promptRow;
         // Its line only while the tab has tools to show.
         topTools.hidden=animTools.hidden&&structTools.hidden&&!promptRow;
-        for(const b of [structCopy,structJsonBtn,structKeep,animateBtn])b.hidden=!selected?.structure;
+        for(const b of [structCopy,structJsonBtn,structKeep,animateBtn,animSuggest])b.hidden=!selected?.structure;
         // While an animation is being made, its placeholder (the chat's thinking dots) shows in place of the empty note.
         if(dockedAnimation()||animPending.isConnected)animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
@@ -427,7 +428,25 @@ export function setupCodePanel(): void {
     // A− · size · A+: the illustrations' size, as the code's font tools set the code's (kept per browser).
     structTools.append(illustrationSizeTools(),illustrateBtn,illustratePresets,pinnedIllustrations.el);topTools.append(structTools);
     // 🎬 Animate is the Animation tab's: an animation of this file's diagram, made there.
-    animTools.prepend(animateBtn);
+    // ⋯ beside it: animations worth making of this file at this step (structure/animation-suggestions.ts), asked for
+    // the first time it opens here and kept; a picked one is made as if its request had been typed into 🎬 Animate.
+    const animSuggest=makeAiPromptsMenu({className:'code-illustrate-presets code-animate-suggestions',buttonClassName:'code-prompts-btn code-illustrate-presets-btn',
+        title:'Animation suggestions: animations worth making of this code',ariaLabel:'Animation suggestions for this code',
+        boundsSelector:'.tab-content, #dock-tab-code',items:[],
+        loading:'Generating animation suggestions…',empty:'No animation suggestions came back. Open ⋯ again to retry.',
+        load:async()=>{
+            const file=selected,at=animationPlaceNow();
+            if(!file?.structure||!at)return [];
+            const {rows,file:traced}=currentTrace();
+            const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string;steps?:{title?:string}[]}|undefined;
+            const caption=(file.structure as {caption?:string}).caption;
+            const got=await animationSuggestions(suggestionsKey(at,file.path),()=>requestAnimationSuggestions({path:file.path,source:file.source,
+                trace:traced?.path===file.path?traceText(rows):'',
+                context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,`Step: ${scene?.steps?.[state.currentStepIndex]?.title??''}`,
+                    caption?`The diagram's caption: ${caption}`:''].filter(Boolean).join('\n')}));
+            return got.map(sg=>({label:sg.label,disabled:()=>!selected?.structure||animating,title:()=>'Click to animate',run:()=>animate(sg.prompt,sg.label)}));
+        }});
+    animTools.prepend(animateBtn,animSuggest);
     let animating=false;
     /**
      * The Illustration tab's ask (for ✦ Illustrate and 🎬 Animate): an optional prompt in the tab bar, in place of the
@@ -453,12 +472,13 @@ export function setupCodePanel(): void {
         topTools.append(row);paintTop();input.focus();
     }
     animateBtn.addEventListener('click',()=>{if(selected?.structure&&!animating)openPromptRow(animateBtn,'🎬 Animate','What should it animate? (optional: empty dry-runs the key operations)',ask=>animate(ask));});
-    const animate=(ask:string)=>void (async()=>{
+    /** Animate `ask` (the learner's words, or a suggestion's request: `label` names the suggestion). */
+    const animate=(ask:string,label?:string)=>void (async()=>{
         const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
         if(animating||!file||!diagram||!host)return;
         animating=true;animateBtn.disabled=true;animEmpty.textContent=ANIM_EMPTY;
         // Straight to the Animation tab, where the animation will dock: the placeholder there until it comes back.
-        animPendingLabel.textContent=`Animating ${file.path.split('/').pop()}`;
+        animPendingLabel.textContent=label?`Generating animation: ${label}…`:`Animating ${file.path.split('/').pop()}`;
         animPane.prepend(animPending);
         topView='animation';try{localStorage.setItem(TOP_KEY,topView);}catch{/* not kept */}paintTop();
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;

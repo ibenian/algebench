@@ -4,14 +4,24 @@
  * bring it back. A record keeps the animation as it was planned from (its scene and steps), never the frames: it is
  * planned again when it is brought back.
  *
+ * The same database keeps the Animation tab's suggestions (animation-suggestions.ts): the animations worth making of a
+ * file at a step, asked for once and read back on every later visit.
+ *
  * Per browser, as the other stores are: a private window or cleared site data starts empty, and a browser that
  * refuses IndexedDB makes every call reject (pinning then only keeps it on screen).
  */
 import type { Animation } from './animation.js';
 
 const DB_NAME = 'algebench-animations';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = 'pinned';
+const SUGGESTIONS = 'suggestions';
+
+/** One suggested animation: its label in the menu, and the request it stands for (sent unseen, as if typed). */
+export interface AnimationSuggestion { label: string; prompt: string }
+
+/** The suggestions for one file at one step: `key` is `lesson|scene/step|path`. */
+export interface SuggestionsRecord { key: string; suggestions: AnimationSuggestion[]; savedAt: number }
 
 /** Where an animation was shown: the lesson (lesson-id.ts) and `scene/step`. */
 export interface AnimationPlace { lesson: string; place: string }
@@ -34,6 +44,9 @@ export interface AnimationStore {
     get(id: string): Promise<PinnedAnimation | null>;
     save(rec: PinnedAnimation): Promise<void>;
     delete(id: string): Promise<void>;
+    /** The suggestions kept for `key`, if any. */
+    suggestions(key: string): Promise<SuggestionsRecord | null>;
+    saveSuggestions(rec: SuggestionsRecord): Promise<void>;
 }
 
 export const whereOf = (at: AnimationPlace): string => `${at.lesson}|${at.place}`;
@@ -70,6 +83,7 @@ export function createAnimationStore(factory: IDBFactory | undefined = globalThi
             req.onupgradeneeded = () => {
                 const d = req.result;
                 if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, {keyPath: 'id'}).createIndex('where', 'where');
+                if (!d.objectStoreNames.contains(SUGGESTIONS)) d.createObjectStore(SUGGESTIONS, {keyPath: 'key'});
             };
             return promised(req);
         })().then(d => {
@@ -103,6 +117,16 @@ export function createAnimationStore(factory: IDBFactory | undefined = globalThi
         async delete(id) {
             const tx = (await conn()).transaction(STORE, 'readwrite');
             tx.objectStore(STORE).delete(id);
+            await done(tx);
+        },
+        async suggestions(key) {
+            const tx = (await conn()).transaction(SUGGESTIONS, 'readonly');
+            const r = await promised(tx.objectStore(SUGGESTIONS).get(key) as IDBRequest<SuggestionsRecord | undefined>);
+            return r && r.key === key && Array.isArray(r.suggestions) && r.suggestions.length ? r : null;
+        },
+        async saveSuggestions(rec) {
+            const tx = (await conn()).transaction(SUGGESTIONS, 'readwrite');
+            tx.objectStore(SUGGESTIONS).put(rec);
             await done(tx);
         },
     };
