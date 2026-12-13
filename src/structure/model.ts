@@ -31,6 +31,21 @@ export interface TNode { id: string; content: Content; tone?: Tone; edge?: strin
 export interface GNode { id: string; content: Content; tone?: Tone; at?: [number, number]; }
 export interface GEdge { id: string; from: string; to: string; label?: string; tone?: Tone; line: Line; directed: boolean; }
 
+/** A UML sequence diagram's lifeline: an object (a box) or an actor (a stick figure), named `name` (`lim: Limiter`). */
+export const SEQ_PARTICIPANTS = ['object', 'actor'] as const;
+export interface SeqParticipant { id: string; name: string; type: typeof SEQ_PARTICIPANTS[number]; tone?: Tone; }
+/** A message's kind, as UML draws it: a call (solid, filled head), an async signal (solid, open head), a reply
+ *  (dashed, open head), or the creation of the receiver (dashed, open head, «create»). */
+export const SEQ_MESSAGES = ['sync', 'async', 'return', 'create'] as const;
+export type SeqMessageType = typeof SEQ_MESSAGES[number];
+/** A combined fragment's operator: alternatives, an option, a loop, parallel parts, a break, a critical region. */
+export const SEQ_FRAGMENTS = ['alt', 'opt', 'loop', 'par', 'break', 'critical'] as const;
+/** One step of a sequence diagram, in time order: a message, a note (a comment over lifelines), or a fragment. */
+export type SeqStep =
+    | {t: 'msg'; id: string; from: string; to: string; text: string; type: SeqMessageType; n?: number; tone?: Tone}
+    | {t: 'note'; id: string; over: string[]; text: string; tone?: Tone}
+    | {t: 'frag'; id: string; op: typeof SEQ_FRAGMENTS[number]; label?: string; steps: SeqStep[]; else: {label?: string; steps: SeqStep[]}[]; tone?: Tone};
+
 interface Common { id: string; label?: string; labelAt?: 'top' | 'left'; note?: string; tone?: Tone; at?: [number, number]; span?: [number, number]; }
 export type Shape = Common & (
     | {kind: 'value'; content?: Content}
@@ -44,9 +59,10 @@ export type Shape = Common & (
     | {kind: 'list'; items: Item[]; doubly: boolean; head?: string; tail?: string; nil: boolean}
     | {kind: 'tree' | 'heap' | 'trie'; root: TNode | null; binary: boolean}
     | {kind: 'graph'; nodes: GNode[]; edges: GEdge[]; directed: boolean; layout: 'layered' | 'circle' | 'grid' | 'row'; dir: 'down' | 'right'}
+    | {kind: 'sequence'; participants: SeqParticipant[]; steps: SeqStep[]}
 );
 export type Kind = Shape['kind'];
-export const KINDS: readonly Kind[] = ['value', 'text', 'box', 'group', 'array', 'string', 'set', 'stack', 'queue', 'deque', 'matrix', 'table', 'map', 'list', 'tree', 'heap', 'trie', 'graph'];
+export const KINDS: readonly Kind[] = ['value', 'text', 'box', 'group', 'array', 'string', 'set', 'stack', 'queue', 'deque', 'matrix', 'table', 'map', 'list', 'tree', 'heap', 'trie', 'graph', 'sequence'];
 
 /** A database table's column: its name, the key it is (if any), or `more`: a "…" standing for columns not drawn. */
 export const COL_KEYS = ['pk', 'fk', 'unique', 'index', 'partition', 'sort'] as const;
@@ -357,6 +373,78 @@ class Builder {
     }
 
     /**
+     * A UML sequence diagram: its `participants` (lifelines, left to right) and its `messages` in time order, each a
+     * message {from, to, text, type}, a note {note, over} or a fragment {fragment, label, messages, else}. Every
+     * participant, message, note and fragment has an address under the shape's (`seq.lim`, `seq.m3`, `seq.n1`,
+     * `seq.f1`); messages are numbered in order (calls and signals, not replies) unless `numbered` is false.
+     */
+    sequence(raw: Raw, base: string, where: string): Shape & {kind: 'sequence'} {
+        const participants: SeqParticipant[] = [], ids = new Set<string>();
+        (Array.isArray(raw.participants) ? raw.participants.slice(0, 16) : []).forEach((r, i) => {
+            const w = `${where}.participants[${i}]`;
+            if (!this.spend(w)) return;
+            const o: Raw = isObj(r) ? r : {id: r};
+            const id = this.id(o.id, `p${i}`, w);
+            if (ids.has(id)) {this.problems.push(`${w}: "${id}" is used twice`); return;}
+            ids.add(id);
+            this.address(`${base}.${id}`, w);
+            const p: SeqParticipant = {id, name: this.text(o.name ?? o.label ?? id, w), type: pick(o.type, SEQ_PARTICIPANTS, 'object')};
+            const tone = this.tone(o.tone, w);
+            if (tone) p.tone = tone;
+            participants.push(p);
+        });
+        if (!participants.length) this.problems.push(`${where}: a sequence needs participants`);
+        const numbered = raw.numbered !== false;
+        let n = 0, steps = 0;
+        const counters = {m: 0, n: 0, f: 0};
+        const own = (v: unknown, k: 'm' | 'n' | 'f', w: string): string => {
+            let id = typeof v === 'string' && ID.test(v) && !this.addresses.has(`${base}.${v}`) ? v : '';
+            while (!id || this.addresses.has(`${base}.${id}`)) id = `${k}${++counters[k]}`;
+            this.address(`${base}.${id}`, w);
+            return id;
+        };
+        const list = (v: unknown, w: string, depth: number): SeqStep[] => {
+            const out: SeqStep[] = [];
+            (Array.isArray(v) ? v : []).forEach((r, i) => {
+                const ww = `${w}[${i}]`;
+                if (!isObj(r) || ++steps > LIMITS.items || !this.spend(ww)) return;
+                const tone = this.tone(r.tone, ww);
+                if (r.fragment !== undefined) {
+                    if (depth >= 4) {this.problems.push(`${ww}: fragments nested too deep; left out`); return;}
+                    const f: SeqStep = {t: 'frag', id: own(r.id, 'f', ww), op: pick(r.fragment, SEQ_FRAGMENTS, 'opt'), steps: list(r.messages, `${ww}.messages`, depth + 1), else: []};
+                    const label = this.optText(r.label, ww);
+                    if (label !== undefined) f.label = label;
+                    if (tone) f.tone = tone;
+                    for (const [k, e] of (Array.isArray(r.else) ? r.else : r.else !== undefined ? [r.else] : []).slice(0, 6).entries()) {
+                        if (!isObj(e)) continue;
+                        const part: {label?: string; steps: SeqStep[]} = {steps: list(e.messages, `${ww}.else[${k}].messages`, depth + 1)};
+                        const l = this.optText(e.label, `${ww}.else[${k}]`);
+                        if (l !== undefined) part.label = l;
+                        f.else.push(part);
+                    }
+                    out.push(f);
+                } else if (r.note !== undefined) {
+                    const over = (Array.isArray(r.over) ? r.over : [r.over]).filter(x => typeof x === 'string' && ids.has(x)).slice(0, 2) as string[];
+                    if (!over.length) {this.problems.push(`${ww}: a note needs "over": a participant (or two)`); return;}
+                    const note: SeqStep = {t: 'note', id: own(r.id, 'n', ww), over, text: this.text(r.note, ww)};
+                    if (tone) note.tone = tone;
+                    out.push(note);
+                } else {
+                    const from = String(r.from ?? ''), to = String(r.to ?? '');
+                    if (!ids.has(from) || !ids.has(to)) {this.problems.push(`${ww}: ${!ids.has(from) ? from : to} is not a participant`); return;}
+                    const type = pick(r.type, SEQ_MESSAGES, 'sync');
+                    const m: SeqStep = {t: 'msg', id: own(r.id, 'm', ww), from, to, type, text: this.text(r.text ?? r.label ?? '', ww)};
+                    if (numbered && type !== 'return') m.n = ++n;
+                    if (tone) m.tone = tone;
+                    out.push(m);
+                }
+            });
+            return out;
+        };
+        return {id: '', kind: 'sequence', participants, steps: list(raw.messages, `${where}.messages`, 0)};
+    }
+
+    /**
      * One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
      */
     shape(raw: unknown, path: string, depth: number, where: string, nested = false): Shape | null {
@@ -465,6 +553,7 @@ class Builder {
                 const g = this.graph(raw, path, depth, w);
                 return g ? {...g, ...common} : null;
             }
+            case 'sequence': return {...this.sequence(raw, path, w), ...common};
         }
     }
 

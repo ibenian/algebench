@@ -43,6 +43,7 @@ import type { CodePrompt } from '/code-prompts.js';
 import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES, sectionMap, mapRegion } from '/code-sections.js';
 import type { CodeSection, StructureMode, SectionMap } from '/code-sections.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
+import { ILLUSTRATION_PROMPTS, illustrationPresetTopic, type IllustrationPrompt } from '/illustration-prompts.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
@@ -387,19 +388,31 @@ export function setupCodePanel(): void {
     let illustrating=false;
     // ✦ asks first, in place at the top of the tab: what it should show (optional; empty, the code's key idea).
     illustrateBtn.addEventListener('click',()=>{if(selected&&!illustrating)openPromptRow(illustrateBtn,'✦ Illustrate','What should it show? (optional: empty draws the key idea)',ask=>illustrate(ask));});
-    const illustrate=(ask:string)=>void (async()=>{
+    // ⋯ beside ✦: a kind of diagram to draw (illustration-prompts.ts): a click draws it of the whole file, ⌘/Ctrl-click
+    // first asks what it should show (the preset's own request goes with the learner's words, unseen).
+    const illustratePresets=makeAiPromptsMenu({className:'code-illustrate-presets',buttonClassName:'code-prompts-btn code-illustrate-presets-btn',
+        title:'Diagram presets: a sequence, class, state… diagram of this code',ariaLabel:'Diagram presets: draw a kind of diagram of this code',
+        boundsSelector:'.tab-content, #dock-tab-code',
+        items:ILLUSTRATION_PROMPTS.map(preset=>({label:preset.label,disabled:()=>!selected||illustrating,
+            title:()=>`${preset.description}\n\nClick to draw · ⌘/Ctrl-click to say what it should show`,
+            run:(e:MouseEvent)=>{
+                if(!selected||illustrating)return;
+                if(e.metaKey||e.ctrlKey)openPromptRow(illustrateBtn,`✦ ${preset.label}`,`${preset.label}: what should it show? (optional)`,ask=>illustrate(ask,preset));
+                else illustrate('',preset);
+            }}))});
+    const illustrate=(ask:string,preset?:IllustrationPrompt)=>void (async()=>{
         const file=selected;
         if(!file||illustrating)return;
         illustrating=true;illustrateBtn.disabled=true;
         // The chat's thinking dots at the end of the tab while it is made, then the illustration in their place.
         const pending=document.createElement('div');pending.className='code-animation-pending code-illustrate-pending';
         const dots=document.createElement('div');dots.className='chat-loading';dots.innerHTML='<span></span><span></span><span></span>';
-        const label=document.createElement('span');label.className='code-animation-pending-label';label.textContent=`Illustrating ${file.path}…`;
+        const label=document.createElement('span');label.className='code-animation-pending-label';label.textContent=preset?`Drawing a ${preset.label.toLowerCase()} of ${file.path}…`:`Illustrating ${file.path}…`;
         pending.append(dots,label);structPane.append(pending);pending.scrollIntoView({block:'nearest',behavior:'smooth'});
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         try{
             const made=await requestDiagram({
-                topic:ask?`${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)`
+                topic:preset?illustrationPresetTopic(preset,file.path,ask):ask?`${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)`
                     :`A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure?', a different point from the lesson\'s own diagram':''}.`,
                 context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`].join('\n'),
                 code:{path:file.path,lines:file.source.split('\n')},structure:file.structure});
@@ -412,7 +425,7 @@ export function setupCodePanel(): void {
     const pinnedIllustrations=pinnedIllustrationsButton(()=>selected?{lesson:lessonId(),path:selected.path}:null,
         rec=>window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:rec.path,diagram:rec.diagram}})));
     // A− · size · A+: the illustrations' size, as the code's font tools set the code's (kept per browser).
-    structTools.append(illustrationSizeTools(),illustrateBtn,pinnedIllustrations.el);topTools.append(structTools);
+    structTools.append(illustrationSizeTools(),illustrateBtn,illustratePresets,pinnedIllustrations.el);topTools.append(structTools);
     // 🎬 Animate is the Animation tab's: an animation of this file's diagram, made there.
     animTools.prepend(animateBtn);
     let animating=false;

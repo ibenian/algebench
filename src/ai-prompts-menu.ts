@@ -9,7 +9,9 @@ import { menuPlacement } from '/menu-placement.js';
 export interface AiMenuItem {
     label: string;
     /** The ask, built when the item is clicked; null sends nothing. */
-    ask: () => AiAsk | null;
+    ask?: () => AiAsk | null;
+    /** In place of an ask: what the item does itself when clicked (the menu only closes first). */
+    run?: (e: MouseEvent) => void;
     /** Whether the item is offered now (checked when the menu opens). */
     shown?: () => boolean;
     /** Whether the item can be used now (checked when the menu opens). */
@@ -51,7 +53,8 @@ export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
         item.textContent = entry.label;
         item.addEventListener('click', (e) => {
             close();
-            const ask = entry.ask();
+            if (entry.run) { entry.run(e); return; }
+            const ask = entry.ask?.() ?? null;
             if (!ask) return;
             o.beforeSend?.();
             sendAiPrompt(ask, e, { silent: o.silent });

@@ -34,6 +34,15 @@ unique in the diagram. Kinds and their content:
 - heap: "items" in array order (drawn as the complete tree); trie: "words"
 - graph: "nodes" (ids, or {"id","tone"}), "edges": [[from, to] or [from, to, weight]], "directed": true,
   "layout": layered|circle|row|grid
+- sequence: a UML sequence diagram, for who calls whom in time order. "participants": [{"id","name","type":
+  object|actor}] left to right ("lim: Limiter"; an actor for a person or an outside caller); "messages" in time
+  order, each a message {"from","to","text","type": sync|async|return|create} (sync, a call, is the default; a
+  return is the reply, from the callee back to its caller, with the value; from == to is a call to itself), a note
+  {"note","over": id or [id, id]} (a comment over lifelines: the state or the reason at that moment; "\\n"
+  breaks it into lines), or a
+  fragment {"fragment": alt|opt|loop|par|break|critical, "label": "[guard]", "messages": [...], "else": [{"label":
+  "[else]", "messages": [...]}]}. Calls are numbered for you; activation bars follow each call to its reply. One
+  sequence item is the whole diagram; its parts are addressed "seq.lim", "seq.m2" (messages m1, m2, … in order)
 An item is a bare value or {"id","value","tone","label"}. Values: numbers, strings, booleans, null (∅), {"tex": "..."}.
 
 Addresses (what connections point at): a shape's id, then its element, joined by dots: "nums", "nums.2" (position),

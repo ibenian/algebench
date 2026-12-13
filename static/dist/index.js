@@ -24093,6 +24093,25 @@ var SIDES$1 = [
 	"left",
 	"right"
 ];
+/** A UML sequence diagram's lifeline: an object (a box) or an actor (a stick figure), named `name` (`lim: Limiter`). */
+var SEQ_PARTICIPANTS = ["object", "actor"];
+/** A message's kind, as UML draws it: a call (solid, filled head), an async signal (solid, open head), a reply
+*  (dashed, open head), or the creation of the receiver (dashed, open head, «create»). */
+var SEQ_MESSAGES = [
+	"sync",
+	"async",
+	"return",
+	"create"
+];
+/** A combined fragment's operator: alternatives, an option, a loop, parallel parts, a break, a critical region. */
+var SEQ_FRAGMENTS = [
+	"alt",
+	"opt",
+	"loop",
+	"par",
+	"break",
+	"critical"
+];
 var KINDS$2 = [
 	"value",
 	"text",
@@ -24111,7 +24130,8 @@ var KINDS$2 = [
 	"tree",
 	"heap",
 	"trie",
-	"graph"
+	"graph",
+	"sequence"
 ];
 /** A database table's column: its name, the key it is (if any), or `more`: a "…" standing for columns not drawn. */
 var COL_KEYS = [
@@ -24500,6 +24520,120 @@ var Builder = class {
 		};
 	}
 	/**
+	* A UML sequence diagram: its `participants` (lifelines, left to right) and its `messages` in time order, each a
+	* message {from, to, text, type}, a note {note, over} or a fragment {fragment, label, messages, else}. Every
+	* participant, message, note and fragment has an address under the shape's (`seq.lim`, `seq.m3`, `seq.n1`,
+	* `seq.f1`); messages are numbered in order (calls and signals, not replies) unless `numbered` is false.
+	*/
+	sequence(raw, base, where) {
+		const participants = [], ids = /* @__PURE__ */ new Set();
+		(Array.isArray(raw.participants) ? raw.participants.slice(0, 16) : []).forEach((r, i) => {
+			const w = `${where}.participants[${i}]`;
+			if (!this.spend(w)) return;
+			const o = isObj$3(r) ? r : { id: r };
+			const id = this.id(o.id, `p${i}`, w);
+			if (ids.has(id)) {
+				this.problems.push(`${w}: "${id}" is used twice`);
+				return;
+			}
+			ids.add(id);
+			this.address(`${base}.${id}`, w);
+			const p = {
+				id,
+				name: this.text(o.name ?? o.label ?? id, w),
+				type: pick(o.type, SEQ_PARTICIPANTS, "object")
+			};
+			const tone = this.tone(o.tone, w);
+			if (tone) p.tone = tone;
+			participants.push(p);
+		});
+		if (!participants.length) this.problems.push(`${where}: a sequence needs participants`);
+		const numbered = raw.numbered !== false;
+		let n = 0, steps = 0;
+		const counters = {
+			m: 0,
+			n: 0,
+			f: 0
+		};
+		const own = (v, k, w) => {
+			let id = typeof v === "string" && ID$1.test(v) && !this.addresses.has(`${base}.${v}`) ? v : "";
+			while (!id || this.addresses.has(`${base}.${id}`)) id = `${k}${++counters[k]}`;
+			this.address(`${base}.${id}`, w);
+			return id;
+		};
+		const list = (v, w, depth) => {
+			const out = [];
+			(Array.isArray(v) ? v : []).forEach((r, i) => {
+				const ww = `${w}[${i}]`;
+				if (!isObj$3(r) || ++steps > LIMITS.items || !this.spend(ww)) return;
+				const tone = this.tone(r.tone, ww);
+				if (r.fragment !== void 0) {
+					if (depth >= 4) {
+						this.problems.push(`${ww}: fragments nested too deep; left out`);
+						return;
+					}
+					const f = {
+						t: "frag",
+						id: own(r.id, "f", ww),
+						op: pick(r.fragment, SEQ_FRAGMENTS, "opt"),
+						steps: list(r.messages, `${ww}.messages`, depth + 1),
+						else: []
+					};
+					const label = this.optText(r.label, ww);
+					if (label !== void 0) f.label = label;
+					if (tone) f.tone = tone;
+					for (const [k, e] of (Array.isArray(r.else) ? r.else : r.else !== void 0 ? [r.else] : []).slice(0, 6).entries()) {
+						if (!isObj$3(e)) continue;
+						const part = { steps: list(e.messages, `${ww}.else[${k}].messages`, depth + 1) };
+						const l = this.optText(e.label, `${ww}.else[${k}]`);
+						if (l !== void 0) part.label = l;
+						f.else.push(part);
+					}
+					out.push(f);
+				} else if (r.note !== void 0) {
+					const over = (Array.isArray(r.over) ? r.over : [r.over]).filter((x) => typeof x === "string" && ids.has(x)).slice(0, 2);
+					if (!over.length) {
+						this.problems.push(`${ww}: a note needs "over": a participant (or two)`);
+						return;
+					}
+					const note = {
+						t: "note",
+						id: own(r.id, "n", ww),
+						over,
+						text: this.text(r.note, ww)
+					};
+					if (tone) note.tone = tone;
+					out.push(note);
+				} else {
+					const from = String(r.from ?? ""), to = String(r.to ?? "");
+					if (!ids.has(from) || !ids.has(to)) {
+						this.problems.push(`${ww}: ${!ids.has(from) ? from : to} is not a participant`);
+						return;
+					}
+					const type = pick(r.type, SEQ_MESSAGES, "sync");
+					const m = {
+						t: "msg",
+						id: own(r.id, "m", ww),
+						from,
+						to,
+						type,
+						text: this.text(r.text ?? r.label ?? "", ww)
+					};
+					if (numbered && type !== "return") m.n = ++n;
+					if (tone) m.tone = tone;
+					out.push(m);
+				}
+			});
+			return out;
+		};
+		return {
+			id: "",
+			kind: "sequence",
+			participants,
+			steps: list(raw.messages, `${where}.messages`, 0)
+		};
+	}
+	/**
 	* One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
 	*/
 	shape(raw, path, depth, where, nested = false) {
@@ -24727,6 +24861,10 @@ var Builder = class {
 					...common
 				} : null;
 			}
+			case "sequence": return {
+				...this.sequence(raw, path, w),
+				...common
+			};
 		}
 	}
 	ends(v, where) {
@@ -25617,10 +25755,35 @@ function primBounds(prims, measure = estimateMeasure) {
 /** The anchor of a shape's whole box (its label and note too), kept while laying out and dropped from the result. */
 var BOX = "#box";
 var Engine = class {
-	constructor(m, margins = /* @__PURE__ */ new Map()) {
+	constructor(m, margins = /* @__PURE__ */ new Map(), links = []) {
 		this.joins = /* @__PURE__ */ new Map();
 		this.m = m;
 		this.margins = margins;
+		this.labelLinks = links.filter((k) => k.label);
+	}
+	/**
+	* The room a group's gaps need for the labels of links between its items: for each boundary between two places
+	* (columns of a row, rows of a column), the most any labelled link crossing it needs there. A label is drawn on its
+	* link, at the middle, so a link between neighbours needs its label's width across (its height down) plus some air,
+	* shared out over the boundaries it crosses.
+	*/
+	linkGaps(items, placeOf, count, across) {
+		const need = new Array(Math.max(0, count - 1)).fill(0);
+		if (!this.labelLinks.length || count < 2) return need;
+		const owned = items.map((k) => shapeIds(k));
+		const placeAt = (addr) => {
+			const i = owned.findIndex((ids) => ids.some((id) => addr === id || addr.startsWith(`${id}.`)));
+			return i < 0 ? -1 : placeOf(i);
+		};
+		for (const k of this.labelLinks) {
+			const a = k.from.map(placeAt).filter((x) => x >= 0), b = k.to.map(placeAt).filter((x) => x >= 0);
+			if (!a.length || !b.length) continue;
+			const lo = Math.min(...a, ...b), hi = Math.max(...a, ...b);
+			if (lo === hi) continue;
+			const room = across ? this.m.text(k.label, 11) + 8 + 28 : 45.4;
+			for (let g = lo; g < hi; g++) need[g] = Math.max(need[g], room / (hi - lo));
+		}
+		return need;
 	}
 	textBox(text, size, cls, owner, anchor = "middle") {
 		const l = new Laid();
@@ -25793,6 +25956,7 @@ var Engine = class {
 			case "heap":
 			case "trie": return this.tree(s.root, s.id, s.binary, s.kind === "trie");
 			case "graph": return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
+			case "sequence": return this.sequence(s);
 		}
 	}
 	value(s) {
@@ -25946,8 +26110,9 @@ var Engine = class {
 				if (sc === 1) cw[c] = Math.max(cw[c], k.w);
 				if (sr === 1) rh[r] = Math.max(rh[r], k.h);
 			});
-			const xs = cw.map((_, i) => cw.slice(0, i).reduce((a, b) => a + b + s.gap, 0));
-			const ys = rh.map((_, i) => rh.slice(0, i).reduce((a, b) => a + b + s.gap * 1.3, 0));
+			const colGap = this.linkGaps(s.items, (i) => places[i][0], nc, true), rowGap = this.linkGaps(s.items, (i) => places[i][1], nr, false);
+			const xs = cw.map((_, i) => cw.slice(0, i).reduce((a, b, k) => a + b + Math.max(s.gap, colGap[k] ?? 0), 0));
+			const ys = rh.map((_, i) => rh.slice(0, i).reduce((a, b, k) => a + b + Math.max(s.gap * 1.3, rowGap[k] ?? 0), 0));
 			kids.forEach((k, i) => {
 				const [c, r] = places[i], [sc, sr] = s.items[i].span ?? [1, 1];
 				const roomW = xs[Math.min(nc - 1, c + sc - 1)] + cw[Math.min(nc - 1, c + sc - 1)] - xs[c];
@@ -25956,18 +26121,20 @@ var Engine = class {
 			});
 		} else if (s.layout === "row") {
 			const h = Math.max(0, ...kids.map((k) => k.h));
+			const gaps = this.linkGaps(s.items, (i) => i, kids.length, true);
 			let x = 0;
-			for (const k of kids) {
+			kids.forEach((k, i) => {
 				inner.add(k, x, offset(k.h, h));
-				x += k.w + s.gap;
-			}
+				x += k.w + Math.max(s.gap, gaps[i] ?? 0);
+			});
 		} else {
 			const w = Math.max(0, ...kids.map((k) => k.w));
+			const gaps = this.linkGaps(s.items, (i) => i, kids.length, false);
 			let y = 0;
-			for (const k of kids) {
+			kids.forEach((k, i) => {
 				inner.add(k, offset(k.w, w), y);
-				y += k.h + s.gap;
-			}
+				y += k.h + Math.max(s.gap, gaps[i] ?? 0);
+			});
 		}
 		inner.fit(this.m);
 		if (!s.frame) return inner;
@@ -26802,6 +26969,516 @@ var Engine = class {
 		}
 		return normalize(l, this.m);
 	}
+	/**
+	* A UML sequence diagram: a head per participant (a box, or a stick figure for an actor) over its dashed lifeline;
+	* each message a horizontal arrow in time order, its label above it (a call solid with a filled head, a signal
+	* solid with an open head, a reply or a creation dashed with an open head; a message to itself a loop on its
+	* lifeline); an activation bar on a lifeline from the call it receives to the reply it sends; notes as dog-eared
+	* boxes over their lifelines; fragments as frames with their operator in a tab and each guard in brackets.
+	* Columns are spaced so every label fits between the lifelines it joins.
+	*/
+	sequence(s) {
+		const l = new Laid(), base = s.id, ps = s.participants;
+		if (!ps.length) return l.add(this.textBox("∅ (no participants)", FONT$1, "sv-empty", base), 0, 0);
+		const LABEL = 11.5, NOTE = 11, col = new Map(ps.map((p, i) => [p.id, i]));
+		const headW = ps.map((p) => Math.max(72, this.m.text(p.name, FONT$1) + 22));
+		const msgText = (m) => `${m.n !== void 0 ? `${m.n}: ` : ""}${m.type === "create" ? "«create» " : ""}${m.text}`;
+		const flat = (steps, out = []) => {
+			for (const st of steps) {
+				out.push(st);
+				if (st.t === "frag") {
+					flat(st.steps, out);
+					for (const e of st.else) flat(e.steps, out);
+				}
+			}
+			return out;
+		};
+		const all = flat(s.steps);
+		const cx = headW.map(() => 0);
+		for (let i = 1; i < ps.length; i++) cx[i] = cx[i - 1] + headW[i - 1] / 2 + headW[i] / 2 + 36;
+		const widen = (i, need) => {
+			const gap = cx[i] - cx[i - 1];
+			if (gap < need) for (let k = i; k < ps.length; k++) cx[k] += need - gap;
+		};
+		let right = 0;
+		for (let pass = 0; pass < 2; pass++) for (const st of all) if (st.t === "msg") {
+			const a = col.get(st.from), b = col.get(st.to), w = this.m.text(msgText(st), LABEL);
+			if (a === b) {
+				if (a + 1 < ps.length) widen(a + 1, w + 52);
+				else right = Math.max(right, w + 44);
+			} else {
+				const lo = Math.min(a, b), hi = Math.max(a, b), gap = cx[hi] - cx[lo];
+				if (gap < w + 30) for (let k = hi; k < ps.length; k++) cx[k] += w + 30 - gap;
+			}
+		} else if (st.t === "note") {
+			const w = Math.max(...st.text.split(/\r?\n/).map((t) => this.m.text(t.trim(), NOTE))) + 18, a = col.get(st.over[0]);
+			if (st.over.length === 1 && a + 1 < ps.length) widen(a + 1, w / 2 + headW[a + 1] / 2 + 8);
+			if (st.over.length === 1 && a + 1 === ps.length) right = Math.max(right, w / 2 - headW[a] / 2);
+		}
+		const pad = Math.max(headW[0] / 2, ...all.filter((st) => st.t === "note" && st.over.length === 1 && col.get(st.over[0]) === 0).map((st) => (Math.max(...st.text.split(/\r?\n/).map((t) => this.m.text(t.trim(), NOTE))) + 18) / 2)) + 30;
+		for (let i = 0; i < ps.length; i++) cx[i] += pad;
+		const headH = ps.some((p) => p.type === "actor") ? 56 : 30;
+		const life = [], heads = [];
+		ps.forEach((p, i) => {
+			const x = cx[i], path = `${base}.${p.id}`, tone = toneCls(p.tone);
+			if (p.type === "actor") {
+				const cls = `sv-seq-actor${tone}`;
+				heads.push({
+					t: "circle",
+					cx: x,
+					cy: 7,
+					r: 6,
+					cls,
+					own: path
+				}, {
+					t: "path",
+					pts: [{
+						x,
+						y: 13
+					}, {
+						x,
+						y: 28
+					}],
+					kind: "line",
+					cls,
+					own: path
+				}, {
+					t: "path",
+					pts: [{
+						x: x - 9,
+						y: 18
+					}, {
+						x: x + 9,
+						y: 18
+					}],
+					kind: "line",
+					cls,
+					own: path
+				}, {
+					t: "path",
+					pts: [
+						{
+							x: x - 8,
+							y: 38
+						},
+						{
+							x,
+							y: 28
+						},
+						{
+							x: x + 8,
+							y: 38
+						}
+					],
+					kind: "line",
+					cls,
+					own: path
+				}, {
+					t: "text",
+					x,
+					y: 48,
+					text: p.name,
+					size: FONT$1,
+					cls: "sv-seq-name",
+					anchor: "middle",
+					own: path
+				});
+				l.anchors.set(path, {
+					x: x - headW[i] / 2,
+					y: 0,
+					w: headW[i],
+					h: headH
+				});
+			} else {
+				heads.push({
+					t: "rect",
+					x: x - headW[i] / 2,
+					y: headH - 30,
+					w: headW[i],
+					h: 30,
+					r: 3,
+					cls: `sv-box sv-seq-head${tone}`,
+					id: path
+				}, {
+					t: "text",
+					x,
+					y: headH - 15,
+					text: p.name,
+					size: FONT$1,
+					cls: "sv-seq-name",
+					anchor: "middle",
+					own: path
+				});
+				l.anchors.set(path, {
+					x: x - headW[i] / 2,
+					y: headH - 30,
+					w: headW[i],
+					h: 30
+				});
+			}
+		});
+		const open = ps.map(() => []), bars = [];
+		const depth = (i) => open[i].length;
+		const edgeX = (i, towards) => cx[i] + (depth(i) ? 5 + (depth(i) - 1) * 5 : 0) * Math.sign(towards - cx[i]);
+		const steps = [], frames = [], plates = [];
+		let y = headH + 16;
+		const lo = (st) => st.t === "msg" ? Math.min(col.get(st.from), col.get(st.to)) : st.t === "note" ? Math.min(...st.over.map((o) => col.get(o))) : Math.min(...[...st.steps, ...st.else.flatMap((e) => e.steps)].map(lo), ps.length - 1);
+		const hi = (st) => st.t === "msg" ? Math.max(col.get(st.from), col.get(st.to)) : st.t === "note" ? Math.max(...st.over.map((o) => col.get(o))) : Math.max(...[...st.steps, ...st.else.flatMap((e) => e.steps)].map(hi), 0);
+		const walk = (list, nest) => {
+			for (const st of list) {
+				const path = `${base}.${st.id}`, from = steps.length;
+				if (st.t === "msg") {
+					const a = col.get(st.from), b = col.get(st.to), text = msgText(st), tone = toneCls(st.tone);
+					const dashed = st.type === "return" || st.type === "create", filled = st.type === "sync";
+					const cls = `sv-edge sv-seq-msg line-${dashed ? "dashed" : "solid"}${tone}`;
+					y += 18;
+					if (a === b) {
+						const x0 = edgeX(a, cx[a] + 1), w = this.m.text(text, LABEL);
+						steps.push({
+							t: "text",
+							x: x0 + 8,
+							y: y - 8,
+							text,
+							size: LABEL,
+							cls: "sv-seq-label",
+							anchor: "start"
+						});
+						const pts = [
+							{
+								x: x0,
+								y
+							},
+							{
+								x: x0 + 30,
+								y
+							},
+							{
+								x: x0 + 30,
+								y: y + 18
+							},
+							{
+								x: x0 + (st.type === "sync" ? 10 : 0),
+								y: y + 18
+							}
+						];
+						steps.push(...this.seqArrow(pts, cls, filled));
+						l.anchors.set(path, {
+							x: x0,
+							y: y - 16,
+							w: Math.max(30, w + 8),
+							h: 34
+						});
+						if (st.type === "sync") {
+							open[a].push(y + 18);
+							bars.push({
+								i: a,
+								y0: y + 18,
+								y1: y + 28,
+								level: depth(a),
+								own: path
+							});
+							open[a].pop();
+						}
+						y += 28;
+					} else {
+						if (st.type === "sync") open[b].push(y);
+						else if (st.type === "return") {
+							const start = open[a].pop();
+							if (start !== void 0) bars.push({
+								i: a,
+								y0: start,
+								y1: y,
+								level: depth(a) + 1,
+								own: `${base}.${ps[a].id}`
+							});
+						}
+						const x0 = edgeX(a, cx[b]), x1 = st.type === "return" ? edgeX(b, cx[a]) : cx[b] + (st.type === "sync" ? 5 * Math.sign(cx[a] - cx[b]) : 0);
+						steps.push({
+							t: "text",
+							x: (x0 + x1) / 2,
+							y: y - 8,
+							text,
+							size: LABEL,
+							cls: "sv-seq-label",
+							anchor: "middle"
+						});
+						steps.push(...this.seqArrow([{
+							x: x0,
+							y
+						}, {
+							x: x1,
+							y
+						}], cls, filled));
+						const w = this.m.text(text, LABEL);
+						l.anchors.set(path, {
+							x: Math.min(x0, x1, (x0 + x1 - w) / 2),
+							y: y - 16,
+							w: Math.max(Math.abs(x1 - x0), w),
+							h: 20
+						});
+						y += 10;
+					}
+				} else if (st.t === "note") {
+					const cols = st.over.map((o) => col.get(o)), a = Math.min(...cols), b = Math.max(...cols);
+					const lines = st.text.split(/\r?\n/).map((t) => t.trim()).filter(Boolean).slice(0, 6), lh = Math.round(NOTE * 1.35);
+					const tw = Math.max(0, ...lines.map((t) => this.m.text(t, NOTE))), w = Math.max(tw + 18, cx[b] - cx[a] + 40), x = (cx[a] + cx[b]) / 2 - w / 2, h = lh * Math.max(1, lines.length) + 12;
+					y += 8;
+					steps.push({
+						t: "path",
+						pts: [
+							{
+								x,
+								y
+							},
+							{
+								x: x + w - 8,
+								y
+							},
+							{
+								x: x + w,
+								y: y + 8
+							},
+							{
+								x: x + w,
+								y: y + h
+							},
+							{
+								x,
+								y: y + h
+							}
+						],
+						kind: "closed",
+						cls: `sv-seq-note${toneCls(st.tone)}`,
+						id: path
+					}, {
+						t: "path",
+						pts: [
+							{
+								x: x + w - 8,
+								y
+							},
+							{
+								x: x + w - 8,
+								y: y + 8
+							},
+							{
+								x: x + w,
+								y: y + 8
+							}
+						],
+						kind: "line",
+						cls: "sv-seq-note-fold"
+					}, ...lines.map((t, k) => ({
+						t: "text",
+						x: x + w / 2,
+						y: y + 6 + lh * (k + .5),
+						text: t,
+						size: NOTE,
+						cls: "sv-seq-note-text",
+						anchor: "middle"
+					})));
+					l.anchors.set(path, {
+						x,
+						y,
+						w,
+						h
+					});
+					y += h + 4;
+				} else {
+					const a = lo(st), b = hi(st), inset = nest * 7;
+					let x0 = cx[a] - Math.max(headW[a] / 2, 40) - 14 + inset, x1 = cx[b] + Math.max(headW[b] / 2, 40) + 14 - inset;
+					const top = y + 10, op = st.op, opW = this.m.text(op, 10.5) + 14;
+					y = top + 18;
+					const guardAt = [];
+					if (st.label !== void 0) guardAt.push({
+						text: st.label,
+						dx: "tab",
+						y: top + 10
+					});
+					const inner = steps.length;
+					walk(st.steps, nest + 1);
+					const seps = [];
+					for (const e of st.else) {
+						y += 8;
+						seps.push(y);
+						if (e.label !== void 0) guardAt.push({
+							text: e.label,
+							dx: "edge",
+							y: y + 10
+						});
+						y += 16;
+						walk(e.steps, nest + 1);
+					}
+					y += 10;
+					const held = primBounds(steps.slice(inner), this.m);
+					if (held) {
+						x0 = Math.min(x0, held.x - 10);
+						x1 = Math.max(x1, held.x + held.w + 10);
+					}
+					for (const g of guardAt) x1 = Math.max(x1, x0 + (g.dx === "tab" ? opW + 8 : 8) + this.m.text(g.text, LABEL) + 12);
+					for (const sy of seps) frames.push({
+						t: "path",
+						pts: [{
+							x: x0,
+							y: sy
+						}, {
+							x: x1,
+							y: sy
+						}],
+						kind: "line",
+						cls: "sv-seq-frame line-dashed",
+						own: path
+					});
+					const guards = guardAt.flatMap((g) => {
+						const gx = x0 + (g.dx === "tab" ? opW + 8 : 8), gw = this.m.text(g.text, LABEL);
+						return [{
+							t: "rect",
+							x: gx - 3,
+							y: g.y - 8,
+							w: gw + 6,
+							h: 16,
+							r: 3,
+							cls: "sv-label-bg"
+						}, {
+							t: "text",
+							x: gx,
+							y: g.y,
+							text: g.text,
+							size: LABEL,
+							cls: "sv-seq-guard",
+							anchor: "start"
+						}];
+					});
+					const cls = `sv-seq-frame${toneCls(st.tone)}`;
+					frames.push({
+						t: "rect",
+						x: x0,
+						y: top,
+						w: x1 - x0,
+						h: y - top,
+						r: 0,
+						cls,
+						id: path
+					}, {
+						t: "path",
+						pts: [
+							{
+								x: x0,
+								y: top
+							},
+							{
+								x: x0 + opW,
+								y: top
+							},
+							{
+								x: x0 + opW,
+								y: top + 12
+							},
+							{
+								x: x0 + opW - 6,
+								y: top + 18
+							},
+							{
+								x: x0,
+								y: top + 18
+							}
+						],
+						kind: "closed",
+						cls: `sv-seq-tab${toneCls(st.tone)}`,
+						own: path
+					}, {
+						t: "text",
+						x: x0 + 7,
+						y: top + 9,
+						text: op,
+						size: 10.5,
+						cls: "sv-seq-op",
+						anchor: "start",
+						own: path
+					});
+					plates.push(...guards.map((g) => ({
+						...g,
+						own: path
+					})));
+					l.anchors.set(path, {
+						x: x0,
+						y: top,
+						w: x1 - x0,
+						h: y - top
+					});
+				}
+				stamp(steps, path, from);
+			}
+		};
+		walk(s.steps, 0);
+		ps.forEach((p, i) => {
+			for (const start of open[i].splice(0)) bars.push({
+				i,
+				y0: start,
+				y1: y + 4,
+				level: 1,
+				own: `${base}.${p.id}`
+			});
+		});
+		y += 14;
+		ps.forEach((p, i) => life.push({
+			t: "path",
+			pts: [{
+				x: cx[i],
+				y: headH
+			}, {
+				x: cx[i],
+				y
+			}],
+			kind: "line",
+			cls: "sv-seq-lifeline line-dashed",
+			own: `${base}.${p.id}`
+		}));
+		const barPrims = bars.map((b) => ({
+			t: "rect",
+			x: cx[b.i] - 5 + (b.level - 1) * 5,
+			y: b.y0 - 3,
+			w: 10,
+			h: Math.max(8, b.y1 - b.y0 + 6),
+			r: 1,
+			cls: "sv-seq-bar",
+			own: b.own
+		}));
+		l.prims.push(...frames, ...life, ...barPrims, ...heads, ...plates, ...steps);
+		l.w = cx[ps.length - 1] + Math.max(headW[ps.length - 1] / 2, right) + 30;
+		l.h = y;
+		return normalize(l, this.m);
+	}
+	/** A sequence message's arrow along `pts`: a filled head for a call, an open one (two strokes) otherwise. */
+	seqArrow(pts, cls, filled) {
+		if (filled) return arrowPrims(pts, cls, 8);
+		const tip = pts[pts.length - 1], from = pts[pts.length - 2], d = dist(from, tip) || 1;
+		const ux = (tip.x - from.x) / d, uy = (tip.y - from.y) / d, back = {
+			x: tip.x - ux * 8,
+			y: tip.y - uy * 8
+		};
+		return [{
+			t: "path",
+			pts,
+			kind: "line",
+			cls
+		}, {
+			t: "path",
+			pts: [
+				{
+					x: back.x - uy * 4.5,
+					y: back.y + ux * 4.5
+				},
+				tip,
+				{
+					x: back.x + uy * 4.5,
+					y: back.y - ux * 4.5
+				}
+			],
+			kind: "line",
+			cls: cls.replace("line-dashed", "line-solid")
+		}];
+	}
 	/** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
 	edge(l, e, base, R, centerOf, pairs, nodes) {
 		{
@@ -27182,7 +27859,7 @@ function shapeIds(s, out = []) {
 	return out;
 }
 function placeAll$1(d, measure, margins) {
-	const e = new Engine(measure, margins);
+	const e = new Engine(measure, margins, d.links);
 	const l = e.shape(d.root);
 	const ids = shapeIds(d.root).sort((a, b) => b.length - a.length);
 	const owner = (addr) => ids.find((id) => addr === id || addr.startsWith(`${id}.`));
@@ -33376,7 +34053,11 @@ function makeAiPromptsMenu(o) {
 		item.textContent = entry.label;
 		item.addEventListener("click", (e) => {
 			close();
-			const ask = entry.ask();
+			if (entry.run) {
+				entry.run(e);
+				return;
+			}
+			const ask = entry.ask?.() ?? null;
 			if (!ask) return;
 			o.beforeSend?.();
 			sendAiPrompt(ask, e, { silent: o.silent });
@@ -33412,6 +34093,69 @@ function makeAiPromptsMenu(o) {
 	});
 	wrap.append(toggle, menu);
 	return wrap;
+}
+//#endregion
+//#region src/illustration-prompts.ts
+var ILLUSTRATION_PROMPTS = [
+	{
+		label: "Sequence diagram",
+		description: "Who calls whom, in time order: one request end to end",
+		prompt: "A UML sequence diagram of this code, as one item of kind \"sequence\": follow one call or request end to end with real example values. Participants are the callers, objects, functions, services and threads that take part (an outside caller or a person as an actor), named as UML does (\"lim: SlidingCounter\"), left to right in the order they first take part. Each call is a sync message labelled \"name(args)\", answered by a return message with the value; a signal or a queued job is async; a call to itself goes from and to the same participant. Put alt / opt / loop fragments around the messages that depend on a condition or repeat, with the guard in brackets (\"[estimate ≥ limit]\", \"[else]\"). Add a note over a lifeline wherever the state or the reason matters at that moment (the values just computed, why a branch is taken). Only the messages on the path followed; the caption says what the run shows."
+	},
+	{
+		label: "Activity diagram",
+		description: "The steps and decisions of the work, as a flow",
+		prompt: "An activity diagram of this code: the work it does as a flow, from a start node to an end node. Actions are round boxes, decisions are pill boxes with a question, and the edges from a decision are labelled with their condition (yes/no, the guard). Steps that run at the same time sit side by side in a group labelled \"in parallel\". Use a directed graph or boxes in a column with links; laid out top to bottom."
+	},
+	{
+		label: "Collaboration diagram",
+		description: "The objects that work together, and the messages between them",
+		prompt: "A collaboration (communication) diagram of this code: the objects or components that work together as boxes, placed by how they relate rather than in time order, each link between two of them carrying the numbered messages sent along it (\"1. get(key)\", \"2. put(key, v)\"). Each object once; each pair of collaborators joined by one link."
+	},
+	{
+		label: "Entity relationship diagram",
+		description: "The entities this code stores, their fields and how they relate",
+		prompt: "An entity relationship diagram of the data this code stores or works on: each entity as a table whose columns are its fields (mark the key with \"key\": pk, a reference with fk), and a link between related entities labelled with the relationship and its cardinality (1–1, 1–N, N–M). Include an example row where it helps. Only the entities this code really has."
+	},
+	{
+		label: "Class diagram",
+		description: "The classes, their fields and methods, and how they relate",
+		prompt: "A class diagram of this code: each class (or record, interface) as a box with its name as the title and fields listing its attributes and then its methods, each with a short type or signature. Links between classes for inheritance (\"extends\", arrow to the parent), composition and aggregation (\"has\", with the multiplicity) and use (\"uses\", dashed). Only the classes and members this code defines or relies on."
+	},
+	{
+		label: "State machine diagram",
+		description: "The states something goes through, and what moves it between them",
+		prompt: "A state machine diagram of this code: the states of the thing it manages (an object, a request, a connection, a resource) as round boxes, the start state marked, the final states marked, and a directed link for each transition labelled \"event [guard] / action\" with what triggers it in the code. Use a directed graph or boxes with links. Every state the code can reach; no state it cannot."
+	},
+	{
+		label: "Use case diagram",
+		description: "Who uses this code, and what they can do with it",
+		prompt: "A use case diagram of this code: the actors who use it (people, callers, other systems) as boxes outside, the system as a framed group titled with its name, and each use case (what an actor can do with it, named by a verb) as a pill box inside. Links join each actor to the use cases they take part in; \"include\" and \"extend\" between use cases as dashed links with that label."
+	},
+	{
+		label: "Component diagram",
+		description: "The parts of the system, and the interfaces between them",
+		prompt: "A component diagram of this code: its components (modules, classes that stand for a part, services, stores) as boxes, grouped in framed groups by layer or boundary, each showing in its fields the interface it offers. Links from a component to the ones it depends on, labelled with the interface or call used. The structure, not the order of calls."
+	},
+	{
+		label: "System diagram",
+		description: "The whole system: clients, services, stores and the traffic between them",
+		prompt: "A system (architecture) diagram of what this code is part of: the clients, servers or services, caches, queues and databases as boxes, grouped by tier or network boundary in framed groups, with links for the requests and data that flow between them, labelled with what flows (and the protocol where it matters). Mark where this code runs. The whole picture at a glance, not the code's internals."
+	},
+	{
+		label: "Dependency diagram",
+		description: "What depends on what: modules, functions or tasks",
+		prompt: "A dependency diagram of this code: its modules, functions or tasks as the nodes of a directed graph (layered layout), an edge from each one to what it depends on (imports, calls, needs first). Mark the roots and the leaves, and any cycle with a bad tone. Only real dependencies in this code."
+	},
+	{
+		label: "Flow diagram",
+		description: "The control flow: the branches and loops, step by step",
+		prompt: "A flow diagram (flowchart) of this code: its control flow from start to end. Each step is a box with what it does, each decision a pill box with its condition and labelled yes/no edges, each loop an edge back to where it starts. Use a directed graph or boxes in a column with links, top to bottom, with the code's own names."
+	}
+];
+/** The topic sent to the diagram expert for a preset: its request, focused by what the learner asked (if anything). */
+function illustrationPresetTopic(preset, path, ask) {
+	return `${preset.prompt}${ask ? ` Focus on: ${ask}.` : ""} It is of ${path}: use its own names, data and steps.`;
 }
 //#endregion
 //#region src/code-watch.ts
@@ -34626,7 +35370,24 @@ function setupCodePanel() {
 	illustrateBtn.addEventListener("click", () => {
 		if (selected && !illustrating) openPromptRow(illustrateBtn, "✦ Illustrate", "What should it show? (optional: empty draws the key idea)", (ask) => illustrate(ask));
 	});
-	const illustrate = (ask) => void (async () => {
+	const illustratePresets = makeAiPromptsMenu({
+		className: "code-illustrate-presets",
+		buttonClassName: "code-prompts-btn code-illustrate-presets-btn",
+		title: "Diagram presets: a sequence, class, state… diagram of this code",
+		ariaLabel: "Diagram presets: draw a kind of diagram of this code",
+		boundsSelector: ".tab-content, #dock-tab-code",
+		items: ILLUSTRATION_PROMPTS.map((preset) => ({
+			label: preset.label,
+			disabled: () => !selected || illustrating,
+			title: () => `${preset.description}\n\nClick to draw · ⌘/Ctrl-click to say what it should show`,
+			run: (e) => {
+				if (!selected || illustrating) return;
+				if (e.metaKey || e.ctrlKey) openPromptRow(illustrateBtn, `✦ ${preset.label}`, `${preset.label}: what should it show? (optional)`, (ask) => illustrate(ask, preset));
+				else illustrate("", preset);
+			}
+		}))
+	});
+	const illustrate = (ask, preset) => void (async () => {
 		const file = selected;
 		if (!file || illustrating) return;
 		illustrating = true;
@@ -34638,7 +35399,7 @@ function setupCodePanel() {
 		dots.innerHTML = "<span></span><span></span><span></span>";
 		const label = document.createElement("span");
 		label.className = "code-animation-pending-label";
-		label.textContent = `Illustrating ${file.path}…`;
+		label.textContent = preset ? `Drawing a ${preset.label.toLowerCase()} of ${file.path}…` : `Illustrating ${file.path}…`;
 		pending.append(dots, label);
 		structPane.append(pending);
 		pending.scrollIntoView({
@@ -34648,7 +35409,7 @@ function setupCodePanel() {
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		try {
 			const made = await requestDiagram({
-				topic: ask ? `${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)` : `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`,
+				topic: preset ? illustrationPresetTopic(preset, file.path, ask) : ask ? `${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)` : `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`,
 				context: [`Lesson: ${state.lessonSpec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n"),
 				code: {
 					path: file.path,
@@ -34678,7 +35439,7 @@ function setupCodePanel() {
 		path: rec.path,
 		diagram: rec.diagram
 	} })));
-	structTools.append(illustrationSizeTools(), illustrateBtn, pinnedIllustrations.el);
+	structTools.append(illustrationSizeTools(), illustrateBtn, illustratePresets, pinnedIllustrations.el);
 	topTools.append(structTools);
 	animTools.prepend(animateBtn);
 	let animating = false;

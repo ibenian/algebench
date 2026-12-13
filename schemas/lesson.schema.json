@@ -4571,6 +4571,142 @@
         }
       ]
     },
+    "structureSequenceStep": {
+      "title": "StructureSequenceStep",
+      "description": "One step of a sequence diagram: a message {from, to, text, type}, a note {note, over} or a fragment {fragment, label, messages, else}.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string",
+              "description": "Its own lifeline for a message to itself."
+            },
+            "text": {
+              "type": "string",
+              "description": "The label on the arrow: a call `name(args)`, a reply its value."
+            },
+            "type": {
+              "enum": [
+                "sync",
+                "async",
+                "return",
+                "create"
+              ],
+              "description": "sync: a call (default); async: a signal; return: the reply; create: makes the receiver."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$"
+            },
+            "note": {
+              "type": "string",
+              "description": "A comment, in a dog-eared box."
+            },
+            "over": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                }
+              ],
+              "description": "The lifeline it sits over, or the two it spans."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            }
+          },
+          "required": [
+            "note",
+            "over"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$"
+            },
+            "fragment": {
+              "enum": [
+                "alt",
+                "opt",
+                "loop",
+                "par",
+                "break",
+                "critical"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "description": "The guard, in brackets: [estimate ≥ limit], [for each key]."
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureSequenceStep"
+              }
+            },
+            "else": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/structureSequenceStep"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              "description": "alt's other operands, each with its guard ([else])."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            }
+          },
+          "required": [
+            "fragment",
+            "messages"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "structureShape": {
       "title": "StructureShape",
       "description": "One shape of a structure diagram, by kind.",
@@ -6185,6 +6321,114 @@
           "required": [
             "kind",
             "nodes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureSequence",
+          "type": "object",
+          "description": "A UML sequence diagram: lifelines left to right, messages top to bottom in time order. Calls draw solid with a filled head, signals solid with an open head, replies and creations dashed; a call opens an activation bar on its receiver until the receiver's reply. Notes are comments over lifelines; fragments (alt, opt, loop, par, break, critical) frame the messages they hold.",
+          "properties": {
+            "kind": {
+              "const": "sequence"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "participants": {
+              "type": "array",
+              "maxItems": 16,
+              "description": "The lifelines, left to right in the order they first take part.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_][\\w-]*$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Shown in its head: an object as `name: Type`, an actor by its role."
+                  },
+                  "type": {
+                    "enum": [
+                      "object",
+                      "actor"
+                    ],
+                    "description": "object (a box, the default) or actor (a stick figure: a person or an outside system)."
+                  },
+                  "tone": {
+                    "$ref": "#/$defs/structureTone"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureSequenceStep"
+              },
+              "description": "In time order: messages, notes and fragments."
+            },
+            "numbered": {
+              "type": "boolean",
+              "description": "Number the calls and signals (1:, 2:, …; replies are not numbered). Default true."
+            }
+          },
+          "required": [
+            "kind",
+            "participants",
+            "messages"
           ],
           "additionalProperties": false
         }

@@ -10,7 +10,7 @@
  * shape it is drawn for. That is what disclosure (disclosure.ts, Visual Cue) shows and hides, piece by piece, over
  * one fixed layout: nothing moves when an element appears.
  */
-import type {Content, Diagram, Field, GEdge, GNode, Item, Shape, Side, TNode, Tone, TRow} from './model.js';
+import type {Content, Diagram, Field, GEdge, GNode, Item, Link, SeqStep, Shape, Side, TNode, Tone, TRow} from './model.js';
 import {type Anchor, type Pt, type Rect, boundaryPoint, center, contains, dist, inflate, overlaps, union} from './geometry.js';
 import {routeLinks} from './route.js';
 
@@ -112,7 +112,34 @@ class Engine {
     readonly m: Measure;
     readonly joins = new Map<string, [string, string]>();
     readonly margins: Map<string, Margins>;
-    constructor(m: Measure, margins = new Map<string, Margins>()) {this.m = m;this.margins = margins;}
+    /** The diagram's labelled links: a group leaves room between its items for the labels of the links that cross. */
+    readonly labelLinks: Link[];
+    constructor(m: Measure, margins = new Map<string, Margins>(), links: Link[] = []) {this.m = m;this.margins = margins;this.labelLinks = links.filter(k => k.label);}
+
+    /**
+     * The room a group's gaps need for the labels of links between its items: for each boundary between two places
+     * (columns of a row, rows of a column), the most any labelled link crossing it needs there. A label is drawn on its
+     * link, at the middle, so a link between neighbours needs its label's width across (its height down) plus some air,
+     * shared out over the boundaries it crosses.
+     */
+    linkGaps(items: Shape[], placeOf: (i: number) => number, count: number, across: boolean): number[] {
+        const need = new Array<number>(Math.max(0, count - 1)).fill(0);
+        if (!this.labelLinks.length || count < 2) return need;
+        const owned = items.map(k => shapeIds(k));
+        const placeAt = (addr: string) => {
+            const i = owned.findIndex(ids => ids.some(id => addr === id || addr.startsWith(`${id}.`)));
+            return i < 0 ? -1 : placeOf(i);
+        };
+        for (const k of this.labelLinks) {
+            const a = k.from.map(placeAt).filter(x => x >= 0), b = k.to.map(placeAt).filter(x => x >= 0);
+            if (!a.length || !b.length) continue;
+            const lo = Math.min(...a, ...b), hi = Math.max(...a, ...b);
+            if (lo === hi) continue;
+            const room = across ? this.m.text(k.label!, 11) + 8 + 28 : 11 * 1.4 + 30;
+            for (let g = lo; g < hi; g++) need[g] = Math.max(need[g]!, room / (hi - lo));
+        }
+        return need;
+    }
 
     textBox(text: string, size: number, cls: string, owner: string, anchor: 'start' | 'middle' | 'end' = 'middle'): Laid {
         const l = new Laid();
@@ -208,6 +235,7 @@ class Engine {
             case 'list': return this.list(s);
             case 'tree': case 'heap': case 'trie': return this.tree(s.root, s.id, s.binary, s.kind === 'trie');
             case 'graph': return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
+            case 'sequence': return this.sequence(s);
         }
     }
 
@@ -296,8 +324,9 @@ class Engine {
                 if (sc === 1) cw[c] = Math.max(cw[c]!, k.w);
                 if (sr === 1) rh[r] = Math.max(rh[r]!, k.h);
             });
-            const xs = cw.map((_, i) => cw.slice(0, i).reduce((a, b) => a + b + s.gap, 0));
-            const ys = rh.map((_, i) => rh.slice(0, i).reduce((a, b) => a + b + s.gap * 1.3, 0));
+            const colGap = this.linkGaps(s.items, i => places[i]![0], nc, true), rowGap = this.linkGaps(s.items, i => places[i]![1], nr, false);
+            const xs = cw.map((_, i) => cw.slice(0, i).reduce((a, b, k) => a + b + Math.max(s.gap, colGap[k] ?? 0), 0));
+            const ys = rh.map((_, i) => rh.slice(0, i).reduce((a, b, k) => a + b + Math.max(s.gap * 1.3, rowGap[k] ?? 0), 0));
             kids.forEach((k, i) => {
                 const [c, r] = places[i]!, [sc, sr] = s.items[i]!.span ?? [1, 1];
                 const roomW = xs[Math.min(nc - 1, c + sc - 1)]! + cw[Math.min(nc - 1, c + sc - 1)]! - xs[c]!;
@@ -306,12 +335,14 @@ class Engine {
             });
         } else if (s.layout === 'row') {
             const h = Math.max(0, ...kids.map(k => k.h));
+            const gaps = this.linkGaps(s.items, i => i, kids.length, true);
             let x = 0;
-            for (const k of kids) {inner.add(k, x, offset(k.h, h));x += k.w + s.gap;}
+            kids.forEach((k, i) => {inner.add(k, x, offset(k.h, h));x += k.w + Math.max(s.gap, gaps[i] ?? 0);});
         } else {
             const w = Math.max(0, ...kids.map(k => k.w));
+            const gaps = this.linkGaps(s.items, i => i, kids.length, false);
             let y = 0;
-            for (const k of kids) {inner.add(k, offset(k.w, w), y);y += k.h + s.gap;}
+            kids.forEach((k, i) => {inner.add(k, offset(k.w, w), y);y += k.h + Math.max(s.gap, gaps[i] ?? 0);});
         }
         inner.fit(this.m);
         if (!s.frame) return inner;
@@ -763,6 +794,176 @@ class Engine {
         return normalize(l, this.m);
     }
 
+    /**
+     * A UML sequence diagram: a head per participant (a box, or a stick figure for an actor) over its dashed lifeline;
+     * each message a horizontal arrow in time order, its label above it (a call solid with a filled head, a signal
+     * solid with an open head, a reply or a creation dashed with an open head; a message to itself a loop on its
+     * lifeline); an activation bar on a lifeline from the call it receives to the reply it sends; notes as dog-eared
+     * boxes over their lifelines; fragments as frames with their operator in a tab and each guard in brackets.
+     * Columns are spaced so every label fits between the lifelines it joins.
+     */
+    sequence(s: Shape & {kind: 'sequence'}): Laid {
+        const l = new Laid(), base = s.id, ps = s.participants;
+        if (!ps.length) return l.add(this.textBox('∅ (no participants)', FONT, 'sv-empty', base), 0, 0);
+        const LABEL = 11.5, NOTE = 11, col = new Map(ps.map((p, i) => [p.id, i]));
+        const headW = ps.map(p => Math.max(72, this.m.text(p.name, FONT) + 22));
+        const msgText = (m: SeqStep & {t: 'msg'}) => `${m.n !== undefined ? `${m.n}: ` : ''}${m.type === 'create' ? '«create» ' : ''}${m.text}`;
+        // Every message (fragments flattened), for spacing the columns.
+        const flat = (steps: SeqStep[], out: SeqStep[] = []): SeqStep[] => {
+            for (const st of steps) {out.push(st); if (st.t === 'frag') {flat(st.steps, out); for (const e of st.else) flat(e.steps, out);}}
+            return out;
+        };
+        const all = flat(s.steps);
+        const cx = headW.map(() => 0);
+        for (let i = 1; i < ps.length; i++) cx[i] = cx[i - 1]! + headW[i - 1]! / 2 + headW[i]! / 2 + 36;
+        const widen = (i: number, need: number) => {const gap = cx[i]! - cx[i - 1]!; if (gap < need) for (let k = i; k < ps.length; k++) cx[k]! += need - gap;};
+        let right = 0;   // how far a self-message's or note's text reaches right of the last lifeline
+        for (let pass = 0; pass < 2; pass++) for (const st of all) {
+            if (st.t === 'msg') {
+                const a = col.get(st.from)!, b = col.get(st.to)!, w = this.m.text(msgText(st), LABEL);
+                if (a === b) {if (a + 1 < ps.length) widen(a + 1, w + 52); else right = Math.max(right, w + 44);}
+                else {
+                    const lo = Math.min(a, b), hi = Math.max(a, b), gap = cx[hi]! - cx[lo]!;
+                    if (gap < w + 30) for (let k = hi; k < ps.length; k++) cx[k]! += w + 30 - gap;
+                }
+            } else if (st.t === 'note') {
+                const w = Math.max(...st.text.split(/\r?\n/).map(t => this.m.text(t.trim(), NOTE))) + 18, a = col.get(st.over[0]!)!;
+                if (st.over.length === 1 && a + 1 < ps.length) widen(a + 1, w / 2 + headW[a + 1]! / 2 + 8);
+                if (st.over.length === 1 && a + 1 === ps.length) right = Math.max(right, w / 2 - headW[a]! / 2);
+            }
+        }
+        // Room on the left for the frames around the first lifeline, and for a note over it.
+        const pad = Math.max(headW[0]! / 2, ...all.filter(st => st.t === 'note' && st.over.length === 1 && col.get(st.over[0]!) === 0).map(st => (Math.max(...(st as {text: string}).text.split(/\r?\n/).map(t => this.m.text(t.trim(), NOTE))) + 18) / 2)) + 30;
+        for (let i = 0; i < ps.length; i++) cx[i]! += pad;
+
+        // Heads, bottom-aligned on one line; the lifelines start under them.
+        const ACTOR = ps.some(p => p.type === 'actor'), headH = ACTOR ? 56 : 30;
+        const life: Prim[] = [], heads: Prim[] = [];
+        ps.forEach((p, i) => {
+            const x = cx[i]!, path = `${base}.${p.id}`, tone = toneCls(p.tone);
+            if (p.type === 'actor') {
+                const cls = `sv-seq-actor${tone}`;
+                heads.push({t: 'circle', cx: x, cy: 7, r: 6, cls, own: path},
+                    {t: 'path', pts: [{x, y: 13}, {x, y: 28}], kind: 'line', cls, own: path},
+                    {t: 'path', pts: [{x: x - 9, y: 18}, {x: x + 9, y: 18}], kind: 'line', cls, own: path},
+                    {t: 'path', pts: [{x: x - 8, y: 38}, {x, y: 28}, {x: x + 8, y: 38}], kind: 'line', cls, own: path},
+                    {t: 'text', x, y: 48, text: p.name, size: FONT, cls: 'sv-seq-name', anchor: 'middle', own: path});
+                l.anchors.set(path, {x: x - headW[i]! / 2, y: 0, w: headW[i]!, h: headH});
+            } else {
+                heads.push({t: 'rect', x: x - headW[i]! / 2, y: headH - 30, w: headW[i]!, h: 30, r: 3, cls: `sv-box sv-seq-head${tone}`, id: path},
+                    {t: 'text', x, y: headH - 15, text: p.name, size: FONT, cls: 'sv-seq-name', anchor: 'middle', own: path});
+                l.anchors.set(path, {x: x - headW[i]! / 2, y: headH - 30, w: headW[i]!, h: 30});
+            }
+        });
+
+        // The steps, top to bottom. Activations: a call opens one on its receiver, a reply closes the sender's last.
+        const open = ps.map(() => [] as number[]), bars: {i: number; y0: number; y1: number; level: number; own: string}[] = [];
+        const depth = (i: number) => open[i]!.length;
+        const edgeX = (i: number, towards: number) => cx[i]! + (depth(i) ? 5 + (depth(i) - 1) * 5 : 0) * Math.sign(towards - cx[i]!);
+        // Frames under the lifelines; their guards (on plates) over them, with the messages.
+        const steps: Prim[] = [], frames: Prim[] = [], plates: Prim[] = [];
+        let y = headH + 16;
+        const lo = (st: SeqStep): number => st.t === 'msg' ? Math.min(col.get(st.from)!, col.get(st.to)!) : st.t === 'note' ? Math.min(...st.over.map(o => col.get(o)!)) : Math.min(...[...st.steps, ...st.else.flatMap(e => e.steps)].map(lo), ps.length - 1);
+        const hi = (st: SeqStep): number => st.t === 'msg' ? Math.max(col.get(st.from)!, col.get(st.to)!) : st.t === 'note' ? Math.max(...st.over.map(o => col.get(o)!)) : Math.max(...[...st.steps, ...st.else.flatMap(e => e.steps)].map(hi), 0);
+        const walk = (list: SeqStep[], nest: number) => {
+            for (const st of list) {
+                const path = `${base}.${st.id}`, from = steps.length;
+                if (st.t === 'msg') {
+                    const a = col.get(st.from)!, b = col.get(st.to)!, text = msgText(st), tone = toneCls(st.tone);
+                    const dashed = st.type === 'return' || st.type === 'create', filled = st.type === 'sync';
+                    const cls = `sv-edge sv-seq-msg line-${dashed ? 'dashed' : 'solid'}${tone}`;
+                    y += 18;
+                    if (a === b) {
+                        const x0 = edgeX(a, cx[a]! + 1), w = this.m.text(text, LABEL);
+                        steps.push({t: 'text', x: x0 + 8, y: y - 8, text, size: LABEL, cls: 'sv-seq-label', anchor: 'start'});
+                        const pts = [{x: x0, y}, {x: x0 + 30, y}, {x: x0 + 30, y: y + 18}, {x: x0 + (st.type === 'sync' ? 10 : 0), y: y + 18}];
+                        steps.push(...this.seqArrow(pts, cls, filled));
+                        l.anchors.set(path, {x: x0, y: y - 16, w: Math.max(30, w + 8), h: 34});
+                        if (st.type === 'sync') {open[a]!.push(y + 18); bars.push({i: a, y0: y + 18, y1: y + 28, level: depth(a), own: path}); open[a]!.pop();}
+                        y += 28;
+                    } else {
+                        if (st.type === 'sync') open[b]!.push(y);
+                        else if (st.type === 'return') {
+                            const start = open[a]!.pop();
+                            if (start !== undefined) bars.push({i: a, y0: start, y1: y, level: depth(a) + 1, own: `${base}.${ps[a]!.id}`});
+                        }
+                        const x0 = edgeX(a, cx[b]!), x1 = st.type === 'return' ? edgeX(b, cx[a]!) : cx[b]! + (st.type === 'sync' ? 5 * Math.sign(cx[a]! - cx[b]!) : 0);
+                        steps.push({t: 'text', x: (x0 + x1) / 2, y: y - 8, text, size: LABEL, cls: 'sv-seq-label', anchor: 'middle'});
+                        steps.push(...this.seqArrow([{x: x0, y}, {x: x1, y}], cls, filled));
+                        const w = this.m.text(text, LABEL);
+                        l.anchors.set(path, {x: Math.min(x0, x1, (x0 + x1 - w) / 2), y: y - 16, w: Math.max(Math.abs(x1 - x0), w), h: 20});
+                        y += 10;
+                    }
+                } else if (st.t === 'note') {
+                    const cols = st.over.map(o => col.get(o)!), a = Math.min(...cols), b = Math.max(...cols);
+                    // A comment may run over a few lines (its own line breaks), each centered in the box.
+                    const lines = st.text.split(/\r?\n/).map(t => t.trim()).filter(Boolean).slice(0, 6), lh = Math.round(NOTE * 1.35);
+                    const tw = Math.max(0, ...lines.map(t => this.m.text(t, NOTE))), w = Math.max(tw + 18, cx[b]! - cx[a]! + 40), x = (cx[a]! + cx[b]!) / 2 - w / 2, h = lh * Math.max(1, lines.length) + 12;
+                    y += 8;
+                    steps.push({t: 'path', pts: [{x, y}, {x: x + w - 8, y}, {x: x + w, y: y + 8}, {x: x + w, y: y + h}, {x, y: y + h}], kind: 'closed', cls: `sv-seq-note${toneCls(st.tone)}`, id: path},
+                        {t: 'path', pts: [{x: x + w - 8, y}, {x: x + w - 8, y: y + 8}, {x: x + w, y: y + 8}], kind: 'line', cls: 'sv-seq-note-fold'},
+                        ...lines.map((t, k): Prim => ({t: 'text', x: x + w / 2, y: y + 6 + lh * (k + 0.5), text: t, size: NOTE, cls: 'sv-seq-note-text', anchor: 'middle'})));
+                    l.anchors.set(path, {x, y, w, h});
+                    y += h + 4;
+                } else {
+                    const a = lo(st), b = hi(st), inset = nest * 7;
+                    let x0 = cx[a]! - Math.max(headW[a]! / 2, 40) - 14 + inset, x1 = cx[b]! + Math.max(headW[b]! / 2, 40) + 14 - inset;
+                    const top = y + 10, op = st.op, opW = this.m.text(op, 10.5) + 14;
+                    y = top + 18;
+                    // Guards, each on a plate so a lifeline behind it doesn't run through its words; placed once the
+                    // frame's width is known (it grows to hold what it frames, and its guards).
+                    const guardAt: {text: string; dx: 'tab' | 'edge'; y: number}[] = [];
+                    if (st.label !== undefined) guardAt.push({text: st.label, dx: 'tab', y: top + 10});
+                    const inner = steps.length;
+                    walk(st.steps, nest + 1);
+                    const seps: number[] = [];
+                    for (const e of st.else) {
+                        y += 8;
+                        seps.push(y);
+                        if (e.label !== undefined) guardAt.push({text: e.label, dx: 'edge', y: y + 10});
+                        y += 16;
+                        walk(e.steps, nest + 1);
+                    }
+                    y += 10;
+                    const held = primBounds(steps.slice(inner), this.m);
+                    if (held) {x0 = Math.min(x0, held.x - 10);x1 = Math.max(x1, held.x + held.w + 10);}
+                    for (const g of guardAt) x1 = Math.max(x1, x0 + (g.dx === 'tab' ? opW + 8 : 8) + this.m.text(g.text, LABEL) + 12);
+                    for (const sy of seps) frames.push({t: 'path', pts: [{x: x0, y: sy}, {x: x1, y: sy}], kind: 'line', cls: 'sv-seq-frame line-dashed', own: path});
+                    const guards: Prim[] = guardAt.flatMap(g => {
+                        const gx = x0 + (g.dx === 'tab' ? opW + 8 : 8), gw = this.m.text(g.text, LABEL);
+                        return [{t: 'rect', x: gx - 3, y: g.y - 8, w: gw + 6, h: 16, r: 3, cls: 'sv-label-bg'} as Prim,
+                            {t: 'text', x: gx, y: g.y, text: g.text, size: LABEL, cls: 'sv-seq-guard', anchor: 'start'} as Prim];
+                    });
+                    const cls = `sv-seq-frame${toneCls(st.tone)}`;
+                    frames.push({t: 'rect', x: x0, y: top, w: x1 - x0, h: y - top, r: 0, cls, id: path},
+                        {t: 'path', pts: [{x: x0, y: top}, {x: x0 + opW, y: top}, {x: x0 + opW, y: top + 12}, {x: x0 + opW - 6, y: top + 18}, {x: x0, y: top + 18}], kind: 'closed', cls: `sv-seq-tab${toneCls(st.tone)}`, own: path},
+                        {t: 'text', x: x0 + 7, y: top + 9, text: op, size: 10.5, cls: 'sv-seq-op', anchor: 'start', own: path});
+                    plates.push(...guards.map(g => ({...g, own: path})));
+                    l.anchors.set(path, {x: x0, y: top, w: x1 - x0, h: y - top});
+                }
+                stamp(steps, path, from);
+            }
+        };
+        walk(s.steps, 0);
+        // Activations still open at the end close there.
+        ps.forEach((p, i) => {for (const start of open[i]!.splice(0)) bars.push({i, y0: start, y1: y + 4, level: 1, own: `${base}.${p.id}`});});
+        y += 14;
+        ps.forEach((p, i) => life.push({t: 'path', pts: [{x: cx[i]!, y: headH}, {x: cx[i]!, y}], kind: 'line', cls: 'sv-seq-lifeline line-dashed', own: `${base}.${p.id}`}));
+        const barPrims: Prim[] = bars.map(b => ({t: 'rect', x: cx[b.i]! - 5 + (b.level - 1) * 5, y: b.y0 - 3, w: 10, h: Math.max(8, b.y1 - b.y0 + 6), r: 1, cls: 'sv-seq-bar', own: b.own}));
+        l.prims.push(...frames, ...life, ...barPrims, ...heads, ...plates, ...steps);
+        l.w = cx[ps.length - 1]! + Math.max(headW[ps.length - 1]! / 2, right) + 30;l.h = y;
+        return normalize(l, this.m);
+    }
+
+    /** A sequence message's arrow along `pts`: a filled head for a call, an open one (two strokes) otherwise. */
+    seqArrow(pts: Pt[], cls: string, filled: boolean): Prim[] {
+        if (filled) return arrowPrims(pts, cls, 8);
+        const tip = pts[pts.length - 1]!, from = pts[pts.length - 2]!, d = dist(from, tip) || 1;
+        const ux = (tip.x - from.x) / d, uy = (tip.y - from.y) / d, back = {x: tip.x - ux * 8, y: tip.y - uy * 8};
+        return [{t: 'path', pts, kind: 'line', cls},
+            {t: 'path', pts: [{x: back.x - uy * 4.5, y: back.y + ux * 4.5}, tip, {x: back.x + uy * 4.5, y: back.y - ux * 4.5}], kind: 'line', cls: cls.replace('line-dashed', 'line-solid')}];
+    }
+
     /** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
     edge(l: Laid, e: GEdge, base: string, R: number, centerOf: (id: string) => Pt, pairs: Set<string>, nodes: GNode[]): void {
         {
@@ -962,7 +1163,7 @@ function shapeIds(s: Shape, out: string[] = []): string[] {
 }
 
 function placeAll(d: Diagram, measure: Measure, margins: Map<string, Margins>): {layout: Layout; reach: Map<string, Margins>} {
-    const e = new Engine(measure, margins);
+    const e = new Engine(measure, margins, d.links);
     const l = e.shape(d.root);
     const ids = shapeIds(d.root).sort((a, b) => b.length - a.length);
     const owner = (addr: string) => ids.find(id => addr === id || addr.startsWith(`${id}.`));

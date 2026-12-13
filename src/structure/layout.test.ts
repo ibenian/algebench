@@ -150,3 +150,56 @@ test('a link to a cell level with its source comes in from outside, never across
         for (let j = 1; j < path.pts.length; j++) assert.ok(!segmentHits(path.pts[j - 1]!, path.pts[j]!, inside), `the link to ${to} crosses it`);
     });
 });
+
+const SEQUENCE = {title: 'allow at t = 12', items: [{kind: 'sequence', id: 'seq', participants: [
+    {id: 'client', name: 'client', type: 'actor'}, {id: 'lim', name: 'lim: SlidingCounter'}, {id: 'counts', name: 'counts: dict'}],
+messages: [
+    {from: 'client', to: 'lim', text: "allow('u1', 12)"},
+    {from: 'lim', to: 'counts', text: "get(('u1', 1), 0)"},
+    {from: 'counts', to: 'lim', text: '1', type: 'return'},
+    {note: 'estimate = 1 + 3 × 0.8 = 3.4', over: 'lim'},
+    {fragment: 'alt', label: '[estimate ≥ limit]', messages: [{from: 'lim', to: 'client', text: 'False', type: 'return'}],
+        else: [{label: '[else]', messages: [{from: 'lim', to: 'lim', text: 'record(u1)'}, {from: 'lim', to: 'client', text: 'True', type: 'return'}]}]},
+]}]};
+
+test('a sequence diagram: every participant, message, note and fragment has an address; calls are numbered', () => {
+    const {n, l} = lay(SEQUENCE);
+    for (const a of ['seq.client', 'seq.lim', 'seq.counts', 'seq.m1', 'seq.m2', 'seq.m3', 'seq.n1', 'seq.f1', 'seq.m4', 'seq.m5', 'seq.m6'])
+        assert.ok(addressesOf(n).includes(a), a);
+    const texts = l.prims.flatMap(p => p.t === 'text' ? [p.text] : []);
+    assert.ok(texts.includes("1: allow('u1', 12)") && texts.includes("2: get(('u1', 1), 0)") && texts.includes('3: record(u1)'));
+    assert.ok(texts.includes('1') && texts.includes('False') && texts.includes('alt') && texts.includes('[else]'), 'replies are not numbered');
+    // A reply is dashed; a call is solid with a filled head.
+    assert.ok(l.prims.some(p => p.t === 'path' && p.own === 'seq.m3' && p.cls.includes('line-dashed')));
+    assert.ok(l.prims.some(p => p.t === 'path' && p.kind === 'closed' && p.own === 'seq.m1'));
+    // A call opens an activation bar on its receiver.
+    assert.ok(l.prims.some(p => p.t === 'rect' && p.cls === 'sv-seq-bar' && p.own === 'seq.lim'));
+});
+
+test("a sequence message's label fits between the lifelines it joins, and messages go down in time order", () => {
+    const {l} = lay(SEQUENCE);
+    const est = (s: string, size: number) => [...s].length * size * 0.56;
+    const lifeline = new Map(l.prims.flatMap(p => p.t === 'path' && p.cls.includes('sv-seq-lifeline') ? [[p.own!, p.pts[0]!.x] as const] : []));
+    const label = (own: string) => l.prims.find(p => p.t === 'text' && p.own === own && p.cls === 'sv-seq-label') as Prim & {t: 'text'};
+    const m1 = label('seq.m1'), m2 = label('seq.m2');
+    assert.ok(lifeline.get('seq.lim')! - lifeline.get('seq.client')! >= est(m1.text, 11.5), 'the first call fits');
+    assert.ok(lifeline.get('seq.counts')! - lifeline.get('seq.lim')! >= est(m2.text, 11.5));
+    assert.ok(m1.y < m2.y && m2.y < label('seq.m3').y);
+});
+
+test('a link label gets room between the shapes it joins, so it covers neither', () => {
+    const label = 'with lock (__enter__ / __exit__)';
+    const {l} = lay({items: [{kind: 'box', id: 'a', title: 'A'}, {kind: 'box', id: 'b', title: 'B'}], layout: 'row', links: [{from: 'a', to: 'b', label}]});
+    const a = l.anchors.get('a')!, b = l.anchors.get('b')!;
+    assert.ok(b.x - (a.x + a.w) >= [...label].length * 11 * 0.56 + 8, 'the gap is as wide as the label');
+    const bg = l.prims.find(p => p.t === 'rect' && p.cls === 'sv-label-bg') as Prim & {t: 'rect'};
+    assert.ok(bg.x >= a.x + a.w - 1 && bg.x + bg.w <= b.x + 1, 'the label sits in the gap');
+});
+
+test("a sequence note keeps its own line breaks, each line its own row in the box", () => {
+    const {l} = lay({items: [{kind: 'sequence', id: 'seq', participants: [{id: 'a'}, {id: 'b'}],
+        messages: [{from: 'a', to: 'b', text: 'go()'}, {note: 'tokens = 3\nallowed = True', over: 'b'}]}]});
+    const rows = l.prims.filter((p): p is Prim & {t: 'text'} => p.t === 'text' && p.cls === 'sv-seq-note-text');
+    assert.deepEqual(rows.map(r => r.text), ['tokens = 3', 'allowed = True']);
+    assert.ok(rows[1]!.y > rows[0]!.y);
+});

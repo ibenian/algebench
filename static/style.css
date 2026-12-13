@@ -6114,6 +6114,11 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-file-title .code-prompts-btn:hover, .code-file-title .code-prompts-btn[aria-expanded="true"] { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
 .code-file-title .code-prompts .preset-more-menu { bottom: auto; top: calc(100% + 6px); }
 .preset-more-item:disabled { opacity: .4; cursor: default; background: none; }
+/* The Illustration tab's diagram presets (⋯ beside ✦ Illustrate): drops down from the tab bar, as the code's ⋯ does. */
+.code-illustrate-presets { flex: none; }
+.code-illustrate-presets-btn { padding: 2px 4px; font-size: 14px; line-height: 1.2; letter-spacing: 1px; color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .7; }
+.code-illustrate-presets-btn:hover, .code-illustrate-presets-btn[aria-expanded="true"] { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
+.code-illustrate-presets .preset-more-menu { bottom: auto; top: calc(100% + 6px); max-height: 60vh; overflow-y: auto; }
 .code-step-targets { max-height: 130px; overflow: auto; padding: 8px; }
 .code-step-targets button { display: block; width: 100%; text-align: left; margin-bottom: 5px; }
 .code-mark-gold { background: #c49a3044; }
@@ -7804,6 +7809,20 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-svg .line-dotted { stroke-dasharray: 1.2 3.5; }
 .sv-svg .sv-head.line-dashed, .sv-svg .sv-head.line-dotted { stroke-dasharray: none; }
 .sv-svg .sv-label-bg { fill: var(--sv-bg); stroke: none; }
+/* A UML sequence diagram (kind "sequence"): lifelines, activation bars, notes, fragments. */
+.sv-svg .sv-seq-name { fill: var(--sv-ink); font-weight: 600; }
+.sv-svg .sv-seq-actor { fill: none; stroke: var(--sv-line); stroke-width: 1.4; stroke-linecap: round; }
+.sv-svg .sv-seq-lifeline { fill: none; stroke: var(--sv-faint); stroke-width: 1; }
+.sv-svg .sv-seq-bar { fill: var(--sv-fill); stroke: var(--sv-line); stroke-width: 1; }
+.sv-svg .sv-seq-label { fill: var(--sv-ink); }
+.sv-svg .sv-seq-note { fill: color-mix(in srgb, #e8c66a 16%, var(--panel-bg)); stroke: color-mix(in srgb, #e8c66a 60%, var(--sv-line)); stroke-width: 1; }
+.sv-svg .sv-seq-note-fold { fill: none; stroke: color-mix(in srgb, #e8c66a 60%, var(--sv-line)); stroke-width: 1; }
+.sv-svg .sv-seq-note-text { fill: var(--sv-ink); font-style: italic; }
+.sv-svg .sv-seq-frame { fill: none; stroke: var(--sv-line); stroke-width: 1; }
+.sv-svg .sv-seq-tab { fill: var(--sv-fill); stroke: var(--sv-line); stroke-width: 1; }
+.sv-svg .sv-seq-op { fill: var(--sv-ink); font-weight: 700; }
+.sv-svg .sv-seq-guard { fill: var(--muted-color); }
+.sv-svg :is(.sv-seq-note, .sv-seq-frame, .sv-seq-tab)[class*="tone-"] { stroke: var(--sv-tone); }
 .sv-svg .sv-weight, .sv-svg .sv-link-label { fill: var(--muted-color); }
 .sv-svg .sv-pointer-label { fill: var(--sv-ink); font-style: italic; }
 .sv-svg .sv-range-box { fill: none; stroke-width: 1.25; stroke-dasharray: 4 3; }
