@@ -487,6 +487,7 @@ export function setupCodePanel(): void {
         animPendingLabel.textContent=label?`Generating animation: ${label}…`:`Generating animation of ${file.path.split('/').pop()}…`;
         animPane.append(animPending);
         topView='animation';try{localStorage.setItem(TOP_KEY,topView);}catch{/* not kept */}paintTop();
+        animPending.scrollIntoView({block:'nearest',behavior:'smooth'});
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         const caption=(diagram as {caption?:string}).caption;
         try{

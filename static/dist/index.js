@@ -36131,6 +36131,10 @@ function setupCodePanel() {
 			localStorage.setItem(TOP_KEY, topView);
 		} catch {}
 		paintTop();
+		animPending.scrollIntoView({
+			block: "nearest",
+			behavior: "smooth"
+		});
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		const caption = diagram.caption;
 		try {
