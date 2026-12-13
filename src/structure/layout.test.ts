@@ -229,6 +229,21 @@ test('a decision tree: questions over their answers, leaves as cards with comple
     assert.ok(l.prims.some(p => p.t === 'text' && p.own === 'dt.q2#edge' && p.text === 'no'));
 });
 
+test('more than three leaves under one question are listed in a column, each under its answer, not in a wide row', () => {
+    const leaves = ['many servers', 'limit of a million', 'must be exact', 'bursts allowed', 'a stream'].map((label, i) =>
+        ({label, then: {choose: `Solution ${i + 1}`, time: 'O(1)', space: 'O(n)', why: 'what changes'}}));
+    const {l} = lay({items: [{kind: 'decision', id: 'dt', root: {question: 'As stated: sliding log', branches: leaves}}]});
+    const box = (a: string) => l.anchors.get(a)!;
+    const q = box('dt.q1'), cards = [1, 2, 3, 4, 5].map(i => box(`dt.l${i}`));
+    assert.ok(cards.every(c => c.x === cards[0]!.x), 'one column');
+    assert.ok(cards[0]!.y > q.y + q.h && cards.every((c, i) => !i || c.y >= cards[i - 1]!.y + cards[i - 1]!.h), 'top down, no overlap');
+    assert.ok(l.w < Math.max(...cards.map(c => c.w)) * 2, 'as narrow as about one card');
+    // Each answer sits between the card above and its own card.
+    const plate = l.prims.find((p): p is Prim & {t: 'text'} => p.t === 'text' && p.text === 'must be exact')!;
+    assert.ok(plate.y < cards[2]!.y && plate.y > cards[1]!.y + cards[1]!.h);
+    assert.deepEqual(l.joins.get('dt.l3#edge'), ['dt.q1', 'dt.l3']);
+});
+
 test('a long question or justification wraps inside its box', () => {
     const why = 'it reads every element once and keeps only the window it needs, so it never holds the whole stream';
     const {l} = lay({items: [{kind: 'decision', id: 'dt', root: {question: 'Q?', branches: [{label: 'a', then: {choose: 'Sliding window', why}}]}}]});

@@ -1030,10 +1030,25 @@ class Engine {
             return c;
         };
         // Sizes, then each subtree's width: its own card's, or its answers' columns side by side.
+        // A question with more than three answers that are all leaves lists them in a column under it, each card
+        // with its answer over it, joined to a spine down the question's left: a row of them would not fit a panel.
+        const SPINE = 14, INDENT = 30, PLATE = 20, STACK_GAP = 10;
+        const stacked = (n: DNode) => n.branches.length > 3 && n.branches.every(b => b.node.leaf);
         const width = new Map<DNode, number>(), levelH: number[] = [];
         const size = (n: DNode, d: number): number => {
             const c = card(n);
             levelH[d] = Math.max(levelH[d] ?? 0, c.h);
+            if (stacked(n)) {
+                let w = c.w, h = 0;
+                for (const b of n.branches) {
+                    const k = card(b.node);
+                    w = Math.max(w, INDENT + Math.max(k.w, this.m.text(b.label, BRANCH) + 10));
+                    h += (b.label ? PLATE : 0) + k.h + STACK_GAP;
+                }
+                levelH[d + 1] = Math.max(levelH[d + 1] ?? 0, h - STACK_GAP);
+                width.set(n, w);
+                return w;
+            }
             const slots = n.branches.map(b => Math.max(size(b.node, d + 1), this.m.text(b.label, BRANCH) + 18));
             const w = Math.max(c.w, slots.reduce((a, b) => a + b, 0) + GAP * Math.max(0, slots.length - 1));
             width.set(n, w);
@@ -1041,8 +1056,20 @@ class Engine {
         };
         size(root, 0);
         const top = levelH.map((_, d) => levelH.slice(0, d).reduce((a, h) => a + h + V, 0));
-        const center = new Map<DNode, number>();
+        const center = new Map<DNode, number>(), at = new Map<DNode, {x: number; y: number}>();
         const place = (n: DNode, left: number, d: number): void => {
+            if (stacked(n)) {
+                center.set(n, left + cards.get(n)!.w / 2);
+                let y = top[d + 1]!;
+                for (const b of n.branches) {
+                    const k = cards.get(b.node)!;
+                    if (b.label) y += PLATE;
+                    at.set(b.node, {x: left + INDENT, y});
+                    center.set(b.node, left + INDENT + k.w / 2);
+                    y += k.h + STACK_GAP;
+                }
+                return;
+            }
             const slots = n.branches.map(b => Math.max(width.get(b.node)!, this.m.text(b.label, BRANCH) + 18));
             const total = slots.reduce((a, b) => a + b, 0) + GAP * Math.max(0, slots.length - 1);
             let x = left + (width.get(n)! - total) / 2;
@@ -1053,13 +1080,30 @@ class Engine {
         place(root, 0, 0);
         const edges: Prim[] = [], plates: Prim[] = [], boxes: Prim[] = [];
         const draw = (n: DNode, d: number): void => {
-            const c = cards.get(n)!, cx = center.get(n)!, y = top[d]!, x = cx - c.w / 2, path = `${base}.${n.id}`;
+            const c = cards.get(n)!, cx = center.get(n)!, y = at.get(n)?.y ?? top[d]!, x = cx - c.w / 2, path = `${base}.${n.id}`;
             const cls = n.leaf ? `sv-box sv-dt-leaf${n.best ? ' sv-dt-best' : ''}${toneCls(n.tone ?? (n.best ? 'good' : undefined))}` : `sv-box sv-dt-q${toneCls(n.tone)}`;
             boxes.push({t: 'rect', x, y, w: c.w, h: c.h, r: n.leaf ? 6 : 10, cls, id: path});
             for (const p of c.lines) boxes.push({...p, x: cx, y: (p as {y: number}).y + y, own: path} as Prim);
             l.anchors.set(path, {x, y, w: c.w, h: c.h});
             l.obstacles.push({x, y, w: c.w, h: c.h, owner: path});
             const bottom = y + c.h, bus = top[d]! + levelH[d]! + 14;
+            if (stacked(n)) {
+                const spine = x + SPINE;
+                for (const b of n.branches) {
+                    const k = at.get(b.node)!, kc = cards.get(b.node)!, own = `${base}.${b.node.id}#edge`, my = k.y + Math.min(kc.h / 2, 18);
+                    const from = edges.length;
+                    edges.push(...arrowPrims([{x: spine, y: bottom}, {x: spine, y: my}, {x: k.x, y: my}], 'sv-edge sv-dt-branch', 6, 'round'));
+                    claim(edges, own, from);
+                    if (b.label) {
+                        const w = this.m.text(b.label, BRANCH) + 10, py = k.y - PLATE / 2;
+                        plates.push({t: 'rect', x: k.x, y: py - 8, w, h: 16, r: 8, cls: 'sv-dt-answer-bg', own},
+                            {t: 'text', x: k.x + w / 2, y: py, text: b.label, size: BRANCH, cls: 'sv-dt-answer', anchor: 'middle', own});
+                    }
+                    this.joins.set(own, [path, `${base}.${b.node.id}`]);
+                    draw(b.node, d + 1);
+                }
+                return;
+            }
             for (const b of n.branches) {
                 const k = center.get(b.node)!, childTop = top[d + 1]!, own = `${base}.${b.node.id}#edge`;
                 const pts = Math.abs(k - cx) < 0.5 ? [{x: cx, y: bottom}, {x: cx, y: childTop}] : [{x: cx, y: bottom}, {x: cx, y: bus}, {x: k, y: bus}, {x: k, y: childTop}];
