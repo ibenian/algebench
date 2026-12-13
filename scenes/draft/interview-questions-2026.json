@@ -112,8 +112,12 @@
     },
     "token bucket": {"markdown": "A rate limiter whose bucket refills at a steady rate up to a capacity; each request spends a token. It allows bursts up to the capacity."},
     "GCRA": {
-      "aliases": ["generic cell rate algorithm", "TAT", "theoretical arrival time"],
+      "aliases": ["generic cell rate algorithm"],
       "markdown": "The Generic Cell Rate Algorithm: a token bucket kept as one number per user, the time the next request is due (TAT). A request is refused when the TAT is more than a tolerance ahead of now; one let through moves the TAT on by window ÷ limit."
+    },
+    "TAT": {
+      "aliases": ["theoretical arrival time", "TATs"],
+      "markdown": "Theoretical arrival time: GCRA's one number per user, the time the next request is due if requests came exactly at the allowed rate. Each request let through moves it on by window ÷ limit; how far it is ahead of now is the burst used so far, and past the tolerance a request is refused."
     },
     "sliding window counter": {
       "aliases": ["window counter"],
@@ -309,7 +313,108 @@
       "aliases": ["embedding", "embeddings", "vector index"],
       "markdown": "Finding the passages whose embeddings are nearest the query's, by meaning rather than shared words, with an approximate nearest-neighbour index."
     },
-    "hybrid search": {"markdown": "Keyword search (an inverted index with BM25) and vector search run together and their results merged, so exact terms and meaning both count."}
+    "hybrid search": {"markdown": "Keyword search (an inverted index with BM25) and vector search run together and their results merged, so exact terms and meaning both count."},
+    "thread": {
+      "aliases": ["threads"],
+      "markdown": "One line of execution inside a program. Threads of one process share its memory, so two can read and write the same data at once."
+    },
+    "thread-safe": {
+      "aliases": ["thread safety", "thread safe"],
+      "markdown": "Correct however threads interleave: shared state is only changed under a lock, or by atomic operations, so no update is lost."
+    },
+    "deadlock": {
+      "aliases": ["deadlocks", "deadlocked"],
+      "markdown": "Threads waiting on each other forever: each holds a lock the other needs. Taking locks in one fixed order everywhere prevents it."
+    },
+    "queue": {
+      "aliases": ["queues", "FIFO"],
+      "markdown": "First in, first out: add at the back, take from the front, both $O(1)$ (a `deque` in Python). BFS and a worker pool take their work from one."
+    },
+    "burst": {
+      "aliases": ["bursts", "bursty"],
+      "markdown": "Many requests in a short moment. A token bucket allows a burst up to its capacity on purpose; a fixed window lets up to twice the limit through at a window edge by accident."
+    },
+    "refill": {
+      "aliases": ["lazy refill", "refills"],
+      "markdown": "Adding the tokens earned since the last request, worked out from the time passed when a request comes, instead of by a timer: `tokens = min(capacity, tokens + elapsed * rate)`."
+    },
+    "fail open": {
+      "aliases": ["fail-open", "fail closed", "fail-closed"],
+      "markdown": "What a limiter does when its store (Redis) is down: fail open lets requests through (the service stays up, unprotected for a while); fail closed refuses them (protected, but down)."
+    },
+    "expiry": {
+      "aliases": ["TTL", "EXPIRE", "expires", "time to live"],
+      "markdown": "A time after which a key deletes itself (Redis `EXPIRE`, a TTL). Idle users' buckets, cache entries and seat holds clean themselves up without a sweep."
+    },
+    "backoff": {
+      "aliases": ["exponential backoff", "jitter"],
+      "markdown": "Waiting longer after each failed try (1 s, 2 s, 4 s, ...), with some randomness (jitter), so retries do not all hit a struggling service at once."
+    },
+    "retry": {
+      "aliases": ["retries", "retried", "retrying"],
+      "markdown": "Sending a failed request again. Safe only when the request is idempotent; spaced out with backoff so retries do not pile on."
+    },
+    "top K": {
+      "aliases": ["top-k"],
+      "markdown": "The $K$ best items by a score: a min-heap of size $K$ over $n$ items in $O(n \\log K)$, or the answers kept precomputed at each trie prefix for typeahead."
+    },
+    "backtracking": {
+      "aliases": ["backtrack"],
+      "markdown": "Trying choices one at a time and undoing each that leads nowhere: a DFS over partial solutions, pruned as early as possible."
+    },
+    "greedy": {
+      "aliases": ["greedily"],
+      "markdown": "Taking the choice that looks best now at each step, never revisiting it. It is right only when a proof (or an exchange argument) shows no later choice can do better."
+    },
+    "bitmask": {
+      "aliases": ["bitmasks", "bit mask"],
+      "markdown": "A set of up to about 30 small items kept as the bits of one integer: add, remove and test in $O(1)$, and the set itself usable as a dictionary key or DP state."
+    },
+    "monotonic stack": {"markdown": "A stack kept sorted as items are pushed: anything that can no longer matter is popped first, so each item is pushed and popped once, $O(n)$ in all."},
+    "write-through": {
+      "aliases": ["write-back", "write through", "write back", "write-behind"],
+      "markdown": "When a cache writes to the database: write-through on every write (consistent, slower writes); write-back later, in batches (fast, but a crash can lose the unflushed writes)."
+    },
+    "hot key": {
+      "aliases": ["hot keys", "hot spot"],
+      "markdown": "A key read far more than others (a celebrity's profile): its one shard is overloaded. Fixes: replicate it, cache it locally, or split it across several keys."
+    },
+    "latency": {
+      "aliases": ["latencies", "p99"],
+      "markdown": "How long one request takes, end to end. Systems are held to a percentile (p99: 99 in 100 requests faster than this), not the average."
+    },
+    "429": {
+      "aliases": ["Too Many Requests", "HTTP 429"],
+      "markdown": "The HTTP status a rate limiter answers with past the limit, often with a `Retry-After` header saying when to try again."
+    },
+    "INCR": {
+      "aliases": ["INCRBY"],
+      "markdown": "Redis's atomic increment: it reads, adds and writes a counter in one step, so a fixed window needs no script. Anything that reads, decides and then writes needs a Lua script."
+    },
+    "virtual nodes": {
+      "aliases": ["virtual node", "vnodes"],
+      "markdown": "Each server placed at many points on the hash ring, so keys spread evenly and a lost server's keys scatter over all the others."
+    },
+    "chunking": {
+      "aliases": ["chunk", "chunks"],
+      "markdown": "Splitting documents into passages of a few hundred tokens, with some overlap, before indexing them for retrieval."
+    },
+    "reranking": {
+      "aliases": ["rerank", "re-ranking", "reranker"],
+      "markdown": "A second, slower model that scores the top retrieved passages against the question and reorders them, before the best few go to the LLM."
+    },
+    "LLM": {
+      "aliases": ["LLMs", "large language model"],
+      "markdown": "A large language model: it writes text from a prompt. In RAG it answers from the passages it is given, and cites them."
+    },
+    "heartbeat": {
+      "aliases": ["heartbeats"],
+      "markdown": "A small message a client sends every few seconds to say it is still there; missing a few marks it offline."
+    },
+    "row lock": {
+      "aliases": ["row locks", "SELECT ... FOR UPDATE"],
+      "markdown": "A database lock on one row, held to the end of a transaction, so two buyers cannot both claim the same seat."
+    }
   },
   "knowledgeGraph": {
     "mainConcept": "iq.interview-study-2026",
@@ -513,6 +618,16 @@
         "label": "GCRA (One Timestamp)",
         "category": "technique",
         "glossary": "GCRA",
+        "refs": [
+          {"scene": 4, "label": "Rate limiter (coding and design)"},
+          {"scene": 4, "step": 5, "label": "Rate limiter: Variation: GCRA, one number"}
+        ]
+      },
+      {
+        "id": "sysd.tat",
+        "label": "Theoretical Arrival Time (TAT)",
+        "category": "concept",
+        "glossary": "TAT",
         "refs": [
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 4, "step": 5, "label": "Rate limiter: Variation: GCRA, one number"}
@@ -823,6 +938,87 @@
           {"scene": 1, "label": "LRU Cache"},
           {"scene": 1, "step": 1, "label": "LRU Cache: Brute force first"},
           {"scene": 3, "step": 1, "label": "Course Schedule: Brute force first"}
+        ]
+      },
+      {
+        "id": "cs.deadlock",
+        "label": "Deadlock",
+        "category": "problem",
+        "glossary": "deadlock",
+        "refs": [
+          {"scene": 15, "label": "In-memory File System"},
+          {"scene": 15, "step": 4, "label": "In-memory file system: Follow-up: concurrent clients"}
+        ]
+      },
+      {
+        "id": "cs.backoff",
+        "label": "Backoff",
+        "category": "technique",
+        "glossary": "backoff",
+        "refs": [
+          {"scene": 23, "label": "Design a news feed / notification system"},
+          {"scene": 23, "step": 4, "label": "Feed and notifications: Deep dive: delivery and retries"}
+        ]
+      },
+      {
+        "id": "sysd.burst",
+        "label": "Burst",
+        "category": "concept",
+        "glossary": "burst",
+        "refs": [
+          {"scene": 4, "label": "Rate limiter (coding and design)"},
+          {"scene": 4, "step": 4, "label": "Rate limiter: Solution: token bucket"}
+        ]
+      },
+      {
+        "id": "sysd.key-expiry",
+        "label": "Key Expiry (TTL)",
+        "category": "technique",
+        "glossary": "expiry",
+        "refs": [
+          {"scene": 21, "label": "Design a distributed cache"},
+          {"scene": 22, "label": "Design a ticket booking system"},
+          {"scene": 21, "step": 4, "label": "Distributed cache: Deep dive: eviction and expiry"},
+          {"scene": 22, "step": 3, "label": "Ticket booking: Deep dive: holding a seat"}
+        ]
+      },
+      {
+        "id": "dsa.backtracking",
+        "label": "Backtracking",
+        "category": "technique",
+        "glossary": "backtracking",
+        "refs": [
+          {"scene": 20, "label": "Meta's AI-assisted coding round"},
+          {"scene": 20, "step": 3, "label": "Meta AI coding round: The optimization stage"}
+        ]
+      },
+      {
+        "id": "dsa.greedy",
+        "label": "Greedy",
+        "category": "technique",
+        "glossary": "greedy",
+        "refs": [
+          {"scene": 14, "label": "Split Array Largest Sum"},
+          {"scene": 14, "step": 3, "label": "Split Array Largest Sum: The insight"}
+        ]
+      },
+      {
+        "id": "dsa.bitmask",
+        "label": "Bitmask",
+        "category": "concept",
+        "glossary": "bitmask",
+        "refs": [
+          {"scene": 20, "label": "Meta's AI-assisted coding round"},
+          {"scene": 20, "step": 3, "label": "Meta AI coding round: The optimization stage"}
+        ]
+      },
+      {
+        "id": "dsa.monotonic-stack",
+        "label": "Monotonic Stack",
+        "category": "technique",
+        "glossary": "monotonic stack",
+        "refs": [
+          {"scene": 12, "label": "Trapping Rain Water"}
         ]
       },
       {
@@ -1270,6 +1466,106 @@
           {"scene": 27, "label": "Design a RAG support assistant (ML/AI roles)"},
           {"scene": 27, "step": 3, "label": "RAG assistant: Deep dive: retrieval"}
         ]
+      },
+      {
+        "id": "cs.thread",
+        "label": "Thread",
+        "category": "concept",
+        "glossary": "thread",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 4, "label": "Rate limiter (coding and design)"},
+          {"scene": 17, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"},
+          {"scene": 4, "step": 9, "label": "Rate limiter: Follow-up: thread safety"},
+          {"scene": 17, "step": 4, "label": "Web crawler: Follow-up: many threads"}
+        ]
+      },
+      {
+        "id": "cs.thread-safety",
+        "label": "Thread Safety",
+        "category": "invariant",
+        "glossary": "thread-safe",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 4, "label": "Rate limiter (coding and design)"},
+          {"scene": 17, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"},
+          {"scene": 4, "step": 9, "label": "Rate limiter: Follow-up: thread safety"},
+          {"scene": 17, "step": 4, "label": "Web crawler: Follow-up: many threads"}
+        ]
+      },
+      {
+        "id": "dsa.queue",
+        "label": "Queue",
+        "category": "data-structure",
+        "glossary": "queue",
+        "refs": [
+          {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 13, "label": "Number of Islands"},
+          {"scene": 17, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 17, "step": 4, "label": "Web crawler: Follow-up: many threads"},
+          {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"}
+        ]
+      },
+      {
+        "id": "sysd.lazy-refill",
+        "label": "Lazy Refill",
+        "category": "technique",
+        "glossary": "refill",
+        "refs": [
+          {"scene": 4, "label": "Rate limiter (coding and design)"},
+          {"scene": 4, "step": 4, "label": "Rate limiter: Solution: token bucket"}
+        ]
+      },
+      {
+        "id": "sysd.fail-open",
+        "label": "Fail Open vs Fail Closed",
+        "category": "technique",
+        "glossary": "fail open",
+        "refs": [
+          {"scene": 26, "label": "Design a distributed rate limiter"}
+        ]
+      },
+      {
+        "id": "sysd.retry",
+        "label": "Retry",
+        "category": "technique",
+        "glossary": "retry",
+        "refs": [
+          {"scene": 22, "label": "Design a ticket booking system"},
+          {"scene": 23, "label": "Design a news feed / notification system"},
+          {"scene": 22, "step": 4, "label": "Ticket booking: Deep dive: idempotent payments"},
+          {"scene": 23, "step": 4, "label": "Feed and notifications: Deep dive: delivery and retries"}
+        ]
+      },
+      {
+        "id": "dsa.top-k",
+        "label": "Top K",
+        "category": "technique",
+        "glossary": "top K",
+        "refs": [
+          {"scene": 25, "label": "Design typeahead and post search"},
+          {"scene": 25, "step": 3, "label": "Typeahead + search: Deep dive: top K at every prefix"}
+        ]
+      },
+      {
+        "id": "sysd.write-policy",
+        "label": "Write-Through vs Write-Back",
+        "category": "technique",
+        "glossary": "write-through",
+        "refs": [
+          {"scene": 21, "label": "Design a distributed cache"}
+        ]
+      },
+      {
+        "id": "sysd.hot-key",
+        "label": "Hot Key",
+        "category": "problem",
+        "glossary": "hot key",
+        "refs": [
+          {"scene": 21, "label": "Design a distributed cache"}
+        ]
       }
     ],
     "relations": [
@@ -1279,6 +1575,8 @@
       {"source": "dsa.lru-cache", "target": "dsa.sentinel", "type": "uses"},
       {"source": "dsa.lru-cache", "target": "dsa.cache-eviction", "type": "uses"},
       {"source": "dsa.lru-cache", "target": "cs.mutex", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "cs.thread", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "cs.thread-safety", "type": "uses"},
       {"source": "dsa.lru-cache", "target": "cs.critical-section", "type": "uses"},
       {"source": "dsa.lru-cache", "target": "cs.time-complexity", "type": "uses"},
       {"source": "dsa.lfu-cache", "target": "iq.interview-study-2026", "type": "part-of", "description": "Scene 2 of the study plan, the follow-up to lru-cache"},
@@ -1297,6 +1595,7 @@
       {"source": "dsa.course-schedule", "target": "dsa.dfs-finish-order", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.back-edge", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.queue", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.deque", "type": "uses"},
       {"source": "dsa.course-schedule", "target": "dsa.critical-path", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 4 of the study plan (core tier)"},
@@ -1304,6 +1603,7 @@
       {"source": "sysd.rate-limiting", "target": "sysd.sliding-window-log", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "sysd.token-bucket", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "sysd.gcra", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.tat", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "sysd.sliding-window-counter", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "sysd.race-condition", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "cs.mutex", "type": "uses"},
@@ -1312,6 +1612,10 @@
       {"source": "sysd.rate-limiting", "target": "sysd.redis", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "sysd.server-side-script", "type": "uses"},
       {"source": "sysd.rate-limiting", "target": "dsa.deque", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.burst", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.lazy-refill", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "cs.thread", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "cs.thread-safety", "type": "uses"},
       {"source": "dsa.word-ladder", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 5 of the study plan (core tier)"},
       {"source": "dsa.word-ladder", "target": "dsa.bfs", "type": "uses"},
       {"source": "dsa.word-ladder", "target": "dsa.implicit-graph", "type": "uses"},
@@ -1343,27 +1647,34 @@
       {"source": "dsa.trapping-rain-water", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 12 of the study plan (core tier)"},
       {"source": "dsa.trapping-rain-water", "target": "dsa.two-pointers", "type": "uses"},
       {"source": "dsa.trapping-rain-water", "target": "dsa.prefix-sum", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "dsa.monotonic-stack", "type": "uses"},
       {"source": "dsa.number-of-islands", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 13 of the study plan (core tier)"},
       {"source": "dsa.number-of-islands", "target": "dsa.flood-fill", "type": "uses"},
       {"source": "dsa.number-of-islands", "target": "dsa.dfs", "type": "uses"},
       {"source": "dsa.number-of-islands", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.number-of-islands", "target": "dsa.queue", "type": "uses"},
       {"source": "dsa.number-of-islands", "target": "dsa.union-find", "type": "uses"},
       {"source": "dsa.number-of-islands", "target": "dsa.visited-set", "type": "uses"},
       {"source": "dsa.split-array-largest-sum", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 14 of the study plan (next tier)"},
       {"source": "dsa.split-array-largest-sum", "target": "dsa.binary-search-on-answer", "type": "uses"},
       {"source": "dsa.split-array-largest-sum", "target": "dsa.binary-search", "type": "uses"},
+      {"source": "dsa.split-array-largest-sum", "target": "dsa.greedy", "type": "uses"},
       {"source": "dsa.split-array-largest-sum", "target": "dsa.dynamic-programming", "type": "uses"},
       {"source": "dsa.in-memory-file-system", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 15 of the study plan (next tier)"},
       {"source": "dsa.in-memory-file-system", "target": "dsa.trie", "type": "uses"},
       {"source": "dsa.in-memory-file-system", "target": "dsa.hash-map", "type": "uses"},
       {"source": "dsa.in-memory-file-system", "target": "cs.mutex", "type": "uses"},
+      {"source": "dsa.in-memory-file-system", "target": "cs.deadlock", "type": "uses"},
       {"source": "dsa.dijkstra-with-state", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 16 of the study plan (next tier)"},
       {"source": "dsa.dijkstra-with-state", "target": "dsa.dijkstra", "type": "uses"},
       {"source": "dsa.dijkstra-with-state", "target": "dsa.min-heap", "type": "uses"},
       {"source": "dsa.web-crawler", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 17 of the study plan (next tier)"},
       {"source": "dsa.web-crawler", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.web-crawler", "target": "dsa.queue", "type": "uses"},
       {"source": "dsa.web-crawler", "target": "dsa.visited-set", "type": "uses"},
       {"source": "dsa.web-crawler", "target": "cs.worker-pool", "type": "uses"},
+      {"source": "dsa.web-crawler", "target": "cs.thread", "type": "uses"},
+      {"source": "dsa.web-crawler", "target": "cs.thread-safety", "type": "uses"},
       {"source": "dsa.web-crawler", "target": "cs.mutex", "type": "uses"},
       {"source": "dsa.basic-calculator", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 18 of the study plan (next tier)"},
       {"source": "dsa.basic-calculator", "target": "dsa.stack", "type": "uses"},
@@ -1374,21 +1685,30 @@
       {"source": "dsa.accounts-merge", "target": "dsa.product-except-self", "type": "uses"},
       {"source": "dsa.accounts-merge", "target": "dsa.prefix-sum", "type": "uses"},
       {"source": "iq.ai-assisted-coding", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 20 of the study plan (next tier)"},
+      {"source": "iq.ai-assisted-coding", "target": "dsa.backtracking", "type": "uses"},
+      {"source": "iq.ai-assisted-coding", "target": "dsa.bitmask", "type": "uses"},
       {"source": "sysd.distributed-cache", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 21 of the study plan (design tier)"},
       {"source": "sysd.distributed-cache", "target": "sysd.consistent-hashing", "type": "uses"},
       {"source": "sysd.distributed-cache", "target": "sysd.replication", "type": "uses"},
       {"source": "sysd.distributed-cache", "target": "dsa.cache-eviction", "type": "uses"},
       {"source": "sysd.distributed-cache", "target": "dsa.lru-cache", "type": "uses"},
       {"source": "sysd.distributed-cache", "target": "sysd.sharding", "type": "uses"},
+      {"source": "sysd.distributed-cache", "target": "sysd.key-expiry", "type": "uses"},
+      {"source": "sysd.distributed-cache", "target": "sysd.write-policy", "type": "uses"},
+      {"source": "sysd.distributed-cache", "target": "sysd.hot-key", "type": "uses"},
       {"source": "sysd.ticket-booking", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 22 of the study plan (design tier)"},
       {"source": "sysd.ticket-booking", "target": "sysd.reservation-hold", "type": "uses"},
       {"source": "sysd.ticket-booking", "target": "sysd.idempotency", "type": "uses"},
       {"source": "sysd.ticket-booking", "target": "sysd.race-condition", "type": "uses"},
       {"source": "sysd.ticket-booking", "target": "sysd.atomic-operation", "type": "uses"},
+      {"source": "sysd.ticket-booking", "target": "sysd.key-expiry", "type": "uses"},
+      {"source": "sysd.ticket-booking", "target": "sysd.retry", "type": "uses"},
       {"source": "sysd.news-feed", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 23 of the study plan (design tier)"},
       {"source": "sysd.news-feed", "target": "sysd.fan-out", "type": "uses"},
       {"source": "sysd.news-feed", "target": "sysd.message-queue", "type": "uses"},
       {"source": "sysd.news-feed", "target": "sysd.idempotency", "type": "uses"},
+      {"source": "sysd.news-feed", "target": "sysd.retry", "type": "uses"},
+      {"source": "sysd.news-feed", "target": "cs.backoff", "type": "uses"},
       {"source": "sysd.chat-system", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 24 of the study plan (design tier)"},
       {"source": "sysd.chat-system", "target": "sysd.websocket", "type": "uses"},
       {"source": "sysd.chat-system", "target": "sysd.message-ordering", "type": "uses"},
@@ -1396,9 +1716,11 @@
       {"source": "sysd.chat-system", "target": "sysd.message-queue", "type": "uses"},
       {"source": "sysd.typeahead", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 25 of the study plan (design tier)"},
       {"source": "sysd.typeahead", "target": "dsa.trie", "type": "uses"},
+      {"source": "sysd.typeahead", "target": "dsa.top-k", "type": "uses"},
       {"source": "sysd.typeahead", "target": "sysd.inverted-index", "type": "uses"},
       {"source": "sysd.typeahead", "target": "sysd.bm25", "type": "uses"},
       {"source": "sysd.typeahead", "target": "sysd.sharding", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.fail-open", "type": "uses"},
       {"source": "sysd.rag", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 27 of the study plan (design tier)"},
       {"source": "sysd.rag", "target": "sysd.vector-search", "type": "uses"},
       {"source": "sysd.rag", "target": "sysd.hybrid-search", "type": "uses"},
@@ -1446,13 +1768,30 @@
       {"source": "sysd.fixed-window-counter", "target": "sysd.sliding-window-counter", "type": "prerequisite-of"},
       {"source": "sysd.sliding-window-log", "target": "dsa.deque", "type": "uses"},
       {"source": "sysd.token-bucket", "target": "sysd.gcra", "type": "prerequisite-of"},
+      {"source": "sysd.tat", "target": "sysd.gcra", "type": "part-of"},
+      {"source": "sysd.tat", "target": "sysd.burst", "type": "related-to"},
       {"source": "sysd.server-side-script", "target": "sysd.atomic-operation", "type": "specializes"},
       {"source": "sysd.server-side-script", "target": "sysd.redis", "type": "part-of"},
       {"source": "sysd.consistent-hashing", "target": "sysd.sharding", "type": "part-of"},
       {"source": "sysd.bm25", "target": "sysd.inverted-index", "type": "uses"},
       {"source": "sysd.hybrid-search", "target": "sysd.inverted-index", "type": "uses"},
       {"source": "sysd.hybrid-search", "target": "sysd.vector-search", "type": "uses"},
-      {"source": "sysd.typeahead", "target": "sysd.rag", "type": "related-to"}
+      {"source": "sysd.typeahead", "target": "sysd.rag", "type": "related-to"},
+      {"source": "cs.mutex", "target": "cs.thread-safety", "type": "maintains"},
+      {"source": "cs.thread-safety", "target": "sysd.race-condition", "type": "related-to"},
+      {"source": "cs.deadlock", "target": "cs.mutex", "type": "related-to"},
+      {"source": "dsa.bfs", "target": "dsa.queue", "type": "uses"},
+      {"source": "cs.worker-pool", "target": "dsa.queue", "type": "uses"},
+      {"source": "sysd.token-bucket", "target": "sysd.burst", "type": "related-to"},
+      {"source": "sysd.lazy-refill", "target": "sysd.token-bucket", "type": "part-of"},
+      {"source": "sysd.fail-open", "target": "sysd.rate-limiting", "type": "part-of"},
+      {"source": "cs.backoff", "target": "sysd.retry", "type": "part-of"},
+      {"source": "sysd.retry", "target": "sysd.idempotency", "type": "uses"},
+      {"source": "sysd.reservation-hold", "target": "sysd.key-expiry", "type": "uses"},
+      {"source": "sysd.write-policy", "target": "sysd.distributed-cache", "type": "part-of"},
+      {"source": "sysd.hot-key", "target": "sysd.consistent-hashing", "type": "related-to"},
+      {"source": "dsa.top-k", "target": "dsa.min-heap", "type": "uses"},
+      {"source": "dsa.backtracking", "target": "dsa.dfs", "type": "related-to"}
     ]
   },
   "codeFiles": [
