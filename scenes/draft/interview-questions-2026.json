@@ -3811,6 +3811,7 @@
       "structure": {
         "title": "A request at t = 12: what is in the last 10 s?",
         "gap": "lg",
+        "given": ["s"],
         "items": [
           {
             "kind": "array",

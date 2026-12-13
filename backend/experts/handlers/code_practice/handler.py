@@ -227,6 +227,11 @@ def code_practice(req: CodePracticeRequest) -> dict:
         broken = {line for line, _ in undefined_names(req.typed, req.expected, req.language)}
         fresh = [n for n in review.line_notes if n.line in focus or n.line in broken]
         still = [n for n in carried_notes(req.previous, req.typed, req.open_notes) if n.line not in focus and n.line not in broken]
+        # The whole block judged written and correct, with nothing new to say: the issues carried from before were
+        # seen (they are in `open_issues`) and are resolved, though their own lines didn't change (a fix on the line
+        # above settles a note on the line below). Kept, they would hold the code back from complete.
+        if review.complete and not fresh:
+            still = []
         review.line_notes = sorted(fresh + still, key=lambda n: n.line)
     if not inputs["open_issues"]:
         review.reminder = ""
@@ -248,8 +253,9 @@ def code_practice(req: CodePracticeRequest) -> dict:
     if not req.hints:
         # Asked for no guidance: what to write next is never shown, whatever the model said.
         review.direction = ""
-    log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s)", LOG_TAG, req.section.title if req.section else "whole block",
-             review.score, review.verdict, len(review.line_notes), len(review.achievements), len(review.remarks))
+    log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s)%s", LOG_TAG, req.section.title if req.section else "whole block",
+             review.score, review.verdict, len(review.line_notes), len(review.achievements), len(review.remarks),
+             ", complete" if review.complete else "")
     for a in review.achievements:
         if a.visual_cue or a.next_cue:
             log.info("%s   %s %s", LOG_TAG, "👁" if a.visual_cue else "💡 next:", a.visual_cue or a.next_cue)

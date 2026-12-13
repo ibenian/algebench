@@ -110,6 +110,25 @@ def test_an_unfixed_issue_is_carried_and_hinted_at(monkeypatch):
     assert h.code_practice(_req(typed=typed, previous=previous))["result"]["reminder"] == "", "no open issue, no reminder"
 
 
+def test_a_block_judged_complete_drops_the_issues_carried_from_before(monkeypatch):
+    # The count moved above the return settles the note on the return, though the return's own line didn't change.
+    previous = "def f(n):\n    if n > 3:\n        return False\n    return True"
+    typed = "def f(n):\n    if n > 3:\n        return False\n    count += 1\n    return True"
+    notes = [{"line": 4, "note": "count it before you allow it"}]
+    monkeypatch.setattr(h, "review_code", lambda **kw: CodeReview(score=100, verdict="correct", commentary="ok", complete=True))
+    out = h.code_practice(_req(typed=typed, previous=previous, open_notes=notes))["result"]
+    assert out["line_notes"] == [] and out["complete"] is True
+    # Not judged complete: the issue stays open, on its line as it is now.
+    monkeypatch.setattr(h, "review_code", lambda **kw: CodeReview(score=90, verdict="close", commentary="ok"))
+    out = h.code_practice(_req(typed=typed, previous=previous, open_notes=notes))["result"]
+    assert out["line_notes"] == [{"line": 5, "note": "count it before you allow it"}] and out["complete"] is False
+    # Something new is wrong: complete is withdrawn, and the carried issue stays with it.
+    monkeypatch.setattr(h, "review_code", lambda **kw: CodeReview(score=90, verdict="close", commentary="ok", complete=True,
+                                                                    line_notes=[LineNote(line=4, note="count is not defined")]))
+    out = h.code_practice(_req(typed=typed, previous=previous, open_notes=notes))["result"]
+    assert [n["line"] for n in out["line_notes"]] == [4, 5] and out["complete"] is False
+
+
 def test_a_rename_not_carried_through_is_found_on_the_old_line(monkeypatch):
     from backend.experts.handlers.code_practice.names import undefined_names
     expected = "def f(n, adj):\n    for v in adj[n]:\n        print(v)"
