@@ -6110,13 +6110,19 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-selection-actions button:disabled { opacity: .4; cursor: default; }
 /* "⋯" in the Code header, beside ⚙: its menu opens downward. */
 .code-file-title .code-prompts { flex: none; }
-.code-file-title .code-prompts-btn { padding: 2px 1px; font-size: 14px; line-height: 1.2; letter-spacing: 1px; color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .7; }
+.code-file-title .code-prompts-btn { opacity: .7; }
 .code-file-title .code-prompts-btn:hover, .code-file-title .code-prompts-btn[aria-expanded="true"] { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
 .code-file-title .code-prompts .preset-more-menu { bottom: auto; top: calc(100% + 6px); }
 .preset-more-item:disabled { opacity: .4; cursor: default; background: none; }
 /* The Illustration tab's diagram presets (⋯ beside ✦ Illustrate): drops down from the tab bar, as the code's ⋯ does. */
 .code-illustrate-presets { flex: none; }
-.code-illustrate-presets-btn { padding: 2px 4px; font-size: 14px; line-height: 1.2; letter-spacing: 1px; color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .7; }
+/* The Code panel's ⋯ buttons (its header's prompts, the Illustration tab's presets): the size of the icon buttons beside
+   them (copy, keep: 24 × 20), the dots centered and in one font wherever they sit (the code header's own is monospace,
+   whose ⋯ draws smaller than the interface font's). */
+.code-prompts-btn { display: inline-grid; place-items: center; box-sizing: border-box; width: 24px; height: 20px; padding: 0 0 1px; font: 14px/1 var(--font-body); letter-spacing: 0; color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.code-top-tools .code-animation-tools .code-illustrate-presets-btn { padding: 0 0 1px; font: 14px/1 var(--font-body); opacity: .7; }
+/* Its menu's items are buttons in the tab bar too: they keep the menu's own look, not the bar's small faded buttons. */
+.code-top-tools .preset-more-item { padding: 7px 10px; font: 12px var(--font-body); opacity: 1; border-radius: 6px; }
 .code-illustrate-presets-btn:hover, .code-illustrate-presets-btn[aria-expanded="true"] { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
 .code-illustrate-presets .preset-more-menu { bottom: auto; top: calc(100% + 6px); max-height: 60vh; overflow-y: auto; }
 .code-step-targets { max-height: 130px; overflow: auto; padding: 8px; }
@@ -7699,6 +7705,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-pinned { position: relative; display: inline-flex; }
 .sv-pinned[hidden] { display: none; }
 .sv-pinned-btn { width: auto; min-width: 24px; gap: 3px; grid-auto-flow: column; padding: 0 5px; }
+/* In the Code panel's tab bar, the height of the buttons beside it (and of the tab's other ⋯). */
+.code-top-tools .sv-pinned-btn { height: 20px; padding: 0 5px; }
 .sv-pinned-btn svg { fill: currentColor; stroke: none; }
 .sv-pinned-count { font-size: 10.5px; font-weight: 600; }
 .sv-pinned-menu { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; min-width: 220px; max-width: 320px; max-height: 280px; overflow: auto; padding: 4px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--page-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
