@@ -34552,6 +34552,11 @@ function makeAiPromptsMenu(o) {
 		toggle.setAttribute("aria-expanded", "false");
 		document.removeEventListener("pointerdown", outside, true);
 		document.removeEventListener("keydown", escape, true);
+		document.removeEventListener("scroll", scrolled, true);
+		window.removeEventListener("resize", close);
+	};
+	const scrolled = (e) => {
+		if (!menu.contains(e.target)) close();
 	};
 	const outside = (e) => {
 		if (!wrap.contains(e.target)) close();
@@ -34604,6 +34609,21 @@ function makeAiPromptsMenu(o) {
 	const place = () => {
 		menu.style.left = "0px";
 		menu.style.maxWidth = "";
+		if (o.front) {
+			const view = document.documentElement, at = toggle.getBoundingClientRect(), margin = 8;
+			const { offset, maxWidth } = menuPlacement(at.left, menu.getBoundingClientRect().width, 0, view.clientWidth, margin);
+			const top = at.bottom + 6;
+			Object.assign(menu.style, {
+				position: "fixed",
+				top: `${top}px`,
+				bottom: "auto",
+				left: `${at.left + offset}px`,
+				maxWidth: `${maxWidth}px`,
+				maxHeight: `${Math.max(120, view.clientHeight - top - margin)}px`,
+				zIndex: "1000"
+			});
+			return;
+		}
 		const bounds = (wrap.closest(o.boundsSelector) ?? document.documentElement).getBoundingClientRect();
 		const { offset, maxWidth } = menuPlacement(wrap.getBoundingClientRect().left, menu.getBoundingClientRect().width, Math.max(0, bounds.left), Math.min(bounds.right, document.documentElement.clientWidth));
 		menu.style.maxWidth = `${maxWidth}px`;
@@ -34645,6 +34665,10 @@ function makeAiPromptsMenu(o) {
 		toggle.setAttribute("aria-expanded", "true");
 		document.addEventListener("pointerdown", outside, true);
 		document.addEventListener("keydown", escape, true);
+		if (o.front) {
+			document.addEventListener("scroll", scrolled, true);
+			window.addEventListener("resize", close);
+		}
 		menu.querySelector("button:not(:disabled)")?.focus();
 	});
 	wrap.append(toggle, menu);
@@ -34727,6 +34751,11 @@ var ILLUSTRATION_PROMPTS = [
 		label: "Recognizing similar problems",
 		description: "The same pattern in other problems: what stays, what changes, the clues",
 		prompt: "A \"recognizing similar problems\" diagram, as one item of kind \"decision\" read top down. The root is this problem, its question naming it and its core in at most about 70 characters (\"Rate limiter: at most k events in any window\"). Under it, one question node per underlying pattern, technique or structural property it rests on (at most two), naming the pattern and what stays invariant wherever it appears (\"Sliding window · invariant: only the last W matter\"). Each branch from a pattern is labelled with the clue that gives the pattern away in another problem (\"'in the last k'\", \"events in time order\"), and leads to a leaf for that other problem, ideally from a different domain: \"choose\" its name (a well-known problem, with its LeetCode number when it has one), \"time\" and \"space\" of the solution there, and \"why\" in about eight words what changes and how the technique is adapted. Use the \"good\" tone for a leaf solved by the technique almost unchanged and the \"warn\" tone for one that needs a real adaptation; say so in the caption. Four or five leaves in all, every label short: the diagram must fit a narrow panel."
+	},
+	{
+		label: "Generate mnemonic",
+		description: "A card with the recipe's most memorable key steps, to recall it from memory",
+		prompt: "A mnemonic card for this code's recipe: the few key steps a learner must recall to rewrite the solution from memory, in a form that sticks. One group with \"frame\": true and \"layout\": \"column\", titled with the problem's name. First a \"text\" item of size \"lg\" holding the mnemonic itself: an acronym or a short, vivid phrase built from the first letters or keywords of the steps (\"H-L-E: Hash, Link, Evict\"). Under it, one box per key step, in order, three to six in all: its title the step's letter or keyword from the mnemonic, then the step in at most five words; its text the one line of code or the invariant that carries the step, at most about 60 characters, with the code's own names. Give the step easiest to get wrong the \"warn\" tone. End with a \"text\" item of size \"sm\" with the time and space complexity. Key ideas only, never boilerplate, every label short: the card must fit a narrow panel."
 	},
 	{
 		label: "Flow diagram",
@@ -35953,6 +35982,7 @@ function setupCodePanel() {
 		if (selected && !illustrating) openPromptRow(illustrateBtn, "✦ Illustrate", "What should it show? (optional: empty draws the key idea)", (ask) => illustrate(ask));
 	});
 	const illustratePresets = makeAiPromptsMenu({
+		front: true,
 		className: "code-illustrate-presets",
 		buttonClassName: "code-prompts-btn code-illustrate-presets-btn",
 		title: "Diagram presets: a sequence, class, state… diagram of this code",
@@ -36024,6 +36054,7 @@ function setupCodePanel() {
 	structTools.append(illustrationSizeTools(), illustrateBtn, illustratePresets, pinnedIllustrations.el);
 	topTools.append(structTools);
 	const animSuggest = makeAiPromptsMenu({
+		front: true,
 		className: "code-illustrate-presets code-animate-suggestions",
 		buttonClassName: "code-prompts-btn code-illustrate-presets-btn",
 		title: "Animation suggestions: animations worth making of this code",

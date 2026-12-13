@@ -41,6 +41,9 @@ export interface AiPromptsMenuOptions {
     loading?: string;
     /** Shown in the menu when `load` fails or comes back empty (its error's message, else this). */
     empty?: string;
+    /** Drop down in front of everything (fixed to the window, under the ⋯), not clipped by the panel it sits in;
+     *  it then stays within the window, and closes when the page under it scrolls or the window resizes. */
+    front?: boolean;
 }
 
 export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
@@ -52,7 +55,9 @@ export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
     const close = () => {
         menu.hidden = true; toggle.setAttribute('aria-expanded', 'false');
         document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape, true);
+        document.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', close);
     };
+    const scrolled = (e: Event) => { if (!menu.contains(e.target as Node)) close(); };
     const outside = (e: Event) => { if (!wrap.contains(e.target as Node)) close(); };
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); toggle.focus(); } };
     const row = (entry: AiMenuItem) => {
@@ -81,6 +86,14 @@ export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
     };
     const place = () => {
         menu.style.left = '0px'; menu.style.maxWidth = '';
+        if (o.front) {
+            const view = document.documentElement, at = toggle.getBoundingClientRect(), margin = 8;
+            const { offset, maxWidth } = menuPlacement(at.left, menu.getBoundingClientRect().width, 0, view.clientWidth, margin);
+            const top = at.bottom + 6;
+            Object.assign(menu.style, { position: 'fixed', top: `${top}px`, bottom: 'auto', left: `${at.left + offset}px`,
+                maxWidth: `${maxWidth}px`, maxHeight: `${Math.max(120, view.clientHeight - top - margin)}px`, zIndex: '1000' });
+            return;
+        }
         const bounds = (wrap.closest(o.boundsSelector) ?? document.documentElement).getBoundingClientRect();
         const { offset, maxWidth } = menuPlacement(wrap.getBoundingClientRect().left, menu.getBoundingClientRect().width,
             Math.max(0, bounds.left), Math.min(bounds.right, document.documentElement.clientWidth));
@@ -110,6 +123,7 @@ export function makeAiPromptsMenu(o: AiPromptsMenuOptions): HTMLElement {
         if (o.load) void reload(o.load);
         toggle.setAttribute('aria-expanded', 'true');
         document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', escape, true);
+        if (o.front) { document.addEventListener('scroll', scrolled, true); window.addEventListener('resize', close); }
         menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     });
     wrap.append(toggle, menu);

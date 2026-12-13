@@ -391,7 +391,7 @@ export function setupCodePanel(): void {
     illustrateBtn.addEventListener('click',()=>{if(selected&&!illustrating)openPromptRow(illustrateBtn,'✦ Illustrate','What should it show? (optional: empty draws the key idea)',ask=>illustrate(ask));});
     // ⋯ beside ✦: a kind of diagram to draw (illustration-prompts.ts): a click draws it of the whole file, ⌘/Ctrl-click
     // first asks what it should show (the preset's own request goes with the learner's words, unseen).
-    const illustratePresets=makeAiPromptsMenu({className:'code-illustrate-presets',buttonClassName:'code-prompts-btn code-illustrate-presets-btn',
+    const illustratePresets=makeAiPromptsMenu({front:true,className:'code-illustrate-presets',buttonClassName:'code-prompts-btn code-illustrate-presets-btn',
         title:'Diagram presets: a sequence, class, state… diagram of this code',ariaLabel:'Diagram presets: draw a kind of diagram of this code',
         boundsSelector:'.tab-content, #dock-tab-code',
         items:ILLUSTRATION_PROMPTS.map(preset=>({label:preset.label,disabled:()=>!selected||illustrating,
@@ -430,7 +430,7 @@ export function setupCodePanel(): void {
     // 🎬 Animate is the Animation tab's: an animation of this file's diagram, made there.
     // ⋯ beside it: animations worth making of this file at this step (structure/animation-suggestions.ts), asked for
     // the first time it opens here and kept; a picked one is made as if its request had been typed into 🎬 Animate.
-    const animSuggest=makeAiPromptsMenu({className:'code-illustrate-presets code-animate-suggestions',buttonClassName:'code-prompts-btn code-illustrate-presets-btn',
+    const animSuggest=makeAiPromptsMenu({front:true,className:'code-illustrate-presets code-animate-suggestions',buttonClassName:'code-prompts-btn code-illustrate-presets-btn',
         title:'Animation suggestions: animations worth making of this code',ariaLabel:'Animation suggestions for this code',
         boundsSelector:'.tab-content, #dock-tab-code',items:[],
         loading:'Generating animation suggestions…',empty:'No animation suggestions came back. Open ⋯ again to retry.',
