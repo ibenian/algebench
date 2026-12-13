@@ -85,21 +85,22 @@ export interface AnimationOverlay { el: HTMLElement; stage: AnimationStage; clos
     move(container: HTMLElement, place: (el: HTMLElement) => void): void }
 
 /**
- * Where a card docks: the Code panel's Animation tab, beside Structure (code-panel.ts registers it). One card is
- * docked at a time: docking another, or bringing one back from a list while one is docked, takes its place. Undocked,
- * a card goes back over the main view.
+ * Where a card docks: the Code panel's Animation tab, beside Structure (code-panel.ts registers it). Cards stack there
+ * as the Illustration tab's illustrations do: docking another, or bringing one back from a list, adds it under those
+ * docked, newest last. Undocked, a card goes back over the main view.
  */
 export interface AnimationDock { pane: HTMLElement; show(): void; hide(): void }
-let dockHost: AnimationDock | null = null, docked: AnimationOverlay | null = null;
+let dockHost: AnimationDock | null = null;
+const docked: AnimationOverlay[] = [];
+const undocked = (o: AnimationOverlay) => { const i = docked.indexOf(o);if (i >= 0) docked.splice(i, 1);return i >= 0; };
 const DOCK_EVENT = 'algebench:animationdock';
 export function registerAnimationDock(host: AnimationDock): void { dockHost = host;window.dispatchEvent(new CustomEvent(DOCK_EVENT)); }
-export const dockedAnimation = (): AnimationOverlay | null => docked && !docked.closed ? docked : null;
-/** Dock `o` in the Code panel's Animation tab, in place of the one docked there. */
+/** The card docked last, if any is docked. */
+export const dockedAnimation = (): AnimationOverlay | null => docked.filter(o => !o.closed).at(-1) ?? null;
+/** Dock `o` in the Code panel's Animation tab, under the cards docked there. */
 export function dockAnimation(o: AnimationOverlay): void {
     if (!dockHost || o.closed) return;
-    const was = dockedAnimation();
-    if (was && was !== o) { docked = null;was.close(true); }
-    docked = o;
+    undocked(o);docked.push(o);
     o.move(dockHost.pane, el => Object.assign(el.style, {left: '', top: '', maxWidth: '', maxHeight: ''}));
     o.el.classList.add('docked');
     dockHost.show();
@@ -108,7 +109,7 @@ export function dockAnimation(o: AnimationOverlay): void {
 /** Back over the main view, floating as before; the Animation tab goes. */
 export function undockAnimation(o: AnimationOverlay): void {
     const host = document.getElementById('viewport');
-    if (docked === o) docked = null;
+    undocked(o);
     o.el.classList.remove('docked');
     if (host) o.move(host, placeInView(host));
     dockHost?.hide();
@@ -117,7 +118,9 @@ export function undockAnimation(o: AnimationOverlay): void {
 
 /**
  * Who is playing a card, and where it is: a presentation playing it (playAnimation) or the card's own ▶
- * (replayAnimation). One at a time: `start` takes it over, and what was playing finds itself no longer `live`.
+ * (replayAnimation). One at a time: `start` takes it over, and what was playing finds itself no longer `live`. One
+ * card plays at a time too: a card starting stops the one playing (its words with it), so the two never talk over
+ * each other, cutting each other's words short.
  */
 export interface CardPlayer {
     /** Its words are said (the 🔊 lit, as it starts); off, they are only shown under the drawing. */
@@ -125,6 +128,8 @@ export interface CardPlayer {
     /** The step a play starts from: where a pause left it, else the first. */
     readonly at: number;
     start(): number;
+    /** Stops it where it is, as its ⏸ does (another card started). */
+    stop(): void;
     live(run: number): boolean;
     reached(run: number, step: number): void;
     finish(run: number): void;
@@ -359,7 +364,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         if (closed || (!force && (el.classList.contains('pinned') || el.classList.contains('docked')))) return;
         closed = true;watch.disconnect();stage.stop();unask();openCards.delete(shownCard);window.removeEventListener(DOCK_EVENT, paintDock);
         void followCode(plan, -1, el);
-        if (docked === card) { docked = null;dockHost?.hide(); }el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
+        if (undocked(card)) dockHost?.hide();el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
     };
     x.addEventListener('click', () => close(true));
 
@@ -406,11 +411,15 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const player: CardPlayer = {
         get voice() { return voiceOn; },
         get at() { return at; },
-        start() { playing = true;paintPlay();return ++run; },
+        start() {
+            if (playingCard && playingCard !== player) playingCard.stop();
+            playingCard = player;playing = true;paintPlay();return ++run;
+        },
+        stop() { if (playing) { run++;playing = false;stage.stop();hush();paintPlay(); } },
         live: r => r === run && !closed,
         reached(r, i) { if (r === run) at = i; },
         // At the end it goes back to the start: ▶ plays it again from the first step.
-        finish(r) { if (r === run) { playing = false;at = 0;paintPlay(); } },
+        finish(r) { if (r === run) { playing = false;at = 0;paintPlay(); } if (playingCard === player && !playing) playingCard = null; },
         speaking: false,
     };
     const hush = () => { if (player.speaking) { player.speaking = false;window.algebenchStopTTS?.(); } };
@@ -422,7 +431,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     };
     playBtn.addEventListener('click', () => {
         if (!playing) { stage.stop();stepping = false;void replayAnimation(card);return; }
-        run++;playing = false;stage.stop();hush();paintPlay();
+        player.stop();
     });
     voice.addEventListener('click', () => {
         voiceOn = !voiceOn;
@@ -533,6 +542,8 @@ export async function replayAnimation(o: AnimationOverlay): Promise<void> {
     }
 }
 const OWNER = 'animation';
+/** The card playing now, of all those on screen (CardPlayer). */
+let playingCard: CardPlayer | null = null;
 
 /**
  * A ⋯ button listing the animations pinned where `at()` says (none: it hides), each brought back by `open`, or

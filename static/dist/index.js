@@ -33279,22 +33279,24 @@ async function requestAnimation(ask) {
 	}
 }
 var dockHost = null;
-var docked = null;
+var docked = [];
+var undocked = (o) => {
+	const i = docked.indexOf(o);
+	if (i >= 0) docked.splice(i, 1);
+	return i >= 0;
+};
 var DOCK_EVENT = "algebench:animationdock";
 function registerAnimationDock(host) {
 	dockHost = host;
 	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
 }
-var dockedAnimation = () => docked && !docked.closed ? docked : null;
-/** Dock `o` in the Code panel's Animation tab, in place of the one docked there. */
+/** The card docked last, if any is docked. */
+var dockedAnimation = () => docked.filter((o) => !o.closed).at(-1) ?? null;
+/** Dock `o` in the Code panel's Animation tab, under the cards docked there. */
 function dockAnimation(o) {
 	if (!dockHost || o.closed) return;
-	const was = dockedAnimation();
-	if (was && was !== o) {
-		docked = null;
-		was.close(true);
-	}
-	docked = o;
+	undocked(o);
+	docked.push(o);
 	o.move(dockHost.pane, (el) => Object.assign(el.style, {
 		left: "",
 		top: "",
@@ -33308,7 +33310,7 @@ function dockAnimation(o) {
 /** Back over the main view, floating as before; the Animation tab goes. */
 function undockAnimation(o) {
 	const host = document.getElementById("viewport");
-	if (docked === o) docked = null;
+	undocked(o);
 	o.el.classList.remove("docked");
 	if (host) o.move(host, placeInView(host));
 	dockHost?.hide();
@@ -33637,10 +33639,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		openCards.delete(shownCard);
 		window.removeEventListener(DOCK_EVENT, paintDock);
 		followCode(plan, -1, el);
-		if (docked === card) {
-			docked = null;
-			dockHost?.hide();
-		}
+		if (undocked(card)) dockHost?.hide();
 		el.classList.add("closing");
 		window.setTimeout(() => el.remove(), 250);
 		opts.onClose?.();
@@ -33711,9 +33710,20 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 			return at;
 		},
 		start() {
+			if (playingCard$1 && playingCard$1 !== player) playingCard$1.stop();
+			playingCard$1 = player;
 			playing = true;
 			paintPlay();
 			return ++run;
+		},
+		stop() {
+			if (playing) {
+				run++;
+				playing = false;
+				stage.stop();
+				hush();
+				paintPlay();
+			}
 		},
 		live: (r) => r === run && !closed,
 		reached(r, i) {
@@ -33725,6 +33735,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 				at = 0;
 				paintPlay();
 			}
+			if (playingCard$1 === player && !playing) playingCard$1 = null;
 		},
 		speaking: false
 	};
@@ -33752,11 +33763,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 			replayAnimation(card);
 			return;
 		}
-		run++;
-		playing = false;
-		stage.stop();
-		hush();
-		paintPlay();
+		player.stop();
 	});
 	voice.addEventListener("click", () => {
 		voiceOn = !voiceOn;
@@ -33911,6 +33918,8 @@ async function replayAnimation(o) {
 	}
 }
 var OWNER = "animation";
+/** The card playing now, of all those on screen (CardPlayer). */
+var playingCard$1 = null;
 /**
 * A ⋯ button listing the animations pinned where `at()` says (none: it hides), each brought back by `open`, or
 * removed. Lists again when a pin changes and on `refresh()` (the step changed).
@@ -35699,7 +35708,7 @@ function setupCodePanel() {
 		files: ["Files", "The lesson's code files"],
 		tree: ["Execution tree", "The run as a tree: each call under its caller, each loop with its iterations, growing with the code"],
 		structure: ["Illustration", "Illustrations of this code: the data structures it works on and how they relate (also called Structure). ✦ Illustrate makes a new one"],
-		animation: ["Animation", "Animations: the one docked here, and those pinned for this step (⋯)"]
+		animation: ["Animation", "Animations: those docked here, newest last, and those pinned for this step (⋯)"]
 	};
 	const topTabs = [
 		"files",
@@ -36115,8 +36124,8 @@ function setupCodePanel() {
 		animating = true;
 		animateBtn.disabled = true;
 		animEmpty.textContent = ANIM_EMPTY;
-		animPendingLabel.textContent = label ? `Generating animation: ${label}…` : `Animating ${file.path.split("/").pop()}`;
-		animPane.prepend(animPending);
+		animPendingLabel.textContent = label ? `Generating animation: ${label}…` : `Generating animation of ${file.path.split("/").pop()}…`;
+		animPane.append(animPending);
 		topView = "animation";
 		try {
 			localStorage.setItem(TOP_KEY, topView);
@@ -36149,6 +36158,10 @@ function setupCodePanel() {
 			animateBtn.title = ANIMATE_TITLE;
 			const o = openAnimationOverlay(host, got.plan, placeInView(host), { at: animationPlaceNow() });
 			dockAnimation(o);
+			o.el.scrollIntoView({
+				block: "nearest",
+				behavior: "smooth"
+			});
 			replayAnimation(o);
 		} finally {
 			animating = false;

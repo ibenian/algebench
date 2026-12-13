@@ -232,7 +232,7 @@ export function setupCodePanel(): void {
     // The open file's structure diagram, as the lesson authored it (structure/, docs/structure-diagrams.md).
     const structPane=document.createElement('div');structPane.className='code-structure';structPane.setAttribute('aria-label','Illustration');
     const TOP_KEY='algebench-code-top-view';
-    // The animation card docked here (structure/animation-present.ts): its own tab, beside Structure, while one is.
+    // The animation cards docked here (structure/animation-present.ts), stacked as the Illustration tab's are, newest last.
     const animPane=document.createElement('div');animPane.className='code-animation';animPane.setAttribute('aria-label','Animation');
     type TopView='files'|'tree'|'structure'|'animation';
     let topView:TopView='files';
@@ -242,7 +242,7 @@ export function setupCodePanel(): void {
         tree:['Execution tree','The run as a tree: each call under its caller, each loop with its iterations, growing with the code'],
         // Shown as Illustration (the friendlier word); the same tab the code and the AI call Structure.
         structure:['Illustration','Illustrations of this code: the data structures it works on and how they relate (also called Structure). ✦ Illustrate makes a new one'],
-        animation:['Animation','Animations: the one docked here, and those pinned for this step (⋯)'],
+        animation:['Animation','Animations: those docked here, newest last, and those pinned for this step (⋯)'],
     };
     const topTabs=(['files','tree','structure','animation'] as const).map(view=>{
         const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.view=view;
@@ -482,9 +482,10 @@ export function setupCodePanel(): void {
         const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
         if(animating||!file||!diagram||!host)return;
         animating=true;animateBtn.disabled=true;animEmpty.textContent=ANIM_EMPTY;
-        // Straight to the Animation tab, where the animation will dock: the placeholder there until it comes back.
-        animPendingLabel.textContent=label?`Generating animation: ${label}…`:`Animating ${file.path.split('/').pop()}`;
-        animPane.prepend(animPending);
+        // Straight to the Animation tab, where the animation will dock: the placeholder at the end of it, under the
+        // cards there (as the Illustration tab's), until it comes back and takes its place.
+        animPendingLabel.textContent=label?`Generating animation: ${label}…`:`Generating animation of ${file.path.split('/').pop()}…`;
+        animPane.append(animPending);
         topView='animation';try{localStorage.setItem(TOP_KEY,topView);}catch{/* not kept */}paintTop();
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         const caption=(diagram as {caption?:string}).caption;
@@ -506,6 +507,7 @@ export function setupCodePanel(): void {
             animateBtn.title=ANIMATE_TITLE;
             const o=openAnimationOverlay(host,got.plan,placeInView(host),{at:animationPlaceNow()});
             dockAnimation(o);
+            o.el.scrollIntoView({block:'nearest',behavior:'smooth'});
             void replayAnimation(o);
         }finally{animating=false;animateBtn.disabled=false;if(animPending.isConnected){animPending.remove();paintTop();}}
     })();

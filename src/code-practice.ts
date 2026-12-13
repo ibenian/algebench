@@ -2787,7 +2787,7 @@ export function setupCodePractice(): void {
     }
     /** A pinned animation brought back from Visual Cue's list: where a step's would play, at the cursor's line. */
     function bringBack(rec: Parameters<typeof bringBackAnimation>[0]) {
-        // With one docked in the Code panel, it takes that one's place there.
+        // With one docked in the Code panel, it docks there too, under those docked.
         const docking = !!dockedAnimation();
         const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split('\n').length);
         const o = bringBackAnimation(rec, host, place);

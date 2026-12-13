@@ -5715,6 +5715,9 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-file-tree[hidden], .code-exec-tree[hidden], .code-structure[hidden], .code-animation[hidden] { display: none; }
 /* The animation card docked in the Code panel's Animation tab: in the flow, as wide as the tab, no float shadow. */
 .code-animation { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 6px; display: flex; flex-direction: column; }
+/* Several cards docked stack as the Illustration tab's do: the tab scrolls, each card most of its height, newest last. */
+.code-animation:has(> .sv-anim-overlay.docked ~ .sv-anim-overlay.docked) { overflow-y: auto; gap: 8px; }
+.code-animation:has(> .sv-anim-overlay.docked ~ .sv-anim-overlay.docked) > .sv-anim-overlay.docked { flex: 0 0 auto; height: max(260px, 85%); }
 .code-top-switch [role="tab"][hidden] { display: none; }
 .code-animation > .sv-anim-overlay.docked { position: relative; left: auto; top: auto; width: auto; max-width: none; max-height: none; box-shadow: none; animation: none; }
 .code-animation > .sv-anim-overlay.docked { min-width: 0; flex: 1 1 auto; min-height: 0; }
