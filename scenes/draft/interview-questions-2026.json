@@ -24283,6 +24283,12 @@
               "opacity": 0.09
             },
             {
+              "id": "rl-params",
+              "type": "expression_label",
+              "position": [2.6, -2.7, 0],
+              "textExpr": "'FixedWindow(limit=3, window=10): 3 per 10 s window of the clock'"
+            },
+            {
               "type": "graph",
               "lengthExpr": "7",
               "nodeShape": "rect",
@@ -24407,13 +24413,13 @@
             {
               "id": "rl-window",
               "type": "expression_label",
-              "position": [2.6, -3.1, 0],
+              "position": [2.6, -3.5, 0],
               "textExpr": "concat('window ', dataTable('rl_fixed', frame, 'w'), ': ', dataTable('rl_fixed', frame, 'inWindow'), ' of 3')"
             },
             {
               "id": "rl-recent",
               "type": "expression_label",
-              "position": [2.6, -3.9, 0],
+              "position": [2.6, -4.3, 0],
               "textExpr": "dataTable('rl_fixed', frame, 'recent') > 3 ? concat('rule broken: ', dataTable('rl_fixed', frame, 'recent'), ' allowed in the last 10 s') : 'rule kept so far'"
             }
           ],
@@ -24447,6 +24453,12 @@
               ],
               "divisions": [17, 10],
               "opacity": 0.09
+            },
+            {
+              "id": "rl-params",
+              "type": "expression_label",
+              "position": [2.6, -2.5, 0],
+              "textExpr": "'SlidingLog(limit=3, window=10): at most 3 in any 10 s'"
             },
             {
               "type": "graph",
@@ -24541,13 +24553,13 @@
             {
               "id": "rl-cut",
               "type": "expression_label",
-              "position": [2.6, -2.9, 0],
+              "position": [2.6, -3.3, 0],
               "textExpr": "dataTable('rl_log', frame, 'req') < 0 ? 'drop times up to: —' : concat('drop times up to: now - 10 = ', dataTable('rl_log', frame, 'now') - 10)"
             },
             {
               "id": "rl-size",
               "type": "expression_label",
-              "position": [2.6, -3.7, 0],
+              "position": [2.6, -4.1, 0],
               "textExpr": "concat('in the log: ', arrayCount(dataTable('rl_log', frame, 'log')), ' of 3')"
             }
           ],
@@ -24706,6 +24718,12 @@
               "opacity": 0.09
             },
             {
+              "id": "rl-params",
+              "type": "expression_label",
+              "position": [2.6, -4.8, 0],
+              "textExpr": "'TokenBucket(capacity=3, rate=0.3): 3 tokens, +0.3 a second (3 per 10 s)'"
+            },
+            {
               "type": "graph",
               "lengthExpr": "7",
               "nodeShape": "rect",
@@ -24817,7 +24835,7 @@
             {
               "id": "rl-bucket",
               "type": "expression_label",
-              "position": [2.6, -5.2, 0],
+              "position": [2.6, -5.6, 0],
               "textExpr": "concat('saved bucket: ', dataTable('rl_token', frame, 'bucketText'))"
             }
           ],
@@ -24851,6 +24869,12 @@
               ],
               "divisions": [17, 10],
               "opacity": 0.09
+            },
+            {
+              "id": "rl-params",
+              "type": "expression_label",
+              "position": [2.6, -3.6000000000000005, 0],
+              "textExpr": "'GCRA(limit=3, window=10): interval 10 ÷ 3 = 3.33 s, tolerance 6.67 s'"
             },
             {
               "type": "graph",
@@ -24946,13 +24970,13 @@
             {
               "id": "rl-gcra-saved",
               "type": "expression_label",
-              "position": [2.6, -4.0, 0],
+              "position": [2.6, -4.4, 0],
               "textExpr": "concat('saved: ', dataTable('rl_gcra', frame, 'saved'))"
             },
             {
               "id": "rl-gcra-rule",
               "type": "expression_label",
-              "position": [2.6, -4.8, 0],
+              "position": [2.6, -5.2, 0],
               "textExpr": "'allowed while TAT − now ≤ 6.67 s'"
             }
           ],
@@ -25071,6 +25095,12 @@
               "opacity": 0.09
             },
             {
+              "id": "rl-params",
+              "type": "expression_label",
+              "position": [2.6, -2.7, 0],
+              "textExpr": "'SlidingCounter(limit=3, window=10): at most 3 in about 10 s'"
+            },
+            {
               "type": "graph",
               "lengthExpr": "7",
               "nodeShape": "rect",
@@ -25169,13 +25199,13 @@
             {
               "id": "rl-formula",
               "type": "expression_label",
-              "position": [2.6, -3.1, 0],
+              "position": [2.6, -3.5, 0],
               "textExpr": "dataTable('rl_counter', frame, 'formula')"
             },
             {
               "id": "rl-limit",
               "type": "expression_label",
-              "position": [2.6, -3.9, 0],
+              "position": [2.6, -4.3, 0],
               "textExpr": "concat('allowed while the estimate is under 3')"
             }
           ],

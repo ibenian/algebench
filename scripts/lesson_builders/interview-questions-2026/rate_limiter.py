@@ -460,6 +460,13 @@ def timeline(table, windows=False):
         ]}
 
 
+def params(text, first):
+    """What the limiter was built with, first in the Labels panel: the numbers every figure is worked out from. Placed a
+    row above the step's first label (at height `first`), so the two share one panel."""
+    assert "'" not in text
+    return label('rl-params', f"'{text}'", [2.6, first + 0.8, 0])
+
+
 def label(id, text, position):
     return {'id': id, 'type': 'expression_label', 'position': position, 'textExpr': text}
 
@@ -493,21 +500,21 @@ def fixed_elements():
              'positionExpr': [OPS_X, '3.35', '0'], 'nodeShape': 'rect', 'nodeWidth': 1.35, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15, 'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
              # Quiet until answered; then dim where the limiter was right, red where it was wrong.
              'colorExpr': f"equalText({given}, '') ? '#1f262f' : (equalText({given}, {should}) ? '#33414f' : '#c2352c')"}
-    return [*stream_rows(FIXED), exact, note('rl-should-label', 'should be', [-4.6, 3.35, 0], SOFT, 12), fixed_timeline(), counts_dict(FIXED),
-            label('rl-window', f"concat('window ', {c('w')}, ': ', {c('inWindow')}, ' of {LIMIT}')", [2.6, -3.1, 0]),
-            label('rl-recent', f"{c('recent')} > {LIMIT} ? concat('rule broken: ', {c('recent')}, ' allowed in the last {WINDOW} s') : 'rule kept so far'", [2.6, -3.9, 0])]
+    return [params(f'FixedWindow(limit={LIMIT}, window={WINDOW}): {LIMIT} per {WINDOW} s window of the clock', -3.5), *stream_rows(FIXED), exact, note('rl-should-label', 'should be', [-4.6, 3.35, 0], SOFT, 12), fixed_timeline(), counts_dict(FIXED),
+            label('rl-window', f"concat('window ', {c('w')}, ': ', {c('inWindow')}, ' of {LIMIT}')", [2.6, -3.5, 0]),
+            label('rl-recent', f"{c('recent')} > {LIMIT} ? concat('rule broken: ', {c('recent')}, ' allowed in the last {WINDOW} s') : 'rule kept so far'", [2.6, -4.3, 0])]
 
 
 def log_elements():
     c = lambda name: col(LOG, name)
-    return [*stream_rows(LOG), timeline(LOG),
+    return [params(f'SlidingLog(limit={LIMIT}, window={WINDOW}): at most {LIMIT} in any {WINDOW} s', -3.3), *stream_rows(LOG), timeline(LOG),
             {'id': 'log', 'type': 'array', 'itemType': 'number', 'label': 'log', 'labelSide': 'left', 'origin': [-1.6, -1.3, 0], 'cellSize': 1.35, 'fontSize': 16, 'indexFontSize': 11,
              'axisLabels': 'plane', 'animateMoves': True, 'lengthExpr': f"arrayCount({c('log')})",
              'markers': [{'type': 'step_marker', 'indexName': 'oldest', 'indexExpr': '0', 'valueExpr': f"arrayAt({c('log')}, 0)", 'visibleExpr': f"arrayCount({c('log')}) > 0", 'color': PINK},
                          {'type': 'step_marker', 'indexName': 'newest', 'indexExpr': f"arrayCount({c('log')}) - 1", 'valueExpr': f"arrayAt({c('log')}, arrayCount({c('log')}) - 1)", 'visibleExpr': f"arrayCount({c('log')}) > 1", 'color': TEAL}], 'valueExpr': f"arrayAt({c('log')}, idx)",
              'colorExpr': f"arrayAt({c('log')}, idx) <= {c('now')} - {WINDOW} ? '{PINK}' : '{BLUE}'"},
-            label('rl-cut', f"{c('req')} < 0 ? 'drop times up to: —' : concat('drop times up to: now - {WINDOW} = ', {c('now')} - {WINDOW})", [2.6, -2.9, 0]),
-            label('rl-size', f"concat('in the log: ', arrayCount({c('log')}), ' of {LIMIT}')", [2.6, -3.7, 0])]
+            label('rl-cut', f"{c('req')} < 0 ? 'drop times up to: —' : concat('drop times up to: now - {WINDOW} = ', {c('now')} - {WINDOW})", [2.6, -3.3, 0]),
+            label('rl-size', f"concat('in the log: ', arrayCount({c('log')}), ' of {LIMIT}')", [2.6, -4.1, 0])]
 
 
 def bucket_elements():
@@ -517,7 +524,7 @@ def bucket_elements():
     # The tokens at time x: full before the first request, then what each left plus what has dripped in since.
     piece = lambda j: f"({at('atT', j)} <= x) * " + (f"(x < {at('atT', j + 1)}) * " if j + 1 < n else '') + f"min({LIMIT}, {at('left', j)} + (x - {at('atT', j)}) * {float(RATE)})"
     tokens = f"((x < {at('atT', 0)}) * {LIMIT} + " + ' + '.join(piece(j) for j in range(n)) + ')'
-    return [*stream_rows(BUCKET), timeline(BUCKET), {
+    return [params(f'TokenBucket(capacity={LIMIT}, rate={num(RATE)}): {LIMIT} tokens, +{num(RATE)} a second ({LIMIT} per {WINDOW} s)', -5.6), *stream_rows(BUCKET), timeline(BUCKET), {
         'id': 'rl-tokens', 'type': 'chart', 'origin': [LANE_X, -3.1, 0], 'size': [LANE_W, 3.2], 'xDomain': [0, END], 'yDomain': [0, LIMIT + 0.6],
         'axes': [{'ticks': 11, 'title': 'time (s)'}, {'ticks': LIMIT + 1, 'title': 'tokens'}],
         'series': [
@@ -526,7 +533,7 @@ def bucket_elements():
         'hlines': [{'y': LIMIT, 'color': GOLD, 'width': 2}, {'y': 1, 'color': RED, 'width': 2}],
         'bands': [{'lo': 0, 'hi': 1, 'color': RED, 'opacity': 0.1}]},
         note('rl-full', f'full: {LIMIT}', [LANE_X + LANE_W + 1.1, -3.1 + 3.2 * LIMIT / (LIMIT + 0.6), 0], GOLD, 12), note('rl-one', 'needs 1', [LANE_X + LANE_W + 1.1, -3.1 + 3.2 / (LIMIT + 0.6), 0], RED, 12),
-        label('rl-bucket', f"concat('saved bucket: ', {c('bucketText')})", [2.6, -5.2, 0])]
+        label('rl-bucket', f"concat('saved bucket: ', {c('bucketText')})", [2.6, -5.6, 0])]
 
 
 def gcra_elements():
@@ -544,16 +551,17 @@ def gcra_elements():
                   'startExpr': now, 'endExpr': f"min({c('reach')}, {END})", 'labelExpr': f"concat('now + {num(TOLERANCE)}')"},
                  bar(1, TEAL), bar(0, RED),
                  {'color': '#ffffff', 'opacity': 0.5, 'thickness': 1.9, 'countExpr': '1', 'startExpr': f'{now} - 0.04', 'endExpr': f'{now} + 0.04', 'lane': 0.5}]}
-    return [*stream_rows(GCRA), timeline(GCRA), chart,
-            label('rl-gcra-saved', f"concat('saved: ', {c('saved')})", [2.6, -4.0, 0]),
-            label('rl-gcra-rule', f"'allowed while TAT − now ≤ {num(TOLERANCE)} s'", [2.6, -4.8, 0])]
+    return [params(f'GCRA(limit={LIMIT}, window={WINDOW}): interval {WINDOW} ÷ {LIMIT} = {num(INTERVAL)} s, tolerance {num(TOLERANCE)} s', -4.4),
+            *stream_rows(GCRA), timeline(GCRA), chart,
+            label('rl-gcra-saved', f"concat('saved: ', {c('saved')})", [2.6, -4.4, 0]),
+            label('rl-gcra-rule', f"'allowed while TAT − now ≤ {num(TOLERANCE)} s'", [2.6, -5.2, 0])]
 
 
 def counter_elements():
     c = lambda name: col(COUNTER, name)
-    return [*stream_rows(COUNTER), timeline(COUNTER, True), counts_dict(COUNTER),
-            label('rl-formula', c('formula'), [2.6, -3.1, 0]),
-            label('rl-limit', f"concat('allowed while the estimate is under {LIMIT}')", [2.6, -3.9, 0])]
+    return [params(f'SlidingCounter(limit={LIMIT}, window={WINDOW}): at most {LIMIT} in about {WINDOW} s', -3.5), *stream_rows(COUNTER), timeline(COUNTER, True), counts_dict(COUNTER),
+            label('rl-formula', c('formula'), [2.6, -3.5, 0]),
+            label('rl-limit', f"concat('allowed while the estimate is under {LIMIT}')", [2.6, -4.3, 0])]
 
 
 # ── Two servers, one Redis ──
