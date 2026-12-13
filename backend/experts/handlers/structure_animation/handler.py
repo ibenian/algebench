@@ -47,7 +47,7 @@ def _check_lines(steps, last: int) -> None:
         s.mark = mark if s.line and mark in _MARKS else ""
 
 
-@register_handler("structure_animation", request_model=StructureAnimationRequest, speaks=True)
+@register_handler("structure_animation", request_model=StructureAnimationRequest, draws=True)
 def structure_animation(req: StructureAnimationRequest) -> dict:
     out = animate(**render_inputs(req))
     if out.error:

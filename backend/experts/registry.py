@@ -64,7 +64,9 @@ class HandlerSpec:
 
     ``speaks`` marks a handler whose output is talk to the user (hints, questions, spoken lines): its LM calls write
     that text in the request's language (``backend.util.reply_language``). A handler that builds content or anything
-    a program reads (scenes, derivations) leaves it off and stays in English.
+    a program reads (scenes, derivations) leaves it off and stays in English. ``draws`` marks one whose output is a
+    drawing the learner reads (an illustration, an animation): the words it shows are written in the language, its
+    structure stays as it is.
     """
 
     name: str
@@ -72,6 +74,7 @@ class HandlerSpec:
     request_model: type
     requires_experts: bool = True
     speaks: bool = False
+    draws: bool = False
 
 
 # name -> ExpertSpec
@@ -120,6 +123,7 @@ def register_handler(
     request_model: type,
     requires_experts: bool = True,
     speaks: bool = False,
+    draws: bool = False,
 ) -> Callable[[Callable], Callable]:
     """Decorator: register a function as a handler for ``POST /api/expert/{name}``.
 
@@ -137,6 +141,7 @@ def register_handler(
             request_model=request_model,
             requires_experts=requires_experts,
             speaks=speaks,
+            draws=draws,
         )
         return fn
 

@@ -71,6 +71,23 @@ def test_only_handlers_that_talk_to_the_user_speak():
     assert not speaking & {"build_scene", "proof_edit", "proof_animation", "proof_from_prompt"}
 
 
+def test_a_drawing_gets_its_words_in_the_language_and_its_structure_left_as_it_is():
+    from backend.experts.handlers import discover_handlers
+    discover_handlers()
+    assert {n for n, spec in HANDLER_REGISTRY.items() if spec.draws} >= {"structure_diagram", "structure_animation"}
+    msgs = [{"role": "system", "content": "SYS"}, {"role": "user", "content": "hi"}]
+    rl.set_current("Turkish")
+    try:
+        with rl.speaking(rl.DRAWN):
+            note = rl.expert_messages(msgs)[0]["content"]
+        assert note.startswith("SYS") and "Turkish" in note and "JSON keys" in note and "titles" in note
+        assert note != rl.expert_messages(msgs)[0]["content"] and rl.expert_note() not in note
+        with rl.speaking(False):
+            assert rl.expert_messages(msgs) is msgs
+    finally:
+        rl.set_current(None)
+
+
 def test_the_chat_note_keeps_program_text_in_english_and_tts_gets_a_pronunciation_line():
     note = rl.chat_note("Turkish")
     assert "Turkish" in note and "set_language" in note and "English" in note

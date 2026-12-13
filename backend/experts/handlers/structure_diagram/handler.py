@@ -98,7 +98,7 @@ def render_inputs(req: StructureDiagramRequest, feedback: str = "none") -> dict:
             "structure": structure, "feedback": feedback}
 
 
-@register_handler("structure_diagram", request_model=StructureDiagramRequest)
+@register_handler("structure_diagram", request_model=StructureDiagramRequest, draws=True)
 def structure_diagram(req: StructureDiagramRequest) -> dict:
     feedback, best = "none", None
     for attempt in (1, 2):

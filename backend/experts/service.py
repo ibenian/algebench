@@ -61,7 +61,7 @@ def run(name: str, body: dict) -> dict:
     spec = HANDLER_REGISTRY.get(name)
     if spec is not None:
         req = spec.request_model.model_validate(body)
-        with reply_language.speaking(spec.speaks):
+        with reply_language.speaking(reply_language.DRAWN if spec.draws else spec.speaks):
             return spec.fn(req)
 
     if name in EXPERT_REGISTRY:
