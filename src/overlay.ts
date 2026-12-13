@@ -328,6 +328,7 @@ export function updateTitle(spec: OverlayScene | null | undefined): void {
     } else {
         titleEl.innerHTML = 'AlgeBench';
     }
+    updateStepTitle(null, -1);
     if (spec && spec.description) {
         const descText = stripGlossaryMarkers(spec.description);
         descEl.dataset.markdown = descText;
@@ -1712,6 +1713,17 @@ export function setupBoardOverlays(): void {
 }
 
 // ----- Caption drag -----
+
+/** The current step's title beside the scene title in the title bar; hidden at the scene's start or for an untitled step. */
+export function updateStepTitle(scene: OverlayScene | null | undefined, stepIdx: number): void {
+    const el = document.getElementById('scene-step-title');
+    if (!el) return;
+    const title = stepIdx >= 0 ? scene?.steps?.[stepIdx]?.title : undefined;
+    const text = typeof title === 'string' ? stripGlossaryMarkers(title).trim() : '';
+    el.hidden = !text;
+    el.innerHTML = text ? renderKaTeX(text, false) : '';
+    el.title = text ? `Step ${stepIdx + 1}: ${text}` : '';
+}
 
 export function updateStepCaption(scene: OverlayScene | null | undefined, stepIdx: number, preservePosition = false): void {
     const el = document.getElementById('step-caption');

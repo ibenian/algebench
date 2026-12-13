@@ -74,6 +74,21 @@ html, body {
 }
 
 #scene-title .katex { font-size: 1em; }
+/* The current step, after the scene title: smaller and muted, cut short before it crowds the chips. */
+#scene-step-title {
+    min-width: 0;
+    max-width: 42vw;
+    font-family: var(--font-display);
+    font-size: 1.05em;
+    font-weight: 500;
+    color: var(--text-muted, #9aa3ad);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#scene-step-title::before { content: '›'; margin-right: 8px; opacity: 0.7; }
+#scene-step-title[hidden] { display: none; }
+#scene-step-title .katex { font-size: 1em; }
 /* The lesson's file and the active notebook: two chips, told apart by font and border. */
 #scene-source-file {
     font-family: var(--font-mono, ui-monospace, monospace);

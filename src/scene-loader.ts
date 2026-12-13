@@ -23,7 +23,7 @@ import { clearWorldStarfield, clearWorldSkybox, configureWorldStarfield } from '
 import { updateFollowAngleLockButtonState } from '/follow-cam.js';
 import { updateTitle, updateExplanationPanel, buildLegend, addInfoOverlay,
          removeStepInfoOverlays, removeInfoOverlay, removeAllInfoOverlays,
-         getAllElements, updateStatusBar, updateStepCaption } from '/overlay.js';
+         getAllElements, updateStatusBar, updateStepCaption, updateStepTitle } from '/overlay.js';
 import { buildSceneTree, updateTreeHighlight, setNavigateFn } from '/context-browser.js';
 import { loadProof, syncProofFromSceneStep } from '/proof.js';
 import { validateProofData } from '/proof-animation/validate-proof.js';
@@ -1367,6 +1367,7 @@ export function navigateTo(sceneIdx: number, stepIdx: number): void {
 
     updateTreeHighlight();
     updateStepCaption(scene, stepIdx);
+    updateStepTitle(scene, stepIdx);
     updateStatusBar();
 
     // Update proof panel (always update — visibility depends on current step)

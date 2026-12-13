@@ -9013,6 +9013,7 @@ function updateTitle(spec) {
 	const sourceEl = document.getElementById("scene-source-file");
 	if (spec && spec.title) titleEl.innerHTML = renderKaTeX$1(spec.title, false);
 	else titleEl.innerHTML = "AlgeBench";
+	updateStepTitle(null, -1);
 	if (spec && spec.description) {
 		const descText = stripGlossaryMarkers(spec.description);
 		descEl.dataset.markdown = descText;
@@ -10050,6 +10051,16 @@ function _beginBoardResize(el, e) {
 function setupBoardOverlays() {
 	setBoardOverlayDocked(isBoardOverlayDocked());
 	_observeBoardOverlays();
+}
+/** The current step's title beside the scene title in the title bar; hidden at the scene's start or for an untitled step. */
+function updateStepTitle(scene, stepIdx) {
+	const el = document.getElementById("scene-step-title");
+	if (!el) return;
+	const title = stepIdx >= 0 ? scene?.steps?.[stepIdx]?.title : void 0;
+	const text = typeof title === "string" ? stripGlossaryMarkers(title).trim() : "";
+	el.hidden = !text;
+	el.innerHTML = text ? renderKaTeX$1(text, false) : "";
+	el.title = text ? `Step ${stepIdx + 1}: ${text}` : "";
 }
 function updateStepCaption(scene, stepIdx, preservePosition = false) {
 	const el = document.getElementById("step-caption");
@@ -42949,6 +42960,7 @@ function navigateTo$1(sceneIdx, stepIdx) {
 	scene.steps && scene.steps[stepIdx];
 	updateTreeHighlight$1();
 	updateStepCaption(scene, stepIdx);
+	updateStepTitle(scene, stepIdx);
 	updateStatusBar();
 	loadProof(sceneState.lessonSpec || scene, sceneIdx, stepIdx);
 	if (!sceneChanged && sceneState.proofSyncEnabled && sceneState.proofSpec && sceneState.proofSpec.length > 0) syncProofFromSceneStep(stepIdx);
