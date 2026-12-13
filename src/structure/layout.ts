@@ -10,7 +10,7 @@
  * shape it is drawn for. That is what disclosure (disclosure.ts, Visual Cue) shows and hides, piece by piece, over
  * one fixed layout: nothing moves when an element appears.
  */
-import type {Content, Diagram, Field, GEdge, GNode, Item, Link, SeqStep, Shape, Side, TNode, Tone, TRow} from './model.js';
+import type {Content, Diagram, DNode, Field, GEdge, GNode, Item, Link, SeqStep, Shape, Side, TNode, Tone, TRow} from './model.js';
 import {type Anchor, type Pt, type Rect, boundaryPoint, center, contains, dist, inflate, overlaps, union} from './geometry.js';
 import {routeLinks} from './route.js';
 
@@ -236,6 +236,7 @@ class Engine {
             case 'tree': case 'heap': case 'trie': return this.tree(s.root, s.id, s.binary, s.kind === 'trie');
             case 'graph': return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
             case 'sequence': return this.sequence(s);
+            case 'decision': return this.decision(s.root, s.id);
         }
     }
 
@@ -725,6 +726,18 @@ class Engine {
             n.children.forEach(c => c && visit(c, d + 1, n));
         };
         visit(root, 0, null);
+        // Nodes holding phrases (a question, a step) rather than a value or two: circles as wide as the longest would
+        // balloon the whole tree, so it is drawn as boxes top down instead, the text wrapped, an edge's label on it.
+        if (!binary && !trie && nodes.every(({n}) => 'text' in n.content) && [...inner.values()].some(i => i.w > 56)) {
+            const conv = (n: TNode): DNode => {
+                const text = (n.content as {text: string}).text, kids = n.children.filter((c): c is TNode => !!c);
+                const d: DNode = kids.length ? {id: n.id, question: text, branches: kids.map(c => ({label: c.edge ?? '', node: conv(c)}))}
+                    : {id: n.id, branches: [], leaf: {choose: text}};
+                if (n.tone) d.tone = n.tone;
+                return d;
+            };
+            return this.decision(conv(root), base);
+        }
         const R = Math.max(trie ? 13 : 17, ...[...inner.values()].map(i => Math.max(i.w, i.h) / 2 + 8));
         const step = 2 * R + (trie ? 16 : 14), levelH = 2 * R + 34;
         const pos = new Map<TNode, Pt>();
@@ -952,6 +965,101 @@ class Engine {
         const barPrims: Prim[] = bars.map(b => ({t: 'rect', x: cx[b.i]! - 5 + (b.level - 1) * 5, y: b.y0 - 3, w: 10, h: Math.max(8, b.y1 - b.y0 + 6), r: 1, cls: 'sv-seq-bar', own: b.own}));
         l.prims.push(...frames, ...life, ...barPrims, ...heads, ...plates, ...steps);
         l.w = cx[ps.length - 1]! + Math.max(headW[ps.length - 1]! / 2, right) + 30;l.h = y;
+        return normalize(l, this.m);
+    }
+
+    /** `text` broken into lines no wider than `max` at `size` (a word longer than that stays whole), at most `limit`. */
+    wrap(text: string, size: number, max: number, limit = 4): string[] {
+        const lines: string[] = [];
+        for (const word of text.split(/\s+/).filter(Boolean)) {
+            const last = lines[lines.length - 1];
+            if (last !== undefined && this.m.text(`${last} ${word}`, size) <= max) lines[lines.length - 1] = `${last} ${word}`;
+            else lines.push(word);
+        }
+        if (lines.length > limit) {lines.length = limit; lines[limit - 1] = `${lines[limit - 1]}…`;}
+        return lines.length ? lines : [''];
+    }
+
+    /**
+     * A decision tree, top down: each question in a box, its branches dropping to what each answer leads to as elbow
+     * lines, the answer on a plate on the branch; each leaf a card naming the approach, its time and space complexity
+     * and why, the best one marked. Every subtree gets a column as wide as it and its branch's label need, and each
+     * question sits centered over its answers; a level is as tall as its tallest node.
+     */
+    decision(root: DNode | null, base: string): Laid {
+        const l = new Laid();
+        if (!root) return l.add(this.textBox('∅ (no decision)', FONT, 'sv-empty', base), 0, 0);
+        const Q = 12, TITLE = 12.5, META = 11, WHY = 10.5, BRANCH = 11, PADX = 10, PADY = 7, GAP = 18, V = 54;
+        type Card = {lines: Prim[]; w: number; h: number};
+        const cards = new Map<DNode, Card>();
+        const card = (n: DNode): Card => {
+            const lines: Prim[] = [];
+            let w = 0, y = PADY;
+            const row = (text: string, size: number, cls: string) => {
+                const lh = Math.round(size * 1.35);
+                lines.push({t: 'text', x: 0, y: y + lh / 2, text, size, cls, anchor: 'middle'});
+                w = Math.max(w, this.m.text(text, size));y += lh;
+            };
+            if (n.leaf) {
+                if (n.best) {row('★ best', 9.5, 'sv-dt-badge'); y += 1;}
+                for (const t of this.wrap(n.leaf.choose, TITLE, 140, 3)) row(t, TITLE, 'sv-dt-choose');
+                if (n.leaf.time || n.leaf.space) y += 2;
+                for (const [k, v] of [['time', n.leaf.time], ['space', n.leaf.space]] as const)
+                    if (v) for (const t of this.wrap(`${k} ${v}`, META, 140, 2)) row(t, META, 'sv-dt-meta');
+                if (n.leaf.why) {y += 3; for (const t of this.wrap(n.leaf.why, WHY, 140, 3)) row(t, WHY, 'sv-dt-why');}
+            } else for (const t of this.wrap(n.question ?? '', Q, 170, 3)) row(t, Q, 'sv-dt-question');
+            const c = {lines, w: Math.max(n.leaf ? 96 : 60, w + 2 * PADX), h: y + PADY};
+            cards.set(n, c);
+            return c;
+        };
+        // Sizes, then each subtree's width: its own card's, or its answers' columns side by side.
+        const width = new Map<DNode, number>(), levelH: number[] = [];
+        const size = (n: DNode, d: number): number => {
+            const c = card(n);
+            levelH[d] = Math.max(levelH[d] ?? 0, c.h);
+            const slots = n.branches.map(b => Math.max(size(b.node, d + 1), this.m.text(b.label, BRANCH) + 18));
+            const w = Math.max(c.w, slots.reduce((a, b) => a + b, 0) + GAP * Math.max(0, slots.length - 1));
+            width.set(n, w);
+            return w;
+        };
+        size(root, 0);
+        const top = levelH.map((_, d) => levelH.slice(0, d).reduce((a, h) => a + h + V, 0));
+        const center = new Map<DNode, number>();
+        const place = (n: DNode, left: number, d: number): void => {
+            const slots = n.branches.map(b => Math.max(width.get(b.node)!, this.m.text(b.label, BRANCH) + 18));
+            const total = slots.reduce((a, b) => a + b, 0) + GAP * Math.max(0, slots.length - 1);
+            let x = left + (width.get(n)! - total) / 2;
+            n.branches.forEach((b, i) => {place(b.node, x, d + 1); x += slots[i]! + GAP;});
+            const kids = n.branches.map(b => center.get(b.node)!);
+            center.set(n, kids.length ? (kids[0]! + kids[kids.length - 1]!) / 2 : left + width.get(n)! / 2);
+        };
+        place(root, 0, 0);
+        const edges: Prim[] = [], plates: Prim[] = [], boxes: Prim[] = [];
+        const draw = (n: DNode, d: number): void => {
+            const c = cards.get(n)!, cx = center.get(n)!, y = top[d]!, x = cx - c.w / 2, path = `${base}.${n.id}`;
+            const cls = n.leaf ? `sv-box sv-dt-leaf${n.best ? ' sv-dt-best' : ''}${toneCls(n.tone ?? (n.best ? 'good' : undefined))}` : `sv-box sv-dt-q${toneCls(n.tone)}`;
+            boxes.push({t: 'rect', x, y, w: c.w, h: c.h, r: n.leaf ? 6 : 10, cls, id: path});
+            for (const p of c.lines) boxes.push({...p, x: cx, y: (p as {y: number}).y + y, own: path} as Prim);
+            l.anchors.set(path, {x, y, w: c.w, h: c.h});
+            l.obstacles.push({x, y, w: c.w, h: c.h, owner: path});
+            const bottom = y + c.h, bus = top[d]! + levelH[d]! + 14;
+            for (const b of n.branches) {
+                const k = center.get(b.node)!, childTop = top[d + 1]!, own = `${base}.${b.node.id}#edge`;
+                const pts = Math.abs(k - cx) < 0.5 ? [{x: cx, y: bottom}, {x: cx, y: childTop}] : [{x: cx, y: bottom}, {x: cx, y: bus}, {x: k, y: bus}, {x: k, y: childTop}];
+                const from = edges.length;
+                edges.push(...arrowPrims(pts, 'sv-edge sv-dt-branch', 6, 'round'));
+                claim(edges, own, from);
+                if (b.label) {
+                    const w = this.m.text(b.label, BRANCH) + 10, my = (bus + childTop) / 2 + 1;
+                    plates.push({t: 'rect', x: k - w / 2, y: my - 8, w, h: 16, r: 8, cls: 'sv-dt-answer-bg', own},
+                        {t: 'text', x: k, y: my, text: b.label, size: BRANCH, cls: 'sv-dt-answer', anchor: 'middle', own});
+                }
+                this.joins.set(own, [path, `${base}.${b.node.id}`]);
+                draw(b.node, d + 1);
+            }
+        };
+        draw(root, 0);
+        l.prims.push(...edges, ...boxes, ...plates);
         return normalize(l, this.m);
     }
 

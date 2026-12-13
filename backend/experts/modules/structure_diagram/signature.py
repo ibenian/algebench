@@ -30,7 +30,8 @@ unique in the diagram. Kinds and their content:
   row or column for what is not drawn
 - map: "entries": [{"key","value"}], "header": ["key","value"] or false, "dir": "row"
 - list: "items" (values, or {"id","fields":[{"name","value"}]}), "doubly": true, "head"/"tail": true or a label
-- tree: "root": {"value", "children": [...]}; with "binary": true use "left"/"right" (null keeps an empty side)
+- tree: "root": {"value", "children": [...]}; with "binary": true use "left"/"right" (null keeps an empty side).
+  Values are short (a key, a number); a tree of questions and choices is a "decision", not a tree
 - heap: "items" in array order (drawn as the complete tree); trie: "words"
 - graph: "nodes" (ids, or {"id","tone"}), "edges": [[from, to] or [from, to, weight]], "directed": true,
   "layout": layered|circle|row|grid
@@ -43,6 +44,10 @@ unique in the diagram. Kinds and their content:
   fragment {"fragment": alt|opt|loop|par|break|critical, "label": "[guard]", "messages": [...], "else": [{"label":
   "[else]", "messages": [...]}]}. Calls are numbered for you; activation bars follow each call to its reply. One
   sequence item is the whole diagram; its parts are addressed "seq.lim", "seq.m2" (messages m1, m2, … in order)
+- decision: a decision tree, top down, for choosing among approaches. "root": a question {"question": short, ending
+  in "?", "branches": [{"label": the answer (yes/no, n ≤ 10⁴, sorted, …), "then": the next question or a leaf}]} or
+  a leaf {"choose": the approach, "time": "O(n log n)", "space": "O(1)", "why": a few words, "best": true on the
+  one to pick}. One decision item is the whole diagram; nodes are addressed "dt.q1", "dt.l2" or by their "id"
 An item is a bare value or {"id","value","tone","label"}. Values: numbers, strings, booleans, null (∅), {"tex": "..."}.
 
 Addresses (what connections point at): a shape's id, then its element, joined by dots: "nums", "nums.2" (position),

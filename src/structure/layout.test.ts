@@ -203,3 +203,49 @@ test("a sequence note keeps its own line breaks, each line its own row in the bo
     assert.deepEqual(rows.map(r => r.text), ['tokens = 3', 'allowed = True']);
     assert.ok(rows[1]!.y > rows[0]!.y);
 });
+
+const DECISION = {items: [{kind: 'decision', id: 'dt', root: {question: 'Is the input sorted?', branches: [
+    {label: 'yes', then: {choose: 'Two pointers', time: 'O(n)', space: 'O(1)', why: 'walk in from both ends', best: true}},
+    {label: 'no', then: {question: 'Memory to spare?', branches: [
+        {label: 'yes', then: {choose: 'Hash map', time: 'O(n)', space: 'O(n)', why: 'one pass, look up the complement'}},
+        {label: 'no', then: {choose: 'Sort, then two pointers', time: 'O(n log n)', space: 'O(1)', why: 'trade time for memory'}}]}},
+]}}]};
+
+test('a decision tree: questions over their answers, leaves as cards with complexity and why, the best marked', () => {
+    const {n, l} = lay(DECISION);
+    for (const a of ['dt.q1', 'dt.q2', 'dt.l1', 'dt.l2', 'dt.l3']) assert.ok(addressesOf(n).includes(a), a);
+    const texts = l.prims.flatMap(p => p.t === 'text' ? [p.text] : []);
+    for (const t of ['Is the input sorted?', 'yes', 'no', 'Two pointers', 'time O(n)', 'space O(1)', '★ best']) assert.ok(texts.includes(t), t);
+    assert.equal(texts.filter(t => t === '★ best').length, 1);
+    assert.ok(l.prims.some(p => p.t === 'rect' && p.id === 'dt.l1' && p.cls.includes('sv-dt-best')));
+    // Top down: every answer below its question; siblings side by side without overlapping.
+    const box = (a: string) => l.anchors.get(a)!;
+    assert.ok(box('dt.l1').y > box('dt.q1').y + box('dt.q1').h && box('dt.q2').y > box('dt.q1').y + box('dt.q1').h);
+    assert.ok(box('dt.l2').y > box('dt.q2').y + box('dt.q2').h);
+    assert.ok(box('dt.l1').x + box('dt.l1').w <= box('dt.q2').x || box('dt.q2').x + box('dt.q2').w <= box('dt.l1').x, 'siblings do not overlap');
+    assert.ok(box('dt.l2').x + box('dt.l2').w <= box('dt.l3').x);
+    // Each branch joins its question to its answer, with the answer's label on it.
+    assert.deepEqual(l.joins.get('dt.l1#edge'), ['dt.q1', 'dt.l1']);
+    assert.ok(l.prims.some(p => p.t === 'text' && p.own === 'dt.q2#edge' && p.text === 'no'));
+});
+
+test('a long question or justification wraps inside its box', () => {
+    const why = 'it reads every element once and keeps only the window it needs, so it never holds the whole stream';
+    const {l} = lay({items: [{kind: 'decision', id: 'dt', root: {question: 'Q?', branches: [{label: 'a', then: {choose: 'Sliding window', why}}]}}]});
+    const rows = l.prims.filter((p): p is Prim & {t: 'text'} => p.t === 'text' && p.cls === 'sv-dt-why');
+    assert.ok(rows.length > 1);
+    const leaf = l.anchors.get('dt.l1')!;
+    for (const r of rows) assert.ok([...r.text].length * 10.5 * 0.56 <= leaf.w, r.text);
+});
+
+test('a tree whose nodes hold phrases is drawn as boxes top down, not as circles as wide as the longest phrase', () => {
+    const {l} = lay({items: [{kind: 'tree', id: 't', root: {id: 'a', value: 'Must every window be exact?', children: [
+        {id: 'b', value: 'Sliding log, every timestamp kept', edge: 'yes'}, {id: 'c', value: 'Fixed window counter', edge: 'no'}]}}]});
+    assert.ok(!l.prims.some(p => p.t === 'circle'), 'no circles');
+    for (const a of ['t.a', 't.b', 't.c']) assert.ok(l.prims.some(p => p.t === 'rect' && p.id === a), a);
+    assert.ok(l.prims.some(p => p.t === 'text' && p.text === 'yes'), 'the edge label is drawn');
+    assert.ok(l.w < 420, `compact: ${l.w}`);
+    // A tree of values stays circles.
+    const small = lay({items: [{kind: 'tree', id: 't', root: {value: 8, children: [3, 10]}}]}).l;
+    assert.equal(small.prims.filter(p => p.t === 'circle').length, 3);
+});

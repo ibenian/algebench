@@ -24131,7 +24131,8 @@ var KINDS$2 = [
 	"heap",
 	"trie",
 	"graph",
-	"sequence"
+	"sequence",
+	"decision"
 ];
 /** A database table's column: its name, the key it is (if any), or `more`: a "…" standing for columns not drawn. */
 var COL_KEYS = [
@@ -24520,6 +24521,76 @@ var Builder = class {
 		};
 	}
 	/**
+	* A decision tree, top down: `root` is a question {question, branches: [{label, then}]} or a leaf {choose, time,
+	* space, why, best}. Each node has an address under the shape's (its own id, else q1, q2, … for questions and
+	* l1, l2, … for leaves, in order).
+	*/
+	decision(raw, base, where) {
+		const counters = {
+			q: 0,
+			l: 0
+		};
+		const walk = (r, depth, w) => {
+			if (!isObj$3(r)) {
+				this.problems.push(`${w}: expected a question or a leaf`);
+				return null;
+			}
+			if (depth > 8) {
+				this.problems.push(`${w}: the tree is deeper than 8 levels; the rest is left out`);
+				return null;
+			}
+			if (!this.spend(w)) return null;
+			const isLeaf = r.choose !== void 0 || r.leaf !== void 0;
+			const k = isLeaf ? "l" : "q";
+			let id = typeof r.id === "string" && ID$1.test(r.id) && !this.addresses.has(`${base}.${r.id}`) ? r.id : "";
+			while (!id || this.addresses.has(`${base}.${id}`)) id = `${k}${++counters[k]}`;
+			this.address(`${base}.${id}`, w);
+			const node = {
+				id,
+				branches: []
+			};
+			const tone = this.tone(r.tone, w);
+			if (tone) node.tone = tone;
+			if (isLeaf) {
+				const o = isObj$3(r.leaf) ? {
+					...r,
+					...r.leaf
+				} : r;
+				node.leaf = { choose: this.text(o.choose ?? o.leaf ?? "", w) };
+				for (const f of [
+					"time",
+					"space",
+					"why"
+				]) {
+					const v = this.optText(o[f], w);
+					if (v !== void 0) node.leaf[f] = v;
+				}
+				if (o.best === true) node.best = true;
+				return node;
+			}
+			node.question = this.text(r.question ?? r.label ?? "", w);
+			(Array.isArray(r.branches) ? r.branches.slice(0, 6) : []).forEach((b, i) => {
+				const bw = `${w}.branches[${i}]`;
+				if (!isObj$3(b)) {
+					this.problems.push(`${bw}: expected {label, then}`);
+					return;
+				}
+				const child = walk(b.then ?? b.node, depth + 1, `${bw}.then`);
+				if (child) node.branches.push({
+					label: this.text(b.label ?? b.answer ?? "", bw),
+					node: child
+				});
+			});
+			if (!node.branches.length) this.problems.push(`${w}: a question needs branches`);
+			return node;
+		};
+		return {
+			id: "",
+			kind: "decision",
+			root: raw.root === void 0 ? (this.problems.push(`${where}: a decision tree needs a root`), null) : walk(raw.root, 0, `${where}.root`)
+		};
+	}
+	/**
 	* A UML sequence diagram: its `participants` (lifelines, left to right) and its `messages` in time order, each a
 	* message {from, to, text, type}, a note {note, over} or a fragment {fragment, label, messages, else}. Every
 	* participant, message, note and fragment has an address under the shape's (`seq.lim`, `seq.m3`, `seq.n1`,
@@ -24863,6 +24934,10 @@ var Builder = class {
 			}
 			case "sequence": return {
 				...this.sequence(raw, path, w),
+				...common
+			};
+			case "decision": return {
+				...this.decision(raw, path, w),
 				...common
 			};
 		}
@@ -25957,6 +26032,7 @@ var Engine = class {
 			case "trie": return this.tree(s.root, s.id, s.binary, s.kind === "trie");
 			case "graph": return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
 			case "sequence": return this.sequence(s);
+			case "decision": return this.decision(s.root, s.id);
 		}
 	}
 	value(s) {
@@ -26824,6 +26900,26 @@ var Engine = class {
 			n.children.forEach((c) => c && visit(c, d + 1, n));
 		};
 		visit(root, 0, null);
+		if (!binary && !trie && nodes.every(({ n }) => "text" in n.content) && [...inner.values()].some((i) => i.w > 56)) {
+			const conv = (n) => {
+				const text = n.content.text, kids = n.children.filter((c) => !!c);
+				const d = kids.length ? {
+					id: n.id,
+					question: text,
+					branches: kids.map((c) => ({
+						label: c.edge ?? "",
+						node: conv(c)
+					}))
+				} : {
+					id: n.id,
+					branches: [],
+					leaf: { choose: text }
+				};
+				if (n.tone) d.tone = n.tone;
+				return d;
+			};
+			return this.decision(conv(root), base);
+		}
 		const R = Math.max(trie ? 13 : 17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
 		const step = 2 * R + (trie ? 16 : 14), levelH = 2 * R + 34;
 		const pos = /* @__PURE__ */ new Map();
@@ -27447,6 +27543,186 @@ var Engine = class {
 		l.prims.push(...frames, ...life, ...barPrims, ...heads, ...plates, ...steps);
 		l.w = cx[ps.length - 1] + Math.max(headW[ps.length - 1] / 2, right) + 30;
 		l.h = y;
+		return normalize(l, this.m);
+	}
+	/** `text` broken into lines no wider than `max` at `size` (a word longer than that stays whole), at most `limit`. */
+	wrap(text, size, max, limit = 4) {
+		const lines = [];
+		for (const word of text.split(/\s+/).filter(Boolean)) {
+			const last = lines[lines.length - 1];
+			if (last !== void 0 && this.m.text(`${last} ${word}`, size) <= max) lines[lines.length - 1] = `${last} ${word}`;
+			else lines.push(word);
+		}
+		if (lines.length > limit) {
+			lines.length = limit;
+			lines[limit - 1] = `${lines[limit - 1]}…`;
+		}
+		return lines.length ? lines : [""];
+	}
+	/**
+	* A decision tree, top down: each question in a box, its branches dropping to what each answer leads to as elbow
+	* lines, the answer on a plate on the branch; each leaf a card naming the approach, its time and space complexity
+	* and why, the best one marked. Every subtree gets a column as wide as it and its branch's label need, and each
+	* question sits centered over its answers; a level is as tall as its tallest node.
+	*/
+	decision(root, base) {
+		const l = new Laid();
+		if (!root) return l.add(this.textBox("∅ (no decision)", FONT$1, "sv-empty", base), 0, 0);
+		const Q = 12, TITLE = 12.5, META = 11, WHY = 10.5, BRANCH = 11, PADY = 7, GAP = 18, V = 54;
+		const cards = /* @__PURE__ */ new Map();
+		const card = (n) => {
+			const lines = [];
+			let w = 0, y = PADY;
+			const row = (text, size, cls) => {
+				const lh = Math.round(size * 1.35);
+				lines.push({
+					t: "text",
+					x: 0,
+					y: y + lh / 2,
+					text,
+					size,
+					cls,
+					anchor: "middle"
+				});
+				w = Math.max(w, this.m.text(text, size));
+				y += lh;
+			};
+			if (n.leaf) {
+				if (n.best) {
+					row("★ best", 9.5, "sv-dt-badge");
+					y += 1;
+				}
+				for (const t of this.wrap(n.leaf.choose, TITLE, 140, 3)) row(t, TITLE, "sv-dt-choose");
+				if (n.leaf.time || n.leaf.space) y += 2;
+				for (const [k, v] of [["time", n.leaf.time], ["space", n.leaf.space]]) if (v) for (const t of this.wrap(`${k} ${v}`, META, 140, 2)) row(t, META, "sv-dt-meta");
+				if (n.leaf.why) {
+					y += 3;
+					for (const t of this.wrap(n.leaf.why, WHY, 140, 3)) row(t, WHY, "sv-dt-why");
+				}
+			} else for (const t of this.wrap(n.question ?? "", Q, 170, 3)) row(t, Q, "sv-dt-question");
+			const c = {
+				lines,
+				w: Math.max(n.leaf ? 96 : 60, w + 20),
+				h: y + PADY
+			};
+			cards.set(n, c);
+			return c;
+		};
+		const width = /* @__PURE__ */ new Map(), levelH = [];
+		const size = (n, d) => {
+			const c = card(n);
+			levelH[d] = Math.max(levelH[d] ?? 0, c.h);
+			const slots = n.branches.map((b) => Math.max(size(b.node, d + 1), this.m.text(b.label, BRANCH) + 18));
+			const w = Math.max(c.w, slots.reduce((a, b) => a + b, 0) + GAP * Math.max(0, slots.length - 1));
+			width.set(n, w);
+			return w;
+		};
+		size(root, 0);
+		const top = levelH.map((_, d) => levelH.slice(0, d).reduce((a, h) => a + h + V, 0));
+		const center = /* @__PURE__ */ new Map();
+		const place = (n, left, d) => {
+			const slots = n.branches.map((b) => Math.max(width.get(b.node), this.m.text(b.label, BRANCH) + 18));
+			const total = slots.reduce((a, b) => a + b, 0) + GAP * Math.max(0, slots.length - 1);
+			let x = left + (width.get(n) - total) / 2;
+			n.branches.forEach((b, i) => {
+				place(b.node, x, d + 1);
+				x += slots[i] + GAP;
+			});
+			const kids = n.branches.map((b) => center.get(b.node));
+			center.set(n, kids.length ? (kids[0] + kids[kids.length - 1]) / 2 : left + width.get(n) / 2);
+		};
+		place(root, 0, 0);
+		const edges = [], plates = [], boxes = [];
+		const draw = (n, d) => {
+			const c = cards.get(n), cx = center.get(n), y = top[d], x = cx - c.w / 2, path = `${base}.${n.id}`;
+			const cls = n.leaf ? `sv-box sv-dt-leaf${n.best ? " sv-dt-best" : ""}${toneCls(n.tone ?? (n.best ? "good" : void 0))}` : `sv-box sv-dt-q${toneCls(n.tone)}`;
+			boxes.push({
+				t: "rect",
+				x,
+				y,
+				w: c.w,
+				h: c.h,
+				r: n.leaf ? 6 : 10,
+				cls,
+				id: path
+			});
+			for (const p of c.lines) boxes.push({
+				...p,
+				x: cx,
+				y: p.y + y,
+				own: path
+			});
+			l.anchors.set(path, {
+				x,
+				y,
+				w: c.w,
+				h: c.h
+			});
+			l.obstacles.push({
+				x,
+				y,
+				w: c.w,
+				h: c.h,
+				owner: path
+			});
+			const bottom = y + c.h, bus = top[d] + levelH[d] + 14;
+			for (const b of n.branches) {
+				const k = center.get(b.node), childTop = top[d + 1], own = `${base}.${b.node.id}#edge`;
+				const pts = Math.abs(k - cx) < .5 ? [{
+					x: cx,
+					y: bottom
+				}, {
+					x: cx,
+					y: childTop
+				}] : [
+					{
+						x: cx,
+						y: bottom
+					},
+					{
+						x: cx,
+						y: bus
+					},
+					{
+						x: k,
+						y: bus
+					},
+					{
+						x: k,
+						y: childTop
+					}
+				];
+				const from = edges.length;
+				edges.push(...arrowPrims(pts, "sv-edge sv-dt-branch", 6, "round"));
+				claim(edges, own, from);
+				if (b.label) {
+					const w = this.m.text(b.label, BRANCH) + 10, my = (bus + childTop) / 2 + 1;
+					plates.push({
+						t: "rect",
+						x: k - w / 2,
+						y: my - 8,
+						w,
+						h: 16,
+						r: 8,
+						cls: "sv-dt-answer-bg",
+						own
+					}, {
+						t: "text",
+						x: k,
+						y: my,
+						text: b.label,
+						size: BRANCH,
+						cls: "sv-dt-answer",
+						anchor: "middle",
+						own
+					});
+				}
+				this.joins.set(own, [path, `${base}.${b.node.id}`]);
+				draw(b.node, d + 1);
+			}
+		};
+		draw(root, 0);
+		l.prims.push(...edges, ...boxes, ...plates);
 		return normalize(l, this.m);
 	}
 	/** A sequence message's arrow along `pts`: a filled head for a call, an open one (two strokes) otherwise. */
@@ -34146,6 +34422,11 @@ var ILLUSTRATION_PROMPTS = [
 		label: "Dependency diagram",
 		description: "What depends on what: modules, functions or tasks",
 		prompt: "A dependency diagram of this code: its modules, functions or tasks as the nodes of a directed graph (layered layout), an edge from each one to what it depends on (imports, calls, needs first). Mark the roots and the leaves, and any cycle with a bad tone. Only real dependencies in this code."
+	},
+	{
+		label: "Approach decision tree",
+		description: "Which solution to pick, and why: the choices at a glance",
+		prompt: "An approach decision tree for the problem this code solves, as one item of kind \"decision\": a compact, top-down tree for choosing among the alternative solutions (brute force, sorting, hashing, two pointers, a heap, dynamic programming, … whichever really apply). Each question is short and decides between approaches by what actually separates them: the input (sorted? size? duplicates? streaming?), the constraints, the time and space required, or a trade-off (exact vs approximate, memory vs speed, simplicity). Each branch is labelled with its answer (yes / no, n ≤ 10⁴, …). Each leaf names one approach with its time and space complexity and a few words why; mark with \"best\" the one that fits this problem as it stands (the approach this code takes, when it is the right one). At most four levels and about six leaves: only the questions that change the answer."
 	},
 	{
 		label: "Flow diagram",

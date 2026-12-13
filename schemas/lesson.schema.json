@@ -4707,6 +4707,91 @@
         }
       ]
     },
+    "structureDecisionNode": {
+      "title": "StructureDecisionNode",
+      "description": "A question {question, branches} or a leaf {choose, time, space, why, best}.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$"
+            },
+            "question": {
+              "type": "string",
+              "description": "A short question about the input or the constraints, ending in ?"
+            },
+            "branches": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "description": "The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …"
+                  },
+                  "then": {
+                    "$ref": "#/$defs/structureDecisionNode"
+                  }
+                },
+                "required": [
+                  "label",
+                  "then"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            }
+          },
+          "required": [
+            "question",
+            "branches"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$"
+            },
+            "choose": {
+              "type": "string",
+              "description": "The approach (algorithm, data structure) to use."
+            },
+            "time": {
+              "type": "string",
+              "description": "Its time complexity: O(n log n)."
+            },
+            "space": {
+              "type": "string",
+              "description": "Its space complexity: O(1)."
+            },
+            "why": {
+              "type": "string",
+              "description": "A few words on why it fits this branch."
+            },
+            "best": {
+              "type": "boolean",
+              "description": "The one to pick for the problem at hand."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            }
+          },
+          "required": [
+            "choose"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "structureShape": {
       "title": "StructureShape",
       "description": "One shape of a structure diagram, by kind.",
@@ -6429,6 +6514,73 @@
             "kind",
             "participants",
             "messages"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureDecision",
+          "type": "object",
+          "description": "A decision tree for choosing among approaches, drawn top down: questions in boxes, each branch labelled with the answer that takes it, leaves as cards naming the approach with its time and space complexity and why; the best leaf is marked.",
+          "properties": {
+            "kind": {
+              "const": "decision"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "root": {
+              "$ref": "#/$defs/structureDecisionNode"
+            }
+          },
+          "required": [
+            "kind",
+            "root"
           ],
           "additionalProperties": false
         }

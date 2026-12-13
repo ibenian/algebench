@@ -7831,6 +7831,16 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-svg .sv-seq-op { fill: var(--sv-ink); font-weight: 700; }
 .sv-svg .sv-seq-guard { fill: var(--muted-color); }
 .sv-svg :is(.sv-seq-note, .sv-seq-frame, .sv-seq-tab)[class*="tone-"] { stroke: var(--sv-tone); }
+/* A decision tree (kind "decision"): questions, answers on their branches, leaf cards; the best leaf stands out. */
+.sv-svg .sv-dt-question { fill: var(--sv-ink); font-weight: 600; }
+.sv-svg .sv-dt-q:not([class*="tone-"]) { fill: color-mix(in srgb, var(--accent-color) 8%, var(--sv-fill)); }
+.sv-svg .sv-dt-answer-bg { fill: var(--sv-bg); stroke: var(--sv-faint); stroke-width: 1; }
+.sv-svg .sv-dt-answer { fill: var(--muted-color); font-weight: 600; }
+.sv-svg .sv-dt-choose { fill: var(--sv-ink); font-weight: 700; }
+.sv-svg .sv-dt-meta { fill: var(--sv-ink); opacity: .85; }
+.sv-svg .sv-dt-why { fill: var(--muted-color); }
+.sv-svg .sv-dt-badge { fill: var(--sv-tone, var(--accent-color)); font-weight: 700; letter-spacing: .04em; }
+.sv-svg .sv-dt-best { stroke-width: 2.2; }
 .sv-svg .sv-weight, .sv-svg .sv-link-label { fill: var(--muted-color); }
 .sv-svg .sv-pointer-label { fill: var(--sv-ink); font-style: italic; }
 .sv-svg .sv-range-box { fill: none; stroke-width: 1.25; stroke-dasharray: 4 3; }

@@ -31,6 +31,15 @@ export interface TNode { id: string; content: Content; tone?: Tone; edge?: strin
 export interface GNode { id: string; content: Content; tone?: Tone; at?: [number, number]; }
 export interface GEdge { id: string; from: string; to: string; label?: string; tone?: Tone; line: Line; directed: boolean; }
 
+/**
+ * A decision tree's node: a question whose branches (each labelled with the answer that takes it) lead on, or a leaf
+ * naming the approach to choose, its time and space complexity and why; `best` marks the one to pick.
+ */
+export interface DNode {
+    id: string; question?: string; branches: {label: string; node: DNode}[];
+    leaf?: {choose: string; time?: string; space?: string; why?: string}; best?: boolean; tone?: Tone;
+}
+
 /** A UML sequence diagram's lifeline: an object (a box) or an actor (a stick figure), named `name` (`lim: Limiter`). */
 export const SEQ_PARTICIPANTS = ['object', 'actor'] as const;
 export interface SeqParticipant { id: string; name: string; type: typeof SEQ_PARTICIPANTS[number]; tone?: Tone; }
@@ -60,9 +69,10 @@ export type Shape = Common & (
     | {kind: 'tree' | 'heap' | 'trie'; root: TNode | null; binary: boolean}
     | {kind: 'graph'; nodes: GNode[]; edges: GEdge[]; directed: boolean; layout: 'layered' | 'circle' | 'grid' | 'row'; dir: 'down' | 'right'}
     | {kind: 'sequence'; participants: SeqParticipant[]; steps: SeqStep[]}
+    | {kind: 'decision'; root: DNode | null}
 );
 export type Kind = Shape['kind'];
-export const KINDS: readonly Kind[] = ['value', 'text', 'box', 'group', 'array', 'string', 'set', 'stack', 'queue', 'deque', 'matrix', 'table', 'map', 'list', 'tree', 'heap', 'trie', 'graph', 'sequence'];
+export const KINDS: readonly Kind[] = ['value', 'text', 'box', 'group', 'array', 'string', 'set', 'stack', 'queue', 'deque', 'matrix', 'table', 'map', 'list', 'tree', 'heap', 'trie', 'graph', 'sequence', 'decision'];
 
 /** A database table's column: its name, the key it is (if any), or `more`: a "…" standing for columns not drawn. */
 export const COL_KEYS = ['pk', 'fk', 'unique', 'index', 'partition', 'sort'] as const;
@@ -373,6 +383,45 @@ class Builder {
     }
 
     /**
+     * A decision tree, top down: `root` is a question {question, branches: [{label, then}]} or a leaf {choose, time,
+     * space, why, best}. Each node has an address under the shape's (its own id, else q1, q2, … for questions and
+     * l1, l2, … for leaves, in order).
+     */
+    decision(raw: Raw, base: string, where: string): Shape & {kind: 'decision'} {
+        const counters = {q: 0, l: 0};
+        const walk = (r: unknown, depth: number, w: string): DNode | null => {
+            if (!isObj(r)) {this.problems.push(`${w}: expected a question or a leaf`); return null;}
+            if (depth > 8) {this.problems.push(`${w}: the tree is deeper than 8 levels; the rest is left out`); return null;}
+            if (!this.spend(w)) return null;
+            const isLeaf = r.choose !== undefined || r.leaf !== undefined;
+            const k = isLeaf ? 'l' : 'q';
+            let id = typeof r.id === 'string' && ID.test(r.id) && !this.addresses.has(`${base}.${r.id}`) ? r.id : '';
+            while (!id || this.addresses.has(`${base}.${id}`)) id = `${k}${++counters[k]}`;
+            this.address(`${base}.${id}`, w);
+            const node: DNode = {id, branches: []};
+            const tone = this.tone(r.tone, w);
+            if (tone) node.tone = tone;
+            if (isLeaf) {
+                const o: Raw = isObj(r.leaf) ? {...r, ...r.leaf} : r;
+                node.leaf = {choose: this.text(o.choose ?? o.leaf ?? '', w)};
+                for (const f of ['time', 'space', 'why'] as const) {const v = this.optText(o[f], w); if (v !== undefined) node.leaf[f] = v;}
+                if (o.best === true) node.best = true;
+                return node;
+            }
+            node.question = this.text(r.question ?? r.label ?? '', w);
+            (Array.isArray(r.branches) ? r.branches.slice(0, 6) : []).forEach((b, i) => {
+                const bw = `${w}.branches[${i}]`;
+                if (!isObj(b)) {this.problems.push(`${bw}: expected {label, then}`); return;}
+                const child = walk(b.then ?? b.node, depth + 1, `${bw}.then`);
+                if (child) node.branches.push({label: this.text(b.label ?? b.answer ?? '', bw), node: child});
+            });
+            if (!node.branches.length) this.problems.push(`${w}: a question needs branches`);
+            return node;
+        };
+        return {id: '', kind: 'decision', root: raw.root === undefined ? (this.problems.push(`${where}: a decision tree needs a root`), null) : walk(raw.root, 0, `${where}.root`)};
+    }
+
+    /**
      * A UML sequence diagram: its `participants` (lifelines, left to right) and its `messages` in time order, each a
      * message {from, to, text, type}, a note {note, over} or a fragment {fragment, label, messages, else}. Every
      * participant, message, note and fragment has an address under the shape's (`seq.lim`, `seq.m3`, `seq.n1`,
@@ -554,6 +603,7 @@ class Builder {
                 return g ? {...g, ...common} : null;
             }
             case 'sequence': return {...this.sequence(raw, path, w), ...common};
+            case 'decision': return {...this.decision(raw, path, w), ...common};
         }
     }
 
