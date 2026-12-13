@@ -1,11 +1,12 @@
 """Rate limiter (question 3): the steps of its scene, the code they run, and the recorded runs.
 
 One stream of requests plays every limiter, so their answers can be compared: one user, limit 3 per 10 seconds, seven
-requests at t = 7, 8, 9, 10, 11, 12, 17 (TIMES). Four limiters, and they disagree:
+requests at t = 7, 8, 9, 10, 11, 12, 17 (TIMES). Five limiters, and they disagree:
 
 - fixed window: one counter per clock window. Cheap, but lets six through in six seconds, twice the limit, across the edge at 10.
 - sliding window log (stage 1): a deque of request times. Exact, one number per request.
 - token bucket (stage 2): an allowance that refills. Two numbers per user; bursts on purpose.
+- GCRA: the token bucket's answers from one number per user, the time the next request is due (TAT).
 - sliding window counter (stage 3): two fixed counters, the older one weighted by its overlap. Close to the log.
 
 Then the follow-ups: two threads racing for the last token and the lock that stops it (rate_limiter_threads.ts, on
@@ -27,7 +28,9 @@ TIMES = [7, 8, 9, 10, 11, 12, 17]   # a full burst on each side of the window ed
 END = 20               # seconds the charts show
 FAR = 999              # where an unused entry of a list of times stands: off the chart
 RED, SOFT, TEXT = '#e0645c', '#8aa0b8', '#c9d4e2'
-FIXED, LOG, BUCKET, COUNTER, REDIS = 'rl_fixed', 'rl_log', 'rl_token', 'rl_counter', 'rl_redis'
+FIXED, LOG, BUCKET, GCRA, COUNTER, REDIS = 'rl_fixed', 'rl_log', 'rl_token', 'rl_gcra', 'rl_counter', 'rl_redis'
+INTERVAL = Fraction(WINDOW, LIMIT)   # GCRA: the seconds each request costs
+TOLERANCE = WINDOW - INTERVAL        # GCRA: how far ahead of the clock a user may run, the burst
 
 FIXED_SOURCE = '''class FixedWindow:
     def __init__(self, limit, window):
@@ -95,6 +98,20 @@ Function Allow-Request(user, now):
         tokens ← tokens - 1      // spend one
     Save (tokens, now) as the user's bucket        // even when refused
     Return allowed
+'''
+
+GCRA_SOURCE = '''class GCRA:
+    def __init__(self, limit, window):
+        self.interval = window / limit             # the seconds each request costs
+        self.tolerance = window - self.interval    # how far ahead of the clock a user may run: the burst
+        self.tats = {}                             # user -> when their next request is due (theoretical arrival time)
+
+    def allow(self, user, now):
+        tat = max(self.tats.get(user, now), now)   # due in the past is due now: idle time is not saved up
+        if tat - now > self.tolerance:
+            return False
+        self.tats[user] = tat + self.interval
+        return True
 '''
 
 COUNTER_SOURCE = '''class SlidingCounter:
@@ -178,9 +195,11 @@ EXPECTED = {
     FIXED: run_code(FIXED_SOURCE, 'FixedWindow', LIMIT, WINDOW),
     LOG: run_code(LOG_SOURCE, 'SlidingLog', LIMIT, WINDOW),
     BUCKET: run_code(BUCKET_SOURCE, 'TokenBucket', LIMIT, float(RATE)),
+    GCRA: run_code(GCRA_SOURCE, 'GCRA', LIMIT, WINDOW),
     COUNTER: run_code(COUNTER_SOURCE, 'SlidingCounter', LIMIT, WINDOW),
 }
 assert run_code(LOCKED_SOURCE, 'SafeTokenBucket', LIMIT, float(RATE)) == EXPECTED[BUCKET]
+assert EXPECTED[GCRA] == EXPECTED[BUCKET]   # the same limiter, kept as one number
 
 
 def num(x):
@@ -314,6 +333,42 @@ def bucket_trace():
         emit('return allowed', f't = {now}: ' + ('allowed.' if ok else f'refused. A whole token again in {num((1 - st["tokens"]) / RATE)} s.'))
     t.req = len(TIMES)
     emit('return allowed', f'Done: two numbers per user. Bursts up to {LIMIT}, and {num(RATE)} a second in the long run. The count in one {WINDOW}-second stretch may pass {LIMIT}: a burst plus the refill.')
+    return t.done()
+
+
+def gcra_trace():
+    t, tats, st = Trace(GCRA_SOURCE, GCRA), {}, {}
+
+    def emit(text, message):
+        tat, now = st.get('tat'), TIMES[min(t.req, len(TIMES) - 1)] if t.req >= 0 else 0
+        ahead = tat - now if tat is not None else None
+        t.emit(text, message, tat=float(tat) if tat is not None else None, tatText=num(tat) if tat is not None else '—',
+               ahead=float(ahead) if ahead is not None else None, aheadText=num(ahead) if ahead is not None else '—', fits=1 if ahead is not None and ahead <= TOLERANCE else 0, has=1 if ahead is not None and 0 <= t.req < len(TIMES) else 0,
+               reach=float(now + TOLERANCE), saved=f'TAT {num(tats["ada"])}' if tats else 'none yet')
+    emit('self.tats = {}', f'GCRA({LIMIT}, {WINDOW}): each request costs {WINDOW} / {LIMIT} = {num(INTERVAL)} s, and a user may run up to {num(TOLERANCE)} s ahead of the clock. One number per user.')
+    for k, now in enumerate(TIMES):
+        t.req = k
+        st.clear()
+        emit('def allow', f'A request from ada at t = {now}.')
+        before = tats.get('ada')
+        st['tat'] = max(before if before is not None else Fraction(now), Fraction(now))
+        emit('tat = max(', f'No TAT yet: due now, t = {now}.' if before is None else
+             f'Her next request was due at {num(before)}' + (f', still {num(before - now)} s ahead.' if before > now else f', already past: due now, t = {now}.'))
+        ahead = st['tat'] - now
+        ok = ahead <= TOLERANCE
+        emit('if tat - now > self.tolerance', f'{num(st["tat"])} − {now} = {num(ahead)} s ahead: ' + (f'within {num(TOLERANCE)}, room left.' if ok else f'more than {num(TOLERANCE)}, too far ahead.'))
+        if not ok:
+            t.answers.append(False)
+            emit('return False', f't = {now}: refused. Allowed again at t = {num(st["tat"] - TOLERANCE)}, when she is {num(TOLERANCE)} s ahead.')
+            continue
+        tats['ada'] = st['tat'] + INTERVAL
+        emit('self.tats[user] = tat + self.interval', f'{num(st["tat"])} + {num(INTERVAL)} = {num(tats["ada"])}: the next request is due then.')
+        st['tat'] = tats['ada']
+        t.answers.append(True)
+        emit('return True', f't = {now}: allowed.')
+    t.req = len(TIMES)
+    st['tat'] = tats['ada']
+    emit('return True', f'Done: the token bucket\'s answers, from one number per user. A TAT {num(TOLERANCE)} s ahead is a bucket with no tokens; one at now or earlier, a full bucket.')
     return t.done()
 
 
@@ -467,6 +522,26 @@ def bucket_elements():
         label('rl-bucket', f"concat('saved bucket: ', {c('bucketText')})", [2.6, -5.2, 0])]
 
 
+def gcra_elements():
+    """The requests and the last ten seconds, then the one number GCRA keeps: how far ahead of now the next request is
+    due (green while within the tolerance, red past it), against the furthest ahead it may be."""
+    c = lambda name: col(GCRA, name)
+    tat, now = c('tat'), c('now')
+    # math.js only: nested ternaries, no && or string comparisons.
+    bar = lambda fits, hue: {'color': hue, 'opacity': 0.85, 'thickness': 0.7, 'lane': 0, 'countExpr': f"{c('has')} == 1 ? ({c('fits')} == {fits} ? 1 : 0) : 0",
+                             'startExpr': now, 'endExpr': f'min(max({tat}, {now} + 0.12), {END})', 'labelExpr': f"concat('TAT ', {c('tatText')}, ': ', {c('aheadText')}, ' s ahead')"}
+    chart = {'id': 'rl-tat', 'type': 'chart', 'origin': [LANE_X, -2.6, 0], 'size': [LANE_W, 1.6], 'xDomain': [0, END], 'yDomain': [-0.5, 1.5],
+             'axes': [{'ticks': 11, 'title': 'time (s)'}, {'ticks': 3, 'labels': ['TAT', 'may run to']}],
+             'intervals': [
+                 {'color': GOLD, 'opacity': 0.45, 'thickness': 0.7, 'lane': 1, 'countExpr': f"{c('req')} >= 0 ? ({c('req')} < {len(TIMES)} ? 1 : 0) : 0",
+                  'startExpr': now, 'endExpr': f"min({c('reach')}, {END})", 'labelExpr': f"concat('now + {num(TOLERANCE)}')"},
+                 bar(1, TEAL), bar(0, RED),
+                 {'color': '#ffffff', 'opacity': 0.5, 'thickness': 1.9, 'countExpr': '1', 'startExpr': f'{now} - 0.04', 'endExpr': f'{now} + 0.04', 'lane': 0.5}]}
+    return [*stream_rows(GCRA), timeline(GCRA), chart,
+            label('rl-gcra-saved', f"concat('saved: ', {c('saved')})", [2.6, -4.0, 0]),
+            label('rl-gcra-rule', f"'allowed while TAT − now ≤ {num(TOLERANCE)} s'", [2.6, -4.8, 0])]
+
+
 def counter_elements():
     c = lambda name: col(COUNTER, name)
     return [*stream_rows(COUNTER), timeline(COUNTER, True), counts_dict(COUNTER),
@@ -538,7 +613,7 @@ def bucket_pseudo_sections():
 
 
 def sections(kind):
-    s = {FIXED: FIXED_SOURCE, LOG: LOG_SOURCE, BUCKET: BUCKET_SOURCE, COUNTER: COUNTER_SOURCE, 'race': BUCKET_SOURCE, 'locked': LOCKED_SOURCE, REDIS: REDIS_SOURCE}[kind]
+    s = {FIXED: FIXED_SOURCE, LOG: LOG_SOURCE, BUCKET: BUCKET_SOURCE, GCRA: GCRA_SOURCE, COUNTER: COUNTER_SOURCE, 'race': BUCKET_SOURCE, 'locked': LOCKED_SOURCE, REDIS: REDIS_SOURCE}[kind]
     plan = {
         FIXED: [('f-init', 'One counter per user per window', 'class', 'self.counts = {}', 'The key holds the window number, so a new window starts a new counter.'),
                 ('f-count', 'Which window, and how full?', 'def allow', 'count = self.counts.get', None),
@@ -549,6 +624,9 @@ def sections(kind):
         BUCKET: [('b-init', 'Two numbers per user', 'class', 'self.buckets = {}', 'How many tokens, and when that was true.'),
                  ('b-refill', 'Refill for the time that passed', 'def allow', 'tokens = min(', 'Worked out when a request comes: nothing runs in between.'),
                  ('b-spend', 'Spend one if there is one', 'allowed = tokens >= 1', 'return allowed', 'The bucket is saved either way, so the refill is not lost.')],
+        GCRA: [('q-init', 'One due time per user', 'class', 'self.tats = {}', 'The interval and the tolerance are the rate and the burst, as times.'),
+               ('q-check', 'How far ahead is the user?', 'def allow', 'return False', 'A due time in the past counts as now.'),
+               ('q-move', 'Move the schedule on', 'self.tats[user] =', 'return True', None)],
         COUNTER: [('c-init', 'The fixed window\'s counters', 'class', 'self.counts = {}', None),
                   ('c-estimate', 'Estimate the last window', 'def allow', 'estimate = current', 'All of this window, and the part of the one before that still overlaps.'),
                   ('c-decide', 'Refuse at the limit, else count it', 'if estimate >=', 'return True', None)],
@@ -595,6 +673,14 @@ def annotations():
                  {'name': 'last', 'text': 'When the bucket was last updated.'},
                  {'line': ln(BUCKET_SOURCE, 'tokens = min('), 'text': 'The refill, with no timer: the seconds that passed × the rate, and never above the capacity.', 'concepts': ref('sysd.token-bucket')},
                  {'line': ln(BUCKET_SOURCE, 'self.buckets[user] = '), 'text': 'Saved even when refused, or the tokens gained so far would be counted twice or lost.'}],
+        GCRA: [*common, window, limit,
+               {'name': 'GCRA', 'text': 'The Generic Cell Rate Algorithm: the token bucket kept as one number, when the next request is due. $O(1)$ time, one number per user.', 'concepts': rate('sysd.gcra', 'sysd.token-bucket'), 'see': {'file': 'rl-bucket', 'label': 'the same limiter, as tokens'}},
+               {'name': 'interval', 'text': f'What a request costs: window ÷ limit = {num(INTERVAL)} s. Each request let through moves the due time on by this much.'},
+               {'name': 'tolerance', 'text': f'How far ahead of the clock the due time may be: {num(TOLERANCE)} s here, room for {LIMIT} at once. A bucket\'s capacity, as time.', 'concepts': ref('sysd.gcra')},
+               {'name': 'tats', 'text': 'user → their theoretical arrival time (TAT): when the next request would be on schedule.', 'concepts': ref('sysd.gcra', 'dsa.hash-map')},
+               {'name': 'tat', 'text': 'The due time, never in the past: time spent idle is not saved beyond a full burst.'},
+               {'line': ln(GCRA_SOURCE, 'if tat - now >'), 'text': 'How far ahead the user is: their bucket\'s missing tokens, × the interval. Past the tolerance, the bucket is empty.', 'concepts': ref('sysd.gcra', 'sysd.token-bucket')},
+               {'line': ln(GCRA_SOURCE, 'self.tats[user] = '), 'text': 'Only a request let through moves the schedule on. A refused one changes nothing: no write at all.'}],
         COUNTER: [*common, window, limit,
                   {'name': 'SlidingCounter', 'text': 'The fixed window\'s counters with a smooth edge. At most two counters per user matter; close to the log, not exact.', 'concepts': rate('sysd.sliding-window-counter'), 'see': {'file': 'rl-log', 'label': 'the exact version'}},
                   {'name': 'counts', 'text': '(user, window number) → requests let through. Only this window and the one before are read; older ones can expire.', 'concepts': ref('sysd.fixed-window-counter')},
@@ -649,8 +735,18 @@ def structure_bucket():
             'caption': 'Two numbers per user. The refill is worked out from the time that passed, never by a timer.'}
 
 
+def structure_gcra():
+    return {'title': 'One number, at t = 11', 'gap': 'md', 'align': 'center',
+            'items': [{'kind': 'map', 'id': 'was', 'label': 'saved after t = 9', 'header': False, 'dir': 'row', 'entries': [{'key': 'TAT', 'value': 17}]},
+                      {'kind': 'box', 'id': 'check', 'title': '17 − 11 = 6 s ahead', 'text': '6 ≤ 6.67: allowed', 'tone': 'good'},
+                      {'kind': 'box', 'id': 'move', 'title': 'move it on', 'text': '17 + 3.33 = 20.33', 'tone': 'accent'},
+                      {'kind': 'map', 'id': 'is', 'label': 'saved after t = 11', 'header': False, 'dir': 'row', 'entries': [{'key': 'TAT', 'value': 20.33}]}],
+            'links': [{'from': 'was', 'to': 'check'}, {'from': 'check', 'to': 'move'}, {'from': 'move', 'to': 'is'}],
+            'caption': 'At t = 10 she was 7 s ahead, past the 6.67 allowed: refused, and nothing saved. A second later she is 6 s ahead.'}
+
+
 def structure_counter():
-    return {'title': 'A request at t = 12: what is in the last 10 s?', 'gap': 'lg',
+    return {'title': 'A request at t = 12: what is in the last 10 s?', 'gap': 'lg', 'given': ['s'],
             'items': [{'kind': 'array', 'id': 's', 'label': 'seconds, two at a time', 'items': [{'id': f's{k}', 'value': f'{k}–{k + 2}'} | ({'tone': 'warn'} if 2 <= k < 10 else {'tone': 'accent'} if k == 10 else {}) for k in range(0, 20, 2)]},
                       {'kind': 'box', 'id': 'e', 'title': 'estimate = 1 + 3 × 0.8 = 3.4', 'text': '3.4 ≥ 3: refused', 'tone': 'bad'}],
             'ranges': [{'id': 'w0', 'from': 's.s0', 'to': 's.s8', 'label': 'window 0: 3 let through', 'side': 'top'}, {'id': 'w1', 'from': 's.s10', 'to': 's.s18', 'label': 'window 1: 1 so far', 'side': 'top'},
@@ -689,6 +785,7 @@ RECIPES = {
     FIXED: ('Fixed window', [{'title': 'Which window?', 'text': 'key = (user, now // window)'}, {'title': 'Full?', 'text': 'counts[key] ≥ limit → refuse', 'tone': 'accent'}, {'title': 'Count it', 'text': 'counts[key] += 1 → allow', 'tone': 'good'}], 'O(1), but up to 2 × limit can pass around an edge.'),
     LOG: ('Sliding window log', [{'title': 'Drop the old', 'text': 'while front ≤ now − window: popleft'}, {'title': 'Full?', 'text': 'len(log) ≥ limit → refuse', 'tone': 'accent'}, {'title': 'Remember it', 'text': 'append(now) → allow', 'tone': 'good'}], 'Exact. Up to limit numbers per user.'),
     BUCKET: ('Token bucket', [{'title': 'Refill', 'text': 'tokens = min(capacity, tokens + elapsed × rate)'}, {'title': 'A whole token?', 'text': 'tokens ≥ 1 → spend one, allow', 'tone': 'accent'}, {'title': 'Save', 'text': 'bucket = (tokens, now)', 'tone': 'good'}], 'Two numbers per user. capacity sets the burst, rate the long run.'),
+    GCRA: ('GCRA', [{'title': 'Due when?', 'text': 'tat = max(saved, now)'}, {'title': 'Too far ahead?', 'text': 'tat − now > tolerance → refuse', 'tone': 'accent'}, {'title': 'Move on', 'text': 'saved = tat + interval → allow', 'tone': 'good'}], 'One number per user; the token bucket\'s answers.'),
     COUNTER: ('Sliding window counter', [{'title': 'Two counters', 'text': 'this window, and the one before'}, {'title': 'Estimate', 'text': 'current + previous × overlap', 'tone': 'accent'}, {'title': 'Decide', 'text': 'under the limit → count it, allow', 'tone': 'good'}], 'Two numbers per user, close to exact.'),
     'race': ('How the race happens', [{'title': 'Both read', 'text': 'T1: 1 token · T2: 1 token', 'tone': 'accent'}, {'title': 'Both decide', 'text': '1 ≥ 1: yes, and yes'}, {'title': 'Both write', 'text': '0, then 0 again: one update lost', 'tone': 'bad'}], 'Any read, decide, write that can be interrupted has this bug.'),
     'locked': ('Thread-safe limiter', [{'title': 'Take the lock', 'text': 'with self.lock:'}, {'title': 'Read, decide, write', 'text': 'the token bucket, unchanged', 'tone': 'accent'}, {'title': 'Let it go', 'text': 'then return the answer', 'tone': 'good'}], 'Many users: a lock per user or per shard.'),
@@ -730,8 +827,9 @@ def race_elements(table, last):
             {**note('rl-race-end', 'One token, two requests let through', [0, -2.1, 0], RED, 14), 'visibleExpr': f'frame >= {last}'}]
 
 
-COMPARE = [('fixed window', FIXED), ('sliding log', LOG), ('token bucket', BUCKET), ('sliding counter', COUNTER)]
-COMPARE_NOTE = {FIXED: '1 counter; leaks at the edge', LOG: 'exact; a time per request', BUCKET: '2 numbers; allows bursts', COUNTER: '2 counters; close to exact'}
+COMPARE = [('fixed window', FIXED), ('sliding log', LOG), ('token bucket', BUCKET), ('GCRA', GCRA), ('sliding counter', COUNTER)]
+COMPARE_NOTE = {FIXED: '1 counter; leaks at the edge', LOG: 'exact; a time per request', BUCKET: '2 numbers; allows bursts', GCRA: '1 number; the bucket\'s answers',
+                COUNTER: '2 counters; close to exact'}
 
 
 def compare_elements():
@@ -743,7 +841,7 @@ def compare_elements():
             'positionExpr': [f'-1.6 + mod(idx, {n}) * 1.3', f'2.8 - floor(idx / {n}) * 1.3', '0'], 'colorExpr': "dataTable('rl_compare', idx, 'color')"}]
     for k, (name, table) in enumerate(COMPARE):
         out += [note(f'rl-cmp-{k}', name, [-4.0, 2.8 - 1.3 * k, 0], TEXT, 13), note(f'rl-cmp-why-{k}', COMPARE_NOTE[table], [2.3, 2.2 - 1.3 * k, 0], SOFT, 11)]
-    return [*out, note('rl-cmp-key', 'gold: not what the exact log says', [2.3, -2.4, 0], GOLD, 12)]
+    return [*out, note('rl-cmp-key', 'gold: not what the exact log says', [2.3, 2.2 - 1.3 * len(COMPARE), 0], GOLD, 12)]
 
 
 def bucket_proofs():
@@ -802,7 +900,7 @@ def bucket_proofs():
 
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows."""
-    runs = {FIXED: fixed_trace(), LOG: log_trace(), BUCKET: bucket_trace(), COUNTER: counter_trace(), REDIS: redis_trace()}
+    runs = {FIXED: fixed_trace(), LOG: log_trace(), BUCKET: bucket_trace(), GCRA: gcra_trace(), COUNTER: counter_trace(), REDIS: redis_trace()}
     threads = threaded_runs()
     race_rows = threads['race']['rows']
     race_columns(race_rows)
@@ -822,6 +920,7 @@ def steps(card_ids, keep):
         file('rl-log', 'rate_limiter_log', LOG_SOURCE, LOG, structure_log(), where(LOG, 'sliding-log', 'Log')),
         file('rl-bucket', 'rate_limiter_bucket', BUCKET_SOURCE, BUCKET, structure_bucket(), where(BUCKET, 'token-bucket', 'Bucket')),
         {'id': 'rl-bucket-pseudo', 'path': 'interview/rate_limiter_bucket.pseudo', 'language': 'pseudocode', 'source': BUCKET_PSEUDO, 'sections': bucket_pseudo_sections()},
+        file('rl-gcra', 'rate_limiter_gcra', GCRA_SOURCE, GCRA, structure_gcra(), where(GCRA, 'gcra', 'GCRA')),
         file('rl-counter', 'rate_limiter_counter', COUNTER_SOURCE, COUNTER, structure_counter(), where(COUNTER, 'sliding-counter', 'Counter')),
         file('rl-race', 'rate_limiter_race', BUCKET_SOURCE, 'race', structure_race(), [{'line': r['line'], 'scene': SCENE, 'step': 'race', 'snapshot': k, 'label': f"Two threads, no lock · {r['message']}"} for k, r in enumerate(threads['race']['rows'])]),
         file('rl-locked', 'rate_limiter_locked', LOCKED_SOURCE, 'locked', structure_locked(), [{'line': r['line'], 'scene': SCENE, 'step': 'concurrency', 'snapshot': k, 'label': f"One lock · {r['message']}"} for k, r in enumerate(threads['locked']['rows'])]),
@@ -863,6 +962,10 @@ def steps(card_ids, keep):
          'prompt': 'Step through. Before each refill, have the learner work out the tokens. Ask why t = 11 gets in here but not with the log (the bucket refilled while requests came). Ask which number sets the burst (capacity) and which the long-run rate (rate), and why no timer is needed.',
          'proof': bucket_proofs(),
          **play(BUCKET, 'rl-bucket', bucket_elements())},
+        {'id': 'gcra', 'title': 'Variation: GCRA, one number',
+         'description': f'The same limiter with one number per user: when her next request is due (the TAT). Each request moves it on {num(INTERVAL)} s; a request is refused when the TAT is more than {num(TOLERANCE)} s ahead of now.',
+         'prompt': f'Step through. Before each check, have the learner work out how far ahead the TAT is. Ask why it gives exactly the token bucket\'s answers (a TAT k intervals ahead is a bucket {LIMIT} − k full), why a refused request writes nothing, and why one number makes the Redis version simpler (one GET and one SET, or a single SET with a condition).',
+         **play(GCRA, 'rl-gcra', gcra_elements())},
         {'id': 'sliding-counter-problem', 'title': 'Stage 3: small, and close to exact',
          'description': f'Netflix\'s last stage. The token bucket is small, but it let t = 11 through, which the rule "{LIMIT} in any {WINDOW} seconds" forbids. Keep to that rule as closely as you can, still with a fixed amount of memory per user.',
          'prompt': 'State the stage before solving it: hold to the rolling-window rule as closely as possible with constant memory. Remind the learner of the fixed window: one counter, but it forgets everything at the edge. Ask what could be kept so the edge is not a cliff. Do not give the formula yet.',
@@ -874,7 +977,7 @@ def steps(card_ids, keep):
          'prompt': 'Step through. From t = 11, have the learner work out the overlap and the estimate first. Ask why t = 11 gets in although the log refused it (ada\'s three came late in window 0; the estimate spreads them evenly), and when the estimate would err the other way.',
          **play(COUNTER, 'rl-counter', counter_elements())},
         {'id': 'compare', 'title': 'Which one to pick',
-         'description': 'The same seven requests through all four. Gold: an answer the exact log would not give. Default to the token bucket (small, bursts on purpose); sliding counter when the rolling limit matters; log when it must be exact and the limit is low.',
+         'description': 'The same seven requests through all five. Gold: an answer the exact log would not give. Default to the token bucket or GCRA (small, bursts on purpose; GCRA in one number); sliding counter when the rolling limit matters; log when it must be exact and the limit is low.',
          'prompt': 'Compare the four rows. Ask the learner to explain each gold answer, then to choose a limiter for: a public API, a login form (5 tries an hour, exact), and a huge API with a strict rolling limit.',
          'remove': clear, 'add': [*keep, *compare_elements()]},
         {'id': 'concurrency-problem', 'title': 'Follow-up: thread safety',
