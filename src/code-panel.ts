@@ -440,11 +440,16 @@ export function setupCodePanel(): void {
             const {rows,file:traced}=currentTrace();
             const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string;steps?:{title?:string}[]}|undefined;
             const caption=(file.structure as {caption?:string}).caption;
-            const got=await animationSuggestions(suggestionsKey(at,file.path),()=>requestAnimationSuggestions({path:file.path,source:file.source,
-                trace:traced?.path===file.path?traceText(rows):'',
+            const key=suggestionsKey(at,file.path);
+            const make=(already:{label:string}[])=>requestAnimationSuggestions({path:file.path,source:file.source,
+                trace:traced?.path===file.path?traceText(rows):'',already:already.map(s=>s.label),
                 context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,`Step: ${scene?.steps?.[state.currentStepIndex]?.title??''}`,
-                    caption?`The diagram's caption: ${caption}`:''].filter(Boolean).join('\n')}));
-            return got.map(sg=>({label:sg.label,disabled:()=>!selected?.structure||animating,title:()=>'Click to animate',run:()=>animate(sg.prompt,sg.label)}));
+                    caption?`The diagram's caption: ${caption}`:''].filter(Boolean).join('\n')});
+            const got=await animationSuggestions.get(key,make);
+            return [...got.map(sg=>({label:sg.label,disabled:()=>!selected?.structure||animating,title:()=>'Click to animate',run:()=>animate(sg.prompt,sg.label)})),
+                // Last: new suggestions, different from these, added after them; the menu opens again while they are made.
+                {label:'✦ Generate more',title:()=>'New animation suggestions, different from these',
+                    run:()=>{void animationSuggestions.more(key,make).catch(()=>{/* the menu shows why */});animSuggest.querySelector('button')?.click();}}];
         }});
     animTools.prepend(animateBtn,animSuggest);
     let animating=false;

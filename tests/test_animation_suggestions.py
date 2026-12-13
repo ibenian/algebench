@@ -27,7 +27,15 @@ def test_the_model_gets_the_code_its_run_the_lesson_and_what_an_animation_can_do
     assert set(seen) == set(INPUT_FIELDS)
     assert seen["code"] == CODE and seen["trace"] == "0: line 7 · an empty log" and seen["capabilities"] == CAPABILITIES
     assert res == {"result": {"suggestions": [{"label": "Old times leave the log", "prompt": "Animate popleft on logs['ada'] ..."}]}}
-    assert _run(monkeypatch, out)[1]["trace"] == "none"
+    first = _run(monkeypatch, out)[1]
+    assert first["trace"] == "none" and first["already"] == "none"
+
+
+def test_asking_for_more_tells_the_model_what_was_made_and_drops_repeats(monkeypatch):
+    out = AnimationSuggestions(suggestions=[AnimSuggestion(label="Refill", prompt="p"), AnimSuggestion(label="A tie at the boundary", prompt="q")])
+    res, seen = _run(monkeypatch, out, already=["Refill", "Empty log"])
+    assert seen["already"] == "Refill\nEmpty log"
+    assert [s["label"] for s in res["result"]["suggestions"]] == ["A tie at the boundary"]
 
 
 def test_no_suggestions_or_a_failed_call_is_a_reason(monkeypatch):

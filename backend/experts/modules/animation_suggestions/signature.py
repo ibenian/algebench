@@ -40,7 +40,8 @@ class AnimationSuggestionsSig(dspy.Signature):
     and exit conditions; an invariant kept as it runs; a state change; an edge case (empty, full, a tie, a value at
     the boundary); an optimization and the work it saves, or a wrong way beside the right one. These are ideas, not a
     list to fill: pick the four to seven that teach most for this code, each about something different, most
-    important first.
+    important first. When `already` lists suggestions made before, suggest only new ones: about something else in
+    the code, not the same animation in other words.
 
     Each request must be one animation the animation expert can make (`capabilities`): a small scene, one example,
     a few steps. Name the code's own structures, values and lines; give the example's values; never ask for things it
@@ -50,6 +51,7 @@ class AnimationSuggestionsSig(dspy.Signature):
     trace: str = dspy.InputField(desc="the lesson's run of this code, frame by frame: the line and what happened; may be none")
     context: str = dspy.InputField(desc="the lesson, scene and step it is taught in, and the code's diagram's caption")
     capabilities: str = dspy.InputField(desc="what an animation can show and do")
+    already: str = dspy.InputField(desc="suggestions already made for this code, a label a line; none when this is the first ask")
 
     suggestions: list[AnimSuggestion] = dspy.OutputField(desc="four to seven suggestions, most important first")
 

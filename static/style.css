@@ -5704,6 +5704,8 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-top-switch { display: flex; gap: 2px; padding: 6px 10px 0; flex: 0 0 auto; }
 .code-top-switch > .code-top-full { margin-left: auto; display: grid; place-items: center; padding: 3px 6px; }
 .code-top-tools { display: flex; justify-content: flex-end; align-items: center; gap: 4px; padding: 4px 10px 0; flex: 0 0 auto; min-width: 0; }
+/* Above the tab's content, so its menus (⋯) open over a docked animation card (z-index 40), not under it. */
+.code-top-tools { position: relative; z-index: 41; }
 .code-top-tools[hidden] { display: none; }
 .code-top-tools .code-animation-tools { margin-left: 0; }
 .code-top-switch button, .code-top-tools button { padding: 3px 9px; font: 11px var(--font-body); color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .6; }

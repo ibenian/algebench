@@ -13,3 +13,5 @@ class AnimationSuggestionsRequest(BaseModel):
     trace: str = Field(default="", max_length=8000)
     #: Where it is taught: the lesson, scene and step, the diagram's caption.
     context: str = Field(default="", max_length=4000)
+    #: The labels of the suggestions already made (asking for more): the new ones are about something else.
+    already: list[str] = Field(default_factory=list, max_length=40)

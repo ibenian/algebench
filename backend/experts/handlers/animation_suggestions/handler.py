@@ -20,7 +20,8 @@ NOTHING = "No animation suggestions came back."
 
 
 def render_inputs(req: AnimationSuggestionsRequest) -> dict:
-    return {"code": req.code.strip(), "trace": req.trace.strip() or "none", "context": req.context.strip(), "capabilities": CAPABILITIES}
+    already = "\n".join(a.strip()[:80] for a in req.already if a.strip()) or "none"
+    return {"code": req.code.strip(), "trace": req.trace.strip() or "none", "context": req.context.strip(), "capabilities": CAPABILITIES, "already": already}
 
 
 @register_handler("animation_suggestions", request_model=AnimationSuggestionsRequest, speaks=True)
@@ -28,6 +29,9 @@ def animation_suggestions(req: AnimationSuggestionsRequest) -> dict:
     out = suggest(**render_inputs(req))
     if out.error:
         return {"reason": out.error}
+    # Asked for more: none that only repeats a label already made.
+    taken = {a.strip().lower() for a in req.already}
+    out.suggestions = [s for s in out.suggestions if s.label.lower() not in taken]
     if not out.suggestions:
         return {"reason": NOTHING}
     log.info("%s %d suggestion(s): %s", LOG_TAG, len(out.suggestions), "; ".join(s.label for s in out.suggestions))

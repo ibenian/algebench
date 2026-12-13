@@ -30847,7 +30847,8 @@ var PINNED_EVENT = "algebench:pinnedanimations";
 * The Animation tab's suggestions (its ⋯ menu): animations worth making of the open file at this step, made by the
 * `animation_suggestions` expert from the code, the step's run and the lesson, the first time the menu opens there.
 * They are kept in IndexedDB (animation-store.ts) by lesson, scene/step and file, so every later visit reads them back
-* without asking again. A picked one's request goes to the Animate pipeline as if the learner had typed it.
+* without asking again. A picked one's request goes to the Animate pipeline as if the learner had typed it. Its last
+* item, Generate more, asks again, telling the expert what was already suggested, and keeps the new ones after them.
 */
 var MAX_CODE_LINES$2 = 400;
 var MAX_TRACE_FRAMES = 60;
@@ -30871,38 +30872,55 @@ async function requestAnimationSuggestions(ask) {
 	const out = await invokeExpert("animation_suggestions", {
 		code,
 		trace: ask.trace,
-		context: ask.context.slice(0, 4e3)
+		context: ask.context.slice(0, 4e3),
+		already: (ask.already ?? []).slice(-40)
 	});
 	const got = (out.result?.suggestions ?? []).filter((s) => s && typeof s.label === "string" && typeof s.prompt === "string" && s.label && s.prompt);
 	if (!got.length) throw new Error(out.reason ?? "No animation suggestions came back.");
 	return got;
 }
 /**
-* The suggestions for `key`: those kept (in this session, else in the store), else made by `make` once and kept.
-* Two asks while one is being made share it; a failed one is not kept, so the next opening asks again.
+* The suggestions for a key (`get`): those kept (in this session, else in the store), else made by `make` once and
+* kept. `more` makes new ones after them (a label already there is not kept twice) and keeps them all. Two asks while
+* one is being made share it; a failed one keeps what was there, so the next opening shows it, or asks again.
 */
 function suggestionsSource(store = animationStore) {
 	const known = /* @__PURE__ */ new Map();
-	return (key, make) => {
-		let p = known.get(key);
-		if (!p) {
-			p = (async () => {
-				const kept = await store.suggestions(key).catch(() => null);
-				if (kept) return kept.suggestions;
-				const made = await make();
-				await store.saveSuggestions({
-					key,
-					suggestions: made,
-					savedAt: Date.now()
-				}).catch(() => {});
-				return made;
-			})();
-			known.set(key, p);
-			p.catch(() => {
-				if (known.get(key) === p) known.delete(key);
-			});
-		}
+	const keep = (key, p, before) => {
+		known.set(key, p);
+		p.catch(() => {
+			if (known.get(key) === p) {
+				if (before) known.set(key, before);
+				else known.delete(key);
+			}
+		});
 		return p;
+	};
+	const save = (key, suggestions) => store.saveSuggestions({
+		key,
+		suggestions,
+		savedAt: Date.now()
+	}).catch(() => {});
+	const get = (key, make) => known.get(key) ?? keep(key, (async () => {
+		const kept = await store.suggestions(key).catch(() => null);
+		if (kept) return kept.suggestions;
+		const made = await make([]);
+		await save(key, made);
+		return made;
+	})());
+	const more = (key, make) => {
+		const before = get(key, make);
+		return keep(key, (async () => {
+			const had = await before;
+			const taken = new Set(had.map((s) => s.label.toLowerCase()));
+			const all = [...had, ...(await make(had)).filter((s) => !taken.has(s.label.toLowerCase()) && taken.add(s.label.toLowerCase()))];
+			await save(key, all);
+			return all;
+		})(), before);
+	};
+	return {
+		get,
+		more
 	};
 }
 /** The one the app uses. */
@@ -35998,22 +36016,32 @@ function setupCodePanel() {
 			const { rows, file: traced } = currentTrace();
 			const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 			const caption = file.structure.caption;
-			return (await animationSuggestions(suggestionsKey(at, file.path), () => requestAnimationSuggestions({
+			const key = suggestionsKey(at, file.path);
+			const make = (already) => requestAnimationSuggestions({
 				path: file.path,
 				source: file.source,
 				trace: traced?.path === file.path ? traceText(rows) : "",
+				already: already.map((s) => s.label),
 				context: [
 					`Lesson: ${state.lessonSpec?.title ?? ""}`,
 					`Scene: ${scene?.title ?? ""}`,
 					`Step: ${scene?.steps?.[state.currentStepIndex]?.title ?? ""}`,
 					caption ? `The diagram's caption: ${caption}` : ""
 				].filter(Boolean).join("\n")
-			}))).map((sg) => ({
+			});
+			return [...(await animationSuggestions.get(key, make)).map((sg) => ({
 				label: sg.label,
 				disabled: () => !selected?.structure || animating,
 				title: () => "Click to animate",
 				run: () => animate(sg.prompt, sg.label)
-			}));
+			})), {
+				label: "✦ Generate more",
+				title: () => "New animation suggestions, different from these",
+				run: () => {
+					animationSuggestions.more(key, make).catch(() => {});
+					animSuggest.querySelector("button")?.click();
+				}
+			}];
 		}
 	});
 	animTools.prepend(animateBtn, animSuggest);
