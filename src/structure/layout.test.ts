@@ -249,3 +249,29 @@ test('a tree whose nodes hold phrases is drawn as boxes top down, not as circles
     const small = lay({items: [{kind: 'tree', id: 't', root: {value: 8, children: [3, 10]}}]}).l;
     assert.equal(small.prims.filter(p => p.t === 'circle').length, 3);
 });
+
+test('a graph whose vertices are named by phrases draws boxes as wide as each name, edges meeting their sides', () => {
+    const {l} = lay({items: [{kind: 'graph', id: 'g', directed: true, layout: 'layered', nodes: [{id: 'allow', value: 'allow(user)'}, {id: 'script', value: 'self.script'}, {id: 'redis', value: 'redis module'}],
+        edges: [['allow', 'script'], ['script', 'redis']]}]});
+    assert.ok(!l.prims.some(p => p.t === 'circle'), 'no circles');
+    const box = (a: string) => l.anchors.get(a)!;
+    for (const a of ['g.allow', 'g.script', 'g.redis']) assert.ok(box(a) && !box(a).round && box(a).h < 40, a);
+    assert.ok(box('g.redis').w > box('g.script').w - 30 && box('g.allow').w < 110, 'each box fits its own name');
+    assert.ok(box('g.script').y > box('g.allow').y + box('g.allow').h, 'layered: what is depended on sits below');
+    // The edge starts at its vertex's box, not inside it.
+    const e = l.prims.find(p => p.t === 'path' && p.cls.includes('sv-edge') && (p.pts[0]!.y < box('g.script').y));
+    assert.ok(e && e.t === 'path');
+    const start = (e as {pts: {x: number; y: number}[]}).pts[0]!, a = box('g.allow');
+    assert.ok(Math.abs(start.y - (a.y + a.h)) < 1.5, `starts at the bottom side: ${start.y} vs ${a.y + a.h}`);
+    // Short values stay circles.
+    const small = lay({items: [{kind: 'graph', id: 'g', nodes: ['A', 'B'], edges: [['A', 'B']]}]}).l;
+    assert.equal(small.prims.filter(p => p.t === 'circle').length, 2);
+});
+
+test('a graph with shape box draws boxes even for short names, and parts its ranks for edge labels', () => {
+    const g = (shape?: string, label = 'registers') => lay({items: [{kind: 'graph', id: 'g', directed: true, ...(shape ? {shape} : {}), nodes: ['init', 'redis'], edges: [{from: 'init', to: 'redis', label}]}]}).l;
+    const boxes = g('box');
+    assert.ok(!boxes.prims.some(p => p.t === 'circle') && boxes.prims.filter(p => p.t === 'rect' && p.cls.includes('sv-node-box')).length === 2);
+    const gap = (l: ReturnType<typeof g>) => l.anchors.get('g.redis')!.y - (l.anchors.get('g.init')!.y + l.anchors.get('g.init')!.h);
+    assert.ok(gap(g()) > gap(g(undefined, '4')) + 15, 'a word on the edge gets room, a weight does not need it');
+});

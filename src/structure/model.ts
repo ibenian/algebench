@@ -67,7 +67,7 @@ export type Shape = Common & (
     | {kind: 'map'; entries: {id: string; key: Content; value: Content; tone?: Tone}[]; dir: 'row' | 'column'; header: [string, string] | null}
     | {kind: 'list'; items: Item[]; doubly: boolean; head?: string; tail?: string; nil: boolean}
     | {kind: 'tree' | 'heap' | 'trie'; root: TNode | null; binary: boolean}
-    | {kind: 'graph'; nodes: GNode[]; edges: GEdge[]; directed: boolean; layout: 'layered' | 'circle' | 'grid' | 'row'; dir: 'down' | 'right'}
+    | {kind: 'graph'; nodes: GNode[]; edges: GEdge[]; directed: boolean; layout: 'layered' | 'circle' | 'grid' | 'row'; dir: 'down' | 'right'; boxes?: boolean}
     | {kind: 'sequence'; participants: SeqParticipant[]; steps: SeqStep[]}
     | {kind: 'decision'; root: DNode | null}
 );
@@ -379,7 +379,8 @@ class Builder {
             if (tone) e.tone = tone;
             edges.push(e);
         });
-        return {id: '', kind: 'graph', nodes, edges, directed, layout: pick(raw.layout, ['layered', 'circle', 'grid', 'row'] as const, nodes.some(n => n.at) ? 'grid' : 'layered'), dir: pick(raw.dir, ['down', 'right'] as const, 'down')};
+        return {id: '', kind: 'graph', nodes, edges, directed, layout: pick(raw.layout, ['layered', 'circle', 'grid', 'row'] as const, nodes.some(n => n.at) ? 'grid' : 'layered'), dir: pick(raw.dir, ['down', 'right'] as const, 'down'),
+            ...(raw.shape === 'box' ? {boxes: true} : {})};
     }
 
     /**

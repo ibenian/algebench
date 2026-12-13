@@ -6401,6 +6401,13 @@
                 "down",
                 "right"
               ]
+            },
+            "shape": {
+              "enum": [
+                "circle",
+                "box"
+              ],
+              "description": "How vertices are drawn: circles (default, for values) or rounded boxes as wide as each name (modules, functions, tasks). Long names get boxes either way."
             }
           },
           "required": [

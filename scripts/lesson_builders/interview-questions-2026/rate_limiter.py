@@ -225,7 +225,7 @@ class Trace:
         self.frames.append({
             'line': line_of(self.source, text, after), 'message': message, 'req': self.req, 'now': now, 'user': 'ada',
             'results': ['✓' if a else '429' for a in self.answers] + [''] * (len(TIMES) - len(self.answers)),
-            'self': {'limit': LIMIT, 'window': WINDOW, 'capacity': LIMIT, 'rate': float(RATE)},   # what the code's conditions read
+            'self': {'limit': LIMIT, 'window': WINDOW, 'capacity': LIMIT, 'rate': float(RATE), 'interval': float(INTERVAL), 'tolerance': float(TOLERANCE)},   # what the code's conditions read
             'okAt': pad(ok), 'okN': len(ok), 'noAt': pad(no), 'noN': len(no),
             # Let through in the ten seconds up to now: what the rule is about, whatever the limiter believes.
             'recent': sum(now - WINDOW < t for t in ok), **fields})

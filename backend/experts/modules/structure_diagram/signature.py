@@ -34,7 +34,7 @@ unique in the diagram. Kinds and their content:
   Values are short (a key, a number); a tree of questions and choices is a "decision", not a tree
 - heap: "items" in array order (drawn as the complete tree); trie: "words"
 - graph: "nodes" (ids, or {"id","tone"}), "edges": [[from, to] or [from, to, weight]], "directed": true,
-  "layout": layered|circle|row|grid
+  "layout": layered|circle|row|grid, "shape": "box" for vertices named by words (modules, functions, tasks)
 - sequence: a UML sequence diagram, for who calls whom in time order. "participants": [{"id","name","type":
   object|actor}] left to right ("lim: Limiter"; an actor for a person or an outside caller); "messages" in time
   order, each a message {"from","to","text","type": sync|async|return|create} (sync, a call, is the default; a

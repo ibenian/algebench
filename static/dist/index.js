@@ -24517,7 +24517,8 @@ var Builder = class {
 				"grid",
 				"row"
 			], nodes.some((n) => n.at) ? "grid" : "layered"),
-			dir: pick(raw.dir, ["down", "right"], "down")
+			dir: pick(raw.dir, ["down", "right"], "down"),
+			...raw.shape === "box" ? { boxes: true } : {}
 		};
 	}
 	/**
@@ -26030,7 +26031,7 @@ var Engine = class {
 			case "tree":
 			case "heap":
 			case "trie": return this.tree(s.root, s.id, s.binary, s.kind === "trie");
-			case "graph": return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
+			case "graph": return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir, s.boxes);
 			case "sequence": return this.sequence(s);
 			case "decision": return this.decision(s.root, s.id);
 		}
@@ -27018,27 +27019,79 @@ var Engine = class {
 		}
 		return normalize(l, this.m);
 	}
-	graph(nodes, edges, base, layout, dir) {
+	graph(nodes, edges, base, layout, dir, boxes = false) {
 		const l = new Laid();
 		if (!nodes.length) return l.add(this.textBox("∅ (no vertices)", FONT$1, "sv-empty", base), 0, 0);
 		const inner = new Map(nodes.map((n) => [n.id, this.content(n.content, `${base}.${n.id}`)]));
-		const R = Math.max(17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
-		const pos = graphPositions(nodes, edges, layout, dir, R);
-		const centerOf = (id) => ({
-			x: pos.get(id).x + R,
-			y: pos.get(id).y + R
+		const boxed = boxes || [...inner.values()].some((i) => i.w > 56);
+		const sizeOf = new Map(nodes.map((n) => {
+			const i = inner.get(n.id);
+			return [n.id, boxed ? {
+				w: Math.max(44, i.w + 22),
+				h: i.h + 14
+			} : {
+				w: 0,
+				h: 0
+			}];
+		}));
+		const R = boxed ? Math.max(...[...sizeOf.values()].map((b) => b.h)) / 2 : Math.max(17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
+		const cell = boxed ? {
+			w: Math.max(...[...sizeOf.values()].map((b) => b.w)),
+			h: 2 * R
+		} : {
+			w: 2 * R,
+			h: 2 * R
+		};
+		const labelled = edges.filter((e) => e.label !== void 0);
+		const widest = labelled.length ? Math.max(...labelled.map((e) => this.m.text(e.label, 11))) : 0;
+		const pos = graphPositions(nodes, edges, layout, dir, cell, widest > 24 ? {
+			w: widest + 14,
+			h: 22
+		} : {
+			w: 0,
+			h: 0
 		});
+		const centerOf = (id) => ({
+			x: pos.get(id).x + cell.w / 2,
+			y: pos.get(id).y + cell.h / 2
+		});
+		const rectOf = (id) => {
+			const c = centerOf(id), b = sizeOf.get(id);
+			return boxed ? {
+				x: c.x - b.w / 2,
+				y: c.y - b.h / 2,
+				w: b.w,
+				h: b.h
+			} : {
+				x: c.x - R,
+				y: c.y - R,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			};
+		};
 		const pairs = new Set(edges.map((e) => `${e.from}>${e.to}`));
 		for (const e of edges) {
 			const from = l.prims.length;
-			this.edge(l, e, base, R, centerOf, pairs, nodes);
+			this.edge(l, e, base, R, centerOf, pairs, nodes, rectOf);
 			claim(l.prims, `${base}.${e.id}`, from);
 		}
 		for (const n of nodes) {
-			const p = pos.get(n.id), path = `${base}.${n.id}`, i = inner.get(n.id);
+			const path = `${base}.${n.id}`, i = inner.get(n.id), r = rectOf(n.id);
 			const c = new Laid();
-			c.w = c.h = 2 * R;
-			c.prims.push({
+			c.w = r.w;
+			c.h = r.h;
+			if (boxed) c.prims.push({
+				t: "rect",
+				x: 0,
+				y: 0,
+				w: r.w,
+				h: r.h,
+				r: 8,
+				cls: "sv-node sv-node-box" + toneCls(n.tone),
+				id: path
+			});
+			else c.prims.push({
 				t: "circle",
 				cx: R,
 				cy: R,
@@ -27049,19 +27102,19 @@ var Engine = class {
 			c.anchors.set(path, {
 				x: 0,
 				y: 0,
-				w: 2 * R,
-				h: 2 * R,
-				round: true
+				w: r.w,
+				h: r.h,
+				...boxed ? {} : { round: true }
 			});
 			c.obstacles.push({
 				x: 0,
 				y: 0,
-				w: 2 * R,
-				h: 2 * R,
+				w: r.w,
+				h: r.h,
 				owner: path
 			});
-			c.add(i, R - i.w / 2, R - i.h / 2);
-			l.add(c, p.x, p.y);
+			c.add(i, (r.w - i.w) / 2, (r.h - i.h) / 2);
+			l.add(c, r.x, r.y);
 		}
 		return normalize(l, this.m);
 	}
@@ -27756,7 +27809,7 @@ var Engine = class {
 		}];
 	}
 	/** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
-	edge(l, e, base, R, centerOf, pairs, nodes) {
+	edge(l, e, base, R, centerOf, pairs, nodes, rectOf) {
 		{
 			const a = centerOf(e.from), b = centerOf(e.to);
 			if (e.from === e.to) {
@@ -27788,7 +27841,11 @@ var Engine = class {
 				return;
 			}
 			let bow = e.directed && pairs.has(`${e.to}>${e.from}`) ? 14 : 0;
-			const others = nodes.filter((n) => n.id !== e.from && n.id !== e.to).map((n) => centerOf(n.id));
+			const others = nodes.filter((n) => n.id !== e.from && n.id !== e.to).map((n) => rectOf(n.id));
+			const near = (o, p) => o.round ? dist({
+				x: o.x + o.w / 2,
+				y: o.y + o.h / 2
+			}, p) < o.w / 2 + 5 : p.x > o.x - 5 && p.x < o.x + o.w + 5 && p.y > o.y - 5 && p.y < o.y + o.h + 5;
 			const blocked = (k) => {
 				const c = control(a, b, k);
 				for (let t = .1; t < .95; t += .05) {
@@ -27796,7 +27853,7 @@ var Engine = class {
 						x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
 						y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y
 					};
-					if (others.some((o) => dist(o, p) < R + 5)) return true;
+					if (others.some((o) => near(o, p))) return true;
 				}
 				return false;
 			};
@@ -27808,20 +27865,8 @@ var Engine = class {
 				3 * R + 30
 			].find((k) => !blocked(k)) ?? bow;
 			const c = control(a, b, bow);
-			const pa = boundaryPoint({
-				x: a.x - R,
-				y: a.y - R,
-				w: 2 * R,
-				h: 2 * R,
-				round: true
-			}, bow ? c : b);
-			const pb = boundaryPoint({
-				x: b.x - R,
-				y: b.y - R,
-				w: 2 * R,
-				h: 2 * R,
-				round: true
-			}, bow ? c : a);
+			const pa = boundaryPoint(rectOf(e.from), bow ? c : b);
+			const pb = boundaryPoint(rectOf(e.to), bow ? c : a);
 			const cls = `sv-edge line-${e.line}${toneCls(e.tone)}`;
 			const pts = bow ? [
 				pa,
@@ -27871,22 +27916,25 @@ var control = (a, b, k) => {
 * Where a graph's vertices go (top-left of each, R its radius). Layered: ranks by breadth-first distance from the
 * sources, then each rank ordered by its neighbors' mean position over a few sweeps, which keeps crossings down.
 */
-function graphPositions(nodes, edges, layout, dir, R) {
-	const pos = /* @__PURE__ */ new Map(), D = 2 * R;
+function graphPositions(nodes, edges, layout, dir, cell, room = {
+	w: 0,
+	h: 0
+}) {
+	const pos = /* @__PURE__ */ new Map(), W = cell.w, H = cell.h, D = Math.max(W, H);
 	if (layout === "grid") {
 		let auto = 0;
 		for (const n of nodes) {
 			const [c, r] = n.at ?? [auto++, -1];
 			pos.set(n.id, {
-				x: c * (D + 44),
-				y: (r < 0 ? 0 : r) * (D + 44)
+				x: c * (W + 44),
+				y: (r < 0 ? 0 : r) * (H + 44)
 			});
 		}
 		return pos;
 	}
 	if (layout === "row") {
 		nodes.forEach((n, i) => pos.set(n.id, {
-			x: i * (D + 40),
+			x: i * (W + 40),
 			y: 0
 		}));
 		return pos;
@@ -27944,7 +27992,7 @@ function graphPositions(nodes, edges, layout, dir, R) {
 		}
 	}
 	const widest = Math.max(...layers.map((l) => l?.length ?? 0));
-	const across = D + 34, along = D + 46;
+	const across = dir === "down" ? W + Math.max(34, room.w * .8) : H + Math.max(34, room.h), along = dir === "down" ? H + 46 + room.h : W + 46 + room.w;
 	layers.forEach((layer, r) => layer?.forEach((v, i) => {
 		const a = (i + (widest - layer.length) / 2) * across, b = r * along;
 		pos.set(v, dir === "down" ? {
@@ -34421,7 +34469,7 @@ var ILLUSTRATION_PROMPTS = [
 	{
 		label: "Dependency diagram",
 		description: "What depends on what: modules, functions or tasks",
-		prompt: "A dependency diagram of this code: its modules, functions or tasks as the nodes of a directed graph (layered layout), an edge from each one to what it depends on (imports, calls, needs first). Mark the roots and the leaves, and any cycle with a bad tone. Only real dependencies in this code."
+		prompt: "A dependency diagram of this code, as one directed graph item with a layered layout and \"shape\": \"box\": its modules, classes, functions or tasks as the vertices, each named by its identifier alone (allow, SCRIPT, redis), and an edge from each one to what it depends on, labelled with how when that is not obvious (imports, calls, reads, needs first). The entry points (what nothing else depends on) in the accent tone, external dependencies (libraries, services) in the warn tone, and any cycle's edges in the bad tone; say which is which in the caption, not with extra pointers or labels. Only real dependencies in this code, at most about ten vertices."
 	},
 	{
 		label: "Approach decision tree",
