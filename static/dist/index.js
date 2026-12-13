@@ -68758,10 +68758,11 @@ function setupCodePractice() {
 		};
 		input.value = "";
 		notes = /* @__PURE__ */ new Map();
+		reviewSeq++;
+		score = null;
 		micro.clear();
 		closeAnimations();
 		pendingCues.clear();
-		paintVisual();
 		meaningOk.delete(key);
 		heardOn.delete(key);
 		clearReport();
@@ -68769,6 +68770,7 @@ function setupCodePractice() {
 		lastReviewed = "";
 		persist();
 		render(false);
+		paintVisual();
 		canvas.clear();
 		clearQuestion();
 		closeAlternatives(false);
