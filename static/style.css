@@ -5741,6 +5741,11 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-animation > .sv-anim-overlay.docked .sv-figure.sv-anim { flex: 1 1 auto; min-height: 0; width: 100%; }
 .code-animation > .sv-anim-overlay.docked .sv-anim-frame { flex: 1 1 auto; min-height: 0; width: 100%; }
 .code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-svg { width: 100% !important; height: 100%; max-width: none; }
+/* The Animation tab's size tools (A− · size · A+, --anim-zoom): the drawing scales within its card, and its words with it;
+   larger than the default, it grows past the card, which scrolls. */
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-svg { width: calc(100% * var(--anim-zoom, 1)) !important; height: calc(100% * var(--anim-zoom, 1)); margin: auto; }
+.code-animation > .sv-anim-overlay.docked :is(.sv-anim-caption, .sv-anim-work) { zoom: var(--anim-zoom, 1); }
+.code-animation.anim-enlarged > .sv-anim-overlay.docked .sv-anim-frame { overflow: auto; }
 /* A narrow tab: the title on its own line, the buttons wrapping under it. */
 .code-animation > .sv-anim-overlay.docked .sv-anim-bar { cursor: default; flex-wrap: wrap; row-gap: 4px; padding-left: 10px; }
 .code-animation > .sv-anim-overlay.docked .sv-anim-title { flex: 1 1 100%; }

@@ -451,7 +451,8 @@ export function setupCodePanel(): void {
                 {label:'✦ Generate more',title:()=>'New animation suggestions, different from these',
                     run:()=>{void animationSuggestions.more(key,make).catch(()=>{/* the menu shows why */});animSuggest.querySelector('button')?.click();}}];
         }});
-    animTools.prepend(animateBtn,animSuggest);
+    // A− · size · A+ first, as on the Illustration tab.
+    animTools.prepend(animationSizeTools(),animateBtn,animSuggest);
     let animating=false;
     /**
      * The Illustration tab's ask (for ✦ Illustrate and 🎬 Animate): an optional prompt in the tab bar, in place of the
@@ -1843,14 +1844,22 @@ export function setupCodePanel(): void {
      * the drawn size. Larger than its default, a diagram grows past the pane (which scrolls) instead of fitting it.
      */
     function illustrationSizeTools() {
-        const KEY='algebench-illustration-zoom',MIN=8,MAX=16,DEFAULT=10;
+        return zoomTools('algebench-illustration-zoom',structPane,'illustrations','--ill-zoom','ill-enlarged');
+    }
+    /** The Animation tab's, the same: its cards' drawing and caption, smaller or larger (a larger one scrolls in its card). */
+    function animationSizeTools() {
+        return zoomTools('algebench-animation-zoom',animPane,'animations','--anim-zoom','anim-enlarged');
+    }
+    /** A− · size · A+ over `pane`: `cssVar` the zoom (1 is the default), `enlarged` set while above it; kept per browser under `key`. */
+    function zoomTools(key:string,pane:HTMLElement,noun:string,cssVar:string,enlarged:string) {
+        const KEY=key,MIN=8,MAX=16,DEFAULT=10;
         let tenths=DEFAULT;
         try{const v=Number(localStorage.getItem(KEY));if(v>=MIN&&v<=MAX)tenths=v;}catch{/* the default */}
         const wrap=document.createElement('span');wrap.className='code-font';
         const button=(text:string,title:string)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.title=title;b.setAttribute('aria-label',title);return b;};
-        const down=button('A−','Smaller illustrations'),size=button('','Back to the default size'),up=button('A+','Larger illustrations');
+        const down=button('A−',`Smaller ${noun}`),size=button('','Back to the default size'),up=button('A+',`Larger ${noun}`);
         const paint=()=>{
-            structPane.style.setProperty('--ill-zoom',String(tenths/10));structPane.classList.toggle('ill-enlarged',tenths>DEFAULT);
+            pane.style.setProperty(cssVar,String(tenths/10));pane.classList.toggle(enlarged,tenths>DEFAULT);
             size.textContent=`${tenths*10}%`;down.disabled=tenths<=MIN;up.disabled=tenths>=MAX;
         };
         const set=(next:number)=>{tenths=Math.max(MIN,Math.min(MAX,next));try{if(tenths===DEFAULT)localStorage.removeItem(KEY);else localStorage.setItem(KEY,String(tenths));}catch{/* not kept */}paint();};
