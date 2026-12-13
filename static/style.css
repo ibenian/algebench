@@ -96,8 +96,32 @@ html, body {
 #scene-open { font-family: var(--font-display); font-size: 1.45em; line-height: 1.1; }
 #scene-step-open { margin-right: 6px; }
 #scene-step-title[hidden] { display: none; }
+/* Open Lesson leads the title row now, before the scene's ›. */
+#scene-title-row #btn-scenes { flex: none; padding: 4px 10px; }
+/* The scenes (or steps) to pick from, under a title-bar ›. */
+.title-pick {
+    position: fixed; z-index: 10050; min-width: 220px; max-width: min(520px, calc(100vw - 16px));
+    overflow-y: auto; padding: 4px; display: flex; flex-direction: column;
+    background: var(--panel-bg); border: 1px solid color-mix(in srgb, var(--accent-color) 45%, transparent);
+    border-radius: 10px; box-shadow: var(--shadow-lg);
+}
+.title-pick-item {
+    display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 10px; text-align: left;
+    font: inherit; font-size: 0.9em; color: var(--text-color); background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+.title-pick-item:hover, .title-pick-item:focus-visible { background: var(--btn-hover); outline: none; }
+.title-pick-item.current { color: var(--accent-color); font-weight: 600; }
+.title-pick-num { flex: none; min-width: 1.6em; text-align: right; color: var(--text-muted, #9aa3ad); font-variant-numeric: tabular-nums; }
+.title-pick-num mark { background: none; color: var(--accent-color); font-weight: 700; }
+.title-pick-item.typed { background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
+.title-pick-item.typed-miss { opacity: 0.45; }
+.title-pick-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-pick-text .katex { font-size: 1em; }
 #scene-step-title .katex { font-size: 1em; }
 #notebook-badge {
+    /* At the right end of the title row, by the toolbar. */
+    margin-left: auto;
+    flex: none;
     display: inline-flex;
     align-items: center;
     gap: 4px;

@@ -5201,7 +5201,7 @@
     },
     {
       "id": "lru-cache",
-      "title": "1. LRU Cache",
+      "title": "LRU Cache",
       "description": "Learn first · asked at Meta, Google, Amazon, Apple, Netflix · Medium (Medium–Hard with locks)",
       "range": [
         [-7, 10],
@@ -13926,7 +13926,7 @@
     },
     {
       "id": "topological-sort",
-      "title": "2. Course Schedule (topological sort)",
+      "title": "Course Schedule (topological sort)",
       "description": "Learn first · asked at Google, Amazon, Apple, Netflix · Medium",
       "range": [
         [-7, 10],
@@ -17253,7 +17253,7 @@
     },
     {
       "id": "rate-limiter",
-      "title": "3. Rate limiter (coding and design)",
+      "title": "Rate limiter (coding and design)",
       "description": "Learn first · asked at Google, Amazon, Apple, Netflix · Medium (Medium–Hard distributed)",
       "range": [
         [-7, 10],
@@ -25839,7 +25839,7 @@
     },
     {
       "id": "word-ladder",
-      "title": "4. Word Ladder",
+      "title": "Word Ladder",
       "description": "Learn first · asked at Meta, Google, Amazon · Hard",
       "range": [
         [-7, 10],
@@ -26118,7 +26118,7 @@
     },
     {
       "id": "serialize-tree",
-      "title": "5. Serialize and Deserialize a Binary Tree",
+      "title": "Serialize and Deserialize a Binary Tree",
       "description": "Learn first · asked at Meta, Google, Amazon · Hard",
       "range": [
         [-7, 10],
@@ -26396,7 +26396,7 @@
     },
     {
       "id": "word-break",
-      "title": "6. Word Break",
+      "title": "Word Break",
       "description": "Learn first · asked at Meta, Google, Amazon · Medium → Hard",
       "range": [
         [-7, 10],
@@ -26674,7 +26674,7 @@
     },
     {
       "id": "sliding-window",
-      "title": "7. Minimum Window / Longest Substring (sliding window)",
+      "title": "Minimum Window / Longest Substring (sliding window)",
       "description": "Learn first · asked at Meta, Google, Amazon · Medium (76 is Hard)",
       "range": [
         [-7, 10],
@@ -26953,7 +26953,7 @@
     },
     {
       "id": "intervals",
-      "title": "8. Merge Intervals (and meeting rooms)",
+      "title": "Merge Intervals (and meeting rooms)",
       "description": "Learn first · asked at Meta, Google · Medium",
       "range": [
         [-7, 10],
@@ -27249,7 +27249,7 @@
     },
     {
       "id": "merge-k-lists",
-      "title": "9. Merge k Sorted Lists",
+      "title": "Merge k Sorted Lists",
       "description": "Learn first · asked at Meta, Netflix · Hard",
       "range": [
         [-7, 10],
@@ -27526,7 +27526,7 @@
     },
     {
       "id": "subarray-sum-k",
-      "title": "10. Subarray Sum Equals K",
+      "title": "Subarray Sum Equals K",
       "description": "Learn first · asked at Meta, Apple · Medium",
       "range": [
         [-7, 10],
@@ -27804,7 +27804,7 @@
     },
     {
       "id": "trapping-rain-water",
-      "title": "11. Trapping Rain Water",
+      "title": "Trapping Rain Water",
       "description": "Learn first · asked at Google, Apple · Hard",
       "range": [
         [-7, 10],
@@ -28062,7 +28062,7 @@
     },
     {
       "id": "number-of-islands",
-      "title": "12. Number of Islands",
+      "title": "Number of Islands",
       "description": "Learn first · asked at Meta, Google · Medium",
       "range": [
         [-7, 10],
@@ -28340,7 +28340,7 @@
     },
     {
       "id": "split-array",
-      "title": "13. Split Array Largest Sum",
+      "title": "Split Array Largest Sum",
       "description": "Learn next · asked at Google · Hard",
       "range": [
         [-7, 10],
@@ -28639,7 +28639,7 @@
     },
     {
       "id": "file-system",
-      "title": "14. In-memory File System",
+      "title": "In-memory File System",
       "description": "Learn next · asked at Netflix · Hard",
       "range": [
         [-7, 10],
@@ -28938,7 +28938,7 @@
     },
     {
       "id": "dijkstra-route",
-      "title": "15. Shortest route avoiding dangerous stops",
+      "title": "Shortest route avoiding dangerous stops",
       "description": "Learn next · asked at Google · Hard",
       "range": [
         [-7, 10],
@@ -29219,7 +29219,7 @@
     },
     {
       "id": "web-crawler",
-      "title": "16. Web Crawler (then thread-safe)",
+      "title": "Web Crawler (then thread-safe)",
       "description": "Learn next · asked at Amazon · Medium → Medium–Hard",
       "range": [
         [-7, 10],
@@ -29519,7 +29519,7 @@
     },
     {
       "id": "meta-stack-parsing",
-      "title": "17. Meta's string and stack trio",
+      "title": "Meta's string and stack trio",
       "description": "Learn next · asked at Meta · Easy–Medium",
       "range": [
         [-7, 10],
@@ -29758,7 +29758,7 @@
     },
     {
       "id": "union-find-prefix",
-      "title": "18. Accounts Merge and Product of Array Except Self",
+      "title": "Accounts Merge and Product of Array Except Self",
       "description": "Learn next · asked at Meta · Medium",
       "range": [
         [-7, 10],
@@ -30002,7 +30002,7 @@
     },
     {
       "id": "meta-ai-round",
-      "title": "19. Meta's AI-assisted coding round",
+      "title": "Meta's AI-assisted coding round",
       "description": "Learn next · asked at Meta · Medium–Hard",
       "range": [
         [-7, 10],
@@ -30283,7 +30283,7 @@
     },
     {
       "id": "sd-distributed-cache",
-      "title": "20. Design a distributed cache",
+      "title": "Design a distributed cache",
       "description": "System design · asked at Google, Amazon · Medium–Hard",
       "range": [
         [-7, 10],
@@ -30552,7 +30552,7 @@
     },
     {
       "id": "sd-ticket-booking",
-      "title": "21. Design a ticket booking system",
+      "title": "Design a ticket booking system",
       "description": "System design · asked at Google, Amazon · Hard",
       "range": [
         [-7, 10],
@@ -30853,7 +30853,7 @@
     },
     {
       "id": "sd-news-feed",
-      "title": "22. Design a news feed / notification system",
+      "title": "Design a news feed / notification system",
       "description": "System design · asked at Meta, Google, Amazon · Hard",
       "range": [
         [-7, 10],
@@ -31156,7 +31156,7 @@
     },
     {
       "id": "sd-chat",
-      "title": "23. Design a chat system (WhatsApp / Messenger)",
+      "title": "Design a chat system (WhatsApp / Messenger)",
       "description": "System design · asked at Meta, Apple · Hard",
       "range": [
         [-7, 10],
@@ -31456,7 +31456,7 @@
     },
     {
       "id": "sd-typeahead",
-      "title": "24. Design typeahead and post search",
+      "title": "Design typeahead and post search",
       "description": "System design · asked at Meta, Google, Apple · Medium–Hard",
       "range": [
         [-7, 10],
@@ -31777,7 +31777,7 @@
     },
     {
       "id": "sd-rate-limiter",
-      "title": "25. Design a distributed rate limiter",
+      "title": "Design a distributed rate limiter",
       "description": "System design · asked at Google, Amazon · Medium–Hard",
       "range": [
         [-7, 10],
@@ -32059,7 +32059,7 @@
     },
     {
       "id": "sd-rag-assistant",
-      "title": "26. Design a RAG support assistant (ML/AI roles)",
+      "title": "Design a RAG support assistant (ML/AI roles)",
       "description": "System design · asked at ML/AI · Hard",
       "range": [
         [-7, 10],
@@ -32327,7 +32327,7 @@
     },
     {
       "id": "skim",
-      "title": "27. Skim or skip",
+      "title": "Skim or skip",
       "description": "Skim or skip · asked at Meta, Google, Amazon, Apple · Easy to Hard",
       "range": [
         [-7, 10],

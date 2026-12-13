@@ -25,6 +25,9 @@ import { updateTitle, updateExplanationPanel, buildLegend, addInfoOverlay,
          removeStepInfoOverlays, removeInfoOverlay, removeAllInfoOverlays,
          getAllElements, updateStatusBar, updateStepCaption, updateStepTitle } from '/overlay.js';
 import { buildSceneTree, updateTreeHighlight, setNavigateFn } from '/context-browser.js';
+import { openPick, isPickOpenFor, closePick } from '/title-pick.js';
+import { renderKaTeX } from '/labels.js';
+import { stripGlossaryMarkers } from '/glossary-core.js';
 import { loadProof, syncProofFromSceneStep } from '/proof.js';
 import { validateProofData } from '/proof-animation/validate-proof.js';
 import type { Material, Mesh, Scene } from 'three';
@@ -1616,13 +1619,26 @@ export function setupSceneDock(): void {
 
     setupSceneDockResize(panel);
 
-    // The › before the step title opens the scene tree on the current step (the one before the scene title: ui.ts).
-    document.getElementById('scene-step-open')?.addEventListener('click', () => {
-        showSceneDockScenesTab();
-        updateTreeHighlight();
-        requestAnimationFrame(() => document.querySelector<HTMLElement>('.tree-step.active')
-            ?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-    });
+    // The › before the scene title picks a scene of the lesson; the one before the step title, a step of the scene.
+    const titleText = (t: unknown): string => typeof t === 'string' ? stripGlossaryMarkers(t).trim() : '';
+    const pickFrom = (anchor: HTMLElement | null, label: string, list: () => {titles: string[]; current: number} | null,
+                      go: (i: number) => void) => {
+        anchor?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isPickOpenFor(anchor)) {closePick();return;}
+            const got = list();
+            if (!got) return;
+            openPick(anchor, label, got.titles.map((t, i) => ({html: renderKaTeX(t || `Untitled ${i + 1}`, false), title: t, current: i === got.current})), go);
+        });
+    };
+    pickFrom(document.getElementById('scene-open'), 'Scenes of this lesson', () => {
+        const scenes = sceneState.lessonSpec?.scenes;
+        return scenes?.length ? {titles: scenes.map(s => titleText(s?.title)), current: sceneState.currentSceneIndex} : null;
+    }, (i) => navigateTo(i, -1));
+    pickFrom(document.getElementById('scene-step-open'), 'Steps of this scene', () => {
+        const steps = sceneState.lessonSpec?.scenes?.[sceneState.currentSceneIndex]?.steps;
+        return steps?.length ? {titles: steps.map(s => titleText(s?.title)), current: sceneState.currentStepIndex} : null;
+    }, (i) => navigateTo(sceneState.currentSceneIndex, i));
 
     prevBtn.addEventListener('click', () => stepPrev());
     playBtn.addEventListener('click', () => toggleAutoPlay());

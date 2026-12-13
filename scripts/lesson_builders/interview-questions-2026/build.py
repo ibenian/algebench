@@ -241,7 +241,8 @@ def question_scene(q, nxt):
         data.update(extra)
         steps = [{'camera': RUN_CAM, **s} for s in steps]   # a step with a view of its own keeps it
     return files, {
-        'id': q['id'], 'title': f"{n}. {q['title']}", 'description': f"{tier_name} · asked at {', '.join(asked_by)} · {q['difficulty']}",
+        # No study-order number in the scene's title: the title bar's scene list numbers the scenes itself.
+        'id': q['id'], 'title': q['title'], 'description': f"{tier_name} · asked at {', '.join(asked_by)} · {q['difficulty']}",
         'range': RANGE, 'camera': QCAM, 'data': data, 'markdown': markdown,
         'prompt': f"Interview question {n} of the study list: {q['title']}. Pattern: {q['pattern']}. Asked at {', '.join(asked_by)}. {q['why']} Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups ({'; '.join(q['follow_ups']) or 'none'}).",
         'elements': elements, 'steps': steps, **({'stepPlayback': {'slider': 'frame', 'intervalMs': 1200}} if q['id'] in BUILT else {}),

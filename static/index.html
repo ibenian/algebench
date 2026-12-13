@@ -37,14 +37,14 @@
         <div id="title-content">
             <div id="scene-title-row">
                 <div id="scene-dock-toggle" title="Scene tree (T)">&#9776;</div>
-                <button type="button" id="scene-open" class="title-crumb" hidden aria-label="Open a lesson">&rsaquo;</button>
+                <button class="tb-btn" id="btn-scenes" title="Open a lesson (Cmd/Ctrl+O)" aria-label="Open a lesson"><u>O</u>pen &#9662;</button>
+                <button type="button" id="scene-open" class="title-crumb" hidden aria-label="Pick a scene of this lesson">&rsaquo;</button>
                 <div id="scene-title">AlgeBench</div>
-                <div id="scene-step-title" hidden><button type="button" id="scene-step-open" class="title-crumb" title="Show this step in the scene tree" aria-label="Show this step in the scene tree">&rsaquo;</button><span id="scene-step-name"></span></div>
+                <div id="scene-step-title" hidden><button type="button" id="scene-step-open" class="title-crumb" title="Pick a step of this scene" aria-label="Pick a step of this scene">&rsaquo;</button><span id="scene-step-name"></span></div>
                 <button type="button" id="notebook-badge" hidden title="Active notebook: open the Notebook"><span class="nb-badge-icon" aria-hidden="true">&#128211;</span><span class="nb-badge-name"></span></button>
             </div>
         </div>
         <div id="toolbar">
-            <button class="tb-btn" id="btn-scenes" title="Open a lesson (Cmd/Ctrl+O)" aria-label="Open Lesson"><u>O</u>pen Lesson &#9662;</button>
             <button class="tb-btn" id="btn-show-json" title="Show current scene JSON">{ }</button>
             <div id="video-export-format-dropdown" class="toolbar-dropdown">
                 <button class="tb-btn tb-btn-split" id="btn-video-record" title="Record current tab video with TTS audio">

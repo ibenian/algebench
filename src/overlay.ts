@@ -343,11 +343,11 @@ export function updateTitle(spec: OverlayScene | null | undefined): void {
         descEl.innerHTML = '<div class="bo-body">Load a scene to begin</div>';
     }
     updateBoardDockHeight();
-    // The › before the scene title: its file on hover (the title bar no longer shows it), the lesson picker on click.
+    // The › before the scene title: its file on hover (the title bar no longer shows it), the lesson's scenes on click.
     if (openEl) {
         const label = overlayState.currentSceneSourceLabel, path = overlayState.currentSceneSourcePath;
         openEl.hidden = !(spec && spec.title);
-        openEl.title = label ? `File: ${label}${path && path !== label ? `\n${path}` : ''}` : 'No file';
+        openEl.title = `Pick a scene of this lesson\n${label ? `File: ${label}${path && path !== label ? `\n${path}` : ''}` : 'No file'}`;
     }
 }
 
@@ -1723,7 +1723,8 @@ export function updateStepTitle(scene: OverlayScene | null | undefined, stepIdx:
     if (!el || !name) return;
     const title = stepIdx >= 0 ? scene?.steps?.[stepIdx]?.title : undefined;
     const text = typeof title === 'string' ? stripGlossaryMarkers(title).trim() : '';
-    el.hidden = !text;
+    // Before its first step (or on an untitled one) the scene still shows its ›, to pick a step from.
+    el.hidden = !text && !scene?.steps?.length;
     name.innerHTML = text ? renderKaTeX(text, false) : '';
     name.title = text ? `Step ${stepIdx + 1}: ${text}` : '';
 }

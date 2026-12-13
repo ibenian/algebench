@@ -9026,7 +9026,7 @@ function updateTitle(spec) {
 	if (openEl) {
 		const label = overlayState.currentSceneSourceLabel, path = overlayState.currentSceneSourcePath;
 		openEl.hidden = !(spec && spec.title);
-		openEl.title = label ? `File: ${label}${path && path !== label ? `\n${path}` : ""}` : "No file";
+		openEl.title = `Pick a scene of this lesson\n${label ? `File: ${label}${path && path !== label ? `\n${path}` : ""}` : "No file"}`;
 	}
 }
 function buildLegend(elements) {
@@ -10060,7 +10060,7 @@ function updateStepTitle(scene, stepIdx) {
 	if (!el || !name) return;
 	const title = stepIdx >= 0 ? scene?.steps?.[stepIdx]?.title : void 0;
 	const text = typeof title === "string" ? stripGlossaryMarkers(title).trim() : "";
-	el.hidden = !text;
+	el.hidden = !text && !scene?.steps?.length;
 	name.innerHTML = text ? renderKaTeX$1(text, false) : "";
 	name.title = text ? `Step ${stepIdx + 1}: ${text}` : "";
 }
@@ -39951,6 +39951,134 @@ function updateTreeHighlight$1() {
 	});
 }
 //#endregion
+//#region src/title-pick.ts
+var open = null;
+function isPickOpenFor(anchor) {
+	return open?.anchor === anchor;
+}
+function closePick() {
+	open?.close();
+}
+/** What `typed` ("1", "14") matches among `count` numbered rows: the rows whose number starts with it, and the row
+*  it names exactly (-1 for none); null when it is no number or matches no row, so the digit that made it is refused. */
+function typedMatch(typed, count) {
+	if (!/^[1-9]\d*$/.test(typed)) return null;
+	const rows = [];
+	for (let i = 0; i < count; i++) if (String(i + 1).startsWith(typed)) rows.push(i);
+	if (!rows.length) return null;
+	const n = Number(typed);
+	return {
+		rows,
+		exact: n <= count ? n - 1 : -1
+	};
+}
+function openPick(anchor, label, items, onPick) {
+	closePick();
+	if (!items.length || !anchor.getClientRects().length) return;
+	const el = document.createElement("div");
+	el.className = "title-pick";
+	el.setAttribute("role", "listbox");
+	el.setAttribute("aria-label", label);
+	const rows = items.map((it, i) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "title-pick-item";
+		b.setAttribute("role", "option");
+		b.innerHTML = `<span class="title-pick-num">${i + 1}</span><span class="title-pick-text">${it.html}</span>`;
+		if (it.title) b.title = it.title;
+		if (it.current) {
+			b.classList.add("current");
+			b.setAttribute("aria-selected", "true");
+		}
+		b.addEventListener("click", (e) => {
+			e.stopPropagation();
+			pick(i);
+		});
+		el.append(b);
+		return b;
+	});
+	document.body.append(el);
+	const r = anchor.getBoundingClientRect(), margin = 8;
+	el.style.left = `${Math.max(margin, Math.min(r.left, window.innerWidth - el.offsetWidth - margin))}px`;
+	el.style.top = `${r.bottom + 4}px`;
+	el.style.maxHeight = `${Math.max(120, window.innerHeight - r.bottom - 4 - margin)}px`;
+	anchor.setAttribute("aria-expanded", "true");
+	const cur = rows.find((b) => b.classList.contains("current")) ?? rows[0];
+	cur.scrollIntoView({ block: "center" });
+	cur.focus();
+	const onDown = (e) => {
+		if (!el.contains(e.target) && !anchor.contains(e.target)) close();
+	};
+	const pick = (i) => {
+		close();
+		onPick(i);
+	};
+	let typed = "", exact = -1;
+	/** Colour the typed digits in every number they start, and move to the row they name. */
+	const showTyped = (next) => {
+		const got = next ? typedMatch(next, rows.length) : {
+			rows: [],
+			exact: -1
+		};
+		if (!got) return false;
+		typed = next;
+		exact = got.exact;
+		rows.forEach((b, i) => {
+			const num = b.querySelector(".title-pick-num"), text = String(i + 1), hit = got.rows.includes(i);
+			num.innerHTML = hit ? `<mark>${text.slice(0, typed.length)}</mark>${text.slice(typed.length)}` : text;
+			b.classList.toggle("typed", i === exact);
+			b.classList.toggle("typed-miss", !!typed && !hit);
+		});
+		if (exact >= 0) {
+			rows[exact].focus();
+			rows[exact].scrollIntoView({ block: "nearest" });
+		}
+		return true;
+	};
+	const onKey = (e) => {
+		const at = rows.indexOf(document.activeElement);
+		if (/^\d$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+			e.preventDefault();
+			showTyped(typed + e.key);
+			return;
+		}
+		if (e.key === "Backspace" && typed) {
+			e.preventDefault();
+			showTyped(typed.slice(0, -1));
+			return;
+		}
+		if (e.key === "Enter" && exact >= 0) {
+			e.preventDefault();
+			pick(exact);
+			return;
+		}
+		if (e.key === "Escape") {
+			e.preventDefault();
+			close();
+			anchor.focus();
+		} else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+			e.preventDefault();
+			rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? rows.indexOf(cur) : at) + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+		}
+	};
+	function close() {
+		el.remove();
+		anchor.setAttribute("aria-expanded", "false");
+		document.removeEventListener("mousedown", onDown, true);
+		el.removeEventListener("keydown", onKey);
+		window.removeEventListener("resize", close);
+		if (open?.el === el) open = null;
+	}
+	document.addEventListener("mousedown", onDown, true);
+	el.addEventListener("keydown", onKey);
+	window.addEventListener("resize", close);
+	open = {
+		el,
+		anchor,
+		close
+	};
+}
+//#endregion
 //#region src/side-sections.ts
 var svg$2 = (d) => `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 var ICON_FOLD$2 = svg$2("M6 9l6 6 6-6");
@@ -43184,14 +43312,37 @@ function setupSceneDock() {
 		setTimeout(() => window.dispatchEvent(new Event("resize")), 250);
 	});
 	setupSceneDockResize(panel);
-	document.getElementById("scene-step-open")?.addEventListener("click", () => {
-		showSceneDockScenesTab();
-		updateTreeHighlight$1();
-		requestAnimationFrame(() => document.querySelector(".tree-step.active")?.scrollIntoView({
-			block: "center",
-			behavior: "smooth"
-		}));
-	});
+	const titleText = (t) => typeof t === "string" ? stripGlossaryMarkers(t).trim() : "";
+	const pickFrom = (anchor, label, list, go) => {
+		anchor?.addEventListener("click", (e) => {
+			e.stopPropagation();
+			if (isPickOpenFor(anchor)) {
+				closePick();
+				return;
+			}
+			const got = list();
+			if (!got) return;
+			openPick(anchor, label, got.titles.map((t, i) => ({
+				html: renderKaTeX$1(t || `Untitled ${i + 1}`, false),
+				title: t,
+				current: i === got.current
+			})), go);
+		});
+	};
+	pickFrom(document.getElementById("scene-open"), "Scenes of this lesson", () => {
+		const scenes = sceneState.lessonSpec?.scenes;
+		return scenes?.length ? {
+			titles: scenes.map((s) => titleText(s?.title)),
+			current: sceneState.currentSceneIndex
+		} : null;
+	}, (i) => navigateTo$1(i, -1));
+	pickFrom(document.getElementById("scene-step-open"), "Steps of this scene", () => {
+		const steps = sceneState.lessonSpec?.scenes?.[sceneState.currentSceneIndex]?.steps;
+		return steps?.length ? {
+			titles: steps.map((s) => titleText(s?.title)),
+			current: sceneState.currentStepIndex
+		} : null;
+	}, (i) => navigateTo$1(sceneState.currentSceneIndex, i));
 	prevBtn.addEventListener("click", () => stepPrev());
 	playBtn.addEventListener("click", () => toggleAutoPlay());
 	nextBtn.addEventListener("click", () => stepNext());
@@ -48647,14 +48798,14 @@ var LessonPicker = class {
 		this.close();
 		this.opts.onPick(id);
 	}
-	/** Under the button, kept on screen; the palette's own CSS caps its size. The button's right edge lines up with
-	*  the palette's; another anchor's left edge does (it sits on the left of the title bar). */
+	/** Under the button (or `anchor`), kept on screen, its left edge lined up with the palette's (both sit on the
+	*  left of the title bar); the palette's own CSS caps its size. */
 	position(anchor) {
 		const { buttonEl, paletteEl } = this.opts;
 		const r = (anchor ?? buttonEl).getBoundingClientRect();
 		const margin = 8;
 		const width = paletteEl.offsetWidth;
-		const left = Math.min(Math.max(margin, anchor ? r.left : r.right - width), window.innerWidth - width - margin);
+		const left = Math.min(Math.max(margin, r.left), window.innerWidth - width - margin);
 		paletteEl.style.left = `${Math.max(margin, left)}px`;
 		paletteEl.style.top = `${r.bottom + 6}px`;
 		paletteEl.style.maxHeight = `${Math.max(0, window.innerHeight - r.bottom - 6 - margin)}px`;
@@ -49397,12 +49548,6 @@ function setupScenesDropdown() {
 		onPick: async (id) => {
 			if (await loadBuiltinScene(id)) showSceneDockScenesTab();
 		}
-	});
-	const crumb = document.getElementById("scene-open");
-	crumb?.addEventListener("click", (e) => {
-		e.stopPropagation();
-		if (lessonPicker?.isOpen()) lessonPicker.close();
-		else lessonPicker?.open(crumb);
 	});
 }
 function pickVideoRecorderFormat() {

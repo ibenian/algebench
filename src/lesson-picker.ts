@@ -204,14 +204,14 @@ export class LessonPicker {
         this.opts.onPick(id);
     }
 
-    /** Under the button, kept on screen; the palette's own CSS caps its size. The button's right edge lines up with
-     *  the palette's; another anchor's left edge does (it sits on the left of the title bar). */
+    /** Under the button (or `anchor`), kept on screen, its left edge lined up with the palette's (both sit on the
+     *  left of the title bar); the palette's own CSS caps its size. */
     private position(anchor?: HTMLElement): void {
         const { buttonEl, paletteEl } = this.opts;
         const r = (anchor ?? buttonEl).getBoundingClientRect();
         const margin = 8;
         const width = paletteEl.offsetWidth;
-        const left = Math.min(Math.max(margin, anchor ? r.left : r.right - width), window.innerWidth - width - margin);
+        const left = Math.min(Math.max(margin, r.left), window.innerWidth - width - margin);
         paletteEl.style.left = `${Math.max(margin, left)}px`;
         paletteEl.style.top = `${r.bottom + 6}px`;
         // The space actually left below the button, however little.
