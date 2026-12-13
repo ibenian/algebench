@@ -4311,22 +4311,22 @@
       "id": "rl-redis",
       "path": "interview/rate_limiter_redis.py",
       "language": "python",
-      "source": "import redis\n\nSCRIPT = \"\"\"\nlocal capacity, rate = tonumber(ARGV[1]), tonumber(ARGV[2])\nlocal t = redis.call('TIME')                   -- one clock for every server\nlocal now = t[1] + t[2] / 1000000\nlocal b = redis.call('HMGET', KEYS[1], 'tokens', 'last')\nlocal tokens, last = tonumber(b[1]) or capacity, tonumber(b[2]) or now\ntokens = math.min(capacity, tokens + (now - last) * rate)\nlocal allowed = 0\nif tokens >= 1 then\n    tokens, allowed = tokens - 1, 1\nend\nredis.call('HSET', KEYS[1], 'tokens', tokens, 'last', now)\nredis.call('EXPIRE', KEYS[1], math.ceil(capacity / rate))\nreturn allowed\n\"\"\"\n\n\nclass RedisTokenBucket:\n    def __init__(self, client, capacity, rate):     # client: with a short timeout\n        self.capacity, self.rate = capacity, rate\n        self.script = client.register_script(SCRIPT)\n\n    def allow(self, user):\n        try:\n            return self.script(keys=[f'bucket:{user}'], args=[self.capacity, self.rate]) == 1\n        except redis.RedisError:\n            return True                        # Redis is down or slow: fail open\n",
+      "source": "from pathlib import Path\n\nimport redis\n\nSCRIPT = (Path(__file__).parent / 'rate_limiter_redis.lua').read_text()\n\n\nclass RedisTokenBucket:\n    def __init__(self, client, capacity, rate):     # client: with a short timeout\n        self.capacity, self.rate = capacity, rate\n        self.script = client.register_script(SCRIPT)\n\n    def allow(self, user):\n        try:\n            return self.script(keys=[f'bucket:{user}'], args=[self.capacity, self.rate]) == 1\n        except redis.RedisError:\n            return True                        # Redis is down or slow: fail open\n",
       "sections": [
-        {"id": "r-read", "title": "The script: read the bucket", "from": 1, "to": 8, "hint": "Redis runs the whole script as one step."},
-        {"id": "r-spend", "title": "The script: refill, spend, save", "from": 9, "to": 19, "hint": "The same token bucket, written in Lua."},
-        {"id": "r-init", "title": "Every server loads the script", "from": 20, "to": 24},
-        {"id": "r-allow", "title": "Run it, and fail open", "from": 25, "to": 30, "hint": "If Redis does not answer, let the request through."}
+        {"id": "r-load", "title": "The script, from its own file", "from": 1, "to": 7, "hint": "Read once, when the module loads."},
+        {"id": "r-init", "title": "Every server loads the script", "from": 8, "to": 12},
+        {"id": "r-allow", "title": "Run it, and fail open", "from": 13, "to": 18, "hint": "If Redis does not answer, let the request through."}
       ],
       "annotations": [
         {"name": "user", "text": "Who is asking. Each user is limited apart from the others."},
         {
           "name": "SCRIPT",
-          "text": "The token bucket in Lua. Redis runs a script start to finish with nothing in between: that is what makes it safe for any number of servers.",
+          "text": "The token bucket in Lua, read from rate_limiter_redis.lua. Redis runs a script start to finish with nothing in between: that is what makes it safe for any number of servers.",
           "concepts": {
             "main": "sysd.server-side-script",
             "related": ["sysd.atomic-operation", "sysd.redis"]
-          }
+          },
+          "see": {"file": "rl-redis-lua", "label": "the script"}
         },
         {
           "text": "The token bucket shared by every server: the state and the decision live in Redis.",
@@ -4335,28 +4335,14 @@
             "related": ["sysd.redis", "sysd.server-side-script"]
           },
           "see": {"file": "rl-locked", "label": "the one-server version"},
-          "line": 20
-        },
-        {"line": 5, "text": "Redis's clock, not each server's: theirs differ by some milliseconds."},
-        {
-          "line": 14,
-          "text": "The write. Nothing has run since the read above, so no one else can have spent this token.",
-          "concepts": {
-            "main": "sysd.atomic-operation",
-            "related": ["sysd.race-condition"]
-          }
+          "line": 8
         },
         {
           "line": 15,
-          "text": "After capacity ÷ rate seconds idle the bucket would be full again, the same as a new one: let Redis delete it.",
-          "concepts": {"main": "sysd.redis"}
-        },
-        {
-          "line": 27,
           "text": "One round trip to Redis. The script runs there, on bucket:<user>.",
           "concepts": {"main": "sysd.server-side-script"}
         },
-        {"line": 29, "text": "Fail open, so an outage of the limiter is not an outage of the API. For logins or payments, return False: fail closed."}
+        {"line": 17, "text": "Fail open, so an outage of the limiter is not an outage of the API. For logins or payments, return False: fail closed."}
       ],
       "structure": {
         "title": "Many servers, one bucket",
@@ -4418,21 +4404,65 @@
         "caption": "The store decides, so any number of servers agree."
       },
       "locations": [
-        {"line": 23, "scene": "rate-limiter", "step": "distributed", "snapshot": 0, "label": "Redis · Both servers loaded the same script. ada's bucket lives in Redis, with one token left."},
-        {"line": 25, "scene": "rate-limiter", "step": "distributed", "snapshot": 1, "label": "Redis · Two requests from ada at the same moment: one reaches server A, the other server B."},
-        {"line": 27, "scene": "rate-limiter", "step": "distributed", "snapshot": 2, "label": "Redis · Both servers ask Redis to run the script on bucket:ada."},
-        {"line": 7, "scene": "rate-limiter", "step": "distributed", "snapshot": 3, "label": "Redis · Redis runs one script at a time. A's goes first: it reads 1 token. B's waits."},
-        {"line": 9, "scene": "rate-limiter", "step": "distributed", "snapshot": 4, "label": "Redis · No time has passed: still 1 token."},
-        {"line": 11, "scene": "rate-limiter", "step": "distributed", "snapshot": 5, "label": "Redis · A token is there: take it."},
-        {"line": 14, "scene": "rate-limiter", "step": "distributed", "snapshot": 6, "label": "Redis · The bucket now holds 0 tokens. Nothing could come between the read and this write."},
-        {"line": 16, "scene": "rate-limiter", "step": "distributed", "snapshot": 7, "label": "Redis · The script answers 1 to server A."},
-        {"line": 7, "scene": "rate-limiter", "step": "distributed", "snapshot": 8, "label": "Redis · Now B's script: it reads what A's left, 0 tokens."},
-        {"line": 11, "scene": "rate-limiter", "step": "distributed", "snapshot": 9, "label": "Redis · No token: the answer stays 0."},
-        {"line": 14, "scene": "rate-limiter", "step": "distributed", "snapshot": 10, "label": "Redis · B saves the bucket, still 0."},
-        {"line": 16, "scene": "rate-limiter", "step": "distributed", "snapshot": 11, "label": "Redis · The script answers 0 to server B."},
-        {"line": 27, "scene": "rate-limiter", "step": "distributed", "snapshot": 12, "label": "Redis · One token, one request let through, with no lock between the servers. Later, Redis stops answering: what should server A do?"},
-        {"line": 28, "scene": "rate-limiter", "step": "distributed", "snapshot": 13, "label": "Redis · The call fails after its short timeout, so ada is not left hanging."},
-        {"line": 29, "scene": "rate-limiter", "step": "distributed", "snapshot": 14, "label": "Redis · Fail open: let the request through. A limiter that is down should not take the API down. (To guard logins or payments, fail closed.)"}
+        {"line": 11, "scene": "rate-limiter", "step": "distributed", "snapshot": 0, "label": "Redis · Both servers loaded the same script. ada's bucket lives in Redis, with one token left."},
+        {"line": 13, "scene": "rate-limiter", "step": "distributed", "snapshot": 1, "label": "Redis · Two requests from ada at the same moment: one reaches server A, the other server B."},
+        {"line": 15, "scene": "rate-limiter", "step": "distributed", "snapshot": 2, "label": "Redis · Both servers ask Redis to run the script on bucket:ada."},
+        {"line": 15, "scene": "rate-limiter", "step": "distributed", "snapshot": 12, "label": "Redis · One token, one request let through, with no lock between the servers. Later, Redis stops answering: what should server A do?"},
+        {"line": 16, "scene": "rate-limiter", "step": "distributed", "snapshot": 13, "label": "Redis · The call fails after its short timeout, so ada is not left hanging."},
+        {"line": 17, "scene": "rate-limiter", "step": "distributed", "snapshot": 14, "label": "Redis · Fail open: let the request through. A limiter that is down should not take the API down. (To guard logins or payments, fail closed.)"}
+      ]
+    },
+    {
+      "id": "rl-redis-lua",
+      "path": "interview/rate_limiter_redis.lua",
+      "language": "lua",
+      "source": "-- The token bucket, run inside Redis: one script at a time, so nothing comes between the read and the write.\n-- KEYS[1]: the user's bucket. ARGV: capacity, rate. Returns 1 to let the request through, 0 to refuse it.\nlocal capacity, rate = tonumber(ARGV[1]), tonumber(ARGV[2])\nlocal t = redis.call('TIME')                   -- one clock for every server\nlocal now = t[1] + t[2] / 1000000\nlocal b = redis.call('HMGET', KEYS[1], 'tokens', 'last')\nlocal tokens, last = tonumber(b[1]) or capacity, tonumber(b[2]) or now\ntokens = math.min(capacity, tokens + (now - last) * rate)\nlocal allowed = 0\nif tokens >= 1 then\n    tokens, allowed = tokens - 1, 1\nend\nredis.call('HSET', KEYS[1], 'tokens', tokens, 'last', now)\nredis.call('EXPIRE', KEYS[1], math.ceil(capacity / rate))\nreturn allowed\n",
+      "sections": [
+        {"id": "r-read", "title": "Read the bucket", "from": 1, "to": 7, "hint": "Redis runs the whole script as one step."},
+        {"id": "r-spend", "title": "Refill, spend, save", "from": 8, "to": 16, "hint": "The same token bucket, written in Lua."}
+      ],
+      "annotations": [
+        {"name": "capacity", "text": "The most tokens a bucket holds: the biggest burst. Passed in by the caller (ARGV), so one script serves any limit."},
+        {"name": "rate", "text": "Tokens added per second: 0.3 here."},
+        {
+          "name": "tokens",
+          "text": "How many requests ada could make right now: read from the bucket, refilled, spent, saved.",
+          "concepts": {"main": "sysd.token-bucket"}
+        },
+        {"name": "allowed", "text": "The answer: 1 lets the request through, 0 refuses it."},
+        {
+          "line": 1,
+          "text": "The whole file runs inside Redis, start to finish with nothing in between: that is what makes it safe for any number of servers.",
+          "concepts": {
+            "main": "sysd.server-side-script",
+            "related": ["sysd.atomic-operation", "sysd.redis"]
+          }
+        },
+        {"line": 4, "text": "Redis's clock, not each server's: theirs differ by some milliseconds."},
+        {
+          "line": 13,
+          "text": "The write. Nothing has run since the read above, so no one else can have spent this token.",
+          "concepts": {
+            "main": "sysd.atomic-operation",
+            "related": ["sysd.race-condition"]
+          }
+        },
+        {
+          "line": 14,
+          "text": "After capacity ÷ rate seconds idle the bucket would be full again, the same as a new one: let Redis delete it.",
+          "concepts": {"main": "sysd.redis"}
+        }
+      ],
+      "locations": [
+        {"line": 6, "scene": "rate-limiter", "step": "distributed", "snapshot": 3, "label": "Redis script · Redis runs one script at a time. A's goes first: it reads 1 token. B's waits."},
+        {"line": 8, "scene": "rate-limiter", "step": "distributed", "snapshot": 4, "label": "Redis script · No time has passed: still 1 token."},
+        {"line": 10, "scene": "rate-limiter", "step": "distributed", "snapshot": 5, "label": "Redis script · A token is there: take it."},
+        {"line": 13, "scene": "rate-limiter", "step": "distributed", "snapshot": 6, "label": "Redis script · The bucket now holds 0 tokens. Nothing could come between the read and this write."},
+        {"line": 15, "scene": "rate-limiter", "step": "distributed", "snapshot": 7, "label": "Redis script · The script answers 1 to server A."},
+        {"line": 6, "scene": "rate-limiter", "step": "distributed", "snapshot": 8, "label": "Redis script · Now B's script: it reads what A's left, 0 tokens."},
+        {"line": 10, "scene": "rate-limiter", "step": "distributed", "snapshot": 9, "label": "Redis script · No token: the answer stays 0."},
+        {"line": 13, "scene": "rate-limiter", "step": "distributed", "snapshot": 10, "label": "Redis script · B saves the bucket, still 0."},
+        {"line": 15, "scene": "rate-limiter", "step": "distributed", "snapshot": 11, "label": "Redis script · The script answers 0 to server B."}
       ]
     }
   ],
@@ -21882,7 +21912,8 @@
         ],
         "rl_redis": [
           {
-            "line": 23,
+            "file": "rl-redis",
+            "line": 11,
             "message": "Both servers loaded the same script. ada's bucket lives in Redis, with one token left.",
             "tokens": "1",
             "a": "—",
@@ -21892,7 +21923,8 @@
             "down": 0
           },
           {
-            "line": 25,
+            "file": "rl-redis",
+            "line": 13,
             "message": "Two requests from ada at the same moment: one reaches server A, the other server B.",
             "tokens": "1",
             "a": "asking",
@@ -21902,7 +21934,8 @@
             "down": 0
           },
           {
-            "line": 27,
+            "file": "rl-redis",
+            "line": 15,
             "message": "Both servers ask Redis to run the script on bucket:ada.",
             "tokens": "1",
             "a": "asking",
@@ -21912,7 +21945,8 @@
             "down": 0
           },
           {
-            "line": 7,
+            "file": "rl-redis-lua",
+            "line": 6,
             "message": "Redis runs one script at a time. A's goes first: it reads 1 token. B's waits.",
             "tokens": "1",
             "a": "asking",
@@ -21922,7 +21956,8 @@
             "down": 0
           },
           {
-            "line": 9,
+            "file": "rl-redis-lua",
+            "line": 8,
             "message": "No time has passed: still 1 token.",
             "tokens": "1",
             "a": "asking",
@@ -21932,7 +21967,8 @@
             "down": 0
           },
           {
-            "line": 11,
+            "file": "rl-redis-lua",
+            "line": 10,
             "message": "A token is there: take it.",
             "tokens": "1",
             "a": "asking",
@@ -21942,7 +21978,8 @@
             "down": 0
           },
           {
-            "line": 14,
+            "file": "rl-redis-lua",
+            "line": 13,
             "message": "The bucket now holds 0 tokens. Nothing could come between the read and this write.",
             "tokens": "0",
             "a": "asking",
@@ -21952,7 +21989,8 @@
             "down": 0
           },
           {
-            "line": 16,
+            "file": "rl-redis-lua",
+            "line": 15,
             "message": "The script answers 1 to server A.",
             "tokens": "0",
             "a": "allowed",
@@ -21962,7 +22000,8 @@
             "down": 0
           },
           {
-            "line": 7,
+            "file": "rl-redis-lua",
+            "line": 6,
             "message": "Now B's script: it reads what A's left, 0 tokens.",
             "tokens": "0",
             "a": "allowed",
@@ -21972,7 +22011,8 @@
             "down": 0
           },
           {
-            "line": 11,
+            "file": "rl-redis-lua",
+            "line": 10,
             "message": "No token: the answer stays 0.",
             "tokens": "0",
             "a": "allowed",
@@ -21982,7 +22022,8 @@
             "down": 0
           },
           {
-            "line": 14,
+            "file": "rl-redis-lua",
+            "line": 13,
             "message": "B saves the bucket, still 0.",
             "tokens": "0",
             "a": "allowed",
@@ -21992,7 +22033,8 @@
             "down": 0
           },
           {
-            "line": 16,
+            "file": "rl-redis-lua",
+            "line": 15,
             "message": "The script answers 0 to server B.",
             "tokens": "0",
             "a": "allowed",
@@ -22002,7 +22044,8 @@
             "down": 0
           },
           {
-            "line": 27,
+            "file": "rl-redis",
+            "line": 15,
             "message": "One token, one request let through, with no lock between the servers. Later, Redis stops answering: what should server A do?",
             "tokens": "?",
             "a": "asking",
@@ -22012,7 +22055,8 @@
             "down": 1
           },
           {
-            "line": 28,
+            "file": "rl-redis",
+            "line": 16,
             "message": "The call fails after its short timeout, so ada is not left hanging.",
             "tokens": "?",
             "a": "no answer",
@@ -22022,7 +22066,8 @@
             "down": 1
           },
           {
-            "line": 29,
+            "file": "rl-redis",
+            "line": 17,
             "message": "Fail open: let the request through. A limiter that is down should not take the API down. (To guard logins or payments, fail closed.)",
             "tokens": "?",
             "a": "allowed (unlimited)",
@@ -25290,7 +25335,7 @@
             {"id": "*"},
             {"type": "slider"}
           ],
-          "codeRef": {"file": "rl-redis", "lineExpr": "dataTable('rl_redis', frame, 'line')"},
+          "codeRef": {"fileExpr": "dataTable('rl_redis', frame, 'file')", "lineExpr": "dataTable('rl_redis', frame, 'line')"},
           "add": [
             {
               "id": "grid",

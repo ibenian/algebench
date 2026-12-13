@@ -151,9 +151,10 @@ class SafeTokenBucket:
         return allowed
 '''
 
-REDIS_SOURCE = '''import redis
-
-SCRIPT = """
+# The token bucket as a Lua script, in a file of its own (rate_limiter_redis.lua) as it would be in a project: Lua
+# highlighting and hovers, and the Python file stays Python. The run steps through both.
+LUA_SOURCE = '''-- The token bucket, run inside Redis: one script at a time, so nothing comes between the read and the write.
+-- KEYS[1]: the user's bucket. ARGV: capacity, rate. Returns 1 to let the request through, 0 to refuse it.
 local capacity, rate = tonumber(ARGV[1]), tonumber(ARGV[2])
 local t = redis.call('TIME')                   -- one clock for every server
 local now = t[1] + t[2] / 1000000
@@ -167,7 +168,13 @@ end
 redis.call('HSET', KEYS[1], 'tokens', tokens, 'last', now)
 redis.call('EXPIRE', KEYS[1], math.ceil(capacity / rate))
 return allowed
-"""
+'''
+
+REDIS_SOURCE = '''from pathlib import Path
+
+import redis
+
+SCRIPT = (Path(__file__).parent / 'rate_limiter_redis.lua').read_text()
 
 
 class RedisTokenBucket:
@@ -554,13 +561,15 @@ REDIS_NODES = [('ada', -4.0, 1.6), ('server A', -0.4, 3.2), ('server B', -0.4, 0
 
 
 def redis_trace():
-    S, frames = REDIS_SOURCE, []
+    frames = []
     st = {'tokens': '1', 'a': '—', 'b': '—', 'runs': 'idle', 'lit': [0, 0, 0, 0], 'down': 0}
 
     def emit(text, message, after=None, lit=None, **more):
-        # lit: ada → A, ada → B, A → Redis, B → Redis
+        # lit: ada → A, ada → B, A → Redis, B → Redis. A line of the script is in the .lua file, the rest in the .py.
         st.update(lit=lit or [0, 0, 0, 0], **more)
-        frames.append({'line': line_of(S, text, after), 'message': message, **{k: (list(v) if isinstance(v, list) else v) for k, v in st.items()}})
+        lua = any(text in l for l in LUA_SOURCE.split('\n')) and not any(text in l for l in REDIS_SOURCE.split('\n'))
+        frames.append({'file': 'rl-redis-lua' if lua else 'rl-redis', 'line': line_of(LUA_SOURCE if lua else REDIS_SOURCE, text, after), 'message': message,
+                       **{k: (list(v) if isinstance(v, list) else v) for k, v in st.items()}})
     call, refill, take, save = 'return self.script(', 'tokens = math.min(', 'if tokens >= 1 then', "redis.call('HSET'"
     emit('self.script = client.register_script', "Both servers loaded the same script. ada's bucket lives in Redis, with one token left.")
     emit('def allow', 'Two requests from ada at the same moment: one reaches server A, the other server B.', lit=[1, 1, 0, 0], a='asking', b='asking')
@@ -613,7 +622,8 @@ def bucket_pseudo_sections():
 
 
 def sections(kind):
-    s = {FIXED: FIXED_SOURCE, LOG: LOG_SOURCE, BUCKET: BUCKET_SOURCE, GCRA: GCRA_SOURCE, COUNTER: COUNTER_SOURCE, 'race': BUCKET_SOURCE, 'locked': LOCKED_SOURCE, REDIS: REDIS_SOURCE}[kind]
+    s = {FIXED: FIXED_SOURCE, LOG: LOG_SOURCE, BUCKET: BUCKET_SOURCE, GCRA: GCRA_SOURCE, COUNTER: COUNTER_SOURCE, 'race': BUCKET_SOURCE, 'locked': LOCKED_SOURCE, REDIS: REDIS_SOURCE,
+         'lua': LUA_SOURCE}[kind]
     plan = {
         FIXED: [('f-init', 'One counter per user per window', 'class', 'self.counts = {}', 'The key holds the window number, so a new window starts a new counter.'),
                 ('f-count', 'Which window, and how full?', 'def allow', 'count = self.counts.get', None),
@@ -635,8 +645,9 @@ def sections(kind):
                  ('a-write', 'Decide on the copy, then write it back', 'allowed = tokens >= 1', 'return allowed', 'The write replaces whatever another thread wrote meanwhile.')],
         'locked': [('k-init', 'The bucket, plus one lock', 'class', 'self.lock = ', None),
                    ('k-allow', 'Read, decide and write under the lock', 'def allow', 'return allowed', 'A second thread waits at the with, then reads what the first one wrote.')],
-        REDIS: [('r-read', 'The script: read the bucket', 'import redis', 'local tokens, last', 'Redis runs the whole script as one step.'),
-                ('r-spend', 'The script: refill, spend, save', 'tokens = math.min(', '"""', 'The same token bucket, written in Lua.'),
+        'lua': [('r-read', 'Read the bucket', '-- The token bucket', 'local tokens, last', 'Redis runs the whole script as one step.'),
+                ('r-spend', 'Refill, spend, save', 'tokens = math.min(', 'return allowed', 'The same token bucket, written in Lua.')],
+        REDIS: [('r-load', 'The script, from its own file', 'from pathlib', 'SCRIPT = ', 'Read once, when the module loads.'),
                 ('r-init', 'Every server loads the script', 'class RedisTokenBucket', 'self.script = ', None),
                 ('r-allow', 'Run it, and fail open', 'def allow', 'return True ', 'If Redis does not answer, let the request through.')],
     }[kind]
@@ -698,11 +709,17 @@ def annotations():
                    {'name': 'lock', 'text': 'Held by one thread at a time. With many users, one lock per user (or per shard) keeps them from waiting for each other.', 'concepts': ref('cs.mutex', 'cs.critical-section')},
                    {'line': ln(LOCKED_SOURCE, 'with self.lock'), 'text': 'Takes the lock, and always gives it back, even on an exception.', 'concepts': ref('cs.critical-section', 'cs.mutex')},
                    {'line': ln(LOCKED_SOURCE, 'tokens = min('), 'text': 'With threads, `now` can be a little older than `last`. Real code reads the clock inside the lock, so time never goes backwards.'}],
-        REDIS: [USER, {'name': 'SCRIPT', 'text': 'The token bucket in Lua. Redis runs a script start to finish with nothing in between: that is what makes it safe for any number of servers.', 'concepts': ref('sysd.server-side-script', 'sysd.atomic-operation', 'sysd.redis')},
+        'lua': [{'name': 'capacity', 'text': 'The most tokens a bucket holds: the biggest burst. Passed in by the caller (ARGV), so one script serves any limit.'},
+                {'name': 'rate', 'text': f'Tokens added per second: {num(RATE)} here.'},
+                {'name': 'tokens', 'text': 'How many requests ada could make right now: read from the bucket, refilled, spent, saved.', 'concepts': ref('sysd.token-bucket')},
+                {'name': 'allowed', 'text': 'The answer: 1 lets the request through, 0 refuses it.'},
+                {'line': ln(LUA_SOURCE, '-- The token bucket'), 'text': 'The whole file runs inside Redis, start to finish with nothing in between: that is what makes it safe for any number of servers.', 'concepts': ref('sysd.server-side-script', 'sysd.atomic-operation', 'sysd.redis')},
+                {'line': ln(LUA_SOURCE, "local t = redis.call('TIME')"), 'text': 'Redis\'s clock, not each server\'s: theirs differ by some milliseconds.'},
+                {'line': ln(LUA_SOURCE, "redis.call('HSET'"), 'text': 'The write. Nothing has run since the read above, so no one else can have spent this token.', 'concepts': ref('sysd.atomic-operation', 'sysd.race-condition')},
+                {'line': ln(LUA_SOURCE, "redis.call('EXPIRE'"), 'text': 'After capacity ÷ rate seconds idle the bucket would be full again, the same as a new one: let Redis delete it.', 'concepts': ref('sysd.redis')}],
+        REDIS: [USER, {'name': 'SCRIPT', 'text': 'The token bucket in Lua, read from rate_limiter_redis.lua. Redis runs a script start to finish with nothing in between: that is what makes it safe for any number of servers.',
+                       'concepts': ref('sysd.server-side-script', 'sysd.atomic-operation', 'sysd.redis'), 'see': {'file': 'rl-redis-lua', 'label': 'the script'}},
                 {'name': 'RedisTokenBucket', 'text': 'The token bucket shared by every server: the state and the decision live in Redis.', 'concepts': ref('sysd.token-bucket', 'sysd.redis', 'sysd.server-side-script'), 'see': {'file': 'rl-locked', 'label': 'the one-server version'}},
-                {'line': ln(REDIS_SOURCE, "local t = redis.call('TIME')"), 'text': 'Redis\'s clock, not each server\'s: theirs differ by some milliseconds.'},
-                {'line': ln(REDIS_SOURCE, "redis.call('HSET'"), 'text': 'The write. Nothing has run since the read above, so no one else can have spent this token.', 'concepts': ref('sysd.atomic-operation', 'sysd.race-condition')},
-                {'line': ln(REDIS_SOURCE, "redis.call('EXPIRE'"), 'text': 'After capacity ÷ rate seconds idle the bucket would be full again, the same as a new one: let Redis delete it.', 'concepts': ref('sysd.redis')},
                 {'line': ln(REDIS_SOURCE, 'return self.script('), 'text': 'One round trip to Redis. The script runs there, on bucket:<user>.', 'concepts': ref('sysd.server-side-script')},
                 {'line': ln(REDIS_SOURCE, 'return True '), 'text': 'Fail open, so an outage of the limiter is not an outage of the API. For logins or payments, return False: fail closed.'}],
     }
@@ -909,7 +926,8 @@ def steps(card_ids, keep):
     play = lambda table, file, elements: {
         'descriptionExpr': col(table, 'message'), 'remove': clear, 'codeRef': {'file': file, 'lineExpr': col(table, 'line')}, 'add': [*keep, *elements],
         'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(runs[table]) - 1, 'step': 1, 'default': 0, 'reset': True}]}
-    where = lambda table, step, name: [{'line': f['line'], 'scene': SCENE, 'step': step, 'snapshot': k, 'label': f"{name} · {f['message']}"} for k, f in enumerate(runs[table])]
+    where = lambda table, step, name, file=None: [{'line': f['line'], 'scene': SCENE, 'step': step, 'snapshot': k, 'label': f"{name} · {f['message']}"}
+                                                  for k, f in enumerate(runs[table]) if file is None or f['file'] == file]
 
     def file(id, path, source, kind, structure, locations):
         title, boxes, caption = RECIPES[kind]
@@ -924,7 +942,9 @@ def steps(card_ids, keep):
         file('rl-counter', 'rate_limiter_counter', COUNTER_SOURCE, COUNTER, structure_counter(), where(COUNTER, 'sliding-counter', 'Counter')),
         file('rl-race', 'rate_limiter_race', BUCKET_SOURCE, 'race', structure_race(), [{'line': r['line'], 'scene': SCENE, 'step': 'race', 'snapshot': k, 'label': f"Two threads, no lock · {r['message']}"} for k, r in enumerate(threads['race']['rows'])]),
         file('rl-locked', 'rate_limiter_locked', LOCKED_SOURCE, 'locked', structure_locked(), [{'line': r['line'], 'scene': SCENE, 'step': 'concurrency', 'snapshot': k, 'label': f"One lock · {r['message']}"} for k, r in enumerate(threads['locked']['rows'])]),
-        file('rl-redis', 'rate_limiter_redis', REDIS_SOURCE, REDIS, structure_redis(), where(REDIS, 'distributed', 'Redis')),
+        file('rl-redis', 'rate_limiter_redis', REDIS_SOURCE, REDIS, structure_redis(), where(REDIS, 'distributed', 'Redis', 'rl-redis')),
+        {'id': 'rl-redis-lua', 'path': 'interview/rate_limiter_redis.lua', 'language': 'lua', 'source': LUA_SOURCE, 'sections': sections('lua'),
+         'annotations': hoverable(LUA_SOURCE, notes['lua']), 'locations': where(REDIS, 'distributed', 'Redis script', 'rl-redis-lua')},
     ]
     data = {**runs, threads['race']['table']: threads['race']['rows'], threads['locked']['table']: threads['locked']['rows'],
             'rl_input': [{'t': t, 'should': '✓' if a else '429'} for t, a in zip(TIMES, EXPECTED[LOG])], 'rl_nodes': [{'name': n, 'x': x, 'y': y} for n, x, y in REDIS_NODES],
@@ -1003,7 +1023,7 @@ def steps(card_ids, keep):
         {'id': 'distributed', 'title': 'Solution: one atomic script',
          'description': 'The bucket lives in Redis, and the read, the decision and the write go there as one script.',
          'prompt': 'Step through. When both servers ask at once, have the learner predict what each is told. Ask why two separate commands (read, then write) would race again, and why the script does not. At the end discuss failing open or closed, and a Redis shard per group of users at scale.',
-         **play(REDIS, 'rl-redis', redis_elements())},
+         **play(REDIS, 'rl-redis', redis_elements()), 'codeRef': {'fileExpr': col(REDIS, 'file'), 'lineExpr': col(REDIS, 'line')}},
         {'id': 'practice', 'title': 'Practice next',
          'description': 'LeetCode 933 Number of Recent Calls (the log), 359 Logger Rate Limiter (one time per key), then 362 Design Hit Counter (a window of counts). Then write the token bucket from memory, and add the lock.',
          'prompt': 'Suggest 933, then 359, then 362, then the token bucket from scratch without notes, thread-safe. Ask the learner which stage each LeetCode problem matches. The distributed rate limiter question later in this lesson takes the design further.',
