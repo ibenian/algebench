@@ -43194,16 +43194,18 @@ function updateDockVisibility$1() {
 /** Scroll the scene tree to the current step (or scene), within the tree only: the dock isn't opened, nor its Scenes
 *  tab brought forward, and nothing else on the page moves. A tree that isn't on screen is left as it is. */
 function scrollTreeToCurrent() {
-	requestAnimationFrame(() => {
+	const scroll = (behavior) => {
 		const tree = document.getElementById("scene-tree");
 		const row = document.querySelector("#scene-tree .tree-step.active") ?? document.querySelector("#scene-tree .tree-scene.active > .tree-scene-header");
 		if (!tree || !row || !tree.clientHeight) return;
 		const top = row.getBoundingClientRect().top - tree.getBoundingClientRect().top + tree.scrollTop;
 		tree.scrollTo({
 			top: Math.max(0, top - (tree.clientHeight - row.offsetHeight) / 2),
-			behavior: "smooth"
+			behavior
 		});
-	});
+	};
+	requestAnimationFrame(() => scroll("smooth"));
+	setTimeout(() => scroll("auto"), 400);
 }
 function showSceneDockScenesTab() {
 	const dock = document.getElementById("scene-dock");
@@ -43404,6 +43406,26 @@ function setupSceneDock() {
 	}, (i) => {
 		navigateTo$1(sceneState.currentSceneIndex, i);
 		scrollTreeToCurrent();
+	});
+	const stepThrough = (anchorId, captionId, move) => {
+		const anchor = document.getElementById(anchorId), caption = document.getElementById(captionId);
+		const onKey = (e) => {
+			if (e.key !== "ArrowUp" && e.key !== "ArrowDown" || e.metaKey || e.ctrlKey || e.altKey) return;
+			e.preventDefault();
+			e.stopPropagation();
+			move(e.key === "ArrowDown" ? 1 : -1);
+			scrollTreeToCurrent();
+			if (!document.activeElement || document.activeElement === document.body) anchor?.focus();
+		};
+		anchor?.addEventListener("keydown", onKey);
+		caption?.addEventListener("keydown", onKey);
+	};
+	stepThrough("scene-open", "scene-title", (by) => {
+		const count = sceneState.lessonSpec?.scenes?.length ?? 0, next = sceneState.currentSceneIndex + by;
+		if (next >= 0 && next < count) navigateTo$1(next, -1);
+	});
+	stepThrough("scene-step-open", "scene-step-name", (by) => {
+		navigateTo$1(sceneState.currentSceneIndex, Math.max(0, sceneState.currentStepIndex + by));
 	});
 	prevBtn.addEventListener("click", () => stepPrev());
 	playBtn.addEventListener("click", () => toggleAutoPlay());
@@ -49610,6 +49632,22 @@ function setupScenesDropdown() {
 		onPick: async (id) => {
 			if (await loadBuiltinScene(id)) showSceneDockScenesTab();
 		}
+	});
+}
+/** ←/→ on a title-bar button (or the scene or step title, which take the focus too) move the focus to the one before
+*  or after it, along the whole bar (Open, the scene's › and title, the step's, the notebook, then the toolbar), round
+*  the ends; the lesson's ←/→ step shortcuts don't see them. */
+function setupTitleBarKeys() {
+	const bar = document.getElementById("title-bar");
+	bar?.addEventListener("keydown", (e) => {
+		if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" || e.metaKey || e.ctrlKey || e.altKey) return;
+		const stops = [...bar.querySelectorAll("button, [tabindex=\"0\"]")].filter((b) => !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== "hidden" && !b.parentElement?.closest("#scene-title, #scene-step-name"));
+		const from = e.target.closest("#scene-title, #scene-step-name") ?? e.target;
+		const at = stops.indexOf(from);
+		if (at < 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+		stops[(at + (e.key === "ArrowRight" ? 1 : -1) + stops.length) % stops.length].focus();
 	});
 }
 function pickVideoRecorderFormat() {
@@ -74652,6 +74690,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	setupDragDrop();
 	setupFilePicker();
 	setupScenesDropdown();
+	setupTitleBarKeys();
 	setupVideoExportControls();
 	setupSettingsPanel();
 	initLightControls();

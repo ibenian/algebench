@@ -16,7 +16,7 @@ import { state } from '/state.js';
 import { initMathBox, animateCamera, setupRollDrag, setupProjectionToggle, setupTrackpadPan,
          applyCanvasClearColor, startCameraSettleWatch } from '/camera.js';
 import { animateSlider } from '/sliders.js';
-import { setupDragDrop, setupFilePicker, setupScenesDropdown, setupVideoExportControls,
+import { setupDragDrop, setupFilePicker, setupScenesDropdown, setupTitleBarKeys, setupVideoExportControls,
          loadBuiltinScenesList, loadInitialSceneFromQuery } from '/ui.js';
 import { setupSettingsPanel, initLightControls, setupPanelResize, setupExplainToggle,
          setupDocSpeakButtons, setupCaptionDrag, setupSceneDescDrag, setupBoardOverlays, setupCamStatusPopup, setupAboutPopup,
@@ -71,6 +71,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupDragDrop();
     setupFilePicker();
     setupScenesDropdown();
+    setupTitleBarKeys();
     setupVideoExportControls();
     setupSettingsPanel();
     initLightControls();

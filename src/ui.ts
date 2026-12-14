@@ -345,6 +345,25 @@ export function setupScenesDropdown(): void {
     });
 }
 
+/** ←/→ on a title-bar button (or the scene or step title, which take the focus too) move the focus to the one before
+ *  or after it, along the whole bar (Open, the scene's › and title, the step's, the notebook, then the toolbar), round
+ *  the ends; the lesson's ←/→ step shortcuts don't see them. */
+export function setupTitleBarKeys(): void {
+    const bar = document.getElementById('title-bar');
+    bar?.addEventListener('keydown', (e) => {
+        if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return;
+        const stops = [...bar.querySelectorAll<HTMLElement>('button, [tabindex="0"]')]
+            .filter(b => !(b as HTMLButtonElement).disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden'
+                // A title is one stop: the glossary terms inside it aren't stops of their own.
+                && !b.parentElement?.closest('#scene-title, #scene-step-name'));
+        const from = (e.target as HTMLElement).closest<HTMLElement>('#scene-title, #scene-step-name') ?? e.target as HTMLElement;
+        const at = stops.indexOf(from);
+        if (at < 0) return;
+        e.preventDefault();e.stopPropagation();
+        stops[(at + (e.key === 'ArrowRight' ? 1 : -1) + stops.length) % stops.length]!.focus();
+    });
+}
+
 // ----- Video Export -----
 
 function pickVideoRecorderFormat(): RecorderFormat | null {

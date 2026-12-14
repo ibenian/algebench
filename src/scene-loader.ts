@@ -1410,14 +1410,17 @@ export function updateDockVisibility(): void {
 /** Scroll the scene tree to the current step (or scene), within the tree only: the dock isn't opened, nor its Scenes
  *  tab brought forward, and nothing else on the page moves. A tree that isn't on screen is left as it is. */
 export function scrollTreeToCurrent(): void {
-    requestAnimationFrame(() => {
+    const scroll = (behavior: ScrollBehavior) => {
         const tree = document.getElementById('scene-tree');
         const row = document.querySelector<HTMLElement>('#scene-tree .tree-step.active')
             ?? document.querySelector<HTMLElement>('#scene-tree .tree-scene.active > .tree-scene-header');
         if (!tree || !row || !tree.clientHeight) return;
         const top = row.getBoundingClientRect().top - tree.getBoundingClientRect().top + tree.scrollTop;
-        tree.scrollTo({top: Math.max(0, top - (tree.clientHeight - row.offsetHeight) / 2), behavior: 'smooth'});
-    });
+        tree.scrollTo({top: Math.max(0, top - (tree.clientHeight - row.offsetHeight) / 2), behavior});
+    };
+    // Once now, and again when a new scene has laid itself out (its rows open, the last scene's close above it).
+    requestAnimationFrame(() => scroll('smooth'));
+    setTimeout(() => scroll('auto'), 400);
 }
 
 export function showSceneDockScenesTab(): void {
@@ -1652,6 +1655,26 @@ export function setupSceneDock(): void {
         const steps = sceneState.lessonSpec?.scenes?.[sceneState.currentSceneIndex]?.steps;
         return steps?.length ? {titles: steps.map(s => titleText(s?.title)), current: sceneState.currentStepIndex} : null;
     }, (i) => {navigateTo(sceneState.currentSceneIndex, i);scrollTreeToCurrent();});
+    // ↑/↓ on the scene's › or its title go to the scene before or after; on the step's, to the step before or after.
+    // The focus stays on that › (a title's own glossary buttons are drawn again), and the app's ↑/↓ don't see the key.
+    const stepThrough = (anchorId: string, captionId: string, move: (by: number) => void) => {
+        const anchor = document.getElementById(anchorId), caption = document.getElementById(captionId);
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.metaKey || e.ctrlKey || e.altKey) return;
+            e.preventDefault();e.stopPropagation();
+            move(e.key === 'ArrowDown' ? 1 : -1);
+            scrollTreeToCurrent();
+            if (!document.activeElement || document.activeElement === document.body) anchor?.focus();
+        };
+        anchor?.addEventListener('keydown', onKey);caption?.addEventListener('keydown', onKey);
+    };
+    stepThrough('scene-open', 'scene-title', (by) => {
+        const count = sceneState.lessonSpec?.scenes?.length ?? 0, next = sceneState.currentSceneIndex + by;
+        if (next >= 0 && next < count) navigateTo(next, -1);
+    });
+    stepThrough('scene-step-open', 'scene-step-name', (by) => {
+        navigateTo(sceneState.currentSceneIndex, Math.max(0, sceneState.currentStepIndex + by));
+    });
 
     prevBtn.addEventListener('click', () => stepPrev());
     playBtn.addEventListener('click', () => toggleAutoPlay());

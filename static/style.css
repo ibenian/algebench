@@ -79,6 +79,9 @@ html, body {
     text-overflow: ellipsis;
 }
 #scene-step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The titles take the focus (↑/↓ step through the scenes or steps): a quiet ring, keyboard only. */
+:is(#scene-title, #scene-step-name):focus { outline: none; }
+:is(#scene-title, #scene-step-name):focus-visible { outline: 1px solid var(--border-color); outline-offset: 2px; border-radius: 4px; }
 /* The › before the scene title (lesson picker; its file on hover) and before the step title (scene tree, on the step). */
 .title-crumb {
     flex: none;
