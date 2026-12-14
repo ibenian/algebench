@@ -727,12 +727,17 @@ export function setupCodePractice(): void {
     let shownScene = -1, shownPlace = '';
     /** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
     let pinned: {file: string; place: string; from: number; to: number} | null = null;
+    /** A file the learner opened in the Code panel and then asked to type along (its Type along button): typed as the
+     *  panel shows it, in place of the running block, until the step changes or the panel shows another file. */
+    let opened: {file: string; place: string} | null = null;
     /** Follow the Code panel to the block running now; each block keeps its own attempt. */
     function retarget() {
         // The block running now; in a scene that runs no code, the file open in the Code panel. A scene that runs
         // code types only its running block, so a moment between steps that runs nothing doesn't swap the attempt;
         // a file it never runs (a reference script) is typed whole when the Code panel opens it.
-        const shown = codeView(), live = shown && !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
+        const shown = codeView();
+        if (opened && (!shown || shown.file.id !== opened.file || opened.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) opened = null;
+        const live = shown && (opened || !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id))) ? shown : null;
         if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
         const v = live && pinned ? {...live, from: pinned.from, to: pinned.to} : live;
         // Another file opened in the Code panel to read, or a frame of this step where nothing runs (every thread
@@ -3751,8 +3756,15 @@ export function setupCodePractice(): void {
         if (focused) { try { window.history.pushState({...(window.history.state ?? {}), cpFocus: true}, '', window.location.href); } catch { /* as above */ } }
     }, true);
     focusBtn.addEventListener('click', e => { e.stopPropagation();setFocus(!focused); });
-    // The Code panel's Type along button: straight into focus mode on the block shown.
-    window.addEventListener('algebench:practicefocus', () => { if (!root.hidden) setFocus(true); });
+    // The Code panel's Type along button: straight into focus mode on the code shown there. A file opened to read, not
+    // the one running, is typed in place of the running block (as the panel shows it).
+    window.addEventListener('algebench:practicefocus', () => {
+        const shown = codeView();
+        if (shown && !shown.running && shown.file.id !== current?.file.id) {
+            opened = {file: shown.file.id, place: `${state.currentSceneIndex}/${state.currentStepIndex}`};pinned = null;retarget();
+        }
+        if (!root.hidden) setFocus(true);
+    });
     // Anything that opens the chat (an Ask AI anywhere, Cmd-click filling its box) needs it on screen: focus mode
     // covers it, so it ends.
     window.addEventListener('algebench:chatopen', () => setFocus(false));

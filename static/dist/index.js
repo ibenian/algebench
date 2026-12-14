@@ -64733,9 +64733,14 @@ function setupCodePractice() {
 	let shownScene = -1, shownPlace = "";
 	/** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
 	let pinned = null;
+	/** A file the learner opened in the Code panel and then asked to type along (its Type along button): typed as the
+	*  panel shows it, in place of the running block, until the step changes or the panel shows another file. */
+	let opened = null;
 	/** Follow the Code panel to the block running now; each block keeps its own attempt. */
 	function retarget() {
-		const shown = codeView(), live = shown && !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
+		const shown = codeView();
+		if (opened && (!shown || shown.file.id !== opened.file || opened.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) opened = null;
+		const live = shown && (opened || !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id))) ? shown : null;
 		if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
 		const v = live && pinned ? {
 			...live,
@@ -69133,6 +69138,15 @@ function setupCodePractice() {
 		setFocus(!focused);
 	});
 	window.addEventListener("algebench:practicefocus", () => {
+		const shown = codeView();
+		if (shown && !shown.running && shown.file.id !== current?.file.id) {
+			opened = {
+				file: shown.file.id,
+				place: `${state.currentSceneIndex}/${state.currentStepIndex}`
+			};
+			pinned = null;
+			retarget();
+		}
 		if (!root.hidden) setFocus(true);
 	});
 	window.addEventListener("algebench:chatopen", () => setFocus(false));
