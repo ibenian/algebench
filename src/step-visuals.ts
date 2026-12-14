@@ -6,14 +6,18 @@ export type PreviewKind = 'recipe' | 'structure';
 
 /** The slice of the lesson a preview reads: the step's code file, as the Code panel resolves it. */
 export interface PreviewSpec {
-    codeFiles?: { id: string; path: string; structure?: unknown; recipe?: unknown }[];
-    scenes?: { codeRef?: { file?: string }; steps?: { codeRef?: { file?: string } }[] }[];
+    codeFiles?: { id: string; path: string; structure?: unknown; recipe?: unknown; locations?: { scene?: string; step?: string }[] }[];
+    scenes?: { id?: string; codeRef?: { file?: string; fileExpr?: string }; steps?: { id?: string; codeRef?: { file?: string; fileExpr?: string } }[] }[];
 }
 
-/** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). Step -1: the scene's. */
+/** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). Step -1: the scene's.
+ *  A step whose file follows its run (codeRef.fileExpr, no file) shows the first file that has a place in that step. */
 export function stepCodeFile(spec: PreviewSpec, sceneIdx: number, stepIdx: number) {
     const scene = spec.scenes?.[sceneIdx];
-    const file = scene?.steps?.[stepIdx]?.codeRef?.file ?? scene?.codeRef?.file;
+    const step = scene?.steps?.[stepIdx], ref = step ? step.codeRef : scene?.codeRef;
+    if (ref?.fileExpr && !ref.file && step?.id)
+        return spec.codeFiles?.find(f => f.locations?.some(l => l.scene === scene?.id && l.step === step.id)) ?? null;
+    const file = step?.codeRef?.file ?? scene?.codeRef?.file;
     return file ? spec.codeFiles?.find(f => f.id === file) ?? null : null;
 }
 
