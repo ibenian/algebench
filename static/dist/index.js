@@ -46163,23 +46163,34 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 	return note;
 }
 /**
-* A note written beside something stays beside it as the view turns, zooms or plays: on the side it took, as far
-* along it as it was put, every frame while it's up. Once the learner moves it, it stays where they put it.
+* A note written beside something stays beside it as the view turns, zooms, plays or scrolls: on the side it took,
+* as far along it as it was put, every frame while it's up. Moved by the learner, it keeps where they put it RELATIVE
+* to what it is beside, so it still scrolls with the code (the drag sets its new offset: `reanchor`).
 */
 function followAnchor(note, ref, side, w, h, at) {
 	const first = resolveTarget$1(ref);
 	if (!first) return;
-	const base = besideAt(first, side, w, h), dx = at.x - base.x, dy = at.y - base.y;
-	let was = "";
-	const tick = () => {
-		if (!note.isConnected || note.classList.contains("fading") || note.classList.contains("boarded") || note.dataset.moved) return;
+	const base = besideAt(first, side, w, h);
+	let dx = at.x - base.x, dy = at.y - base.y, was = "";
+	reanchor.set(note, () => {
 		const now = resolveTarget$1(ref);
-		if (now) {
+		if (!now) return;
+		const p = besideAt(now, side, w, h);
+		dx = parseFloat(note.style.left) - p.x;
+		dy = parseFloat(note.style.top) - p.y;
+		was = "";
+	});
+	const tick = () => {
+		if (!note.isConnected || note.classList.contains("fading") || note.classList.contains("boarded")) return;
+		const now = resolveTarget$1(ref);
+		if (now && !note.classList.contains("dragging")) {
 			const p = besideAt(now, side, w, h), key = `${Math.round(p.x + dx)},${Math.round(p.y + dy)}`;
 			if (key !== was) {
+				const moved = was !== "";
 				was = key;
 				note.style.left = `${p.x + dx}px`;
 				note.style.top = `${p.y + dy}px`;
+				if (moved && note.dataset.moved) for (const redraw of arrowsFrom.get(note) ?? []) redraw();
 			}
 		}
 		note.classList.toggle("ai-off-screen", !now);
@@ -46201,6 +46212,8 @@ function edgeToward(r, x, y, pad) {
 * A hand-drawn arrow from one rect to another: a gently bowed, slightly wobbly stroke drawn out from its tail,
 * then its head, two quick strokes. It stays with the notes and goes when they are wiped.
 */
+/** A note beside something, moved by the learner: takes its new place as its offset from what it is beside. */
+var reanchor = /* @__PURE__ */ new WeakMap();
 var arrowsFrom = /* @__PURE__ */ new WeakMap();
 var arrowEls = /* @__PURE__ */ new WeakMap();
 async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow", name = "", inCode = "", onCode = !!inCode, onView = false, onStruct = false) {
@@ -47203,6 +47216,7 @@ function makeMovable(note) {
 			note.removeEventListener("pointerup", up);
 			note.removeEventListener("pointercancel", up);
 			note.removeEventListener("lostpointercapture", up);
+			if (note.dataset.moved) reanchor.get(note)?.();
 			note.classList.remove("dragging");
 		};
 		note.addEventListener("pointermove", move);

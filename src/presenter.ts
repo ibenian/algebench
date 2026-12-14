@@ -1074,20 +1074,32 @@ async function typeNote(text: string, near: string, r: number, onBoard = false, 
     return note;
 }
 /**
- * A note written beside something stays beside it as the view turns, zooms or plays: on the side it took, as far
- * along it as it was put, every frame while it's up. Once the learner moves it, it stays where they put it.
+ * A note written beside something stays beside it as the view turns, zooms, plays or scrolls: on the side it took,
+ * as far along it as it was put, every frame while it's up. Moved by the learner, it keeps where they put it RELATIVE
+ * to what it is beside, so it still scrolls with the code (the drag sets its new offset: `reanchor`).
  */
 function followAnchor(note: HTMLElement, ref: string, side: NoteSide, w: number, h: number, at: {x: number; y: number}) {
     const first = resolveTarget(ref);
     if (!first) return;
-    const base = besideAt(first, side, w, h), dx = at.x - base.x, dy = at.y - base.y;
-    let was = '';
-    const tick = () => {
-        if (!note.isConnected || note.classList.contains('fading') || note.classList.contains('boarded') || note.dataset.moved) return;
+    const base = besideAt(first, side, w, h);
+    let dx = at.x - base.x, dy = at.y - base.y, was = '';
+    // After a drag: the offset from where it would sit now to where the learner left it.
+    reanchor.set(note, () => {
         const now = resolveTarget(ref);
-        if (now) {
+        if (!now) return;
+        const p = besideAt(now, side, w, h);
+        dx = parseFloat(note.style.left) - p.x;dy = parseFloat(note.style.top) - p.y;was = '';
+    });
+    const tick = () => {
+        if (!note.isConnected || note.classList.contains('fading') || note.classList.contains('boarded')) return;
+        const now = resolveTarget(ref);
+        // While it is being dragged the pointer places it.
+        if (now && !note.classList.contains('dragging')) {
             const p = besideAt(now, side, w, h), key = `${Math.round(p.x + dx)},${Math.round(p.y + dy)}`;
-            if (key !== was) { was = key;note.style.left = `${p.x + dx}px`;note.style.top = `${p.y + dy}px`; }
+            if (key !== was) {
+                const moved = was !== '';was = key;note.style.left = `${p.x + dx}px`;note.style.top = `${p.y + dy}px`;
+                if (moved && note.dataset.moved) for (const redraw of arrowsFrom.get(note) ?? []) redraw();
+            }
         }
         // Beside something the user can't see now (its tab not chosen, its panel closed, scrolled out): gone until it is back.
         note.classList.toggle('ai-off-screen', !now);
@@ -1107,6 +1119,8 @@ function edgeToward(r: DOMRect, x: number, y: number, pad: number): {x: number; 
  * then its head, two quick strokes. It stays with the notes and goes when they are wiped.
  */
 // Arrows starting at a note: redrawn when the learner moves the note, wiped with it.
+/** A note beside something, moved by the learner: takes its new place as its offset from what it is beside. */
+const reanchor = new WeakMap<HTMLElement, () => void>();
 const arrowsFrom = new WeakMap<Element, (() => void)[]>(), arrowEls = new WeakMap<Element, SVGSVGElement[]>();
 async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r: number, fromNote: Element | null = null, color = '', kind: 'arrow' | 'line' | 'both' = 'arrow', name = '',
     inCode: 'lines' | 'words' | '' = '', onCode = !!inCode, onView = false, onStruct = false) {
@@ -1803,6 +1817,8 @@ function makeMovable(note: HTMLElement) {
         };
         const up = () => {
             note.removeEventListener('pointermove', move);note.removeEventListener('pointerup', up);note.removeEventListener('pointercancel', up);note.removeEventListener('lostpointercapture', up);
+            // Where it was left, kept beside what it is about: it scrolls with it from here on.
+            if (note.dataset.moved) reanchor.get(note)?.();
             note.classList.remove('dragging');
         };
         note.addEventListener('pointermove', move);
