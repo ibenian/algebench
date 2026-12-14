@@ -7,7 +7,7 @@ import { ILLUSTRATION_PROMPTS, illustrationPresetTopic } from './illustration-pr
 test('the presets are the kinds of diagram asked for, each labelled once', () => {
     assert.deepEqual(ILLUSTRATION_PROMPTS.map(p => p.label), ['Sequence diagram', 'Activity diagram', 'Collaboration diagram',
         'Entity relationship diagram', 'Class diagram', 'State machine diagram', 'Use case diagram', 'Component diagram',
-        'System diagram', 'Dependency diagram', 'Approach decision tree', 'Optimization paths', 'What if', 'Bottleneck analysis', 'Recognizing similar problems', 'Generate mnemonic', 'Flow diagram']);
+        'System diagram', 'Dependency diagram', 'Approach decision tree', 'Optimization paths', 'Compare alternatives', 'What if', 'Bottleneck analysis', 'Recognizing similar problems', 'Generate mnemonic', 'Flow diagram']);
     for (const p of ILLUSTRATION_PROMPTS) {
         assert.ok(p.description && p.description.length < 90, p.label);
         assert.ok(p.prompt.length > 100 && p.prompt.length < 1500, p.label);
