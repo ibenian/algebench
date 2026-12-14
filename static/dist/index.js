@@ -34676,6 +34676,9 @@ function makeAiPromptsMenu(o) {
 }
 //#endregion
 //#region src/illustration-prompts.ts
+/** The key on an illustration made in the Code panel holding the request it was drawn from (its topic, then the
+*  lesson and scene): not part of the diagram language; its JSON view shows it over the JSON. */
+var ILLUSTRATION_PROMPT_KEY = "prompt";
 var ILLUSTRATION_PROMPTS = [
 	{
 		label: "Sequence diagram",
@@ -36020,9 +36023,11 @@ function setupCodePanel() {
 		});
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		try {
+			const topic = preset ? illustrationPresetTopic(preset, file.path, ask) : ask ? `${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)` : `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`;
+			const context = [`Lesson: ${state.lessonSpec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n");
 			const made = await requestDiagram({
-				topic: preset ? illustrationPresetTopic(preset, file.path, ask) : ask ? `${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)` : `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`,
-				context: [`Lesson: ${state.lessonSpec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n"),
+				topic,
+				context,
 				code: {
 					path: file.path,
 					lines: file.source.split("\n")
@@ -36035,9 +36040,13 @@ function setupCodePanel() {
 				return;
 			}
 			pending.remove();
+			const diagram = {
+				...made.diagram,
+				[ILLUSTRATION_PROMPT_KEY]: `${topic}\n\n${context}`
+			};
 			window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT, { detail: {
 				path: file.path,
-				diagram: made.diagram
+				diagram
 			} }));
 		} finally {
 			illustrating = false;
@@ -36418,7 +36427,25 @@ function setupCodePanel() {
 		const pre = document.createElement("pre");
 		pre.className = "code-structure-json sv-json";
 		pre.hidden = true;
+		const asked = typeof d["prompt"] === "string" ? d[ILLUSTRATION_PROMPT_KEY] : "";
+		const prompt = document.createElement("div");
+		prompt.className = "sv-json sv-json-prompt";
+		prompt.hidden = true;
+		if (asked) {
+			const head = document.createElement("div");
+			head.className = "sv-json-prompt-head";
+			head.textContent = "Prompt";
+			const text = document.createElement("div");
+			text.className = "sv-json-prompt-text";
+			text.textContent = asked;
+			prompt.append(head, text);
+			figure.append(prompt);
+		}
 		figure.append(pre);
+		const shownJson = () => {
+			const { [ILLUSTRATION_PROMPT_KEY]: _, ...rest } = d;
+			return JSON.stringify(rest, null, 2);
+		};
 		const paintJson = () => {
 			const on = !pre.hidden, t = on ? "Show the illustration" : "Show this illustration as JSON";
 			asJson.title = t;
@@ -36437,7 +36464,8 @@ function setupCodePanel() {
 		};
 		const setJson = (on) => {
 			pre.hidden = !on;
-			if (on) pre.textContent = json();
+			prompt.hidden = !on || !asked;
+			if (on) pre.textContent = shownJson();
 			figure.classList.toggle("sv-as-json", on);
 			paintJson();
 			if (on) document.addEventListener("keydown", onEsc, true);

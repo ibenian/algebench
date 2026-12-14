@@ -44,7 +44,7 @@ import type { CodePrompt } from '/code-prompts.js';
 import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES, sectionMap, mapRegion } from '/code-sections.js';
 import type { CodeSection, StructureMode, SectionMap } from '/code-sections.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
-import { ILLUSTRATION_PROMPTS, illustrationPresetTopic, type IllustrationPrompt } from '/illustration-prompts.js';
+import { ILLUSTRATION_PROMPTS, ILLUSTRATION_PROMPT_KEY, illustrationPresetTopic, type IllustrationPrompt } from '/illustration-prompts.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
@@ -412,14 +412,15 @@ export function setupCodePanel(): void {
         pending.append(dots,label);structPane.append(pending);pending.scrollIntoView({block:'nearest',behavior:'smooth'});
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         try{
-            const made=await requestDiagram({
-                topic:preset?illustrationPresetTopic(preset,file.path,ask):ask?`${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)`
-                    :`A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure?', a different point from the lesson\'s own diagram':''}.`,
-                context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`].join('\n'),
-                code:{path:file.path,lines:file.source.split('\n')},structure:file.structure});
+            const topic=preset?illustrationPresetTopic(preset,file.path,ask):ask?`${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)`
+                    :`A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure?', a different point from the lesson\'s own diagram':''}.`;
+            const context=[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`].join('\n');
+            const made=await requestDiagram({topic,context,code:{path:file.path,lines:file.source.split('\n')},structure:file.structure});
             if('reason' in made){label.textContent=`No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;dots.remove();return;}
             pending.remove();
-            window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:file.path,diagram:made.diagram}}));
+            // The request it was drawn from goes with it (kept, pinned, in the notebook): its JSON view shows it.
+            const diagram={...made.diagram,[ILLUSTRATION_PROMPT_KEY]:`${topic}\n\n${context}`};
+            window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:file.path,diagram}}));
         }finally{illustrating=false;illustrateBtn.disabled=false;}
     })();
     // ⋯: the illustrations kept for this file: one brought back onto the tab, or deleted for good.
@@ -633,7 +634,17 @@ export function setupCodePanel(): void {
         const json=()=>JSON.stringify(d,null,2);
         const copy=copyButton('code-added-copy','Copy this illustration as JSON',json);
         const asJson=document.createElement('button');asJson.type='button';asJson.className='code-copy-btn';asJson.innerHTML=BRACES_ICON;
-        const pre=document.createElement('pre');pre.className='code-structure-json sv-json';pre.hidden=true;figure.append(pre);
+        const pre=document.createElement('pre');pre.className='code-structure-json sv-json';pre.hidden=true;
+        // An illustration made here: the prompt it was drawn from, over its JSON (the JSON without it).
+        const asked=typeof d[ILLUSTRATION_PROMPT_KEY]==='string'?d[ILLUSTRATION_PROMPT_KEY] as string:'';
+        const prompt=document.createElement('div');prompt.className='sv-json sv-json-prompt';prompt.hidden=true;
+        if(asked){
+            const head=document.createElement('div');head.className='sv-json-prompt-head';head.textContent='Prompt';
+            const text=document.createElement('div');text.className='sv-json-prompt-text';text.textContent=asked;
+            prompt.append(head,text);figure.append(prompt);
+        }
+        figure.append(pre);
+        const shownJson=()=>{const {[ILLUSTRATION_PROMPT_KEY]:_,...rest}=d;return JSON.stringify(rest,null,2);};
         const paintJson=()=>{const on=!pre.hidden,t=on?'Show the illustration':'Show this illustration as JSON';asJson.title=t;asJson.setAttribute('aria-label',t);asJson.setAttribute('aria-pressed',String(on));};
         // Esc goes back to the drawing, before any other Esc (leaving fullscreen, closing a panel) sees the key.
         const onEsc=(e:KeyboardEvent)=>{
@@ -642,7 +653,7 @@ export function setupCodePanel(): void {
             e.preventDefault();e.stopPropagation();setJson(false);
         };
         const setJson=(on:boolean)=>{
-            pre.hidden=!on;if(on)pre.textContent=json();figure.classList.toggle('sv-as-json',on);paintJson();
+            pre.hidden=!on;prompt.hidden=!on||!asked;if(on)pre.textContent=shownJson();figure.classList.toggle('sv-as-json',on);paintJson();
             if(on)document.addEventListener('keydown',onEsc,true);else document.removeEventListener('keydown',onEsc,true);
         };
         asJson.addEventListener('click',()=>setJson(!figure.classList.contains('sv-as-json')));

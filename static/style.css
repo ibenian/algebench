@@ -8044,6 +8044,10 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-title-row { display: flex; align-items: center; gap: 6px; }
 .sv-title-tools { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: none; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .sv-figure.sv-as-json > :not(.sv-title):not(.sv-json) { display: none !important; }
+.sv-json-prompt { margin: 0 0 6px; padding: 8px 12px; border-left: 2px solid var(--accent-color); background: color-mix(in srgb, var(--accent-color) 7%, transparent); font: 12px/1.5 var(--ui-font, inherit); color: var(--text-color); }
+.sv-json-prompt[hidden] { display: none; }
+.sv-json-prompt-head { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 3px; }
+.sv-json-prompt-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-ill-more { position: relative; }
 .code-ill-more-btn.on { color: var(--accent-color); }
 .code-ill-more .sv-pinned-menu { right: 0; left: auto; min-width: 130px; }
