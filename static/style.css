@@ -7720,6 +7720,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-svg.sv-disclosing .hl:not([class*="tone-"]) { stroke: var(--sv-line); fill: var(--sv-fill); }
 .sv-svg.sv-disclosing .sv-tcell.hl:not([class*="tone-"]) { fill: transparent; }
 .sv-caption[hidden] { display: none; }
+.sv-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; align-self: flex-start; font-size: 11px; line-height: 1.45; color: var(--muted-color); }
+.sv-legend-item b { font-family: var(--font-mono, monospace); font-weight: 600; color: var(--text-color, inherit); margin-right: 3px; }
 /* Animation Presentation (structure/animation-present.ts, animation-view.ts): a short animated scene in an overlay
    over the surface presenting it (the view, or Type along's code), played with its narration, gone after. */
 .sv-anim-overlay { position: absolute; z-index: 40; font-family: var(--font-body); display: flex; flex-direction: column; width: max-content; min-width: 280px; overflow: hidden;

@@ -74,6 +74,8 @@ export interface Animation { title?: string; scene: Raw; steps: AnimStep[]; code
 /** A planned animation: its frames (the first is the scene as it starts), and each step's span of them. */
 export interface Plan {
     title?: string;
+    /** What the symbols stand for, shown under the stage (the scene's `legend`). */
+    legend?: string[];
     frames: Frame[];
     /** Step i shows frames `from`+1 .. `to` (`from` is where it starts; equal when it changes nothing). */
     steps: {say: string; speaker?: string; from: number; to: number; save?: string; go?: string; line?: CodeLines}[];
@@ -752,7 +754,8 @@ export function planAnimation(anim: Animation): Plan {
             ...(step.line && anim.code ? {line: step.line} : {})});
     });
     for (const f of p.frames) reserve(f.diagram, p.reach);
-    return {...(anim.title ? {title: anim.title} : {}), frames: p.frames, steps, ...(anim.code ? {code: anim.code} : {}), problems: p.problems, source: anim};
+    const legend = Array.isArray(anim.scene.legend) ? anim.scene.legend.filter((l): l is string => typeof l === 'string' && !!l.trim()).slice(0, 12) : [];
+    return {...(anim.title ? {title: anim.title} : {}), ...(legend.length ? {legend} : {}), frames: p.frames, steps, ...(anim.code ? {code: anim.code} : {}), problems: p.problems, source: anim};
 }
 
 /**
@@ -985,7 +988,7 @@ function sourceShape(source: unknown, id: string): Raw | null {
  * The animation from the expert's answer: shapes built (or copied from the lesson's diagram, `copy`, and adapted:
  * new values, label), steps validated. What is unsound is left out and listed.
  */
-export function animationFromExpert(out: {title?: string; layout?: string; shapes?: ExpertShape[]; steps?: ExpertStep[]}, source?: unknown, code?: {path: string}): {animation: Animation; problems: string[]} {
+export function animationFromExpert(out: {title?: string; layout?: string; legend?: string; shapes?: ExpertShape[]; steps?: ExpertStep[]}, source?: unknown, code?: {path: string}): {animation: Animation; problems: string[]} {
     const problems: string[] = [];
     const items: Raw[] = [];
     for (const [i, sh] of (out.shapes ?? []).slice(0, 8).entries()) {
@@ -1067,5 +1070,7 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
     const layout = out.layout === 'row' ? 'row' : 'column';
     // Compact: it shares the screen with the code or the view it explains.
     const coded = !!code && steps.some(s => s.line);
-    return {animation: {...(out.title ? {title: text(out.title, 80)} : {}), scene: {layout, gap: 'md', align: 'start', items}, steps, ...(coded ? {code} : {})}, problems};
+    // The legend (`n: the words; L: a word's length`) goes on the scene, as a diagram's does.
+    const legend = String(out.legend ?? '').split(';').map(l => text(l, 120)).filter(l => l.includes(':')).slice(0, 8);
+    return {animation: {...(out.title ? {title: text(out.title, 80)} : {}), scene: {layout, gap: 'md', align: 'start', items, ...(legend.length ? {legend} : {})}, steps, ...(coded ? {code} : {})}, problems};
 }

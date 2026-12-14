@@ -46,6 +46,7 @@ Open that lesson, then **Code → Structure**, and pick a file.
 | `ranges` | a span of elements: a bracket, a dashed box or a shade |
 | `highlights` | emphasis on elements: `fill` (tint) or `outline` (a ring) |
 | `title`, `caption` | text over and under the drawing |
+| `legend` | what the symbols stand for: `["n: the words in the list", "L: the length of a word"]` (or `{"n": "…"}`), a short key under the caption, shown in every Visual Cue mode. Animations carry one too (the expert's `legend`, kept on the scene) and show it under the stage |
 | `given` | Visual Cue: the elements shown from the start, before the learner's code reveals any (the problem's inputs) |
 
 ## Shapes

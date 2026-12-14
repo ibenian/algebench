@@ -188,6 +188,10 @@ class StructureAnimationSig(dspy.Signature):
                                         "It is shown in a narrow panel, about 70 characters across: row only for two or "
                                         "three small shapes whose cells, labels and notes side by side fit that width; "
                                         "more shapes, or wider ones, go in a column")
+    legend: str = dspy.OutputField(desc="what each symbol the animation uses stands for, when it uses any that the code "
+                                        "does not define on screen (n, k, L, V, E in a complexity such as O(n · L), a "
+                                        "formula's variables): `symbol: meaning` entries separated by ; (n: the words in "
+                                        "the list; L: the length of a word), in the order they appear; empty when none")
     shapes: list[AnimShape] = dspy.OutputField(desc="the scene's shapes, as they start")
     steps: list[AnimStep] = dspy.OutputField(desc="the steps, in order")
 

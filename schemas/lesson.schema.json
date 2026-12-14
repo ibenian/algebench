@@ -6604,6 +6604,13 @@
         "caption": {
           "type": "string"
         },
+        "legend": {
+          "description": "What the symbols in the figure stand for, a short key under the caption: [\"n: the words in the list\"], or {\"n\": \"the words in the list\"}.",
+          "oneOf": [
+            {"type": "array", "items": {"type": "string"}, "maxItems": 12},
+            {"type": "object", "additionalProperties": {"type": "string"}, "maxProperties": 12}
+          ]
+        },
         "layout": {
           "enum": [
             "row",

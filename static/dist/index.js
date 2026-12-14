@@ -24265,7 +24265,8 @@ var Builder = class {
 			const rp = `${path}.${id}`;
 			this.address(rp, rw);
 			this.alias(`${path}.${i}`, rp);
-			const vals = Array.isArray(o ? o.cells : r) ? o ? o.cells : r : [];
+			const own = o ? o.cells ?? o.values : r;
+			const vals = Array.isArray(own) ? own : [];
 			let k = 0;
 			const cells = cols.map((c, j) => {
 				const cp = `${rp}.${c.id}`;
@@ -25010,6 +25011,11 @@ function normalizeDiagram(raw) {
 	const title = b.optText(raw.title, "title"), caption = b.optText(raw.caption, "caption");
 	if (title !== void 0) diagram.title = title;
 	if (caption !== void 0) diagram.caption = caption;
+	const keys = (Array.isArray(raw.legend) ? raw.legend.map((v, i) => b.optText(v, `legend[${i}]`)) : isObj$3(raw.legend) ? Object.entries(raw.legend).map(([k, v]) => {
+		const m = b.optText(v, `legend.${k}`);
+		return m === void 0 ? void 0 : `${k}: ${m}`;
+	}) : (raw.legend !== void 0 && b.problems.push("legend: expected a list"), [])).filter((v) => !!v && !!v.trim()).slice(0, 12);
+	if (keys.length) diagram.legend = keys;
 	const list = (k) => {
 		const v = raw[k];
 		if (v === void 0) return [];
@@ -28830,6 +28836,7 @@ function renderStructure(host, json, opts = {}) {
 		c.textContent = diagram.caption;
 		figure.append(c);
 	}
+	if (diagram.legend?.length) figure.append(legendElement(diagram.legend));
 	if (problems.length && opts.showProblems !== false) {
 		const d = document.createElement("details");
 		d.className = "sv-problems";
@@ -28880,6 +28887,22 @@ function discloseStructure(r, reveal, silhouettes = false, opts = {}) {
 	r.svg.classList.toggle("sv-disclosing", reveal !== "all");
 	const caption = r.svg.parentElement?.querySelector(".sv-caption");
 	if (caption) caption.hidden = reveal !== "all";
+}
+/** A figure's legend: each "symbol: meaning" line, the symbol in bold (structure diagrams and animations alike). */
+function legendElement(lines) {
+	const l = document.createElement("figcaption");
+	l.className = "sv-legend";
+	for (const line of lines) {
+		const k = line.indexOf(":"), item = document.createElement("span");
+		item.className = "sv-legend-item";
+		if (k > 0) {
+			const sym = document.createElement("b");
+			sym.textContent = line.slice(0, k).trim();
+			item.append(sym, ` ${line.slice(k + 1).trim()}`);
+		} else item.textContent = line;
+		l.append(item);
+	}
+	return l;
 }
 //#endregion
 //#region src/code-annotations.ts
@@ -32217,8 +32240,10 @@ function planAnimation(anim) {
 		});
 	});
 	for (const f of p.frames) reserve(f.diagram, p.reach);
+	const legend = Array.isArray(anim.scene.legend) ? anim.scene.legend.filter((l) => typeof l === "string" && !!l.trim()).slice(0, 12) : [];
 	return {
 		...anim.title ? { title: anim.title } : {},
+		...legend.length ? { legend } : {},
 		frames: p.frames,
 		steps,
 		...anim.code ? { code: anim.code } : {},
@@ -32651,6 +32676,7 @@ function animationFromExpert(out, source, code) {
 	}
 	const layout = out.layout === "row" ? "row" : "column";
 	const coded = !!code && steps.some((s) => s.line);
+	const legend = String(out.legend ?? "").split(";").map((l) => text(l, 120)).filter((l) => l.includes(":")).slice(0, 8);
 	return {
 		animation: {
 			...out.title ? { title: text(out.title, 80) } : {},
@@ -32658,7 +32684,8 @@ function animationFromExpert(out, source, code) {
 				layout,
 				gap: "md",
 				align: "start",
-				items
+				items,
+				...legend.length ? { legend } : {}
 			},
 			steps,
 			...coded ? { code } : {}
@@ -32819,6 +32846,7 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 	laserDot.className = "ai-pointer-dot";
 	laser.append(laserDot);
 	figure.append(frameBox, meter, laser);
+	if (plan.legend?.length) figure.append(legendElement(plan.legend));
 	host.replaceChildren(figure);
 	let shown = -1, svg = null, els = [], run = 0;
 	const live = [];
@@ -34815,7 +34843,7 @@ var ILLUSTRATION_PROMPTS = [
 	{
 		label: "Compare alternatives",
 		description: "The ways to solve this problem side by side: the idea, the cost, when to pick each",
-		prompt: "A comparison of the alternative solutions to the problem this code solves, as one table item. A row per approach, in the order they improve: the brute force first, then each better one, this code's own approach among them (its row's \"tone\": \"accent\"). The columns: \"approach\" (its name, at most four words), \"key idea\" (at most eight words: what it does differently), \"time\" and \"space\" (O(…), in the problem's own terms: its n, k or L), and \"pick it when\" (at most six words). Give the \"good\" tone to the row that wins in the usual case and the \"warn\" tone for one that only wins under a condition (a huge input, a stream, tight memory). Three to five approaches, only real ones for this problem; when the lesson names alternatives of this code, include them. The caption names the one trade-off that decides between the best two. Every cell short: the table must fit a narrow panel."
+		prompt: "A comparison of the alternative solutions to the problem this code solves, as one table item. A row per approach, in the order they improve: the brute force first, then each better one, this code's own approach among them. A row is {\"cells\": [...], \"tone\"}: this code's row in the \"accent\" tone. The columns: \"approach\" (its name, at most four words), \"key idea\" (at most eight words: what it does differently), \"time\" and \"space\" (O(…), in the problem's own terms: its n, k or L; the diagram's `legend` says what each symbol stands for). Each O(…) is the WORST case, counting every cost (building or hashing a word of L letters is O(L), not O(1)); an idea that only speeds up the typical case (searching from both ends, pruning) leaves the worst case as it is and is said in its key idea, never as a smaller O, and \"pick it when\" (at most six words). Give the \"good\" tone to the row that wins in the usual case and the \"warn\" tone for one that only wins under a condition (a huge input, a stream, tight memory). Three to five approaches, only real ones for this problem; when the lesson names alternatives of this code, include them. The caption names the one trade-off that decides between the best two. Every cell short: the table must fit a narrow panel."
 	},
 	{
 		label: "What if",

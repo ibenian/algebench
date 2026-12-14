@@ -130,6 +130,8 @@ export function renderStructure(host: HTMLElement, json: unknown, opts: {measure
     svg.append(...drawn);
     figure.append(svg);
     if (diagram.caption) {const c = document.createElement('figcaption');c.className = 'sv-caption';c.textContent = diagram.caption;figure.append(c);}
+    // The legend names the symbols (it gives nothing away, so it shows in every mode).
+    if (diagram.legend?.length) figure.append(legendElement(diagram.legend));
     if (problems.length && opts.showProblems !== false) {
         const d = document.createElement('details');d.className = 'sv-problems';
         const s = document.createElement('summary');s.textContent = `${problems.length} problem${problems.length > 1 ? 's' : ''} in this diagram`;
@@ -176,3 +178,15 @@ export function discloseStructure(r: Rendered, reveal: Reveal, silhouettes = fal
 
 /** Whose each drawn part is (`Prim.own`), as disclosure reads it: for tests and debugging. */
 export const ownersOf = (r: Rendered): string[] => r.layout?.prims.map(ownerOf) ?? [];
+
+/** A figure's legend: each "symbol: meaning" line, the symbol in bold (structure diagrams and animations alike). */
+export function legendElement(lines: readonly string[]): HTMLElement {
+    const l = document.createElement('figcaption');l.className = 'sv-legend';
+    for (const line of lines) {
+        const k = line.indexOf(':'), item = document.createElement('span');item.className = 'sv-legend-item';
+        if (k > 0) {const sym = document.createElement('b');sym.textContent = line.slice(0, k).trim();item.append(sym, ` ${line.slice(k + 1).trim()}`);}
+        else item.textContent = line;
+        l.append(item);
+    }
+    return l;
+}

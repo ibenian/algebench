@@ -91,6 +91,8 @@ export interface Highlight { targets: string[]; tone: Tone; style: 'fill' | 'out
 
 export interface Diagram {
     title?: string; caption?: string;
+    /** What the symbols in the figure stand for (`n: the words in the list`), as a short key under it. */
+    legend?: string[];
     root: Shape & {kind: 'group'};
     links: Link[]; pointers: Pointer[]; ranges: Range[]; highlights: Highlight[];
     /** Visual Cue: what is shown from the start, before anything is revealed (the inputs a problem gives). */
@@ -190,7 +192,9 @@ class Builder {
             usedRow.add(id);
             const rp = `${path}.${id}`;
             this.address(rp, rw);this.alias(`${path}.${i}`, rp);
-            const vals = Array.isArray(o ? o.cells : r) ? (o ? o.cells : r) as unknown[] : [];
+            // A row's cells; `values` read as `cells` (a slip models make).
+            const own = o ? o.cells ?? o.values : r;
+            const vals = Array.isArray(own) ? own as unknown[] : [];
             let k = 0;
             const cells = cols.map((c, j) => {
                 const cp = `${rp}.${c.id}`;
@@ -639,6 +643,12 @@ export function normalizeDiagram(raw: unknown): Normalized {
     const title = b.optText(raw.title, 'title'), caption = b.optText(raw.caption, 'caption');
     if (title !== undefined) diagram.title = title;
     if (caption !== undefined) diagram.caption = caption;
+    // The legend: a list of "symbol: meaning" lines, or an object of symbol → meaning.
+    const legend = Array.isArray(raw.legend) ? raw.legend.map((v, i) => b.optText(v, `legend[${i}]`))
+        : isObj(raw.legend) ? Object.entries(raw.legend).map(([k, v]) => { const m = b.optText(v, `legend.${k}`); return m === undefined ? undefined : `${k}: ${m}`; })
+        : (raw.legend !== undefined && b.problems.push('legend: expected a list'), []);
+    const keys = legend.filter((v): v is string => !!v && !!v.trim()).slice(0, 12);
+    if (keys.length) diagram.legend = keys;
     const list = (k: string): Raw[] => {
         const v = raw[k];
         if (v === undefined) return [];

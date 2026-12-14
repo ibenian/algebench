@@ -302,3 +302,11 @@ test("a model's Markdown escapes are dropped from what a shape shows, but kept i
     assert.ok(!json.includes('\\\\_'), json);
     assert.ok(json.includes('sol_duvar') && json.includes('left_max'));
 });
+
+test("an animation's legend goes on its scene and under its stage", () => {
+    const {animation} = animationFromExpert({title: 't', legend: 'n: the words; L: a word\'s length; junk',
+        shapes: [{id: 'q', kind: 'queue', values: 'hit'}], steps: [{say: 'start'}]});
+    assert.deepEqual(animation.scene.legend, ['n: the words', 'L: a word\'s length']);
+    assert.deepEqual(planAnimation(animation).legend, ['n: the words', 'L: a word\'s length']);
+    assert.equal(planAnimation(animationFromExpert({shapes: [{id: 'q', kind: 'queue', values: 'a'}], steps: [{say: 's'}]}).animation).legend, undefined);
+});

@@ -13,7 +13,8 @@ LANGUAGE = """
 THE LANGUAGE (JSON; the engine lays out, sizes and routes everything; you only say what to draw)
 
 The diagram: {"title", "items": [shapes], "layout": "column"|"row"|"grid", "gap": "sm"|"md"|"lg", "columns": n,
-"links": [...], "pointers": [...], "ranges": [...], "highlights": [...], "caption"}. Only these keys.
+"links": [...], "pointers": [...], "ranges": [...], "highlights": [...], "caption", "legend"}. Only these keys.
+"legend": ["n: the words in the list", "L: the length of a word"], what each symbol stands for.
 
 A shape: {"kind", "id", ...its content, "label", "labelAt": "left", "note", "tone"}. Ids: letters, digits, _ and -,
 unique in the diagram. Kinds and their content:
@@ -26,8 +27,8 @@ unique in the diagram. Kinds and their content:
 - string: "text" — one cell per character
 - set: "items" (chips); stack: "items" bottom first; queue, deque: "items" front first
 - matrix: "rows" (list of lists), "rowLabels", "colLabels"
-- table: "columns" (names, or {"name","key": pk|fk|unique|index|partition|sort}), "rows" (lists of cells); "…" as a
-  row or column for what is not drawn
+- table: "columns" (names, or {"name","key": pk|fk|unique|index|partition|sort}), "rows" (lists of cells, or {"cells": [...],
+  "tone"} for a row with a tone); "…" as a row or column for what is not drawn
 - map: "entries": [{"key","value"}], "header": ["key","value"] or false, "dir": "row"
 - list: "items" (values, or {"id","fields":[{"name","value"}]}), "doubly": true, "head"/"tail": true or a label
 - tree: "root": {"value", "children": [...]}; with "binary": true use "left"/"right" (null keeps an empty side).
@@ -100,7 +101,14 @@ class StructureDiagramSig(dspy.Signature):
     - Signal the essential: emphasis (`tone`, `highlights`) on the one or two things to look at, meaning, not
       decoration; at most three tones in the figure, used consistently (the same tone means the same thing).
     - Labels at their target (spatial contiguity): a pointer on the element, a link's label on the link, a `note`
-      under a shape; never a legend or key. Short words: a label is a few words, a note one short phrase.
+      under a shape; no key for the shapes themselves. Short words: a label is a few words, a note one short phrase.
+    - Name every symbol: when the figure uses a symbol the code does not define on screen (n, m, k, L, V, E in a
+      complexity like O(n · L · 26), a formula's variables), the `legend` says what each one stands for, one short
+      line each ("n: the words in the list"), in the order they first appear. Never a symbol left unexplained.
+    - A complexity is correct, or it is not drawn: O(…) is the worst case unless the figure says otherwise, and it
+      counts every cost (copying, building or hashing a string of L letters is O(L), not O(1)). An idea that only
+      speeds up the typical case (searching from both ends, pruning, a good order) leaves the worst case unchanged:
+      say what it saves in words ("visits about b^(d/2) words, not b^d"), never as a smaller O of the input size.
     - Pick the shape the idea lives in: a dictionary lookup is a map, a sorted window a range over an array, an
       order of work a queue, dependencies a graph. Several related structures sit side by side (`layout`: row) or
       stacked (column), with links for the references between them; a `group` with `frame` only to bind parts that

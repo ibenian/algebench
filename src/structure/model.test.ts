@@ -85,3 +85,19 @@ test('a binary tree keeps an empty side; ids come from unique values, else from 
     const dup = addresses({items: [{kind: 'tree', id: 't', root: {value: 1, children: [1, 2]}}]});
     assert.ok(dup.includes('t.n0') && dup.includes('t.n1') && dup.includes('t.2'));
 });
+
+test('a legend says what the symbols stand for, as a list or as symbol → meaning', () => {
+    const items = [{kind: 'value', id: 'n', value: 5}];
+    assert.deepEqual(normalizeDiagram({items, legend: ['n: the words in the list', 'L: a word\'s length', '']}).diagram?.legend,
+        ['n: the words in the list', 'L: a word\'s length']);
+    assert.deepEqual(normalizeDiagram({items, legend: {M: 'the words', L: 'their length'}}).diagram?.legend, ['M: the words', 'L: their length']);
+    const bad = normalizeDiagram({items, legend: 'n: words'});
+    assert.equal(bad.diagram?.legend, undefined);
+    assert.ok(bad.problems.some(p => p.startsWith('legend')));
+});
+
+test("a table row written {values} is read as {cells}", () => {
+    const n = normalizeDiagram({items: [{kind: 'table', id: 't', columns: ['a', 'b'], rows: [{values: ['1', '2'], tone: 'good'}]}]});
+    const t = n.diagram!.root.items[0] as {rows: {cells: {content: {text?: string}}[]}[]};
+    assert.deepEqual(t.rows[0]!.cells.map(c => c.content.text), ['1', '2']);
+});

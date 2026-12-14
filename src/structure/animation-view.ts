@@ -10,7 +10,7 @@
  */
 import {type Normalized, normalizeDiagram} from './model.js';
 import {type Layout, type Prim, layoutDiagram, ownerOf, type Measure} from './layout.js';
-import {draw, pageMeasure} from './view.js';
+import {draw, legendElement, pageMeasure} from './view.js';
 import {elementOf} from './ask-message.js';
 import {type Fx, type Plan, type Work, isGap, isPadding} from './animation.js';
 
@@ -118,6 +118,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
     const laser = document.createElement('span');laser.className = 'sv-anim-laser';laser.setAttribute('aria-hidden', 'true');
     const laserDot = document.createElement('span');laserDot.className = 'ai-pointer-dot';laser.append(laserDot);
     figure.append(frameBox, meter, laser);
+    if (plan.legend?.length) figure.append(legendElement(plan.legend));
     host.replaceChildren(figure);
 
     let shown = -1, svg: SVGSVGElement | null = null, els: SVGElement[] = [], run = 0;
