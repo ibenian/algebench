@@ -105,6 +105,10 @@ class StructureDiagramSig(dspy.Signature):
       order of work a queue, dependencies a graph. Several related structures sit side by side (`layout`: row) or
       stacked (column), with links for the references between them; a `group` with `frame` only to bind parts that
       form one whole.
+    - Fit the width: the figure is shown in a narrow panel, about 70 characters across. Before choosing a row,
+      estimate its width: each shape's longest line plus every link label between them. When a row of shapes and
+      the labels on the links between them would run past about 70 characters, stack them instead (`layout`:
+      column, a graph's layout layered top to bottom), so the links run down the page with their labels beside them.
     - The `caption` states the takeaway in words with the figure's own values (under 160 characters); the `title`
       names what is drawn in a few words.
 
