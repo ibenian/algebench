@@ -806,6 +806,16 @@ def structure_redis():
             'caption': 'The servers keep nothing. Redis holds the bucket and decides, one script at a time, so no two spend the same token.'}
 
 
+def structure_lua():
+    """The run inside Redis, read down: the race's reads and writes, but one script at a time."""
+    return {'title': 'Inside Redis: one script at a time', 'gap': 'md',
+            'items': [{'kind': 'table', 'id': 't', 'label': "ada's bucket starts with 1 token", 'columns': ["A's script", "B's script", 'bucket:ada'],
+                       'rows': [{'id': 'ra', 'cells': ['reads 1', 'waits', '1'], 'tone': 'accent'}, {'id': 'wa', 'cells': ['takes it, saves 0', 'waits', '0']},
+                                {'id': 'oa', 'cells': ['answers 1: allowed', '', '0'], 'tone': 'good'},
+                                {'id': 'rb', 'cells': ['', 'reads 0', '0']}, {'id': 'ob', 'cells': ['', 'answers 0: refused', '0'], 'tone': 'warn'}]}],
+            'caption': "The same reads and writes as the race, but B's read cannot come between A's read and its write. One token, one request."}
+
+
 RECIPES = {
     FIXED: ('Fixed window', [{'title': 'Which window?', 'text': 'key = (user, now // window)'}, {'title': 'Full?', 'text': 'counts[key] ≥ limit → refuse', 'tone': 'accent'}, {'title': 'Count it', 'text': 'counts[key] += 1 → allow', 'tone': 'good'}], 'O(1), but up to 2 × limit can pass around an edge.'),
     LOG: ('Sliding window log', [{'title': 'Drop the old', 'text': 'while front ≤ now − window: popleft'}, {'title': 'Full?', 'text': 'len(log) ≥ limit → refuse', 'tone': 'accent'}, {'title': 'Remember it', 'text': 'append(now) → allow', 'tone': 'good'}], 'Exact. Up to limit numbers per user.'),
@@ -814,6 +824,9 @@ RECIPES = {
     COUNTER: ('Sliding window counter', [{'title': 'Two counters', 'text': 'this window, and the one before'}, {'title': 'Estimate', 'text': 'current + previous × overlap', 'tone': 'accent'}, {'title': 'Decide', 'text': 'under the limit → count it, allow', 'tone': 'good'}], 'Two numbers per user, close to exact.'),
     'race': ('How the race happens', [{'title': 'Both read', 'text': 'T1: 1 token · T2: 1 token', 'tone': 'accent'}, {'title': 'Both decide', 'text': '1 ≥ 1: yes, and yes'}, {'title': 'Both write', 'text': '0, then 0 again: one update lost', 'tone': 'bad'}], 'Any read, decide, write that can be interrupted has this bug.'),
     'locked': ('Thread-safe limiter', [{'title': 'Take the lock', 'text': 'with self.lock:'}, {'title': 'Read, decide, write', 'text': 'the token bucket, unchanged', 'tone': 'accent'}, {'title': 'Let it go', 'text': 'then return the answer', 'tone': 'good'}], 'Many users: a lock per user or per shard.'),
+    'lua': ('The script inside Redis', [{'title': 'Read', 'text': 'HMGET bucket: tokens, last'}, {'title': 'Refill', 'text': 'tokens = min(capacity, tokens + elapsed × rate)'},
+                                        {'title': 'Spend', 'text': 'tokens ≥ 1 → take one, answer 1', 'tone': 'accent'}, {'title': 'Save', 'text': 'HSET, and EXPIRE when idle', 'tone': 'good'}],
+            'Redis runs it whole: no other script comes in between.'),
     REDIS: ('Distributed limiter', [{'title': 'State in Redis', 'text': 'bucket:<user> → tokens, last'}, {'title': 'One atomic script', 'text': 'read · refill · spend · save', 'tone': 'accent'}, {'title': 'Redis down?', 'text': 'short timeout, then fail open', 'tone': 'good'}], 'The store decides, so any number of servers agree.'),
 }
 
@@ -952,7 +965,8 @@ def steps(card_ids, keep):
         file('rl-locked', 'rate_limiter_locked', LOCKED_SOURCE, 'locked', structure_locked(), [{'line': r['line'], 'scene': SCENE, 'step': 'concurrency', 'snapshot': k, 'label': f"One lock · {r['message']}"} for k, r in enumerate(threads['locked']['rows'])]),
         file('rl-redis', 'rate_limiter_redis', REDIS_SOURCE, REDIS, structure_redis(), where(REDIS, 'distributed', 'Redis', 'rl-redis')),
         {'id': 'rl-redis-lua', 'path': 'interview/rate_limiter_redis.lua', 'language': 'lua', 'source': LUA_SOURCE, 'sections': sections('lua'),
-         'annotations': hoverable(LUA_SOURCE, notes['lua']), 'locations': where(REDIS, 'distributed', 'Redis script', 'rl-redis-lua')},
+         'annotations': hoverable(LUA_SOURCE, notes['lua']), 'structure': structure_lua(), 'recipe': recipe(*RECIPES['lua']),
+         'locations': where(REDIS, 'distributed', 'Redis script', 'rl-redis-lua')},
     ]
     data = {**runs, threads['race']['table']: threads['race']['rows'], threads['locked']['table']: threads['locked']['rows'],
             'rl_input': [{'t': t, 'should': '✓' if a else '429'} for t, a in zip(TIMES, EXPECTED[LOG])], 'rl_nodes': [{'name': n, 'x': x, 'y': y} for n, x, y in REDIS_NODES],

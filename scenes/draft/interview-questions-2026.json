@@ -4792,6 +4792,62 @@
           "concepts": {"main": "sysd.redis"}
         }
       ],
+      "structure": {
+        "title": "Inside Redis: one script at a time",
+        "gap": "md",
+        "items": [
+          {
+            "kind": "table",
+            "id": "t",
+            "label": "ada's bucket starts with 1 token",
+            "columns": ["A's script", "B's script", "bucket:ada"],
+            "rows": [
+              {
+                "id": "ra",
+                "cells": ["reads 1", "waits", "1"],
+                "tone": "accent"
+              },
+              {
+                "id": "wa",
+                "cells": ["takes it, saves 0", "waits", "0"]
+              },
+              {
+                "id": "oa",
+                "cells": ["answers 1: allowed", "", "0"],
+                "tone": "good"
+              },
+              {
+                "id": "rb",
+                "cells": ["", "reads 0", "0"]
+              },
+              {
+                "id": "ob",
+                "cells": ["", "answers 0: refused", "0"],
+                "tone": "warn"
+              }
+            ]
+          }
+        ],
+        "caption": "The same reads and writes as the race, but B's read cannot come between A's read and its write. One token, one request."
+      },
+      "recipe": {
+        "title": "The script inside Redis",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Read", "text": "HMGET bucket: tokens, last"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Refill", "text": "tokens = min(capacity, tokens + elapsed × rate)"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Spend", "text": "tokens ≥ 1 → take one, answer 1", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Save", "text": "HSET, and EXPIRE when idle", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Redis runs it whole: no other script comes in between."
+      },
       "locations": [
         {"line": 6, "scene": "rate-limiter", "step": "distributed", "snapshot": 3, "label": "Redis script · Redis runs one script at a time. A's goes first: it reads 1 token. B's waits."},
         {"line": 8, "scene": "rate-limiter", "step": "distributed", "snapshot": 4, "label": "Redis script · No time has passed: still 1 token."},
