@@ -290,3 +290,37 @@ test('a graph with shape box draws boxes even for short names, and parts its ran
     const gap = (l: ReturnType<typeof g>) => l.anchors.get('g.redis')!.y - (l.anchors.get('g.init')!.y + l.anchors.get('g.init')!.h);
     assert.ok(gap(g()) > gap(g(undefined, '4')) + 15, 'a word on the edge gets room, a weight does not need it');
 });
+
+test('a link that goes round a box to the one under it still runs an arrow\'s length into its end', () => {
+    // A flowchart whose "no" branches go past the narrower boxes under a question, into the wider ones below.
+    const box = (id: string, title: string, shape: string, text?: string) => ({kind: 'box', id, title, shape, ...(text ? {text} : {})});
+    const {l} = lay({items: [
+        box('start', 'Başla: ladder_length', 'round'), box('check_end', 'end not in words?', 'pill'),
+        box('init_bfs', 'BFS Başlat', 'round', 'queue = [begin], steps = 1'), box('check_queue', 'queue boş mu?', 'pill'),
+        box('pop_word', 'word = queue.popleft()', 'round'), box('check_target', 'word == end?', 'pill'),
+        box('expand', 'Her harf için türet: nxt in words?', 'round'), box('ret_steps', 'return steps', 'round'), box('ret_zero', 'return 0', 'round'),
+    ], links: [
+        {from: 'start', to: 'check_end'}, {from: 'check_end', to: 'ret_zero', label: 'evet', tone: 'bad'}, {from: 'check_end', to: 'init_bfs', label: 'hayır'},
+        {from: 'init_bfs', to: 'check_queue'}, {from: 'check_queue', to: 'ret_zero', label: 'evet', tone: 'bad'},
+        {from: 'check_queue', to: 'pop_word', label: 'hayır', tone: 'good'}, {from: 'pop_word', to: 'check_target'},
+        {from: 'check_target', to: 'ret_steps', label: 'evet', tone: 'good'}, {from: 'check_target', to: 'expand', label: 'hayır'},
+        {from: 'expand', to: 'check_queue', label: 'steps += 1', line: 'dashed'},
+    ]});
+    const paths = linkPaths(l.prims);
+    for (const p of paths) {
+        const a = p.pts[p.pts.length - 2]!, b = p.pts[p.pts.length - 1]!;
+        // The path stops where its arrowhead (7) starts: with it, at least 12 straight into the end.
+        assert.ok(Math.hypot(b.x - a.x, b.y - a.y) + 7 >= 11.5, `last piece ${JSON.stringify(p.pts)}`);
+    }
+    // Nor do two links lie on each other: their straight runs, where they run side by side, keep apart.
+    const runs = paths.map(p => p.pts.slice(1).map((q, k) => [p.pts[k]!, q] as const));
+    const span = (u: number, v: number) => [Math.min(u, v), Math.max(u, v)] as const;
+    for (let i = 0; i < runs.length; i++) for (let j = i + 1; j < runs.length; j++) for (const [p, q] of runs[i]!) for (const [r, t] of runs[j]!) {
+        const vertical = Math.abs(p.x - q.x) < .5 && Math.abs(r.x - t.x) < .5, horizontal = Math.abs(p.y - q.y) < .5 && Math.abs(r.y - t.y) < .5;
+        if (!vertical && !horizontal) continue;
+        const gap = vertical ? Math.abs(p.x - r.x) : Math.abs(p.y - r.y);
+        const [a0, a1] = vertical ? span(p.y, q.y) : span(p.x, q.x), [b0, b1] = vertical ? span(r.y, t.y) : span(r.x, t.x);
+        const shared = Math.min(a1, b1) - Math.max(a0, b0);
+        assert.ok(gap >= 6 || shared <= 12, `links ${paths[i]!.own} and ${paths[j]!.own} lie on each other: ${JSON.stringify([p, q])} ${JSON.stringify([r, t])}`);
+    }
+});

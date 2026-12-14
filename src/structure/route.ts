@@ -11,6 +11,10 @@ import {type Measure, type Obstacle, type Prim, arrowPrims} from './layout.js';
 const NORMAL: Record<Side, Pt> = {top: {x: 0, y: -1}, bottom: {x: 0, y: 1}, left: {x: -1, y: 0}, right: {x: 1, y: 0}};
 const SIDES: Side[] = ['top', 'bottom', 'left', 'right'];
 const STUB = 14;
+/** The least a link runs straight into an end after its last turn: its arrowhead (7) and a little line before it. */
+const ARROW_ROOM = 12;
+/** Lanes a side channel has, and how far apart: links that would share one run side by side instead. */
+const LANES = 3, LANE = 10;
 /** A route this costly crosses something it doesn't connect (cost() charges 900 a fault). */
 const BLOCKED = 900;
 /** A route costing this much more than the direct distance is a long way round. */
@@ -39,13 +43,15 @@ function port(a: Anchor, side: Side, offset = 0): Pt {
     }
 }
 
-/** Do two axis-parallel segments run side by side, closer than a link's width apart? */
-function alongside(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+/** How long two axis-parallel segments run side by side, closer than a link's width apart (0: they don't). */
+function sideBySide(a: Pt, b: Pt, c: Pt, d: Pt): number {
     const near = 9, overlap = 12;
-    if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < near) return Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > overlap;
-    if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < near) return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > overlap;
-    return false;
+    let run = 0;
+    if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < near) run = Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y));
+    else if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < near) run = Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x));
+    return run > overlap ? run : 0;
 }
+const alongside = (a: Pt, b: Pt, c: Pt, d: Pt): boolean => sideBySide(a, b, c, d) > 0;
 
 /** An end's own small marks: its index, its pointer label. */
 const own = (owner: string, end: string) => owner.startsWith(end + '#');
@@ -92,7 +98,9 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
             for (const other of drawn) for (let j = 1; j < other.length; j++) {
                 const r = other[j - 1]!, t = other[j]!;
                 if (segmentsCross(p, q, r, t)) c += 30;
-                else if (alongside(p, q, r, t)) c += 80;
+                // Lying on another link, the more the longer: past a short stretch, worse than crossing it twice to
+                // take a lane of its own (the eye can't tell which line is which where they lie together).
+                else {const run = sideBySide(p, q, r, t);if (run) c += 60 + run;}
             }
             for (const r of labels) if (segmentHits(p, q, r)) c += 200;
             // Running along a group's frame, on its border: it reads as part of the frame. Crossing one is fine.
@@ -120,7 +128,7 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         }
         return len;
     };
-    const orthogonal = (a: Anchor, b: Anchor, sa: Side, sb: Side, oa: number, ob: number, from: string, to: string): Pt[][] => {
+    const orthogonal = (a: Anchor, b: Anchor, sa: Side, sb: Side, oa: number, ob: number, from: string, to: string, laned = false): Pt[][] => {
         const p0 = port(a, sa, oa), p1 = port(b, sb, ob);
         let s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
         // Facing sides closer than two stubs (one step just over the next): both stubs meet halfway across the gap,
@@ -134,8 +142,13 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         const ys = [q0.y, q1.y, (q0.y + q1.y) / 2], xs = [q0.x, q1.x, (q0.x + q1.x) / 2];
         // Channels just outside everything in the way, above, below, left and right of it.
         const box = [a, b, ...obstacles].reduce((r, o) => ({x0: Math.min(r.x0, o.x), y0: Math.min(r.y0, o.y), x1: Math.max(r.x1, o.x + o.w), y1: Math.max(r.y1, o.y + o.h)}), {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity});
-        ys.push(Math.min(a.y, b.y) - STUB - 6, Math.max(a.y + a.h, b.y + b.h) + STUB + 6, box.y0 - 12, box.y1 + 12);
-        xs.push(Math.min(a.x, b.x) - STUB - 6, Math.max(a.x + a.w, b.x + b.w) + STUB + 6, box.x0 - 12, box.x1 + 12);
+        // Just past both ends' stubs, and just outside everything in the way.
+        const out = STUB + 6;
+        // Routed again beside links already drawn (`laned`), the channels outside everything also have lanes a link's
+        // width apart (one nearer, the rest further out): it takes another lane rather than lying on one in use.
+        const lanes = (v: number, dir: number) => laned ? Array.from({length: LANES + 1}, (_, k) => v + dir * (k - 1) * LANE) : [v];
+        ys.push(Math.min(a.y, b.y) - out, Math.max(a.y + a.h, b.y + b.h) + out, ...lanes(box.y0 - 12, -1), ...lanes(box.y1 + 12, 1));
+        xs.push(Math.min(a.x, b.x) - out, Math.max(a.x + a.w, b.x + b.w) + out, ...lanes(box.x0 - 12, -1), ...lanes(box.x1 + 12, 1));
         const routes: Pt[][] = [[p0, q0, {x: q1.x, y: q0.y}, q1, p1], [p0, q0, {x: q0.x, y: q1.y}, q1, p1]];
         for (const y of ys) routes.push([p0, q0, {x: q0.x, y}, {x: q1.x, y}, q1, p1]);
         for (const x of xs) routes.push([p0, q0, {x, y: q0.y}, {x, y: q1.y}, q1, p1]);
@@ -146,11 +159,29 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         }
         // A route leaves a and enters b outward from their sides, never doubling back over a stub.
         const dot = (p: Pt, q: Pt, n: Pt) => (q.x - p.x) * n.x + (q.y - p.y) * n.y;
+        // Nor turns inside a stub: a channel between the stub's end and the side would leave the last piece (where the
+        // arrowhead goes) too short to be seen arriving.
+        // Nor turns so close to an end that its last piece, where the arrowhead goes, is too short to be seen arriving:
+        // the turn's lane moves out (both corners on it) to leave that room.
+        const roomy = (r: Pt[]): Pt[] => {
+            const ends: [number, number, number, Side][] = [[r.length - 1, r.length - 2, r.length - 3, sb], [0, 1, 2, sa]];
+            for (const [e, t, u, side] of ends) {
+                if (r.length < 3) break;
+                const n = NORMAL[side], need = Math.min(side === sb ? s1 : s0, ARROW_ROOM);
+                const piece = dist(r[e]!, r[t]!);
+                if (piece >= need - 0.5) continue;
+                const at = {x: r[e]!.x + n.x * need, y: r[e]!.y + n.y * need};
+                // Only a lane across the side's normal (the turn before the end) moves; the end itself stays.
+                if (n.x && Math.abs(r[t]!.x - r[u]!.x) < 0.5) {r[t] = {...r[t]!, x: at.x};r[u] = {...r[u]!, x: at.x};}
+                else if (n.y && Math.abs(r[t]!.y - r[u]!.y) < 0.5) {r[t] = {...r[t]!, y: at.y};r[u] = {...r[u]!, y: at.y};}
+            }
+            return r;
+        };
         return routes.filter(r => dot(r[1]!, r[2]!, NORMAL[sa]) >= -0.5 && dot(r[r.length - 3]!, r[r.length - 2]!, NORMAL[sb]) <= 0.5)
-            .map(simplify).filter(r => r.length >= 2);
+            .map(simplify).filter(r => r.length >= 2).map(r => simplify(roomy(r)));
     };
 
-    const choose = (from: string, to: string, link: Link, fixed?: {sa: Side; sb: Side; oa: number; ob: number}): Candidate => {
+    const choose = (from: string, to: string, link: Link, fixed?: {sa: Side; sb: Side; oa: number; ob: number}, opts: {orthoOnly?: boolean} = {}): Candidate => {
         const a = anchors.get(from)!, b = anchors.get(to)!;
         const cands: Candidate[] = [];
         if (!fixed && (link.route === 'auto' || link.route === 'straight') && !link.fromSide && !link.toSide) {
@@ -165,11 +196,11 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
             const facing = (s: Side, from: Pt, to: Pt) => NORMAL[s].x * (to.x - from.x) + NORMAL[s].y * (to.y - from.y) > -10;
             if (!link.fromSide && !fixed && !facing(sa, ca, cb)) continue;
             if (!link.toSide && !fixed && !facing(sb, cb, ca)) continue;
-            if (link.route === 'auto' || link.route === 'curved') {
+            if ((link.route === 'auto' && !opts.orthoOnly) || link.route === 'curved') {
                 const c = curved(a, b, sa, sb, oa, ob), sampled = sampleCubic(c[0]!, c[1]!, c[2]!, c[3]!, 20);
                 cands.push({pts: c, kind: 'cubic', cost: cost(sampled, from, to) + 10 - (link.route === 'curved' ? 1e6 : 0), sides: [sa, sb]});
             }
-            if (link.route === 'auto' || link.route === 'orthogonal') for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to))
+            if (link.route === 'auto' || link.route === 'orthogonal') for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to, !!opts.orthoOnly))
                 cands.push({pts: r, kind: 'round', cost: cost(r, from, to) - (link.route === 'orthogonal' ? 1e6 : 0), sides: [sa, sb]});
         }
         if (!cands.length) {const s = straight(a, b); return {pts: s, kind: 'line', cost: 0};}
@@ -217,12 +248,20 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
 
     const prims: Prim[] = [];
     const labelled = new Set<Link>();
+    const toLabel: {f: (typeof first)[number]; pts: Pt[]; own: number}[] = [];
     first.forEach((f, i) => {
         let c = f.c;
         if (c.sides) {
             // Spread along a shared side, from where the first pass put it (off the middle, if it had to be).
             const oa = offsetFor(i, f.from, c.sides[0]), ob = offsetFor(i, f.to, c.sides[1]);
-            if (oa || ob) c = choose(f.from, f.to, f.link, {sa: c.sides[0], sb: c.sides[1], oa: oa + (c.offs?.[0] ?? 0), ob: ob + (c.offs?.[1] ?? 0)});
+            // A right-angled route stays right-angled (its lanes then keep it off the links already drawn).
+            if (oa || ob) c = choose(f.from, f.to, f.link, {sa: c.sides[0], sb: c.sides[1], oa: oa + (c.offs?.[0] ?? 0), ob: ob + (c.offs?.[1] ?? 0)}, {orthoOnly: c.kind === 'round'});
+            // The first pass saw no other link. A right-angled route that now lies on (or crosses) one drawn before it
+            // is routed again, right-angled still and from the same sides: a lane beside it, not on it.
+            else if (c.kind === 'round' && drawn.length && cost(c.pts, f.from, f.to) > c.cost + 0.5) {
+                const again = choose(f.from, f.to, f.link, {sa: c.sides[0], sb: c.sides[1], oa: c.offs?.[0] ?? 0, ob: c.offs?.[1] ?? 0}, {orthoOnly: true});
+                if (again.kind === 'round') c = again;
+            }
         }
         const pts = c.kind === 'cubic' ? sampleCubic(c.pts[0]!, c.pts[1]!, c.pts[2]!, c.pts[3]!, 20) : c.pts;
         drawn.push(pts);
@@ -238,25 +277,27 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         }
         for (const p of out) p.own = f.link.id;
         prims.push(...out);
-        // A link to several elements says its label once.
-        if (f.link.label !== undefined && !labelled.has(f.link)) {
-            labelled.add(f.link);
-            // On the line where it is clear of every outline and earlier label: the middle first, then along the
-            // line and to either side of it.
-            const size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
-            const box = (at: Pt, dx: number, dy: number): Rect => ({x: at.x - w / 2 + dx, y: at.y - h / 2 + dy, w, h});
-            const clear = (r: Rect) => !obstacles.some(o => overlaps(r, inflate(o, 2))) && !labels.some(l => overlaps(r, inflate(l, 2)));
-            let r = box(midway(pts).at, 0, 0);
-            search: for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-                const at = midway(pts, t).at;
-                for (const [dx, dy] of [[0, 0], [0, -h * 0.8], [0, h * 0.8], [w / 2 + 6, 0], [-w / 2 - 6, 0]] as const) {
-                    const c = box(at, dx, dy);
-                    if (clear(c)) {r = c;break search;}
-                }
-            }
-            labels.push(r);
-            prims.push({t: 'rect', ...r, r: 3, cls: 'sv-label-bg', own: f.link.id}, {t: 'text', x: r.x + w / 2, y: r.y + h / 2, text: f.link.label, size, cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ''}`, anchor: 'middle', own: f.link.id});
-        }
+        // A link to several elements says its label once: placed when every link is drawn (below).
+        if (f.link.label !== undefined && !labelled.has(f.link)) {labelled.add(f.link);toLabel.push({f, pts, own: drawn.length - 1});}
     });
+    // Labels last, once every route is chosen: a label is no obstacle a later link must go round (lanes beside each
+    // other stay a link's width apart, closer than a label is wide). Each goes where it is clear of every outline,
+    // every earlier label and the other links' lines: the middle first, then along its line and to either side.
+    for (const {f, pts, own: mine} of toLabel) {
+        const size = 11, w = measure.text(f.link.label!, size) + 8, h = size * 1.4;
+        const box = (at: Pt, dx: number, dy: number): Rect => ({x: at.x - w / 2 + dx, y: at.y - h / 2 + dy, w, h});
+        const onOther = (r: Rect) => drawn.some((d, k) => k !== mine && d.slice(1).some((q, j) => segmentHits(d[j]!, q, r)));
+        const clear = (r: Rect, strict: boolean) => !obstacles.some(o => overlaps(r, inflate(o, 2))) && !labels.some(l => overlaps(r, inflate(l, 2))) && (!strict || !onOther(r));
+        let r = box(midway(pts).at, 0, 0);
+        search: for (const strict of [true, false]) for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+            const at = midway(pts, t).at;
+            for (const [dx, dy] of [[0, 0], [0, -h * 0.8], [0, h * 0.8], [w / 2 + 6, 0], [-w / 2 - 6, 0]] as const) {
+                const c = box(at, dx, dy);
+                if (clear(c, strict)) {r = c;break search;}
+            }
+        }
+        labels.push(r);
+        prims.push({t: 'rect', ...r, r: 3, cls: 'sv-label-bg', own: f.link.id}, {t: 'text', x: r.x + w / 2, y: r.y + h / 2, text: f.link.label!, size, cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ''}`, anchor: 'middle', own: f.link.id});
+    }
     return prims;
 }

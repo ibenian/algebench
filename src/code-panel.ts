@@ -637,9 +637,14 @@ export function setupCodePanel(): void {
         const pre=document.createElement('pre');pre.className='code-structure-json sv-json';pre.hidden=true;
         // An illustration made here: the prompt it was drawn from, over its JSON (the JSON without it).
         const asked=typeof d[ILLUSTRATION_PROMPT_KEY]==='string'?d[ILLUSTRATION_PROMPT_KEY] as string:'';
-        const prompt=document.createElement('div');prompt.className='sv-json sv-json-prompt';prompt.hidden=true;
+        // Folded to its first lines; its summary opens it whole.
+        const prompt=document.createElement('details');prompt.className='sv-json sv-json-prompt';prompt.hidden=true;
         if(asked){
-            const head=document.createElement('div');head.className='sv-json-prompt-head';head.textContent='Prompt';
+            const head=document.createElement('summary');head.className='sv-json-prompt-head';
+            const name=document.createElement('span');name.className='sv-json-prompt-name';name.textContent='Prompt';
+            const gist=document.createElement('span');gist.className='sv-json-prompt-gist';gist.textContent=asked;
+            head.append(name,gist);head.title='Show the whole prompt';
+            prompt.addEventListener('toggle',()=>{head.title=prompt.open?'Fold the prompt':'Show the whole prompt';});
             const text=document.createElement('div');text.className='sv-json-prompt-text';text.textContent=asked;
             prompt.append(head,text);figure.append(prompt);
         }

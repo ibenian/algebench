@@ -25268,6 +25268,9 @@ var SIDES = [
 	"right"
 ];
 var STUB = 14;
+/** The least a link runs straight into an end after its last turn: its arrowhead (7) and a little line before it. */
+var ARROW_ROOM = 12;
+var LANE$1 = 10;
 /** A route this costly crosses something it doesn't connect (cost() charges 900 a fault). */
 var BLOCKED = 900;
 /** A route costing this much more than the direct distance is a long way round. */
@@ -25336,13 +25339,15 @@ function port(a, side, offset = 0) {
 		};
 	}
 }
-/** Do two axis-parallel segments run side by side, closer than a link's width apart? */
-function alongside(a, b, c, d) {
+/** How long two axis-parallel segments run side by side, closer than a link's width apart (0: they don't). */
+function sideBySide(a, b, c, d) {
 	const near = 9, overlap = 12;
-	if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < near) return Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > overlap;
-	if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < near) return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > overlap;
-	return false;
+	let run = 0;
+	if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < near) run = Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y));
+	else if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < near) run = Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x));
+	return run > overlap ? run : 0;
 }
+var alongside = (a, b, c, d) => sideBySide(a, b, c, d) > 0;
 /** An end's own small marks: its index, its pointer label. */
 var own = (owner, end) => owner.startsWith(end + "#");
 var related = (owner, end) => owner === end || owner.startsWith(end + ".") || end.startsWith(owner + ".");
@@ -25386,7 +25391,10 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 			for (const other of drawn) for (let j = 1; j < other.length; j++) {
 				const r = other[j - 1], t = other[j];
 				if (segmentsCross(p, q, r, t)) c += 30;
-				else if (alongside(p, q, r, t)) c += 80;
+				else {
+					const run = sideBySide(p, q, r, t);
+					if (run) c += 60 + run;
+				}
 			}
 			for (const r of labels) if (segmentHits(p, q, r)) c += 200;
 			for (const f of frames) for (const [e0, e1] of frameEdges(f)) if (alongside(p, q, e0, e1)) c += ALONG_FRAME;
@@ -25432,7 +25440,7 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 		}
 		return len;
 	};
-	const orthogonal = (a, b, sa, sb, oa, ob, from, to) => {
+	const orthogonal = (a, b, sa, sb, oa, ob, from, to, laned = false) => {
 		const p0 = port(a, sa, oa), p1 = port(b, sb, ob);
 		let s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
 		const na = NORMAL[sa], nb = NORMAL[sb];
@@ -25471,8 +25479,10 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 			x1: -Infinity,
 			y1: -Infinity
 		});
-		ys.push(Math.min(a.y, b.y) - STUB - 6, Math.max(a.y + a.h, b.y + b.h) + STUB + 6, box.y0 - 12, box.y1 + 12);
-		xs.push(Math.min(a.x, b.x) - STUB - 6, Math.max(a.x + a.w, b.x + b.w) + STUB + 6, box.x0 - 12, box.x1 + 12);
+		const out = 20;
+		const lanes = (v, dir) => laned ? Array.from({ length: 4 }, (_, k) => v + dir * (k - 1) * LANE$1) : [v];
+		ys.push(Math.min(a.y, b.y) - out, Math.max(a.y + a.h, b.y + b.h) + out, ...lanes(box.y0 - 12, -1), ...lanes(box.y1 + 12, 1));
+		xs.push(Math.min(a.x, b.x) - out, Math.max(a.x + a.w, b.x + b.w) + out, ...lanes(box.x0 - 12, -1), ...lanes(box.x1 + 12, 1));
 		const routes = [[
 			p0,
 			q0,
@@ -25557,9 +25567,51 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 			p1
 		]);
 		const dot = (p, q, n) => (q.x - p.x) * n.x + (q.y - p.y) * n.y;
-		return routes.filter((r) => dot(r[1], r[2], NORMAL[sa]) >= -.5 && dot(r[r.length - 3], r[r.length - 2], NORMAL[sb]) <= .5).map(simplify).filter((r) => r.length >= 2);
+		const roomy = (r) => {
+			const ends = [[
+				r.length - 1,
+				r.length - 2,
+				r.length - 3,
+				sb
+			], [
+				0,
+				1,
+				2,
+				sa
+			]];
+			for (const [e, t, u, side] of ends) {
+				if (r.length < 3) break;
+				const n = NORMAL[side], need = Math.min(side === sb ? s1 : s0, ARROW_ROOM);
+				if (dist(r[e], r[t]) >= need - .5) continue;
+				const at = {
+					x: r[e].x + n.x * need,
+					y: r[e].y + n.y * need
+				};
+				if (n.x && Math.abs(r[t].x - r[u].x) < .5) {
+					r[t] = {
+						...r[t],
+						x: at.x
+					};
+					r[u] = {
+						...r[u],
+						x: at.x
+					};
+				} else if (n.y && Math.abs(r[t].y - r[u].y) < .5) {
+					r[t] = {
+						...r[t],
+						y: at.y
+					};
+					r[u] = {
+						...r[u],
+						y: at.y
+					};
+				}
+			}
+			return r;
+		};
+		return routes.filter((r) => dot(r[1], r[2], NORMAL[sa]) >= -.5 && dot(r[r.length - 3], r[r.length - 2], NORMAL[sb]) <= .5).map(simplify).filter((r) => r.length >= 2).map((r) => simplify(roomy(r)));
 	};
-	const choose = (from, to, link, fixed) => {
+	const choose = (from, to, link, fixed, opts = {}) => {
 		const a = anchors.get(from), b = anchors.get(to);
 		const cands = [];
 		if (!fixed && (link.route === "auto" || link.route === "straight") && !link.fromSide && !link.toSide) {
@@ -25577,7 +25629,7 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 			const facing = (s, from, to) => NORMAL[s].x * (to.x - from.x) + NORMAL[s].y * (to.y - from.y) > -10;
 			if (!link.fromSide && !fixed && !facing(sa, ca, cb)) continue;
 			if (!link.toSide && !fixed && !facing(sb, cb, ca)) continue;
-			if (link.route === "auto" || link.route === "curved") {
+			if (link.route === "auto" && !opts.orthoOnly || link.route === "curved") {
 				const c = curved(a, b, sa, sb, oa, ob), sampled = sampleCubic(c[0], c[1], c[2], c[3], 20);
 				cands.push({
 					pts: c,
@@ -25586,7 +25638,7 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 					sides: [sa, sb]
 				});
 			}
-			if (link.route === "auto" || link.route === "orthogonal") for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to)) cands.push({
+			if (link.route === "auto" || link.route === "orthogonal") for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to, !!opts.orthoOnly)) cands.push({
 				pts: r,
 				kind: "round",
 				cost: cost(r, from, to) - (link.route === "orthogonal" ? 1e6 : 0),
@@ -25647,6 +25699,7 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 	};
 	const prims = [];
 	const labelled = /* @__PURE__ */ new Set();
+	const toLabel = [];
 	first.forEach((f, i) => {
 		let c = f.c;
 		if (c.sides) {
@@ -25656,7 +25709,16 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 				sb: c.sides[1],
 				oa: oa + (c.offs?.[0] ?? 0),
 				ob: ob + (c.offs?.[1] ?? 0)
-			});
+			}, { orthoOnly: c.kind === "round" });
+			else if (c.kind === "round" && drawn.length && cost(c.pts, f.from, f.to) > c.cost + .5) {
+				const again = choose(f.from, f.to, f.link, {
+					sa: c.sides[0],
+					sb: c.sides[1],
+					oa: c.offs?.[0] ?? 0,
+					ob: c.offs?.[1] ?? 0
+				}, { orthoOnly: true });
+				if (again.kind === "round") c = again;
+			}
 		}
 		const pts = c.kind === "cubic" ? sampleCubic(c.pts[0], c.pts[1], c.pts[2], c.pts[3], 20) : c.pts;
 		drawn.push(pts);
@@ -25684,56 +25746,64 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 		prims.push(...out);
 		if (f.link.label !== void 0 && !labelled.has(f.link)) {
 			labelled.add(f.link);
-			const size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
-			const box = (at, dx, dy) => ({
-				x: at.x - w / 2 + dx,
-				y: at.y - h / 2 + dy,
-				w,
-				h
-			});
-			const clear = (r) => !obstacles.some((o) => overlaps$1(r, inflate(o, 2))) && !labels.some((l) => overlaps$1(r, inflate(l, 2)));
-			let r = box(midway(pts).at, 0, 0);
-			search: for (const t of [
-				.5,
-				.35,
-				.65,
-				.2,
-				.8
-			]) {
-				const at = midway(pts, t).at;
-				for (const [dx, dy] of [
-					[0, 0],
-					[0, -12.32],
-					[0, h * .8],
-					[w / 2 + 6, 0],
-					[-w / 2 - 6, 0]
-				]) {
-					const c = box(at, dx, dy);
-					if (clear(c)) {
-						r = c;
-						break search;
-					}
-				}
-			}
-			labels.push(r);
-			prims.push({
-				t: "rect",
-				...r,
-				r: 3,
-				cls: "sv-label-bg",
-				own: f.link.id
-			}, {
-				t: "text",
-				x: r.x + w / 2,
-				y: r.y + h / 2,
-				text: f.link.label,
-				size,
-				cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ""}`,
-				anchor: "middle",
-				own: f.link.id
+			toLabel.push({
+				f,
+				pts,
+				own: drawn.length - 1
 			});
 		}
 	});
+	for (const { f, pts, own: mine } of toLabel) {
+		const size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
+		const box = (at, dx, dy) => ({
+			x: at.x - w / 2 + dx,
+			y: at.y - h / 2 + dy,
+			w,
+			h
+		});
+		const onOther = (r) => drawn.some((d, k) => k !== mine && d.slice(1).some((q, j) => segmentHits(d[j], q, r)));
+		const clear = (r, strict) => !obstacles.some((o) => overlaps$1(r, inflate(o, 2))) && !labels.some((l) => overlaps$1(r, inflate(l, 2))) && (!strict || !onOther(r));
+		let r = box(midway(pts).at, 0, 0);
+		search: for (const strict of [true, false]) for (const t of [
+			.5,
+			.35,
+			.65,
+			.2,
+			.8
+		]) {
+			const at = midway(pts, t).at;
+			for (const [dx, dy] of [
+				[0, 0],
+				[0, -12.32],
+				[0, h * .8],
+				[w / 2 + 6, 0],
+				[-w / 2 - 6, 0]
+			]) {
+				const c = box(at, dx, dy);
+				if (clear(c, strict)) {
+					r = c;
+					break search;
+				}
+			}
+		}
+		labels.push(r);
+		prims.push({
+			t: "rect",
+			...r,
+			r: 3,
+			cls: "sv-label-bg",
+			own: f.link.id
+		}, {
+			t: "text",
+			x: r.x + w / 2,
+			y: r.y + h / 2,
+			text: f.link.label,
+			size,
+			cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ""}`,
+			anchor: "middle",
+			own: f.link.id
+		});
+	}
 	return prims;
 }
 //#endregion
@@ -36430,13 +36500,23 @@ function setupCodePanel() {
 		pre.className = "code-structure-json sv-json";
 		pre.hidden = true;
 		const asked = typeof d["prompt"] === "string" ? d[ILLUSTRATION_PROMPT_KEY] : "";
-		const prompt = document.createElement("div");
+		const prompt = document.createElement("details");
 		prompt.className = "sv-json sv-json-prompt";
 		prompt.hidden = true;
 		if (asked) {
-			const head = document.createElement("div");
+			const head = document.createElement("summary");
 			head.className = "sv-json-prompt-head";
-			head.textContent = "Prompt";
+			const name = document.createElement("span");
+			name.className = "sv-json-prompt-name";
+			name.textContent = "Prompt";
+			const gist = document.createElement("span");
+			gist.className = "sv-json-prompt-gist";
+			gist.textContent = asked;
+			head.append(name, gist);
+			head.title = "Show the whole prompt";
+			prompt.addEventListener("toggle", () => {
+				head.title = prompt.open ? "Fold the prompt" : "Show the whole prompt";
+			});
 			const text = document.createElement("div");
 			text.className = "sv-json-prompt-text";
 			text.textContent = asked;
