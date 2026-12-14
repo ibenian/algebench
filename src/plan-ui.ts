@@ -1442,6 +1442,17 @@ function saveDocked(docked: boolean): void {
     try { localStorage.setItem(DOCKED_KEY, docked ? '1' : '0'); } catch { /* not remembered */ }
 }
 
+/** Whether the learner left the panel open: a panel they closed stays closed on the next load, plan or no plan. */
+const SHOWN_KEY = 'algebench.planShown';
+
+function leftClosed(): boolean {
+    try { return localStorage.getItem(SHOWN_KEY) === '0'; } catch { return false; }
+}
+
+function saveShown(shown: boolean): void {
+    try { localStorage.setItem(SHOWN_KEY, shown ? '1' : '0'); } catch { /* not remembered */ }
+}
+
 function isOpen(): boolean {
     return !!(dom.panel || dom.dockEl);
 }
@@ -1482,8 +1493,9 @@ function floatingHeaderButtons(): HTMLElement {
     return wrap;
 }
 
-function openPanel(): void {
+function openPanel(remember = true): void {
     if (isOpen()) return;
+    if (remember) saveShown(true);
     const body = el('div', 'plan-panel-body');
     dom.body = body;
     ui.mode = active() ? 'walk' : 'list';
@@ -1669,6 +1681,7 @@ function planLayer(): HTMLElement {
 }
 
 function closePanel(): void {
+    saveShown(false);
     unmount();
     dom.body = null;
     dom.btn?.classList.remove('active');
@@ -1832,5 +1845,5 @@ export async function setupPlanUi(): Promise<void> {
         if (typeof target === 'string') void requestPlan(target);
     });
     window.algebenchPlanAvailable = true;
-    if (ui.activeId) openPanel();
+    if (ui.activeId && !leftClosed()) openPanel(false);
 }

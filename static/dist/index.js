@@ -73490,6 +73490,20 @@ function saveDocked(docked) {
 		localStorage.setItem(DOCKED_KEY, docked ? "1" : "0");
 	} catch {}
 }
+/** Whether the learner left the panel open: a panel they closed stays closed on the next load, plan or no plan. */
+var SHOWN_KEY = "algebench.planShown";
+function leftClosed() {
+	try {
+		return localStorage.getItem(SHOWN_KEY) === "0";
+	} catch {
+		return false;
+	}
+}
+function saveShown(shown) {
+	try {
+		localStorage.setItem(SHOWN_KEY, shown ? "1" : "0");
+	} catch {}
+}
 function isOpen() {
 	return !!(dom.panel || dom.dockEl);
 }
@@ -73544,8 +73558,9 @@ function floatingHeaderButtons() {
 	for (const b of headerButtons()) wrap.appendChild(b);
 	return wrap;
 }
-function openPanel() {
+function openPanel(remember = true) {
 	if (isOpen()) return;
+	if (remember) saveShown(true);
 	const body = el("div", "plan-panel-body");
 	dom.body = body;
 	ui.mode = active() ? "walk" : "list";
@@ -73728,6 +73743,7 @@ function planLayer() {
 	return layer;
 }
 function closePanel() {
+	saveShown(false);
 	unmount();
 	dom.body = null;
 	dom.btn?.classList.remove("active");
@@ -73874,7 +73890,7 @@ async function setupPlanUi() {
 		if (typeof target === "string") requestPlan(target);
 	});
 	window.algebenchPlanAvailable = true;
-	if (ui.activeId) openPanel();
+	if (ui.activeId && !leftClosed()) openPanel(false);
 }
 //#endregion
 //#region src/object-picker.ts
