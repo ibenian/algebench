@@ -112,7 +112,12 @@ html, body {
 .title-pick-item:hover, .title-pick-item:focus-visible { background: var(--btn-hover); outline: none; }
 .title-pick-item.current { color: var(--accent-color); font-weight: 600; }
 .title-pick-num { flex: none; min-width: 1.6em; text-align: right; color: var(--text-muted, #9aa3ad); font-variant-numeric: tabular-nums; }
-.title-pick-num mark { background: none; color: var(--accent-color); font-weight: 700; }
+.title-pick-num mark, .title-pick-text mark { background: none; color: var(--accent-color); font-weight: 700; }
+.title-pick-text mark { text-decoration: underline; text-underline-offset: 2px; }
+/* What is typed: a hint until then, the search after. */
+.title-pick-search { position: sticky; top: -4px; z-index: 1; margin: -4px -4px 2px; padding: 5px 14px; font-size: 0.78em;
+    color: var(--text-muted, #9aa3ad); background: var(--panel-bg); border-bottom: 1px solid var(--border-color); }
+.title-pick-search.on { color: var(--accent-color); font-weight: 600; }
 .title-pick-item.typed { background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
 .title-pick-item.typed-miss { opacity: 0.45; }
 .title-pick-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

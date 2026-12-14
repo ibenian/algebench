@@ -39959,19 +39959,42 @@ function isPickOpenFor(anchor) {
 function closePick() {
 	open?.close();
 }
-/** What `typed` ("1", "14") matches among `count` numbered rows: the rows whose number starts with it, and the row
-*  it names exactly (-1 for none); null when it is no number or matches no row, so the digit that made it is refused. */
-function typedMatch(typed, count) {
-	if (!/^[1-9]\d*$/.test(typed)) return null;
-	const rows = [];
-	for (let i = 0; i < count; i++) if (String(i + 1).startsWith(typed)) rows.push(i);
+/** What `query` matches among rows titled `texts` (numbered from 1): the rows whose number starts with it (when it is
+*  a number) or whose title holds it (case and accents aside), and the row a number names exactly (-1 for none). An
+*  empty query matches none; null when it matches no row, so the character that made it is refused. */
+function searchRows(query, texts) {
+	const q = fold(query.trim());
+	if (!q) return {
+		rows: [],
+		exact: -1
+	};
+	const numeric = /^[1-9]\d*$/.test(q);
+	const rows = texts.flatMap((t, i) => numeric && String(i + 1).startsWith(q) || fold(t).includes(q) ? [i] : []);
 	if (!rows.length) return null;
-	const n = Number(typed);
+	const n = numeric ? Number(q) : 0;
 	return {
 		rows,
-		exact: n <= count ? n - 1 : -1
+		exact: n >= 1 && n <= texts.length ? n - 1 : -1
 	};
 }
+/** `text` as HTML with each place it holds `query` marked (case and accents aside). */
+function markMatches(text, query) {
+	const q = fold(query.trim()), folded = fold(text);
+	if (!q) return esc$2(text);
+	let out = "", at = 0;
+	for (let i = folded.indexOf(q); i >= 0; i = folded.indexOf(q, at)) {
+		out += esc$2(text.slice(at, i)) + `<mark>${esc$2(text.slice(i, i + q.length))}</mark>`;
+		at = i + q.length;
+	}
+	return out + esc$2(text.slice(at));
+}
+var fold = (s) => [...s].map((c) => c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()[0] ?? c).join("");
+var esc$2 = (s) => s.replace(/[&<>"]/g, (c) => ({
+	"&": "&amp;",
+	"<": "&lt;",
+	">": "&gt;",
+	"\"": "&quot;"
+})[c]);
 function openPick(anchor, label, items, onPick) {
 	closePick();
 	if (!items.length || !anchor.getClientRects().length) return;
@@ -39979,6 +40002,11 @@ function openPick(anchor, label, items, onPick) {
 	el.className = "title-pick";
 	el.setAttribute("role", "listbox");
 	el.setAttribute("aria-label", label);
+	const search = document.createElement("div");
+	search.className = "title-pick-search";
+	search.textContent = "Type to search, or a number";
+	el.append(search);
+	const texts = items.map((it) => it.title ?? "");
 	const rows = items.map((it, i) => {
 		const b = document.createElement("button");
 		b.type = "button";
@@ -40013,52 +40041,66 @@ function openPick(anchor, label, items, onPick) {
 		close();
 		onPick(i);
 	};
-	let typed = "", exact = -1;
-	/** Colour the typed digits in every number they start, and move to the row they name. */
-	const showTyped = (next) => {
-		const got = next ? typedMatch(next, rows.length) : {
-			rows: [],
-			exact: -1
-		};
+	const go = (i) => {
+		rows[i].focus();
+		rows[i].scrollIntoView({ block: "nearest" });
+	};
+	let query = "", found = [], exact = -1;
+	/** Search for `next`: mark what matches, dim the rest, and move to the row it names or its first match. */
+	const setQuery = (next) => {
+		const got = searchRows(next, texts);
 		if (!got) return false;
-		typed = next;
+		query = next;
+		found = got.rows;
 		exact = got.exact;
+		const on = !!query.trim(), numeric = /^[1-9]\d*$/.test(query.trim());
+		search.textContent = on ? query : "Type to search, or a number";
+		search.classList.toggle("on", on);
 		rows.forEach((b, i) => {
-			const num = b.querySelector(".title-pick-num"), text = String(i + 1), hit = got.rows.includes(i);
-			num.innerHTML = hit ? `<mark>${text.slice(0, typed.length)}</mark>${text.slice(typed.length)}` : text;
-			b.classList.toggle("typed", i === exact);
-			b.classList.toggle("typed-miss", !!typed && !hit);
+			const hit = found.includes(i), num = String(i + 1), q = query.trim();
+			b.querySelector(".title-pick-num").innerHTML = hit && numeric && num.startsWith(q) ? `<mark>${q}</mark>${num.slice(q.length)}` : num;
+			b.querySelector(".title-pick-text").innerHTML = on && hit ? markMatches(texts[i], q) : items[i].html;
+			b.classList.toggle("typed", i === exact || found.length === 1 && i === found[0]);
+			b.classList.toggle("typed-miss", on && !hit);
 		});
-		if (exact >= 0) {
-			rows[exact].focus();
-			rows[exact].scrollIntoView({ block: "nearest" });
-		}
+		if (on) go(exact >= 0 ? exact : found[0]);
 		return true;
 	};
 	const onKey = (e) => {
+		if (e.key !== "Tab") e.stopPropagation();
 		const at = rows.indexOf(document.activeElement);
-		if (/^\d$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+		if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && (query || e.key !== " ")) {
 			e.preventDefault();
-			showTyped(typed + e.key);
+			setQuery(query + e.key);
 			return;
 		}
-		if (e.key === "Backspace" && typed) {
+		if (e.key === "Backspace" && query) {
 			e.preventDefault();
-			showTyped(typed.slice(0, -1));
+			setQuery(query.slice(0, -1));
 			return;
 		}
-		if (e.key === "Enter" && exact >= 0) {
-			e.preventDefault();
-			pick(exact);
+		if (e.key === "Enter") {
+			const only = exact >= 0 ? exact : found.length === 1 ? found[0] : -1;
+			if (only >= 0) {
+				e.preventDefault();
+				pick(only);
+			}
 			return;
 		}
 		if (e.key === "Escape") {
 			e.preventDefault();
-			close();
-			anchor.focus();
+			if (query) setQuery("");
+			else {
+				close();
+				anchor.focus();
+			}
 		} else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
 			e.preventDefault();
-			rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? rows.indexOf(cur) : at) + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+			const step = e.key === "ArrowDown" ? 1 : -1;
+			if (found.length) {
+				const k = found.indexOf(at);
+				go(found[k < 0 ? 0 : (k + step + found.length) % found.length]);
+			} else go(Math.max(0, Math.min(rows.length - 1, (at < 0 ? rows.indexOf(cur) : at) + step)));
 		}
 	};
 	function close() {
@@ -43149,6 +43191,20 @@ function updateDockVisibility$1() {
 		if (toggle) toggle.style.display = "none";
 	}
 }
+/** Scroll the scene tree to the current step (or scene), within the tree only: the dock isn't opened, nor its Scenes
+*  tab brought forward, and nothing else on the page moves. A tree that isn't on screen is left as it is. */
+function scrollTreeToCurrent() {
+	requestAnimationFrame(() => {
+		const tree = document.getElementById("scene-tree");
+		const row = document.querySelector("#scene-tree .tree-step.active") ?? document.querySelector("#scene-tree .tree-scene.active > .tree-scene-header");
+		if (!tree || !row || !tree.clientHeight) return;
+		const top = row.getBoundingClientRect().top - tree.getBoundingClientRect().top + tree.scrollTop;
+		tree.scrollTo({
+			top: Math.max(0, top - (tree.clientHeight - row.offsetHeight) / 2),
+			behavior: "smooth"
+		});
+	});
+}
 function showSceneDockScenesTab() {
 	const dock = document.getElementById("scene-dock");
 	const panel = document.getElementById("scene-dock-panel");
@@ -43335,14 +43391,20 @@ function setupSceneDock() {
 			titles: scenes.map((s) => titleText(s?.title)),
 			current: sceneState.currentSceneIndex
 		} : null;
-	}, (i) => navigateTo$1(i, -1));
+	}, (i) => {
+		navigateTo$1(i, -1);
+		scrollTreeToCurrent();
+	});
 	pickFrom(document.getElementById("scene-step-open"), "Steps of this scene", () => {
 		const steps = sceneState.lessonSpec?.scenes?.[sceneState.currentSceneIndex]?.steps;
 		return steps?.length ? {
 			titles: steps.map((s) => titleText(s?.title)),
 			current: sceneState.currentStepIndex
 		} : null;
-	}, (i) => navigateTo$1(sceneState.currentSceneIndex, i));
+	}, (i) => {
+		navigateTo$1(sceneState.currentSceneIndex, i);
+		scrollTreeToCurrent();
+	});
 	prevBtn.addEventListener("click", () => stepPrev());
 	playBtn.addEventListener("click", () => toggleAutoPlay());
 	nextBtn.addEventListener("click", () => stepNext());

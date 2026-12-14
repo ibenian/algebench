@@ -1407,6 +1407,19 @@ export function updateDockVisibility(): void {
 // loads a scene (Open Lesson / From JSON) so they land on the scene tree.
 // The right panel is intentionally left untouched. No-op when there is no scene
 // tree to show (single non-lesson scene -> dock stays hidden).
+/** Scroll the scene tree to the current step (or scene), within the tree only: the dock isn't opened, nor its Scenes
+ *  tab brought forward, and nothing else on the page moves. A tree that isn't on screen is left as it is. */
+export function scrollTreeToCurrent(): void {
+    requestAnimationFrame(() => {
+        const tree = document.getElementById('scene-tree');
+        const row = document.querySelector<HTMLElement>('#scene-tree .tree-step.active')
+            ?? document.querySelector<HTMLElement>('#scene-tree .tree-scene.active > .tree-scene-header');
+        if (!tree || !row || !tree.clientHeight) return;
+        const top = row.getBoundingClientRect().top - tree.getBoundingClientRect().top + tree.scrollTop;
+        tree.scrollTo({top: Math.max(0, top - (tree.clientHeight - row.offsetHeight) / 2), behavior: 'smooth'});
+    });
+}
+
 export function showSceneDockScenesTab(): void {
     const dock = document.getElementById('scene-dock');
     const panel = document.getElementById('scene-dock-panel');
@@ -1634,11 +1647,11 @@ export function setupSceneDock(): void {
     pickFrom(document.getElementById('scene-open'), 'Scenes of this lesson', () => {
         const scenes = sceneState.lessonSpec?.scenes;
         return scenes?.length ? {titles: scenes.map(s => titleText(s?.title)), current: sceneState.currentSceneIndex} : null;
-    }, (i) => navigateTo(i, -1));
+    }, (i) => {navigateTo(i, -1);scrollTreeToCurrent();});
     pickFrom(document.getElementById('scene-step-open'), 'Steps of this scene', () => {
         const steps = sceneState.lessonSpec?.scenes?.[sceneState.currentSceneIndex]?.steps;
         return steps?.length ? {titles: steps.map(s => titleText(s?.title)), current: sceneState.currentStepIndex} : null;
-    }, (i) => navigateTo(sceneState.currentSceneIndex, i));
+    }, (i) => {navigateTo(sceneState.currentSceneIndex, i);scrollTreeToCurrent();});
 
     prevBtn.addEventListener('click', () => stepPrev());
     playBtn.addEventListener('click', () => toggleAutoPlay());
