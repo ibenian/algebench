@@ -32761,6 +32761,7 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 		s.setAttribute("role", "img");
 		s.setAttribute("aria-label", plan.title ?? "Animated structure diagram");
 		s.style.width = `${Math.round((x1 - x0) * 1.35)}px`;
+		s.style.setProperty("--ar", String((x1 - x0) / (y1 - y0)));
 		const g = document.createElementNS(NS, "g");
 		g.setAttribute("transform", `translate(${l.off.x},${l.off.y})`);
 		const drawn = l.layout.prims.map((p) => {
@@ -33143,15 +33144,16 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 		});
 		if (ghosts.childElementCount) {
 			next.svg.prepend(ghosts);
-			for (const [dir, cs] of leaving) for (const c of cs) moves.push(anim(c, [{
+			const gone = (c, p) => p.then(() => c.remove());
+			for (const [dir, cs] of leaving) for (const c of cs) moves.push(gone(c, anim(c, [{
 				transform: "none",
 				opacity: 1
 			}, {
 				transform: `${AWAY[dir]} scale(.9)`,
 				opacity: 0
-			}], f.ms * 1.1));
+			}], f.ms * 1.1)));
 			const rest = [...ghosts.children].filter((c) => ![...leaving.values()].some((cs) => cs.includes(c)));
-			for (const c of rest) moves.push(anim(c, [{ opacity: 1 }, { opacity: 0 }], f.ms * .8));
+			for (const c of rest) moves.push(gone(c, anim(c, [{ opacity: 1 }, { opacity: 0 }], f.ms * .8)));
 		}
 		await Promise.all(moves);
 		ghosts.remove();

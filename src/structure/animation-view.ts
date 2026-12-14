@@ -131,6 +131,8 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         s.setAttribute('aria-label', plan.title ?? 'Animated structure diagram');
         // A little larger than a diagram in a panel (it is the presentation's subject); shrinks to the room it is given.
         s.style.width = `${Math.round((x1 - x0) * 1.35)}px`;
+        // Its shape, for a host that fits it to the room (the Animation tab): the box is the drawing's, never wider.
+        s.style.setProperty('--ar', String((x1 - x0) / (y1 - y0)));
         const g = document.createElementNS(NS, 'g');g.setAttribute('transform', `translate(${l.off.x},${l.off.y})`);
         const drawn = l.layout.prims.map(p => {
             const e = draw(p), own = ownerOf(p), el = elementOf(own);
@@ -338,9 +340,12 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         });
         if (ghosts.childElementCount) {
             next.svg.prepend(ghosts);
-            for (const [dir, cs] of leaving) for (const c of cs) moves.push(anim(c, [{transform: 'none', opacity: 1}, {transform: `${AWAY[dir as NonNullable<Fx['dir']>]} scale(.9)`, opacity: 0}], f.ms * 1.1));
+            // Each copy goes the moment it has left: kept until the slowest change ends, it would be drawn whole again
+            // (its animation over, nothing holds it faded) and the value would seem to come back.
+            const gone = (c: Element, p: Promise<unknown>) => p.then(() => c.remove());
+            for (const [dir, cs] of leaving) for (const c of cs) moves.push(gone(c, anim(c, [{transform: 'none', opacity: 1}, {transform: `${AWAY[dir as NonNullable<Fx['dir']>]} scale(.9)`, opacity: 0}], f.ms * 1.1)));
             const rest = [...ghosts.children].filter(c => ![...leaving.values()].some(cs => cs.includes(c)));
-            for (const c of rest) moves.push(anim(c, [{opacity: 1}, {opacity: 0}], f.ms * 0.8));
+            for (const c of rest) moves.push(gone(c, anim(c, [{opacity: 1}, {opacity: 0}], f.ms * 0.8)));
         }
         await Promise.all(moves);
         ghosts.remove();

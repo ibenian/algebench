@@ -5771,11 +5771,16 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 /* It fills the tab: the drawing scaled to the room left by the bar, the counter and the caption. */
 .code-animation > .sv-anim-overlay.docked .sv-anim-body { display: flex; overflow: hidden; padding: 6px 8px; }
 .code-animation > .sv-anim-overlay.docked .sv-figure.sv-anim { flex: 1 1 auto; min-height: 0; width: 100%; }
-.code-animation > .sv-anim-overlay.docked .sv-anim-frame { flex: 1 1 auto; min-height: 0; width: 100%; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame { flex: 1 1 auto; min-height: 0; width: 100%; container-type: size; }
 .code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-svg { width: 100% !important; height: 100%; max-width: none; }
 /* The Animation tab's size tools (A− · size · A+, --anim-zoom): the drawing scales within its card, and its words with it;
    larger than the default, it grows past the card, which scrolls. */
-.code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-svg { width: calc(100% * var(--anim-zoom, 1)) !important; height: calc(100% * var(--anim-zoom, 1)); margin: auto; }
+/* The box is the drawing's own shape (--ar, its width over its height) fitted to the room, so a narrow drawing leaves no
+   empty width beside it to scroll through. */
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-svg { width: calc(min(100cqw, 100cqh * var(--ar, 1)) * var(--anim-zoom, 1)) !important;
+    height: calc(min(100cqh, 100cqw / var(--ar, 1)) * var(--anim-zoom, 1)); margin: 0 auto; }
+/* The next frame fading in over it stays centred with it. */
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-anim-over { right: 0; }
 .code-animation > .sv-anim-overlay.docked :is(.sv-anim-caption, .sv-anim-work) { zoom: var(--anim-zoom, 1); }
 .code-animation.anim-enlarged > .sv-anim-overlay.docked .sv-anim-frame { overflow: auto; }
 /* A narrow tab: the title on its own line, the buttons wrapping under it. */
