@@ -184,7 +184,10 @@ class StructureAnimationSig(dspy.Signature):
                                           "links), to reuse from; `none` when there is none")
 
     title: str = dspy.OutputField(desc="a short title for the animation, a few words")
-    layout: str = dspy.OutputField(desc="how the shapes are arranged: column (one under another, the default) or row")
+    layout: str = dspy.OutputField(desc="how the shapes are arranged: column (one under another, the default) or row. "
+                                        "It is shown in a narrow panel, about 70 characters across: row only for two or "
+                                        "three small shapes whose cells, labels and notes side by side fit that width; "
+                                        "more shapes, or wider ones, go in a column")
     shapes: list[AnimShape] = dspy.OutputField(desc="the scene's shapes, as they start")
     steps: list[AnimStep] = dspy.OutputField(desc="the steps, in order")
 
