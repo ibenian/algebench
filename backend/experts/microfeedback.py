@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
+from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, SerializerFunctionWrapHandler, model_serializer
 
@@ -66,13 +66,19 @@ class Achievement(BaseModel):
         return out
 
 
+#: Visual Cue: the Algorithm Recipe's ids carry this prefix, so one list of ids names elements of both drawings.
+RECIPE_PREFIX = "recipe:"
+
+
 class VisualContext(BaseModel):
-    """Visual Cue, as a request sends it: the code's pre-authored structure diagram (as the lesson has it), the ids of
-    its elements a cue may name, and those revealed already in this session."""
+    """Visual Cue, as a request sends it: the code's pre-authored structure diagram and its Algorithm Recipe (as the
+    lesson has them; either may be missing), the ids of their elements a cue may name (the recipe's prefixed with
+    ``RECIPE_PREFIX``), and those revealed already in this session."""
 
     model_config = ConfigDict(extra="forbid")
 
-    diagram: dict[str, Any]
+    diagram: Optional[dict[str, Any]] = None
+    recipe: Optional[dict[str, Any]] = None
     ids: list[str] = Field(default_factory=list, max_length=MAX_VISUAL_IDS)
     revealed: list[str] = Field(default_factory=list, max_length=MAX_VISUAL_IDS)
 
@@ -111,8 +117,11 @@ the most meaningful first; don't fill a quota."""
 
 #: Visual Cue: the rules, told with the achievement rules (they apply only when `visual` holds a diagram).
 VISUAL_CUE_RULES = """`visual` may hold a structure diagram of this code (VISUAL CUE): the data structures, values and connections the
-algorithm turns on, pre-authored and hidden from the learner. Each element they have shown they understand is
-revealed, one by one, as they write it. To reveal an element, put an event `visual_cue: <id>` in `achievements`, in
+algorithm turns on, pre-authored and hidden from the learner; and its ALGORITHM RECIPE, the steps of the solution as a
+short cheat sheet, also hidden. Each element of either they have shown they understand is revealed, one by one, as
+they write it: the two work the same way, and one piece of code may reveal elements of both (the map in the diagram
+and the recipe step that creates it). The recipe's ids start with `recipe:`; reveal a recipe step once their code
+does what it says, by meaning. To reveal an element, put an event `visual_cue: <id>` in `achievements`, in
 the order things should appear (an achievement, then what it reveals, is the usual rhythm; a cue may also stand alone,
 and one achievement may reveal several elements or none). The ids are exactly those listed under `ids`: an element of a
 structure (`seen`, `seen.a.value`), a whole shape, a group, a label or formula shape, or a connection (a link,
@@ -134,8 +143,9 @@ ACHIEVEMENTS_DESC = ("microfeedback: up to three NEW conceptual achievements sho
                      "on the line or two that show it (never a summary of the whole solution), the most meaningful first, "
                      "with any Visual Cue events (`visual_cue`) placed where they should play; [] when the new lines "
                      "are routine and reveal nothing")
-VISUAL_DESC = ("Visual Cue: the code's structure diagram as JSON, then `ids:` the element ids a visual_cue may name, then "
-               "`revealed:` those already shown; empty when this code has no diagram")
+VISUAL_DESC = ("Visual Cue: the code's structure diagram as JSON (`diagram:`), its Algorithm Recipe as JSON (`recipe:`, "
+               "its ids prefixed `recipe:`), then `ids:` the element ids a visual_cue may name, then `revealed:` those "
+               "already shown; empty when this code has neither")
 
 
 def with_achievements(sig, context: str):
@@ -156,11 +166,12 @@ def achieved_input(achieved: list[Achieved]) -> str:
 def visual_input(visual: VisualContext | None) -> str:
     """The diagram for the model: its JSON (compact, capped), the ids a cue may name and those already revealed; empty
     without one."""
-    if visual is None:
+    if visual is None or (visual.diagram is None and visual.recipe is None):
         return ""
-    diagram = json.dumps(visual.diagram, ensure_ascii=False, separators=(",", ":"))[:MAX_VISUAL_CHARS]
+    def body(d: dict[str, Any] | None) -> str:
+        return json.dumps(d, ensure_ascii=False, separators=(",", ":"))[:MAX_VISUAL_CHARS] if d else "none"
     revealed = set(visual.revealed)
-    return "\n".join([diagram, "ids: " + ", ".join(visual.ids),
+    return "\n".join(["diagram: " + body(visual.diagram), "recipe: " + body(visual.recipe), "ids: " + ", ".join(visual.ids),
                       "revealed: " + (", ".join(i for i in visual.ids if i in revealed) or "none")])
 
 

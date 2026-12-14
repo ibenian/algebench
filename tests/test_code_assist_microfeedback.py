@@ -42,7 +42,7 @@ def test_a_pairing_turn_reveals_visual_cue_elements_in_order(monkeypatch):
     visual = {"diagram": {"items": [{"kind": "set", "id": "met", "items": []}]}, "ids": ["met"], "revealed": []}
     out, seen = _run(monkeypatch, [_ach("seen-set", 2, 2), Achievement(visual_cue="met"), Achievement(visual_cue="ghost")],
                      visual=visual)
-    assert seen["visual"].startswith('{"items"')
+    assert seen["visual"].startswith('diagram: {"items"')
     assert [a.get("visual_cue") or a["concept"] for a in out["achievements"]] == ["seen-set", "met"]
 
 

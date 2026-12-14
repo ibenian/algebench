@@ -134,8 +134,9 @@ const MODE_INFO:Record<StructureMode,{title:string;icon:string}>={
 /** A top-level block of the code (a function, or code outside any), named by its `def` when it has one. */
 export interface CodeBlock { name: string; from: number; to: number; /** False for a function the step's run never enters: it can be typed, not jumped to. */ run?: boolean }
 /** What Type along has revealed of a file's diagram (Visual Cue), for the Structure tab while the code is hidden. */
-let structureRevealed: (path: string) => string[] | 'all' | null = () => null;
-export function setStructureReveal(fn: (path: string) => string[] | 'all' | null): void { structureRevealed = fn; }
+let structureRevealed: (path: string, recipe: boolean) => string[] | 'all' | null = () => null;
+/** What Type along has revealed of a file's structure diagram, or (`recipe`) of its Algorithm Recipe. */
+export function setStructureReveal(fn: (path: string, recipe: boolean) => string[] | 'all' | null): void { structureRevealed = fn; }
 
 export interface CodeView { file: CodeFile; from: number; to: number; running: boolean;
     /** Paired pseudocode whose code runs where it has no section of its own: nothing to type now (the block in hand stays). */
@@ -333,7 +334,7 @@ export function setupCodePanel(): void {
         const box=structPane.getBoundingClientRect();
         const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
         // Hidden with the code: the tutor sees what the learner does, no more.
-        const shown=veiled?structureRevealed(selected.path)??[]:'all';
+        const shown=veiled?structureRevealed(selected.path,false)??[]:'all';
         return {where:STRUCTURE_PLACE,path:selected.path,visible,diagram,...(shown!=='all'?{revealed:shown,mode:'partial'}:{})};
     });
     // The recipe drawn above the illustration, in the chat's context too: whole while the tab shows it.
@@ -342,17 +343,20 @@ export function setupCodePanel(): void {
         if(!selected||!recipe)return null;
         const box=structPane.getBoundingClientRect();
         const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
-        return {where:`${STRUCTURE_PLACE}, drawn first, above the illustration`,path:selected.path,title:String(recipe.title??''),recipe:true,visible,diagram:recipe};
+        const shown=veiled?structureRevealed(selected.path,true)??[]:'all';
+        return {where:`${STRUCTURE_PLACE}, drawn first, above the illustration`,path:selected.path,title:String(recipe.title??''),recipe:true,visible,diagram:recipe,...(shown!=='all'?{revealed:shown,mode:'partial'}:{})};
     });
     /** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
      *  revealed (and the diagram's given inputs), the rest as wordless silhouettes; all of it once the code shows. */
     const veilNote=document.createElement('div');veilNote.className='code-structure-veil';
     veilNote.textContent='Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.';
     function paintStructureVeil(){
-        if(!drawnDiagram||!selected)return;
-        const shown=veiled?structureRevealed(selected.path)??[]:'all';
-        discloseStructure(drawnDiagram,shown,shown!=='all',{animate:settings.animateReveals});
-        if(shown!=='all')structPane.prepend(veilNote);else veilNote.remove();
+        if(!selected||(!drawnDiagram&&!drawnRecipeIll))return;
+        // The structure and its recipe alike: each as far as Type along has revealed it.
+        const shown=veiled?structureRevealed(selected.path,false)??[]:'all',recipeShown=veiled?structureRevealed(selected.path,true)??[]:'all';
+        if(drawnDiagram)discloseStructure(drawnDiagram,shown,shown!=='all',{animate:settings.animateReveals});
+        if(drawnRecipeIll)discloseStructure(drawnRecipeIll.rendered,recipeShown,recipeShown!=='all',{animate:settings.animateReveals});
+        if((drawnDiagram&&shown!=='all')||(drawnRecipeIll&&recipeShown!=='all'))structPane.prepend(veilNote);else veilNote.remove();
     }
     window.addEventListener('algebench:structurereveal',()=>paintStructureVeil());
     // The animations pinned for this step (structure/animation-store.ts): listed under the Animation tab's ⋯; one
@@ -603,6 +607,7 @@ export function setupCodePanel(): void {
             illustrationTools(box,recipe as unknown as Record<string,unknown>,null);
             const title=`Algorithm Recipe: ${String(recipe.title??selected?.path??'')}`;
             drawnRecipeIll={id:'recipe',title,rendered,host:box};
+            paintStructureVeil();
             recipeUnask=enableStructureAsk(box,()=>selected?{rendered,place:{where:`${STRUCTURE_PLACE}, drawn first, above the illustration`,path:selected.path,title:String(recipe.title??''),recipe:true}}:null);
         }
         added.forEach((d,k)=>{

@@ -34813,6 +34813,11 @@ var ILLUSTRATION_PROMPTS = [
 		prompt: "An optimization paths diagram for the problem this code solves, as one item of kind \"decision\" read top down: the root is the simplest correct solution, and each step down is an optimization of the one above. A solution that is improved on further is a question node whose question names it, its time and space complexity and its bottleneck, in at most about 80 characters (\"Brute force · O(n²), O(1) · bottleneck: rescans every pair\"). Each branch from it is one optimization, labelled with the key observation and the technique it enables, short (\"sorted → two pointers\", \"seen before? → hash set\"). A solution not improved on further is a leaf: \"choose\" its name, \"time\", \"space\", and \"why\" the trade-off it makes. Where different observations lead different ways (less time for more memory, or an approximate answer), give each its own branch. Mark with \"best\" the one this code takes, when it is one of them. At most four levels and about six leaves: only the steps that change the complexity."
 	},
 	{
+		label: "Compare alternatives",
+		description: "The ways to solve this problem side by side: the idea, the cost, when to pick each",
+		prompt: "A comparison of the alternative solutions to the problem this code solves, as one table item. A row per approach, in the order they improve: the brute force first, then each better one, this code's own approach among them (its row's \"tone\": \"accent\"). The columns: \"approach\" (its name, at most four words), \"key idea\" (at most eight words: what it does differently), \"time\" and \"space\" (O(…), in the problem's own terms: its n, k or L), and \"pick it when\" (at most six words). Give the \"good\" tone to the row that wins in the usual case and the \"warn\" tone for one that only wins under a condition (a huge input, a stream, tight memory). Three to five approaches, only real ones for this problem; when the lesson names alternatives of this code, include them. The caption names the one trade-off that decides between the best two. Every cell short: the table must fit a narrow panel."
+	},
+	{
 		label: "What if",
 		description: "Variations of the problem, one change at a time: what still works, what must change",
 		prompt: "A \"what if\" diagram for the problem this code solves, as one item of kind \"decision\": the root is the problem as stated, its question naming this code's approach and complexity in at most about 80 characters (\"As stated: sliding log · O(1) amortized, O(limit) space\"). Each branch changes exactly one assumption, constraint or requirement, labelled with it (\"many servers\", \"limit of 10⁶\", \"must be exact\", \"input arrives as a stream\", \"updates too\"): pick the variations that matter most in an interview or in production. Each leaf is the solution under that change: \"choose\" the algorithm and data structure, \"time\", \"space\", and \"why\" in about eight words: what changes, and whether the old code would still be correct. Use the \"good\" tone for a leaf the current approach survives with a small change, and the \"bad\" tone for one that needs a fundamentally different approach; say so in the caption. Four or five variations, one level deep unless a variation splits on a further choice, and every label short: the diagram must fit a narrow panel."
@@ -35718,6 +35723,7 @@ var MODE_INFO = {
 };
 /** What Type along has revealed of a file's diagram (Visual Cue), for the Structure tab while the code is hidden. */
 var structureRevealed = () => null;
+/** What Type along has revealed of a file's structure diagram, or (`recipe`) of its Algorithm Recipe. */
 function setStructureReveal(fn) {
 	structureRevealed = fn;
 }
@@ -35960,7 +35966,7 @@ function setupCodePanel() {
 		if (!selected || !diagram) return null;
 		const box = structPane.getBoundingClientRect();
 		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
-		const shown = veiled ? structureRevealed(selected.path) ?? [] : "all";
+		const shown = veiled ? structureRevealed(selected.path, false) ?? [] : "all";
 		return {
 			where: STRUCTURE_PLACE,
 			path: selected.path,
@@ -35977,13 +35983,18 @@ function setupCodePanel() {
 		if (!selected || !recipe) return null;
 		const box = structPane.getBoundingClientRect();
 		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
+		const shown = veiled ? structureRevealed(selected.path, true) ?? [] : "all";
 		return {
 			where: `${STRUCTURE_PLACE}, drawn first, above the illustration`,
 			path: selected.path,
 			title: String(recipe.title ?? ""),
 			recipe: true,
 			visible,
-			diagram: recipe
+			diagram: recipe,
+			...shown !== "all" ? {
+				revealed: shown,
+				mode: "partial"
+			} : {}
 		};
 	});
 	/** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
@@ -35992,10 +36003,11 @@ function setupCodePanel() {
 	veilNote.className = "code-structure-veil";
 	veilNote.textContent = "Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.";
 	function paintStructureVeil() {
-		if (!drawnDiagram || !selected) return;
-		const shown = veiled ? structureRevealed(selected.path) ?? [] : "all";
-		discloseStructure(drawnDiagram, shown, shown !== "all", { animate: settings.animateReveals });
-		if (shown !== "all") structPane.prepend(veilNote);
+		if (!selected || !drawnDiagram && !drawnRecipeIll) return;
+		const shown = veiled ? structureRevealed(selected.path, false) ?? [] : "all", recipeShown = veiled ? structureRevealed(selected.path, true) ?? [] : "all";
+		if (drawnDiagram) discloseStructure(drawnDiagram, shown, shown !== "all", { animate: settings.animateReveals });
+		if (drawnRecipeIll) discloseStructure(drawnRecipeIll.rendered, recipeShown, recipeShown !== "all", { animate: settings.animateReveals });
+		if (drawnDiagram && shown !== "all" || drawnRecipeIll && recipeShown !== "all") structPane.prepend(veilNote);
 		else veilNote.remove();
 	}
 	window.addEventListener("algebench:structurereveal", () => paintStructureVeil());
@@ -36427,6 +36439,7 @@ function setupCodePanel() {
 				rendered,
 				host: box
 			};
+			paintStructureVeil();
 			recipeUnask = enableStructureAsk(box, () => selected ? {
 				rendered,
 				place: {
@@ -65541,7 +65554,7 @@ function setupCodePractice() {
 	*/
 	async function celebrate(found, from) {
 		console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
-		const v = visualOf();
+		const v = cueSet();
 		const open = /* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []]);
 		const inside = (id) => id.split(".").some((_, k, parts) => k > 0 && open.has(parts.slice(0, k).join(".")));
 		const ctx = v ? {
@@ -65568,10 +65581,10 @@ function setupCodePractice() {
 		}
 		persist();
 		const mine = attempt;
-		const showing = () => visualOf()?.rendered?.drawn.filter((e) => !e.classList.contains("sv-concealed")).length ?? 0;
+		const showing = () => [visualOf(), recipeVisOf()].reduce((k, l) => k + (l?.rendered?.drawn.filter((e) => !e.classList.contains("sv-concealed")).length ?? 0), 0);
 		await micro.play(plan, (id) => {
 			if (attempt !== mine || !pendingCues.delete(id)) return false;
-			const could = visualSeen() && structBox.open && visualMode() !== "full" && !visualDone(), before = showing();
+			const could = visualSeen() && layerOf(id).box.open && visualMode() !== "full" && !visualDone(), before = showing();
 			paintVisual();
 			return could && showing() > before;
 		}, pointAtCue);
@@ -65589,8 +65602,8 @@ function setupCodePractice() {
 	* round it (underlines a wide one), holds a moment, and the mark goes; the next reveal waits for it. Not while a presentation has the pointer, nor when the
 	* element isn't on screen (its Illustration section folded away, or scrolled off).
 	*/
-	async function pointAtCue(id) {
-		const r = visualOf()?.rendered;
+	async function pointAtCue(cue) {
+		const { layer, box, id } = layerOf(cue), r = layer?.rendered, structBox = box;
 		if (!r || presenting() || !visualSeen() || !structBox.open) return;
 		const where = () => structBox.open && visualSeen() ? seenWithin(structureRect(r, id), visualStage) : null;
 		await scrollRectIntoView(structureRect(r, id), visualStage);
@@ -65599,43 +65612,69 @@ function setupCodePractice() {
 		if (!at) return;
 		await pointerMark(where, at.width > at.height * 2.5 ? "underline" : "circle", POINT_HOLD_MS);
 	}
-	/**
-	* Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown
-	* as the attempt has revealed it. What to reveal is the expert's alone, named in its answer (`celebrate`); here it
-	* is kept, sent back, and drawn. Whether it is on screen changes nothing but the drawing: the expert is told of
-	* the diagram, and cues are kept, with the code alone in view too.
-	*/
-	let vis = null;
+	let vis = null, rvis = null;
+	/** A cue naming an element of the Algorithm Recipe carries this prefix (backend RECIPE_PREFIX). */
+	const RECIPE_CUE = "recipe:";
 	/** A hint is on screen (Visual Hint): its button waits for it to fade out. */
 	let hinting = false;
 	/** Cues kept on the attempt but not played yet: the view shows them in their turn. */
 	const pendingCues = /* @__PURE__ */ new Set();
-	function visualOf() {
-		const source = current?.file.structure;
-		if (!source || !current) return vis = null;
+	/** One of the two drawings Visual Cue reveals, for the code being typed: built once per file and function. */
+	function layer(had, source, host) {
+		if (!source || !current) return null;
 		const fn = blockFunction() || null;
-		if (vis?.source !== source || vis.fn !== fn) {
-			const json = scopeDiagram(source, fn), n = normalizeDiagram(json);
-			vis = {
-				source,
-				fn,
-				json,
-				ids: new Set(elementIds(n)),
-				given: n.diagram?.given ?? [],
-				rendered: null
-			};
-			visualHost.replaceChildren();
-		}
-		return vis;
+		if (had?.source === source && had.fn === fn) return had;
+		const json = scopeDiagram(source, fn), n = normalizeDiagram(json);
+		host.replaceChildren();
+		return {
+			source,
+			fn,
+			json,
+			ids: new Set(elementIds(n)),
+			given: n.diagram?.given ?? [],
+			rendered: null
+		};
 	}
+	/** The structure diagram, revealed as the code builds it. */
+	function visualOf() {
+		return vis = layer(vis, current?.file.structure, visualHost);
+	}
+	/** The Algorithm Recipe, revealed the same way: its ids are cued with the prefix RECIPE_CUE. */
+	function recipeVisOf() {
+		return rvis = layer(rvis, current?.file.recipe, recipeHost);
+	}
+	/** Every id a cue may name, of both drawings (the recipe's prefixed), and those given from the start. */
+	function cueSet() {
+		const v = visualOf(), r = recipeVisOf();
+		if (!v && !r) return null;
+		return {
+			ids: /* @__PURE__ */ new Set([...v?.ids ?? [], ...[...r?.ids ?? []].map((id) => RECIPE_CUE + id)]),
+			given: [...v?.given ?? [], ...(r?.given ?? []).map((id) => RECIPE_CUE + id)]
+		};
+	}
+	/** The drawing a cue names, its section, and the id within it. */
+	function layerOf(cue) {
+		return cue.startsWith(RECIPE_CUE) ? {
+			layer: recipeVisOf(),
+			box: recipeBox,
+			id: cue.slice(7)
+		} : {
+			layer: visualOf(),
+			box: structBox,
+			id: cue
+		};
+	}
+	/** Of the attempt's reveals (played already), those of one drawing, by its own ids. */
+	const revealedIn = (recipe, ids = (attempt.revealed ?? []).filter((id) => !pendingCues.has(id))) => recipe ? ids.filter((id) => id.startsWith(RECIPE_CUE)).map((id) => id.slice(7)) : ids.filter((id) => !id.startsWith(RECIPE_CUE));
 	/** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
 	function visualContext() {
-		const v = visualOf();
+		const v = cueSet(), d = visualOf()?.json, r = recipeVisOf()?.json;
 		const open = /* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []]);
 		const inside = (id) => id.split(".").some((_, k, parts) => k > 0 && open.has(parts.slice(0, k).join(".")));
 		const revealed = visualDone() ? [...v?.ids ?? []] : [.../* @__PURE__ */ new Set([...open, ...[...v?.ids ?? []].filter(inside)])];
 		return v ? {
-			diagram: v.json,
+			...d ? { diagram: d } : {},
+			...r ? { recipe: r } : {},
 			ids: [...v.ids].slice(0, 1e3),
 			revealed: revealed.filter((id) => v.ids.has(id)).slice(0, 1e3)
 		} : null;
@@ -65648,7 +65687,7 @@ function setupCodePractice() {
 	function paintVisual() {
 		pinnedList.refresh();
 		window.dispatchEvent(new CustomEvent("algebench:structurereveal"));
-		const v = visualOf(), on = !!(v || recipeOf()) && focused;
+		const v = visualOf(), rv = recipeVisOf(), on = !!(v || rv) && focused;
 		const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === "visual";
 		root.classList.toggle("cp-has-visual", on);
 		root.classList.toggle("cp-visual-docked", docked);
@@ -65666,44 +65705,33 @@ function setupCodePractice() {
 		dockBtn.setAttribute("aria-label", dockBtn.title);
 		if (docked) work.style.setProperty("--cp-visual-w", prefs.visualWidth ? `${prefs.visualWidth}px` : "40%");
 		if (visual.hidden) return;
-		paintRecipe();
-		visualModes.hidden = hintBtn.hidden = !v;
-		if (!v) {
-			structBox.hidden = true;
-			visualEmpty.hidden = true;
-			return;
-		}
-		structBox.hidden = false;
-		const shown = visualMode() === "full" || visualDone() ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
-		const silhouettes = visualMode() === "partial";
-		if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {
-			reveal: shown,
-			silhouettes,
-			showProblems: false
-		});
-		else discloseStructure(v.rendered, shown, silhouettes, { animate: true });
-		paintEmpty(shown === "all" || silhouettes);
+		const all = visualMode() === "full" || visualDone(), silhouettes = visualMode() === "partial";
+		const paint = (l, box, host, recipe) => {
+			box.hidden = !l;
+			if (!l) return;
+			const shown = all ? "all" : revealedIn(recipe);
+			if (!l.rendered) l.rendered = renderStructure(host, l.json, {
+				reveal: shown,
+				silhouettes,
+				showProblems: false
+			});
+			else discloseStructure(l.rendered, shown, silhouettes, { animate: true });
+		};
+		paint(v, structBox, visualHost, false);
+		paint(rv, recipeBox, recipeHost, true);
+		paintEmpty(all || silhouettes);
 		paintHint();
 	}
 	/** "The structure appears here…" while nothing of the diagram shows (a hint showing the next piece counts). */
 	function paintEmpty(showing = false) {
-		const r = vis?.rendered;
-		visualEmpty.hidden = showing || hinting || !r || !r.drawn.every((e) => e.classList.contains("sv-concealed"));
+		const drawn = [vis?.rendered, rvis?.rendered].flatMap((r) => r?.drawn ?? []);
+		visualEmpty.hidden = showing || hinting || !drawn.length || !drawn.every((e) => e.classList.contains("sv-concealed"));
 	}
-	/** The recipe of the code being typed, drawn once per file (the same renderer). */
+	/** The recipe of the code being typed. */
 	const recipeOf = () => current?.file.recipe ?? null;
-	let drawnRecipe = null, recipeRendered = null;
-	function paintRecipe() {
-		const r = recipeOf();
-		recipeBox.hidden = !r;
-		if (r === drawnRecipe) return;
-		drawnRecipe = r;
-		recipeHost.replaceChildren();
-		recipeRendered = r ? renderStructure(recipeHost, r, { showProblems: false }) : null;
-	}
 	/** The element a hint would show: the coach's last named next, when it is still to be revealed. */
 	const hintTarget = () => {
-		const v = visualOf(), h = attempt.hint;
+		const v = cueSet(), h = attempt.hint;
 		return v && h && !visualDone() && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
 	};
 	function paintHint() {
@@ -65714,17 +65742,17 @@ function setupCodePractice() {
 	/** Fades the next element in, holds it a moment, and fades it out: drawn only, revealed by nothing. */
 	const HINT_MS = 1800;
 	hintBtn.addEventListener("click", () => {
-		const v = visualOf(), target = hintTarget();
-		if (!v?.rendered?.svg || !target || hinting || visualMode() === "full") return;
+		const target = hintTarget(), at = target ? layerOf(target) : null, v = at?.layer, recipe = at?.box === recipeBox;
+		if (!v?.rendered?.svg || !at || hinting || visualMode() === "full") return;
 		hinting = true;
 		paintHint();
 		paintEmpty();
 		const svg = v.rendered.svg, silhouettes = visualMode() === "partial";
-		const base = () => (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
+		const base = () => revealedIn(recipe);
 		svg.classList.add("sv-hinting");
-		discloseStructure(v.rendered, [...base(), target], silhouettes);
+		discloseStructure(v.rendered, [...base(), at.id], silhouettes);
 		window.setTimeout(() => {
-			if (vis === v && v.rendered) discloseStructure(v.rendered, visualMode() === "full" ? "all" : base(), visualMode() === "partial");
+			if ((recipe ? rvis : vis) === v && v.rendered) discloseStructure(v.rendered, visualMode() === "full" ? "all" : base(), visualMode() === "partial");
 			window.setTimeout(() => {
 				svg.classList.remove("sv-hinting");
 				hinting = false;
@@ -65742,8 +65770,8 @@ function setupCodePractice() {
 		}
 	} : null);
 	const RECIPE_PLACE = `${VISUAL_PLACE}, its Algorithm Recipe under the diagram`;
-	enableStructureAsk(recipeHost, () => recipeRendered && current ? {
-		rendered: recipeRendered,
+	enableStructureAsk(recipeHost, () => rvis?.rendered && current ? {
+		rendered: rvis.rendered,
 		place: {
 			where: RECIPE_PLACE,
 			path: current.file.path,
@@ -65752,21 +65780,24 @@ function setupCodePractice() {
 		}
 	} : null);
 	registerStructureSurface("type-along-recipe", () => {
-		const r = recipeOf();
+		const r = recipeVisOf();
 		if (!r || !current || root.hidden) return null;
+		const revealed = [.../* @__PURE__ */ new Set([...r.given, ...revealedIn(true)])];
 		return {
 			where: RECIPE_PLACE,
 			path: current.file.path,
-			title: String(r.title ?? ""),
+			title: String(recipeOf()?.title ?? ""),
 			recipe: true,
 			visible: focused && visualSeen() && recipeBox.open,
-			diagram: r
+			diagram: r.json,
+			revealed,
+			mode: visualDone() ? "full" : visualMode()
 		};
 	});
 	registerStructureSurface("type-along", () => {
 		const v = visualOf();
 		if (!v || !current || root.hidden) return null;
-		const revealed = [.../* @__PURE__ */ new Set([...v.given, ...(attempt.revealed ?? []).filter((id) => !pendingCues.has(id))])];
+		const revealed = [.../* @__PURE__ */ new Set([...v.given, ...revealedIn(false)])];
 		return {
 			where: VISUAL_PLACE,
 			path: current.file.path,
@@ -65776,12 +65807,12 @@ function setupCodePractice() {
 			mode: visualDone() ? "full" : visualMode()
 		};
 	});
-	setStructureReveal((path) => current && current.file.path === path ? visualDone() ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id)) : null);
+	setStructureReveal((path, recipe) => current && current.file.path === path ? visualDone() ? "all" : revealedIn(recipe) : null);
 	/** Complete: marked so by a success, or (an attempt from before) by the success cheers it already had. */
 	const visualDone = () => !!attempt.visualDone || !!score?.typedAll || attempt.celebrated.some((id) => id === "block" || id === "meaning" || id === "typed");
 	/** The code is complete (a success): Visual Cue shows the whole diagram from now on, as Full does; Reset hides it again. */
 	function completeVisual() {
-		if (!visualOf()) return;
+		if (!cueSet()) return;
 		if (!attempt.visualDone) {
 			attempt.visualDone = true;
 			attempt.hint = void 0;

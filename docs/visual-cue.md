@@ -144,6 +144,19 @@ None of the three changes what is revealed.
   Type along has revealed and the given inputs, with everything else as wordless silhouettes. A note says so, and the
   tutor is told only that much.
 
+## The Algorithm Recipe
+
+A code file's `recipe` (its steps as a cheat sheet, drawn under the diagram) is revealed exactly as the diagram is:
+
+- **Told to the expert beside it.** `visual` carries `recipe` next to `diagram` (either may be missing), and `ids`
+  lists the recipe's ids with the prefix `recipe:` (`recipe:s2`, `recipe:link-1`). One list, one set of checks: a
+  cue, a hint or a reveal names either drawing.
+- **One piece of code may reveal both:** the map in the diagram and the recipe step that creates it.
+- **The same view.** Hidden, Partial and Full, the hint, the laser pointer, completion and Reset apply to both. A
+  recipe with no diagram is revealed too.
+- **The Code panel follows it too.** With the code hidden, its recipe shows only what Type along has revealed, as its
+  diagram does.
+
 ## Authoring
 
 Any diagram works as it is. Three optional fields help Visual Cue:

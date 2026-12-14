@@ -78,9 +78,31 @@ def test_without_a_diagram_the_model_is_told_none_and_no_cue_survives(monkeypatc
 
 def test_the_model_is_shown_the_diagram_its_ids_and_what_is_revealed(monkeypatch):
     _, seen = _run(monkeypatch, [], visual={**VISUAL, "revealed": ["seen"]})
-    diagram, ids, revealed = seen["visual"].split("\n")
-    assert '"id":"lookup"' in diagram
+    diagram, recipe, ids, revealed = seen["visual"].split("\n")
+    assert diagram.startswith("diagram: ") and '"id":"lookup"' in diagram and recipe == "recipe: none"
     assert ids == "ids: seen, need, lookup" and revealed == "revealed: seen"
+
+
+RECIPE = {"items": [{"kind": "list", "id": "steps", "items": ["make a map", "look up goal - v"]}]}
+
+
+def test_the_recipe_is_revealed_as_the_diagram_is(monkeypatch):
+    """The recipe goes to the model beside the diagram; its ids (prefixed `recipe:`) are cued, checked and hinted the
+    same way, and the code may reveal elements of both."""
+    visual = {**VISUAL, "recipe": RECIPE, "ids": [*VISUAL["ids"], "recipe:steps.0", "recipe:steps.1"],
+              "revealed": ["recipe:steps.0"]}
+    out, seen = _run(monkeypatch, [_cue("seen"), _cue("recipe:steps.0"), _cue("recipe:steps.1"), _cue("recipe:ghost"),
+                                   Achievement(next_cue="lookup")], visual=visual)
+    lines = seen["visual"].split("\n")
+    assert lines[1].startswith('recipe: {"items"') and "recipe:steps.1" in lines[2] and lines[3] == "revealed: recipe:steps.0"
+    assert out == [{"visual_cue": "seen"}, {"visual_cue": "recipe:steps.1"}, {"next_cue": "lookup"}]
+
+
+def test_a_recipe_alone_is_still_revealed(monkeypatch):
+    visual = {"recipe": RECIPE, "ids": ["recipe:steps.0"], "revealed": []}
+    out, seen = _run(monkeypatch, [_cue("recipe:steps.0")], visual=visual)
+    assert seen["visual"].startswith("diagram: none\nrecipe: ")
+    assert out == [{"visual_cue": "recipe:steps.0"}]
 
 
 def test_cues_and_achievements_keep_the_experts_order_and_a_cue_is_compact(monkeypatch):
