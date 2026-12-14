@@ -1935,6 +1935,18 @@
         {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 40, "label": "Brute force · 4 goes to the end: the most recent."},
         {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 41, "label": "Brute force · get(4) returns 40."},
         {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 42, "label": "Brute force · Done: right answers, but each touch scanned the list (7 steps for 9 calls; it grows with capacity)."}
+      ],
+      "alternatives": [
+        {
+          "id": "lru",
+          "title": "An LRU cache",
+          "prompt": "Compare what each get and put costs, and why: a list searched and shifted against a map into a doubly linked list; what the lock adds when threads share the cache, and what it costs them.",
+          "members": [
+            {"function": "LRUCache", "label": "A list in use order", "approach": "A dict of values and a list of keys, least recent first: every use searches and moves a key. O(n) a call.", "when": "A first version in an interview, or a cache of a handful of keys."},
+            {"file": "lru-cache", "function": "LRUCache", "label": "Map + doubly linked list", "approach": "The map finds a key's node; the list unlinks it and relinks it at the front. O(1) a call.", "when": "The answer expected: every call O(1)."},
+            {"file": "lru-locked", "function": "ThreadSafeLRUCache", "label": "O(1), behind a lock", "approach": "The O(1) cache with every call under one lock, so threads never see a half-moved node.", "when": "When threads share the cache; the lock makes them take turns."}
+          ]
+        }
       ]
     },
     {
@@ -3235,7 +3247,20 @@
           {"from": "s2", "to": "s3"}
         ],
         "caption": "Correct but hopeless past about 10 courses: which course could safely go first?"
-      }
+      },
+      "alternatives": [
+        {
+          "id": "course-order",
+          "title": "Order the courses",
+          "prompt": "Compare how each finds an order and how it finds a cycle: trying every order, taking a course that waits for nothing, counting what each still waits for, or finishing depth first; and what each costs.",
+          "members": [
+            {"function": "find_order_brute", "label": "Every order", "approach": "Tries the n! orders until one puts every prerequisite first. O(n! · m).", "when": "Never past a few courses: only to state what is asked."},
+            {"file": "course-schedule-simple", "function": "find_order_simple", "label": "Take what waits for nothing", "approach": "Repeatedly takes a course whose set of prerequisites is empty and removes it from the others. O(n · (n + m)).", "when": "To see the idea; it rescans every course each time."},
+            {"file": "course-schedule", "function": "find_order", "label": "Kahn: in-degrees and a queue", "approach": "Counts what each course waits for; a queue holds those at 0, and taking one lowers its dependents' counts. O(n + m).", "when": "The usual answer: also gives the courses level by level."},
+            {"file": "course-schedule-dfs", "function": "find_order_dfs", "label": "DFS, reversed finish order", "approach": "Finishes every course after all that need it; a grey course met again is a cycle. O(n + m).", "when": "When recursion is natural, or the cycle itself is wanted."}
+          ]
+        }
+      ]
     },
     {
       "id": "course-schedule-simple",
@@ -3823,6 +3848,20 @@
         {"line": 9, "scene": "rate-limiter", "step": "fixed-window", "snapshot": 40, "label": "Fixed window · 3 of 3: the window is full."},
         {"line": 10, "scene": "rate-limiter", "step": "fixed-window", "snapshot": 41, "label": "Fixed window · t = 17: refused, since window 1 is full. Had the limiter kept to the rule, this one would be allowed: it paid for the extra three at the edge."},
         {"line": 10, "scene": "rate-limiter", "step": "fixed-window", "snapshot": 42, "label": "Fixed window · Done. Two windows, 3 each, yet six got through in six seconds (t = 7 to 12): twice the limit. The edge at t = 10 is the hole."}
+      ],
+      "alternatives": [
+        {
+          "id": "rate-limit",
+          "title": "Limit requests per user",
+          "prompt": "Compare what each lets through at a window's edge and in a burst, what it keeps per user, and what each costs a request: a fixed window, a log of times, a weighted counter, a token bucket, GCRA.",
+          "members": [
+            {"function": "FixedWindow", "label": "Fixed window", "approach": "One counter per user and clock window. O(1) time and memory, but up to twice the limit across a boundary.", "when": "When a burst at the edge does no harm."},
+            {"file": "rl-log", "function": "SlidingLog", "label": "Sliding log", "approach": "Keeps the time of every request let through in the last window: exact, but O(limit) memory per user.", "when": "When the limit must be exact and is small."},
+            {"file": "rl-counter", "function": "SlidingCounter", "label": "Sliding counter", "approach": "Weights the last window's count by how much of it still overlaps: two counters, nearly exact.", "when": "Large limits, many users: memory matters more than exactness."},
+            {"file": "rl-bucket", "function": "TokenBucket", "label": "Token bucket", "approach": "Tokens refill at a steady rate up to a capacity; a request takes one. Allows bursts up to the capacity.", "when": "When short bursts are fine but the average rate is not."},
+            {"file": "rl-gcra", "function": "GCRA", "label": "GCRA", "approach": "A token bucket kept as one time per user: when the next request is due. O(1), one value.", "when": "A token bucket with the least state: one number per user (Redis)."}
+          ]
+        }
       ]
     },
     {
@@ -5093,7 +5132,19 @@
           {"from": "s1", "to": "s2"}
         ],
         "caption": "The search is fast; building the graph is not. Which neighbours does a word really have?"
-      }
+      },
+      "alternatives": [
+        {
+          "id": "word-ladder",
+          "title": "The shortest word ladder",
+          "prompt": "Compare how each finds a word's neighbours and how much of the graph it visits: every pair compared first, neighbours made by changing letters, or two searches meeting in the middle; their worst case and what each saves in practice.",
+          "members": [
+            {"function": "ladder_length_brute", "label": "Build the graph, then BFS", "approach": "Compares every pair of words to build the graph, then a BFS. O(n² · L).", "when": "Few, long words: n² pairs cheaper than 26 · L tries per word."},
+            {"file": "word-ladder", "function": "ladder_length", "label": "BFS, neighbours made on the spot", "approach": "Makes each word's neighbours by trying 26 letters in each place, kept only if they are words. O(n · L² · 26).", "when": "The answer expected in an interview."},
+            {"file": "word-ladder-bidir", "function": "ladder_length_bidir", "label": "BFS from both ends", "approach": "Two searches, growing the smaller frontier, stop when they meet: the same worst case, about b^(d/2) words visited, not b^d.", "when": "The follow-up \"make it faster\": a long ladder in a big dictionary."}
+          ]
+        }
+      ]
     },
     {
       "id": "word-ladder-bidir",
@@ -5284,6 +5335,178 @@
           }
         },
         {"id": "write-it", "title": "Write it with an OrderedDict per count", "description": "The map and the linked list become vals, counts and groups (a defaultdict of OrderedDict, imported from collections) and min_count. _touch moves a key up one group; get touches on a hit; put touches a cached key, or evicts groups[min_count]'s oldest key when full and adds the new key to group 1.", "code": "class LFUCache:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.vals = {}                          # key -> value\n        self.counts = {}                        # key -> times used\n        self.groups = defaultdict(OrderedDict)  # count -> its keys, least recent first\n        self.min_count = 0                      # the lowest count in use\n\n    def _touch(self, key):\n        c = self.counts[key]\n        del self.groups[c][key]                 # out of its group ...\n        if not self.groups[c]:\n            del self.groups[c]\n            if self.min_count == c:\n                self.min_count = c + 1\n        self.counts[key] = c + 1\n        self.groups[c + 1][key] = None          # ... into the next, as its most recent\n\n    def get(self, key):\n        if key not in self.vals:\n            return -1\n        self._touch(key)\n        return self.vals[key]\n\n    def put(self, key, value):\n        if key in self.vals:\n            self.vals[key] = value\n            self._touch(key)\n            return\n        if len(self.vals) == self.capacity:\n            old, _ = self.groups[self.min_count].popitem(last=False)\n            if not self.groups[self.min_count]:\n                del self.groups[self.min_count]\n            del self.vals[old]\n            del self.counts[old]\n        self.vals[key] = value\n        self.counts[key] = 1\n        self.groups[1][key] = None\n        self.min_count = 1"}
+      ]
+    },
+    {
+      "id": "wl-pairs-to-neighbours",
+      "title": "Make the neighbours, don't compare every pair",
+      "intent": "optimize",
+      "from": {"file": "word-ladder-brute", "function": "ladder_length_brute"},
+      "to": {"file": "word-ladder", "function": "ladder_length"},
+      "description": "The brute force compares every pair of words to build the whole graph before searching it: n² · L. A word's neighbours can be made instead, by changing one letter at a time and keeping the results that are words (a set answers that in O(L)): 26 · L tries a word, and only for the words the search reaches. Counting levels replaces the distance map.",
+      "concepts": ["dsa.word-ladder", "dsa.implicit-graph", "dsa.bfs", "dsa.visited-set"],
+      "steps": [
+        {
+          "id": "find-the-pairs",
+          "title": "Find the quadratic work",
+          "description": "Which line costs the most, and does the search need all of it?",
+          "leap": {
+            "insight": "Building adj compares every word with every other: n² pairs of L letters, before the search takes a step, and most of the graph is never visited.",
+            "reasoning": "BFS only ever asks \"what are this word's neighbours?\", and only for the words it reaches. Building every edge up front pays for all the others.",
+            "expertPrompt": "Ask \"Which line runs n² times, and how many of those edges does the search use?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner points at the adj line and says it compares every pair, used or not.",
+            "visualization": {"focus": "the pairs counted in the brute-force run", "scene": "word-ladder", "step": "brute-force"}
+          }
+        },
+        {
+          "id": "make-neighbours",
+          "title": "Make a word's neighbours on the spot",
+          "description": "How else could you find the words one letter away from hot?",
+          "leap": {
+            "insight": "Change each letter of the word to each of a–z and keep the results that are in a set of the words: 26 · L candidates, each checked in O(L).",
+            "reasoning": "The alphabet is small and fixed, so trying every one-letter change is cheaper than comparing against every word when n is large. The graph is never stored: its edges are made when needed (an implicit graph).",
+            "expertPrompt": "Ask \"If you could only change one letter of hot, what words could you try, and how would you know which are real?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the 26 · L tries and why the word list must become a set.",
+            "visualization": {"focus": "the tries for the word being expanded", "scene": "word-ladder", "step": "insight"}
+          }
+        },
+        {"id": "visited-by-removal", "title": "Remove a word when it is reached", "description": "A word reached is removed from the set, so it is never queued twice: the set is the visited check too, and dist goes. The ladder's length is counted level by level: every word in the queue at a level's start is one change further than the level before."},
+        {"id": "write-it", "title": "Write the BFS with levels", "description": "words becomes a set (checking end first), the queue starts at begin with steps = 1; each level pops the words queued before it, returns steps on end, and queues each neighbour made from it.", "code": "def ladder_length(begin, end, word_list):\n    words = set(word_list)              # is it a word? O(1)\n    if end not in words:\n        return 0\n    queue = deque([begin])\n    steps = 1                           # words in the ladder so far\n    while queue:\n        for _ in range(len(queue)):     # one level: every word steps away\n            word = queue.popleft()\n            if word == end:\n                return steps\n            for i in range(len(word)):\n                for c in ascii_lowercase:\n                    nxt = word[:i] + c + word[i + 1:]\n                    if nxt in words:\n                        words.remove(nxt)   # reached: never queued twice\n                        queue.append(nxt)\n        steps += 1                      # the next level is one change further\n    return 0                            # end never reached"}
+      ]
+    },
+    {
+      "id": "wl-one-end-to-both",
+      "title": "Search from both ends",
+      "intent": "optimize",
+      "from": {"file": "word-ladder", "function": "ladder_length"},
+      "to": {"file": "word-ladder-bidir", "function": "ladder_length_bidir"},
+      "description": "A BFS from begin visits every word nearer than end: with b neighbours a word and a ladder of d changes, about b^d words. Two searches, one from each end, meet in the middle having visited about 2 · b^(d/2). The worst case is the same, O(n · L² · 26); what shrinks is the part of the dictionary visited.",
+      "concepts": ["dsa.bidirectional-bfs", "dsa.bfs", "dsa.word-ladder"],
+      "steps": [
+        {
+          "id": "where-the-time-goes",
+          "title": "See how the frontier grows",
+          "description": "Each level holds about b times as many words as the one before. How many words has the search touched when it reaches end?",
+          "leap": {
+            "insight": "The frontier grows like b^level, so nearly all the work is in the last levels, far from begin.",
+            "reasoning": "BFS cannot stop before reaching end's level, and by then it has expanded every word in every level before. Halving the depth cuts the work far more than in half.",
+            "expertPrompt": "Ask \"If every word has 5 neighbours, how many words are 6 levels away, and how many 3?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the frontier grows geometrically and the last levels dominate.",
+            "visualization": {"focus": "the queue as each level fills it", "scene": "word-ladder", "step": "optimal"}
+          }
+        },
+        {
+          "id": "meet-in-the-middle",
+          "title": "Search from end too, and meet",
+          "description": "What if a second search started from end at the same time?",
+          "leap": {
+            "insight": "Two searches of depth d/2 each, one from begin and one from end, meet when a word made by one is in the other's frontier: about 2 · b^(d/2) words, not b^d.",
+            "reasoning": "Both searches go one level at a time, so the first word they share is on a shortest ladder: its length is the levels of both plus one. The frontiers must be sets, since each new word is checked against the other side's frontier.",
+            "expertPrompt": "Ask \"If both ends search at once, when can they stop, and how long is the ladder then?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says when the searches meet and why the ladder found is a shortest one.",
+            "visualization": {"focus": "front and back growing towards each other", "scene": "word-ladder", "step": "bidirectional"}
+          }
+        },
+        {"id": "grow-the-smaller", "title": "Always grow the smaller side", "description": "Each round expands whichever frontier is smaller (swapping front and back): the cost of a round is the size of the frontier expanded, so the smaller one keeps both searches small. words holds the words neither side has reached; a level is one set, built as nxt."},
+        {"id": "write-it", "title": "Write the two searches", "description": "front and back start as {begin} and {end}; each round grows the smaller, returns steps + 1 on meeting the other side, and moves on with nxt.", "code": "def ladder_length_bidir(begin, end, word_list):\n    if end not in word_list:\n        return 0\n    words = set(word_list) - {begin, end}   # reached by neither search yet\n    front, back = {begin}, {end}\n    steps = 1\n    while front and back:\n        if len(front) > len(back):\n            front, back = back, front       # always grow the smaller side\n        nxt = set()\n        for word in front:\n            for i in range(len(word)):\n                for c in ascii_lowercase:\n                    cand = word[:i] + c + word[i + 1:]\n                    if cand in back:\n                        return steps + 1    # the two searches meet\n                    if cand in words:\n                        words.remove(cand)\n                        nxt.add(cand)\n        front = nxt\n        steps += 1\n    return 0"}
+      ]
+    },
+    {
+      "id": "course-scan-to-kahn",
+      "title": "Count what each course waits for",
+      "intent": "optimize",
+      "from": {"file": "course-schedule-simple", "function": "find_order_simple"},
+      "to": {"file": "course-schedule", "function": "find_order"},
+      "description": "The simple version is the right idea, take a course that waits for nothing, but each round scans every course for one, and taking it scans every set to discard it: O(n · (n + m)). Keep a count of what each course waits for instead, a list of who needs each course, and a queue of the courses at 0: each course and each prerequisite is handled once, O(n + m).",
+      "concepts": ["dsa.topological-sort", "dsa.kahn", "dsa.in-degree"],
+      "steps": [
+        {
+          "id": "find-the-scans",
+          "title": "Find the scans",
+          "description": "Which two lines walk over all the courses, on every round?",
+          "leap": {
+            "insight": "next(...) scans every course for one that waits for nothing, and the discard loop visits every course's set: each round is O(n + m), and there are n rounds.",
+            "reasoning": "Both scans look for something that changed in only a few places: taking a course frees only the courses that need it.",
+            "expertPrompt": "Ask \"When a course is taken, which courses can it change?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner names the two scans and says only the taken course's dependents change.",
+            "visualization": {"focus": "the waits sets after a course is taken", "scene": "topological-sort", "step": "insight"}
+          }
+        },
+        {
+          "id": "count-instead",
+          "title": "A count, and who needs each course",
+          "description": "What would you keep so that taking a course touches only the courses that need it?",
+          "leap": {
+            "insight": "Keep indeg[c], how many prerequisites c still waits for, and adj[pre], the courses that need pre: taking u lowers indeg of each course in adj[u] by one.",
+            "reasoning": "The sets were only ever asked \"are you empty?\": a count answers that. The reverse edges let a taken course reach exactly the courses it frees.",
+            "expertPrompt": "Ask \"If you only need to know when a course waits for nothing, what is the least you must keep for it?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says why a count is enough and why the edges must point from prerequisite to course.",
+            "visualization": {"focus": "indeg and the arrows out of a taken course", "scene": "topological-sort", "step": "optimal"}
+          }
+        },
+        {"id": "queue-the-free", "title": "A queue of the courses at 0", "description": "Courses whose count reaches 0 go in a queue, so the next free course is always at hand without a scan. A cycle needs no check of its own: its courses never reach 0, so fewer than n come out."},
+        {"id": "write-it", "title": "Write Kahn's algorithm", "description": "Build adj and indeg from the prerequisites, queue the courses at 0, take from the queue into order, lower each dependent's count and queue it at 0; an order shorter than n means a cycle.", "code": "def find_order(n, prerequisites):\n    adj = [[] for _ in range(n)]    # course -> the courses that need it\n    indeg = [0] * n                 # prerequisites each course still waits for\n    for course, pre in prerequisites:\n        adj[pre].append(course)\n        indeg[course] += 1\n    queue = deque(c for c in range(n) if indeg[c] == 0)\n    order = []\n    while queue:\n        u = queue.popleft()         # waits for nothing: take it\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1           # one prerequisite fewer\n            if indeg[v] == 0:\n                queue.append(v)\n    return order if len(order) == n else []   # fewer than n: a cycle"}
+      ]
+    },
+    {
+      "id": "rl-fixed-to-log",
+      "title": "No double burst at a window's edge",
+      "intent": "fix",
+      "from": {"file": "rl-fixed", "function": "FixedWindow"},
+      "to": {"file": "rl-log", "function": "SlidingLog"},
+      "description": "A fixed window counts requests per window of the clock, so a user can spend the whole limit at the end of one window and again at the start of the next: twice the limit in a moment. Counting the requests of the last window from now, whatever the clock says, closes that gap: keep the time of each request let through, and drop the ones older than a window.",
+      "concepts": ["sysd.fixed-window-counter", "sysd.sliding-window-log", "sysd.rate-limiting"],
+      "steps": [
+        {
+          "id": "find-the-burst",
+          "title": "Find the burst",
+          "description": "With a limit of 5 a minute, how many requests can pass between 0:59 and 1:01?",
+          "leap": {
+            "insight": "Ten: five at the end of the first window and five at the start of the next, since each window's count starts again at 0.",
+            "reasoning": "The window is fixed to the clock, not to the request: the count forgets everything at each boundary, however recent.",
+            "expertPrompt": "Ask \"What does the counter know about a request made one second before the window changed?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner shows the ten requests in two seconds and says why the counter allows them.",
+            "visualization": {"focus": "the counts on either side of a window's edge", "scene": "rate-limiter", "step": "fixed-window"}
+          }
+        },
+        {"id": "keep-the-times", "title": "Keep when each request was let through", "description": "A deque per user holds the times of the requests let through, oldest first. On each request the times a window old or older are popped from the front; what is left is exactly the last window, from now."},
+        {"id": "write-it", "title": "Write the sliding log", "description": "logs maps a user to a deque; allow drops the old times, refuses at the limit, else records now.", "code": "class SlidingLog:\n    def __init__(self, limit, window):\n        self.limit, self.window = limit, window\n        self.logs = defaultdict(deque)         # user -> times let through, oldest first\n\n    def allow(self, user, now):\n        log = self.logs[user]\n        while log and log[0] <= now - self.window:\n            log.popleft()                      # too old to count\n        if len(log) >= self.limit:\n            return False\n        log.append(now)\n        return True"}
+      ]
+    },
+    {
+      "id": "rl-log-to-counter",
+      "title": "Two counters instead of every time",
+      "intent": "optimize",
+      "from": {"file": "rl-log", "function": "SlidingLog"},
+      "to": {"file": "rl-counter", "function": "SlidingCounter"},
+      "description": "The log is exact but keeps up to limit times per user, and a limit of thousands across millions of users is a lot of memory. Two fixed-window counters, this window's and the last, estimate the sliding window: the last window's count weighted by how much of it still overlaps the window ending now. O(1) per user, close to exact.",
+      "concepts": ["sysd.sliding-window-counter", "sysd.sliding-window-log", "sysd.fixed-window-counter"],
+      "steps": [
+        {
+          "id": "what-it-keeps",
+          "title": "See what the log keeps",
+          "description": "How much does the log hold for one user at a limit of 10,000 an hour, and for a million users?",
+          "leap": {
+            "insight": "Up to limit times per user: memory grows with the limit, not with what the decision needs.",
+            "reasoning": "The decision is one comparison, \"fewer than limit in the last window?\": a count would do, if the count of a sliding window could be had without the times.",
+            "expertPrompt": "Ask \"To decide one request, what single number do you need, and could you get it without every time?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the log is O(limit) per user and that only a count is needed.",
+            "visualization": {"focus": "a user's log as it fills", "scene": "rate-limiter", "step": "sliding-log"}
+          }
+        },
+        {
+          "id": "weight-the-last",
+          "title": "Estimate from two windows",
+          "description": "The window ending now covers the start of this clock window and part of the last one. What if the requests of the last window were spread evenly over it?",
+          "leap": {
+            "insight": "estimate = current + previous × the share of the last window still inside the sliding one (1 − elapsed / window).",
+            "reasoning": "Assuming the last window's requests were even, the part of it still in view holds that share of its count. It is exact when they were even and off by at most the uneven part otherwise, with two counters per user.",
+            "expertPrompt": "Ask \"40% into this window, how much of the last window is still in the last minute, and so how many of its requests count?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner derives the weight 1 − elapsed / window and says when the estimate is exact.",
+            "visualization": {"focus": "the two counters and the weight", "scene": "rate-limiter", "step": "sliding-counter"}
+          }
+        },
+        {"id": "write-it", "title": "Write the sliding counter", "description": "counts maps (user, window number) to a count; allow reads this window's and the last, weights the last, refuses when the estimate reaches the limit, else counts the request.", "code": "class SlidingCounter:\n    def __init__(self, limit, window):\n        self.limit, self.window = limit, window\n        self.counts = {}                       # (user, window number) -> requests let through\n\n    def allow(self, user, now):\n        w = now // self.window\n        current = self.counts.get((user, w), 0)\n        previous = self.counts.get((user, w - 1), 0)\n        overlap = 1 - (now % self.window) / self.window\n        estimate = current + previous * overlap\n        if estimate >= self.limit:\n            return False\n        self.counts[(user, w)] = current + 1\n        return True"}
       ]
     }
   ],

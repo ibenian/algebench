@@ -22,6 +22,7 @@ import course_schedule  # noqa: E402
 import rate_limiter  # noqa: E402
 import word_ladder  # noqa: E402
 import derivations  # noqa: E402
+import alternatives  # noqa: E402
 from questions import COMPANIES, COMPANY_COLOR, EVIDENCE, QUESTIONS, TIER_FILL, TIERS  # noqa: E402
 
 OUT = ROOT / 'scenes/draft/interview-questions-2026.json'
@@ -314,7 +315,7 @@ def build():
                 scenes.append(scene)
                 order.append({**f, 'steps': [(s['id'], s['title'], s['description']) for s in scene['steps']]})
     return {'title': 'Big-tech interview questions (2026): what to study first', 'glossary': knowledge.glossary(),
-            'knowledgeGraph': knowledge.knowledge_graph(order), 'codeFiles': code_files,
+            'knowledgeGraph': knowledge.knowledge_graph(order), 'codeFiles': alternatives.attach(code_files),
             # From one implementation to another (derivations.py): Type along's Derivations.
             'codeDerivations': derivations.code_derivations(), 'scenes': scenes}
 

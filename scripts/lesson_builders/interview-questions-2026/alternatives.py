@@ -1,0 +1,89 @@
+"""The alternatives groups of the interview lesson (Type along's Alternatives view, src/code-alternatives.ts): the
+solutions of one problem, set side by side and compared by the tutor. Each group is declared on one file (its first
+member's); `file` names the members in other files.
+"""
+
+GROUPS = {
+    'lru-brute': [{
+        'id': 'lru', 'title': 'An LRU cache',
+        'prompt': 'Compare what each get and put costs, and why: a list searched and shifted against a map into a doubly '
+                  'linked list; what the lock adds when threads share the cache, and what it costs them.',
+        'members': [
+            {'function': 'LRUCache', 'label': 'A list in use order',
+             'approach': 'A dict of values and a list of keys, least recent first: every use searches and moves a key. O(n) a call.',
+             'when': 'A first version in an interview, or a cache of a handful of keys.'},
+            {'file': 'lru-cache', 'function': 'LRUCache', 'label': 'Map + doubly linked list',
+             'approach': 'The map finds a key\'s node; the list unlinks it and relinks it at the front. O(1) a call.',
+             'when': 'The answer expected: every call O(1).'},
+            {'file': 'lru-locked', 'function': 'ThreadSafeLRUCache', 'label': 'O(1), behind a lock',
+             'approach': 'The O(1) cache with every call under one lock, so threads never see a half-moved node.',
+             'when': 'When threads share the cache; the lock makes them take turns.'},
+        ],
+    }],
+    'course-schedule-brute': [{
+        'id': 'course-order', 'title': 'Order the courses',
+        'prompt': 'Compare how each finds an order and how it finds a cycle: trying every order, taking a course that '
+                  'waits for nothing, counting what each still waits for, or finishing depth first; and what each costs.',
+        'members': [
+            {'function': 'find_order_brute', 'label': 'Every order',
+             'approach': 'Tries the n! orders until one puts every prerequisite first. O(n! · m).',
+             'when': 'Never past a few courses: only to state what is asked.'},
+            {'file': 'course-schedule-simple', 'function': 'find_order_simple', 'label': 'Take what waits for nothing',
+             'approach': 'Repeatedly takes a course whose set of prerequisites is empty and removes it from the others. O(n · (n + m)).',
+             'when': 'To see the idea; it rescans every course each time.'},
+            {'file': 'course-schedule', 'function': 'find_order', 'label': 'Kahn: in-degrees and a queue',
+             'approach': 'Counts what each course waits for; a queue holds those at 0, and taking one lowers its dependents\' counts. O(n + m).',
+             'when': 'The usual answer: also gives the courses level by level.'},
+            {'file': 'course-schedule-dfs', 'function': 'find_order_dfs', 'label': 'DFS, reversed finish order',
+             'approach': 'Finishes every course after all that need it; a grey course met again is a cycle. O(n + m).',
+             'when': 'When recursion is natural, or the cycle itself is wanted.'},
+        ],
+    }],
+    'rl-fixed': [{
+        'id': 'rate-limit', 'title': 'Limit requests per user',
+        'prompt': 'Compare what each lets through at a window\'s edge and in a burst, what it keeps per user, and what '
+                  'each costs a request: a fixed window, a log of times, a weighted counter, a token bucket, GCRA.',
+        'members': [
+            {'function': 'FixedWindow', 'label': 'Fixed window',
+             'approach': 'One counter per user and clock window. O(1) time and memory, but up to twice the limit across a boundary.',
+             'when': 'When a burst at the edge does no harm.'},
+            {'file': 'rl-log', 'function': 'SlidingLog', 'label': 'Sliding log',
+             'approach': 'Keeps the time of every request let through in the last window: exact, but O(limit) memory per user.',
+             'when': 'When the limit must be exact and is small.'},
+            {'file': 'rl-counter', 'function': 'SlidingCounter', 'label': 'Sliding counter',
+             'approach': 'Weights the last window\'s count by how much of it still overlaps: two counters, nearly exact.',
+             'when': 'Large limits, many users: memory matters more than exactness.'},
+            {'file': 'rl-bucket', 'function': 'TokenBucket', 'label': 'Token bucket',
+             'approach': 'Tokens refill at a steady rate up to a capacity; a request takes one. Allows bursts up to the capacity.',
+             'when': 'When short bursts are fine but the average rate is not.'},
+            {'file': 'rl-gcra', 'function': 'GCRA', 'label': 'GCRA',
+             'approach': 'A token bucket kept as one time per user: when the next request is due. O(1), one value.',
+             'when': 'A token bucket with the least state: one number per user (Redis).'},
+        ],
+    }],
+    'word-ladder-brute': [{
+        'id': 'word-ladder', 'title': 'The shortest word ladder',
+        'prompt': 'Compare how each finds a word\'s neighbours and how much of the graph it visits: every pair compared '
+                  'first, neighbours made by changing letters, or two searches meeting in the middle; their worst case '
+                  'and what each saves in practice.',
+        'members': [
+            {'function': 'ladder_length_brute', 'label': 'Build the graph, then BFS',
+             'approach': 'Compares every pair of words to build the graph, then a BFS. O(n² · L).',
+             'when': 'Few, long words: n² pairs cheaper than 26 · L tries per word.'},
+            {'file': 'word-ladder', 'function': 'ladder_length', 'label': 'BFS, neighbours made on the spot',
+             'approach': 'Makes each word\'s neighbours by trying 26 letters in each place, kept only if they are words. O(n · L² · 26).',
+             'when': 'The answer expected in an interview.'},
+            {'file': 'word-ladder-bidir', 'function': 'ladder_length_bidir', 'label': 'BFS from both ends',
+             'approach': 'Two searches, growing the smaller frontier, stop when they meet: the same worst case, about b^(d/2) words visited, not b^d.',
+             'when': 'The follow-up "make it faster": a long ladder in a big dictionary.'},
+        ],
+    }],
+}
+
+
+def attach(code_files):
+    """Each group on the file that declares it."""
+    for f in code_files:
+        if f['id'] in GROUPS:
+            f['alternatives'] = GROUPS[f['id']]
+    return code_files
