@@ -142,7 +142,7 @@ def bfs_trace():
     frames = []
 
     def emit(line, message):
-        frames.append({'line': line, 'message': message, 'word': st['word'], 'nxt': st['nxt'], 'queue': list(st['queue']),
+        frames.append({'line': line, 'message': message, 'begin': BEGIN, 'end': END, 'word': st['word'], 'nxt': st['nxt'], 'queue': list(st['queue']),
                        'queueIdx': [IDX[w] for w in st['queue']], 'done': list(st['done']), 'words': list(words),
                        'steps': st['steps'], 'try': st['try'], 'result': st['result']})
 

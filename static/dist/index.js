@@ -39536,8 +39536,20 @@ function stepCodeFile(spec, sceneIdx, stepIdx) {
 	const file = step?.codeRef?.file ?? scene?.codeRef?.file;
 	return file ? spec.codeFiles?.find((f) => f.id === file) ?? null : null;
 }
+/** The step whose row carries a code file's pictures: the first step that runs it (its line or file follows the run),
+*  else the first step that shows it. A step that only points into the file (an insight showing one line of the
+*  solution) does not take them from the step that plays the solution. -1 when no step shows the file. */
+function previewStep(spec, sceneIdx, file) {
+	const steps = spec.scenes?.[sceneIdx]?.steps ?? [];
+	const showing = steps.map((_, k) => k).filter((k) => stepCodeFile(spec, sceneIdx, k) === file);
+	const runs = (k) => {
+		const r = steps[k]?.codeRef;
+		return !!(r?.lineExpr || r?.fileExpr);
+	};
+	return showing.find(runs) ?? showing[0] ?? -1;
+}
 /** A scene's visualizations of one kind, in lesson order (the scene's own code file, then each step's), each once:
-*  a file several steps show, or one drawn twice under two names, counts once, from the first step that shows it. */
+*  a file several steps show, or one drawn twice under two names, counts once, from the step previewStep names. */
 function sceneVisuals(spec, sceneIdx, kind) {
 	const steps = spec.scenes?.[sceneIdx]?.steps?.length ?? 0, seen = /* @__PURE__ */ new Set(), out = [];
 	for (let j = -1; j < steps; j++) {
@@ -39545,13 +39557,7 @@ function sceneVisuals(spec, sceneIdx, kind) {
 		if (!file || !diagram) continue;
 		const key = JSON.stringify(diagram);
 		if (seen.has(key)) continue;
-		let step = j;
-		if (j < 0) {
-			for (let k = 0; k < steps; k++) if (stepCodeFile(spec, sceneIdx, k) === file) {
-				step = k;
-				break;
-			}
-		}
+		const owner = previewStep(spec, sceneIdx, file), step = owner >= 0 ? owner : j;
 		seen.add(key);
 		out.push({
 			diagram,
@@ -39573,13 +39579,12 @@ var KINDS = [{
 	name: "Structural Visualization"
 }];
 /**
-* The visualizations a step's code file has, in the order their icons show. Only on the first step of the scene that
-* shows that file: a later step running the same code (a second run of it) would repeat the same pictures.
+* The visualizations a step's code file has, in the order their icons show. Only on one step per file (previewStep:
+* the step that runs it, else the first that shows it): other steps showing the same code would repeat the pictures.
 */
 function stepPreviews(spec, sceneIdx, stepIdx) {
 	const file = stepCodeFile(spec, sceneIdx, stepIdx);
-	if (!file) return [];
-	for (let k = 0; k < stepIdx; k++) if (stepCodeFile(spec, sceneIdx, k) === file) return [];
+	if (!file || previewStep(spec, sceneIdx, file) !== stepIdx) return [];
 	return KINDS.filter((k) => file[k.kind]).map((k) => k.kind);
 }
 var card = null;

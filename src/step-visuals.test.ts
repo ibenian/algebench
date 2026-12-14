@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sceneVisuals } from '/step-visuals.js';
+import { previewStep, sceneVisuals } from '/step-visuals.js';
 
 const R = (t: string) => ({title: t, items: []});
 const spec = {
@@ -12,11 +12,13 @@ const spec = {
         {id: 'bare', path: 'bare.py'},
         {id: 'app', path: 'app.py', recipe: R('app'), locations: [{scene: 'two', step: 'run'}]},
         {id: 'script', path: 'script.lua', recipe: R('script'), locations: [{scene: 'two', step: 'run'}]},
+        {id: 'sol', path: 'sol.py', recipe: R('sol')},
     ],
     scenes: [
         {codeRef: {file: 'prep'}, steps: [{}, {codeRef: {file: 'v1'}}, {codeRef: {file: 'v1'}}, {codeRef: {file: 'v2'}}, {codeRef: {file: 'final'}}]},
         {codeRef: {file: 'bare'}, steps: [{}]},
         {id: 'two', steps: [{id: 'run', codeRef: {fileExpr: "dataTable('t', idx, 'file')"}}]},
+        {steps: [{}, {codeRef: {file: 'sol', line: 3}}, {codeRef: {file: 'sol', lineExpr: "dataTable('t', frame, 'line')"}}]},
     ],
 };
 
@@ -35,4 +37,9 @@ test('a scene without any has none (its menu item is not shown)', () => {
 
 test('a step whose file follows its run shows the first file with a place in it', () => {
     assert.deepEqual(sceneVisuals(spec, 2, 'recipe').map(v => [v.path, v.step]), [['app.py', 0]]);
+});
+
+test('a file one step points into and a later step runs: its pictures go with the run', () => {
+    assert.equal(previewStep(spec, 3, spec.codeFiles.find(f => f.id === 'sol')!), 2);
+    assert.deepEqual(sceneVisuals(spec, 3, 'recipe').map(v => [v.path, v.step]), [['sol.py', 2]]);
 });

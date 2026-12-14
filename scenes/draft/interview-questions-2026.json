@@ -26326,6 +26326,8 @@
           {
             "line": 6,
             "message": "6 words in a set: asking \"is this a word?\" costs O(1).",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": [],
@@ -26339,6 +26341,8 @@
           {
             "line": 7,
             "message": "cog is in the list, so a ladder may exist.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": [],
@@ -26352,6 +26356,8 @@
           {
             "line": 9,
             "message": "Start from hit. The graph is never built: each word's neighbours are made when it is taken.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["hit"],
@@ -26365,6 +26371,8 @@
           {
             "line": 10,
             "message": "A ladder of 1 word so far: hit itself.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["hit"],
@@ -26378,6 +26386,8 @@
           {
             "line": 11,
             "message": "Level 1: hit, each 1 word into a ladder.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["hit"],
@@ -26391,6 +26401,8 @@
           {
             "line": 13,
             "message": "Take hit. Not the end: make its neighbours.",
+            "begin": "hit",
+            "end": "cog",
             "word": 0,
             "nxt": -1,
             "queue": [],
@@ -26404,6 +26416,8 @@
           {
             "line": 18,
             "message": "Change place 1, ?it: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 0,
             "nxt": -1,
             "queue": [],
@@ -26417,6 +26431,8 @@
           {
             "line": 18,
             "message": "Change place 2, h?t: 26 letters, hot is a word not reached yet.",
+            "begin": "hit",
+            "end": "cog",
             "word": 0,
             "nxt": -1,
             "queue": [],
@@ -26430,6 +26446,8 @@
           {
             "line": 20,
             "message": "hot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "begin": "hit",
+            "end": "cog",
             "word": 0,
             "nxt": 1,
             "queue": ["hot"],
@@ -26443,6 +26461,8 @@
           {
             "line": 18,
             "message": "Change place 3, hi?: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 0,
             "nxt": -1,
             "queue": ["hot"],
@@ -26456,6 +26476,8 @@
           {
             "line": 22,
             "message": "Level done. Everything queued now is one change further: steps = 2.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["hot"],
@@ -26469,6 +26491,8 @@
           {
             "line": 11,
             "message": "Level 2: hot, each 2 words into a ladder.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["hot"],
@@ -26482,6 +26506,8 @@
           {
             "line": 13,
             "message": "Take hot. Not the end: make its neighbours.",
+            "begin": "hit",
+            "end": "cog",
             "word": 1,
             "nxt": -1,
             "queue": [],
@@ -26495,6 +26521,8 @@
           {
             "line": 18,
             "message": "Change place 1, ?ot: 26 letters, dot, lot are words not reached yet.",
+            "begin": "hit",
+            "end": "cog",
             "word": 1,
             "nxt": -1,
             "queue": [],
@@ -26508,6 +26536,8 @@
           {
             "line": 20,
             "message": "dot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "begin": "hit",
+            "end": "cog",
             "word": 1,
             "nxt": 2,
             "queue": ["dot"],
@@ -26521,6 +26551,8 @@
           {
             "line": 20,
             "message": "lot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "begin": "hit",
+            "end": "cog",
             "word": 1,
             "nxt": 3,
             "queue": ["dot", "lot"],
@@ -26534,6 +26566,8 @@
           {
             "line": 18,
             "message": "Change place 2, h?t: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 1,
             "nxt": -1,
             "queue": ["dot", "lot"],
@@ -26547,6 +26581,8 @@
           {
             "line": 18,
             "message": "Change place 3, ho?: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 1,
             "nxt": -1,
             "queue": ["dot", "lot"],
@@ -26560,6 +26596,8 @@
           {
             "line": 22,
             "message": "Level done. Everything queued now is one change further: steps = 3.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["dot", "lot"],
@@ -26573,6 +26611,8 @@
           {
             "line": 11,
             "message": "Level 3: dot, lot, each 3 words into a ladder.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["dot", "lot"],
@@ -26586,6 +26626,8 @@
           {
             "line": 13,
             "message": "Take dot. Not the end: make its neighbours.",
+            "begin": "hit",
+            "end": "cog",
             "word": 2,
             "nxt": -1,
             "queue": ["lot"],
@@ -26599,6 +26641,8 @@
           {
             "line": 18,
             "message": "Change place 1, ?ot: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 2,
             "nxt": -1,
             "queue": ["lot"],
@@ -26612,6 +26656,8 @@
           {
             "line": 18,
             "message": "Change place 2, d?t: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 2,
             "nxt": -1,
             "queue": ["lot"],
@@ -26625,6 +26671,8 @@
           {
             "line": 18,
             "message": "Change place 3, do?: 26 letters, dog is a word not reached yet.",
+            "begin": "hit",
+            "end": "cog",
             "word": 2,
             "nxt": -1,
             "queue": ["lot"],
@@ -26638,6 +26686,8 @@
           {
             "line": 20,
             "message": "dog: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "begin": "hit",
+            "end": "cog",
             "word": 2,
             "nxt": 4,
             "queue": ["lot", "dog"],
@@ -26651,6 +26701,8 @@
           {
             "line": 13,
             "message": "Take lot. Not the end: make its neighbours.",
+            "begin": "hit",
+            "end": "cog",
             "word": 3,
             "nxt": -1,
             "queue": ["dog"],
@@ -26664,6 +26716,8 @@
           {
             "line": 18,
             "message": "Change place 1, ?ot: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 3,
             "nxt": -1,
             "queue": ["dog"],
@@ -26677,6 +26731,8 @@
           {
             "line": 18,
             "message": "Change place 2, l?t: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 3,
             "nxt": -1,
             "queue": ["dog"],
@@ -26690,6 +26746,8 @@
           {
             "line": 18,
             "message": "Change place 3, lo?: 26 letters, log is a word not reached yet.",
+            "begin": "hit",
+            "end": "cog",
             "word": 3,
             "nxt": -1,
             "queue": ["dog"],
@@ -26703,6 +26761,8 @@
           {
             "line": 20,
             "message": "log: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "begin": "hit",
+            "end": "cog",
             "word": 3,
             "nxt": 5,
             "queue": ["dog", "log"],
@@ -26716,6 +26776,8 @@
           {
             "line": 22,
             "message": "Level done. Everything queued now is one change further: steps = 4.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["dog", "log"],
@@ -26729,6 +26791,8 @@
           {
             "line": 11,
             "message": "Level 4: dog, log, each 4 words into a ladder.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["dog", "log"],
@@ -26742,6 +26806,8 @@
           {
             "line": 13,
             "message": "Take dog. Not the end: make its neighbours.",
+            "begin": "hit",
+            "end": "cog",
             "word": 4,
             "nxt": -1,
             "queue": ["log"],
@@ -26755,6 +26821,8 @@
           {
             "line": 18,
             "message": "Change place 1, ?og: 26 letters, cog is a word not reached yet.",
+            "begin": "hit",
+            "end": "cog",
             "word": 4,
             "nxt": -1,
             "queue": ["log"],
@@ -26768,6 +26836,8 @@
           {
             "line": 20,
             "message": "cog: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "begin": "hit",
+            "end": "cog",
             "word": 4,
             "nxt": 6,
             "queue": ["log", "cog"],
@@ -26781,6 +26851,8 @@
           {
             "line": 18,
             "message": "Change place 2, d?g: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 4,
             "nxt": -1,
             "queue": ["log", "cog"],
@@ -26794,6 +26866,8 @@
           {
             "line": 18,
             "message": "Change place 3, do?: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 4,
             "nxt": -1,
             "queue": ["log", "cog"],
@@ -26807,6 +26881,8 @@
           {
             "line": 13,
             "message": "Take log. Not the end: make its neighbours.",
+            "begin": "hit",
+            "end": "cog",
             "word": 5,
             "nxt": -1,
             "queue": ["cog"],
@@ -26820,6 +26896,8 @@
           {
             "line": 18,
             "message": "Change place 1, ?og: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 5,
             "nxt": -1,
             "queue": ["cog"],
@@ -26833,6 +26911,8 @@
           {
             "line": 18,
             "message": "Change place 2, l?g: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 5,
             "nxt": -1,
             "queue": ["cog"],
@@ -26846,6 +26926,8 @@
           {
             "line": 18,
             "message": "Change place 3, lo?: 26 letters, no word left to reach.",
+            "begin": "hit",
+            "end": "cog",
             "word": 5,
             "nxt": -1,
             "queue": ["cog"],
@@ -26859,6 +26941,8 @@
           {
             "line": 22,
             "message": "Level done. Everything queued now is one change further: steps = 5.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["cog"],
@@ -26872,6 +26956,8 @@
           {
             "line": 11,
             "message": "Level 5: cog, each 5 words into a ladder.",
+            "begin": "hit",
+            "end": "cog",
             "word": -1,
             "nxt": -1,
             "queue": ["cog"],
@@ -26885,6 +26971,8 @@
           {
             "line": 15,
             "message": "cog is the end: the shortest ladder has 5 words. BFS reaches each word first by a shortest path.",
+            "begin": "hit",
+            "end": "cog",
             "word": 6,
             "nxt": -1,
             "queue": [],

@@ -7,7 +7,7 @@
 import { RECIPE_ICON, ILLUSTRATION_ICON } from '/icons.js';
 import { renderStructure } from '/structure/view.js';
 import { focusIllustration } from '/code-panel.js';
-import { stepCodeFile, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
+import { previewStep, stepCodeFile, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
 
 const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
     { kind: 'recipe', icon: RECIPE_ICON, name: 'Algorithm Recipe' },
@@ -15,13 +15,12 @@ const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
 ];
 
 /**
- * The visualizations a step's code file has, in the order their icons show. Only on the first step of the scene that
- * shows that file: a later step running the same code (a second run of it) would repeat the same pictures.
+ * The visualizations a step's code file has, in the order their icons show. Only on one step per file (previewStep:
+ * the step that runs it, else the first that shows it): other steps showing the same code would repeat the pictures.
  */
 export function stepPreviews(spec: PreviewSpec, sceneIdx: number, stepIdx: number): PreviewKind[] {
     const file = stepCodeFile(spec, sceneIdx, stepIdx);
-    if (!file) return [];
-    for (let k = 0; k < stepIdx; k++) if (stepCodeFile(spec, sceneIdx, k) === file) return [];
+    if (!file || previewStep(spec, sceneIdx, file) !== stepIdx) return [];
     return KINDS.filter(k => file[k.kind]).map(k => k.kind);
 }
 
