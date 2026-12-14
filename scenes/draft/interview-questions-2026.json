@@ -4859,6 +4859,355 @@
         {"line": 13, "scene": "rate-limiter", "step": "distributed", "snapshot": 10, "label": "Redis script · B saves the bucket, still 0."},
         {"line": 15, "scene": "rate-limiter", "step": "distributed", "snapshot": 11, "label": "Redis script · The script answers 0 to server B."}
       ]
+    },
+    {
+      "id": "word-ladder",
+      "path": "interview/word_ladder.py",
+      "language": "python",
+      "source": "from collections import deque\nfrom string import ascii_lowercase\n\n\ndef ladder_length(begin, end, word_list):\n    words = set(word_list)              # is it a word? O(1)\n    if end not in words:\n        return 0\n    queue = deque([begin])\n    steps = 1                           # words in the ladder so far\n    while queue:\n        for _ in range(len(queue)):     # one level: every word steps away\n            word = queue.popleft()\n            if word == end:\n                return steps\n            for i in range(len(word)):\n                for c in ascii_lowercase:\n                    nxt = word[:i] + c + word[i + 1:]\n                    if nxt in words:\n                        words.remove(nxt)   # reached: never queued twice\n                        queue.append(nxt)\n        steps += 1                      # the next level is one change further\n    return 0                            # end never reached\n",
+      "sections": [
+        {"id": "wl-set", "title": "The words as a set", "from": 1, "to": 8, "hint": "A set answers \"is this a word?\" in O(1). No end word, no ladder."},
+        {"id": "wl-start", "title": "Start from begin", "from": 9, "to": 10},
+        {"id": "wl-level", "title": "One level at a time", "from": 11, "to": 15, "hint": "Everything in the queue when a level starts is the same number of changes from begin."},
+        {"id": "wl-next", "title": "Make the neighbours", "from": 16, "to": 21, "hint": "Each place, each letter: L × 26 tries, each a set lookup. Removing a word as it is queued is the visited set.", "prompt": "Explain why the neighbours are made by changing letters instead of comparing with every word, and why the word is removed from the set when it is queued rather than when it is taken."},
+        {"id": "wl-count", "title": "The next level", "from": 22, "to": 24}
+      ],
+      "annotations": [
+        {
+          "name": "ladder_length",
+          "text": "BFS on a graph that is never built: a word's neighbours are made when it is taken. $O(n \\cdot L \\cdot 26)$ tries, each an $O(L)$ string.",
+          "concepts": {
+            "main": "dsa.word-ladder",
+            "related": ["dsa.bfs", "dsa.implicit-graph", "dsa.visited-set"]
+          }
+        },
+        {
+          "name": "words",
+          "text": "The words not reached yet. Removing one when it is queued marks it visited: the same set does both jobs.",
+          "concepts": {"main": "dsa.visited-set"}
+        },
+        {
+          "name": "queue",
+          "text": "The words reached but not yet taken, nearest first.",
+          "concepts": {
+            "main": "dsa.deque",
+            "related": ["dsa.bfs"]
+          }
+        },
+        {"name": "steps", "text": "How many words the ladder has at this level. LeetCode counts words, not changes: hit → hot is 2."},
+        {
+          "name": "nxt",
+          "text": "`word` with letter `i` changed to `c`: a candidate neighbour, kept only if it is a word not reached yet.",
+          "concepts": {"main": "dsa.implicit-graph"}
+        },
+        {"name": "ascii_lowercase", "text": "`'abcdefghijklmnopqrstuvwxyz'`: the 26 letters to try at each place."},
+        {"line": 12, "text": "Only the words queued before this level began: the ones added meanwhile wait for the next level."},
+        {
+          "line": 14,
+          "text": "BFS takes words in order of distance, so the first time it takes `end` is by a shortest ladder.",
+          "concepts": {"main": "dsa.bfs"}
+        },
+        {"line": 20, "text": "Checked when queued, not when taken: a word is never in the queue twice. Two words can both lead to it in the same level."}
+      ],
+      "structure": {
+        "title": "ladder_length: BFS, one change further each level",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "set",
+            "id": "l0",
+            "label": "length 1",
+            "items": ["hit"]
+          },
+          {
+            "kind": "set",
+            "id": "l1",
+            "label": "length 2",
+            "items": ["hot"]
+          },
+          {
+            "kind": "set",
+            "id": "l2",
+            "label": "length 3",
+            "items": ["dot", "lot"]
+          },
+          {
+            "kind": "set",
+            "id": "l3",
+            "label": "length 4",
+            "items": ["dog", "log"]
+          },
+          {
+            "kind": "set",
+            "id": "l4",
+            "label": "length 5",
+            "items": ["cog"],
+            "tone": "accent"
+          }
+        ],
+        "links": [
+          {"from": "l0", "to": "l1", "label": "one letter"},
+          {"from": "l1", "to": "l2", "label": "one letter"},
+          {"from": "l2", "to": "l3", "label": "one letter"},
+          {"from": "l3", "to": "l4", "label": "one letter"}
+        ],
+        "caption": "cog is first reached at length 5: the shortest ladder, hit → hot → dot → dog → cog."
+      },
+      "recipe": {
+        "title": "Word Ladder: BFS on the words",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Set", "text": "words = set(word_list) · end missing → 0"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Start", "text": "queue = [begin] · steps = 1"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Take each word of the level", "text": "end → return steps", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Neighbours", "text": "each place, each letter · a word → remove it, queue it"},
+          {"kind": "box", "id": "s4", "shape": "rect", "title": "Next level", "text": "steps += 1 · O(n · L · 26)", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"},
+          {"from": "s3", "to": "s4"}
+        ],
+        "caption": "The graph is never built: the words one letter away are made on the spot."
+      },
+      "locations": [
+        {"line": 6, "scene": "word-ladder", "step": "optimal", "snapshot": 0, "label": "BFS · 6 words in a set: asking \"is this a word?\" costs O(1)."},
+        {"line": 7, "scene": "word-ladder", "step": "optimal", "snapshot": 1, "label": "BFS · cog is in the list, so a ladder may exist."},
+        {"line": 9, "scene": "word-ladder", "step": "optimal", "snapshot": 2, "label": "BFS · Start from hit. The graph is never built: each word's neighbours are made when it is taken."},
+        {"line": 10, "scene": "word-ladder", "step": "optimal", "snapshot": 3, "label": "BFS · A ladder of 1 word so far: hit itself."},
+        {"line": 11, "scene": "word-ladder", "step": "optimal", "snapshot": 4, "label": "BFS · Level 1: hit, each 1 word into a ladder."},
+        {"line": 13, "scene": "word-ladder", "step": "optimal", "snapshot": 5, "label": "BFS · Take hit. Not the end: make its neighbours."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 6, "label": "BFS · Change place 1, ?it: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 7, "label": "BFS · Change place 2, h?t: 26 letters, hot is a word not reached yet."},
+        {"line": 20, "scene": "word-ladder", "step": "optimal", "snapshot": 8, "label": "BFS · hot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 9, "label": "BFS · Change place 3, hi?: 26 letters, no word left to reach."},
+        {"line": 22, "scene": "word-ladder", "step": "optimal", "snapshot": 10, "label": "BFS · Level done. Everything queued now is one change further: steps = 2."},
+        {"line": 11, "scene": "word-ladder", "step": "optimal", "snapshot": 11, "label": "BFS · Level 2: hot, each 2 words into a ladder."},
+        {"line": 13, "scene": "word-ladder", "step": "optimal", "snapshot": 12, "label": "BFS · Take hot. Not the end: make its neighbours."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 13, "label": "BFS · Change place 1, ?ot: 26 letters, dot, lot are words not reached yet."},
+        {"line": 20, "scene": "word-ladder", "step": "optimal", "snapshot": 14, "label": "BFS · dot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice."},
+        {"line": 20, "scene": "word-ladder", "step": "optimal", "snapshot": 15, "label": "BFS · lot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 16, "label": "BFS · Change place 2, h?t: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 17, "label": "BFS · Change place 3, ho?: 26 letters, no word left to reach."},
+        {"line": 22, "scene": "word-ladder", "step": "optimal", "snapshot": 18, "label": "BFS · Level done. Everything queued now is one change further: steps = 3."},
+        {"line": 11, "scene": "word-ladder", "step": "optimal", "snapshot": 19, "label": "BFS · Level 3: dot, lot, each 3 words into a ladder."},
+        {"line": 13, "scene": "word-ladder", "step": "optimal", "snapshot": 20, "label": "BFS · Take dot. Not the end: make its neighbours."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 21, "label": "BFS · Change place 1, ?ot: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 22, "label": "BFS · Change place 2, d?t: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 23, "label": "BFS · Change place 3, do?: 26 letters, dog is a word not reached yet."},
+        {"line": 20, "scene": "word-ladder", "step": "optimal", "snapshot": 24, "label": "BFS · dog: out of the set, into the queue. Removing it is the visited check: it can never be queued twice."},
+        {"line": 13, "scene": "word-ladder", "step": "optimal", "snapshot": 25, "label": "BFS · Take lot. Not the end: make its neighbours."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 26, "label": "BFS · Change place 1, ?ot: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 27, "label": "BFS · Change place 2, l?t: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 28, "label": "BFS · Change place 3, lo?: 26 letters, log is a word not reached yet."},
+        {"line": 20, "scene": "word-ladder", "step": "optimal", "snapshot": 29, "label": "BFS · log: out of the set, into the queue. Removing it is the visited check: it can never be queued twice."},
+        {"line": 22, "scene": "word-ladder", "step": "optimal", "snapshot": 30, "label": "BFS · Level done. Everything queued now is one change further: steps = 4."},
+        {"line": 11, "scene": "word-ladder", "step": "optimal", "snapshot": 31, "label": "BFS · Level 4: dog, log, each 4 words into a ladder."},
+        {"line": 13, "scene": "word-ladder", "step": "optimal", "snapshot": 32, "label": "BFS · Take dog. Not the end: make its neighbours."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 33, "label": "BFS · Change place 1, ?og: 26 letters, cog is a word not reached yet."},
+        {"line": 20, "scene": "word-ladder", "step": "optimal", "snapshot": 34, "label": "BFS · cog: out of the set, into the queue. Removing it is the visited check: it can never be queued twice."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 35, "label": "BFS · Change place 2, d?g: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 36, "label": "BFS · Change place 3, do?: 26 letters, no word left to reach."},
+        {"line": 13, "scene": "word-ladder", "step": "optimal", "snapshot": 37, "label": "BFS · Take log. Not the end: make its neighbours."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 38, "label": "BFS · Change place 1, ?og: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 39, "label": "BFS · Change place 2, l?g: 26 letters, no word left to reach."},
+        {"line": 18, "scene": "word-ladder", "step": "optimal", "snapshot": 40, "label": "BFS · Change place 3, lo?: 26 letters, no word left to reach."},
+        {"line": 22, "scene": "word-ladder", "step": "optimal", "snapshot": 41, "label": "BFS · Level done. Everything queued now is one change further: steps = 5."},
+        {"line": 11, "scene": "word-ladder", "step": "optimal", "snapshot": 42, "label": "BFS · Level 5: cog, each 5 words into a ladder."},
+        {"line": 15, "scene": "word-ladder", "step": "optimal", "snapshot": 43, "label": "BFS · cog is the end: the shortest ladder has 5 words. BFS reaches each word first by a shortest path."}
+      ]
+    },
+    {
+      "id": "word-ladder-brute",
+      "path": "interview/word_ladder_brute.py",
+      "language": "python",
+      "source": "from collections import deque\n\n\ndef one_apart(a, b):\n    return sum(x != y for x, y in zip(a, b)) == 1\n\n\ndef ladder_length_brute(begin, end, word_list):\n    words = [begin] + word_list\n    adj = {w: [v for v in words if one_apart(w, v)] for w in words}   # every pair: n² · L\n    dist = {begin: 1}\n    queue = deque([begin])\n    while queue:\n        word = queue.popleft()\n        if word == end:\n            return dist[word]\n        for v in adj[word]:\n            if v not in dist:\n                dist[v] = dist[word] + 1\n                queue.append(v)\n    return 0\n",
+      "sections": [
+        {"id": "wl-b-apart", "title": "One letter apart?", "from": 1, "to": 7},
+        {"id": "wl-b-build", "title": "Build the whole graph first", "from": 8, "to": 10, "hint": "Every word against every word: n² pairs, L letters each.", "prompt": "Explain what building the graph costs for 5,000 words of 5 letters, and how much of that work the search actually uses."},
+        {"id": "wl-b-bfs", "title": "Then a plain BFS", "from": 11, "to": 22, "hint": "dist doubles as the visited set."}
+      ],
+      "annotations": [
+        {
+          "name": "ladder_length_brute",
+          "text": "Build the graph by comparing every pair of words, then BFS. Correct, but $O(n^2 \\cdot L)$ before the search starts.",
+          "concepts": {
+            "main": "dsa.word-ladder",
+            "related": ["dsa.bfs", "cs.time-complexity"]
+          },
+          "see": {"file": "word-ladder", "label": "without building the graph"}
+        },
+        {"name": "one_apart", "text": "Do two words of the same length differ in exactly one place?"},
+        {"name": "adj", "text": "Every word → the words one letter from it. Most of the n² comparisons say no."},
+        {
+          "name": "dist",
+          "text": "Word → its ladder length from begin. A word in it is visited.",
+          "concepts": {"main": "dsa.visited-set"}
+        },
+        {"line": 10, "text": "7 words: 21 pairs. 5,000 words of 5 letters: about 12.5 million pairs, 62 million letter checks."}
+      ],
+      "structure": {
+        "title": "ladder_length_brute: compare every pair first",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "one letter apart",
+            "nodes": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "edges": [
+              ["hit", "hot"],
+              ["hot", "dot"],
+              ["hot", "lot"],
+              ["dot", "lot"],
+              ["dot", "dog"],
+              ["lot", "log"],
+              ["dog", "log"],
+              ["dog", "cog"],
+              ["log", "cog"]
+            ]
+          },
+          {"kind": "box", "id": "cost", "title": "21 pairs checked", "text": "9 are one letter apart", "tone": "bad"}
+        ],
+        "caption": "Most comparisons find nothing, and the search may never visit most of the graph it paid for."
+      },
+      "recipe": {
+        "title": "Brute force: build the graph, then search",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Every pair", "text": "one_apart(w, v) for all w, v"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Graph", "text": "adj[w] = the words one letter away · O(n² · L)", "tone": "bad"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "BFS", "text": "dist[begin] = 1 · first time at end → dist[end]", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"}
+        ],
+        "caption": "The search is fast; building the graph is not. Which neighbours does a word really have?"
+      }
+    },
+    {
+      "id": "word-ladder-bidir",
+      "path": "interview/word_ladder_bidir.py",
+      "language": "python",
+      "source": "from string import ascii_lowercase\n\n\ndef ladder_length_bidir(begin, end, word_list):\n    if end not in word_list:\n        return 0\n    words = set(word_list) - {begin, end}   # reached by neither search yet\n    front, back = {begin}, {end}\n    steps = 1\n    while front and back:\n        if len(front) > len(back):\n            front, back = back, front       # always grow the smaller side\n        nxt = set()\n        for word in front:\n            for i in range(len(word)):\n                for c in ascii_lowercase:\n                    cand = word[:i] + c + word[i + 1:]\n                    if cand in back:\n                        return steps + 1    # the two searches meet\n                    if cand in words:\n                        words.remove(cand)\n                        nxt.add(cand)\n        front = nxt\n        steps += 1\n    return 0\n",
+      "sections": [
+        {"id": "wl-d-start", "title": "Two searches", "from": 1, "to": 9, "hint": "One frontier from each end; the middle words are reached by neither yet."},
+        {"id": "wl-d-pick", "title": "Grow the smaller side", "from": 10, "to": 12, "hint": "The cost of a round is the size of the frontier grown, so grow the smaller one."},
+        {"id": "wl-d-grow", "title": "One level further, or meet", "from": 13, "to": 26, "hint": "A neighbour already in the other frontier joins the two halves of a ladder.", "prompt": "Explain why meeting the other frontier gives a shortest ladder, and why two searches of depth d/2 cost far less than one of depth d."}
+      ],
+      "annotations": [
+        {
+          "name": "ladder_length_bidir",
+          "text": "BFS from both ends at once, growing the smaller frontier each round. With branching b and distance d, about $2 b^{d/2}$ words instead of $b^d$.",
+          "concepts": {
+            "main": "dsa.bidirectional-bfs",
+            "related": ["dsa.bfs", "dsa.word-ladder"]
+          },
+          "see": {"file": "word-ladder", "label": "one search"}
+        },
+        {"name": "front", "text": "The level being grown this round, from whichever end is smaller."},
+        {"name": "back", "text": "The other search's last level: a neighbour in it means the searches meet."},
+        {
+          "name": "words",
+          "text": "The words neither search has reached: removing one marks it visited for both.",
+          "concepts": {"main": "dsa.visited-set"}
+        },
+        {"name": "cand", "text": "`word` with one letter changed: a candidate, as in the one-sided search."},
+        {"line": 5, "text": "The back search starts from `end`, so it must be a word."},
+        {"line": 19, "text": "`steps` words lead to `word` on one side; `cand` on the other side completes the ladder."}
+      ],
+      "structure": {
+        "title": "ladder_length_bidir: two searches meet in the middle",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "set",
+            "id": "b1",
+            "label": "from hit",
+            "items": ["hit"]
+          },
+          {
+            "kind": "set",
+            "id": "b2",
+            "label": "1 change",
+            "items": ["hot"]
+          },
+          {
+            "kind": "set",
+            "id": "b3",
+            "label": "2 changes",
+            "items": ["dot", "lot"],
+            "tone": "accent"
+          },
+          {
+            "kind": "set",
+            "id": "e2",
+            "label": "1 change back",
+            "items": ["dog", "log"],
+            "tone": "accent"
+          },
+          {
+            "kind": "set",
+            "id": "e1",
+            "label": "from cog",
+            "items": ["cog"]
+          }
+        ],
+        "links": [
+          {"from": "b1", "to": "b2"},
+          {"from": "b2", "to": "b3"},
+          {"from": "b3", "to": "e2", "label": "dog → dot: meet", "tone": "good"},
+          {"from": "e1", "to": "e2"}
+        ],
+        "caption": "Each side goes about half the distance. On a big dictionary the frontiers stay far smaller than one search's last level."
+      },
+      "recipe": {
+        "title": "Bidirectional BFS",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Two frontiers", "text": "front = {begin} · back = {end}"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Pick", "text": "grow whichever is smaller"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Grow one level", "text": "a neighbour in back → meet: steps + 1", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Else", "text": "new words → the next front · steps += 1", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Same answer as one BFS; far fewer words looked at when the graph branches a lot."
+      },
+      "locations": [
+        {"line": 7, "scene": "word-ladder", "step": "bidirectional", "snapshot": 0, "label": "Bidirectional · cog is a word. The middle words, hot, dot, dog, lot, log, are reached by neither search yet."},
+        {"line": 8, "scene": "word-ladder", "step": "bidirectional", "snapshot": 1, "label": "Bidirectional · Two searches: one from hit, one from cog."},
+        {"line": 11, "scene": "word-ladder", "step": "bidirectional", "snapshot": 2, "label": "Bidirectional · Grow the side from hit: hit (1 vs 1)."},
+        {"line": 22, "scene": "word-ladder", "step": "bidirectional", "snapshot": 3, "label": "Bidirectional · hit → hot (h?t): reached from hit."},
+        {"line": 24, "scene": "word-ladder", "step": "bidirectional", "snapshot": 4, "label": "Bidirectional · This side moved one change on: hot. steps = 2."},
+        {"line": 11, "scene": "word-ladder", "step": "bidirectional", "snapshot": 5, "label": "Bidirectional · Grow the side from hit: hot (1 vs 1)."},
+        {"line": 22, "scene": "word-ladder", "step": "bidirectional", "snapshot": 6, "label": "Bidirectional · hot → dot (?ot): reached from hit."},
+        {"line": 22, "scene": "word-ladder", "step": "bidirectional", "snapshot": 7, "label": "Bidirectional · hot → lot (?ot): reached from hit."},
+        {"line": 24, "scene": "word-ladder", "step": "bidirectional", "snapshot": 8, "label": "Bidirectional · This side moved one change on: dot, lot. steps = 3."},
+        {"line": 12, "scene": "word-ladder", "step": "bidirectional", "snapshot": 9, "label": "Bidirectional · The hit side has 2 words, the cog side 1: grow the smaller one, from cog."},
+        {"line": 22, "scene": "word-ladder", "step": "bidirectional", "snapshot": 10, "label": "Bidirectional · cog → dog (?og): reached from cog."},
+        {"line": 22, "scene": "word-ladder", "step": "bidirectional", "snapshot": 11, "label": "Bidirectional · cog → log (?og): reached from cog."},
+        {"line": 24, "scene": "word-ladder", "step": "bidirectional", "snapshot": 12, "label": "Bidirectional · This side moved one change on: dog, log. steps = 4."},
+        {"line": 11, "scene": "word-ladder", "step": "bidirectional", "snapshot": 13, "label": "Bidirectional · Grow the side from cog: dog, log (2 vs 2)."},
+        {"line": 19, "scene": "word-ladder", "step": "bidirectional", "snapshot": 14, "label": "Bidirectional · do? gives dot, which the other search already reached: they meet. 4 + 1 = 5 words."}
+      ]
     }
   ],
   "codeDerivations": [
@@ -25921,9 +26270,858 @@
         ],
         "next": [
           {"id": "serialize-tree", "name": "Next: 5. Serialize a tree ▶", "color": "#3c4a5c", "x": 5.6, "y": -4.3}
+        ],
+        "wl_nodes": [
+          {
+            "w": "hit",
+            "x": -4.0,
+            "y": 2.4,
+            "adj": [1],
+            "none": [],
+            "fromHot": [1]
+          },
+          {
+            "w": "hot",
+            "x": -1.1,
+            "y": 2.4,
+            "adj": [2, 3],
+            "none": [],
+            "fromHot": [2, 3]
+          },
+          {
+            "w": "dot",
+            "x": 1.8,
+            "y": 3.5,
+            "adj": [3, 4],
+            "none": [],
+            "fromHot": []
+          },
+          {
+            "w": "lot",
+            "x": 1.8,
+            "y": 1.3,
+            "adj": [5],
+            "none": [],
+            "fromHot": []
+          },
+          {
+            "w": "dog",
+            "x": 4.7,
+            "y": 3.5,
+            "adj": [5, 6],
+            "none": [],
+            "fromHot": []
+          },
+          {
+            "w": "log",
+            "x": 4.7,
+            "y": 1.3,
+            "adj": [6],
+            "none": [],
+            "fromHot": []
+          },
+          {"w": "cog", "x": 7.6, "y": 2.4, "adj": [], "none": [], "fromHot": []}
+        ],
+        "wl_bfs": [
+          {
+            "line": 6,
+            "message": "6 words in a set: asking \"is this a word?\" costs O(1).",
+            "word": -1,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 0,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "cog is in the list, so a ladder may exist.",
+            "word": -1,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 0,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 9,
+            "message": "Start from hit. The graph is never built: each word's neighbours are made when it is taken.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["hit"],
+            "queueIdx": [0],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 0,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 10,
+            "message": "A ladder of 1 word so far: hit itself.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["hit"],
+            "queueIdx": [0],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 1,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Level 1: hit, each 1 word into a ladder.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["hit"],
+            "queueIdx": [0],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 1,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 13,
+            "message": "Take hit. Not the end: make its neighbours.",
+            "word": 0,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 1,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 1, ?it: 26 letters, no word left to reach.",
+            "word": 0,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 1,
+            "try": "?it",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 2, h?t: 26 letters, hot is a word not reached yet.",
+            "word": 0,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [],
+            "words": ["hot", "dot", "dog", "lot", "log", "cog"],
+            "steps": 1,
+            "try": "h?t",
+            "result": ""
+          },
+          {
+            "line": 20,
+            "message": "hot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "word": 0,
+            "nxt": 1,
+            "queue": ["hot"],
+            "queueIdx": [1],
+            "done": [],
+            "words": ["dot", "dog", "lot", "log", "cog"],
+            "steps": 1,
+            "try": "h?t",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 3, hi?: 26 letters, no word left to reach.",
+            "word": 0,
+            "nxt": -1,
+            "queue": ["hot"],
+            "queueIdx": [1],
+            "done": [],
+            "words": ["dot", "dog", "lot", "log", "cog"],
+            "steps": 1,
+            "try": "hi?",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "Level done. Everything queued now is one change further: steps = 2.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["hot"],
+            "queueIdx": [1],
+            "done": [0],
+            "words": ["dot", "dog", "lot", "log", "cog"],
+            "steps": 2,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Level 2: hot, each 2 words into a ladder.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["hot"],
+            "queueIdx": [1],
+            "done": [0],
+            "words": ["dot", "dog", "lot", "log", "cog"],
+            "steps": 2,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 13,
+            "message": "Take hot. Not the end: make its neighbours.",
+            "word": 1,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [0],
+            "words": ["dot", "dog", "lot", "log", "cog"],
+            "steps": 2,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 1, ?ot: 26 letters, dot, lot are words not reached yet.",
+            "word": 1,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [0],
+            "words": ["dot", "dog", "lot", "log", "cog"],
+            "steps": 2,
+            "try": "?ot",
+            "result": ""
+          },
+          {
+            "line": 20,
+            "message": "dot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "word": 1,
+            "nxt": 2,
+            "queue": ["dot"],
+            "queueIdx": [2],
+            "done": [0],
+            "words": ["dog", "lot", "log", "cog"],
+            "steps": 2,
+            "try": "?ot",
+            "result": ""
+          },
+          {
+            "line": 20,
+            "message": "lot: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "word": 1,
+            "nxt": 3,
+            "queue": ["dot", "lot"],
+            "queueIdx": [2, 3],
+            "done": [0],
+            "words": ["dog", "log", "cog"],
+            "steps": 2,
+            "try": "?ot",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 2, h?t: 26 letters, no word left to reach.",
+            "word": 1,
+            "nxt": -1,
+            "queue": ["dot", "lot"],
+            "queueIdx": [2, 3],
+            "done": [0],
+            "words": ["dog", "log", "cog"],
+            "steps": 2,
+            "try": "h?t",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 3, ho?: 26 letters, no word left to reach.",
+            "word": 1,
+            "nxt": -1,
+            "queue": ["dot", "lot"],
+            "queueIdx": [2, 3],
+            "done": [0],
+            "words": ["dog", "log", "cog"],
+            "steps": 2,
+            "try": "ho?",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "Level done. Everything queued now is one change further: steps = 3.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["dot", "lot"],
+            "queueIdx": [2, 3],
+            "done": [0, 1],
+            "words": ["dog", "log", "cog"],
+            "steps": 3,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Level 3: dot, lot, each 3 words into a ladder.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["dot", "lot"],
+            "queueIdx": [2, 3],
+            "done": [0, 1],
+            "words": ["dog", "log", "cog"],
+            "steps": 3,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 13,
+            "message": "Take dot. Not the end: make its neighbours.",
+            "word": 2,
+            "nxt": -1,
+            "queue": ["lot"],
+            "queueIdx": [3],
+            "done": [0, 1],
+            "words": ["dog", "log", "cog"],
+            "steps": 3,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 1, ?ot: 26 letters, no word left to reach.",
+            "word": 2,
+            "nxt": -1,
+            "queue": ["lot"],
+            "queueIdx": [3],
+            "done": [0, 1],
+            "words": ["dog", "log", "cog"],
+            "steps": 3,
+            "try": "?ot",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 2, d?t: 26 letters, no word left to reach.",
+            "word": 2,
+            "nxt": -1,
+            "queue": ["lot"],
+            "queueIdx": [3],
+            "done": [0, 1],
+            "words": ["dog", "log", "cog"],
+            "steps": 3,
+            "try": "d?t",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 3, do?: 26 letters, dog is a word not reached yet.",
+            "word": 2,
+            "nxt": -1,
+            "queue": ["lot"],
+            "queueIdx": [3],
+            "done": [0, 1],
+            "words": ["dog", "log", "cog"],
+            "steps": 3,
+            "try": "do?",
+            "result": ""
+          },
+          {
+            "line": 20,
+            "message": "dog: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "word": 2,
+            "nxt": 4,
+            "queue": ["lot", "dog"],
+            "queueIdx": [3, 4],
+            "done": [0, 1],
+            "words": ["log", "cog"],
+            "steps": 3,
+            "try": "do?",
+            "result": ""
+          },
+          {
+            "line": 13,
+            "message": "Take lot. Not the end: make its neighbours.",
+            "word": 3,
+            "nxt": -1,
+            "queue": ["dog"],
+            "queueIdx": [4],
+            "done": [0, 1, 2],
+            "words": ["log", "cog"],
+            "steps": 3,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 1, ?ot: 26 letters, no word left to reach.",
+            "word": 3,
+            "nxt": -1,
+            "queue": ["dog"],
+            "queueIdx": [4],
+            "done": [0, 1, 2],
+            "words": ["log", "cog"],
+            "steps": 3,
+            "try": "?ot",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 2, l?t: 26 letters, no word left to reach.",
+            "word": 3,
+            "nxt": -1,
+            "queue": ["dog"],
+            "queueIdx": [4],
+            "done": [0, 1, 2],
+            "words": ["log", "cog"],
+            "steps": 3,
+            "try": "l?t",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 3, lo?: 26 letters, log is a word not reached yet.",
+            "word": 3,
+            "nxt": -1,
+            "queue": ["dog"],
+            "queueIdx": [4],
+            "done": [0, 1, 2],
+            "words": ["log", "cog"],
+            "steps": 3,
+            "try": "lo?",
+            "result": ""
+          },
+          {
+            "line": 20,
+            "message": "log: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "word": 3,
+            "nxt": 5,
+            "queue": ["dog", "log"],
+            "queueIdx": [4, 5],
+            "done": [0, 1, 2],
+            "words": ["cog"],
+            "steps": 3,
+            "try": "lo?",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "Level done. Everything queued now is one change further: steps = 4.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["dog", "log"],
+            "queueIdx": [4, 5],
+            "done": [0, 1, 2, 3],
+            "words": ["cog"],
+            "steps": 4,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Level 4: dog, log, each 4 words into a ladder.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["dog", "log"],
+            "queueIdx": [4, 5],
+            "done": [0, 1, 2, 3],
+            "words": ["cog"],
+            "steps": 4,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 13,
+            "message": "Take dog. Not the end: make its neighbours.",
+            "word": 4,
+            "nxt": -1,
+            "queue": ["log"],
+            "queueIdx": [5],
+            "done": [0, 1, 2, 3],
+            "words": ["cog"],
+            "steps": 4,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 1, ?og: 26 letters, cog is a word not reached yet.",
+            "word": 4,
+            "nxt": -1,
+            "queue": ["log"],
+            "queueIdx": [5],
+            "done": [0, 1, 2, 3],
+            "words": ["cog"],
+            "steps": 4,
+            "try": "?og",
+            "result": ""
+          },
+          {
+            "line": 20,
+            "message": "cog: out of the set, into the queue. Removing it is the visited check: it can never be queued twice.",
+            "word": 4,
+            "nxt": 6,
+            "queue": ["log", "cog"],
+            "queueIdx": [5, 6],
+            "done": [0, 1, 2, 3],
+            "words": [],
+            "steps": 4,
+            "try": "?og",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 2, d?g: 26 letters, no word left to reach.",
+            "word": 4,
+            "nxt": -1,
+            "queue": ["log", "cog"],
+            "queueIdx": [5, 6],
+            "done": [0, 1, 2, 3],
+            "words": [],
+            "steps": 4,
+            "try": "d?g",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 3, do?: 26 letters, no word left to reach.",
+            "word": 4,
+            "nxt": -1,
+            "queue": ["log", "cog"],
+            "queueIdx": [5, 6],
+            "done": [0, 1, 2, 3],
+            "words": [],
+            "steps": 4,
+            "try": "do?",
+            "result": ""
+          },
+          {
+            "line": 13,
+            "message": "Take log. Not the end: make its neighbours.",
+            "word": 5,
+            "nxt": -1,
+            "queue": ["cog"],
+            "queueIdx": [6],
+            "done": [0, 1, 2, 3, 4],
+            "words": [],
+            "steps": 4,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 1, ?og: 26 letters, no word left to reach.",
+            "word": 5,
+            "nxt": -1,
+            "queue": ["cog"],
+            "queueIdx": [6],
+            "done": [0, 1, 2, 3, 4],
+            "words": [],
+            "steps": 4,
+            "try": "?og",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 2, l?g: 26 letters, no word left to reach.",
+            "word": 5,
+            "nxt": -1,
+            "queue": ["cog"],
+            "queueIdx": [6],
+            "done": [0, 1, 2, 3, 4],
+            "words": [],
+            "steps": 4,
+            "try": "l?g",
+            "result": ""
+          },
+          {
+            "line": 18,
+            "message": "Change place 3, lo?: 26 letters, no word left to reach.",
+            "word": 5,
+            "nxt": -1,
+            "queue": ["cog"],
+            "queueIdx": [6],
+            "done": [0, 1, 2, 3, 4],
+            "words": [],
+            "steps": 4,
+            "try": "lo?",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "Level done. Everything queued now is one change further: steps = 5.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["cog"],
+            "queueIdx": [6],
+            "done": [0, 1, 2, 3, 4, 5],
+            "words": [],
+            "steps": 5,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Level 5: cog, each 5 words into a ladder.",
+            "word": -1,
+            "nxt": -1,
+            "queue": ["cog"],
+            "queueIdx": [6],
+            "done": [0, 1, 2, 3, 4, 5],
+            "words": [],
+            "steps": 5,
+            "try": "",
+            "result": ""
+          },
+          {
+            "line": 15,
+            "message": "cog is the end: the shortest ladder has 5 words. BFS reaches each word first by a shortest path.",
+            "word": 6,
+            "nxt": -1,
+            "queue": [],
+            "queueIdx": [],
+            "done": [0, 1, 2, 3, 4, 5],
+            "words": [],
+            "steps": 5,
+            "try": "",
+            "result": "5"
+          }
+        ],
+        "wl_bidir": [
+          {
+            "line": 7,
+            "message": "cog is a word. The middle words, hot, dot, dog, lot, log, are reached by neither search yet.",
+            "owner": [1, 0, 0, 0, 0, 0, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["hit"],
+            "back": ["cog"],
+            "words": ["hot", "dot", "dog", "lot", "log"],
+            "steps": 1,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 8,
+            "message": "Two searches: one from hit, one from cog.",
+            "owner": [1, 0, 0, 0, 0, 0, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["hit"],
+            "back": ["cog"],
+            "words": ["hot", "dot", "dog", "lot", "log"],
+            "steps": 1,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Grow the side from hit: hit (1 vs 1).",
+            "owner": [1, 0, 0, 0, 0, 0, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["hit"],
+            "back": ["cog"],
+            "words": ["hot", "dot", "dog", "lot", "log"],
+            "steps": 1,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "hit → hot (h?t): reached from hit.",
+            "owner": [1, 1, 0, 0, 0, 0, 2],
+            "word": 0,
+            "cand": 1,
+            "met": -1,
+            "front": ["hit"],
+            "back": ["cog"],
+            "words": ["dot", "dog", "lot", "log"],
+            "steps": 1,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 24,
+            "message": "This side moved one change on: hot. steps = 2.",
+            "owner": [1, 1, 0, 0, 0, 0, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["hot"],
+            "back": ["cog"],
+            "words": ["dot", "dog", "lot", "log"],
+            "steps": 2,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Grow the side from hit: hot (1 vs 1).",
+            "owner": [1, 1, 0, 0, 0, 0, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["hot"],
+            "back": ["cog"],
+            "words": ["dot", "dog", "lot", "log"],
+            "steps": 2,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "hot → dot (?ot): reached from hit.",
+            "owner": [1, 1, 1, 0, 0, 0, 2],
+            "word": 1,
+            "cand": 2,
+            "met": -1,
+            "front": ["hot"],
+            "back": ["cog"],
+            "words": ["dog", "lot", "log"],
+            "steps": 2,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "hot → lot (?ot): reached from hit.",
+            "owner": [1, 1, 1, 1, 0, 0, 2],
+            "word": 1,
+            "cand": 3,
+            "met": -1,
+            "front": ["hot"],
+            "back": ["cog"],
+            "words": ["dog", "log"],
+            "steps": 2,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 24,
+            "message": "This side moved one change on: dot, lot. steps = 3.",
+            "owner": [1, 1, 1, 1, 0, 0, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["dot", "lot"],
+            "back": ["cog"],
+            "words": ["dog", "log"],
+            "steps": 3,
+            "side": "hit",
+            "result": ""
+          },
+          {
+            "line": 12,
+            "message": "The hit side has 2 words, the cog side 1: grow the smaller one, from cog.",
+            "owner": [1, 1, 1, 1, 0, 0, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["cog"],
+            "back": ["dot", "lot"],
+            "words": ["dog", "log"],
+            "steps": 3,
+            "side": "cog",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "cog → dog (?og): reached from cog.",
+            "owner": [1, 1, 1, 1, 2, 0, 2],
+            "word": 6,
+            "cand": 4,
+            "met": -1,
+            "front": ["cog"],
+            "back": ["dot", "lot"],
+            "words": ["log"],
+            "steps": 3,
+            "side": "cog",
+            "result": ""
+          },
+          {
+            "line": 22,
+            "message": "cog → log (?og): reached from cog.",
+            "owner": [1, 1, 1, 1, 2, 2, 2],
+            "word": 6,
+            "cand": 5,
+            "met": -1,
+            "front": ["cog"],
+            "back": ["dot", "lot"],
+            "words": [],
+            "steps": 3,
+            "side": "cog",
+            "result": ""
+          },
+          {
+            "line": 24,
+            "message": "This side moved one change on: dog, log. steps = 4.",
+            "owner": [1, 1, 1, 1, 2, 2, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["dog", "log"],
+            "back": ["dot", "lot"],
+            "words": [],
+            "steps": 4,
+            "side": "cog",
+            "result": ""
+          },
+          {
+            "line": 11,
+            "message": "Grow the side from cog: dog, log (2 vs 2).",
+            "owner": [1, 1, 1, 1, 2, 2, 2],
+            "word": -1,
+            "cand": -1,
+            "met": -1,
+            "front": ["dog", "log"],
+            "back": ["dot", "lot"],
+            "words": [],
+            "steps": 4,
+            "side": "cog",
+            "result": ""
+          },
+          {
+            "line": 19,
+            "message": "do? gives dot, which the other search already reached: they meet. 4 + 1 = 5 words.",
+            "owner": [1, 1, 1, 1, 2, 2, 2],
+            "word": 4,
+            "cand": 2,
+            "met": 2,
+            "front": ["dog", "log"],
+            "back": ["dot", "lot"],
+            "words": [],
+            "steps": 4,
+            "side": "cog",
+            "result": "5"
+          }
+        ],
+        "wl_key_bfs": [
+          {"text": "not reached", "color": "#56677c"},
+          {"text": "in the queue", "color": "#e67db0"},
+          {"text": "taking now", "color": "#f1c65b"},
+          {"text": "done", "color": "#3a4757"}
+        ],
+        "wl_key_bidir": [
+          {"text": "reached from hit", "color": "#9dbde3"},
+          {"text": "reached from cog", "color": "#ba8bea"},
+          {"text": "growing from", "color": "#f1c65b"},
+          {"text": "where they meet", "color": "#58c9a3"}
         ]
       },
-      "markdown": "# 4. Word Ladder\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Hard · **Pattern:** BFS on an implicit graph\n\n**Why it is here.** Meta, Google and Amazon all ask it. The graph is never given: you generate each word's neighbours, which is the skill most \"Hard\" BFS questions test.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Word Ladder | ~E4–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Word Ladder | L3–L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Shortest transformation steps in a word graph | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n\n## Problems\n\n- LeetCode 127: Word Ladder\n\n## Follow-ups interviewers ask\n\n- Return every shortest path (Word Ladder II, LC 126)\n- Bidirectional BFS\n- Wildcard buckets (h*t) instead of trying 26 letters\n\n## Already in AlgeBench\n\n- Graph algorithms: BFS\n- Graph algorithms: the graph is not given\n\n## The steps of this scene\n\n1. **The problem**: Fewest one-letter changes from begin to end, each word in the dictionary.\n2. **Brute force first**: Compare every pair of words to build the graph first: O(n² · L).\n3. **The insight**: Generate neighbours on the fly: each position, each letter, kept if in the set. BFS gives fewest steps.\n4. **The optimal solution**: BFS by levels with a visited set, removing words from the set as they are queued.\n5. **Follow-up: search from both ends**: Grow the smaller frontier each round; the frontiers meet in far fewer words.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*The steps are laid out; their visualizations are coming.*\n\n**Next:** 5. Serialize and Deserialize a Binary Tree.",
+      "markdown": "# 4. Word Ladder\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Hard · **Pattern:** BFS on an implicit graph\n\n**Why it is here.** Meta, Google and Amazon all ask it. The graph is never given: you generate each word's neighbours, which is the skill most \"Hard\" BFS questions test.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Word Ladder | ~E4–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Word Ladder | L3–L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Shortest transformation steps in a word graph | ~SDE I–II | Onsite coding | 2026 | Frequency list |\n\n## Problems\n\n- LeetCode 127: Word Ladder\n\n## Follow-ups interviewers ask\n\n- Return every shortest path (Word Ladder II, LC 126)\n- Bidirectional BFS\n- Wildcard buckets (h*t) instead of trying 26 letters\n\n## Already in AlgeBench\n\n- Graph algorithms: BFS\n- Graph algorithms: the graph is not given\n\n## The steps of this scene\n\n1. **The problem**: Fewest one-letter changes from begin to end, each word in the dictionary.\n2. **Brute force first**: Compare every pair of words to build the graph first: O(n² · L).\n3. **The insight**: Generate neighbours on the fly: each position, each letter, kept if in the set. BFS gives fewest steps.\n4. **The optimal solution**: BFS by levels with a visited set, removing words from the set as they are queued.\n5. **Follow-up: search from both ends**: Grow the smaller frontier each round; the frontiers meet in far fewer words.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 5. Serialize and Deserialize a Binary Tree.",
       "prompt": "Interview question 4 of the study list: Word Ladder. Pattern: BFS on an implicit graph. Asked at Meta, Google, Amazon. Meta, Google and Amazon all ask it. The graph is never given: you generate each word's neighbours, which is the skill most \"Hard\" BFS questions test. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Return every shortest path (Word Ladder II, LC 126); Bidirectional BFS; Wildcard buckets (h*t) instead of trying 26 letters).",
       "elements": [
         {
@@ -26060,117 +27258,737 @@
       ],
       "steps": [
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "problem",
           "title": "The problem",
-          "description": "Fewest one-letter changes from begin to end, each word in the dictionary. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Ladder (BFS on an implicit graph). Teach this step, \"The problem\": Fewest one-letter changes from begin to end, each word in the dictionary. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "begin = hit, end = cog, words = hot, dot, dog, lot, log, cog. Change one letter at a time, and every word on the way must be in the list. How many words are in the shortest ladder (LC 127)? 0 if there is none.",
+          "prompt": "Teach LeetCode 127 from these words. Ask the learner for a ladder by hand, then whether it is the shortest, and what the words and the one-letter changes are in graph terms (words are nodes, a one-letter change is an edge). Point out that no edges are given.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-problem",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wl-graph",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('wl_nodes', idx, 'w')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wl_nodes', idx, 'x')", "dataTable('wl_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.25,
+              "nodeHeight": 0.78,
+              "nodeCornerRadius": 0.3,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == 0 ? '#9dbde3' : (idx == 6 ? '#ba8bea' : '#56677c')",
+              "connectTo": {"indexExpr": "dataTable('wl_nodes', idx, 'none')", "pinned": true, "arrow": false, "color": "#7f93aa", "widthExpr": "1.6"}
+            },
+            {
+              "id": "wl-len-0",
               "type": "text",
-              "text": "Step: The problem",
-              "position": [1.5, -2.6, 0],
+              "text": "length 1",
+              "position": [-4.0, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-1",
+              "type": "text",
+              "text": "length 2",
+              "position": [-1.1, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-2",
+              "type": "text",
+              "text": "length 3",
+              "position": [1.8, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-3",
+              "type": "text",
+              "text": "length 4",
+              "position": [4.7, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-4",
+              "type": "text",
+              "text": "length 5",
+              "position": [7.6, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-q-0",
+              "type": "text",
+              "text": "begin = hit   end = cog",
+              "position": [1.8, -0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-q-1",
+              "type": "text",
+              "text": "words: hot  dot  dog  lot  log  cog",
+              "position": [1.8, -1.75, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-q-2",
+              "type": "text",
+              "text": "change one letter; every word must be in the list",
+              "position": [1.8, -2.6, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-q-3",
+              "type": "text",
+              "text": "Fewest words in a ladder?",
+              "position": [1.8, -3.4499999999999997, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "brute-force",
           "title": "Brute force first",
-          "description": "Compare every pair of words to build the graph first: O(n² · L). *(Visualization coming.)*",
-          "prompt": "Interview question: Word Ladder (BFS on an implicit graph). Teach this step, \"Brute force first\": Compare every pair of words to build the graph first: O(n² · L). Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Build the graph: compare every pair of words and join those one letter apart, then BFS. 7 words make 21 pairs; 5,000 words of 5 letters make 12.5 million pairs, 62 million letter checks, before the search starts.",
+          "prompt": "Have the learner state the brute force and its cost, O(n²·L) to build the graph, then ask: for one word, what are the only words that could be its neighbours, and how many candidates are there?",
+          "codeRef": {"file": "word-ladder-brute", "line": 10},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-brute-force",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wl-graph",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('wl_nodes', idx, 'w')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wl_nodes', idx, 'x')", "dataTable('wl_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.25,
+              "nodeHeight": 0.78,
+              "nodeCornerRadius": 0.3,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == 0 ? '#9dbde3' : (idx == 6 ? '#ba8bea' : '#56677c')",
+              "connectTo": {"indexExpr": "dataTable('wl_nodes', idx, 'adj')", "pinned": true, "arrow": false, "color": "#7f93aa", "widthExpr": "1.6"}
+            },
+            {
+              "id": "wl-len-0",
               "type": "text",
-              "text": "Step: Brute force first",
-              "position": [1.5, -2.6, 0],
+              "text": "length 1",
+              "position": [-4.0, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-1",
+              "type": "text",
+              "text": "length 2",
+              "position": [-1.1, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-2",
+              "type": "text",
+              "text": "length 3",
+              "position": [1.8, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-3",
+              "type": "text",
+              "text": "length 4",
+              "position": [4.7, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-4",
+              "type": "text",
+              "text": "length 5",
+              "position": [7.6, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-b-0",
+              "type": "text",
+              "text": "every pair compared: 21 pairs, 9 edges",
+              "position": [1.8, -0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-b-1",
+              "type": "text",
+              "text": "5,000 words: 12.5 million pairs × 5 letters",
+              "position": [1.8, -1.75, 0],
+              "color": "#e0645c",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-b-2",
+              "type": "text",
+              "text": "most pairs differ in more than one letter",
+              "position": [1.8, -2.6, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-b-3",
+              "type": "text",
+              "text": "Which words can be hot's neighbours at all?",
+              "position": [1.8, -3.4499999999999997, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-problem"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "insight",
           "title": "The insight",
-          "description": "Generate neighbours on the fly: each position, each letter, kept if in the set. BFS gives fewest steps. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Ladder (BFS on an implicit graph). Teach this step, \"The insight\": Generate neighbours on the fly: each position, each letter, kept if in the set. BFS gives fewest steps. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "A word's neighbours can be made, not searched for: change each place to each of 26 letters and keep what is in the word set. hot: ?ot gives dot and lot, h?t gives hit, ho? gives nothing. L × 26 lookups instead of n comparisons. And fewest changes means fewest edges: BFS.",
+          "prompt": "Show hot and its three neighbours. Ask how many candidates a word of length L has (25 · L), what each costs with a set (O(L) to build the string, O(1) to look up), and why BFS rather than DFS gives the fewest changes.",
+          "codeRef": {"file": "word-ladder", "line": 18},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-insight",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wl-len-0",
               "type": "text",
-              "text": "Step: The insight",
-              "position": [1.5, -2.6, 0],
+              "text": "length 1",
+              "position": [-4.0, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-1",
+              "type": "text",
+              "text": "length 2",
+              "position": [-1.1, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-2",
+              "type": "text",
+              "text": "length 3",
+              "position": [1.8, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-3",
+              "type": "text",
+              "text": "length 4",
+              "position": [4.7, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-4",
+              "type": "text",
+              "text": "length 5",
+              "position": [7.6, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-graph",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('wl_nodes', idx, 'w')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wl_nodes', idx, 'x')", "dataTable('wl_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.25,
+              "nodeHeight": 0.78,
+              "nodeCornerRadius": 0.3,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == 1 ? '#f1c65b' : (keyIndex([0, 2, 3], idx) >= 0 ? '#58c9a3' : '#56677c')",
+              "connectTo": {"indexExpr": "dataTable('wl_nodes', idx, 'fromHot')", "pinned": true, "arrow": false, "color": "#7f93aa", "widthExpr": "1.6"}
+            },
+            {
+              "id": "wl-i-0",
+              "type": "text",
+              "text": "?ot: aot, bot, … dot ✓ … lot ✓ … zot",
+              "position": [1.8, -0.9, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-i-1",
+              "type": "text",
+              "text": "h?t: hit ✓ (begin)   ho?: no word",
+              "position": [1.8, -1.75, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-i-2",
+              "type": "text",
+              "text": "3 places × 26 letters, each a set lookup",
+              "position": [1.8, -2.6, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-i-3",
+              "type": "text",
+              "text": "fewest changes = fewest edges: BFS",
+              "position": [1.8, -3.4499999999999997, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-brute-force"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "optimal",
           "title": "The optimal solution",
-          "description": "BFS by levels with a visited set, removing words from the set as they are queued. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Ladder (BFS on an implicit graph). Teach this step, \"The optimal solution\": BFS by levels with a visited set, removing words from the set as they are queued. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "BFS from begin, one level at a time, making each word's neighbours as it is taken. A word leaves the set when it is queued, so it is never queued twice. The level at which end is taken is the answer. O(n · L · 26) lookups.",
+          "descriptionExpr": "dataTable('wl_bfs', frame, 'message')",
+          "prompt": "Step through. At each level, ask the learner to predict which words join the queue. When log is taken and finds nothing, ask why cog is not queued again. At the end, ask why the first time cog is taken is the shortest ladder.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 43, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "word-ladder", "lineExpr": "dataTable('wl_bfs', frame, 'line')"},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-optimal",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wl-graph",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('wl_nodes', idx, 'w')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wl_nodes', idx, 'x')", "dataTable('wl_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.25,
+              "nodeHeight": 0.78,
+              "nodeCornerRadius": 0.3,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('wl_bfs', frame, 'word') ? '#f1c65b' : (keyIndex(dataTable('wl_bfs', frame, 'done'), idx) >= 0 ? '#3a4757' : (keyIndex(dataTable('wl_bfs', frame, 'queueIdx'), idx) >= 0 ? '#e67db0' : '#56677c'))",
+              "connectTo": {"indexExpr": "dataTable('wl_nodes', idx, 'adj')", "pinned": true, "arrow": false, "color": "#7f93aa", "widthExpr": "1.6", "colorExpr": "((idx == dataTable('wl_bfs', frame, 'word') and to == dataTable('wl_bfs', frame, 'nxt')) or (idx == dataTable('wl_bfs', frame, 'nxt') and to == dataTable('wl_bfs', frame, 'word'))) ? '#f1c65b' : ''", "highlightExpr": "not equalText(((idx == dataTable('wl_bfs', frame, 'word') and to == dataTable('wl_bfs', frame, 'nxt')) or (idx == dataTable('wl_bfs', frame, 'nxt') and to == dataTable('wl_bfs', frame, 'word'))) ? '#f1c65b' : '', '')"}
+            },
+            {
+              "id": "wl-len-0",
               "type": "text",
-              "text": "Step: The optimal solution",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "text": "length 1",
+              "position": [-4.0, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-1",
+              "type": "text",
+              "text": "length 2",
+              "position": [-1.1, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-2",
+              "type": "text",
+              "text": "length 3",
+              "position": [1.8, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-3",
+              "type": "text",
+              "text": "length 4",
+              "position": [4.7, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-4",
+              "type": "text",
+              "text": "length 5",
+              "position": [7.6, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-words",
+              "type": "array",
+              "itemType": "text",
+              "label": "words",
+              "labelSide": "left",
+              "origin": [-3.6, -1.3, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('wl_bfs', frame, 'words'))",
+              "valueExpr": "arrayAt(dataTable('wl_bfs', frame, 'words'), idx)",
+              "showIndices": false,
+              "codeSymbol": "words"
+            },
+            {
+              "id": "wl-queue",
+              "type": "array",
+              "itemType": "text",
+              "label": "queue",
+              "labelSide": "left",
+              "origin": [-3.6, -2.5, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('wl_bfs', frame, 'queue'))",
+              "valueExpr": "arrayAt(dataTable('wl_bfs', frame, 'queue'), idx)",
+              "showIndices": false,
+              "color": "#e67db0",
+              "codeSymbol": "queue"
+            },
+            {
+              "id": "wl-word",
+              "type": "expression_label",
+              "position": [6.4, -1.3, 0],
+              "textExpr": "dataTable('wl_bfs', frame, 'word') < 0 ? 'word: —' : concat('word = ', dataTable('wl_nodes', dataTable('wl_bfs', frame, 'word'), 'w'))"
+            },
+            {
+              "id": "wl-try",
+              "type": "expression_label",
+              "position": [6.4, -2.2, 0],
+              "textExpr": "equalText(dataTable('wl_bfs', frame, 'try'), '') ? 'trying: —' : concat('trying: ', dataTable('wl_bfs', frame, 'try'))"
+            },
+            {
+              "id": "wl-steps",
+              "type": "expression_label",
+              "position": [1.8, -3.7, 0],
+              "textExpr": "equalText(dataTable('wl_bfs', frame, 'result'), '') ? concat('steps = ', string(dataTable('wl_bfs', frame, 'steps'))) : concat('shortest ladder: ', dataTable('wl_bfs', frame, 'result'), ' words')"
+            },
+            {
+              "id": "wl-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wl_key_bfs', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.25 + idx * 2.7", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wl_key_bfs', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-insight"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "bidirectional",
           "title": "Follow-up: search from both ends",
-          "description": "Grow the smaller frontier each round; the frontiers meet in far fewer words. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Ladder (BFS on an implicit graph). Teach this step, \"Follow-up: search from both ends\": Grow the smaller frontier each round; the frontiers meet in far fewer words. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Search from hit and from cog at once, always growing the smaller frontier. They meet when a word one side makes is already in the other side's frontier. Each goes about half the distance, so far fewer words are made on a big dictionary.",
+          "descriptionExpr": "dataTable('wl_bidir', frame, 'message')",
+          "prompt": "Step through. When the sides swap, ask why the smaller frontier is grown. At the meeting, ask the learner to put the ladder together from both halves, and why the count is steps + 1. Then ask about Word Ladder II (LC 126): what must be kept to list every shortest ladder (each word's parents in the BFS).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 14, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "word-ladder-bidir", "lineExpr": "dataTable('wl_bidir', frame, 'line')"},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-bidirectional",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wl-graph",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('wl_nodes', idx, 'w')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wl_nodes', idx, 'x')", "dataTable('wl_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.25,
+              "nodeHeight": 0.78,
+              "nodeCornerRadius": 0.3,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('wl_bidir', frame, 'met') ? '#58c9a3' : (idx == dataTable('wl_bidir', frame, 'word') ? '#f1c65b' : (arrayAt(dataTable('wl_bidir', frame, 'owner'), idx) == 1 ? '#9dbde3' : (arrayAt(dataTable('wl_bidir', frame, 'owner'), idx) == 2 ? '#ba8bea' : '#56677c')))",
+              "connectTo": {"indexExpr": "dataTable('wl_nodes', idx, 'adj')", "pinned": true, "arrow": false, "color": "#7f93aa", "widthExpr": "1.6", "colorExpr": "((idx == dataTable('wl_bidir', frame, 'word') and to == dataTable('wl_bidir', frame, 'cand')) or (idx == dataTable('wl_bidir', frame, 'cand') and to == dataTable('wl_bidir', frame, 'word'))) ? (dataTable('wl_bidir', frame, 'met') >= 0 ? '#58c9a3' : '#f1c65b') : ''", "highlightExpr": "not equalText(((idx == dataTable('wl_bidir', frame, 'word') and to == dataTable('wl_bidir', frame, 'cand')) or (idx == dataTable('wl_bidir', frame, 'cand') and to == dataTable('wl_bidir', frame, 'word'))) ? (dataTable('wl_bidir', frame, 'met') >= 0 ? '#58c9a3' : '#f1c65b') : '', '')"}
+            },
+            {
+              "id": "wl-len-0",
               "type": "text",
-              "text": "Step: Follow-up: search from both ends",
-              "position": [1.5, -2.6, 0],
+              "text": "length 1",
+              "position": [-4.0, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-1",
+              "type": "text",
+              "text": "length 2",
+              "position": [-1.1, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-2",
+              "type": "text",
+              "text": "length 3",
+              "position": [1.8, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-3",
+              "type": "text",
+              "text": "length 4",
+              "position": [4.7, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-len-4",
+              "type": "text",
+              "text": "length 5",
+              "position": [7.6, 4.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "wl-front",
+              "type": "array",
+              "itemType": "text",
+              "label": "front",
+              "labelSide": "left",
+              "origin": [-3.6, -1.3, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('wl_bidir', frame, 'front'))",
+              "valueExpr": "arrayAt(dataTable('wl_bidir', frame, 'front'), idx)",
+              "showIndices": false,
               "color": "#f1c65b",
-              "fontSize": 13
+              "codeSymbol": "front"
+            },
+            {
+              "id": "wl-back",
+              "type": "array",
+              "itemType": "text",
+              "label": "back",
+              "labelSide": "left",
+              "origin": [-3.6, -2.5, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('wl_bidir', frame, 'back'))",
+              "valueExpr": "arrayAt(dataTable('wl_bidir', frame, 'back'), idx)",
+              "showIndices": false,
+              "codeSymbol": "back"
+            },
+            {
+              "id": "wl-side",
+              "type": "expression_label",
+              "position": [6.4, -1.3, 0],
+              "textExpr": "concat('growing from ', dataTable('wl_bidir', frame, 'side'))"
+            },
+            {
+              "id": "wl-steps",
+              "type": "expression_label",
+              "position": [1.8, -3.7, 0],
+              "textExpr": "equalText(dataTable('wl_bidir', frame, 'result'), '') ? concat('steps = ', string(dataTable('wl_bidir', frame, 'steps'))) : concat('they meet: ', dataTable('wl_bidir', frame, 'result'), ' words')"
+            },
+            {
+              "id": "wl-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wl_key_bidir', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.25 + idx * 2.7", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wl_key_bidir', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-optimal"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "practice",
           "title": "Practice next",
-          "description": "Related problems that use the same pattern, easiest first. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Ladder (BFS on an implicit graph). Teach this step, \"Practice next\": Related problems that use the same pattern, easiest first. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "LeetCode 127 Word Ladder, then 433 Minimum Genetic Mutation (the same with 8-letter genes over A, C, G, T), 752 Open the Lock (a lock's wheels as the letters), then 126 Word Ladder II (every shortest ladder). Also try wildcard buckets: group the words by h*t patterns once, instead of trying 26 letters.",
+          "prompt": "Suggest 127, then 433 and 752 (same implicit-graph BFS), then 126 Word Ladder II. Ask the learner to write the wildcard-bucket version and compare its cost with trying 26 letters.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-practice",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wl-pr-0",
               "type": "text",
-              "text": "Step: Practice next",
-              "position": [1.5, -2.6, 0],
+              "text": "127 Word Ladder: this one, from memory",
+              "position": [1.8, 3.6, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "wl-pr-1",
+              "type": "text",
+              "text": "433 Minimum Genetic Mutation: A, C, G, T",
+              "position": [1.8, 2.7, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-pr-2",
+              "type": "text",
+              "text": "752 Open the Lock: wheels instead of letters",
+              "position": [1.8, 1.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-pr-3",
+              "type": "text",
+              "text": "126 Word Ladder II: every shortest ladder",
+              "position": [1.8, 0.8999999999999999, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wl-pr-4",
+              "type": "text",
+              "text": "Also: wildcard buckets (h*t) instead of 26 letters",
+              "position": [1.8, 0.0, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-bidirectional"}
           ]
         }
-      ]
+      ],
+      "stepPlayback": {"slider": "frame", "intervalMs": 1200}
     },
     {
       "id": "serialize-tree",
