@@ -7,7 +7,7 @@
  * Expressions run on state changes, never per frame.
  */
 import { state } from '/state.js';
-import { dataToWorld } from '/coords.js';
+import { dataToWorld, currentDataOffset } from '/coords.js';
 import { addLabel3D, parseColor } from '/labels.js';
 import { compileExpr, evalExpr } from '/expr.js';
 import { registerAnimExpr, setSliderValue } from '/sliders.js';
@@ -94,6 +94,7 @@ export function renderGraph(el: Element, view: MathBoxNode) {
         return Array.from({length: n.cells.length + 1}, (_, p) => [n.x - n.hw + p * cellW, bottom, n.z]);
     }};
     mesh.userData.arrayCellTarget = cellTarget;
+    mesh.userData.dataOffset = currentDataOffset();
 
     // animateMoves: a value that moves to another node glides there (identity from idExpr, else matched by value).
     const idFn = el.idExpr ? compileExpr(el.idExpr) : null;

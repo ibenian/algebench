@@ -1,7 +1,7 @@
 /** A typed one-dimensional array. One merged box mesh; expressions run on state changes. */
 import { state } from '/state.js';
 import { flashSymbols, setSymbolHover, hoveredSymbols, registerSymbolValue } from '/code-symbols.js';
-import { dataToWorld } from '/coords.js';
+import { dataToWorld, currentDataOffset } from '/coords.js';
 import { addLabel3D, parseColor, colorToCSS } from '/labels.js';
 import { compileExpr, evalExpr } from '/expr.js';
 import { registerAnimExpr, registerAnimUpdater } from '/sliders.js';
@@ -93,6 +93,7 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
         return position?{position,corners:arrayCellCorners(position,pitch).map(c=>[c[0]!,position[1]+(c[1]!-position[1])*cellHeight()/.68,c[2]!])}:null;
     }};
     mesh.userData.arrayCellTarget=cellTarget;
+    mesh.userData.dataOffset=currentDataOffset();
     // Keys of a dict whose entries stack vertically sit left of their cells, in reading order down the column.
     const keysLeft=!!el.keyExpr&&cellTarget.vertical;
     const keyAt=(c:number[]):[number,number,number]=>keysLeft?[c[0]!-pitch*.78,c[1]!,c[2]!+.14]:[c[0]!,c[1]!-.34-.175,c[2]!+.14];

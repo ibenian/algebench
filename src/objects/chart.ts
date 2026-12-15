@@ -29,7 +29,7 @@ import { parseColor } from '/labels.js';
 import { compileExpr, evalExpr, explainCompileDegrade } from '/expr.js';
 import type { CompiledExpr } from '/expr.js';
 import { resolveLineWidth } from '/camera.js';
-import { dataToWorld } from '/coords.js';
+import { dataToWorld, withDataOffset, currentDataOffset } from '/coords.js';
 import type { Vec3 } from '/coords.js';
 import type { Element, Shader } from '/types/lesson.js';
 import { drawLatex, fitLatexPx, measureLatex, onLatexFontsReady } from '/latex-raster.js';
@@ -1392,7 +1392,9 @@ export function renderChart(el: Element, view: MathBoxNode) {
         });
         return out;
     };
-    if (paperMesh) paperMesh.userData.chartMarks = marks;
+    // Asked later, outside the render: inside a system block the chart still sits in the block's own frame.
+    const frame = currentDataOffset();
+    if (paperMesh) paperMesh.userData.chartMarks = () => withDataOffset(frame, marks);
 
     const animState = { stopped: false };
     const legendLabel = el.label || (series.length === 1 && seriesSpecs[0] && typeof seriesSpecs[0].label === 'string' ? seriesSpecs[0].label : undefined);

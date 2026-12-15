@@ -25,6 +25,7 @@ import { compileExpr, evalExpr } from '/expr.js';
 import { setSliderValue } from '/sliders.js';
 import { navigateTo } from '/scene-loader.js';
 import { dataToWorld } from '/coords.js';
+import { cellIndices, tensorBlock, tensorRows, about, short, MAX_CELLS } from '/presenter-refs.js';
 import { objectCellAnchor, objectChartMarks, objectTensorRegion, objectWorldCorners, objectWorldAnchor, objectLabelElement, objectLabelRow } from '/object-anchor.js';
 import { keyDelay } from '/code-assist-play.js';
 import { makeAiAskButton } from '/labels.js';
@@ -60,7 +61,6 @@ export type CodeMode = 'off' | 'with' | 'only';
 const MAX_CODE_LINES = 160;
 
 const PREF_KEY = 'algebench-presenter';
-const MAX_CELLS = 60;
 
 // ── What can be pointed at ──
 
@@ -74,8 +74,6 @@ function elementSpec(id: string): LessonElement | undefined {
     return [...own, ...added].reverse().find(e => (e as {id?: string}).id === id);
 }
 
-const short = (v: unknown) => { const t = typeof v === 'string' ? v : JSON.stringify(v); return (t ?? '').slice(0, 60); };
-
 /** Everything the pointer can reach now, each with what it is (an array's cells with their values). */
 export function presentTargets(): Target[] {
     const out: Target[] = [];
@@ -84,6 +82,15 @@ export function presentTargets(): Target[] {
         const spec = elementSpec(id) as (LessonElement & {label?: string; title?: string; valueExpr?: string; keyExpr?: string}) | undefined;
         const name = reg.label ?? spec?.label ?? spec?.title ?? '';
         const type = reg.type ?? (spec as {type?: string} | undefined)?.type ?? 'object';
+        const tensor = objectTensorRegion(id);
+        if (tensor) {
+            // Asked before the arrays: its cells have anchors too (for wires), but by one running number. They are many, so
+            // they are named by row and column, numpy style, rather than listed.
+            out.push({ref: id, about: about(`tensor${name ? ` "${short(name)}"` : ''}, ${tensor.rows} rows x ${tensor.cols} columns: after its ref, point at a cell `
+                + '[r, c], a row [r, :], a column [:, c] or a block [r0:r1, c0:c1] (0-based, ends excluded)')},
+                ...tensorRows(id, tensor.shown?.(), tensor.rows, tensor.cols));
+            continue;
+        }
         if (objectCellAnchor(id, 0)) {
             // An array or dict: the whole, and each cell with its value (and key) as shown.
             const valueFn = spec?.valueExpr ? compileExpr(spec.valueExpr) : null, keyFn = spec?.keyExpr ? compileExpr(spec.keyExpr) : null;
@@ -106,13 +113,6 @@ export function presentTargets(): Target[] {
             // A chart: each bar and point it draws, by its place in that list.
             out.push({ref: id, about: `chart${name ? ` "${name}"` : ''} with ${marks.length} bars/points`},
                 ...marks.slice(0, MAX_CELLS).map((m, i) => ({ref: `${id}[${i}]`, about: m.about})));
-            continue;
-        }
-        const tensor = objectTensorRegion(id);
-        if (tensor) {
-            // Its cells are many: named by index, numpy style, rather than listed.
-            out.push({ref: id, about: `tensor${name ? ` "${name}"` : ''}, ${tensor.rows} rows x ${tensor.cols} columns: point at a cell `
-                + `${id}[r, c], a row ${id}[r, :], a column ${id}[:, c] or a block ${id}[r0:r1, c0:c1] (0-based, ends excluded)`});
             continue;
         }
         const row = objectLabelRow(id);
@@ -178,33 +178,6 @@ function rectOf(points: ({x: number; y: number} | null)[]): DOMRect | null {
 const V3 = (p: number[]) => new THREE.Vector3(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
 
 /** A ref's place on screen, re-read each frame (the camera, the panels and the values move). */
-/** The cells an index names, for an array, dict or graph: one (`3`), a slice (`1:4`, end excluded) or a list
- *  (`1,3,4`). Null when it is none of these. */
-export function cellIndices(index: string): number[] | null {
-    const t = index.replace(/\s+/g, '');
-    if (/^\d+$/.test(t)) return [Number(t)];
-    const slice = /^(\d+):(\d+)$/.exec(t);
-    if (slice) { const from = Number(slice[1]), to = Number(slice[2]);return to > from ? Array.from({length: Math.min(to - from, MAX_CELLS)}, (_, k) => from + k) : null; }
-    return /^\d+(,\d+)+$/.test(t) ? t.split(',').map(Number) : null;
-}
-
-/** The rows and columns (first and last, inclusive) a tensor index names, numpy style: `r, c`, `r, :`, `:, c`,
- *  `r0:r1, c0:c1` (ends excluded, either end may be left out). A 1D index is a column of a single row. */
-export function tensorBlock(index: string, rows: number, cols: number): [number, number, number, number] | null {
-    const parts = index.replace(/\s+/g, '').split(',');
-    if (parts.length > 2) return null;
-    if (parts.length === 1) parts.unshift(':');
-    const span = (p: string, n: number): [number, number] | null => {
-        const m = /^(\d*)(:?)(\d*)$/.exec(p);
-        if (!m) return null;
-        const from = m[1] ? Number(m[1]) : 0;
-        const to = m[2] ? (m[3] ? Number(m[3]) : n) - 1 : m[1] ? from : n - 1;
-        return from <= to && to < n ? [from, to] : null;
-    };
-    const r = span(parts[0]!, rows), c = span(parts[1]!, cols);
-    return r && c ? [r[0], r[1], c[0], c[1]] : null;
-}
-
 /** On screen: a tensor's cell, row, column or block; or an array's, dict's or graph's cells, boxed together. */
 function indexedRect(id: string, index: string): DOMRect | null {
     const tensor = objectTensorRegion(id);

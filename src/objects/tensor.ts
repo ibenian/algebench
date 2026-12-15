@@ -44,7 +44,7 @@ import { drawLatex, fitLatexPx, measureLatex, onLatexFontsReady } from '/latex-r
 import { buildColorMap, normalizeColorValue } from '/colormaps.js';
 import { compileExpr, evalExpr, explainCompileDegrade } from '/expr.js';
 import type { CompiledExpr } from '/expr.js';
-import { dataToWorld, worldToData } from '/coords.js';
+import { dataToWorld, worldToData, withDataOffset, currentDataOffset } from '/coords.js';
 import type { Vec3 } from '/coords.js';
 import type { Element, Shader } from '/types/lesson.js';
 import type { BufferAttribute, CanvasTexture, Mesh, Object3D, Scene } from 'three';
@@ -203,6 +203,8 @@ export interface TensorRegion {
     rows: number;
     cols: number;
     corners(r0: number, r1: number, c0: number, c1: number): Vec3[];
+    /** What its cells read now, row by row, and its row and column labels (none where it has none). */
+    shown?(): { cells: string[]; rowLabels: string[]; colLabels: string[] };
 }
 
 /** Per-axis metadata, as an author supplies it. `axes[k]` describes `shape[k]`. */
@@ -776,11 +778,13 @@ export function renderTensor(el: Element, _view: MathBoxNode) {
     mesh.userData.ignorePlaneOpacity = ignoresPlaneOpacity;
     // A bound lattice is an editor: the picker raycasts its meshes and asks
     // which cell a hit point lands in, then opens that cell's slider.
+    // Asked later, outside the render: inside a system block the lattice still sits in the block's own frame.
+    const frame = currentDataOffset();
     const tensorCell: TensorCellHover | null = bindId ? {
         id: el.id || '',
         bind: bindId,
         cellAt(world) {
-            const d = worldToData(world);
+            const d = withDataOffset(frame, () => worldToData(world));
             const [hAxis, vAxis] = PLANE_AXES[plane] || PLANE_AXES['xy']!;
             const h = d[hAxis!]! - origin[0]!;
             const v = d[vAxis!]! - origin[1]!;
@@ -794,8 +798,8 @@ export function renderTensor(el: Element, _view: MathBoxNode) {
     // Where a block of cells sits, for the AI presenter to point at a cell, a row, a column or a block.
     const tensorRegion: TensorRegion = {
         rows, cols,
-        corners: (r0, r1, c0, c1) => [layout.corner(r0, c0, 0, 1, fill, fill), layout.corner(r0, c1, 1, 1, fill, fill),
-            layout.corner(r1, c0, 0, 0, fill, fill), layout.corner(r1, c1, 1, 0, fill, fill)].map(p => dataToWorld(p)),
+        corners: (r0, r1, c0, c1) => withDataOffset(frame, () => [layout.corner(r0, c0, 0, 1, fill, fill), layout.corner(r0, c1, 1, 1, fill, fill),
+            layout.corner(r1, c0, 0, 0, fill, fill), layout.corner(r1, c1, 1, 0, fill, fill)].map(p => dataToWorld(p))),
     };
     mesh.userData.tensorRegion = tensorRegion;
     const serial = el.renderOrder !== undefined ? el.renderOrder : tensorState._planeMeshSerial++;
@@ -1078,6 +1082,8 @@ export function renderTensor(el: Element, _view: MathBoxNode) {
     // Scratch for paintText, allocated once: it runs every frame while the
     // layer exists, and the common frame ends at the key compare.
     const cellTexts: string[] = new Array(textDeclared ? drawn : 0).fill('');
+    let rowLabels: string[] = [], colLabels: string[] = [];
+    tensorRegion.shown = () => ({ cells: cellTexts, rowLabels, colLabels });
     const keyParts: string[] = [];
 
     /** Evaluate every cell's text (and, in plane mode, the axis labels) and redraw the canvas if anything changed. */
@@ -1109,6 +1115,7 @@ export function renderTensor(el: Element, _view: MathBoxNode) {
         // nothing to say; skip its loop rather than push empties every frame.
         const hTexts = planeLabels && (hLabelFn || hLabelsStatic) ? axisLabelTexts(hLabelFn, hLabelsStatic, cols, false, tSec) : null;
         const vTexts = planeLabels && (vLabelFn || vLabelsStatic) ? axisLabelTexts(vLabelFn, vLabelsStatic, rows, true, tSec) : null;
+        rowLabels = vTexts ?? [];colLabels = hTexts ?? [];
         if (hTexts) keyParts.push(...hTexts);
         if (vTexts) keyParts.push(...vTexts);
         const key = keyParts.join('\u0001');

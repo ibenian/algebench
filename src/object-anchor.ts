@@ -61,7 +61,12 @@ export function objectCellAnchor(name:string,index:number):{position:Vec3;corner
     const tracker=match[1].tracker as AnchorTracker;
     for(const mesh of tracker.planeMeshes??[]) {
         const cells=mesh.userData.arrayCellTarget as ArrayCellTarget|undefined;
-        if(mesh.visible&&cells){const at=cells.at(index);return at&&{...at,vertical:cells.vertical,graph:cells.graph,round:cells.round,ports:cells.ports?.(index)};}
+        if(mesh.visible&&cells){
+            // Cells know their place in their own frame; inside a system block that frame is the block's.
+            const offset=mesh.userData.dataOffset as Vec3|undefined,placed=(p:number[])=>offset?p.map((v,i)=>v+(offset[i]??0)):p;
+            const at=cells.at(index);
+            return at&&{position:placed(at.position) as Vec3,corners:at.corners.map(placed),vertical:cells.vertical,graph:cells.graph,round:cells.round,ports:cells.ports?.(index).map(placed)};
+        }
         // A tensor's cells, row by row: index row * cols + col, so a label's wire can point at one cell.
         const region=mesh.userData.tensorRegion as TensorRegion|undefined;
         if(mesh.visible&&region){

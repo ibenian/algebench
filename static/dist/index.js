@@ -1852,13 +1852,15 @@ function objectCellAnchor(name, index) {
 	for (const mesh of tracker.planeMeshes ?? []) {
 		const cells = mesh.userData.arrayCellTarget;
 		if (mesh.visible && cells) {
+			const offset = mesh.userData.dataOffset, placed = (p) => offset ? p.map((v, i) => v + (offset[i] ?? 0)) : p;
 			const at = cells.at(index);
 			return at && {
-				...at,
+				position: placed(at.position),
+				corners: at.corners.map(placed),
 				vertical: cells.vertical,
 				graph: cells.graph,
 				round: cells.round,
-				ports: cells.ports?.(index)
+				ports: cells.ports?.(index).map(placed)
 			};
 		}
 		const region = mesh.userData.tensorRegion;
@@ -11545,11 +11547,12 @@ function renderTensor(el, _view) {
 	const mesh = new THREE.Mesh(geom, mat);
 	mesh.userData.targetOpacity = opacity;
 	mesh.userData.ignorePlaneOpacity = ignoresPlaneOpacity;
+	const frame = currentDataOffset();
 	const tensorCell = bindId ? {
 		id: el.id || "",
 		bind: bindId,
 		cellAt(world) {
-			const d = worldToData(world);
+			const d = withDataOffset(frame, () => worldToData(world));
 			const [hAxis, vAxis] = PLANE_AXES$2[plane] || PLANE_AXES$2["xy"];
 			const h = d[hAxis] - origin[0];
 			const v = d[vAxis] - origin[1];
@@ -11566,12 +11569,12 @@ function renderTensor(el, _view) {
 	const tensorRegion = {
 		rows,
 		cols,
-		corners: (r0, r1, c0, c1) => [
+		corners: (r0, r1, c0, c1) => withDataOffset(frame, () => [
 			layout.corner(r0, c0, 0, 1, fill, fill),
 			layout.corner(r0, c1, 1, 1, fill, fill),
 			layout.corner(r1, c0, 0, 0, fill, fill),
 			layout.corner(r1, c1, 1, 0, fill, fill)
-		].map((p) => dataToWorld(p))
+		].map((p) => dataToWorld(p)))
 	};
 	mesh.userData.tensorRegion = tensorRegion;
 	const serial = el.renderOrder !== void 0 ? el.renderOrder : tensorState._planeMeshSerial++;
@@ -11808,6 +11811,12 @@ function renderTensor(el, _view) {
 		return fontPx;
 	}
 	const cellTexts = new Array(textDeclared ? drawn : 0).fill("");
+	let rowLabels = [], colLabels = [];
+	tensorRegion.shown = () => ({
+		cells: cellTexts,
+		rowLabels,
+		colLabels
+	});
 	const keyParts = [];
 	/** Evaluate every cell's text (and, in plane mode, the axis labels) and redraw the canvas if anything changed. */
 	function paintText(tSec) {
@@ -11839,6 +11848,8 @@ function renderTensor(el, _view) {
 		}
 		const hTexts = planeLabels && (hLabelFn || hLabelsStatic) ? axisLabelTexts(hLabelFn, hLabelsStatic, cols, false, tSec) : null;
 		const vTexts = planeLabels && (vLabelFn || vLabelsStatic) ? axisLabelTexts(vLabelFn, vLabelsStatic, rows, true, tSec) : null;
+		rowLabels = vTexts ?? [];
+		colLabels = hTexts ?? [];
 		if (hTexts) keyParts.push(...hTexts);
 		if (vTexts) keyParts.push(...vTexts);
 		const key = keyParts.join("");
@@ -14932,6 +14943,7 @@ function renderArray(el, _view, decorate) {
 		}
 	};
 	mesh.userData.arrayCellTarget = cellTarget;
+	mesh.userData.dataOffset = currentDataOffset();
 	const keysLeft = !!el.keyExpr && cellTarget.vertical;
 	const keyAt = (c) => keysLeft ? [
 		c[0] - pitch * .78,
@@ -16186,6 +16198,7 @@ function renderGraph(el, view) {
 		}
 	};
 	mesh.userData.arrayCellTarget = cellTarget;
+	mesh.userData.dataOffset = currentDataOffset();
 	const idFn = el.idExpr ? compileExpr(el.idExpr) : null;
 	const identities = el.animateMoves ? identityTracker(`${el.id ?? "graph"}:`) : null;
 	const glide = identities ? createCellGlide({
@@ -22389,7 +22402,8 @@ function renderChart(el, view) {
 		});
 		return out;
 	};
-	if (paperMesh) paperMesh.userData.chartMarks = marks;
+	const frame = currentDataOffset();
+	if (paperMesh) paperMesh.userData.chartMarks = () => withDataOffset(frame, marks);
 	const animState = { stopped: false };
 	const legendLabel = el.label || (series.length === 1 && seriesSpecs[0] && typeof seriesSpecs[0].label === "string" ? seriesSpecs[0].label : void 0);
 	if (!live) return {
@@ -43772,6 +43786,65 @@ function setupSceneDock() {
 		} else if (e.key === "t" && !e.ctrlKey && !e.metaKey && !e.altKey) toggle.click();
 	});
 }
+/** A tensor up to this many cells is listed with what they read. */
+var MAX_TENSOR_READ = 64;
+var short = (v) => {
+	return ((typeof v === "string" ? v : JSON.stringify(v)) ?? "").slice(0, 60);
+};
+/** The longest description of a target the presenter expert takes (its request model refuses a longer one). */
+var MAX_ABOUT = 300;
+var about = (t) => t.length > MAX_ABOUT ? `${t.slice(0, 299)}…` : t;
+/** A small tensor's rows that read something, each a target with its cells by their own index, so the cell that shows a value can be named. */
+function tensorRows(id, shown, rows, cols) {
+	if (!shown || rows * cols > MAX_TENSOR_READ) return [];
+	const label = (t) => t?.trim() ? ` (${short(t.trim())})` : "";
+	return Array.from({ length: rows }, (_, r) => {
+		const cells = Array.from({ length: cols }, (_c, c) => ({
+			c,
+			text: shown.cells[r * cols + c]?.trim()
+		})).filter((x) => x.text).map((x) => `[${r}, ${x.c}]${label(shown.colLabels[x.c])} reads ${short(x.text)}`);
+		return cells.length ? {
+			ref: `${id}[${r}, :]`,
+			about: about(`row ${r}${label(shown.rowLabels[r])}: ${cells.join("; ")}`)
+		} : null;
+	}).filter((x) => !!x);
+}
+/** The cells an index names, for an array, dict or graph: one (`3`), a slice (`1:4`, end excluded) or a list
+*  (`1,3,4`). Null when it is none of these. */
+function cellIndices(index) {
+	const t = index.replace(/\s+/g, "");
+	if (/^\d+$/.test(t)) return [Number(t)];
+	const slice = /^(\d+):(\d+)$/.exec(t);
+	if (slice) {
+		const from = Number(slice[1]), to = Number(slice[2]);
+		return to > from ? Array.from({ length: Math.min(to - from, 60) }, (_, k) => from + k) : null;
+	}
+	return /^\d+(,\d+)+$/.test(t) ? t.split(",").map(Number) : null;
+}
+/** The rows and columns (first and last, inclusive) a tensor index names, numpy style: `r, c`, `r, :`, `:, c`,
+*  `r0:r1, c0:c1` (ends excluded, either end may be left out). One index is a row, or a column of a single row. */
+function tensorBlock(index, rows, cols) {
+	const parts = index.replace(/\s+/g, "").split(",");
+	if (parts.length > 2) return null;
+	if (parts.length === 1) {
+		if (rows > 1) parts.push(":");
+		else parts.unshift(":");
+	}
+	const span = (p, n) => {
+		const m = /^(\d*)(:?)(\d*)$/.exec(p);
+		if (!m) return null;
+		const from = m[1] ? Number(m[1]) : 0;
+		const to = m[2] ? (m[3] ? Number(m[3]) : n) - 1 : m[1] ? from : n - 1;
+		return from <= to && to < n ? [from, to] : null;
+	};
+	const r = span(parts[0], rows), c = span(parts[1], cols);
+	return r && c ? [
+		r[0],
+		r[1],
+		c[0],
+		c[1]
+	] : null;
+}
 //#endregion
 //#region src/code-assist-play.ts
 /** The lines of a and b that stay, as pairs of indices (a longest common subsequence). */
@@ -45019,7 +45092,6 @@ var presenterHasCode = () => !!codeForPresenter();
 /** The most lines of a file listed for the presenter; a longer file lists those round the running line. */
 var MAX_CODE_LINES = 160;
 var PREF_KEY = "algebench-presenter";
-var MAX_CELLS = 60;
 var sceneNow = () => state.lessonSpec?.scenes?.[state.currentSceneIndex];
 /** The lesson JSON of a live element: the scene's own, else added by a step up to the one on screen. */
 function elementSpec(id) {
@@ -45028,9 +45100,6 @@ function elementSpec(id) {
 	const added = (scene?.steps ?? []).slice(0, state.currentStepIndex + 1).flatMap((s) => s.add ?? []);
 	return [...own, ...added].reverse().find((e) => e.id === id);
 }
-var short = (v) => {
-	return ((typeof v === "string" ? v : JSON.stringify(v)) ?? "").slice(0, 60);
-};
 /** Everything the pointer can reach now, each with what it is (an array's cells with their values). */
 function presentTargets() {
 	const out = [];
@@ -45039,10 +45108,18 @@ function presentTargets() {
 		const spec = elementSpec(id);
 		const name = reg.label ?? spec?.label ?? spec?.title ?? "";
 		const type = reg.type ?? spec?.type ?? "object";
+		const tensor = objectTensorRegion(id);
+		if (tensor) {
+			out.push({
+				ref: id,
+				about: about(`tensor${name ? ` "${short(name)}"` : ""}, ${tensor.rows} rows x ${tensor.cols} columns: after its ref, point at a cell [r, c], a row [r, :], a column [:, c] or a block [r0:r1, c0:c1] (0-based, ends excluded)`)
+			}, ...tensorRows(id, tensor.shown?.(), tensor.rows, tensor.cols));
+			continue;
+		}
 		if (objectCellAnchor(id, 0)) {
 			const valueFn = spec?.valueExpr ? compileExpr(spec.valueExpr) : null, keyFn = spec?.keyExpr ? compileExpr(spec.keyExpr) : null;
 			const cells = [], graph = !!objectCellAnchor(id, 0)?.graph;
-			for (let i = 0; i < MAX_CELLS && objectCellAnchor(id, i); i++) {
+			for (let i = 0; i < 60 && objectCellAnchor(id, i); i++) {
 				let about = `${spec?.keyExpr ? "entry" : graph ? "node" : "cell"} ${i} of ${name || id}`;
 				try {
 					const value = valueFn ? evalExpr(valueFn, 0, { overrideScope: { idx: i } }) : void 0;
@@ -45066,18 +45143,10 @@ function presentTargets() {
 			out.push({
 				ref: id,
 				about: `chart${name ? ` "${name}"` : ""} with ${marks.length} bars/points`
-			}, ...marks.slice(0, MAX_CELLS).map((m, i) => ({
+			}, ...marks.slice(0, 60).map((m, i) => ({
 				ref: `${id}[${i}]`,
 				about: m.about
 			})));
-			continue;
-		}
-		const tensor = objectTensorRegion(id);
-		if (tensor) {
-			out.push({
-				ref: id,
-				about: `tensor${name ? ` "${name}"` : ""}, ${tensor.rows} rows x ${tensor.cols} columns: point at a cell ${id}[r, c], a row ${id}[r, :], a column ${id}[:, c] or a block ${id}[r0:r1, c0:c1] (0-based, ends excluded)`
-			});
 			continue;
 		}
 		const row = objectLabelRow(id);
@@ -45164,39 +45233,6 @@ function rectOf(points) {
 }
 var V3 = (p) => new THREE.Vector3(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
 /** A ref's place on screen, re-read each frame (the camera, the panels and the values move). */
-/** The cells an index names, for an array, dict or graph: one (`3`), a slice (`1:4`, end excluded) or a list
-*  (`1,3,4`). Null when it is none of these. */
-function cellIndices(index) {
-	const t = index.replace(/\s+/g, "");
-	if (/^\d+$/.test(t)) return [Number(t)];
-	const slice = /^(\d+):(\d+)$/.exec(t);
-	if (slice) {
-		const from = Number(slice[1]), to = Number(slice[2]);
-		return to > from ? Array.from({ length: Math.min(to - from, MAX_CELLS) }, (_, k) => from + k) : null;
-	}
-	return /^\d+(,\d+)+$/.test(t) ? t.split(",").map(Number) : null;
-}
-/** The rows and columns (first and last, inclusive) a tensor index names, numpy style: `r, c`, `r, :`, `:, c`,
-*  `r0:r1, c0:c1` (ends excluded, either end may be left out). A 1D index is a column of a single row. */
-function tensorBlock(index, rows, cols) {
-	const parts = index.replace(/\s+/g, "").split(",");
-	if (parts.length > 2) return null;
-	if (parts.length === 1) parts.unshift(":");
-	const span = (p, n) => {
-		const m = /^(\d*)(:?)(\d*)$/.exec(p);
-		if (!m) return null;
-		const from = m[1] ? Number(m[1]) : 0;
-		const to = m[2] ? (m[3] ? Number(m[3]) : n) - 1 : m[1] ? from : n - 1;
-		return from <= to && to < n ? [from, to] : null;
-	};
-	const r = span(parts[0], rows), c = span(parts[1], cols);
-	return r && c ? [
-		r[0],
-		r[1],
-		c[0],
-		c[1]
-	] : null;
-}
 /** On screen: a tensor's cell, row, column or block; or an array's, dict's or graph's cells, boxed together. */
 function indexedRect(id, index) {
 	const tensor = objectTensorRegion(id);
