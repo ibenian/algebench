@@ -4,7 +4,7 @@
 // ============================================================
 
 import { state } from '/state.js';
-import { compileExpr, evalExpr, recompileActiveSceneFunctions, _getMathNamesAndValues,
+import { invalidateBoundTables, compileExpr, evalExpr, recompileActiveSceneFunctions, _getMathNamesAndValues,
          type CompiledExpr } from '/expr.js';
 import { renderKaTeX, stripLatex } from '/labels.js';
 import { DOCK_LEFT_ICON, UNDOCK_ICON } from '/icons.js';
@@ -1061,6 +1061,7 @@ export function runAnimUpdaters(nowMs: number): void {
 }
 
 export function refreshActiveExprsForSliderValueChange(): void {
+    invalidateBoundTables();
     for (const entry of sliderState.activeAnimExprs) {
         if (!entry || !entry.animState || entry.animState.stopped) continue;
         if (typeof entry._rebuildFn === 'function') {
@@ -1078,6 +1079,7 @@ export function refreshActiveExprsForSliderValueChange(): void {
 }
 
 export function recompileActiveExprs(): void {
+    invalidateBoundTables();
     recompileActiveSceneFunctions();
     // Recompile valueExpr for all sliders
     for (const s of Object.values(sliderState.sceneSliders)) {

@@ -850,6 +850,10 @@ function setThreadingOn(key, on) {
 //#endregion
 //#region src/expr.ts
 var tableInputs = 0;
+/** The inputs changed without an event yet (a step re-declared its sliders): rows read earlier this frame are stale. */
+function invalidateBoundTables() {
+	tableInputs++;
+}
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
 	const bump = () => {
 		tableInputs++;
@@ -5690,6 +5694,7 @@ function runAnimUpdaters(nowMs) {
 	sliderState.activeAnimUpdaters = next;
 }
 function refreshActiveExprsForSliderValueChange() {
+	invalidateBoundTables();
 	for (const entry of sliderState.activeAnimExprs) {
 		if (!entry || !entry.animState || entry.animState.stopped) continue;
 		if (typeof entry._rebuildFn === "function") try {
@@ -5701,6 +5706,7 @@ function refreshActiveExprsForSliderValueChange() {
 	if (typeof window._algebenchUpdateInfoOverlays === "function") window._algebenchUpdateInfoOverlays();
 }
 function recompileActiveExprs() {
+	invalidateBoundTables();
 	recompileActiveSceneFunctions();
 	for (const s of Object.values(sliderState.sceneSliders)) if (s._valueExprString) try {
 		s._valueExprCompiled = compileExpr(s._valueExprString);

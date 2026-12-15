@@ -40,6 +40,8 @@ export type CompiledExpr = MathEvalFunction | ExprFallbackFn;
 // whole of one frame. Without a timeline (Node tests) there is no epoch: every
 // read evaluates, as before.
 let tableInputs = 0;
+/** The inputs changed without an event yet (a step re-declared its sliders): rows read earlier this frame are stale. */
+export function invalidateBoundTables(): void { tableInputs++; }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     const bump = (): void => { tableInputs++; };
     window.addEventListener('algebench:sliderchange', bump);
