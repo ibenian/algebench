@@ -29,6 +29,48 @@ const toneOf = cell => cell.startsWith('✗') ? 'bad' : cell === '✓' || cell =
 const LEVELS = ['Read Uncommitted', 'Read Committed', 'Repeatable Read', 'Snapshot', 'Serializable'];
 const LOST_UPDATE = 2, WRITE_SKEW = 6, TEXTBOOK = 0;
 
+/** Who holds the lock on A, who asks, and the answer; the cell of the rule that decides it. */
+const lockRule = (cell, tone) => ({
+    ...table('rule', 'is the new lock granted?', ['asks_for', 'S_held', 'X_held'],
+        [row('S', ['S, to read', 'yes', 'waits']), row('X', ['X, to write', 'waits', 'waits'])]),
+    highlight: { targets: [`rule.${cell}`], tone, style: 'outline' },
+});
+const lockPicture = ({ title, held, asks, label, cell, tone, caption }) => {
+    const { highlight, ...rule } = lockRule(cell, tone);
+    return {
+        title, layout: 'column', gap: 'lg', align: 'center',
+        items: [plain('txs', [box('T1', 'T1', held), box('A', 'row A', undefined, 'accent'), box('T2', 'T2', asks, tone)], { layout: 'row', gap: 'lg' }), rule],
+        links: [link('T1', 'A', 'holds'), link('T2', 'A', label, tone, tone === 'warn' ? { line: 'dashed' } : {})],
+        highlights: [highlight], caption,
+    };
+};
+const LOCKS = {
+    'shared-shared': lockPicture({ title: 'Two readers share the row', held: 'S lock, reading', asks: 'S lock, reading', label: 'granted', cell: 'S.S_held', tone: 'good',
+        caption: 'Reading changes nothing, so readers cannot disturb each other. This is the only pair that goes together.' }),
+    'shared-exclusive': lockPicture({ title: 'A writer waits for the reader', held: 'S lock, reading', asks: 'wants X, to write 70', label: 'waits', cell: 'X.S_held', tone: 'warn',
+        caption: 'While T1 holds its shared lock, A stays 100 for T1. T2 writes once T1 has committed.' }),
+    'exclusive-shared': lockPicture({ title: 'A reader waits for the writer', held: 'X lock, wrote 70', asks: 'wants S, to read', label: 'waits', cell: 'S.X_held', tone: 'warn',
+        caption: 'T1 could still roll back, so its 70 is not ready to be read. T2 reads 70 after T1 commits.' }),
+    'exclusive-exclusive': lockPicture({ title: 'Two writers take turns', held: 'X lock, wrote 70', asks: 'wants X, to write 80', label: 'waits', cell: 'X.X_held', tone: 'warn',
+        caption: 'One writer per row at a time. T2 writes 80 after T1 commits its 70.' }),
+    'lock-duration': {
+        title: 'Same statements: when does T1 let go of its S lock?', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('levels', 'locks held, by level', ['level', 'S lock, to read', 'X lock, to write', 'T2’s write here'], [
+            row('ru', ['Read Uncommitted', 'not taken', 'until commit', 'does not wait']),
+            row('rc', ['Read Committed', 'while reading', 'until commit', 'does not wait'], 'accent'),
+            row('rr', ['Repeatable Read', 'until commit', 'until commit', 'waits for T1'], 'warn'),
+            row('ser', ['Serializable', 'until commit', 'until commit', 'waits for T1'], 'warn')])],
+        caption: 'The X lock is always kept until commit. How long the S lock is kept is what separates these levels. Serializable also locks the condition.',
+    },
+    'lock-upgrade': {
+        title: 'Two upgrades wait for each other', layout: 'column', gap: 'lg', align: 'center',
+        items: [box('A', 'row A = 100', 'S lock: T1 and T2', 'accent'),
+            plain('txs', [box('T1', 'T1', 'has S, wants X', 'warn'), box('T2', 'T2', 'has S, wants X: aborted', 'bad')], { layout: 'row', gap: 'lg' })],
+        links: [link('T1', 'T2', 'waits for its S', 'warn'), link('T2', 'T1', 'waits for its S', 'warn')],
+        caption: 'X needs every other S lock gone, and neither lets go. The database aborts T2, then T1 writes 70. Reading with FOR UPDATE takes X at once and avoids this.',
+    },
+};
+
 const ANOMALIES = {
     predict: {
         title: 'Two withdrawals, one balance: what is left?',
@@ -571,7 +613,7 @@ const INSIDE = {
     },
 };
 
-const ILLUSTRATIONS = { anomalies: ANOMALIES, 'isolation-levels': ISOLATION, 'concurrency-control': MECHANISMS, algorithms: INSIDE };
+const ILLUSTRATIONS = { locks: LOCKS, anomalies: ANOMALIES, 'isolation-levels': ISOLATION, 'concurrency-control': MECHANISMS, algorithms: INSIDE };
 
 /** The scenes with each step's illustration on it; throws when a step and its illustration don't match up. */
 export function withIllustrations(scenes) {

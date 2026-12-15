@@ -20,7 +20,7 @@ const api = sandbox.api!;
 /** The step's run at the settings it opens with: what its ticks say, in order, then its final invariant. */
 function runOf(scene: string, steps: Step[], step: Step): string {
     const v = Object.fromEntries([...steps[0]!.sliders!, ...(step.sliders ?? [])].map(s => [s.id, s.default]));
-    const rows = scene === 'anomalies' ? api.dbGuardTrace!(v.scenario, v.guard, v.order)
+    const rows = 'guard' in v ? api.dbGuardTrace!(v.scenario, v.guard, v.order)
         : 'level' in v ? api.dbLevelTrace!(v.scenario, v.profile, v.level, v.order, v.retry ?? 0)
             : api.dbMechTrace!(v.scenario, v.mechanism, v.order, v.retry);
     const end = rows.findIndex(r => r.done);
@@ -29,6 +29,12 @@ function runOf(scene: string, steps: Step[], step: Step): string {
 
 // What each illustration says happened, as the engine words it, in this order.
 const CLAIMS: Record<string, string[]> = {
+    'shared-shared': ['T1 reads A = 100', 'T2 reads A = 100', 'T1 commits', 'T2 commits', 'Serializable'],
+    'shared-exclusive': ['T1 reads A = 100', 'T2 needs an exclusive (X) lock on A', 'T2 waits', 'T1 commits', 'T2 writes A = 70', 'Serializable'],
+    'exclusive-shared': ['T1 writes A = 70', 'T2 needs a shared (S) lock on A', 'T2 waits', 'T1 commits', 'T2 reads A = 70', 'Serializable'],
+    'exclusive-exclusive': ['T1 writes A = 70', 'T2 needs an exclusive (X) lock on A', 'T2 waits', 'T1 commits', 'T2 writes A = 80', 'Serializable'],
+    'lock-duration': ['T1 reads A = 100', 'T2 writes A = 70', 'T1 commits', 'T2 commits', 'Serializable'],
+    'lock-upgrade': ['T1 waits', 'T2 waits', 'Deadlock', 'aborting T2', 'T1 writes A = 70', 'T1 commits', 'Serializable'],
     'lost-update': ['T2 reads A = 100', 'T1 writes A = 70', 'T2 writes A = 80', 'Lost update', '= 80 (committed work implies 50)'],
     'dirty-write': ['T1 writes listing = 1', 'Dirty write', 'listing = 2, invoice = 1'],
     'dirty-read': ['T1 writes A = 40', 'T2 reads A = 40 (version by T1, uncommitted)', 'T2 writes B = 40', 'T1 rolls back', 'T2 commits'],
@@ -154,6 +160,17 @@ test('every anomaly is shown, then each way to prevent it, the minimum level fir
             }
         });
     }
+});
+
+test('the locks scene comes first, and its tables of who waits and how long a lock is held are the engine\'s', () => {
+    const doc = (lesson.scenes[0] as unknown as { id: string; markdown: string });
+    assert.equal(doc.id, 'locks');
+    const waits = (scenario: string, guard: number) => api.dbGuardTrace!(scenario, guard, 0).some(r => /waits/.test(r.text));
+    const RR = 3;
+    assert.deepEqual(['shared-shared', 'shared-exclusive', 'exclusive-shared', 'exclusive-exclusive'].map(s => waits(s, RR)), [false, true, true, true]);
+    // Levels 1 RU, 2 RC, 3 RR, 5 Serializable: the shared lock outlives the statement only from RR on, the exclusive lock always does.
+    assert.deepEqual([1, 2, 3, 5].map(g => waits('shared-exclusive', g)), [false, false, true, true]);
+    assert.deepEqual([1, 2, 3, 5].map(g => waits('exclusive-exclusive', g)), [true, true, true, true]);
 });
 
 test('the prediction is not given away by its illustration, and no two steps share one', () => {

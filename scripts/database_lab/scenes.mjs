@@ -10,7 +10,7 @@ const { FRAMES, ORDER_SLOTS } = LAB.limits;
 // ── Sliders ──────────────────────────────────────────────────────────────────
 const S = {
     frame: () => slider('frame', 'Tick', 0, FRAMES, 0),
-    scenario: (id, label, max) => slider('scenario', label, 0, max, SCENARIO[id], { valueExpr: 'dbScenario(scenario)' }),
+    scenario: (id, { label, min = 0, max }) => slider('scenario', label, min, max, SCENARIO[id], { valueExpr: 'dbScenario(scenario)' }),
     // max: the most transactions any scenario of the scene has, so a slot cannot name one that does not exist.
     order: (id, max) => ({ id: 'order', kind: 'tensor', shape: [ORDER_SLOTS], label: 'Schedule: which transaction runs in each slot (0 = skip)', min: 0, max, step: 1,
         default: DB.dbOrder(SCENARIO[id]), reset: true }),
@@ -22,12 +22,13 @@ const S = {
     retry: d => slider('retry', 'Retry aborted transactions', 0, 1, d, { valueExpr: "retry ? 'yes' : 'no'" }),
 };
 /** Sliders that move together when a step loads a scenario. */
-const load = (scene, id, extra = []) => [S.frame(), S.scenario(id, scene.label, scene.max), S.order(id, Math.max(...LAB.SCENARIOS.slice(0, scene.max + 1).map(sc => sc.tx.length))), ...extra];
-/** What each scene's Scenario slider offers: a prefix of the domain's scenario list (see SCENARIOS there). */
+const load = (scene, id, extra = []) => [S.frame(), S.scenario(id, scene), S.order(id, Math.max(...LAB.SCENARIOS.slice(scene.min ?? 0, scene.max + 1).map(sc => sc.tx.length))), ...extra];
+/** What each scene's Scenario slider offers: a prefix of the domain's scenario list (see SCENARIOS there), or from `min` on. */
 export const PICK = {
+    locks: { label: 'Access', min: SCENARIO['shared-shared'], max: SCENARIO['lock-upgrade'] },
     anomalies: { label: 'Anomaly', max: SCENARIO['write-skew-for-update'] },
     isolation: { label: 'Scenario', max: 8 },
-    cc: { label: 'Workload', max: LAB.SCENARIOS.length - 1 },
+    cc: { label: 'Workload', max: SCENARIO['hot-counter'] },
 };
 
 // ── Shared transaction scene builder ─────────────────────────────────────────
@@ -63,6 +64,73 @@ function txScene({ id, title, description, markdown, prompt, trace, sliders, ste
         })),
     };
 }
+
+// ── Shared and exclusive locks ───────────────────────────────────────────────
+const MD_LOCKS = `### Shared and exclusive locks
+
+When two transactions use the same row at the same time, the database can make one of them **wait**. It does this with a **lock**: a note that says who is using the row, and how.
+
+| Lock | Taken to | What it says |
+|---|---|---|
+| **Shared (S)**, or read lock | read a row | others may read it too, nobody may change it |
+| **Exclusive (X)**, or write lock | write a row | nobody else may lock it |
+
+**The one rule.** A lock is granted only if it is compatible with the locks other transactions already hold on that row:
+
+| T2 asks for ↓ · T1 holds → | nothing | S | X |
+|---|---|---|---|
+| **S** (to read) | ✅ granted | ✅ granted | ⏳ waits |
+| **X** (to write) | ✅ granted | ⏳ waits | ⏳ waits |
+
+Only **S with S** go together. Locks on **different rows** never conflict here.
+
+**How long is a lock held?** This is what the isolation levels change:
+
+| Level (with locks) | Shared lock | Exclusive lock |
+|---|---|---|
+| **Read Uncommitted** | not taken | until commit |
+| **Read Committed** | only while the statement reads | until commit |
+| **Repeatable Read** | until commit | until commit |
+| **Serializable** | until commit, and also on the *condition* | until commit |
+
+The exclusive lock is **always** kept until the transaction ends. The shared lock is the part that varies.
+
+**Which statement takes which lock?**
+
+| Statement | Lock |
+|---|---|
+| \`SELECT\` | shared, in a database that reads with locks |
+| \`SELECT … FOR SHARE\` | shared, until commit |
+| \`SELECT … FOR UPDATE\` | **exclusive**, although it only reads |
+| \`INSERT\`, \`UPDATE\`, \`DELETE\` | exclusive |
+
+**In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain \`SELECT\` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.
+
+**The board.** The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.
+
+> Next scene: what goes wrong when these locks are missing, or are released too early.`;
+
+const RC = 2, RR = 3; // `guard` values
+const lockSteps = [
+    { id: 'shared-shared', title: 'Shared + shared: both read', guard: RR,
+        guide: 'To read A, each transaction takes a **shared (S) lock**. Two shared locks are **compatible**, so T1 and T2 hold one at the same time and nobody waits.',
+        prompt: 'Introduce the shared lock: it means others may read the row too but nobody may change it. Point at the lock table, where T1 and T2 both appear under S. Ask the learner why two readers can never harm each other.' },
+    { id: 'shared-exclusive', title: 'Shared, then exclusive: the writer waits', guard: RR,
+        guide: 'T1 is reading A. To write A, T2 needs an **exclusive (X) lock**, which is compatible with nothing. T2 **waits** until T1 commits and releases its shared lock.',
+        prompt: 'Introduce the exclusive lock: needed to write, and compatible with no other lock on the row. Show T2 under waits while T1 holds S, and the X lock granted once T1 commits. Ask what T1 could have seen if T2 had not waited.' },
+    { id: 'exclusive-shared', title: 'Exclusive, then shared: the reader waits', guard: RR,
+        guide: 'T1 has written A but not committed, and holds the **exclusive lock**. T2 only wants to read, yet it **waits**, then reads the committed 70.',
+        prompt: 'Explain why a reader waits for a writer: the new value is not committed and could still be rolled back. Then say that databases with row versions (PostgreSQL, InnoDB) avoid this wait for a plain SELECT by showing the last committed value.' },
+    { id: 'exclusive-exclusive', title: 'Exclusive + exclusive: one writer at a time', guard: RR,
+        guide: 'Both want to write A. Only one transaction can hold the **exclusive lock**, so T2 **waits** for T1 to commit, then writes 80.',
+        prompt: 'Explain that two writers of one row always queue, at every isolation level and in practically every database, including those that read from snapshots. The exclusive lock is kept until commit so that nobody builds on a value that may be rolled back.' },
+    { id: 'lock-duration', title: 'How long a shared lock is held', scenario: 'shared-exclusive', guard: RC,
+        guide: 'The read and write of step 2, now at **Read Committed**. T1 lets its shared lock go **as soon as it has read**, so T2 does not wait. Move **Isolation** to Repeatable Read: the lock stays until commit, and T2 waits again.',
+        prompt: 'Explain that with locking, isolation levels differ mainly in how long shared locks are held: not taken at Read Uncommitted, for one statement at Read Committed, until commit at Repeatable Read. The exclusive lock is held until commit at every level. Ask what T1 would see if it read A a second time here (a non-repeatable read, shown in the next scene).' },
+    { id: 'lock-upgrade', title: 'Shared to exclusive: the upgrade deadlock', guard: RR,
+        guide: 'Both read A, so both hold a **shared lock**. Now each wants the **exclusive** one, and waits for the other to let go. Neither can: a **deadlock**. The database aborts T2, and T1 goes on.',
+        prompt: 'Explain the lock upgrade: a transaction that read a row and now writes it turns S into X, which needs every other S on the row gone. Two upgrades wait for each other. Ask how to avoid it, then reveal SELECT … FOR UPDATE: take the exclusive lock at the read, so the second transaction waits before it has read anything.' },
+].map(st => ({ scenario: st.id, ...st }));
 
 // ── Scene 4 · Concurrency anomalies ──────────────────────────────────────────
 const MD_ANOMALIES = `### What goes wrong without isolation, and what prevents it
@@ -268,6 +336,16 @@ const LEVEL_LABELS = ['RU', 'RC', 'RR', 'Snap', 'SER'];
 const MECH_LABELS = ['2PL', 'OCC', 'SI', 'SSI', '1-writer'];
 
 export const SCENES = [
+    () => txScene({
+        id: 'locks', title: 'Shared and Exclusive Locks',
+        description: 'The two locks everything else builds on: who may read or write a row while someone else is using it, and for how long.',
+        markdown: MD_LOCKS,
+        prompt: 'You are a patient database-systems mentor, and this is the learner\'s first scene: assume no knowledge of locks or isolation levels. Teach the shared lock, the exclusive lock, the compatibility rule (only shared with shared), how long each is held, and the upgrade deadlock. Use the live lock table as the evidence. Ask whether the second transaction will wait before revealing it. Say that PostgreSQL and InnoDB serve plain reads from a snapshot without a row lock.',
+        trace: 'dbGuardTrace(scenario, guard, order)',
+        sliders: [...load(PICK.locks, 'shared-shared'), S.guard(RR)],
+        steps: lockSteps.map(st => ({ ...st, sliders: [...load(PICK.locks, st.scenario), S.guard(st.guard)] })),
+        views: [{ name: 'Lock table', position: [-9, -5, 22], target: [-9, -5, 0] }],
+    }),
     () => txScene({
         id: 'anomalies', title: 'Concurrency Anomalies', tickFirst: true, // long guides: levels and conditions
         description: 'Watch each classic anomaly happen with no isolation, see which levels allow or prevent it, and replay it with each way to prevent it.',

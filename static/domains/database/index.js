@@ -34,7 +34,7 @@
     // · SX tag (SELECT … WHERE tag FOR UPDATE, added up in the application) · IF var >= n (application check; false → ROLLBACK) · I k tag v (INSERT) · C (COMMIT) · A (ROLLBACK).
     // Order matters: scenes expose a prefix of this list. 0-6 anomalies (anomalies scene),
     // 7-8 lost-update fixes (+ isolation scene), 9-13 more fixes in the query (anomalies scene),
-    // 14-15 contention workloads (+ concurrency-control scene).
+    // 14-15 contention workloads (+ concurrency-control scene), 16-20 one row and two locks (locks scene, only these).
     const SCENARIOS = [
         { id: 'lost-update', title: 'Lost update', anomaly: 'lost-update', table: 'accounts',
             rows: [['A', 100, 'acct']], tx: [['R A', 'W A = A - 30', 'C'], ['R A', 'W A = A - 20', 'C']],
@@ -103,6 +103,26 @@
             rows: [['hits', 100, 'ctr']], tx: [['R hits', 'W hits = hits + 10', 'C'], ['R hits', 'W hits = hits + 10', 'C'], ['R hits', 'W hits = hits + 10', 'C']],
             order: [1, 2, 3, 1, 2, 3, 1, 2, 3], invariant: { type: 'final', key: 'hits', value: 130, label: 'hits after three increments' },
             story: 'Three sessions increment one hot row at the same moment.' },
+        { id: 'shared-shared', title: 'Read, then read', table: 'accounts',
+            rows: [['A', 100, 'acct']], tx: [['R A', 'C'], ['R A', 'C']],
+            order: [1, 2, 1, 2], invariant: { type: 'noDirty', label: 'readers see only committed data' },
+            story: 'Two transactions read the same row.' },
+        { id: 'shared-exclusive', title: 'Read, then write', table: 'accounts',
+            rows: [['A', 100, 'acct']], tx: [['R A', 'C'], ['W A = 70', 'C']],
+            order: [1, 2, 1, 2], invariant: { type: 'noDirty', label: 'readers see only committed data' },
+            story: 'T1 reads a row, and T2 wants to write it before T1 has finished.' },
+        { id: 'exclusive-shared', title: 'Write, then read', table: 'accounts',
+            rows: [['A', 100, 'acct']], tx: [['W A = 70', 'C'], ['R A', 'C']],
+            order: [1, 2, 1, 2], invariant: { type: 'noDirty', label: 'readers see only committed data' },
+            story: 'T1 writes a row, and T2 wants to read it before T1 has finished.' },
+        { id: 'exclusive-exclusive', title: 'Write, then write', table: 'accounts',
+            rows: [['A', 100, 'acct']], tx: [['W A = 70', 'C'], ['W A = 80', 'C']],
+            order: [1, 2, 1, 2], invariant: { type: 'final', key: 'A', value: 80, label: 'A after both writes' },
+            story: 'T1 writes a row, and T2 wants to write it before T1 has finished.' },
+        { id: 'lock-upgrade', title: 'Both read, then both write', table: 'accounts',
+            rows: [['A', 100, 'acct']], tx: [['R A', 'W A = A - 30', 'C'], ['R A', 'W A = A - 20', 'C']],
+            order: [1, 2, 1, 2, 1, 2], invariant: { type: 'final', key: 'A', value: 50, label: 'A after both withdrawals' },
+            story: 'Both transactions read a row and then write it: each turns its shared lock into an exclusive one.' },
     ];
     const SCENARIO_INDEX = new Map(SCENARIOS.map((s, i) => [s.id, i]));
 
