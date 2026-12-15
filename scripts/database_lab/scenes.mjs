@@ -11,7 +11,8 @@ const { FRAMES, ORDER_SLOTS } = LAB.limits;
 const S = {
     frame: () => slider('frame', 'Tick', 0, FRAMES, 0),
     scenario: (id, label, max) => slider('scenario', label, 0, max, SCENARIO[id], { valueExpr: 'dbScenario(scenario)' }),
-    order: id => ({ id: 'order', kind: 'tensor', shape: [ORDER_SLOTS], label: 'Schedule: which transaction runs in each slot (0 = skip)', min: 0, max: 3, step: 1,
+    // max: the most transactions any scenario of the scene has, so a slot cannot name one that does not exist.
+    order: (id, max) => ({ id: 'order', kind: 'tensor', shape: [ORDER_SLOTS], label: 'Schedule: which transaction runs in each slot (0 = skip)', min: 0, max, step: 1,
         default: DB.dbOrder(SCENARIO[id]), reset: true }),
     level: d => slider('level', 'Isolation level', 0, 4, d, { valueExpr: 'dbLevel(level)' }),
     // No isolation, or a textbook level: an anomaly step sets 0, and each of its fix steps a level.
@@ -21,7 +22,7 @@ const S = {
     retry: d => slider('retry', 'Retry aborted transactions', 0, 1, d, { valueExpr: "retry ? 'yes' : 'no'" }),
 };
 /** Sliders that move together when a step loads a scenario. */
-const load = (scene, id, extra = []) => [S.frame(), S.scenario(id, scene.label, scene.max), S.order(id), ...extra];
+const load = (scene, id, extra = []) => [S.frame(), S.scenario(id, scene.label, scene.max), S.order(id, Math.max(...LAB.SCENARIOS.slice(0, scene.max + 1).map(sc => sc.tx.length))), ...extra];
 /** What each scene's Scenario slider offers: a prefix of the domain's scenario list (see SCENARIOS there). */
 export const PICK = {
     anomalies: { label: 'Anomaly', max: SCENARIO['write-skew-for-update'] },
@@ -107,7 +108,7 @@ Move the **Isolation** slider to check any level on any schedule. The next scene
 
 **The board.** *Sessions* (top) shows each transaction's statements: blue ran, **white** is running now, amber is waiting, green committed, red aborted, magenta caused an anomaly. *Storage* (right) shows every version of every row. *Conflict graph* records, for committed transactions, who must come before whom.
 
-**Edit the schedule.** The *Schedule* slider is a row of 12 slots. Hover a cell and set it to 1, 2 or 3 to decide which transaction sends its next statement. Leftover statements run in turn after the last slot. Change the order and watch whether the anomaly survives.
+**Edit the schedule.** The *Schedule* slider is a row of 12 slots. Hover a cell and set it to 1 or 2 to decide which transaction sends its next statement. Each slot runs **one** statement, so with six statements only the first six filled slots matter. Leftover statements run in turn after the last slot. Change the order and watch whether the anomaly survives.
 
 > The ground truth is the **serializability check** at the end: does *any* one-at-a-time order of the same transactions produce the same reads and the same final table? An anomaly is precisely a schedule where the answer is no.`;
 

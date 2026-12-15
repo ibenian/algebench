@@ -827,7 +827,7 @@
     function pickNext(s) {
         while (s.cursor < s.order.length) {
             const tx = s.txs[s.order[s.cursor++] - 1];
-            if (tx && runnable(s, tx)) { s.rr = tx.i; return tx; }
+            if (tx && runnable(s, tx)) { s.rr = tx.i; s.slotsUsed = s.cursor; return tx; }
         }
         for (let k = 1; k <= s.txs.length; k++) {
             const tx = s.txs[(s.rr + k) % s.txs.length];
@@ -999,6 +999,15 @@
         const has = SCENARIOS.filter(x => x.tx.length > sc.tx.length).map(x => x.title).join(', ');
         return `⚠️ Schedule slot${missing.length > 1 ? 's' : ''} ${missing.map(m => m.slot).join(', ')} name${missing.length > 1 ? '' : 's'} ${txs}, but **${sc.title}** has only ${sc.tx.map((_, i) => 'T' + (i + 1)).join(' and ')}: ${missing.length > 1 ? 'those slots are' : 'that slot is'} skipped.${has ? ` Three transactions: *${has}*.` : ''}`;
     }
+    /** Says so when set slots come after the last statement: changing them does nothing. `used`: how many slots ran or
+     *  were passed over before everyone finished. Only slots beyond the programs' statement count are worth a note. */
+    function lateNote(sc, order, used) {
+        const set = rawSlots(order).map((n, i) => ({ slot: i + 1, tx: n })).filter(x => x.tx >= 1 && x.tx <= sc.tx.length);
+        const total = sc.tx.reduce((n, prog) => n + prog.length, 0);
+        const late = set.slice(Math.max(used, total));
+        if (!late.length) return '';
+        return `ℹ️ Schedule slot${late.length > 1 ? 's' : ''} ${late.map(x => x.slot).join(', ')} ${late.length > 1 ? 'have' : 'has'} no effect: all ${total} statements have run by then. Change an earlier slot.`;
+    }
     function scenarioOf(v) {
         if (typeof v === 'string' && SCENARIO_INDEX.has(v)) return SCENARIOS[SCENARIO_INDEX.get(v)];
         const i = Math.round(Number(v));
@@ -1044,6 +1053,8 @@
             for (const tx of s.txs) if (tx.status === 'waiting') s.m.waits++;
             rows.push(snapshot(s, ctx));
         }
+        const late = lateNote(sc, order, s.slotsUsed || 0);
+        if (late) for (const row of rows) row.scheduleNote = [row.scheduleNote, late].filter(Boolean).join('\n\n');
         if (traceCache.size >= 96) traceCache.delete(traceCache.keys().next().value);
         traceCache.set(key, rows);
         return rows;

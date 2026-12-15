@@ -251,6 +251,16 @@ test('schedule slots naming a transaction the scenario lacks are skipped, and th
     assert.equal(last('hot-counter', 'none', { order: [3, 3, 3] }).scheduleNote, '');
 });
 
+test('slots after the last statement have no effect, and the trace says so', () => {
+    const base = [1, 2, 2, 2, 1, 1], at = order => api.dbTrace('non-repeatable-read', 'none', order, 0).at(-1);
+    assert.equal(at(base).scheduleNote, '');
+    const late = at([...base, 0, 0, 1, 2]);
+    assert.match(late.scheduleNote, /slots 9, 10 have no effect: all 6 statements/);
+    assert.deepEqual([...late.values], [...at(base).values]);
+    // No scenario's own schedule earns the note, under any engine.
+    for (const sc of lab.SCENARIOS) for (const engine of Object.keys(lab.ENGINES)) assert.equal(api.dbTrace(sc.id, engine, 0, 0)[0].scheduleNote, '', `${sc.id} ${engine}`);
+});
+
 test('a schedule with every slot cleared runs round-robin, not the scenario default', () => {
     const ran = rows => [...rows.slice(1, 7).map(r => r.opref)];
     // Round-robin from T1: T1, T2, T1, T2, … — not the scenario's default T1 T2 T1 T1 T2 T2.

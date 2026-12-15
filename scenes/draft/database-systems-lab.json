@@ -26471,7 +26471,7 @@
       "id": "anomalies",
       "title": "Concurrency Anomalies",
       "description": "Watch each classic anomaly happen with no isolation, see which levels allow or prevent it, and replay it with each way to prevent it.",
-      "markdown": "### What goes wrong without isolation, and what prevents it\n\nEach scenario is two short transactions and a **schedule**: the order in which their statements reach the database. For every anomaly, the first step shows it with **no isolation at all**: when it happens, which levels allow it and which prevent it. The steps after it each show **one way to prevent it**. There is usually more than one.\n\n| Anomaly | When it happens |\n|---|---|\n| **Lost update** | Two transactions read the same row, compute the new value in the application, and write it back, and the second one read before the first committed. |\n| **Dirty write** | A transaction writes a row that another has written but not yet committed. It needs a system that lets go of a row before commit. |\n| **Dirty read** | A transaction reads a row that another has changed but not yet committed. If the writer rolls back, or changes the row again, the reader acted on a value that never counted. |\n| **Non-repeatable read** | A transaction reads the same row twice, and another one changes that row and commits between the reads. |\n| **Read skew** | A transaction reads **different** rows that belong together, in separate statements, and another one changes them all and commits in between. |\n| **Phantom read** | A transaction runs the same **condition** twice, and another one commits a row that starts (or stops) matching it in between. Locks on the rows already found cannot help. |\n| **Write skew** | Two transactions check a rule over the same rows, then each changes a **different** one of them. Nothing collides, so a snapshot's write check finds nothing. |\n\n**Which levels prevent it.** The **minimum level** is the weakest one that is enough for this schedule. Stronger levels usually prevent it too, sometimes by another mechanism.\n\n| Anomaly | RU | RC | RR | Snap | SER |\n|---|:-:|:-:|:-:|:-:|:-:|\n| **Lost update** | ✗ | ✗ | ★ | ✓ | ✓ |\n| **Dirty write** | ★ | ✓ | ✓ | ✓ | ✓ |\n| **Dirty read** | ✗ | ★ | ✓ | ✓ | ✓ |\n| **Non-repeatable read** | ✗ | ✗ | ★ | ✓ | ✓ |\n| **Read skew** | ✗ | ✗ | ★ | ✓ | ✓ |\n| **Phantom read** | ✗ | ✗ | ✗ | ★ | ✓ |\n| **Write skew** | ✗ | ✗ | ★ | ✗ | ✓ |\n\n★ the minimum level · ✓ also prevents it · ✗ allows it. *RU* Read Uncommitted, *RC* Read Committed, *RR* Repeatable Read, *Snap* Snapshot, *SER* Serializable.\n\nThese are the textbook levels, run by this lab: locks everywhere except **Snapshot**, which keeps versions. They are **not a simple ladder**: Repeatable Read with locks prevents this write skew but not phantoms, and Snapshot the reverse.\n\n**In the query, at Read Committed.** Raising the level is not the only way:\n\n| Anomaly | Fix without a higher level |\n|---|---|\n| **Lost update** | `FOR UPDATE`, atomic `UPDATE`, optimistic compare-and-set |\n| **Non-repeatable read** | `FOR SHARE` or `FOR UPDATE` |\n| **Read skew** | one query instead of two |\n| **Phantom read** | lock a parent row, or a range |\n| **Write skew** | `FOR UPDATE` on every row checked |\n\n**How each mechanism prevents it**\n\n| Mechanism | What it does | What the other transaction notices |\n|---|---|---|\n| **Write lock until commit** | nobody else writes the row, or reads it with a lock | it waits |\n| **Read lock until commit** | nobody changes what you read | it waits, or a deadlock aborts one |\n| **Predicate lock** | nobody adds a row that matches your condition | its insert waits |\n| **Snapshot** | you read one past moment | nothing; but a second writer of the same row aborts |\n| **In the query** | `FOR UPDATE`, one atomic statement, or a check in the `WHERE` | it waits, or changes 0 rows |\n\nAn abort is not a failure of the fix: the application **retries** the transaction, which then sees the new data.\n\n**The same name, another mechanism**\n\n| Level | PostgreSQL | MySQL / InnoDB | SQL Server |\n|---|---|---|---|\n| **Read Uncommitted** | runs as Read Committed | dirty reads | dirty reads |\n| **Read Committed** | a snapshot per statement | a snapshot per statement | read locks, or a snapshot per statement if enabled |\n| **Repeatable Read** | a snapshot: no phantoms, aborts a lost update, allows write skew | a snapshot for plain reads: allows lost updates and write skew | read locks, as here: allows phantoms |\n| **Serializable** | a snapshot that also tracks reads, aborts | reads take locks, with index ranges | read locks, with index ranges |\n\nMove the **Isolation** slider to check any level on any schedule. The next scene replays them under a model of each database.\n\n**The board.** *Sessions* (top) shows each transaction's statements: blue ran, **white** is running now, amber is waiting, green committed, red aborted, magenta caused an anomaly. *Storage* (right) shows every version of every row. *Conflict graph* records, for committed transactions, who must come before whom.\n\n**Edit the schedule.** The *Schedule* slider is a row of 12 slots. Hover a cell and set it to 1, 2 or 3 to decide which transaction sends its next statement. Leftover statements run in turn after the last slot. Change the order and watch whether the anomaly survives.\n\n> The ground truth is the **serializability check** at the end: does *any* one-at-a-time order of the same transactions produce the same reads and the same final table? An anomaly is precisely a schedule where the answer is no.",
+      "markdown": "### What goes wrong without isolation, and what prevents it\n\nEach scenario is two short transactions and a **schedule**: the order in which their statements reach the database. For every anomaly, the first step shows it with **no isolation at all**: when it happens, which levels allow it and which prevent it. The steps after it each show **one way to prevent it**. There is usually more than one.\n\n| Anomaly | When it happens |\n|---|---|\n| **Lost update** | Two transactions read the same row, compute the new value in the application, and write it back, and the second one read before the first committed. |\n| **Dirty write** | A transaction writes a row that another has written but not yet committed. It needs a system that lets go of a row before commit. |\n| **Dirty read** | A transaction reads a row that another has changed but not yet committed. If the writer rolls back, or changes the row again, the reader acted on a value that never counted. |\n| **Non-repeatable read** | A transaction reads the same row twice, and another one changes that row and commits between the reads. |\n| **Read skew** | A transaction reads **different** rows that belong together, in separate statements, and another one changes them all and commits in between. |\n| **Phantom read** | A transaction runs the same **condition** twice, and another one commits a row that starts (or stops) matching it in between. Locks on the rows already found cannot help. |\n| **Write skew** | Two transactions check a rule over the same rows, then each changes a **different** one of them. Nothing collides, so a snapshot's write check finds nothing. |\n\n**Which levels prevent it.** The **minimum level** is the weakest one that is enough for this schedule. Stronger levels usually prevent it too, sometimes by another mechanism.\n\n| Anomaly | RU | RC | RR | Snap | SER |\n|---|:-:|:-:|:-:|:-:|:-:|\n| **Lost update** | ✗ | ✗ | ★ | ✓ | ✓ |\n| **Dirty write** | ★ | ✓ | ✓ | ✓ | ✓ |\n| **Dirty read** | ✗ | ★ | ✓ | ✓ | ✓ |\n| **Non-repeatable read** | ✗ | ✗ | ★ | ✓ | ✓ |\n| **Read skew** | ✗ | ✗ | ★ | ✓ | ✓ |\n| **Phantom read** | ✗ | ✗ | ✗ | ★ | ✓ |\n| **Write skew** | ✗ | ✗ | ★ | ✗ | ✓ |\n\n★ the minimum level · ✓ also prevents it · ✗ allows it. *RU* Read Uncommitted, *RC* Read Committed, *RR* Repeatable Read, *Snap* Snapshot, *SER* Serializable.\n\nThese are the textbook levels, run by this lab: locks everywhere except **Snapshot**, which keeps versions. They are **not a simple ladder**: Repeatable Read with locks prevents this write skew but not phantoms, and Snapshot the reverse.\n\n**In the query, at Read Committed.** Raising the level is not the only way:\n\n| Anomaly | Fix without a higher level |\n|---|---|\n| **Lost update** | `FOR UPDATE`, atomic `UPDATE`, optimistic compare-and-set |\n| **Non-repeatable read** | `FOR SHARE` or `FOR UPDATE` |\n| **Read skew** | one query instead of two |\n| **Phantom read** | lock a parent row, or a range |\n| **Write skew** | `FOR UPDATE` on every row checked |\n\n**How each mechanism prevents it**\n\n| Mechanism | What it does | What the other transaction notices |\n|---|---|---|\n| **Write lock until commit** | nobody else writes the row, or reads it with a lock | it waits |\n| **Read lock until commit** | nobody changes what you read | it waits, or a deadlock aborts one |\n| **Predicate lock** | nobody adds a row that matches your condition | its insert waits |\n| **Snapshot** | you read one past moment | nothing; but a second writer of the same row aborts |\n| **In the query** | `FOR UPDATE`, one atomic statement, or a check in the `WHERE` | it waits, or changes 0 rows |\n\nAn abort is not a failure of the fix: the application **retries** the transaction, which then sees the new data.\n\n**The same name, another mechanism**\n\n| Level | PostgreSQL | MySQL / InnoDB | SQL Server |\n|---|---|---|---|\n| **Read Uncommitted** | runs as Read Committed | dirty reads | dirty reads |\n| **Read Committed** | a snapshot per statement | a snapshot per statement | read locks, or a snapshot per statement if enabled |\n| **Repeatable Read** | a snapshot: no phantoms, aborts a lost update, allows write skew | a snapshot for plain reads: allows lost updates and write skew | read locks, as here: allows phantoms |\n| **Serializable** | a snapshot that also tracks reads, aborts | reads take locks, with index ranges | read locks, with index ranges |\n\nMove the **Isolation** slider to check any level on any schedule. The next scene replays them under a model of each database.\n\n**The board.** *Sessions* (top) shows each transaction's statements: blue ran, **white** is running now, amber is waiting, green committed, red aborted, magenta caused an anomaly. *Storage* (right) shows every version of every row. *Conflict graph* records, for committed transactions, who must come before whom.\n\n**Edit the schedule.** The *Schedule* slider is a row of 12 slots. Hover a cell and set it to 1 or 2 to decide which transaction sends its next statement. Each slot runs **one** statement, so with six statements only the first six filled slots matter. Leftover statements run in turn after the last slot. Change the order and watch whether the anomaly survives.\n\n> The ground truth is the **serializability check** at the end: does *any* one-at-a-time order of the same transactions produce the same reads and the same final table? An anomaly is precisely a schedule where the answer is no.",
       "prompt": "You are a database-systems mentor. Each anomaly is shown with no isolation, then with each distinct way to prevent it: the minimum isolation level, other levels that work by another mechanism, and fixes in the query itself. Never suggest that the minimum level is the only solution, and say when a product's level of the same name behaves differently. Ground every claim in the live state (versions, conflict graph, serializability verdict). Ask the learner to predict before revealing. Be precise about the difference between the anomalies, and flag that this is a simplified teaching model.",
       "codeRef": {
         "fileExpr": "concat('sql-', dbScenarioId(scenario))",
@@ -26690,7 +26690,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -27304,7 +27304,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -27474,7 +27474,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -27608,7 +27608,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -27764,7 +27764,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -27889,7 +27889,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -28045,7 +28045,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -28166,7 +28166,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -28313,7 +28313,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -28453,7 +28453,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -28586,7 +28586,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -28725,7 +28725,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -28854,7 +28854,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29001,7 +29001,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29145,7 +29145,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29280,7 +29280,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29424,7 +29424,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29559,7 +29559,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29694,7 +29694,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29828,7 +29828,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -29964,7 +29964,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 2,
@@ -30085,7 +30085,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -30231,7 +30231,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -30381,7 +30381,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -30513,7 +30513,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -30657,7 +30657,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -30795,7 +30795,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -30926,7 +30926,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -31052,7 +31052,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -31173,7 +31173,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -31462,7 +31462,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -32132,7 +32132,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -32267,7 +32267,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -32472,7 +32472,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -32618,7 +32618,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -32791,7 +32791,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -32913,7 +32913,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
@@ -33076,7 +33076,7 @@
               ],
               "label": "Schedule: which transaction runs in each slot (0 = skip)",
               "min": 0,
-              "max": 3,
+              "max": 2,
               "step": 1,
               "default": [
                 1,
