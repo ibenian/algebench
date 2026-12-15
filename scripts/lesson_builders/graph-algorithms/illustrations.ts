@@ -118,7 +118,7 @@ ILL['bfs'] = {
                     arr('dist', 'dist', [0, 1, t(1, 'accent'), 2, -1, t(2, 'good')]),
                     { kind: 'queue', id: 'queue', label: 'queue', items: [3, t(5, 'good')] },
                 ]),
-                part('shortest_path', 'shortest_path(0 → 4)', [
+                part('bfs_path', 'bfs_path(0 → 4)', [
                     arr('parent', 'parent', [-1, 0, 0, 1, t(3, 'accent'), 2]),
                     arr('path', 'path', [0, 1, 3, t(4, 'good')], { indices: false, note: '4 → 3 → 1 → 0, reversed' }),
                 ]),
@@ -127,19 +127,49 @@ ILL['bfs'] = {
         links: [{ id: 'next-level', from: 'g.2', to: 'g.5', label: 'dist 1 + 1', tone: 'good' }],
         caption: 'The queue holds the nodes in order of distance, so a node is first reached by a shortest path. parent records that path, backwards.',
     },
-    recipe: recipe('bfs / shortest_path: level by level from start', [
+    recipe: recipe('bfs / bfs_path: level by level from start', [
         { fn: 'bfs', steps: [
             { do: 'Start at 0 steps', how: 'dist = [-1] * n; dist[start] = 0; queue = [start]' },
             { loop: 'while the queue has nodes', steps: [
                 { do: 'Take the nearest', how: 'u = queue.popleft()' },
                 { loop: 'each v not reached', steps: [{ do: 'One step further; queue it', how: 'dist[v] = dist[u] + 1', key: true }] }] },
             { do: 'Return dist' }] },
-        { fn: 'shortest_path', steps: [
+        { fn: 'bfs_path', steps: [
             { do: 'Search as bfs, mark seen on queueing', how: 'parent[v] = u  (v first reached from u)', key: true },
             { do: 'Stop when target is taken', how: 'if u == target: break' },
             { do: 'Walk back from target', how: 'path.append(parent[path[-1]])' },
             { do: 'Return path reversed' }] },
     ], 'A queue gives nodes in distance order: the first time you reach a node is by a shortest path.'),
+};
+
+// ── Iterative deepening ──
+ILL['iddfs'] = {
+    structure: {
+        title: 'iddfs(0 → 5): DFS again and again, one edge deeper each round',
+        layout: 'column', gap: 'md', given: ['g'],
+        items: [
+            row('top', [
+                { kind: 'graph', id: 'g', label: 'adj (from 0)', nodes: nodes(6, i => (i === 5 ? 'good' : i === 0 || i === 2 ? 'accent' : i === 4 ? undefined : 'info')),
+                    edges: edges([[0, 1], [0, 2], [1, 3], [2, 3], [2, 5], [3, 4]]) },
+                { kind: 'stack', id: 'path', label: 'path', items: [t(0, 'accent'), t(2, 'accent'), t(5, 'good')] },
+            ], { gap: 'lg', align: 'center' }),
+            // Every round starts again from 0; 3 comes up twice in round 2, once on each route to it.
+            { kind: 'table', id: 'rounds', label: 'rounds', columns: ['limit', 'dls reaches, in order', 'found 5'],
+                rows: [[0, '0', 'no'], [1, '0, 1, 2', 'no'], { id: 'hit', cells: [2, '0, 1, 3, 2, 3, 5', 'yes: return 2'], tone: 'good' }] },
+        ],
+        highlights: [{ targets: ['g.0-2', 'g.2-5'], tone: 'accent' }],
+        caption: 'The first round that finds the target has the fewest edges. Only the route is kept: O(d) memory, paid for by redoing the shallow levels.',
+    },
+    recipe: recipe('iddfs: the distance of BFS, the memory of DFS', [
+        { loop: 'limit = 0, 1, 2, … max_depth', steps: [
+            { fn: 'dls(u, limit, path)', steps: [
+                { do: 'At the target? Found', how: 'if u == target: return True' },
+                { do: 'Limit used up? Back up', how: 'if limit == 0: return False' },
+                { loop: 'each v not on path', steps: [
+                    { do: 'One edge deeper, one less to spend', how: 'add v, dls(v, limit - 1, path), discard v', key: true }] }] },
+            { do: 'Found? Return limit' }] },
+        { do: 'Return -1' },
+    ], 'DFS with a depth limit; raise the limit by one until it finds the target.'),
 };
 
 // ── Grids ──

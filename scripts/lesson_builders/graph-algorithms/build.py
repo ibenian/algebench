@@ -303,7 +303,8 @@ def run_scene(id, title, header, markdown, prompt, file, source, trace, elements
     """A scene that plays one recorded run: the frame slider, a caption from each frame's message, and the Code
     panel on the executing line (codeRef), with each line linked back to its frames. first retitles the run step
     ({'title', 'description'}); more adds steps that each play their own run from their own table, in the same code
-    file: {'id', 'title', 'description', 'table', 'trace', 'elements'}, plus 'call_entry' (its function's line) for a
+    file, or in their own ('code': its 'id', 'path', 'source', 'sections' and 'annotations', for an algorithm that wants
+    its own illustration): {'id', 'title', 'description', 'table', 'trace', 'elements'}, plus 'call_entry' (its function's line) for a
     recursive one, for the Code panel's call arrows, and 'names' (as names). sections is the code's teaching structure
     (see section()); annotations its hover explanations (see doc(), doc_block(), doc_expr()); names the values of names
     the code's conditions read that the run does not record (see code_ref())."""
@@ -314,13 +315,19 @@ def run_scene(id, title, header, markdown, prompt, file, source, trace, elements
                       'locations': [{'line': f['line'], 'scene': id, 'step': 'run', 'snapshot': k, 'label': f"{title} · {f['message']}"}
                                     for k, f in enumerate(trace)]
                       + [{'line': f['line'], 'scene': id, 'step': m['id'], 'snapshot': k, 'label': f"{m['title']} · {f['message']}"}
-                         for m in more for k, f in enumerate(m['trace'])]})
+                         for m in more if 'code' not in m for k, f in enumerate(m['trace'])]})
+    for m in more:
+        if 'code' in m:
+            c = m['code']
+            codeFiles.append({**c, 'language': 'python', 'sections': cover_lines(c['source'], c['sections']),
+                              'locations': [{'line': f['line'], 'scene': id, 'step': m['id'], 'snapshot': k, 'label': f"{m['title']} · {f['message']}"}
+                                            for k, f in enumerate(m['trace'])]})
     col = lambda table, c: f"dataTable('{table}', frame, '{c}')"
     extra = [{'id': m['id'], 'title': m['title'], 'description': m['description'], 'descriptionExpr': col(m['table'], 'message'),
               'remove': [{'id': '*'}, {'type': 'slider'}],
               'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(m['trace']) - 1, 'step': 1, 'default': 0}],
               # A recursive run's step names its function's line (call_entry); its table's calls column lists the waiting call sites.
-              'codeRef': code_ref(id, m['table'], m.get('call_entry'), m['trace'], m.get('names')),
+              'codeRef': code_ref(m['code']['id'] if 'code' in m else id, m['table'], m.get('call_entry'), m['trace'], m.get('names')),
               'add': m['elements']} for m in more]
     return {
         'id': id, 'title': title, 'description': trace[0]['message'], 'range': RANGE, 'camera': cam,
@@ -883,7 +890,7 @@ def bfs(n, adj, start):
                 queue.append(v)
     return dist
 
-def shortest_path(n, adj, start, target):
+def bfs_path(n, adj, start, target):
     parent = [-1] * n
     seen = [False] * n
     seen[start] = True
@@ -902,27 +909,8 @@ def shortest_path(n, adj, start, target):
     path = [target]
     while path[-1] != start:
         path.append(parent[path[-1]])
-    return path[::-1]
-
-def iddfs(adj, start, target, max_depth):
-    def dls(u, limit, path):
-        if u == target:
-            return True
-        if limit == 0:
-            return False  # as deep as this round goes
-        for v in adj[u]:
-            if v not in path:
-                path.add(v)
-                found = dls(v, limit - 1, path)
-                path.discard(v)
-                if found:
-                    return True
-        return False
-    for limit in range(max_depth + 1):
-        if dls(start, limit, {start}):
-            return limit  # the first round that finds it: the fewest edges
-    return -1"""
-BFS_TARGET = 5   # shortest_path's target: taken from the queue while node 4 still waits
+    return path[::-1]"""
+BFS_TARGET = 5   # bfs_path's target: taken from the queue while node 4 still waits
 
 
 def bfs_trace(n, edges, start=0):
@@ -975,11 +963,11 @@ def bfs_trace(n, edges, start=0):
 
 
 def bfs_path_trace(n, edges, start, target):
-    """shortest_path from start to target. Per frame: u, v, vi, adjU, vTip, queue, state and kids0 … as in bfs_trace;
+    """bfs_path from start to target. Per frame: u, v, vi, adjU, vTip, queue, state and kids0 … as in bfs_trace;
     parent (−1 none); path (the nodes collected walking back, then reversed); walk (the node the walk back is at,
     −1 none); found (1 once the target is taken); seen, the code's seen (state > 0)."""
     adj = adjacency(n, edges)
-    L = lambda t: line_of(BFS_SOURCE, t, 'def shortest_path')
+    L = lambda t: line_of(BFS_SOURCE, t, 'def bfs_path')
     st = {'u': -1, 'v': -1, 'vi': -1, 'parent': [-1] * n, 'queue': [], 'state': [0] * n, 'path': [], 'walk': -1, 'found': 0,
           **{f'kids{i}': [] for i in range(n)}, 'adjU': [], 'vTip': '', 'seen': [False] * n}
     trace, emit0 = recorder(st)
@@ -1029,6 +1017,27 @@ def bfs_path_trace(n, edges, start, target):
     return trace
 
 
+# Iterative deepening, the BFS scene's third step: in a file of its own, so it has its own illustration and recipe.
+IDDFS_SOURCE = """def iddfs(adj, start, target, max_depth):
+    def dls(u, limit, path):
+        if u == target:
+            return True
+        if limit == 0:
+            return False  # as deep as this round goes
+        for v in adj[u]:
+            if v not in path:
+                path.add(v)
+                found = dls(v, limit - 1, path)
+                path.discard(v)
+                if found:
+                    return True
+        return False
+    for limit in range(max_depth + 1):
+        if dls(start, limit, {start}):
+            return limit  # the first round that finds it: the fewest edges
+    return -1"""
+
+
 def iddfs_trace(n, edges, start, target):
     """iddfs from start to target, rounds of depth-limited DFS. Per frame: u, v, vi, adjU, vTip as in bfs_trace;
     limit (the round's depth limit, −1 before the first); left (u's limit: how many more edges it may go, −1 none);
@@ -1036,7 +1045,7 @@ def iddfs_trace(n, edges, start, target):
     reached (per node, 1 when this round has entered it); calls (the waiting call sites); visits (dls calls so far,
     every round); rounds (each finished round's visits, as text); found (the answer once known, −1 before)."""
     adj = adjacency(n, edges)
-    L = lambda t: line_of(BFS_SOURCE, t, 'def iddfs')
+    L = lambda t: line_of(IDDFS_SOURCE, t)
     st = {'u': -1, 'v': -1, 'vi': -1, 'limit': -1, 'left': -1, 'path': [], 'nxt': [-1] * n, 'reached': [0] * n,
           'calls': [], 'visits': 0, 'rounds': [], 'found': -1, 'adjU': [], 'vTip': ''}
     trace, emit0 = recorder(st)
@@ -1077,7 +1086,7 @@ def iddfs_trace(n, edges, start, target):
                 st['calls'] = st['calls'][:-1]
                 return True
         st.update(u=u, v=-1, vi=-1, left=left, adjU=adj[u])
-        emit(line_of(BFS_SOURCE, 'return False', 'if found:'), f'dls({u}): no neighbour leads to {target} within the limit.')
+        emit(line_of(IDDFS_SOURCE, 'return False', 'if found:'), f'dls({u}): no neighbour leads to {target} within the limit.')
         st['calls'] = st['calls'][:-1]
         return False
 
@@ -1098,6 +1107,43 @@ def iddfs_trace(n, edges, start, target):
             break
         emit(L('if dls(start'), f'Round {limit} did not reach {target} ({k} visit{"" if k == 1 else "s"}): nothing within {limit} edge{"" if limit == 1 else "s"}. Allow one more.')
     return trace
+
+
+def iddfs_annotations():
+    """The Code panel's hover docs for iddfs.py."""
+    S = IDDFS_SOURCE
+    return [
+        doc('iddfs', 'Iterative deepening DFS: depth-first searches limited to 0, 1, 2, … edges, until one finds `target`. Returns the fewest edges, as BFS does, '
+            'holding only the current route: $O(d)$ memory for an answer $d$ edges away. Each round redoes the shallower ones.'),
+        doc('dls', 'Depth-limited search: DFS from `u` that may go `limit` more edges. True when it reaches `target`.'),
+        doc('limit', 'In `iddfs`, the round\'s depth limit; in `dls`, how many more edges this call may go.'),
+        doc('max_depth', 'The deepest round to try. `n - 1` always suffices: no shortest path is longer.'),
+        doc_expr(S, 'if v not in path', 'v not in path', 'Only the nodes on the current route are excluded, as in backtracking: a node reached in one branch can be reached again in another. A global visited mark would need the shortest way in first, which DFS does not promise.'),
+        doc_expr(S, 'for limit in range(max_depth + 1)', 'range(max_depth + 1)', 'Rounds 0, 1, 2, …: the first that finds the target has the fewest edges, since every shallower round failed.'),
+        doc_block(S, 'def iddfs', 'return -1', 'With branching $b$ and the target $d$ edges away, the rounds cost $O(b^d)$ together, about $b/(b-1)$ times the last round alone. '
+                  'Memory is $O(d)$ against BFS\'s $O(b^d)$ queue: the reason to use it on huge or implicit graphs (game trees, puzzles).'),
+        doc('adj', 'The adjacency list: `adj[u]` holds the neighbours of `u`.'),
+        doc('start', 'The node every round begins from.'),
+        doc('target', 'The node to reach.'),
+        doc('path', 'The nodes on the route being tried, `start` included: all that is remembered.'),
+        doc('found', 'Whether the call just made reached `target`.'),
+        doc('u', 'The node this call is at.'),
+        doc('v', 'A neighbour of `u`.'),
+    ]
+
+
+def iddfs_sections():
+    S = lambda *a, **k: section(IDDFS_SOURCE, *a, **k)
+    return [
+        S('i-dls', 'A DFS that may go only so deep', 'def iddfs(', 'return False  # as deep',
+          hint='dls(u, limit, path) succeeds at the target, and fails once the limit is used up.'),
+        S('i-branch', 'Try each neighbour not on the route', 'for v in adj[u]', ('return False', 'if found'),
+          hint='For each neighbour not on the route: add it, go one edge deeper with one less to spend, take it off again; pass a find straight up.',
+          prompt='Explain why only the route is excluded, not every node reached, and what a global visited mark would get wrong here.'),
+        S('i-deepen', 'Deepen one edge a round', 'for limit in range', 'return -1',
+          hint='Try limits 0, 1, 2, …; the first that finds the target is the answer. Nothing within max_depth: -1.',
+          prompt='Explain why the first round that finds the target gives the fewest edges, and why redoing the shallow rounds costs so little.'),
+    ]
 
 
 def bfs_annotations():
@@ -1134,7 +1180,7 @@ def bfs_annotations():
                  'joins. Marking it on leaving would let other nodes queue it again.'),
         doc_block(S, 'while queue', 'queue.append(v)', 'Each node joins the queue at most once and each adjacency list '
                   'is read once, which gives $O(V + E)$ despite the nested loops.'),
-        doc('shortest_path', 'Returns the nodes of a shortest path from `start` to `target`, both included, or `[]` when there is none. $O(V + E)$.'),
+        doc('bfs_path', 'Returns the nodes of a shortest path from `start` to `target`, both included, or `[]` when there is none. $O(V + E)$.'),
         doc('target', 'The node to reach.'),
         doc('parent', '`parent[v]` is the node `v` was first reached from, `-1` for none. Following parents from any reached node leads back to `start` along a shortest path.'),
         doc('seen', 'Whether each node has been reached: the visited mark, which `dist` doubled as in `bfs`.'),
@@ -1143,15 +1189,6 @@ def bfs_annotations():
         doc_expr(S, 'parent[v] = u', 'parent[v] = u', 'Set once, when `v` is first reached, together with its mark. A later way into `v` never overwrites it.'),
         doc_expr(S, 'path.append(parent[path[-1]])', 'parent[path[-1]]', 'The node before the last one collected: one step back toward the start.'),
         doc_expr(S, 'return path[::-1]', 'path[::-1]', 'The path was collected target first, so reverse it.'),
-        doc('iddfs', 'Iterative deepening DFS: depth-first searches limited to 0, 1, 2, … edges, until one finds `target`. Returns the fewest edges, as BFS does, '
-            'holding only the current route: $O(d)$ memory for an answer $d$ edges away. Each round redoes the shallower ones.'),
-        doc('dls', 'Depth-limited search: DFS from `u` that may go `limit` more edges. True when it reaches `target`.'),
-        doc('limit', 'In `iddfs`, the round\'s depth limit; in `dls`, how many more edges this call may go.', 'def dls', 'return -1', S),
-        doc('max_depth', 'The deepest round to try. `n - 1` always suffices: no shortest path is longer.'),
-        doc_expr(S, 'if v not in path', 'v not in path', 'Only the nodes on the current route are excluded, as in backtracking: a node reached in one branch can be reached again in another. A global visited mark would need the shortest way in first, which DFS does not promise.'),
-        doc_expr(S, 'for limit in range(max_depth + 1)', 'range(max_depth + 1)', 'Rounds 0, 1, 2, …: the first that finds the target has the fewest edges, since every shallower round failed.'),
-        doc_block(S, 'def iddfs', 'return -1', 'With branching $b$ and the target $d$ edges away, the rounds cost $O(b^d)$ together, about $b/(b-1)$ times the last round alone. '
-                  'Memory is $O(d)$ against BFS\'s $O(b^d)$ queue: the reason to use it on huge or implicit graphs (game trees, puzzles).'),
     ]
 
 
@@ -1160,7 +1197,7 @@ def bfs_scene(header):
     trace, adj = bfs_trace(n, edges)
     ptrace = bfs_path_trace(n, edges, 0, BFS_TARGET)
     L = lambda t: line_of(BFS_SOURCE, t)
-    LP = lambda t: line_of(BFS_SOURCE, t, 'def shortest_path')
+    LP = lambda t: line_of(BFS_SOURCE, t, 'def bfs_path')
     state = lambda i, k: f"arrayAt({tr('state')}, {i}) == {k}"
     current = f"(idx == {tr('u')} and to == {tr('v')}) or (idx == {tr('v')} and to == {tr('u')})"
     reached = f"arrayAt({tr('dist')}, idx) >= 0"
@@ -1227,7 +1264,7 @@ def bfs_scene(header):
     # The iterative deepening step: the same graph; the route being tried pink with arrows, this round's nodes teal.
     itrace = iddfs_trace(n, edges, 0, BFS_TARGET)
     it = lambda col: f"dataTable('bfs_iddfs', frame, '{col}')"
-    LI = lambda t: line_of(BFS_SOURCE, t, 'def iddfs')
+    LI = lambda t: line_of(IDDFS_SOURCE, t)
     base = {e['id']: e for e in retabled(elements, {'trace': 'bfs_iddfs'})}
     i_current = f"(idx == {it('u')} and to == {it('v')}) or (idx == {it('v')} and to == {it('u')})"
     iddfs_elements = [
@@ -1247,10 +1284,10 @@ def bfs_scene(header):
          'cellSize': 2.9, 'cellHeight': 1.0, 'fontSize': 13, 'indexFontSize': 10, 'axisLabels': 'plane', 'color': '#b69bea',
          'lengthExpr': f"arrayCount({it('rounds')})", 'valueExpr': f"arrayAt({it('rounds')}, idx)"},
         {**label('limit', f"{it('limit')} < 0 ? 'limit: —' : concat('round: limit = ', {it('limit')}, {it('left')} >= 0 ? concat(', left = ', {it('left')}) : '')",
-                 None, LI('for limit in range'), 'bfs'), 'position': [4.6, -0.2, 0]},
-        {**label('visits', f"concat('dls calls: ', {it('visits')})", None, LI('def dls('), 'bfs'), 'position': [4.6, -1.0, 0]},
-        label('u', f"{it('u')} < 0 ? 'u: —' : concat('u = ', {it('u')})", ['graph', it('u')], LI('def dls('), 'bfs'),
-        {**label('v', f"{it('v')} < 0 ? 'v: —' : concat('v = ', {it('v')})", ['graph', it('v')], LI('for v in adj[u]'), 'bfs'),
+                 None, LI('for limit in range'), 'iddfs'), 'position': [4.6, -0.2, 0]},
+        {**label('visits', f"concat('dls calls: ', {it('visits')})", None, LI('def dls('), 'iddfs'), 'position': [4.6, -1.0, 0]},
+        label('u', f"{it('u')} < 0 ? 'u: —' : concat('u = ', {it('u')})", ['graph', it('u')], LI('def dls('), 'iddfs'),
+        {**label('v', f"{it('v')} < 0 ? 'v: —' : concat('v = ', {it('v')})", ['graph', it('v')], LI('for v in adj[u]'), 'iddfs'),
          'tooltipExpr': it('vTip')},
     ]
     return run_scene('bfs', 'Level by level (breadth-first search)', header, """**Signal:** shortest path in steps on an unweighted graph, "minimum moves", nearest X, or anything level by level.
@@ -1264,7 +1301,7 @@ This is the DFS scene's graph, from the same start. DFS went 0, 1, 3, 2, 5, 4, d
 **Variants interviews ask for:**
 
 - **One target:** return `dist[u]` as soon as the target is taken from the queue (Word Ladder, Shortest Path in Binary Matrix).
-- **The path itself** (second step, `shortest_path`): record `parent[v] = u` when v is queued, then follow parents back from the target and reverse. It also stops as soon as the target is taken from the queue.
+- **The path itself** (second step, `bfs_path`): record `parent[v] = u` when v is queued, then follow parents back from the target and reverse. It also stops as soon as the target is taken from the queue.
 - **Level by level:** `for _ in range(len(queue))` processes exactly one level per pass, for "minimum number of moves" counted in rounds (the Count degrees scene peels leaves this way).
 - **Multi-source BFS** starts with several nodes in the queue at distance 0, for "distance to the nearest gate" or "rotting oranges".
 - **Iterative deepening DFS** (third step, `iddfs`) gets the same fewest-edges answer without the queue: depth-first searches limited to 0, 1, 2, … edges, until one reaches the target. It holds only the current route, O(d) memory against BFS's whole frontier, at the price of redoing the shallow levels each round. Rare in interviews; it is how huge or implicit graphs (game trees, puzzles) are searched.
@@ -1279,7 +1316,8 @@ This is the DFS scene's graph, from the same start. DFS went 0, 1, 3, 2, 5, 4, d
         more=[{'id': 'path', 'title': 'Rebuild the path', 'description': f'Record each node\'s parent, stop at the target ({BFS_TARGET}), and walk back.',
                'table': 'bfs_path', 'trace': ptrace, 'elements': path_elements, 'names': {'target': str(BFS_TARGET)}},
               {'id': 'iddfs', 'title': 'The same answer with DFS (iterative deepening)', 'description': f'Depth-first rounds limited to 0, 1, 2 edges, until one reaches {BFS_TARGET}.',
-               'table': 'bfs_iddfs', 'trace': itrace, 'elements': iddfs_elements, 'call_entry': line_of(BFS_SOURCE, 'def dls('),
+               'table': 'bfs_iddfs', 'trace': itrace, 'elements': iddfs_elements, 'call_entry': line_of(IDDFS_SOURCE, 'def dls('),
+               'code': {'id': 'iddfs', 'path': 'graphs/iddfs.py', 'source': IDDFS_SOURCE, 'sections': iddfs_sections(), 'annotations': iddfs_annotations()},
                'names': {'target': str(BFS_TARGET)}}])
 
 
@@ -7970,23 +8008,15 @@ def code_sections(scene_id):
               prompt='Explain why setting the distance when a node is queued (not when it is taken) keeps it from being queued twice, and why the first distance found is the shortest.'),
             S('b-return', 'Every distance from the start', 'return dist', None,
               hint='Return the distances; -1 marks a node that cannot be reached.'),
-            S('p-init', 'Remember where each node was reached from', 'def shortest_path(', 'queue = deque', 'def shortest_path(',
+            S('p-init', 'Remember where each node was reached from', 'def bfs_path(', 'queue = deque', 'def bfs_path(',
               hint='Keep a parent for every node (-1 for none), mark the start as seen, and queue it.'),
-            S('p-take', 'Take the nearest; stop at the target', 'while queue', 'break', 'def shortest_path(',
+            S('p-take', 'Take the nearest; stop at the target', 'while queue', 'break', 'def bfs_path(',
               hint='Take from the front; if it is the target, stop: nothing nearer is left.'),
-            S('p-discover', 'Record the parent as each node is discovered', 'for v in adj[u]', 'queue.append(v)', 'def shortest_path(',
+            S('p-discover', 'Record the parent as each node is discovered', 'for v in adj[u]', 'queue.append(v)', 'def bfs_path(',
               hint='A neighbour not seen yet: mark it, record that it was reached from u, and queue it.',
               prompt='Explain why the parent is set only the first time a node is reached, and why following parents back gives a shortest path.'),
-            S('p-walk', 'Walk the parents back, then reverse', 'if not seen[target]', 'return path[::-1]', 'def shortest_path(',
+            S('p-walk', 'Walk the parents back, then reverse', 'if not seen[target]', 'return path[::-1]', 'def bfs_path(',
               hint='If the target was never seen there is no path. Otherwise follow parents from the target to the start, and reverse.'),
-            S('i-dls', 'A DFS that may go only so deep', 'def iddfs(', 'return False  # as deep', 'def iddfs(',
-              hint='dls(u, limit, path) succeeds at the target, and fails once the limit is used up.'),
-            S('i-branch', 'Try each neighbour not on the route', 'for v in adj[u]', ('return False', 'if found'), 'def iddfs(',
-              hint='For each neighbour not on the route: add it, go one edge deeper with one less to spend, take it off again; pass a find straight up.',
-              prompt='Explain why only the route is excluded, not every node reached, and what a global visited mark would get wrong here.'),
-            S('i-deepen', 'Deepen one edge a round', 'for limit in range', 'return -1', 'def iddfs(',
-              hint='Try limits 0, 1, 2, …; the first that finds the target is the answer. Nothing within max_depth: -1.',
-              prompt='Explain why the first round that finds the target gives the fewest edges, and why redoing the shallow rounds costs so little.'),
         ]
     if scene_id == 'degrees':
         S = lambda *a, **k: section(DEGREES_SOURCE, *a, **k)
@@ -8410,7 +8440,7 @@ ALTERNATIVES = {
                          member('bfs', 'BFS (queue)', 'Reaches nodes in rings by distance from the start; a queue holds the frontier. O(V + E).',
                                 'For fewest-edges distances, and on deep graphs where recursion would overflow.', 'bfs'),
                          member('iddfs', 'Iterative deepening DFS', 'Depth-first rounds limited to 0, 1, 2, … edges until the target is reached: the fewest edges, as BFS, with only the route in memory. Redoes the shallow levels each round.',
-                                'Huge or implicit graphs where a BFS frontier would not fit in memory: game trees, puzzles.', 'bfs')]}],
+                                'Huge or implicit graphs where a BFS frontier would not fit in memory: game trees, puzzles.', 'iddfs')]}],
     'grid-graphs': [{'id': 'flood-fill', 'title': 'Flood fill a region',
                      'prompt': 'Compare the recursive fill with the queue fill: where each checks a cell (on arrival against before queueing), the order the region fills in, and the recursion depth limit on a large region.',
                      'members': [member('flood_fill', 'DFS (recursion)', 'Paints a cell, then calls itself on the four neighbours; each call checks its cell on arrival. Recursion can go R·C deep.',
