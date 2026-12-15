@@ -112,9 +112,9 @@
 
 Release cooldown: **30 days** — set by [`uv.toml`](https://github.com/ibenian/algebench/blob/main/uv.toml) (`exclude-newer`), which uv applies to every command in this project. Nothing here restates the value; it is read from that file.
 
-_2026-12-07 22:39 UTC_
+_2026-12-15 06:23 UTC_
 
-## ⚠️ 63 advisory(s) found
+## ⚠️ 66 advisory(s) found
 
 | Package | Pinned | Advisory | CVE | Fixed in |
 |---|---|---|---|---|
@@ -176,6 +176,9 @@ _2026-12-07 22:39 UTC_
 | `multidict` | `6.7.1` | [PYSEC-2026-4244](https://github.com/advisories/GHSA-54p9-h82j-f925) | CVE-2026-104874 | `6.9.1` |
 | `opentelemetry-api` | `1.42.1` | [CVE-2026-114603](https://github.com/advisories/GHSA-xcq7-p3pf-p88h) | — | `1.45.1` |
 | `opentelemetry-api` | `1.42.1` | [CVE-2026-126360](https://github.com/advisories/GHSA-mf5v-w3w3-f6cg) | — | `1.45.2` |
+| `orjson` | `3.11.9` | [PYSEC-2026-4405](https://github.com/advisories/GHSA-xx49-6mph-j9xm) | CVE-2026-111189 | `none published` |
+| `orjson` | `3.11.9` | [PYSEC-2026-4403](https://github.com/advisories/GHSA-8w9h-qcf8-jg86) | CVE-2026-111182 | `none published` |
+| `orjson` | `3.11.9` | [PYSEC-2026-4406](https://github.com/advisories/GHSA-x24x-6cph-g679) | CVE-2026-120506 | `none published` |
 | `pyasn1` | `0.6.4` | [CVE-2026-119196](https://github.com/advisories/GHSA-2qm8-x737-gmw5) | — | `0.6.5` |
 | `pyasn1` | `0.6.4` | [CVE-2026-119194](https://github.com/advisories/GHSA-fm9c-5rcf-2q5p) | — | `0.6.5` |
 | `pyasn1` | `0.6.4` | [CVE-2026-119197](https://github.com/advisories/GHSA-mm57-4v3p-rchx) | — | `0.6.5` |
@@ -186,7 +189,7 @@ Take a fix with a targeted relock, then rebuild the venv:
 
 ```bash
 uv pip compile requirements.txt -o requirements.lock \
-    --universal --python-version 3.12 --no-header --upgrade-package aiohttp --upgrade-package certifi --upgrade-package filelock --upgrade-package litellm --upgrade-package multidict --upgrade-package opentelemetry-api --upgrade-package pyasn1 --upgrade-package pydantic-ai-slim
+    --universal --python-version 3.12 --no-header --upgrade-package aiohttp --upgrade-package certifi --upgrade-package filelock --upgrade-package litellm --upgrade-package multidict --upgrade-package opentelemetry-api --upgrade-package orjson --upgrade-package pyasn1 --upgrade-package pydantic-ai-slim
 ./scripts/setup-venv.sh
 ```
 
@@ -194,14 +197,14 @@ uv pip compile requirements.txt -o requirements.lock \
 
 ## Versions
 
-**76** package(s) could move. Columns are three different ceilings, not a progression:
+**77** package(s) could move. Columns are three different ceilings, not a progression:
 
 | | Package | Current | Allowed (≥30 days old) | Latest on PyPI |
 |---|---|---|---|---|
 | ⬆️ | `aiohappyeyeballs` | `2.6.2` | `2.7.1` | `2.7.1` |
 | ⬆️ | `aiohttp` | `3.14.3` | `3.14.5` | `3.14.5` |
 | ⬆️ | `alembic` | `1.18.4` | `1.20.1` | `1.20.1` |
-| ⏳ | `annotated-doc` | `0.0.4` | `0.0.5` | `0.0.7` |
+| ⏳ | `annotated-doc` | `0.0.4` | `0.0.6` | `0.0.7` |
 | ⬆️ | `annotated-types` | `0.7.0` | `0.8.0` | `0.8.0` |
 | ⬆️ | `anyio` | `4.14.2` | `4.16.0` | `4.16.0` |
 | ⏳ | `cachetools` | `7.1.4` | `8.0.0` | `8.0.5` |
@@ -212,52 +215,53 @@ uv pip compile requirements.txt -o requirements.lock \
 | ⏳ | `cloudpickle` | `3.1.2` | `3.1.2` | `3.1.3` |
 | ⬆️ | `colorlog` | `6.10.1` | `6.12.0` | `6.12.0` |
 | ⏳ | `cryptography` | `50.0.0` | `50.0.2` | `51.0.1` |
-| ⏳ | `dspy` | `3.2.1` | `3.4.1` | `3.5.0` |
-| ⏳ | `fastapi` | `0.138.0` | `0.162.2` | `0.165.2` |
-| ⏳ | `filelock` | `3.29.4` | `4.2.9` | `4.3.3` |
+| ⏳ | `diskcache` | `5.6.3` | `5.6.3` | `5.6.4` |
+| ⬆️ | `dspy` | `3.2.1` | `3.5.0` | `3.5.0` |
+| ⏳ | `fastapi` | `0.138.0` | `0.163.0` | `0.168.1` |
+| ⏳ | `filelock` | `3.29.4` | `4.2.10` | `4.6.1` |
 | 🔒 | `genai-prices` | `0.0.66` | `0.0.73` | `0.3.0` |
 | ⬆️ | `gepa` | `0.0.27` | `0.1.4` | `0.1.4` |
-| ⏳ | `google-api-core` | `2.31.0` | `2.44.0` | `2.46.0` |
-| ⏳ | `google-auth` | `2.58.0` | `2.62.1` | `2.63.3` |
-| ⏳ | `google-cloud-core` | `2.6.0` | `2.8.0` | `2.9.0` |
-| ⏳ | `google-cloud-storage` | `3.12.1` | `3.17.1` | `3.17.3` |
+| ⏳ | `google-api-core` | `2.31.0` | `2.44.0` | `2.46.1` |
+| ⏳ | `google-auth` | `2.58.0` | `2.62.2` | `2.63.6` |
+| ⏳ | `google-cloud-core` | `2.6.0` | `2.8.0` | `2.9.1` |
+| ⏳ | `google-cloud-storage` | `3.12.1` | `3.17.1` | `3.18.1` |
 | ⏳ | `google-crc32c` | `1.8.0` | `1.9.0` | `1.9.1` |
-| 🔒 | `google-genai` | `2.25.0` | `3.3.0` | `3.7.0` |
+| 🔒 | `google-genai` | `2.25.0` | `3.6.1` | `3.9.0` |
 | ⬆️ | `google-resumable-media` | `2.10.0` | `2.11.0` | `2.11.0` |
 | ⬆️ | `googleapis-common-protos` | `1.75.0` | `1.76.0` | `1.76.0` |
 | ⬆️ | `griffelib` | `2.1.0` | `2.4.1` | `2.4.1` |
-| ⬆️ | `hf-xet` | `1.5.1` | `1.8.0` | `1.8.0` |
+| ⏳ | `hf-xet` | `1.5.1` | `1.8.0` | `1.8.2` |
 | ⏳ | `httpcore2` | `2.12.0` | `2.16.0` | `2.18.1` |
 | ⬆️ | `httptools` | `0.8.0` | `0.9.0` | `0.9.0` |
 | ⏳ | `httpx` | `0.28.1` | `0.28.1` | `0.29.0` |
 | ⏳ | `httpx2` | `2.12.0` | `2.16.0` | `2.18.1` |
-| ⏳ | `huggingface-hub` | `1.20.1` | `2.4.0` | `2.6.0` |
-| ⏳ | `idna` | `3.18` | `3.20` | `3.21` |
+| ⏳ | `huggingface-hub` | `1.20.1` | `2.4.0` | `2.7.0` |
+| ⏳ | `idna` | `3.18` | `3.20` | `3.22` |
 | ⬆️ | `jiter` | `0.15.0` | `0.19.0` | `0.19.0` |
-| ⏳ | `json-repair` | `0.61.0` | `0.64.6` | `0.64.10` |
-| ⏳ | `logfire-api` | `4.37.0` | `5.5.0` | `6.2.0` |
+| ⏳ | `json-repair` | `0.61.0` | `0.64.9` | `0.64.10` |
+| ⏳ | `logfire-api` | `4.37.0` | `5.6.0` | `6.2.0` |
 | ⬆️ | `mako` | `1.3.12` | `1.4.3` | `1.4.3` |
 | ⬆️ | `markupsafe` | `3.0.3` | `3.0.4` | `3.0.4` |
 | ⬆️ | `multidict` | `6.7.1` | `7.2.1` | `7.2.1` |
 | ⏳ | `numpy` | `2.4.6` | `2.5.4` | `2.5.5` |
-| 🔒 | `openai` | `2.43.0` | `2.54.0` | `3.66.0` |
+| 🔒 | `openai` | `2.43.0` | `2.54.0` | `3.69.1` |
 | ⏳ | `opentelemetry-api` | `1.42.1` | `1.45.2` | `1.46.1` |
 | ⏳ | `optuna` | `4.9.0` | `5.0.0` | `5.1.0` |
 | ⬆️ | `orjson` | `3.11.9` | `3.13.0` | `3.13.0` |
 | ⏳ | `packaging` | `26.2` | `26.3` | `26.4` |
 | ⬆️ | `propcache` | `0.5.2` | `0.5.4` | `0.5.4` |
 | ⬆️ | `proto-plus` | `1.28.1` | `1.29.0` | `1.29.0` |
-| ⬆️ | `protobuf` | `7.35.1` | `7.36.2` | `7.36.2` |
+| ⏳ | `protobuf` | `7.35.1` | `7.36.2` | `7.37.0` |
 | ⬆️ | `pyasn1` | `0.6.4` | `0.6.5` | `0.6.5` |
 | ⬆️ | `pycparser` | `3.0` | `3.12` | `3.12` |
 | ⏳ | `pydantic` | `2.13.4` | `2.14.3` | `2.14.4` |
-| ⏳ | `pydantic-ai-slim` | `1.107.6` | `1.107.10` | `2.79.0` |
+| ⏳ | `pydantic-ai-slim` | `1.107.6` | `1.107.10` | `2.81.0` |
 | ⏳ | `pydantic-core` | `2.46.4` | `2.50.4` | `2.50.5` |
-| ⏳ | `pydantic-graph` | `1.107.6` | `1.107.10` | `2.79.0` |
+| ⏳ | `pydantic-graph` | `1.107.6` | `1.107.10` | `2.81.0` |
 | ⬆️ | `pygments` | `2.20.0` | `2.21.0` | `2.21.0` |
 | ⬆️ | `python-dotenv` | `1.2.2` | `1.2.4` | `1.2.4` |
-| ⏳ | `pyyaml` | `6.0.3` | `6.0.3` | `6.0.4` |
-| ⏳ | `regex` | `2026.5.9` | `2026.11.7` | `2026.12.6` |
+| ⏳ | `pyyaml` | `6.0.3` | `6.0.3` | `6.0.5` |
+| ⏳ | `regex` | `2026.5.9` | `2026.11.9` | `2026.12.10` |
 | ⬆️ | `rpds-py` | `2026.5.1` | `2026.9.1` | `2026.9.1` |
 | ⬆️ | `sounddevice` | `0.5.5` | `0.5.6` | `0.5.6` |
 | ⏳ | `sqlalchemy` | `2.0.51` | `2.1.8` | `2.1.10` |
@@ -268,8 +272,8 @@ uv pip compile requirements.txt -o requirements.lock \
 | ⬆️ | `truststore` | `0.10.4` | `0.10.5` | `0.10.5` |
 | ⬆️ | `typing-extensions` | `4.15.0` | `4.16.0` | `4.16.0` |
 | ⬆️ | `typing-inspection` | `0.4.2` | `0.4.5` | `0.4.5` |
-| ⏳ | `uvicorn` | `0.49.0` | `0.54.0` | `0.56.0` |
-| ⬆️ | `uvloop` | `0.22.1` | `0.23.0` | `0.23.0` |
+| ⏳ | `uvicorn` | `0.49.0` | `0.54.0` | `0.57.0` |
+| ⏳ | `uvloop` | `0.22.1` | `0.23.0` | `0.24.0` |
 | ⬆️ | `watchfiles` | `1.2.0` | `1.3.0` | `1.3.0` |
 | ⬆️ | `websockets` | `16.0` | `17.4` | `17.4` |
 | ⬆️ | `yarl` | `1.24.2` | `1.25.1` | `1.25.1` |
@@ -277,8 +281,8 @@ uv pip compile requirements.txt -o requirements.lock \
 
 ### How to read this
 
-- ⬆️ **Ready** (40) — a newer release has cleared the 30 days cooldown. Take it with a targeted relock.
-- ⏳ **Cooling** (33) — something newer exists but is younger than 30 days. **This is the policy working, not a problem.** Compromised packages are usually caught and yanked within hours to days; waiting removes most of that exposure.
+- ⬆️ **Ready** (38) — a newer release has cleared the 30 days cooldown. Take it with a targeted relock.
+- ⏳ **Cooling** (36) — something newer exists but is younger than 30 days. **This is the policy working, not a problem.** Compromised packages are usually caught and yanked within hours to days; waiting removes most of that exposure.
 - 🔒 **Capped** (3) — the cooldown is not what is holding this back; a constraint in `requirements.txt` (or a transitive dependency's own pin) is. Loosening the range is the only way forward.
 - 🔻 **Backwards** (0) — a relock would move this to an *older* release, because the current pin is itself younger than 30 days (a security fix taken deliberately). Older releases carry more advisories, never fewer — check the diff before committing any relock while this row is present.
 - ✅ **Current** — nothing newer exists.
