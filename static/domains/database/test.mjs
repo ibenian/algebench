@@ -186,6 +186,19 @@ test('SQL rendering maps every statement to a line, and the code line follows th
     assert.equal(api.dbSqlLine('phantom', 'lost-update', rows[1].opref), 0);
 });
 
+test('each database is told the isolation level in its own words, on one line', () => {
+    const [TEXT, PROFILES] = [0, [0, PG, MYSQL, SQLITE, MONGO]];
+    for (const p of PROFILES) for (const l of [RU, RC, RR, SI, SER]) assert.doesNotMatch(api.dbBegin(p, l), /\n/);
+    assert.equal(api.dbBegin(TEXT, RC), 'START TRANSACTION ISOLATION LEVEL READ COMMITTED;  -- standard SQL');
+    assert.match(api.dbBegin(PG, SER), /^BEGIN ISOLATION LEVEL SERIALIZABLE;/);
+    assert.match(api.dbBegin(MYSQL, RR), /^SET TRANSACTION ISOLATION LEVEL REPEATABLE READ; START TRANSACTION;/);
+    assert.match(api.dbBegin(SQLITE, RR), /^BEGIN;/);
+});
+
+test('each mechanism names the algorithm it runs', () => {
+    assert.deepEqual([0, 1, 2, 3, 4].map(m => api.dbFamily(m)), ['lock', 'occ', 'mvcc', 'mvcc', 'single']);
+});
+
 test('an edited schedule changes the outcome: serial order removes the anomaly', () => {
     assert.ok(last('lost-update', 'none', { order: [1, 2, 1, 2, 1, 2] }).anomalies.includes('lost-update'));
     assert.equal(last('lost-update', 'none', { order: [1, 1, 1, 2, 2, 2] }).anomalies.length, 0);

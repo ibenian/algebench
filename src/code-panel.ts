@@ -7,7 +7,7 @@ import { annotationFor, annotatedExpressions, annotatedBlockAt } from '/code-ann
 import type { CodeAnnotation } from '/code-annotations.js';
 import { techAnnotations } from '/pseudocode-tech.js';
 import { navigateTo, addTransientElements } from '/scene-loader.js';
-import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef, pseudoPair, isPseudoPath, withPairedVisuals } from '/code-panel-model.js';
+import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef, sourceNow, pseudoPair, isPseudoPath, withPairedVisuals } from '/code-panel-model.js';
 import { setCodeFocus } from '/code-focus.js';
 import { mergeRanges, inRanges, toggleRanges, rangesLabel, rangesText, type LineRange } from '/code-line-ranges.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
@@ -15,6 +15,7 @@ import { drawExecTree, execTreeModeButtons } from '/exec-tree-view.js';
 import { isThreadTrace, localFrame, threadLine, threadDetail, stateWord, runningAt, isParallel, type ThreadTrace } from '/thread-trace.js';
 import { threadTimeline, type ThreadTimeline } from '/thread-timeline.js';
 import { threadTraceOf } from '/thread-context.js';
+import { stepIllustration, type Diagram } from '/step-visuals.js';
 import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
@@ -184,12 +185,13 @@ export const shownCodePath = (): string => shownPath();
 export const revealCodeLines = (path: string, from: number, to: number): Promise<boolean> => revealLines(path, from, to);
 
 /** Show a file's Algorithm Recipe or Illustration (step-preview.ts): set up by setupCodePanel. */
-let focusHook: ((kind: 'recipe' | 'structure', path: string) => void) | null = null;
+let focusHook: ((kind: 'recipe' | 'structure' | 'step', path: string, at?: {scene: number; step: number}) => void) | null = null;
 /**
  * Open the Illustration tab and bring the file's recipe (`recipe`) or illustration (`structure`) into view, briefly
- * marked. For a step just navigated to, `path` is its file: it waits (a few frames) for the panel to open it.
+ * marked. For a step just navigated to, `path` is its file: it waits (a few frames) for the panel to open it. `step` is
+ * the illustration the step carries itself: it waits for the step `at`.
  */
-export function focusIllustration(kind: 'recipe' | 'structure', path: string): void { focusHook?.(kind, path); }
+export function focusIllustration(kind: 'recipe' | 'structure' | 'step', path: string, at?: {scene: number; step: number}): void { focusHook?.(kind, path, at); }
 
 /** The Code tab's views, set up by setupCodePanel: open one (the deeplink's ?code=), and say which is shown. */
 let codeViewHooks: { show(view: string): boolean; current(): string } | null = null;
@@ -276,7 +278,8 @@ export function setupCodePanel(): void {
         structTools.hidden=topView!=='structure'||!selected||!!promptRow;
         // Its line only while the tab has tools to show.
         topTools.hidden=animTools.hidden&&structTools.hidden&&!promptRow;
-        for(const b of [structCopy,structJsonBtn,structKeep,animateBtn,animSuggest])b.hidden=!selected?.structure;
+        for(const b of [structCopy,structJsonBtn,structKeep])b.hidden=!selected?.structure;
+        for(const b of [animateBtn,animSuggest])b.hidden=!animatable();
         // While an animation is being made, its placeholder (the chat's thinking dots) shows in place of the empty note.
         if(dockedAnimation()||animPending.isConnected)animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
@@ -292,6 +295,13 @@ export function setupCodePanel(): void {
     let recipeUnask:(()=>void)|null=null;
     // The recipe as drawn, for a walk-through to point at (presenter.ts): an illustration with the id `recipe`.
     let drawnRecipeIll:PresenterIllustration|null=null;
+    // The illustration the step itself carries (step.structure), drawn first on the tab, whichever file is open: the id
+    // `step` for a walk-through.
+    const stepDiagram=():Diagram|null=>stepIllustration(state.lessonSpec as Parameters<typeof stepIllustration>[0],state.currentSceneIndex,state.currentStepIndex);
+    const stepName=()=>`step "${(state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined)?.steps?.[state.currentStepIndex]?.title??''}"`;
+    /** The diagram an animation here is made from: the step's own illustration, else the open file's (with a file open: its code). */
+    const animatable=():Diagram|null=>selected?stepDiagram()??(selected.structure as unknown as Diagram|undefined)??null:null;
+    let stepUnask:(()=>void)|null=null,drawnStep:unknown=null,drawnStepIll:PresenterIllustration|null=null;
     let drawnStructure:unknown=null,drawnRecipe:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
     // The generated illustrations as drawn now: for a walk-through to point at (presenter.ts) and for their asks.
     let drawnIllustrations:{id:string;title:string;diagram:Record<string,unknown>;rendered:DrawnDiagram;host:HTMLElement;unask:()=>void}[]=[];
@@ -336,6 +346,14 @@ export function setupCodePanel(): void {
         // Hidden with the code: the tutor sees what the learner does, no more.
         const shown=veiled?structureRevealed(selected.path,false)??[]:'all';
         return {where:STRUCTURE_PLACE,path:selected.path,visible,diagram,...(shown!=='all'?{revealed:shown,mode:'partial'}:{})};
+    });
+    // The step's own illustration, in the chat's context too. Never veiled: it is the lesson's picture, not the code's solution.
+    registerStructureSurface('code-panel-step',()=>{
+        const diagram=stepDiagram();
+        if(!diagram)return null;
+        const box=structPane.getBoundingClientRect();
+        const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
+        return {where:`${STRUCTURE_PLACE}, drawn first`,path:stepName(),title:String(diagram.title??''),visible,diagram};
     });
     // The recipe drawn above the illustration, in the chat's context too: whole while the tab shows it.
     registerStructureSurface('code-panel-recipe',()=>{
@@ -441,17 +459,18 @@ export function setupCodePanel(): void {
         loading:'Generating animation suggestions…',empty:'No animation suggestions came back. Open ⋯ again to retry.',
         load:async()=>{
             const file=selected,at=animationPlaceNow();
-            if(!file?.structure||!at)return [];
+            const diagram=animatable();
+            if(!file||!diagram||!at)return [];
             const {rows,file:traced}=currentTrace();
             const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string;steps?:{title?:string}[]}|undefined;
-            const caption=(file.structure as {caption?:string}).caption;
+            const caption=(diagram as {caption?:string}).caption;
             const key=suggestionsKey(at,file.path);
             const make=(already:{label:string}[])=>requestAnimationSuggestions({path:file.path,source:file.source,
                 trace:traced?.path===file.path?traceText(rows):'',already:already.map(s=>s.label),
                 context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,`Step: ${scene?.steps?.[state.currentStepIndex]?.title??''}`,
                     caption?`The diagram's caption: ${caption}`:''].filter(Boolean).join('\n')});
             const got=await animationSuggestions.get(key,make);
-            return [...got.map(sg=>({label:sg.label,disabled:()=>!selected?.structure||animating,title:()=>'Click to animate',run:()=>animate(sg.prompt,sg.label)})),
+            return [...got.map(sg=>({label:sg.label,disabled:()=>!animatable()||animating,title:()=>'Click to animate',run:()=>animate(sg.prompt,sg.label)})),
                 // Last: new suggestions, different from these, added after them; the menu opens again while they are made.
                 {label:'✦ Generate more',title:()=>'New animation suggestions, different from these',
                     run:()=>{void animationSuggestions.more(key,make).catch(()=>{/* the menu shows why */});animSuggest.querySelector('button')?.click();}}];
@@ -482,10 +501,10 @@ export function setupCodePanel(): void {
         promptRow={el:row,by,view:topView};
         topTools.append(row);paintTop();input.focus();
     }
-    animateBtn.addEventListener('click',()=>{if(selected?.structure&&!animating)openPromptRow(animateBtn,'🎬 Animate','What should it animate? (optional: empty dry-runs the key operations)',ask=>animate(ask));});
+    animateBtn.addEventListener('click',()=>{if(animatable()&&!animating)openPromptRow(animateBtn,'🎬 Animate','What should it animate? (optional: empty dry-runs the key operations)',ask=>animate(ask));});
     /** Animate `ask` (the learner's words, or a suggestion's request: `label` names the suggestion). */
     const animate=(ask:string,label?:string)=>void (async()=>{
-        const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
+        const file=selected,diagram=animatable(),host=document.getElementById('viewport');
         if(animating||!file||!diagram||!host)return;
         animating=true;animateBtn.disabled=true;animEmpty.textContent=ANIM_EMPTY;
         // Straight to the Animation tab, where the animation will dock: the placeholder at the end of it, under the
@@ -524,10 +543,10 @@ export function setupCodePanel(): void {
             return drawnDiagram?{path:selected.path,rendered:drawnDiagram,host:structPane}:null;
         },
         illustrations(){
-            if(!selected)return [];
+            if(!selected&&!stepDiagram())return [];
             renderStructurePane();
             // The recipe first (it is drawn first), so a walk-through of it points at it, not at the illustration.
-            return [...(drawnRecipeIll?[drawnRecipeIll]:[]),...drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}))];
+            return [...(drawnStepIll?[drawnStepIll]:[]),...(drawnRecipeIll?[drawnRecipeIll]:[]),...drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}))];
         },
         reveal(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
@@ -539,7 +558,7 @@ export function setupCodePanel(): void {
         shown(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
             const on=topView==='structure'&&!showingJson&&!structPane.hidden&&!!panel?.classList.contains('open')&&!!tab?.classList.contains('active');
-            return on&&selected&&(selected.structure||drawnIllustrations.length)?selected.path:'';
+            return on&&selected&&(selected.structure||drawnIllustrations.length||drawnStepIll)?selected.path:'';
         },
     };
     codeViewHooks={
@@ -553,15 +572,16 @@ export function setupCodePanel(): void {
         // Docked, it is shown: the side panel's Code tab opened if another is, and this tab.
         show(){topView='animation';paintTop();const tab=document.querySelector<HTMLElement>('[data-dock-tab="code"]');if(tab&&!tab.classList.contains('active'))tab.click();},
         hide(){paintTop();}});
-    focusHook=(kind,path)=>{
+    focusHook=(kind,path,at)=>{
         let tries=0;
         const go=()=>{
             // The step's file not open yet (its scene still loading): try again next frame, for up to a second.
             if(path&&selected?.path!==path&&tries++<60){requestAnimationFrame(go);return;}
+            if(at&&(state.currentSceneIndex!==at.scene||state.currentStepIndex!==at.step)&&tries++<60){requestAnimationFrame(go);return;}
             openCodePanel('structure');
             if(showingJson)structJsonBtn.click();
             renderStructurePane();
-            const target=structPane.querySelector<HTMLElement>(kind==='recipe'?':scope > .code-recipe':':scope > .sv-figure');
+            const target=structPane.querySelector<HTMLElement>(kind==='step'?':scope > .code-step-diagram':kind==='recipe'?':scope > .code-recipe':':scope > .sv-figure');
             if(!target)return;
             target.scrollIntoView({block:'start',behavior:'smooth'});
             target.tabIndex=-1;target.focus({preventScroll:true});
@@ -572,17 +592,18 @@ export function setupCodePanel(): void {
     };
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
-        const diagram=selected?.structure,recipe=selected?.recipe,added=addedFor(selected?.path),addedNow=JSON.stringify(added);
-        if(diagram===drawnStructure&&recipe===drawnRecipe&&addedNow===drawnAdded&&structPane.childElementCount)return;
-        drawnStructure=diagram;drawnRecipe=recipe;drawnAdded=addedNow;
+        const diagram=selected?.structure,recipe=selected?.recipe,added=addedFor(selected?.path),addedNow=JSON.stringify(added),own=stepDiagram();
+        if(diagram===drawnStructure&&recipe===drawnRecipe&&own===drawnStep&&addedNow===drawnAdded&&structPane.childElementCount)return;
+        drawnStep=own;drawnStructure=diagram;drawnRecipe=recipe;drawnAdded=addedNow;
         // The kept list follows the file shown.
         pinnedIllustrations.refresh();
         // The generated ones drawn before go (their hover Ask-AI with them).
         for(const ill of drawnIllustrations)ill.unask();
         drawnIllustrations=[];
+        stepUnask?.();stepUnask=null;drawnStepIll=null;
         if(!diagram){
             drawnDiagram=null;
-            if(!added.length&&!recipe){
+            if(!added.length&&!recipe&&!own){
                 const empty=document.createElement('div');empty.className='code-structure-empty';
                 empty.textContent=selected?`No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").`
                     :files.length?'Open a code file to see its structure.':'This lesson has no code files, so nothing to illustrate yet.';
@@ -609,6 +630,15 @@ export function setupCodePanel(): void {
             paintStructureVeil();
             recipeUnask=enableStructureAsk(box,()=>selected?{rendered,place:{where:`${STRUCTURE_PLACE}, drawn first, above the illustration`,path:selected.path,title:String(recipe.title??''),recipe:true}}:null);
         }
+        // The step's own illustration over both: it is about where the learner is now.
+        if(own){
+            const box=document.createElement('section');box.className='code-step-diagram';
+            structPane.prepend(box);
+            const rendered=drawDiagram(box,own),title=String(own.title??''),place={where:`${STRUCTURE_PLACE}, drawn first`,path:stepName(),...(title?{title}:{})};
+            illustrationTools(box,own,null,true);
+            drawnStepIll={id:'step',title,rendered,host:box};
+            stepUnask=enableStructureAsk(box,()=>({rendered,place}));
+        }
         added.forEach((d,k)=>{
             const box=document.createElement('section');box.className='code-added-diagram';
             const id=illustrationIdOf(d);box.dataset.ill=id;
@@ -628,7 +658,7 @@ export function setupCodePanel(): void {
      * place of the drawing), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
      * is kept) and × (off the tab; a kept one stays kept).
      */
-    function illustrationTools(host:HTMLElement,d:Record<string,unknown>,own:{id:string;takeOff:()=>void}|null){
+    function illustrationTools(host:HTMLElement,d:Record<string,unknown>,own:{id:string;takeOff:()=>void}|null,ofStep=false){
         const figure=host.querySelector<HTMLElement>(':scope > .sv-figure');
         if(!figure)return;
         let row=figure.querySelector<HTMLElement>(':scope > .sv-title');
@@ -670,8 +700,9 @@ export function setupCodePanel(): void {
         const keep=document.createElement('button');keep.type='button';keep.className='code-copy-btn';keep.innerHTML=NOTEBOOK_ICON;
         keep.title='Add this illustration to your notebook';keep.setAttribute('aria-label',keep.title);
         keep.addEventListener('click',()=>{
-            if(!selected)return;
             const diagram=structuredClone(d);
+            if(ofStep){contributeToNotebook({type:'diagram',title:String(diagram.title??stepName()),diagram});return;}
+            if(!selected)return;
             contributeToNotebook({type:'diagram',title:String(diagram.title??selected.path),diagram,source:{code:{path:selected.path}}});
         });
         tools.append(copy,asJson,keep);
@@ -1387,11 +1418,33 @@ export function setupCodePanel(): void {
         // Watches call the helpers that give them Python's meaning (code-watch.ts); a lesson's own expressions don't.
         return evalExpr(fn,0,{extraScope:WATCH_SCOPE});
     }
+    /** The file a codeRef names now: its own, or what its expression gives. */
+    function refFile(ref:NonNullable<Scene['codeRef']>):string|undefined {
+        if(!ref.fileExpr)return ref.file;
+        try{const id=evaluate(ref.fileExpr);return typeof id==='string'?id:undefined;}catch{return undefined;}
+    }
     /**
      * A scene's codeRef names the file and line executing now: the panel follows that file when it changes
      * (or on scene entry) and marks the line only there. Scenes without one use the open file's activeLineExpr.
      */
+    // The source of a file with lines that follow the sliders (lineTexts), as the lesson has it.
+    const authoredSource=new WeakMap<CodeFile,string>();
+    /** Those lines worked out for where the lesson is now; true when the open file's text changed. */
+    function refreshLineTexts():boolean {
+        const scene=(state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined)?.id;
+        let changed=false;
+        for(const file of files){
+            if(!file.lineTexts?.length)continue;
+            const authored=authoredSource.get(file)??file.source;
+            authoredSource.set(file,authored);
+            const now=sourceNow(file,authored,scene,evaluate);
+            if(now!==file.source){file.source=now;if(file===selected)changed=true;}
+        }
+        return changed;
+    }
     function refreshBinding(entering=false) {
+        // Drawn again where it was scrolled to (open() comes back here, with nothing left to change).
+        if(refreshLineTexts()&&selected){const top=body.scrollTop;open(selected);body.scrollTop=top;}
         let lines=new Set<number>();
         // A step may override the scene's codeRef (a step playing its own data table).
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined;
@@ -1407,7 +1460,7 @@ export function setupCodePanel(): void {
             const target=resolveCodeRef(files,ref,evaluate);
             // A codeRef naming a file with no running line (line 0) still opens that file, unmarked: a step
             // about a file rather than a run through it.
-            const named=target?null:files.find(f=>f.id===ref.file);
+            const named=target?null:files.find(f=>f.id===refFile(ref));
             if(named){
                 if((entering||named!==followed)&&shownFor(named)!==selected){follow(named);return;}
                 followed=named;
@@ -1420,6 +1473,9 @@ export function setupCodePanel(): void {
                 if(ref.returnsExpr)try{returns=callReturns(evaluate(ref.returnsExpr));}catch{/* nothing returned at this position */}
                 if(ref.callsExpr&&ref.callEntryLine){entry=ref.callEntryLine;try{calls=waitingCalls(evaluate(ref.callsExpr),target.file.source.split('\n').length);}catch{/* no stack at this position */}}
             }
+            // A file that marks its own lines: the step's, when its codeRef gives none, or one the learner picked (a
+            // trace's algorithm beside the SQL the step follows).
+            else if(selected&&(selected===named||selected===picked)&&active)try{lines=activeCodeLines(evalExpr(active,0));}catch{/* no lines at this position */}
             // Its pseudocode shown instead: the code's run, carried over by section id (no trace of its own).
             else if(selected&&isPseudoPath(selected.path)){
                 const code=target?.file??named;
@@ -2564,6 +2620,8 @@ export function setupCodePanel(): void {
             loadWatches();
         }
         refreshBinding(true);
+        // The step's own illustration follows the step, though the open file stays; so does what there is to animate.
+        if(topView==='structure'||topView==='animation')paintTop();
         // Scene and step changes add or remove sliders, so the selected line's actions must be re-evaluated.
         renderLineActions();
         syncWatchLabels();

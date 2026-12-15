@@ -39,6 +39,8 @@
     "dbMechanism": { "signature": "dbMechanism(n)", "description": "Mechanism name for 0..4." },
     "dbErrors": { "signature": "dbErrors(profile)", "description": "Error-string family for a profile." },
     "dbSqlLine": { "signature": "dbSqlLine(scenarioFile, currentScenario, opref)", "description": "Active SQL line for a scenario's code file when it is the current scenario; 0 otherwise." },
+    "dbBegin": { "signature": "dbBegin(profile, level)", "description": "The statement that starts a transaction at an isolation level in the selected database (BEGIN ISOLATION LEVEL ..., SET TRANSACTION ...; START TRANSACTION;, or a plain BEGIN where there is no level to set)." },
+    "dbFamily": { "signature": "dbFamily(mechanism)", "description": "The algorithm a concurrency-control mechanism runs: lock, occ, mvcc or single." },
     "dbOp": { "signature": "dbOp(ops, name)", "description": "1 when an operation kind (read, write, commit, abort, retry, ...) happened this tick." },
     "dbLaneColor": { "signature": "dbLaneColor(code)", "description": "Color for a lane code: 0 empty, 1 pending, 2 done, 3 waiting, 4 running, 5 committed, 6 aborted, 7 anomaly." }
   }

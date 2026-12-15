@@ -68,6 +68,24 @@ export function resolveCodeRef(files: CodeFile[], ref?: CodeRef, evaluate?: (exp
     } catch { return null; }
 }
 
+/**
+ * A file's source with its `lineTexts` for `scene` worked out: each line replaced by its expression's text. `authored` is
+ * the source as the lesson has it; a line whose expression fails, or gives no single line of text, keeps it.
+ */
+export function sourceNow(file: CodeFile, authored: string, scene: string | undefined, evaluate: (expression: string) => unknown): string {
+    const here = (file.lineTexts ?? []).filter(t => t.scene === scene);
+    if (!here.length) return authored;
+    const lines = authored.split('\n');
+    for (const { line, textExpr } of here) {
+        if (line > lines.length) continue;
+        try {
+            const text = evaluate(textExpr);
+            if (typeof text === 'string' && text && !/[\r\n]/.test(text)) lines[line - 1] = text;
+        } catch { /* a slider not there yet: the authored line */ }
+    }
+    return lines.join('\n');
+}
+
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** Line actions offered for a selection: inside the range, scoped to the scene, and only when every slider exists. */

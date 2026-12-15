@@ -1,0 +1,346 @@
+// One illustration per step of the database lab (docs/structure-diagrams.md, "A step's own illustration"): the idea of
+// the step on the values its run ends up with, drawn first on the Code panel's Illustration tab. The same SQL runs in
+// several steps at different isolation levels, so the picture belongs to the step, not to its code file.
+//
+// The values are the engine's (illustrations.test.ts replays every step and checks them); the tables of outcomes are
+// read from it here.
+import { DB } from './util.mjs';
+
+const box = (id, title, text, tone, extra = {}) => ({ kind: 'box', id, title, ...(text ? { text } : {}), ...(tone ? { tone } : {}), ...extra });
+const group = (id, title, items, extra = {}) => ({ kind: 'group', id, title, frame: true, layout: 'column', gap: 'sm', align: 'center', items, ...extra });
+const plain = (id, items, extra = {}) => ({ kind: 'group', id, layout: 'column', gap: 'md', align: 'center', items, ...extra });
+const link = (from, to, label, tone, extra = {}) => ({ from, to, ...(label ? { label } : {}), ...(tone ? { tone } : {}), ...extra });
+const row = (id, cells, tone) => ({ id, cells, ...(tone ? { tone } : {}) });
+const table = (id, label, columns, rows) => ({ kind: 'table', id, label, columns, rows });
+/** A row's committed versions, oldest first: each [id, value, what wrote it, tone]. */
+const versions = (id, label, items) => ({ kind: 'list', id, label, null: false, head: false,
+    items: items.map(([vid, value, by, tone]) => ({ id: vid, fields: [{ name: 'value', value }, { name: 'by', value: by }], ...(tone ? { tone } : {}) })) });
+/** A timeline: sessions and rows as lifelines, statements as messages in the order they ran. */
+const timeline = (participants, messages) => ({ kind: 'sequence', id: 'run', numbered: true,
+    participants: participants.map(([id, name, actor]) => ({ id, name, ...(actor ? { type: 'actor' } : {}) })), messages });
+const call = (from, to, text, tone) => ({ from, to, text, ...(tone ? { tone } : {}) });
+const reply = (from, to, text, tone) => ({ from, to, text, type: 'return', ...(tone ? { tone } : {}) });
+const note = (over, text, tone) => ({ note: text, over, ...(tone ? { tone } : {}) });
+
+// What the engine's matrix cells say, spelled out, with a tone: a guarantee, a wait, an abort, or the anomaly.
+const OUTCOME = { '✓': 'prevented', waits: 'waits', abort: 'aborts one', deadlock: 'deadlock, aborts one' };
+const outcome = cell => OUTCOME[cell] ?? (cell.startsWith('✗') ? '✗ happens' : cell);
+const toneOf = cell => cell.startsWith('✗') ? 'bad' : cell === '✓' || cell === 'waits' ? 'good' : 'warn';
+const LEVELS = ['Read Uncommitted', 'Read Committed', 'Repeatable Read', 'Snapshot', 'Serializable'];
+const LOST_UPDATE = 2, TEXTBOOK = 0;
+
+const ANOMALIES = {
+    predict: {
+        title: 'Two withdrawals, one balance: what is left?',
+        items: [timeline([['T1', 'T1: withdraw 30', 1], ['A', 'A = 100'], ['T2', 'T2: withdraw 20', 1]], [
+            call('T1', 'A', 'read A'), reply('A', 'T1', '100'),
+            call('T2', 'A', 'read A'), reply('A', 'T2', '100'),
+            call('T1', 'A', 'write A = what T1 read − 30'),
+            note('T1', 'T1 commits'),
+            call('T2', 'A', 'write A = what T2 read − 20'),
+            note('T2', 'T2 commits'),
+            note('A', 'A = ?', 'accent'),
+        ])],
+        caption: 'Work out each write from what that session read, then commit to a number for A before you press play.',
+    },
+    'lost-update': {
+        title: 'Lost update: T2 writes over a change it never saw', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            versions('A', 'committed versions of A', [['v0', 100, 'start'], ['v1', 70, 'T1', 'muted'], ['v2', 80, 'T2', 'bad']]),
+            plain('txs', [box('T1', 'T1', '100 − 30 = 70'), box('T2', 'T2', '100 − 20 = 80', 'bad')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('A.v0', 'T1', 'read'), link('T1', 'A.v1', 'wrote'), link('A.v0', 'T2', 'read (now stale)', 'bad', { line: 'dashed' }), link('T2', 'A.v2', 'wrote', 'bad')],
+        caption: 'Both started from 100, so T1’s withdrawal vanishes: 80 is left, not 50. T2 overwrote committed data, from a stale read.',
+    },
+    'dirty-write': {
+        title: 'Dirty write: the sale splits between two buyers', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            plain('buyers', [box('alice', 'T1 · Alice', 'writes 1'), box('bob', 'T2 · Bob', 'writes 2')], { layout: 'row', gap: 'lg' }),
+            table('car', 'one car, two rows', [{ name: 'row', key: 'pk' }, 'ends up', 'buyer'],
+                [row('listing', ['listing', '2', 'Bob'], 'bad'), row('invoice', ['invoice', '1', 'Alice'], 'bad')]),
+        ],
+        links: [link('alice', 'car.listing', 'first, uncommitted', undefined, { line: 'dashed' }), link('bob', 'car.listing', 'overwrites it', 'bad'),
+            link('alice', 'car.invoice', 'writes last', 'bad')],
+        caption: 'Bob overwrote a value Alice had not committed. A write lock held until commit makes him wait, so every isolation level forbids this.',
+    },
+    'dirty-read': {
+        title: 'Dirty read: a report built on a value that never existed',
+        items: [timeline([['T1', 'T1: debit 60', 1], ['A', 'A = 100'], ['T2', 'T2: report', 1], ['B', 'B (report)']], [
+            call('T1', 'A', 'write 40'),
+            call('T2', 'A', 'read A'), reply('A', 'T2', '40, uncommitted', 'bad'),
+            call('T2', 'B', 'write 40', 'bad'),
+            call('T1', 'A', 'ROLLBACK', 'warn'),
+            note('A', 'A = 100 again', 'good'), note(['T2', 'B'], 'T2 commits B = 40', 'bad'),
+        ])],
+        caption: 'T1 took its 40 back, but the report had already copied it. No committed state ever held A = 40.',
+    },
+    'non-repeatable-read': {
+        title: 'Non-repeatable read: same row, two answers', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            versions('A', 'committed versions of A', [['v0', 100, 'start'], ['v1', 70, 'T2', 'warn']]),
+            plain('T1', [box('r1', 'T1 · first read', 'A = 100'), box('r2', 'T1 · second read', 'A = 70', 'bad')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('r1', 'A.v0', 'sees'), link('r2', 'A.v1', 'sees', 'bad')],
+        caption: 'T2 committed 70 between the two reads. Each read was of committed data, yet T1 cannot rely on what it read first.',
+    },
+    'read-skew': {
+        title: 'Read skew: half the sum from before, half from after', layout: 'column', gap: 'md', align: 'center',
+        items: [
+            table('db', 'what is committed', ['state', 'A', 'B', 'A + B'],
+                [row('before', ['before the transfer', '50', '50', '100']), row('after', ['after the transfer', '30', '70', '100'])]),
+            box('audit', 'T1 · the auditor adds', '50 + 70 = 120', 'bad'),
+        ],
+        links: [link('db.before.A', 'audit', 'read first', 'bad'), link('db.after.B', 'audit', 'read later', 'bad')],
+        highlights: [{ targets: ['db.before.A', 'db.after.B'], tone: 'bad', style: 'outline' }],
+        caption: 'Every row in the table adds up to 100. The auditor’s 120 mixes two of them: 20 counted twice.',
+    },
+    phantom: {
+        title: 'Phantom read: a row that was not there before', layout: 'row', gap: 'lg', align: 'center',
+        items: [
+            table('orders', 'orders', [{ name: 'id', key: 'pk' }, 'v'], [row('o1', ['o1', '40']), row('o2', ['o2', '60']), row('o3', ['o3', '30'], 'bad')]),
+            plain('sums', [box('s1', 'T1 · first SUM', 'o1, o2 = 100'), box('t2', 'T2 · INSERT o3', 'and commits', 'warn'), box('s2', 'T1 · second SUM', 'o1, o2, o3 = 130', 'bad')]),
+        ],
+        links: [link('t2', 'orders.o3', 'new row', 'bad')],
+        caption: 'No existing row changed, so a lock on o1 and o2 could not help. T1 would need a lock on the condition itself: every order, present or not.',
+    },
+    'write-skew': {
+        title: 'Write skew: two fair checks, one broken rule', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            table('doctors', 'doctors', [{ name: 'id', key: 'pk' }, 'on call'], [row('alice', ['alice', '1 → 0'], 'warn'), row('bob', ['bob', '1 → 0'], 'warn')]),
+            plain('txs', [box('T1', 'T1 · Alice', 'saw 2 on call'), box('T2', 'T2 · Bob', 'saw 2 on call')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('T1', 'doctors.alice', 'sets to 0', 'bad'), link('T2', 'doctors.bob', 'sets to 0', 'bad')],
+        caption: 'They wrote different rows, so nothing collided. Each check was true when made; together they leave 0 doctors on call.',
+    },
+    'your-schedule': {
+        title: 'Same six statements, two orders', layout: 'column', gap: 'lg', align: 'start',
+        items: [
+            { kind: 'array', id: 'serial', label: 'serial: T1, then T2', indices: 1, items: ['R1', 'W1', 'C1', 'R2', 'W2', 'C2'].map(v => ({ value: v, tone: v.endsWith('1') ? 'info' : 'accent' })), note: 'T2 reads 70, A ends at 50 ✓' },
+            { kind: 'array', id: 'mixed', label: 'interleaved', indices: 1, items: ['R1', 'R2', 'W1', 'C1', 'W2', 'C2'].map(v => ({ value: v, tone: v.endsWith('1') ? 'info' : 'accent' })), note: 'T2 reads 100, A ends at 80 ✗' },
+        ],
+        highlights: [{ targets: ['serial.3'], tone: 'good', style: 'outline' }, { targets: ['mixed.1'], tone: 'bad', style: 'outline' }],
+        legend: ['R1: T1 reads A', 'W1: T1 writes A', 'C1: T1 commits'],
+        caption: 'Only R2, T2’s read, moved: from after C1 to before W1. A schedule is safe when its result matches some serial order.',
+    },
+};
+
+const ISOLATION = {
+    ansi: {
+        title: 'Two withdrawals, one isolation level at a time',
+        items: [table('levels', 'lost update under textbook locking', ['isolation level', 'read locks', 'the lost update'],
+            [['ru', 0, 'none'], ['rc', 1, 'released after each read'], ['rr', 2, 'held until commit'], ['ser', 4, 'held, plus predicates']].map(([id, level, locks]) => {
+                const cell = DB.dbMatrixText(TEXTBOOK, LOST_UPDATE, level);
+                return row(id, [LEVELS[level], locks, outcome(cell)], toneOf(cell));
+            }))],
+        caption: 'From Repeatable Read on, both sessions keep their read lock on A, so neither can write it. The deadlock aborts one, and no withdrawal is lost in silence.',
+    },
+    dirty: {
+        title: 'Read Committed: T2 waits for the writer',
+        items: [timeline([['T1', 'T1: debit 60', 1], ['A', 'A = 100'], ['T2', 'T2: report', 1]], [
+            call('T1', 'A', 'write 40, takes the X lock'),
+            call('T2', 'A', 'read A, needs an S lock', 'warn'),
+            note('T2', 'T2 waits', 'warn'),
+            call('T1', 'A', 'ROLLBACK, frees the lock'),
+            reply('A', 'T2', '100, committed', 'good'),
+        ])],
+        legend: ['X: exclusive lock, for writing', 'S: shared lock, for reading'],
+        caption: 'With locks, the reader waits until the value is settled. PostgreSQL gives the same guarantee without waiting: it shows T2 the last committed version.',
+    },
+    'rr-phantom': {
+        title: 'Row locks cover rows, not the gap', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            plain('levels', [
+                group('rr', 'Repeatable Read', [table('rows', 'orders', ['id', 'lock'], [row('o1', ['o1', '🔒 T1'], 'good'), row('o2', ['o2', '🔒 T1'], 'good'), row('o3', ['o3', 'no lock'], 'bad')])]),
+                group('ser', 'Serializable', [table('pred', 'orders', ['id', 'lock'], [row('o1', ['o1', '🔒 T1'], 'good'), row('o2', ['o2', '🔒 T1'], 'good'), row('gap', ['any new order', '🔒 T1'], 'good')])]),
+            ], { layout: 'row', gap: 'lg' }),
+            box('t2', 'T2', 'INSERT o3'),
+        ],
+        links: [link('t2', 'rows.o3', 'goes in', 'bad'), link('t2', 'pred.gap', 'waits', 'good', { line: 'dashed' })],
+        caption: 'T1 locked the two orders it read; o3 did not exist yet, so nothing stopped it. A predicate lock covers every row that could match.',
+    },
+    'pg-write-skew': {
+        title: 'PostgreSQL: a snapshot is not serializable', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            plain('snaps', [box('T1', 'T1 · Alice leaves', 'her snapshot: 2 on call'), box('T2', 'T2 · Bob leaves', 'his snapshot: 2 on call')], { layout: 'row', gap: 'lg' }),
+            table('levels', 'both try to commit', ['isolation level', 'T1', 'T2', 'on call'],
+                [row('rr', ['Repeatable Read', 'commits', 'commits', '0'], 'bad'), row('ser', ['Serializable', 'commits', 'aborts (40001)', '1'], 'good')]),
+        ],
+        links: [link(['T1', 'T2'], 'levels')],
+        caption: 'Repeatable Read looks only for two writes to one row: there are none. Serializable also tracks reads, and aborts T2, which the application must retry.',
+    },
+    'mysql-lost-update': {
+        title: 'InnoDB: reads the old version, writes the newest', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            versions('A', 'versions of A', [['v0', 100, 'start'], ['v1', 70, 'T1'], ['v2', 80, 'T2', 'bad']]),
+            plain('t2', [box('sel', 'T2 · SELECT', 'from its snapshot: 100', 'warn'), box('upd', 'T2 · UPDATE', 'on the newest row: 80', 'bad')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('sel', 'A.v0', 'reads'), link('upd', 'A.v2', 'replaces 70, no error', 'bad'), link('sel', 'upd', '100 − 20')],
+        caption: 'The SELECT and the UPDATE look at different versions, and InnoDB does not complain. PostgreSQL’s Repeatable Read aborts T2 here.',
+    },
+    fixes: {
+        title: 'Three ways to keep both withdrawals', layout: 'column', gap: 'md', align: 'center',
+        items: [table('fix', 'A starts at 100; T1 takes 30, T2 takes 20', ['the fix', 'what T2 does', 'A'], [
+            row('lock', ['SELECT … FOR UPDATE', 'waits, then reads 70', '50'], 'good'),
+            row('atomic', ['UPDATE … SET v = v − 20', 'waits, then subtracts from 70', '50'], 'good'),
+            row('level', ['a stricter level + retry', 'aborts, reruns, reads 70', '50'], 'good'),
+        ])],
+        caption: 'All three make T2 work from 70. Let SQL do the sum when it can, lock when the application must decide, and retry when conflicts are rare.',
+    },
+    'sqlite-mongo': {
+        title: 'Two doctors leaving, two databases', layout: 'row', gap: 'lg', align: 'start',
+        items: [
+            group('sqlite', 'SQLite · one writer', [box('s1', 'T1 takes the write lock', 'alice = 0, commits'), box('s2', 'T2 waits, then aborts', 'its snapshot is stale', 'warn'), box('s3', '1 on call', 'the rule holds', 'good')]),
+            group('mongo', 'MongoDB · snapshots', [box('m1', 'T1 writes alice', 'alice = 0, commits'), box('m2', 'T2 writes bob', 'another document, no conflict', 'warn'), box('m3', '0 on call', 'write skew', 'bad')]),
+        ],
+        links: [link('s1', 's2'), link('s2', 's3'), link('m1', 'm2'), link('m2', 'm3')],
+        caption: 'SQLite locks the whole database for writing, so T2’s old snapshot is noticed. MongoDB compares only the documents written.',
+    },
+    matrix: {
+        title: '“Repeatable Read” means something else in each database',
+        items: [table('rr', 'Repeatable Read, as each one runs it', ['anomaly', 'Textbook', 'PostgreSQL', 'MySQL'],
+            [[2, 'lost'], [5, 'phantom'], [6, 'skew']].map(([anomaly, id]) => row(id, [DB.dbMatrixRow(anomaly), ...[0, 1, 2].map(p => outcome(DB.dbMatrixText(p, anomaly, 2)).replace('deadlock, aborts one', 'deadlock'))])))],
+        highlights: [{ targets: [[2, 'lost'], [5, 'phantom'], [6, 'skew']].flatMap(([anomaly, id]) => ['Textbook', 'PostgreSQL', 'MySQL']
+            .filter((_, p) => DB.dbMatrixText(p, anomaly, 2).startsWith('✗')).map(name => `rr.${id}.${name}`)), tone: 'bad', style: 'fill' }],
+        caption: 'Read a row across: one name, three behaviours. Check what your database does at a level, not what the level is called.',
+    },
+};
+
+const MECHANISMS = {
+    '2pl': {
+        title: 'Deadlock: each holds the lock the other needs', layout: 'row', gap: 'lg', align: 'center',
+        items: [
+            plain('left', [box('T1', 'T1', 'A to B', 'warn'), box('B', '🔒 B', 'held by T2')], { gap: 'lg' }),
+            plain('right', [box('A', '🔒 A', 'held by T1'), box('T2', 'T2 · the victim', 'B to A', 'bad')], { gap: 'lg' }),
+        ],
+        links: [link('T1', 'A', 'holds'), link('T2', 'B', 'holds'), link('T1', 'B', 'waits for', 'warn', { line: 'dashed' }), link('T2', 'A', 'waits for', 'bad', { line: 'dashed' })],
+        caption: 'Follow the arrows and you come back to where you began, so nobody can move. One is aborted and retried. If both locked A before B, the cycle could not form.',
+    },
+    occ: {
+        title: 'Optimistic: everyone writes in private, one gets in', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            box('start', 'hits = 100', 'all three read this'),
+            plain('tx', [box('T1', 'T1 · private', 'hits = 110'), box('T2', 'T2 · private', 'hits = 110'), box('T3', 'T3 · private', 'hits = 110')], { layout: 'row', gap: 'md' }),
+            plain('end', [box('ok', 'commits', 'hits = 110', 'good'), box('no', 'validation fails', 'hits changed: retry', 'bad')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('start', ['T1', 'T2', 'T3']), link('T1', 'ok', 'first', 'good'), link(['T2', 'T3'], 'no', undefined, 'bad')],
+        caption: 'Nobody waits, and the check comes only at commit. On a row this busy, two of the three did their work for nothing.',
+    },
+    mvcc: {
+        title: 'MVCC: the auditor keeps reading the old versions', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            table('v', 'versions kept of each row', ['row', 'in T1’s snapshot', 'added by T2'],
+                [row('A', ['A', '50', '30']), row('B', ['B', '50', '70'])]),
+            plain('who', [box('T1', 'T1 · the auditor', '50 + 50 = 100', 'good'), box('T2', 'T2 · the transfer', 'adds versions, waits for no one')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('T1', 'v.B.1', 'reads this column', 'good'), link('T2', 'v.B.2', 'writes this one')],
+        caption: 'T2 does not overwrite: it adds. T1 stays on its column and its sum is right. The price is keeping old versions until no snapshot needs them.',
+    },
+    ssi: {
+        title: 'What SSI watches: who read what the other wrote', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            plain('txs', [box('T1', 'T1', 'sets alice to 0'), box('T2', 'T2', 'sets bob to 0')], { layout: 'row', gap: 'lg' }),
+            table('end', 'T2 asks to commit', ['mechanism', 'sees the cycle?', 'T2', 'on call'],
+                [row('si', ['snapshot isolation', 'no', 'commits', '0'], 'bad'), row('ssi', ['SSI', 'yes', 'aborts', '1'], 'good')]),
+        ],
+        links: [link('T1', 'T2', 'read bob first', 'warn', { route: 'curved', fromSide: 'top', toSide: 'top' }), link('T2', 'T1', 'read alice first', 'warn', { route: 'straight', fromSide: 'left', toSide: 'right' })],
+        caption: 'Each must come before the other, so no serial order exists. Snapshot isolation never asks; SSI does, and stops the commit that would close the cycle.',
+    },
+    single: {
+        title: 'One write lock for the whole database',
+        items: [timeline([['T1', 'T1', 1], ['db', 'write lock'], ['T2', 'T2', 1]], [
+            note(['T1', 'T2'], 'both read A = 100 from the same snapshot'),
+            call('T1', 'db', 'take it, write A = 70'),
+            call('T1', 'db', 'COMMIT, give it back'),
+            call('T2', 'db', 'take it?', 'warn'),
+            reply('db', 'T2', 'no: your snapshot is stale', 'bad'),
+            note('T2', 'restart, read 70,\nthen write 50', 'good'),
+        ])],
+        caption: 'With one writer at a time, writes are already in serial order. It suits an embedded, read-heavy database; many writers would queue.',
+    },
+    tradeoffs: {
+        title: 'What each mechanism pays with', layout: 'column', gap: 'md', align: 'center',
+        items: [table('cost', 'when two transactions conflict', ['mechanism', 'on a conflict', 'the price'], [
+            row('lock', ['two-phase locking', 'the later one waits', 'waits, and deadlocks']),
+            row('occ', ['optimistic', 'found at commit', 'work thrown away and redone']),
+            row('si', ['MVCC snapshot', 'the second writer aborts', 'old versions, and write skew']),
+            row('ssi', ['MVCC + SSI', 'a cycle aborts', 'tracking reads, some retries']),
+            row('single', ['single writer', 'writers queue', 'one write at a time']),
+        ])],
+        caption: 'Ask how often they conflict. Often, and waiting beats redoing; rarely, and checking late is almost free. Long reports want versions.',
+    },
+};
+
+const INSIDE = {
+    'inside-2pl': {
+        title: 'Tick 6: the lock table and the cycle it hides', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            table('lock_table', 'lock_table', ['row', 'granted', 'waiting'], [row('A', ['A', 'T1 (X)', 'T2 (S)']), row('B', ['B', 'T2 (X)', 'T1 (S)'])]),
+            { kind: 'graph', id: 'wait_for_graph', label: 'wait_for_graph', labelAt: 'left', directed: true, layout: 'row', nodes: [{ id: 'T1', value: 'T1' }, { id: 'T2', value: 'T2', tone: 'bad' }], edges: [['T1', 'T2'], ['T2', 'T1']] },
+        ],
+        links: [link('lock_table', 'wait_for_graph', 'who waits for whom')],
+        legend: ['X: exclusive lock, held by a writer', 'S: shared lock, asked for by a reader'],
+        caption: 'Each waiting entry adds an edge from the waiter to the holder. T2’s request closes the loop, so has_cycle_through(T2) is true and T2 is aborted.',
+    },
+    'inside-occ': {
+        title: 'Validating T2: did anything it read change?', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            group('tx', 'T2, at commit', [
+                { kind: 'value', id: 'start', label: 'tx.start', labelAt: 'left', value: 0 },
+                { kind: 'map', id: 'read_set', label: 'read_set', header: ['row', 'commit_ts'], entries: [{ key: 'hits', value: 0 }] },
+                { kind: 'map', id: 'write_set', label: 'write_set (private)', header: ['row', 'value'], entries: [{ key: 'hits', value: 110 }] },
+            ], { layout: 'row', gap: 'lg' }),
+            box('latest', 'hits, as committed now', 'value 110 · commit_ts 1 (T1)', 'warn'),
+            box('verdict', '1 > 0: validation failed', 'drop write_set and retry', 'bad'),
+        ],
+        links: [link('read_set.hits', 'latest', 'look up again'), link('latest', 'verdict', 'newer than tx.start', 'bad')],
+        caption: 'T2 read version 0 and T1 has since committed version 1. Its private 110 is thrown away; nobody ever saw it.',
+    },
+    'inside-si': {
+        title: 'T2 may read the old version, not write over the new', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            versions('versions', 'row A: versions', [['v0', 100, 'ts 0', 'good'], ['v1', 70, 'ts 1 · T1', 'bad']]),
+            plain('t2', [box('read', 'read(T2, A)', 'newest with ts ≤ 0: 100', 'good'), box('write', 'write(T2, A, 80)', 'latest ts 1 > 0: abort', 'bad')], { layout: 'row', gap: 'lg' }),
+            { kind: 'value', id: 'snapshot', label: 'T2.snapshot', labelAt: 'left', value: 0 },
+        ],
+        links: [link('read', 'versions.v0', 'returns', 'good'), link('write', 'versions.v1', 'compares with', 'bad')],
+        legend: ['ts: commit timestamp, 0 for the starting data'],
+        caption: 'Reading picks a version and never waits. Writing needs the newest one to be inside the snapshot: the first updater wins.',
+    },
+    'inside-ssi': {
+        title: 'The commit check: does T2 close a cycle?', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            table('sets', 'what each one touched', ['tx', 'read', 'wrote', 'state'], [row('T1', ['T1', 'alice, bob', 'alice', 'committed'], 'good'), row('T2', ['T2', 'alice, bob', 'bob', 'committing'], 'warn')]),
+            { kind: 'graph', id: 'deps', label: 'must come before', labelAt: 'left', directed: true, layout: 'row', nodes: [{ id: 'T1', value: 'T1' }, { id: 'T2', value: 'T2', tone: 'bad' }], edges: [['T1', 'T2'], ['T2', 'T1']] },
+            box('verdict', 'closes_dependency_cycle(T2)', 'true: serialization failure', 'bad'),
+        ],
+        links: [link('sets', 'deps', 'read it before the other wrote it'), link('deps', 'verdict')],
+        caption: 'The write checks passed, as the rows differ. Reading a row the other then changed puts you before it, and here that holds both ways.',
+    },
+    'inside-single': {
+        title: 'The lock is free, but T2 is looking at the past', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            plain('state', [
+                { kind: 'value', id: 'holder', label: 'writer_lock.holder', value: 'None', tone: 'good' },
+                { kind: 'value', id: 'last', label: 'last_commit_ts', value: 1 },
+                { kind: 'value', id: 'snap', label: 'T2.snapshot', value: 0, tone: 'bad' },
+            ], { layout: 'row', gap: 'lg' }),
+            plain('checks', [box('c1', '1. held by another?', 'no: go on', 'good'), box('c2', '2. snapshot < last commit?', '0 < 1: SQLITE_BUSY_SNAPSHOT', 'bad')], { layout: 'row', gap: 'lg' }),
+            { kind: 'array', id: 'wal', label: 'wal', items: [{ id: 't1', value: 'A = 70' }, { id: 'c', value: 'commit T1' }], indices: false },
+        ],
+        links: [link('holder', 'c1'), link(['last', 'snap'], 'c2', undefined, 'bad')],
+        caption: 'T2’s read of 100 is missing from this log, so a write based on it would lose T1’s. T2 begins again with snapshot 1 and reads 70.',
+    },
+};
+
+const ILLUSTRATIONS = { anomalies: ANOMALIES, 'isolation-levels': ISOLATION, 'concurrency-control': MECHANISMS, algorithms: INSIDE };
+
+/** The scenes with each step's illustration on it; throws when a step and its illustration don't match up. */
+export function withIllustrations(scenes) {
+    for (const scene of scenes) {
+        const drawn = ILLUSTRATIONS[scene.id] ?? {}, steps = scene.steps.map(s => s.id);
+        const missing = steps.filter(id => !drawn[id]), stray = Object.keys(drawn).filter(id => !steps.includes(id));
+        if (missing.length || stray.length) throw new Error(`${scene.id}: no illustration for [${missing}], none of its steps is [${stray}]`);
+        for (const step of scene.steps) step.structure = drawn[step.id];
+    }
+    return scenes;
+}

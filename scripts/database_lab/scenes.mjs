@@ -1,6 +1,6 @@
 // Scene definitions for the database lab. Transaction scenes share one board and one
 // trace table (`db`); sliders are the simulation inputs, and steps set them.
-import { DB, LAB, SCENARIO, slider } from './util.mjs';
+import { DB, LAB, SCENARIO, T, slider } from './util.mjs';
 import { board, matrix } from './board.mjs';
 import { algorithmDag } from './algorithms.mjs';
 
@@ -20,18 +20,24 @@ const S = {
 /** Sliders that move together when a step loads a scenario. */
 const load = (scene, id, extra = []) => [S.frame(), S.scenario(id, scene.label, scene.max), S.order(id), ...extra];
 /** What each scene's Scenario slider offers: a prefix of the domain's scenario list (see SCENARIOS there). */
-const PICK = {
+export const PICK = {
     anomalies: { label: 'Anomaly', max: 6 },
     isolation: { label: 'Scenario', max: 8 },
     cc: { label: 'Workload', max: LAB.SCENARIOS.length - 1 },
 };
 
 // ── Shared transaction scene builder ─────────────────────────────────────────
-function txScene({ id, title, description, markdown, prompt, trace, sliders, steps, extras = [], views = [], range, camera, everything }) {
+// The Code tab follows the scenario: its SQL, marked at the statement running now. (In the isolation scene each session's
+// BEGIN also sets the level as the selected database writes it: lineTexts, build_lesson.mjs.)
+const SCENARIO_SQL = { fileExpr: "concat('sql-', dbScenarioId(scenario))", lineExpr: `dbSqlLine(scenario, scenario, ${T('opref')})` };
+// Or the mechanism: its algorithm, which marks the lines its path went through itself (activeLineExpr), so no line here.
+const ALGORITHM = { fileExpr: "concat('algo-', dbFamily(mechanism))", lineExpr: '0' };
+function txScene({ id, title, description, markdown, prompt, trace, sliders, steps, extras = [], views = [], range, camera, everything, codeRef = SCENARIO_SQL }) {
     // `everything`: a view that becomes the opening camera, listed first.
     const allViews = [...(everything ? [everything] : []), { name: 'Board', position: [1, -9, 44], target: [1, -9, 0] }, ...views];
     return {
         id, title, description, markdown, prompt,
+        codeRef,
         promptExpr: `dbContext(frame, dataTable('db'), concat('Schedule: ', dbOrderText(scenario, order), '.'))`,
         range: range ?? [[-22, 24], [-17, 13], [-6, 6]],
         camera: camera ?? { position: allViews[0].position, target: allViews[0].target },
@@ -117,6 +123,8 @@ An isolation level is a promise about **which anomalies cannot happen**. This sc
 | Repeatable Read | + non-repeatable reads, lost updates | shared locks held to commit |
 | Snapshot | reads from one consistent snapshot | MVCC + first-updater-wins |
 | Serializable | everything | predicate locks, or SSI |
+
+**Setting the level.** Each transaction asks for its level when it starts. The **Code** tab shows the statement for the selected database and level, and it changes as you move the sliders.
 
 **Same names, different products.** The **Database** slider replays the schedule under a model of each product's documented behaviour:
 
@@ -288,6 +296,7 @@ export const SCENES = [
     }),
     () => txScene({
         id: 'algorithms', title: 'Inside the Algorithms',
+        codeRef: ALGORITHM,
         description: 'Each concurrency-control algorithm as a flowchart: the path every statement takes lights up as the schedule runs.',
         markdown: MD_ALGORITHMS,
         prompt: 'You are a database-internals mentor. The learner sees one concurrency-control algorithm as a flowchart beside the transaction board. Ground every explanation in the highlighted path and the block texts for the current tick. Ask the learner to predict which branch the next statement will take before revealing it. Connect each decision to the pseudocode in the Code tab, and say clearly that these are teaching sketches of the algorithms, not product source code.',

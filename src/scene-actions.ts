@@ -12,9 +12,9 @@ import type { NewCell } from '/notebook/model.js';
  *  pointing back to its step and code file. */
 function visualCells(spec: PreviewSpec, sceneIdx: number, kind: PreviewKind): NewCell[] {
     return sceneVisuals(spec, sceneIdx, kind).map(v => {
-        const title = String(v.diagram.title ?? v.path);
+        const title = String(v.diagram.title ?? (v.path || 'Illustration'));
         return {type: 'diagram', title: kind === 'recipe' ? `Algorithm Recipe: ${title}` : title, diagram: structuredClone(v.diagram),
-            source: {scene: sceneIdx, step: v.step, code: {path: v.path}}};
+            source: {scene: sceneIdx, step: v.step, ...(v.path ? {code: {path: v.path}} : {})}};
     });
 }
 

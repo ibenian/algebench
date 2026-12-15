@@ -111,6 +111,18 @@
       "path": "database_lab/sql/lost-update.sql",
       "language": "sql",
       "source": "-- Lost update: Two withdrawals read the balance, subtract in the application, and write it back.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(0, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -1128,6 +1140,18 @@
       "path": "database_lab/sql/dirty-write.sql",
       "language": "sql",
       "source": "-- Dirty write: Alice (T1, buyer 1) and Bob (T2, buyer 2) buy the same car: each writes the buyer into the listing and the invoice.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE cars SET v = :v WHERE id = 'listing';  -- listing = 1, computed in the app\nUPDATE cars SET v = :v WHERE id = 'invoice';  -- invoice = 1, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE cars SET v = :v WHERE id = 'listing';  -- listing = 2, computed in the app\nUPDATE cars SET v = :v WHERE id = 'invoice';  -- invoice = 2, computed in the app\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(1, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -2145,6 +2169,18 @@
       "path": "database_lab/sql/dirty-read.sql",
       "language": "sql",
       "source": "-- Dirty read: T1 debits A, then rolls back. T2 copies A into a report row B in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 60, computed in the app\nROLLBACK;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :v WHERE id = 'B';  -- B = A, computed in the app\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(2, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -3162,6 +3198,18 @@
       "path": "database_lab/sql/non-repeatable-read.sql",
       "language": "sql",
       "source": "-- Non-repeatable read: T1 reads A twice. T2 changes A and commits in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(3, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -4179,6 +4227,18 @@
       "path": "database_lab/sql/read-skew.sql",
       "language": "sql",
       "source": "-- Read skew: An auditor (T1) sums two accounts while a transfer (T2) moves 20 from A to B.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B + 20, computed in the app\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(4, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -5532,6 +5592,18 @@
       "path": "database_lab/sql/phantom.sql",
       "language": "sql",
       "source": "-- Phantom read: T1 totals the orders twice. T2 inserts a new order in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nINSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(5, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -6381,6 +6453,18 @@
       "path": "database_lab/sql/write-skew.sql",
       "language": "sql",
       "source": "-- Write skew: Alice and Bob each check that two doctors are on call, then take themselves off call.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM doctors WHERE tag = 'oncall';\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'alice';  -- alice = 0, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM doctors WHERE tag = 'oncall';\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'bob';  -- bob = 0, computed in the app\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 12,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(6, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -7734,6 +7818,18 @@
       "path": "database_lab/sql/for-update.sql",
       "language": "sql",
       "source": "-- Lost update fixed with FOR UPDATE: The same withdrawals, but each reads with SELECT … FOR UPDATE.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(7, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -8427,6 +8523,18 @@
       "path": "database_lab/sql/atomic-update.sql",
       "language": "sql",
       "source": "-- Lost update fixed with an atomic UPDATE: The same withdrawals as one statement each: UPDATE accounts SET v = v - 30.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = v - 30 WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = v - 20 WHERE id = 'A';\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 5,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 10,
+          "scene": "isolation-levels",
+          "textExpr": "dbBegin(profile, level)"
+        }
+      ],
       "activeLineExpr": "[dbSqlLine(8, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -10336,6 +10444,10 @@
       "description": "Interleave two transactions with no isolation and watch each classic anomaly happen.",
       "markdown": "### What goes wrong without isolation\n\nEach scenario is two (or three) short transactions and a **schedule**: the order in which their statements reach the database. Here the engine provides **no isolation at all** — reads see the newest value even if it is uncommitted, and writes overwrite each other — so every interleaving problem shows up.\n\n| Anomaly | What happens |\n|---|---|\n| **Dirty write** | A transaction overwrites another's **uncommitted** write. Rollback no longer has a clean \"before\" value, and rows written together end up mixed. |\n| **Lost update** | Two read-modify-writes of the same row; the later commit erases the earlier, already **committed** one. |\n| **Dirty read** | A transaction uses data that another transaction wrote and later rolled back. |\n| **Non-repeatable read** | Reading the same row twice in one transaction gives two values. |\n| **Read skew** | Two reads of related rows come from two different database states. |\n| **Phantom read** | Re-running the same query returns a new row. |\n| **Write skew** | Two transactions each check a rule, then update *different* rows; together they break the rule. |\n\n**The board.** *Sessions* (top) shows each transaction's statements: blue ran, **white** is running now, amber is waiting, green committed, red aborted, magenta caused an anomaly. *Storage* (right) shows every version of every row. *Conflict graph* records, for committed transactions, who must come before whom.\n\n**Edit the schedule.** The *Schedule* slider is a row of 12 slots. Hover a cell and set it to 1, 2 or 3 to decide which transaction sends its next statement. Leftover statements run in turn after the last slot. Change the order and watch whether the anomaly survives.\n\n> The ground truth is the **serializability check** at the end: does *any* one-at-a-time order of the same transactions produce the same reads and the same final table? An anomaly is precisely a schedule where the answer is no.",
       "prompt": "You are a database-systems mentor. The learner sees transactions interleaving with no isolation. Ground every claim in the live state (versions, conflict graph, serializability verdict). Ask the learner to predict before revealing. Be precise about the difference between the anomalies, and flag that this is a simplified teaching model.",
+      "codeRef": {
+        "fileExpr": "concat('sql-', dbScenarioId(scenario))",
+        "lineExpr": "dbSqlLine(scenario, scenario, dataTable('db', frame, 'opref'))"
+      },
       "promptExpr": "dbContext(frame, dataTable('db'), concat('Schedule: ', dbOrderText(scenario, order), '.'))",
       "range": [
         [
@@ -10959,7 +11071,81 @@
               "axisLabels": "plane",
               "prompt": "Explain these counters: commits, aborts forced by the database, application rollbacks, ticks spent waiting for locks, deadlocks, and distinct anomalies. Relate them to the trade-off between waiting, aborting and anomalies."
             }
-          ]
+          ],
+          "structure": {
+            "title": "Two withdrawals, one balance: what is left?",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: withdraw 30",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "A",
+                    "name": "A = 100"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: withdraw 20",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "read A"
+                  },
+                  {
+                    "from": "A",
+                    "to": "T1",
+                    "text": "100",
+                    "type": "return"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "read A"
+                  },
+                  {
+                    "from": "A",
+                    "to": "T2",
+                    "text": "100",
+                    "type": "return"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "write A = what T1 read − 30"
+                  },
+                  {
+                    "note": "T1 commits",
+                    "over": "T1"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "write A = what T2 read − 20"
+                  },
+                  {
+                    "note": "T2 commits",
+                    "over": "T2"
+                  },
+                  {
+                    "note": "A = ?",
+                    "over": "A",
+                    "tone": "accent"
+                  }
+                ]
+              }
+            ],
+            "caption": "Work out each write from what that session read, then commit to a number for A before you press play."
+          }
         },
         {
           "id": "lost-update",
@@ -11013,7 +11199,113 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Lost update: T2 writes over a change it never saw",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "list",
+                "id": "A",
+                "label": "committed versions of A",
+                "null": false,
+                "head": false,
+                "items": [
+                  {
+                    "id": "v0",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 100
+                      },
+                      {
+                        "name": "by",
+                        "value": "start"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "v1",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 70
+                      },
+                      {
+                        "name": "by",
+                        "value": "T1"
+                      }
+                    ],
+                    "tone": "muted"
+                  },
+                  {
+                    "id": "v2",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 80
+                      },
+                      {
+                        "name": "by",
+                        "value": "T2"
+                      }
+                    ],
+                    "tone": "bad"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "txs",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1",
+                    "text": "100 − 30 = 70"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2",
+                    "text": "100 − 20 = 80",
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "A.v0",
+                "to": "T1",
+                "label": "read"
+              },
+              {
+                "from": "T1",
+                "to": "A.v1",
+                "label": "wrote"
+              },
+              {
+                "from": "A.v0",
+                "to": "T2",
+                "label": "read (now stale)",
+                "tone": "bad",
+                "line": "dashed"
+              },
+              {
+                "from": "T2",
+                "to": "A.v2",
+                "label": "wrote",
+                "tone": "bad"
+              }
+            ],
+            "caption": "Both started from 100, so T1’s withdrawal vanishes: 80 is left, not 50. T2 overwrote committed data, from a stale read."
+          }
         },
         {
           "id": "dirty-write",
@@ -11067,7 +11359,90 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Dirty write: the sale splits between two buyers",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "buyers",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "alice",
+                    "title": "T1 · Alice",
+                    "text": "writes 1"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "bob",
+                    "title": "T2 · Bob",
+                    "text": "writes 2"
+                  }
+                ]
+              },
+              {
+                "kind": "table",
+                "id": "car",
+                "label": "one car, two rows",
+                "columns": [
+                  {
+                    "name": "row",
+                    "key": "pk"
+                  },
+                  "ends up",
+                  "buyer"
+                ],
+                "rows": [
+                  {
+                    "id": "listing",
+                    "cells": [
+                      "listing",
+                      "2",
+                      "Bob"
+                    ],
+                    "tone": "bad"
+                  },
+                  {
+                    "id": "invoice",
+                    "cells": [
+                      "invoice",
+                      "1",
+                      "Alice"
+                    ],
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "alice",
+                "to": "car.listing",
+                "label": "first, uncommitted",
+                "line": "dashed"
+              },
+              {
+                "from": "bob",
+                "to": "car.listing",
+                "label": "overwrites it",
+                "tone": "bad"
+              },
+              {
+                "from": "alice",
+                "to": "car.invoice",
+                "label": "writes last",
+                "tone": "bad"
+              }
+            ],
+            "caption": "Bob overwrote a value Alice had not committed. A write lock held until commit makes him wait, so every isolation level forbids this."
+          }
         },
         {
           "id": "dirty-read",
@@ -11121,7 +11496,82 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Dirty read: a report built on a value that never existed",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: debit 60",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "A",
+                    "name": "A = 100"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: report",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "B",
+                    "name": "B (report)"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "write 40"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "read A"
+                  },
+                  {
+                    "from": "A",
+                    "to": "T2",
+                    "text": "40, uncommitted",
+                    "type": "return",
+                    "tone": "bad"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "B",
+                    "text": "write 40",
+                    "tone": "bad"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "ROLLBACK",
+                    "tone": "warn"
+                  },
+                  {
+                    "note": "A = 100 again",
+                    "over": "A",
+                    "tone": "good"
+                  },
+                  {
+                    "note": "T2 commits B = 40",
+                    "over": [
+                      "T2",
+                      "B"
+                    ],
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "caption": "T1 took its 40 back, but the report had already copied it. No committed state ever held A = 40."
+          }
         },
         {
           "id": "non-repeatable-read",
@@ -11175,7 +11625,87 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Non-repeatable read: same row, two answers",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "list",
+                "id": "A",
+                "label": "committed versions of A",
+                "null": false,
+                "head": false,
+                "items": [
+                  {
+                    "id": "v0",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 100
+                      },
+                      {
+                        "name": "by",
+                        "value": "start"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "v1",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 70
+                      },
+                      {
+                        "name": "by",
+                        "value": "T2"
+                      }
+                    ],
+                    "tone": "warn"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "T1",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "r1",
+                    "title": "T1 · first read",
+                    "text": "A = 100"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "r2",
+                    "title": "T1 · second read",
+                    "text": "A = 70",
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "r1",
+                "to": "A.v0",
+                "label": "sees"
+              },
+              {
+                "from": "r2",
+                "to": "A.v1",
+                "label": "sees",
+                "tone": "bad"
+              }
+            ],
+            "caption": "T2 committed 70 between the two reads. Each read was of committed data, yet T1 cannot rely on what it read first."
+          }
         },
         {
           "id": "read-skew",
@@ -11229,7 +11759,78 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Read skew: half the sum from before, half from after",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "db",
+                "label": "what is committed",
+                "columns": [
+                  "state",
+                  "A",
+                  "B",
+                  "A + B"
+                ],
+                "rows": [
+                  {
+                    "id": "before",
+                    "cells": [
+                      "before the transfer",
+                      "50",
+                      "50",
+                      "100"
+                    ]
+                  },
+                  {
+                    "id": "after",
+                    "cells": [
+                      "after the transfer",
+                      "30",
+                      "70",
+                      "100"
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "box",
+                "id": "audit",
+                "title": "T1 · the auditor adds",
+                "text": "50 + 70 = 120",
+                "tone": "bad"
+              }
+            ],
+            "links": [
+              {
+                "from": "db.before.A",
+                "to": "audit",
+                "label": "read first",
+                "tone": "bad"
+              },
+              {
+                "from": "db.after.B",
+                "to": "audit",
+                "label": "read later",
+                "tone": "bad"
+              }
+            ],
+            "highlights": [
+              {
+                "targets": [
+                  "db.before.A",
+                  "db.after.B"
+                ],
+                "tone": "bad",
+                "style": "outline"
+              }
+            ],
+            "caption": "Every row in the table adds up to 100. The auditor’s 120 mixes two of them: 20 counted twice."
+          }
         },
         {
           "id": "phantom",
@@ -11283,7 +11884,89 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Phantom read: a row that was not there before",
+            "layout": "row",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "orders",
+                "label": "orders",
+                "columns": [
+                  {
+                    "name": "id",
+                    "key": "pk"
+                  },
+                  "v"
+                ],
+                "rows": [
+                  {
+                    "id": "o1",
+                    "cells": [
+                      "o1",
+                      "40"
+                    ]
+                  },
+                  {
+                    "id": "o2",
+                    "cells": [
+                      "o2",
+                      "60"
+                    ]
+                  },
+                  {
+                    "id": "o3",
+                    "cells": [
+                      "o3",
+                      "30"
+                    ],
+                    "tone": "bad"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "sums",
+                "layout": "column",
+                "gap": "md",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "s1",
+                    "title": "T1 · first SUM",
+                    "text": "o1, o2 = 100"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "t2",
+                    "title": "T2 · INSERT o3",
+                    "text": "and commits",
+                    "tone": "warn"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "s2",
+                    "title": "T1 · second SUM",
+                    "text": "o1, o2, o3 = 130",
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "t2",
+                "to": "orders.o3",
+                "label": "new row",
+                "tone": "bad"
+              }
+            ],
+            "caption": "No existing row changed, so a lock on o1 and o2 could not help. T1 would need a lock on the condition itself: every order, present or not."
+          }
         },
         {
           "id": "write-skew",
@@ -11337,7 +12020,81 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Write skew: two fair checks, one broken rule",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "doctors",
+                "label": "doctors",
+                "columns": [
+                  {
+                    "name": "id",
+                    "key": "pk"
+                  },
+                  "on call"
+                ],
+                "rows": [
+                  {
+                    "id": "alice",
+                    "cells": [
+                      "alice",
+                      "1 → 0"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "bob",
+                    "cells": [
+                      "bob",
+                      "1 → 0"
+                    ],
+                    "tone": "warn"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "txs",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1 · Alice",
+                    "text": "saw 2 on call"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2 · Bob",
+                    "text": "saw 2 on call"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "T1",
+                "to": "doctors.alice",
+                "label": "sets to 0",
+                "tone": "bad"
+              },
+              {
+                "from": "T2",
+                "to": "doctors.bob",
+                "label": "sets to 0",
+                "tone": "bad"
+              }
+            ],
+            "caption": "They wrote different rows, so nothing collided. Each check was true when made; together they leave 0 doctors on call."
+          }
         },
         {
           "id": "your-schedule",
@@ -11391,7 +12148,103 @@
               ],
               "reset": true
             }
-          ]
+          ],
+          "structure": {
+            "title": "Same six statements, two orders",
+            "layout": "column",
+            "gap": "lg",
+            "align": "start",
+            "items": [
+              {
+                "kind": "array",
+                "id": "serial",
+                "label": "serial: T1, then T2",
+                "indices": 1,
+                "items": [
+                  {
+                    "value": "R1",
+                    "tone": "info"
+                  },
+                  {
+                    "value": "W1",
+                    "tone": "info"
+                  },
+                  {
+                    "value": "C1",
+                    "tone": "info"
+                  },
+                  {
+                    "value": "R2",
+                    "tone": "accent"
+                  },
+                  {
+                    "value": "W2",
+                    "tone": "accent"
+                  },
+                  {
+                    "value": "C2",
+                    "tone": "accent"
+                  }
+                ],
+                "note": "T2 reads 70, A ends at 50 ✓"
+              },
+              {
+                "kind": "array",
+                "id": "mixed",
+                "label": "interleaved",
+                "indices": 1,
+                "items": [
+                  {
+                    "value": "R1",
+                    "tone": "info"
+                  },
+                  {
+                    "value": "R2",
+                    "tone": "accent"
+                  },
+                  {
+                    "value": "W1",
+                    "tone": "info"
+                  },
+                  {
+                    "value": "C1",
+                    "tone": "info"
+                  },
+                  {
+                    "value": "W2",
+                    "tone": "accent"
+                  },
+                  {
+                    "value": "C2",
+                    "tone": "accent"
+                  }
+                ],
+                "note": "T2 reads 100, A ends at 80 ✗"
+              }
+            ],
+            "highlights": [
+              {
+                "targets": [
+                  "serial.3"
+                ],
+                "tone": "good",
+                "style": "outline"
+              },
+              {
+                "targets": [
+                  "mixed.1"
+                ],
+                "tone": "bad",
+                "style": "outline"
+              }
+            ],
+            "legend": [
+              "R1: T1 reads A",
+              "W1: T1 writes A",
+              "C1: T1 commits"
+            ],
+            "caption": "Only R2, T2’s read, moved: from after C1 to before W1. A schedule is safe when its result matches some serial order."
+          }
         }
       ]
     },
@@ -11399,8 +12252,12 @@
       "id": "isolation-levels",
       "title": "Isolation Levels",
       "description": "Replay the same schedule at each isolation level, under textbook locking and modelled PostgreSQL, MySQL, SQLite and MongoDB.",
-      "markdown": "### Isolation levels: replay the same schedule\n\nAn isolation level is a promise about **which anomalies cannot happen**. This scene replays the **same anomaly schedules** from the previous scene — what changes is the database underneath. Pick an anomaly, keep its schedule, and move **Isolation level** and **Database**: the same statements now meet locks, snapshots or aborts. Two extra scenarios show the lost update fixed in the query itself (`FOR UPDATE`, atomic `UPDATE`).\n\n| Level (ANSI / textbook) | Prevents | Typical mechanism |\n|---|---|---|\n| Read Uncommitted | dirty writes | exclusive write locks held to commit |\n| Read Committed | + dirty reads | readers wait for, or skip, uncommitted versions |\n| Repeatable Read | + non-repeatable reads, lost updates | shared locks held to commit |\n| Snapshot | reads from one consistent snapshot | MVCC + first-updater-wins |\n| Serializable | everything | predicate locks, or SSI |\n\n**Same names, different products.** The **Database** slider replays the schedule under a model of each product's documented behaviour:\n\n- **PostgreSQL** never shows uncommitted data. *Repeatable Read* is snapshot isolation: a concurrent update aborts with `40001`, but **write skew is allowed**. *Serializable* is SSI: it aborts the write skew too.\n- **MySQL / InnoDB** *Repeatable Read* (the default) reads a snapshot, but `UPDATE` acts on the newest row without a conflict check, so the read-modify-write **lost update succeeds silently**. Use `SELECT … FOR UPDATE` or `SET v = v - 30`.\n- **SQLite** is always serializable: one writer at a time, and a reader whose snapshot is stale cannot become the writer (`SQLITE_BUSY_SNAPSHOT`).\n- **MongoDB** transactions read a snapshot and abort immediately on a write conflict (`TransientTransactionError`); write skew is possible.\n\nThe **isolation matrix** (right) runs every anomaly scenario at every level for the selected database. Nothing in it is typed in: each cell is the result of running the engine. ✗ = anomaly happened · *abort* / *deadlock* = prevented by aborting one transaction · *waits* = prevented by blocking · ✓ = prevented without either.\n\n> These are models of documented behaviour, simplified to single-row values and statement-level ticks. They reproduce each product's visible outcome for these schedules, not its internals.",
+      "markdown": "### Isolation levels: replay the same schedule\n\nAn isolation level is a promise about **which anomalies cannot happen**. This scene replays the **same anomaly schedules** from the previous scene — what changes is the database underneath. Pick an anomaly, keep its schedule, and move **Isolation level** and **Database**: the same statements now meet locks, snapshots or aborts. Two extra scenarios show the lost update fixed in the query itself (`FOR UPDATE`, atomic `UPDATE`).\n\n| Level (ANSI / textbook) | Prevents | Typical mechanism |\n|---|---|---|\n| Read Uncommitted | dirty writes | exclusive write locks held to commit |\n| Read Committed | + dirty reads | readers wait for, or skip, uncommitted versions |\n| Repeatable Read | + non-repeatable reads, lost updates | shared locks held to commit |\n| Snapshot | reads from one consistent snapshot | MVCC + first-updater-wins |\n| Serializable | everything | predicate locks, or SSI |\n\n**Setting the level.** Each transaction asks for its level when it starts. The **Code** tab shows the statement for the selected database and level, and it changes as you move the sliders.\n\n**Same names, different products.** The **Database** slider replays the schedule under a model of each product's documented behaviour:\n\n- **PostgreSQL** never shows uncommitted data. *Repeatable Read* is snapshot isolation: a concurrent update aborts with `40001`, but **write skew is allowed**. *Serializable* is SSI: it aborts the write skew too.\n- **MySQL / InnoDB** *Repeatable Read* (the default) reads a snapshot, but `UPDATE` acts on the newest row without a conflict check, so the read-modify-write **lost update succeeds silently**. Use `SELECT … FOR UPDATE` or `SET v = v - 30`.\n- **SQLite** is always serializable: one writer at a time, and a reader whose snapshot is stale cannot become the writer (`SQLITE_BUSY_SNAPSHOT`).\n- **MongoDB** transactions read a snapshot and abort immediately on a write conflict (`TransientTransactionError`); write skew is possible.\n\nThe **isolation matrix** (right) runs every anomaly scenario at every level for the selected database. Nothing in it is typed in: each cell is the result of running the engine. ✗ = anomaly happened · *abort* / *deadlock* = prevented by aborting one transaction · *waits* = prevented by blocking · ✓ = prevented without either.\n\n> These are models of documented behaviour, simplified to single-row values and statement-level ticks. They reproduce each product's visible outcome for these schedules, not its internals.",
       "prompt": "You are a database-systems mentor preparing the learner for senior system-design interviews. Use the live board and the computed isolation matrix. Distinguish ANSI definitions from product behaviour precisely (PostgreSQL RR = snapshot isolation, InnoDB RR lost update, SQLite single writer, MongoDB snapshot transactions). Always say these are models of documented behaviour.",
+      "codeRef": {
+        "fileExpr": "concat('sql-', dbScenarioId(scenario))",
+        "lineExpr": "dbSqlLine(scenario, scenario, dataTable('db', frame, 'opref'))"
+      },
       "promptExpr": "dbContext(frame, dataTable('db'), concat('Schedule: ', dbOrderText(scenario, order), '.'))",
       "range": [
         [
@@ -12132,7 +12989,61 @@
               "label": "Isolation matrix (computed) · selected database",
               "prompt": "Explain this computed isolation matrix for the selected database: each cell ran the anomaly scenario (row) at the isolation level (column). Explain how each cell was prevented or why the anomaly happened."
             }
-          ]
+          ],
+          "structure": {
+            "title": "Two withdrawals, one isolation level at a time",
+            "items": [
+              {
+                "kind": "table",
+                "id": "levels",
+                "label": "lost update under textbook locking",
+                "columns": [
+                  "isolation level",
+                  "read locks",
+                  "the lost update"
+                ],
+                "rows": [
+                  {
+                    "id": "ru",
+                    "cells": [
+                      "Read Uncommitted",
+                      "none",
+                      "✗ happens"
+                    ],
+                    "tone": "bad"
+                  },
+                  {
+                    "id": "rc",
+                    "cells": [
+                      "Read Committed",
+                      "released after each read",
+                      "✗ happens"
+                    ],
+                    "tone": "bad"
+                  },
+                  {
+                    "id": "rr",
+                    "cells": [
+                      "Repeatable Read",
+                      "held until commit",
+                      "deadlock, aborts one"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "ser",
+                    "cells": [
+                      "Serializable",
+                      "held, plus predicates",
+                      "deadlock, aborts one"
+                    ],
+                    "tone": "warn"
+                  }
+                ]
+              }
+            ],
+            "caption": "From Repeatable Read on, both sessions keep their read lock on A, so neither can write it. The deadlock aborts one, and no withdrawal is lost in silence."
+          }
         },
         {
           "id": "dirty",
@@ -12206,7 +13117,68 @@
               "reset": true,
               "valueExpr": "dbProfile(profile)"
             }
-          ]
+          ],
+          "structure": {
+            "title": "Read Committed: T2 waits for the writer",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: debit 60",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "A",
+                    "name": "A = 100"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: report",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "write 40, takes the X lock"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "read A, needs an S lock",
+                    "tone": "warn"
+                  },
+                  {
+                    "note": "T2 waits",
+                    "over": "T2",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "ROLLBACK, frees the lock"
+                  },
+                  {
+                    "from": "A",
+                    "to": "T2",
+                    "text": "100, committed",
+                    "type": "return",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "legend": [
+              "X: exclusive lock, for writing",
+              "S: shared lock, for reading"
+            ],
+            "caption": "With locks, the reader waits until the value is settled. PostgreSQL gives the same guarantee without waiting: it shows T2 the last committed version."
+          }
         },
         {
           "id": "rr-phantom",
@@ -12280,7 +13252,138 @@
               "reset": true,
               "valueExpr": "dbProfile(profile)"
             }
-          ]
+          ],
+          "structure": {
+            "title": "Row locks cover rows, not the gap",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "levels",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "group",
+                    "id": "rr",
+                    "title": "Repeatable Read",
+                    "frame": true,
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "items": [
+                      {
+                        "kind": "table",
+                        "id": "rows",
+                        "label": "orders",
+                        "columns": [
+                          "id",
+                          "lock"
+                        ],
+                        "rows": [
+                          {
+                            "id": "o1",
+                            "cells": [
+                              "o1",
+                              "🔒 T1"
+                            ],
+                            "tone": "good"
+                          },
+                          {
+                            "id": "o2",
+                            "cells": [
+                              "o2",
+                              "🔒 T1"
+                            ],
+                            "tone": "good"
+                          },
+                          {
+                            "id": "o3",
+                            "cells": [
+                              "o3",
+                              "no lock"
+                            ],
+                            "tone": "bad"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "group",
+                    "id": "ser",
+                    "title": "Serializable",
+                    "frame": true,
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "items": [
+                      {
+                        "kind": "table",
+                        "id": "pred",
+                        "label": "orders",
+                        "columns": [
+                          "id",
+                          "lock"
+                        ],
+                        "rows": [
+                          {
+                            "id": "o1",
+                            "cells": [
+                              "o1",
+                              "🔒 T1"
+                            ],
+                            "tone": "good"
+                          },
+                          {
+                            "id": "o2",
+                            "cells": [
+                              "o2",
+                              "🔒 T1"
+                            ],
+                            "tone": "good"
+                          },
+                          {
+                            "id": "gap",
+                            "cells": [
+                              "any new order",
+                              "🔒 T1"
+                            ],
+                            "tone": "good"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "box",
+                "id": "t2",
+                "title": "T2",
+                "text": "INSERT o3"
+              }
+            ],
+            "links": [
+              {
+                "from": "t2",
+                "to": "rows.o3",
+                "label": "goes in",
+                "tone": "bad"
+              },
+              {
+                "from": "t2",
+                "to": "pred.gap",
+                "label": "waits",
+                "tone": "good",
+                "line": "dashed"
+              }
+            ],
+            "caption": "T1 locked the two orders it read; o3 did not exist yet, so nothing stopped it. A predicate lock covers every row that could match."
+          }
         },
         {
           "id": "pg-write-skew",
@@ -12354,7 +13457,79 @@
               "reset": true,
               "valueExpr": "dbProfile(profile)"
             }
-          ]
+          ],
+          "structure": {
+            "title": "PostgreSQL: a snapshot is not serializable",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "snaps",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1 · Alice leaves",
+                    "text": "her snapshot: 2 on call"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2 · Bob leaves",
+                    "text": "his snapshot: 2 on call"
+                  }
+                ]
+              },
+              {
+                "kind": "table",
+                "id": "levels",
+                "label": "both try to commit",
+                "columns": [
+                  "isolation level",
+                  "T1",
+                  "T2",
+                  "on call"
+                ],
+                "rows": [
+                  {
+                    "id": "rr",
+                    "cells": [
+                      "Repeatable Read",
+                      "commits",
+                      "commits",
+                      "0"
+                    ],
+                    "tone": "bad"
+                  },
+                  {
+                    "id": "ser",
+                    "cells": [
+                      "Serializable",
+                      "commits",
+                      "aborts (40001)",
+                      "1"
+                    ],
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": [
+                  "T1",
+                  "T2"
+                ],
+                "to": "levels"
+              }
+            ],
+            "caption": "Repeatable Read looks only for two writes to one row: there are none. Serializable also tracks reads, and aborts T2, which the application must retry."
+          }
         },
         {
           "id": "mysql-lost-update",
@@ -12428,7 +13603,106 @@
               "reset": true,
               "valueExpr": "dbProfile(profile)"
             }
-          ]
+          ],
+          "structure": {
+            "title": "InnoDB: reads the old version, writes the newest",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "list",
+                "id": "A",
+                "label": "versions of A",
+                "null": false,
+                "head": false,
+                "items": [
+                  {
+                    "id": "v0",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 100
+                      },
+                      {
+                        "name": "by",
+                        "value": "start"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "v1",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 70
+                      },
+                      {
+                        "name": "by",
+                        "value": "T1"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "v2",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 80
+                      },
+                      {
+                        "name": "by",
+                        "value": "T2"
+                      }
+                    ],
+                    "tone": "bad"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "t2",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "sel",
+                    "title": "T2 · SELECT",
+                    "text": "from its snapshot: 100",
+                    "tone": "warn"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "upd",
+                    "title": "T2 · UPDATE",
+                    "text": "on the newest row: 80",
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "sel",
+                "to": "A.v0",
+                "label": "reads"
+              },
+              {
+                "from": "upd",
+                "to": "A.v2",
+                "label": "replaces 70, no error",
+                "tone": "bad"
+              },
+              {
+                "from": "sel",
+                "to": "upd",
+                "label": "100 − 20"
+              }
+            ],
+            "caption": "The SELECT and the UPDATE look at different versions, and InnoDB does not complain. PostgreSQL’s Repeatable Read aborts T2 here."
+          }
         },
         {
           "id": "fixes",
@@ -12502,7 +13776,55 @@
               "reset": true,
               "valueExpr": "dbProfile(profile)"
             }
-          ]
+          ],
+          "structure": {
+            "title": "Three ways to keep both withdrawals",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "fix",
+                "label": "A starts at 100; T1 takes 30, T2 takes 20",
+                "columns": [
+                  "the fix",
+                  "what T2 does",
+                  "A"
+                ],
+                "rows": [
+                  {
+                    "id": "lock",
+                    "cells": [
+                      "SELECT … FOR UPDATE",
+                      "waits, then reads 70",
+                      "50"
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "atomic",
+                    "cells": [
+                      "UPDATE … SET v = v − 20",
+                      "waits, then subtracts from 70",
+                      "50"
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "level",
+                    "cells": [
+                      "a stricter level + retry",
+                      "aborts, reruns, reads 70",
+                      "50"
+                    ],
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "All three make T2 work from 70. Let SQL do the sum when it can, lock when the application must decide, and retry when conflicts are rare."
+          }
         },
         {
           "id": "sqlite-mongo",
@@ -12576,7 +13898,96 @@
               "reset": true,
               "valueExpr": "dbProfile(profile)"
             }
-          ]
+          ],
+          "structure": {
+            "title": "Two doctors leaving, two databases",
+            "layout": "row",
+            "gap": "lg",
+            "align": "start",
+            "items": [
+              {
+                "kind": "group",
+                "id": "sqlite",
+                "title": "SQLite · one writer",
+                "frame": true,
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "s1",
+                    "title": "T1 takes the write lock",
+                    "text": "alice = 0, commits"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "s2",
+                    "title": "T2 waits, then aborts",
+                    "text": "its snapshot is stale",
+                    "tone": "warn"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "s3",
+                    "title": "1 on call",
+                    "text": "the rule holds",
+                    "tone": "good"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "mongo",
+                "title": "MongoDB · snapshots",
+                "frame": true,
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "m1",
+                    "title": "T1 writes alice",
+                    "text": "alice = 0, commits"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "m2",
+                    "title": "T2 writes bob",
+                    "text": "another document, no conflict",
+                    "tone": "warn"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "m3",
+                    "title": "0 on call",
+                    "text": "write skew",
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "s1",
+                "to": "s2"
+              },
+              {
+                "from": "s2",
+                "to": "s3"
+              },
+              {
+                "from": "m1",
+                "to": "m2"
+              },
+              {
+                "from": "m2",
+                "to": "m3"
+              }
+            ],
+            "caption": "SQLite locks the whole database for writing, so T2’s old snapshot is noticed. MongoDB compares only the documents written."
+          }
         },
         {
           "id": "matrix",
@@ -12650,7 +14061,65 @@
               "reset": true,
               "valueExpr": "dbProfile(profile)"
             }
-          ]
+          ],
+          "structure": {
+            "title": "“Repeatable Read” means something else in each database",
+            "items": [
+              {
+                "kind": "table",
+                "id": "rr",
+                "label": "Repeatable Read, as each one runs it",
+                "columns": [
+                  "anomaly",
+                  "Textbook",
+                  "PostgreSQL",
+                  "MySQL"
+                ],
+                "rows": [
+                  {
+                    "id": "lost",
+                    "cells": [
+                      "Lost update",
+                      "deadlock",
+                      "aborts one",
+                      "✗ happens"
+                    ]
+                  },
+                  {
+                    "id": "phantom",
+                    "cells": [
+                      "Phantom read",
+                      "✗ happens",
+                      "prevented",
+                      "prevented"
+                    ]
+                  },
+                  {
+                    "id": "skew",
+                    "cells": [
+                      "Write skew",
+                      "deadlock",
+                      "✗ happens",
+                      "✗ happens"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "highlights": [
+              {
+                "targets": [
+                  "rr.lost.MySQL",
+                  "rr.phantom.Textbook",
+                  "rr.skew.PostgreSQL",
+                  "rr.skew.MySQL"
+                ],
+                "tone": "bad",
+                "style": "fill"
+              }
+            ],
+            "caption": "Read a row across: one name, three behaviours. Check what your database does at a level, not what the level is called."
+          }
         }
       ]
     },
@@ -12660,6 +14129,10 @@
       "description": "Two-phase locking, optimistic validation, MVCC snapshots, SSI and a single writer on the same transactions.",
       "markdown": "### Concurrency control: wait, abort, or keep versions\n\nIsolation says *what* is promised; concurrency control is *how*. Every mechanism below gives serializable results (except plain snapshot isolation), but they pay in different currencies.\n\n| Mechanism | Conflicts are handled by | Costs |\n|---|---|---|\n| **Two-phase locking** | waiting for locks; deadlocks abort a victim | blocking, deadlocks, readers block writers |\n| **Optimistic (OCC)** | validating at commit; stale readers abort | wasted work under contention |\n| **MVCC · snapshot isolation** | versions for readers; first-updater-wins for writers | write skew, old versions to clean up |\n| **MVCC · SSI** | SI + dependency tracking; cycles abort at commit | some false-positive aborts |\n| **Single writer** | one writer at a time | no write concurrency at all |\n\nTurn on **Retry aborted transactions** to see what an application does after `40001` / `40P01`: run the whole transaction again (see `retry.py` in the **Code** tab).\n\n**In real systems**\n\n- **PostgreSQL** — MVCC with tuple versions in the heap (old ones removed by `VACUUM`); row locks for writers; SSI at Serializable; deadlock detector aborts a victim.\n- **MySQL / InnoDB** — MVCC through the undo log; record and **next-key (gap) locks** for locking reads and Serializable; a deadlock detector rolls back the smaller transaction.\n- **SQLite** — a database-level write lock; in WAL mode readers keep a snapshot and never block the writer.\n- **MongoDB (WiredTiger)** — document-level MVCC; a conflicting write aborts with `WriteConflict` and the driver's `withTransaction` retries.\n- **DynamoDB** — no interactive transactions. Optimistic control is a **conditional write** on a version attribute; `TransactWriteItems` applies up to 100 actions atomically or cancels them all.\n- **Redis** — commands run one at a time; `WATCH` + `MULTI/EXEC` is optimistic (EXEC fails if a watched key changed), and there is no rollback.\n\nThe **mechanism matrix** (right) runs the contention scenarios under every mechanism with retries on: *ticks to finish · aborts · wait ticks*, or ✗ when an anomaly survived.",
       "prompt": "You are a database-systems mentor. Compare concurrency-control mechanisms using the live lock table, version chains, waits, aborts and retries. Push the learner to reason about trade-offs under contention, and map each mechanism to real systems (PostgreSQL, InnoDB, SQLite, MongoDB, DynamoDB, Redis) without overstating the model.",
+      "codeRef": {
+        "fileExpr": "concat('sql-', dbScenarioId(scenario))",
+        "lineExpr": "dbSqlLine(scenario, scenario, dataTable('db', frame, 'opref'))"
+      },
       "promptExpr": "dbContext(frame, dataTable('db'), concat('Schedule: ', dbOrderText(scenario, order), '.'))",
       "range": [
         [
@@ -13383,7 +14856,86 @@
               "label": "Mechanisms (computed, retries on): ticks · aborts · waits",
               "prompt": "Explain this computed comparison: each cell ran the scenario (row) under the mechanism (column) with retries. Relate ticks, aborts and waits to the mechanism, and explain any ✗."
             }
-          ]
+          ],
+          "structure": {
+            "title": "Deadlock: each holds the lock the other needs",
+            "layout": "row",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "left",
+                "layout": "column",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1",
+                    "text": "A to B",
+                    "tone": "warn"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "B",
+                    "title": "🔒 B",
+                    "text": "held by T2"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "right",
+                "layout": "column",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "A",
+                    "title": "🔒 A",
+                    "text": "held by T1"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2 · the victim",
+                    "text": "B to A",
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "T1",
+                "to": "A",
+                "label": "holds"
+              },
+              {
+                "from": "T2",
+                "to": "B",
+                "label": "holds"
+              },
+              {
+                "from": "T1",
+                "to": "B",
+                "label": "waits for",
+                "tone": "warn",
+                "line": "dashed"
+              },
+              {
+                "from": "T2",
+                "to": "A",
+                "label": "waits for",
+                "tone": "bad",
+                "line": "dashed"
+              }
+            ],
+            "caption": "Follow the arrows and you come back to where you began, so nobody can move. One is aborted and retried. If both locked A before B, the cycle could not form."
+          }
         },
         {
           "id": "occ",
@@ -13457,7 +15009,96 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "Optimistic: everyone writes in private, one gets in",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "start",
+                "title": "hits = 100",
+                "text": "all three read this"
+              },
+              {
+                "kind": "group",
+                "id": "tx",
+                "layout": "row",
+                "gap": "md",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1 · private",
+                    "text": "hits = 110"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2 · private",
+                    "text": "hits = 110"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T3",
+                    "title": "T3 · private",
+                    "text": "hits = 110"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "end",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "ok",
+                    "title": "commits",
+                    "text": "hits = 110",
+                    "tone": "good"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "no",
+                    "title": "validation fails",
+                    "text": "hits changed: retry",
+                    "tone": "bad"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "start",
+                "to": [
+                  "T1",
+                  "T2",
+                  "T3"
+                ]
+              },
+              {
+                "from": "T1",
+                "to": "ok",
+                "label": "first",
+                "tone": "good"
+              },
+              {
+                "from": [
+                  "T2",
+                  "T3"
+                ],
+                "to": "no",
+                "tone": "bad"
+              }
+            ],
+            "caption": "Nobody waits, and the check comes only at commit. On a row this busy, two of the three did their work for nothing."
+          }
         },
         {
           "id": "mvcc",
@@ -13531,7 +15172,79 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "MVCC: the auditor keeps reading the old versions",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "v",
+                "label": "versions kept of each row",
+                "columns": [
+                  "row",
+                  "in T1’s snapshot",
+                  "added by T2"
+                ],
+                "rows": [
+                  {
+                    "id": "A",
+                    "cells": [
+                      "A",
+                      "50",
+                      "30"
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "cells": [
+                      "B",
+                      "50",
+                      "70"
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "who",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1 · the auditor",
+                    "text": "50 + 50 = 100",
+                    "tone": "good"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2 · the transfer",
+                    "text": "adds versions, waits for no one"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "T1",
+                "to": "v.B.1",
+                "label": "reads this column",
+                "tone": "good"
+              },
+              {
+                "from": "T2",
+                "to": "v.B.2",
+                "label": "writes this one"
+              }
+            ],
+            "caption": "T2 does not overwrite: it adds. T1 stays on its column and its sum is right. The price is keeping old versions until no snapshot needs them."
+          }
         },
         {
           "id": "ssi",
@@ -13605,7 +15318,90 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "What SSI watches: who read what the other wrote",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "txs",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1",
+                    "text": "sets alice to 0"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2",
+                    "text": "sets bob to 0"
+                  }
+                ]
+              },
+              {
+                "kind": "table",
+                "id": "end",
+                "label": "T2 asks to commit",
+                "columns": [
+                  "mechanism",
+                  "sees the cycle?",
+                  "T2",
+                  "on call"
+                ],
+                "rows": [
+                  {
+                    "id": "si",
+                    "cells": [
+                      "snapshot isolation",
+                      "no",
+                      "commits",
+                      "0"
+                    ],
+                    "tone": "bad"
+                  },
+                  {
+                    "id": "ssi",
+                    "cells": [
+                      "SSI",
+                      "yes",
+                      "aborts",
+                      "1"
+                    ],
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "T1",
+                "to": "T2",
+                "label": "read bob first",
+                "tone": "warn",
+                "route": "curved",
+                "fromSide": "top",
+                "toSide": "top"
+              },
+              {
+                "from": "T2",
+                "to": "T1",
+                "label": "read alice first",
+                "tone": "warn",
+                "route": "straight",
+                "fromSide": "left",
+                "toSide": "right"
+              }
+            ],
+            "caption": "Each must come before the other, so no serial order exists. Snapshot isolation never asks; SSI does, and stops the commit that would close the cycle."
+          }
         },
         {
           "id": "single",
@@ -13679,7 +15475,71 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "One write lock for the whole database",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "db",
+                    "name": "write lock"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "note": "both read A = 100 from the same snapshot",
+                    "over": [
+                      "T1",
+                      "T2"
+                    ]
+                  },
+                  {
+                    "from": "T1",
+                    "to": "db",
+                    "text": "take it, write A = 70"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "db",
+                    "text": "COMMIT, give it back"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "db",
+                    "text": "take it?",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "db",
+                    "to": "T2",
+                    "text": "no: your snapshot is stale",
+                    "type": "return",
+                    "tone": "bad"
+                  },
+                  {
+                    "note": "restart, read 70,\nthen write 50",
+                    "over": "T2",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "With one writer at a time, writes are already in serial order. It suits an embedded, read-heavy database; many writers would queue."
+          }
         },
         {
           "id": "tradeoffs",
@@ -13753,7 +15613,68 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "What each mechanism pays with",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "cost",
+                "label": "when two transactions conflict",
+                "columns": [
+                  "mechanism",
+                  "on a conflict",
+                  "the price"
+                ],
+                "rows": [
+                  {
+                    "id": "lock",
+                    "cells": [
+                      "two-phase locking",
+                      "the later one waits",
+                      "waits, and deadlocks"
+                    ]
+                  },
+                  {
+                    "id": "occ",
+                    "cells": [
+                      "optimistic",
+                      "found at commit",
+                      "work thrown away and redone"
+                    ]
+                  },
+                  {
+                    "id": "si",
+                    "cells": [
+                      "MVCC snapshot",
+                      "the second writer aborts",
+                      "old versions, and write skew"
+                    ]
+                  },
+                  {
+                    "id": "ssi",
+                    "cells": [
+                      "MVCC + SSI",
+                      "a cycle aborts",
+                      "tracking reads, some retries"
+                    ]
+                  },
+                  {
+                    "id": "single",
+                    "cells": [
+                      "single writer",
+                      "writers queue",
+                      "one write at a time"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "caption": "Ask how often they conflict. Often, and waiting beats redoing; rarely, and checking late is almost free. Long reports want versions."
+          }
         }
       ]
     },
@@ -13763,6 +15684,10 @@
       "description": "Each concurrency-control algorithm as a flowchart: the path every statement takes lights up as the schedule runs.",
       "markdown": "### Inside the algorithms\n\nThe board shows *what* happens; the flowchart beside it shows *how the algorithm decides*. Every tick, the statement that runs walks a path through the flowchart: the blocks it visits glow, the pipes between them light, and each block says what happened there (\"T2 wants X(A); conflicts with S:T1\"). Blocks it did not visit show what they are for.\n\nEach step starts with one algorithm; move **Concurrency control** to switch the flowchart (and the simulation) to another, and change the **Workload** and **Schedule** freely. Open the **Code** tab for each algorithm's pseudocode: the lines of every visited block are highlighted, and clicking a block opens its line.\n\n| Algorithm | The decision that matters |\n|---|---|\n| **Two-phase locking** | *Compatible with held locks?* — if not, wait; and every wait asks *is there a cycle?* |\n| **Optimistic (OCC)** | Nothing is decided until commit: *did anything I read change since I started?* |\n| **MVCC** | Reads pick a version and never wait; writes ask *did someone commit this row after my snapshot?* SSI adds *would my commit close a dependency cycle?* |\n| **Single writer** | *Is the write lock free?* and *is my snapshot still current?* |\n\n> These are teaching sketches of the algorithms. Real engines add many refinements (lock upgrades and intention locks, predicate locks at index granularity, SIREAD locks, group commit, …).",
       "prompt": "You are a database-internals mentor. The learner sees one concurrency-control algorithm as a flowchart beside the transaction board. Ground every explanation in the highlighted path and the block texts for the current tick. Ask the learner to predict which branch the next statement will take before revealing it. Connect each decision to the pseudocode in the Code tab, and say clearly that these are teaching sketches of the algorithms, not product source code.",
+      "codeRef": {
+        "fileExpr": "concat('algo-', dbFamily(mechanism))",
+        "lineExpr": "0"
+      },
       "promptExpr": "dbContext(frame, dataTable('db'), concat('Schedule: ', dbOrderText(scenario, order), '.'))",
       "range": [
         [
@@ -16622,7 +18547,84 @@
               "prompt": "Explain the Single writer (SQLite WAL) flowchart at this tick: which path the statement took through it, why each decision went that way, and what the highlighted blocks' text says happened.",
               "visibleExpr": "mechanism == 4"
             }
-          ]
+          ],
+          "structure": {
+            "title": "Tick 6: the lock table and the cycle it hides",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "lock_table",
+                "label": "lock_table",
+                "columns": [
+                  "row",
+                  "granted",
+                  "waiting"
+                ],
+                "rows": [
+                  {
+                    "id": "A",
+                    "cells": [
+                      "A",
+                      "T1 (X)",
+                      "T2 (S)"
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "cells": [
+                      "B",
+                      "T2 (X)",
+                      "T1 (S)"
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "graph",
+                "id": "wait_for_graph",
+                "label": "wait_for_graph",
+                "labelAt": "left",
+                "directed": true,
+                "layout": "row",
+                "nodes": [
+                  {
+                    "id": "T1",
+                    "value": "T1"
+                  },
+                  {
+                    "id": "T2",
+                    "value": "T2",
+                    "tone": "bad"
+                  }
+                ],
+                "edges": [
+                  [
+                    "T1",
+                    "T2"
+                  ],
+                  [
+                    "T2",
+                    "T1"
+                  ]
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "lock_table",
+                "to": "wait_for_graph",
+                "label": "who waits for whom"
+              }
+            ],
+            "legend": [
+              "X: exclusive lock, held by a writer",
+              "S: shared lock, asked for by a reader"
+            ],
+            "caption": "Each waiting entry adds an edge from the waiter to the holder. T2’s request closes the loop, so has_cycle_through(T2) is true and T2 is aborted."
+          }
         },
         {
           "id": "inside-occ",
@@ -16696,7 +18698,91 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "Validating T2: did anything it read change?",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "tx",
+                "title": "T2, at commit",
+                "frame": true,
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "value",
+                    "id": "start",
+                    "label": "tx.start",
+                    "labelAt": "left",
+                    "value": 0
+                  },
+                  {
+                    "kind": "map",
+                    "id": "read_set",
+                    "label": "read_set",
+                    "header": [
+                      "row",
+                      "commit_ts"
+                    ],
+                    "entries": [
+                      {
+                        "key": "hits",
+                        "value": 0
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "map",
+                    "id": "write_set",
+                    "label": "write_set (private)",
+                    "header": [
+                      "row",
+                      "value"
+                    ],
+                    "entries": [
+                      {
+                        "key": "hits",
+                        "value": 110
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "box",
+                "id": "latest",
+                "title": "hits, as committed now",
+                "text": "value 110 · commit_ts 1 (T1)",
+                "tone": "warn"
+              },
+              {
+                "kind": "box",
+                "id": "verdict",
+                "title": "1 > 0: validation failed",
+                "text": "drop write_set and retry",
+                "tone": "bad"
+              }
+            ],
+            "links": [
+              {
+                "from": "read_set.hits",
+                "to": "latest",
+                "label": "look up again"
+              },
+              {
+                "from": "latest",
+                "to": "verdict",
+                "label": "newer than tx.start",
+                "tone": "bad"
+              }
+            ],
+            "caption": "T2 read version 0 and T1 has since committed version 1. Its private 110 is thrown away; nobody ever saw it."
+          }
         },
         {
           "id": "inside-si",
@@ -16770,7 +18856,100 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "T2 may read the old version, not write over the new",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "list",
+                "id": "versions",
+                "label": "row A: versions",
+                "null": false,
+                "head": false,
+                "items": [
+                  {
+                    "id": "v0",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 100
+                      },
+                      {
+                        "name": "by",
+                        "value": "ts 0"
+                      }
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "v1",
+                    "fields": [
+                      {
+                        "name": "value",
+                        "value": 70
+                      },
+                      {
+                        "name": "by",
+                        "value": "ts 1 · T1"
+                      }
+                    ],
+                    "tone": "bad"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "t2",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "read",
+                    "title": "read(T2, A)",
+                    "text": "newest with ts ≤ 0: 100",
+                    "tone": "good"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "write",
+                    "title": "write(T2, A, 80)",
+                    "text": "latest ts 1 > 0: abort",
+                    "tone": "bad"
+                  }
+                ]
+              },
+              {
+                "kind": "value",
+                "id": "snapshot",
+                "label": "T2.snapshot",
+                "labelAt": "left",
+                "value": 0
+              }
+            ],
+            "links": [
+              {
+                "from": "read",
+                "to": "versions.v0",
+                "label": "returns",
+                "tone": "good"
+              },
+              {
+                "from": "write",
+                "to": "versions.v1",
+                "label": "compares with",
+                "tone": "bad"
+              }
+            ],
+            "legend": [
+              "ts: commit timestamp, 0 for the starting data"
+            ],
+            "caption": "Reading picks a version and never waits. Writing needs the newest one to be inside the snapshot: the first updater wins."
+          }
         },
         {
           "id": "inside-ssi",
@@ -16844,7 +19023,96 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "The commit check: does T2 close a cycle?",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "sets",
+                "label": "what each one touched",
+                "columns": [
+                  "tx",
+                  "read",
+                  "wrote",
+                  "state"
+                ],
+                "rows": [
+                  {
+                    "id": "T1",
+                    "cells": [
+                      "T1",
+                      "alice, bob",
+                      "alice",
+                      "committed"
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "T2",
+                    "cells": [
+                      "T2",
+                      "alice, bob",
+                      "bob",
+                      "committing"
+                    ],
+                    "tone": "warn"
+                  }
+                ]
+              },
+              {
+                "kind": "graph",
+                "id": "deps",
+                "label": "must come before",
+                "labelAt": "left",
+                "directed": true,
+                "layout": "row",
+                "nodes": [
+                  {
+                    "id": "T1",
+                    "value": "T1"
+                  },
+                  {
+                    "id": "T2",
+                    "value": "T2",
+                    "tone": "bad"
+                  }
+                ],
+                "edges": [
+                  [
+                    "T1",
+                    "T2"
+                  ],
+                  [
+                    "T2",
+                    "T1"
+                  ]
+                ]
+              },
+              {
+                "kind": "box",
+                "id": "verdict",
+                "title": "closes_dependency_cycle(T2)",
+                "text": "true: serialization failure",
+                "tone": "bad"
+              }
+            ],
+            "links": [
+              {
+                "from": "sets",
+                "to": "deps",
+                "label": "read it before the other wrote it"
+              },
+              {
+                "from": "deps",
+                "to": "verdict"
+              }
+            ],
+            "caption": "The write checks passed, as the rows differ. Reading a row the other then changed puts you before it, and here that holds both ways."
+          }
         },
         {
           "id": "inside-single",
@@ -16918,7 +19186,98 @@
               "reset": true,
               "valueExpr": "retry ? 'yes' : 'no'"
             }
-          ]
+          ],
+          "structure": {
+            "title": "The lock is free, but T2 is looking at the past",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "state",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "value",
+                    "id": "holder",
+                    "label": "writer_lock.holder",
+                    "value": "None",
+                    "tone": "good"
+                  },
+                  {
+                    "kind": "value",
+                    "id": "last",
+                    "label": "last_commit_ts",
+                    "value": 1
+                  },
+                  {
+                    "kind": "value",
+                    "id": "snap",
+                    "label": "T2.snapshot",
+                    "value": 0,
+                    "tone": "bad"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "checks",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "c1",
+                    "title": "1. held by another?",
+                    "text": "no: go on",
+                    "tone": "good"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "c2",
+                    "title": "2. snapshot < last commit?",
+                    "text": "0 < 1: SQLITE_BUSY_SNAPSHOT",
+                    "tone": "bad"
+                  }
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "wal",
+                "label": "wal",
+                "items": [
+                  {
+                    "id": "t1",
+                    "value": "A = 70"
+                  },
+                  {
+                    "id": "c",
+                    "value": "commit T1"
+                  }
+                ],
+                "indices": false
+              }
+            ],
+            "links": [
+              {
+                "from": "holder",
+                "to": "c1"
+              },
+              {
+                "from": [
+                  "last",
+                  "snap"
+                ],
+                "to": "c2",
+                "tone": "bad"
+              }
+            ],
+            "caption": "T2’s read of 100 is missing from this log, so a write based on it would lose T1’s. T2 begins again with snapshot 1 and reads 70."
+          }
         }
       ]
     }

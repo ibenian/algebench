@@ -1522,7 +1522,9 @@ export type StructureShape =
   | StructureTree
   | StructureHeap
   | StructureTrie
-  | StructureGraph;
+  | StructureGraph
+  | StructureSequence
+  | StructureDecision;
 /**
  * A semantic emphasis: accent (the focus), good (found, done), warn (being examined), bad (rejected, conflict), info, muted (discarded, out of range).
  */
@@ -1575,6 +1577,256 @@ export type StructureTreeNode =
        * Trie: a word ends here (drawn with a double ring).
        */
       end?: boolean;
+    };
+/**
+ * One step of a sequence diagram: a message {from, to, text, type}, a note {note, over} or a fragment {fragment, label, messages, else}.
+ */
+export type StructureSequenceStep =
+  | {
+      id?: string;
+      from: string;
+      /**
+       * Its own lifeline for a message to itself.
+       */
+      to: string;
+      /**
+       * The label on the arrow: a call `name(args)`, a reply its value.
+       */
+      text?: string;
+      /**
+       * sync: a call (default); async: a signal; return: the reply; create: makes the receiver.
+       */
+      type?: 'sync' | 'async' | 'return' | 'create';
+      tone?: StructureTone;
+    }
+  | {
+      id?: string;
+      /**
+       * A comment, in a dog-eared box.
+       */
+      note: string;
+      /**
+       * The lifeline it sits over, or the two it spans.
+       */
+      over: string | [string] | [string, string];
+      tone?: StructureTone;
+    }
+  | {
+      id?: string;
+      fragment: 'alt' | 'opt' | 'loop' | 'par' | 'break' | 'critical';
+      /**
+       * The guard, in brackets: [estimate ≥ limit], [for each key].
+       */
+      label?: string;
+      messages: StructureSequenceStep[];
+      /**
+       * alt's other operands, each with its guard ([else]).
+       */
+      else?: {
+        label?: string;
+        messages?: StructureSequenceStep[];
+      }[];
+      tone?: StructureTone;
+    };
+/**
+ * A question {question, branches} or a leaf {choose, time, space, why, best}.
+ */
+export type StructureDecisionNode =
+  | {
+      id?: string;
+      /**
+       * A short question about the input or the constraints, ending in ?
+       */
+      question: string;
+      /**
+       * @minItems 1
+       * @maxItems 6
+       */
+      branches:
+        | [
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            }
+          ]
+        | [
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            }
+          ]
+        | [
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            }
+          ]
+        | [
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            }
+          ]
+        | [
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            }
+          ]
+        | [
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            },
+            {
+              /**
+               * The answer that takes this branch: yes, no, n ≤ 10⁴, sorted, …
+               */
+              label: string;
+              then: StructureDecisionNode;
+            }
+          ];
+      tone?: StructureTone;
+    }
+  | {
+      id?: string;
+      /**
+       * The approach (algorithm, data structure) to use.
+       */
+      choose: string;
+      /**
+       * Its time complexity: O(n log n).
+       */
+      time?: string;
+      /**
+       * Its space complexity: O(1).
+       */
+      space?: string;
+      /**
+       * A few words on why it fits this branch.
+       */
+      why?: string;
+      /**
+       * The one to pick for the problem at hand.
+       */
+      best?: boolean;
+      tone?: StructureTone;
     };
 /**
  * 3D axis ranges as [[xMin,xMax],[yMin,yMax],[zMin,zMax]].
@@ -2600,6 +2852,7 @@ export interface Step {
    * Optional expression returning markdown for the step caption. Re-evaluated on navigation and slider changes. Falls back to description if evaluation fails.
    */
   descriptionExpr?: string;
+  structure?: StructureDiagram;
   codeRef?: CodeRef3;
 }
 /**
@@ -2738,254 +2991,31 @@ export interface VirtualTime {
   expr: string;
 }
 /**
- * Overrides the scene codeRef while this step is shown, e.g. a step that plays its own data table: the Code panel follows this file and line instead.
- */
-export interface CodeRef3 {
-  /**
-   * ID of a lesson codeFiles entry.
-   */
-  file?: string;
-  /**
-   * Expression returning a codeFiles ID. Overrides file when present.
-   */
-  fileExpr?: string;
-  /**
-   * One-based source line to open in the Code tab.
-   */
-  line?: number;
-  /**
-   * Expression returning a one-based source line. Overrides line when present.
-   */
-  lineExpr?: string;
-  /**
-   * SCENE / STEP codeRef. Expression returning the call-site lines of the calls still waiting to return, outermost first (e.g. [11, 8, 8] for backtrack(0) and two recursive calls). The Code tab keeps an arrow from each to callEntryLine until that call returns, deeper calls bowing further out. Needs callEntryLine.
-   */
-  callsExpr?: string;
-  /**
-   * SCENE / STEP codeRef. The line a call made from a callsExpr line lands on: the called function's first line.
-   */
-  callEntryLine?: number;
-  /**
-   * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
-   */
-  returnsExpr?: string;
-  /**
-   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
-   */
-  codeNames?: {
-    [k: string]: string;
-  };
-}
-/**
- * General discrete state player bound to an existing integer slider. No algorithm knowledge.
- */
-export interface StepPlayback {
-  slider: string;
-  intervalMs?: number;
-  /**
-   * Show a playback speed selector (0.25× to 4× of intervalMs).
-   */
-  speedControl?: boolean;
-}
-/**
- * The code this scene executes: the file (or a per-state fileExpr) and the active line (or lineExpr). The Code panel follows that file when it changes and marks the line only there. Without it, an open file's activeLineExpr applies.
- */
-export interface CodeRef4 {
-  /**
-   * ID of a lesson codeFiles entry.
-   */
-  file?: string;
-  /**
-   * Expression returning a codeFiles ID. Overrides file when present.
-   */
-  fileExpr?: string;
-  /**
-   * One-based source line to open in the Code tab.
-   */
-  line?: number;
-  /**
-   * Expression returning a one-based source line. Overrides line when present.
-   */
-  lineExpr?: string;
-  /**
-   * SCENE / STEP codeRef. Expression returning the call-site lines of the calls still waiting to return, outermost first (e.g. [11, 8, 8] for backtrack(0) and two recursive calls). The Code tab keeps an arrow from each to callEntryLine until that call returns, deeper calls bowing further out. Needs callEntryLine.
-   */
-  callsExpr?: string;
-  /**
-   * SCENE / STEP codeRef. The line a call made from a callsExpr line lands on: the called function's first line.
-   */
-  callEntryLine?: number;
-  /**
-   * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
-   */
-  returnsExpr?: string;
-  /**
-   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
-   */
-  codeNames?: {
-    [k: string]: string;
-  };
-}
-export interface CodeFile {
-  id: string;
-  path: string;
-  language?: string;
-  source: string;
-  /**
-   * Expression returning a one-based active line or array of simultaneously active lines. Evaluated on lesson navigation and slider changes, not every frame. Zero or an empty array clears the markers.
-   */
-  activeLineExpr?: string;
-  locations?: {
-    line: number;
-    scene: string;
-    step: string;
-    snapshot?: number;
-    label?: string;
-  }[];
-  marks?: {
-    line: number;
-    startColumn: number;
-    endColumn: number;
-    color?: 'gold' | 'blue' | 'green' | 'pink';
-  }[];
-  /**
-   * Buttons offered when a listed line is selected in the Code tab. Each sets lesson sliders; string values are expressions evaluated in the current scene scope (e.g. 'frame + 1'). Use for 'Crash at this line' style what-if controls.
-   */
-  lineActions?: {
-    line: number;
-    label: string;
-    /**
-     * Scene id this action applies to; omitted applies to every scene that has the sliders.
-     */
-    scene?: string;
-    set: {
-      [k: string]: number | string;
-    };
-  }[];
-  /**
-   * The code's teaching structure: consecutive line ranges, each a step of the idea with a short title. The Code tab can show them, switched by icons in its title bar: plain code, titles only, titles over blocks the size of the hidden code, or titles over the code, and the tutor elaborates on a section rather than on loose lines. Ranges are ordered and do not overlap; lines outside every section are left as they are.
-   */
-  sections?: {
-    id: string;
-    /**
-     * What this part of the code does, in a few words ("Mark every node new").
-     */
-    title: string;
-    /**
-     * First line, one-based.
-     */
-    from: number;
-    /**
-     * Last line, inclusive.
-     */
-    to: number;
-    /**
-     * Guidance that stands without the code: what this part must achieve, for a learner who has not seen it yet.
-     */
-    hint?: string;
-    /**
-     * What the tutor is asked when the learner asks about this section; the section's code and the current state are sent with it.
-     */
-    prompt?: string;
-  }[];
-  /**
-   * Groups of functions that solve the same problem in different ways, for Type along's Alternatives view: a learner on any member's code can set it beside another member, or beside their own code, and have the tutor compare the approaches. A group is declared once, in any file; its members may be in other files. The view is offered, with its count, only on code that is a member of a group.
-   */
-  alternatives?: {
-    id: string;
-    /**
-     * The problem every member solves, in a few words ("Detect a cycle").
-     */
-    title: string;
-    /**
-     * What the tutor should bring out when comparing two members: the trade-offs that matter, what each handles that another doesn't.
-     */
-    prompt?: string;
-    /**
-     * @minItems 2
-     */
-    members: [
-      {
-        /**
-         * The code file's id; omitted for the file declaring the group.
-         */
-        file?: string;
-        /**
-         * The top-level function's name, as its def writes it.
-         */
-        function: string;
-        /**
-         * The approach in a few words, shown in the pickers ("DFS with three states").
-         */
-        label: string;
-        /**
-         * One or two sentences on how it works and what it costs, for the tutor.
-         */
-        approach?: string;
-        /**
-         * When to choose it over the others.
-         */
-        when?: string;
-      },
-      {
-        /**
-         * The code file's id; omitted for the file declaring the group.
-         */
-        file?: string;
-        /**
-         * The top-level function's name, as its def writes it.
-         */
-        function: string;
-        /**
-         * The approach in a few words, shown in the pickers ("DFS with three states").
-         */
-        label: string;
-        /**
-         * One or two sentences on how it works and what it costs, for the tutor.
-         */
-        approach?: string;
-        /**
-         * When to choose it over the others.
-         */
-        when?: string;
-      },
-      ...{
-        /**
-         * The code file's id; omitted for the file declaring the group.
-         */
-        file?: string;
-        /**
-         * The top-level function's name, as its def writes it.
-         */
-        function: string;
-        /**
-         * The approach in a few words, shown in the pickers ("DFS with three states").
-         */
-        label: string;
-        /**
-         * One or two sentences on how it works and what it costs, for the tutor.
-         */
-        approach?: string;
-        /**
-         * When to choose it over the others.
-         */
-        when?: string;
-      }[]
-    ];
-  }[];
-  structure?: StructureDiagram;
-  recipe?: StructureDiagram1;
-  /**
-   * Hyper-comments the Code tab shows on hover, under a symbol's value as documentation. An entry with a name documents that variable, function, class or expression key (as the code writes it, without spaces) wherever it appears; with line/endLine too it documents it only on those lines, overriding the file-wide entry (a local name hiding an outer one). An entry without a name documents a region: lines line–endLine (a block), or columns col–endCol of that line (an expression); pointing at it shows a faint dotted underline and the text. The reader can turn them off in the Code tab's view settings.
-   */
-  annotations?: CodeAnnotation[];
-}
-/**
- * A diagram of the data structures this file works on, shown in the Code tab's Structure view.
+ * The step's own illustration, for a step with no code file of its own or one whose picture differs from its file's: drawn first on the Code panel's Illustration tab while the step is shown, and previewed on its row in the scene tree.
  */
 export interface StructureDiagram {
   title?: string;
   caption?: string;
+  /**
+   * What the symbols in the figure stand for, a short key under the caption: ["n: the words in the list"], or {"n": "the words in the list"}.
+   */
+  legend?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string, string]
+    | {
+        [k: string]: string;
+      };
   /**
    * How the top-level items are arranged (default column).
    */
@@ -3887,6 +3917,1772 @@ export interface StructureGraph {
   directed?: boolean;
   layout?: 'layered' | 'circle' | 'grid' | 'row';
   dir?: 'down' | 'right';
+  /**
+   * How vertices are drawn: circles (default, for values) or rounded boxes as wide as each name (modules, functions, tasks). Long names get boxes either way.
+   */
+  shape?: 'circle' | 'box';
+}
+/**
+ * A UML sequence diagram: lifelines left to right, messages top to bottom in time order. Calls draw solid with a filled head, signals solid with an open head, replies and creations dashed; a call opens an activation bar on its receiver until the receiver's reply. Notes are comments over lifelines; fragments (alt, opt, loop, par, break, critical) frame the messages they hold.
+ */
+export interface StructureSequence {
+  kind: 'sequence';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  /**
+   * The lifelines, left to right in the order they first take part.
+   *
+   * @maxItems 16
+   */
+  participants:
+    | []
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ]
+    | [
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        },
+        {
+          id: string;
+          /**
+           * Shown in its head: an object as `name: Type`, an actor by its role.
+           */
+          name?: string;
+          /**
+           * object (a box, the default) or actor (a stick figure: a person or an outside system).
+           */
+          type?: 'object' | 'actor';
+          tone?: StructureTone;
+        }
+      ];
+  /**
+   * In time order: messages, notes and fragments.
+   */
+  messages: StructureSequenceStep[];
+  /**
+   * Number the calls and signals (1:, 2:, …; replies are not numbered). Default true.
+   */
+  numbered?: boolean;
+}
+/**
+ * A decision tree for choosing among approaches, drawn top down: questions in boxes, each branch labelled with the answer that takes it, leaves as cards naming the approach with its time and space complexity and why; the best leaf is marked.
+ */
+export interface StructureDecision {
+  kind: 'decision';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  root: StructureDecisionNode;
 }
 export interface StructureLink {
   /**
@@ -3940,11 +5736,346 @@ export interface StructureHighlight {
   style?: 'fill' | 'outline';
 }
 /**
- * The file's Algorithm Recipe: its procedure as a minimal ordered list of action steps (initialize, loop, update, return) a learner can glance at and rebuild the algorithm from memory, without its code or an example. A structure diagram, usually a column of boxes joined by arrows (a loop or branch only where essential), with a one-sentence mnemonic as its caption. Shown first on the Code tab's Illustration tab, above the illustration.
+ * Overrides the scene codeRef while this step is shown, e.g. a step that plays its own data table: the Code panel follows this file and line instead.
+ */
+export interface CodeRef3 {
+  /**
+   * ID of a lesson codeFiles entry.
+   */
+  file?: string;
+  /**
+   * Expression returning a codeFiles ID. Overrides file when present.
+   */
+  fileExpr?: string;
+  /**
+   * One-based source line to open in the Code tab.
+   */
+  line?: number;
+  /**
+   * Expression returning a one-based source line. Overrides line when present.
+   */
+  lineExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Expression returning the call-site lines of the calls still waiting to return, outermost first (e.g. [11, 8, 8] for backtrack(0) and two recursive calls). The Code tab keeps an arrow from each to callEntryLine until that call returns, deeper calls bowing further out. Needs callEntryLine.
+   */
+  callsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. The line a call made from a callsExpr line lands on: the called function's first line.
+   */
+  callEntryLine?: number;
+  /**
+   * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
+   */
+  returnsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
+   */
+  codeNames?: {
+    [k: string]: string;
+  };
+}
+/**
+ * General discrete state player bound to an existing integer slider. No algorithm knowledge.
+ */
+export interface StepPlayback {
+  slider: string;
+  intervalMs?: number;
+  /**
+   * Show a playback speed selector (0.25× to 4× of intervalMs).
+   */
+  speedControl?: boolean;
+}
+/**
+ * The code this scene executes: the file (or a per-state fileExpr) and the active line (or lineExpr). The Code panel follows that file when it changes and marks the line only there. Without it, an open file's activeLineExpr applies.
+ */
+export interface CodeRef4 {
+  /**
+   * ID of a lesson codeFiles entry.
+   */
+  file?: string;
+  /**
+   * Expression returning a codeFiles ID. Overrides file when present.
+   */
+  fileExpr?: string;
+  /**
+   * One-based source line to open in the Code tab.
+   */
+  line?: number;
+  /**
+   * Expression returning a one-based source line. Overrides line when present.
+   */
+  lineExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Expression returning the call-site lines of the calls still waiting to return, outermost first (e.g. [11, 8, 8] for backtrack(0) and two recursive calls). The Code tab keeps an arrow from each to callEntryLine until that call returns, deeper calls bowing further out. Needs callEntryLine.
+   */
+  callsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. The line a call made from a callsExpr line lands on: the called function's first line.
+   */
+  callEntryLine?: number;
+  /**
+   * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
+   */
+  returnsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
+   */
+  codeNames?: {
+    [k: string]: string;
+  };
+}
+export interface CodeFile {
+  id: string;
+  path: string;
+  language?: string;
+  source: string;
+  /**
+   * Expression returning a one-based active line or array of simultaneously active lines. Evaluated on lesson navigation and slider changes, not every frame. Zero or an empty array clears the markers.
+   */
+  activeLineExpr?: string;
+  locations?: {
+    line: number;
+    scene: string;
+    step: string;
+    snapshot?: number;
+    label?: string;
+  }[];
+  marks?: {
+    line: number;
+    startColumn: number;
+    endColumn: number;
+    color?: 'gold' | 'blue' | 'green' | 'pink';
+  }[];
+  /**
+   * Lines whose text follows the lesson's sliders in one scene: the Code tab shows the expression's text in place of the authored line while that scene is open (the statement setting an isolation level, as the selected database writes it). One line each, so line numbers never move; the authored text shows elsewhere, and when the expression gives none.
+   */
+  lineTexts?: {
+    line: number;
+    /**
+     * The scene id it applies to.
+     */
+    scene: string;
+    /**
+     * Expression returning the line's text.
+     */
+    textExpr: string;
+  }[];
+  /**
+   * Buttons offered when a listed line is selected in the Code tab. Each sets lesson sliders; string values are expressions evaluated in the current scene scope (e.g. 'frame + 1'). Use for 'Crash at this line' style what-if controls.
+   */
+  lineActions?: {
+    line: number;
+    label: string;
+    /**
+     * Scene id this action applies to; omitted applies to every scene that has the sliders.
+     */
+    scene?: string;
+    set: {
+      [k: string]: number | string;
+    };
+  }[];
+  /**
+   * The code's teaching structure: consecutive line ranges, each a step of the idea with a short title. The Code tab can show them, switched by icons in its title bar: plain code, titles only, titles over blocks the size of the hidden code, or titles over the code, and the tutor elaborates on a section rather than on loose lines. Ranges are ordered and do not overlap; lines outside every section are left as they are.
+   */
+  sections?: {
+    id: string;
+    /**
+     * What this part of the code does, in a few words ("Mark every node new").
+     */
+    title: string;
+    /**
+     * First line, one-based.
+     */
+    from: number;
+    /**
+     * Last line, inclusive.
+     */
+    to: number;
+    /**
+     * Guidance that stands without the code: what this part must achieve, for a learner who has not seen it yet.
+     */
+    hint?: string;
+    /**
+     * What the tutor is asked when the learner asks about this section; the section's code and the current state are sent with it.
+     */
+    prompt?: string;
+  }[];
+  /**
+   * Groups of functions that solve the same problem in different ways, for Type along's Alternatives view: a learner on any member's code can set it beside another member, or beside their own code, and have the tutor compare the approaches. A group is declared once, in any file; its members may be in other files. The view is offered, with its count, only on code that is a member of a group.
+   */
+  alternatives?: {
+    id: string;
+    /**
+     * The problem every member solves, in a few words ("Detect a cycle").
+     */
+    title: string;
+    /**
+     * What the tutor should bring out when comparing two members: the trade-offs that matter, what each handles that another doesn't.
+     */
+    prompt?: string;
+    /**
+     * @minItems 2
+     */
+    members: [
+      {
+        /**
+         * The code file's id; omitted for the file declaring the group.
+         */
+        file?: string;
+        /**
+         * The top-level function's name, as its def writes it.
+         */
+        function: string;
+        /**
+         * The approach in a few words, shown in the pickers ("DFS with three states").
+         */
+        label: string;
+        /**
+         * One or two sentences on how it works and what it costs, for the tutor.
+         */
+        approach?: string;
+        /**
+         * When to choose it over the others.
+         */
+        when?: string;
+      },
+      {
+        /**
+         * The code file's id; omitted for the file declaring the group.
+         */
+        file?: string;
+        /**
+         * The top-level function's name, as its def writes it.
+         */
+        function: string;
+        /**
+         * The approach in a few words, shown in the pickers ("DFS with three states").
+         */
+        label: string;
+        /**
+         * One or two sentences on how it works and what it costs, for the tutor.
+         */
+        approach?: string;
+        /**
+         * When to choose it over the others.
+         */
+        when?: string;
+      },
+      ...{
+        /**
+         * The code file's id; omitted for the file declaring the group.
+         */
+        file?: string;
+        /**
+         * The top-level function's name, as its def writes it.
+         */
+        function: string;
+        /**
+         * The approach in a few words, shown in the pickers ("DFS with three states").
+         */
+        label: string;
+        /**
+         * One or two sentences on how it works and what it costs, for the tutor.
+         */
+        approach?: string;
+        /**
+         * When to choose it over the others.
+         */
+        when?: string;
+      }[]
+    ];
+  }[];
+  structure?: StructureDiagram1;
+  recipe?: StructureDiagram2;
+  /**
+   * Hyper-comments the Code tab shows on hover, under a symbol's value as documentation. An entry with a name documents that variable, function, class or expression key (as the code writes it, without spaces) wherever it appears; with line/endLine too it documents it only on those lines, overriding the file-wide entry (a local name hiding an outer one). An entry without a name documents a region: lines line–endLine (a block), or columns col–endCol of that line (an expression); pointing at it shows a faint dotted underline and the text. The reader can turn them off in the Code tab's view settings.
+   */
+  annotations?: CodeAnnotation[];
+}
+/**
+ * A diagram of the data structures this file works on, shown in the Code tab's Structure view.
  */
 export interface StructureDiagram1 {
   title?: string;
   caption?: string;
+  /**
+   * What the symbols in the figure stand for, a short key under the caption: ["n: the words in the list"], or {"n": "the words in the list"}.
+   */
+  legend?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string, string]
+    | {
+        [k: string]: string;
+      };
+  /**
+   * How the top-level items are arranged (default column).
+   */
+  layout?: 'row' | 'column' | 'grid';
+  gap?: 'sm' | 'md' | 'lg';
+  align?: 'start' | 'center' | 'end';
+  columns?: number;
+  /**
+   * @minItems 1
+   */
+  items: [StructureShape, ...StructureShape[]];
+  /**
+   * Visual Cue: the elements shown from the start, before the learner's code reveals any (the inputs the problem gives). Everything else appears as the coach reveals it.
+   */
+  given?: string[];
+  /**
+   * Relationships drawn as routed arrows between any two addressed elements; from/to may list several (one-to-many).
+   */
+  links?: StructureLink[];
+  /**
+   * Named pointers (i, lo, mid, head) pointing at an element from a side.
+   */
+  pointers?: StructurePointer[];
+  /**
+   * A span of elements from one to another: a bracket under it (default), a dashed box around it, or a shade behind it.
+   */
+  ranges?: StructureRange[];
+  /**
+   * Emphasis on elements: fill (tint the element) or outline (a ring around it).
+   */
+  highlights?: StructureHighlight[];
+}
+/**
+ * The file's Algorithm Recipe: its procedure as a minimal ordered list of action steps (initialize, loop, update, return) a learner can glance at and rebuild the algorithm from memory, without its code or an example. A structure diagram, usually a column of boxes joined by arrows (a loop or branch only where essential), with a one-sentence mnemonic as its caption. Shown first on the Code tab's Illustration tab, above the illustration.
+ */
+export interface StructureDiagram2 {
+  title?: string;
+  caption?: string;
+  /**
+   * What the symbols in the figure stand for, a short key under the caption: ["n: the words in the list"], or {"n": "the words in the list"}.
+   */
+  legend?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string, string]
+    | {
+        [k: string]: string;
+      };
   /**
    * How the top-level items are arranged (default column).
    */

@@ -395,6 +395,10 @@
           "type": "string",
           "description": "Optional expression returning markdown for the step caption. Re-evaluated on navigation and slider changes. Falls back to description if evaluation fails."
         },
+        "structure": {
+          "$ref": "#/$defs/structureDiagram",
+          "description": "The step's own illustration, for a step with no code file of its own or one whose picture differs from its file's: drawn first on the Code panel's Illustration tab while the step is shown, and previewed on its row in the scene tree."
+        },
         "codeRef": {
           "$ref": "#/$defs/codeRef",
           "description": "Overrides the scene codeRef while this step is shown, e.g. a step that plays its own data table: the Code panel follows this file and line instead."
@@ -3556,6 +3560,35 @@
               "line",
               "startColumn",
               "endColumn"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "lineTexts": {
+          "type": "array",
+          "description": "Lines whose text follows the lesson's sliders in one scene: the Code tab shows the expression's text in place of the authored line while that scene is open (the statement setting an isolation level, as the selected database writes it). One line each, so line numbers never move; the authored text shows elsewhere, and when the expression gives none.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "scene": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The scene id it applies to."
+              },
+              "textExpr": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Expression returning the line's text."
+              }
+            },
+            "required": [
+              "line",
+              "scene",
+              "textExpr"
             ],
             "additionalProperties": false
           }

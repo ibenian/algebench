@@ -7,7 +7,7 @@ export type PreviewKind = 'recipe' | 'structure';
 /** The slice of the lesson a preview reads: the step's code file, as the Code panel resolves it. */
 export interface PreviewSpec {
     codeFiles?: { id: string; path: string; structure?: unknown; recipe?: unknown; locations?: { scene?: string; step?: string }[] }[];
-    scenes?: { id?: string; codeRef?: { file?: string; fileExpr?: string }; steps?: { id?: string; codeRef?: { file?: string; fileExpr?: string; lineExpr?: string } }[] }[];
+    scenes?: { id?: string; codeRef?: { file?: string; fileExpr?: string }; steps?: { id?: string; title?: string; structure?: unknown; codeRef?: { file?: string; fileExpr?: string; lineExpr?: string } }[] }[];
 }
 
 /** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). Step -1: the scene's.
@@ -33,11 +33,28 @@ export function previewStep(spec: PreviewSpec, sceneIdx: number, file: object): 
 
 export type Diagram = Record<string, unknown>;
 
+/** The illustration a step carries itself (its `structure`), not its code file's; null without one. */
+export function stepIllustration(spec: PreviewSpec | null | undefined, sceneIdx: number, stepIdx: number): Diagram | null {
+    const d = spec?.scenes?.[sceneIdx]?.steps?.[stepIdx]?.structure;
+    return d && typeof d === 'object' && !Array.isArray(d) ? d as Diagram : null;
+}
+
+/** What a step's row previews of one kind: its own illustration, else its code file's, on the one step that carries it. */
+export function previewDiagram(spec: PreviewSpec, sceneIdx: number, stepIdx: number, kind: PreviewKind): Diagram | null {
+    const own = kind === 'structure' ? stepIllustration(spec, sceneIdx, stepIdx) : null;
+    if (own) return own;
+    const file = stepCodeFile(spec, sceneIdx, stepIdx);
+    return file && previewStep(spec, sceneIdx, file) === stepIdx ? (file[kind] as Diagram | undefined) ?? null : null;
+}
+
 /** A scene's visualizations of one kind, in lesson order (the scene's own code file, then each step's), each once:
- *  a file several steps show, or one drawn twice under two names, counts once, from the step previewStep names. */
+ *  a file several steps show, or one drawn twice under two names, counts once, from the step previewStep names. A step's
+ *  own illustration comes first at its step, with no path (it is the step's, not a file's). */
 export function sceneVisuals(spec: PreviewSpec, sceneIdx: number, kind: PreviewKind): {diagram: Diagram; path: string; step: number}[] {
     const steps = spec.scenes?.[sceneIdx]?.steps?.length ?? 0, seen = new Set<string>(), out: {diagram: Diagram; path: string; step: number}[] = [];
     for (let j = -1; j < steps; j++) {
+        const own = kind === 'structure' ? stepIllustration(spec, sceneIdx, j) : null, ownKey = own ? JSON.stringify(own) : '';
+        if (own && !seen.has(ownKey)) {seen.add(ownKey);out.push({diagram: own, path: '', step: j});}
         const file = stepCodeFile(spec, sceneIdx, j), diagram = file?.[kind] as Diagram | undefined;
         if (!file || !diagram) continue;
         const key = JSON.stringify(diagram);

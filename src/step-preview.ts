@@ -7,7 +7,7 @@
 import { RECIPE_ICON, ILLUSTRATION_ICON } from '/icons.js';
 import { renderStructure } from '/structure/view.js';
 import { focusIllustration } from '/code-panel.js';
-import { previewStep, stepCodeFile, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
+import { previewDiagram, stepCodeFile, stepIllustration, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
 
 const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
     { kind: 'recipe', icon: RECIPE_ICON, name: 'Algorithm Recipe' },
@@ -15,13 +15,12 @@ const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
 ];
 
 /**
- * The visualizations a step's code file has, in the order their icons show. Only on one step per file (previewStep:
- * the step that runs it, else the first that shows it): other steps showing the same code would repeat the pictures.
+ * The visualizations a step's row shows, in the order their icons show: the step's own illustration, and its code file's
+ * on only one step per file (previewStep: the step that runs it, else the first that shows it), as other steps showing
+ * the same code would repeat the pictures.
  */
 export function stepPreviews(spec: PreviewSpec, sceneIdx: number, stepIdx: number): PreviewKind[] {
-    const file = stepCodeFile(spec, sceneIdx, stepIdx);
-    if (!file || previewStep(spec, sceneIdx, file) !== stepIdx) return [];
-    return KINDS.filter(k => file[k.kind]).map(k => k.kind);
+    return KINDS.filter(k => previewDiagram(spec, sceneIdx, stepIdx, k.kind)).map(k => k.kind);
 }
 
 // One card, shared by every icon: shown on hover, kept while the pointer is on the icon or the card.
@@ -105,7 +104,7 @@ function showPreview(anchor: HTMLElement, name: string, diagram: unknown, go: ()
 }
 
 /**
- * The icons for a step's row: one per visualization its code file has, none without. `navigate` goes to the step
+ * The icons for a step's row: one per visualization it or its code file has, none without. `navigate` goes to the step
  * (the scene tree's own navigation); then the Code panel shows the visualization.
  */
 export function stepPreviewIcons(spec: PreviewSpec, sceneIdx: number, stepIdx: number, navigate: () => void): HTMLElement | null {
@@ -115,9 +114,14 @@ export function stepPreviewIcons(spec: PreviewSpec, sceneIdx: number, stepIdx: n
     for (const k of KINDS.filter(x => kinds.includes(x.kind))) {
         const b = document.createElement('button');b.type = 'button';b.className = `tree-step-preview tree-step-preview-${k.kind}`;
         b.innerHTML = k.icon;b.setAttribute('aria-label', `Preview the ${k.name}`);b.dataset.tip = k.name;
-        const go = () => {navigate();focusIllustration(k.kind, stepCodeFile(spec, sceneIdx, stepIdx)?.path ?? '');};
+        const own = k.kind === 'structure' && !!stepIllustration(spec, sceneIdx, stepIdx);
+        const go = () => {
+            navigate();
+            if (own) focusIllustration('step', '', {scene: sceneIdx, step: stepIdx});
+            else focusIllustration(k.kind, stepCodeFile(spec, sceneIdx, stepIdx)?.path ?? '');
+        };
         // Read from the lesson when shown: the diagram is not copied.
-        const show = () => {const d = stepCodeFile(spec, sceneIdx, stepIdx)?.[k.kind];if (d) showPreview(b, k.name, d, go);};
+        const show = () => {const d = previewDiagram(spec, sceneIdx, stepIdx, k.kind);if (d) showPreview(b, k.name, d, go);};
         const enter = () => {
             clearTimeout(switchTimer);
             if (card && !card.hidden && shownFor !== b) {clearTimeout(hideTimer);switchTimer = window.setTimeout(show, SWITCH_MS);}

@@ -35,6 +35,11 @@ The reference examples are in `scenes/draft/structure-showcase.json`, built by
 
 Open that lesson, then **Code → Structure**, and pick a file.
 
+**A step's own illustration.** A step may carry a `structure` too (`scenes[].steps[].structure`): for a step without a
+code file of its own, or one whose picture differs from the file's (the same SQL at another isolation level). The
+Illustration tab draws it first, above the open file's recipe and illustration, and the step's row in the scene tree
+previews it. `scripts/database_lab/illustrations.mjs` draws one for every step of the Database Systems Laboratory.
+
 ## The diagram
 
 | field | what it is |

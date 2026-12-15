@@ -1031,6 +1031,8 @@
         return dbTrace(scenario, m.id, order, retry, m.errors);
     }
     function dbMechanism(n) { return MECHANISMS[clampInt(n, 0, MECHANISMS.length - 1)].label; }
+    /** The algorithm a mechanism runs: lock, occ, mvcc or single. */
+    function dbFamily(n) { return ENGINES[MECHANISMS[clampInt(n, 0, MECHANISMS.length - 1)].id].family; }
     function dbLevel(n) { return LEVELS[clampInt(n, 0, LEVELS.length - 1)]; }
     function dbProfile(n) { return PROFILES[clampInt(n, 0, PROFILES.length - 1)].label; }
     function dbProfileNote(profile, level) { return PROFILES[clampInt(profile, 0, PROFILES.length - 1)].notes[clampInt(level, 0, LEVELS.length - 1)] || ''; }
@@ -1122,6 +1124,20 @@
             `Metrics: commits ${row.m_commits}, aborts ${row.m_aborts}, rollbacks ${row.m_rollbacks}, wait-ticks ${row.m_waits}, deadlocks ${row.m_deadlocks}, retries ${row.m_retries}.`,
             `History:\n${history}`].join('\n');
     }
+    // How each database is told the isolation level, by level index. One line each, so a file's line numbers never move.
+    const BEGINS = {
+        textbook: ['READ UNCOMMITTED;  -- standard SQL', 'READ COMMITTED;  -- standard SQL', 'REPEATABLE READ;  -- standard SQL',
+            'SNAPSHOT;  -- a vendor level, not in the SQL standard', 'SERIALIZABLE;  -- standard SQL']
+            .map(l => 'START TRANSACTION ISOLATION LEVEL ' + l),
+        postgres: ['READ UNCOMMITTED;  -- runs as Read Committed', 'READ COMMITTED;  -- the default', 'REPEATABLE READ;  -- snapshot isolation',
+            'REPEATABLE READ;  -- PostgreSQL\'s snapshot isolation', 'SERIALIZABLE;  -- SSI: be ready to retry'].map(l => 'BEGIN ISOLATION LEVEL ' + l),
+        mysql: ['READ UNCOMMITTED; START TRANSACTION;', 'READ COMMITTED; START TRANSACTION;', 'REPEATABLE READ; START TRANSACTION;  -- the default',
+            'REPEATABLE READ; START TRANSACTION WITH CONSISTENT SNAPSHOT;  -- no Snapshot level', 'SERIALIZABLE; START TRANSACTION;'].map(l => 'SET TRANSACTION ISOLATION LEVEL ' + l),
+        sqlite: Array(5).fill('BEGIN;  -- SQLite has no level to set: always serializable'),
+        mongodb: Array(5).fill('BEGIN;  -- MongoDB: session.startTransaction({ readConcern: { level: "snapshot" } })'),
+    };
+    /** The statement that starts a transaction at a level in a database, as its SQL writes it. */
+    function dbBegin(profile, level) { return BEGINS[dbErrors(profile)][clampInt(level, 0, LEVELS.length - 1)]; }
     /** Code tab: active SQL line for scenario `sid` when the current scenario is `current`. */
     function dbSqlLine(sid, current, opref) {
         if (scenarioOf(current).id !== scenarioOf(sid).id || !opref) return 0;
@@ -1148,7 +1164,7 @@
 
     const api = { dbTrace, dbLevelTrace, dbMechTrace, dbEngine, dbErrors, dbMechanism, dbLevel, dbProfile, dbProfileNote, dbScenario, dbScenarioId, dbStory, dbTxCount,
         dbOrder, dbOrderText, dbCell, dbText, dbAt, dbCount, dbLaneColor, dbMatrix, dbMatrixText, dbMatrixRow, dbMechMatrix, dbMechMatrixText, dbMechMatrixRow,
-        dbCaption, dbContext, dbSqlLine, dbOp, dbHit, dbHop, dbInfo };
+        dbCaption, dbContext, dbSqlLine, dbBegin, dbFamily, dbOp, dbHit, dbHop, dbInfo };
     if (typeof window !== 'undefined' && window.AlgeBenchDomains) window.AlgeBenchDomains.register('database', api);
     if (typeof globalThis !== 'undefined') globalThis.__databaseLab = { SCENARIOS, ENGINES, PROFILES, MECHANISMS, LEVELS, renderSql, run, serialRun,
         COLORS: { lane: LANE_COLORS, version: VERSION_COLORS, edge: EDGE_COLORS }, limits: { MAX_TX, MAX_OPS, MAX_KEYS, VERSION_SLOTS, ORDER_SLOTS, FRAMES } };

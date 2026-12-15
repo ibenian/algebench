@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { previewStep, sceneVisuals } from '/step-visuals.js';
+import { previewDiagram, previewStep, sceneVisuals } from '/step-visuals.js';
 
 const R = (t: string) => ({title: t, items: []});
 const spec = {
@@ -19,6 +19,7 @@ const spec = {
         {codeRef: {file: 'bare'}, steps: [{}]},
         {id: 'two', steps: [{id: 'run', codeRef: {fileExpr: "dataTable('t', idx, 'file')"}}]},
         {steps: [{}, {codeRef: {file: 'sol', line: 3}}, {codeRef: {file: 'sol', lineExpr: "dataTable('t', frame, 'line')"}}]},
+        {steps: [{structure: R('own a')}, {structure: R('own b'), codeRef: {file: 'v1'}}, {codeRef: {file: 'v1'}}]},
     ],
 };
 
@@ -42,4 +43,10 @@ test('a step whose file follows its run shows the first file with a place in it'
 test('a file one step points into and a later step runs: its pictures go with the run', () => {
     assert.equal(previewStep(spec, 3, spec.codeFiles.find(f => f.id === 'sol')!), 2);
     assert.deepEqual(sceneVisuals(spec, 3, 'recipe').map(v => [v.path, v.step]), [['sol.py', 2]]);
+});
+
+test("a step's own illustration is the one its row previews, and its file's still counts for the scene", () => {
+    assert.deepEqual([0, 1, 2].map(k => previewDiagram(spec, 4, k, 'structure')?.title ?? null), ['own a', 'own b', null]);
+    assert.equal(previewDiagram(spec, 4, 1, 'recipe')?.title, 'v1');
+    assert.deepEqual(sceneVisuals(spec, 4, 'structure').map(v => [v.diagram.title, v.path, v.step]), [['own a', '', 0], ['own b', '', 1], ['v1 ill', 'v1.py', 1]]);
 });

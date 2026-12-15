@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCodeRef, fileTree, relatedLocations, markedSegments, activeCodeLines, stepCodeLocations, lineActionsFor, pseudoPair, isPseudoPath, withPairedVisuals } from './code-panel-model.js';
+import { resolveCodeRef, sourceNow, fileTree, relatedLocations, markedSegments, activeCodeLines, stepCodeLocations, lineActionsFor, pseudoPair, isPseudoPath, withPairedVisuals } from './code-panel-model.js';
 import type { CodeFile } from './code-panel-model.js';
 test('file browser preserves full paths and groups folders independently of lesson steps',()=>{
  const a={id:'a',path:'brackets/main.py',source:'a'},b={id:'b',path:'brackets/helpers/main.py',source:'b'};
@@ -140,4 +140,10 @@ test('pseudocode without an illustration borrows its code\'s; its own and unpair
  const [a,b,c]=withPairedVisuals([py,ps,own]);
  assert.equal(a,py);assert.equal(c,own);
  assert.equal(b!.structure,structure);assert.equal(b!.recipe,recipe);assert.equal(b!.id,'ps');assert.equal(b!.sections,undefined);
+});
+test('a line that follows the sliders shows its text in its scene only, and the authored line when it has none',()=>{
+ const src='-- T1\nBEGIN;\nCOMMIT;',file={id:'q',path:'q.sql',source:src,lineTexts:[{line:2,scene:'levels',textExpr:'begin'},{line:9,scene:'levels',textExpr:'begin'}]} as CodeFile;
+ assert.equal(sourceNow(file,src,'levels',()=>'BEGIN ISOLATION LEVEL SERIALIZABLE;'),'-- T1\nBEGIN ISOLATION LEVEL SERIALIZABLE;\nCOMMIT;');
+ assert.equal(sourceNow(file,src,'anomalies',()=>'x'),src);
+ for(const bad of [()=>0,()=>'',()=>'two\nlines',()=>{throw new Error('no slider');}])assert.equal(sourceNow(file,src,'levels',bad),src);
 });

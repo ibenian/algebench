@@ -8100,6 +8100,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .code-structure.ill-enlarged .sv-svg { max-width: none; }
 .code-added-tools { display: flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; }
 .code-added-diagram { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--border-color); }
+/* The step's own illustration, over the open file's: set apart from them when there are any. */
+.code-step-diagram:not(:last-child) { margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px dashed var(--border-color); }
 /* The Algorithm Recipe, first on the Illustration tab: set apart from the illustration under it. */
 .code-recipe { margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px dashed var(--border-color); }
 .code-added-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); margin-bottom: 4px; }

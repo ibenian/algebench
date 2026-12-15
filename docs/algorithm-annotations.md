@@ -85,9 +85,11 @@ When a trace moves between files, replace `file` with `fileExpr`, which returns 
 "codeRef": {"fileExpr": "dataTable('trace', snapshot, 'file')", "lineExpr": "dataTable('trace', snapshot, 'line')"}
 ```
 
-Exactly one of `file` and `fileExpr` is required. `lineExpr` is the one-based line in the active file; zero clears the marker, while a fixed `file` still opens (a step about a file rather than a run through it, as in `structure-showcase.json`). Expressions evaluate on navigation and slider changes, not every frame. There is no default file: an unknown id, or an expression that cannot evaluate yet, marks nothing.
+Exactly one of `file` and `fileExpr` is required. `lineExpr` is the one-based line in the active file; zero clears the marker, while the file still opens (a step about a file rather than a run through it, as in `structure-showcase.json`). Expressions evaluate on navigation and slider changes, not every frame. There is no default file: an unknown id, or an expression that cannot evaluate yet, marks nothing.
 
-The Code panel opens the active file when a scene is entered and whenever the active file changes. A reader may open another file in between; it stays open, unmarked, until execution moves to a different file. The line marker appears only in the active file.
+The Code panel opens the active file when a scene is entered and whenever the active file changes. A reader may open another file in between; it stays open, unmarked, until execution moves to a different file. The line marker appears only in the active file, or in a file the reader picked that has an `activeLineExpr` of its own.
+
+A line whose text depends on the sliders goes in the file's `lineTexts`: `{"line": 5, "scene": "isolation-levels", "textExpr": "dbBegin(profile, level)"}` shows the expression's text in place of line 5 while that scene is open. The Database Systems Laboratory uses it to set the isolation level as the selected database writes it. Elsewhere, or when the expression gives no text, the authored line shows.
 
 A code file may also carry a `structure`: a declarative diagram of the data structures it works on, shown in the Code panel's **Structure** tab. See [structure-diagrams.md](structure-diagrams.md).
 
