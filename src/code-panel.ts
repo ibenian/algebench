@@ -513,8 +513,7 @@ export function setupCodePanel(): void {
             }
             animateBtn.title=ANIMATE_TITLE;
             const o=openAnimationOverlay(host,got.plan,placeInView(host),{at:animationPlaceNow()});
-            dockAnimation(o);
-            o.el.scrollIntoView({block:'nearest',behavior:'smooth'});
+            dockAnimation(o);   // and scrolled to
             void replayAnimation(o);
         }finally{animating=false;animateBtn.disabled=false;if(animPending.isConnected){animPending.remove();paintTop();}}
     })();

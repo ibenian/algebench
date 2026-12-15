@@ -33405,7 +33405,7 @@ function registerAnimationDock(host) {
 }
 /** The card docked last, if any is docked. */
 var dockedAnimation = () => docked.filter((o) => !o.closed).at(-1) ?? null;
-/** Dock `o` in the Code panel's Animation tab, under the cards docked there. */
+/** Dock `o` in the Code panel's Animation tab, under the cards docked there, and scrolled to. */
 function dockAnimation(o) {
 	if (!dockHost || o.closed) return;
 	undocked(o);
@@ -33419,6 +33419,24 @@ function dockAnimation(o) {
 	o.el.classList.add("docked");
 	dockHost.show();
 	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+	bringAnimationIntoView(o.el);
+}
+/**
+* Scroll whatever holds an animation's card (the Animation tab, the code it was put in) so the card shows: all of it
+* when it fits, else from its top. Once it is laid out, two frames on, as the tab it docked in may only now be shown.
+*/
+function bringAnimationIntoView(el) {
+	requestAnimationFrame(() => requestAnimationFrame(() => {
+		if (!el.isConnected) return;
+		let box = el.parentElement;
+		while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+		const tall = !!box && el.getBoundingClientRect().height > box.clientHeight;
+		el.scrollIntoView({
+			block: tall ? "start" : "nearest",
+			inline: "nearest",
+			behavior: "smooth"
+		});
+	}));
 }
 /** Back over the main view, floating as before; the Animation tab goes. */
 function undockAnimation(o) {
@@ -34072,7 +34090,10 @@ function pinnedAnimationsButton(at, open) {
 	};
 	function paint() {
 		wrap.hidden = !recs.length && !others.length;
-		count.textContent = recs.length ? String(recs.length) : "";
+		count.textContent = recs.length ? String(recs.length) : others.length ? String(others.length) : "";
+		count.classList.toggle("elsewhere", !recs.length);
+		btn.title = recs.length ? `Pinned animations: ${recs.length} for this step${others.length ? `, ${others.length} elsewhere in the lesson` : ""}` : `Pinned animations: none for this step, ${others.length} elsewhere in the lesson`;
+		btn.setAttribute("aria-label", btn.title);
 		if (wrap.hidden) show(false);
 		const row = (r, elsewhere) => {
 			const row = document.createElement("div");
@@ -36327,10 +36348,6 @@ function setupCodePanel() {
 			animateBtn.title = ANIMATE_TITLE;
 			const o = openAnimationOverlay(host, got.plan, placeInView(host), { at: animationPlaceNow() });
 			dockAnimation(o);
-			o.el.scrollIntoView({
-				block: "nearest",
-				behavior: "smooth"
-			});
 			replayAnimation(o);
 		} finally {
 			animating = false;
@@ -67846,6 +67863,7 @@ function setupCodePractice() {
 		closeAnimations();
 		const overlay = openAnimationOverlay(host, got.plan, place, { at: animationPlaceNow() });
 		animationsShown.push(overlay);
+		if (host !== document.getElementById("viewport")) bringAnimationIntoView(overlay.el);
 		await playAnimation(overlay, async (text) => {
 			const line = el("div", "cp-assist-say cp-assist-anim");
 			body.append(line);
@@ -67877,7 +67895,10 @@ function setupCodePractice() {
 		const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split("\n").length);
 		const o = bringBackAnimation(rec, host, place);
 		if (docking) dockAnimation(o);
-		else animationsShown.push(o);
+		else {
+			animationsShown.push(o);
+			if (host !== document.getElementById("viewport")) bringAnimationIntoView(o.el);
+		}
 	}
 	/** An animation's box in the code: right of the code from `line` on when it fits there, else under that line. */
 	function placeInCode(el, line) {

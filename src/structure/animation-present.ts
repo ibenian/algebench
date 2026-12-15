@@ -97,7 +97,7 @@ const DOCK_EVENT = 'algebench:animationdock';
 export function registerAnimationDock(host: AnimationDock): void { dockHost = host;window.dispatchEvent(new CustomEvent(DOCK_EVENT)); }
 /** The card docked last, if any is docked. */
 export const dockedAnimation = (): AnimationOverlay | null => docked.filter(o => !o.closed).at(-1) ?? null;
-/** Dock `o` in the Code panel's Animation tab, under the cards docked there. */
+/** Dock `o` in the Code panel's Animation tab, under the cards docked there, and scrolled to. */
 export function dockAnimation(o: AnimationOverlay): void {
     if (!dockHost || o.closed) return;
     undocked(o);docked.push(o);
@@ -105,6 +105,20 @@ export function dockAnimation(o: AnimationOverlay): void {
     o.el.classList.add('docked');
     dockHost.show();
     window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+    bringAnimationIntoView(o.el);
+}
+/**
+ * Scroll whatever holds an animation's card (the Animation tab, the code it was put in) so the card shows: all of it
+ * when it fits, else from its top. Once it is laid out, two frames on, as the tab it docked in may only now be shown.
+ */
+export function bringAnimationIntoView(el: HTMLElement): void {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!el.isConnected) return;
+        let box: HTMLElement | null = el.parentElement;
+        while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+        const tall = !!box && el.getBoundingClientRect().height > box.clientHeight;
+        el.scrollIntoView({block: tall ? 'start' : 'nearest', inline: 'nearest', behavior: 'smooth'});
+    }));
 }
 /** Back over the main view, floating as before; the Animation tab goes. */
 export function undockAnimation(o: AnimationOverlay): void {
@@ -567,7 +581,13 @@ export function pinnedAnimationsButton(at: () => AnimationPlace | null, open: (r
     };
     const heading = (text: string) => { const h = document.createElement('div');h.className = 'sv-pinned-heading';h.textContent = text;return h; };
     function paint() {
-        wrap.hidden = !recs.length && !others.length;count.textContent = recs.length ? String(recs.length) : '';
+        wrap.hidden = !recs.length && !others.length;
+        // This step's count; with none here, the lesson's, drawn hollow: the menu has them, each under its step.
+        count.textContent = recs.length ? String(recs.length) : others.length ? String(others.length) : '';
+        count.classList.toggle('elsewhere', !recs.length);
+        btn.title = recs.length ? `Pinned animations: ${recs.length} for this step${others.length ? `, ${others.length} elsewhere in the lesson` : ''}`
+            : `Pinned animations: none for this step, ${others.length} elsewhere in the lesson`;
+        btn.setAttribute('aria-label', btn.title);
         if (wrap.hidden) show(false);
         const row = (r: PinnedAnimation, elsewhere: boolean) => {
             const row = document.createElement('div');row.className = 'sv-pinned-row';

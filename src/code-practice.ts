@@ -39,7 +39,7 @@ import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
 import { elementIds, normalizeDiagram } from '/structure/model.js';
 import { scopeDiagram } from '/structure/scope.js';
-import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
+import { animationPlaceNow, bringAnimationIntoView, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 import { enableStructureAsk, structureRect } from '/structure/ask.js';
 import { scrollRectIntoView, seenWithin } from '/on-screen.js';
@@ -2783,6 +2783,8 @@ export function setupCodePractice(): void {
         closeAnimations();   // it takes the place of the one before
         const overlay = openAnimationOverlay(host, got.plan, place, {at: animationPlaceNow()});
         animationsShown.push(overlay);
+        // Put in the code beside its line, which may be scrolled away: brought to, so it is seen as it plays.
+        if (host !== document.getElementById('viewport')) bringAnimationIntoView(overlay.el);
         await playAnimation(overlay, async text => {
             const line = el('div', 'cp-assist-say cp-assist-anim');body.append(line);
             await say(text, line, run, who);
@@ -2809,7 +2811,8 @@ export function setupCodePractice(): void {
         const docking = !!dockedAnimation();
         const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split('\n').length);
         const o = bringBackAnimation(rec, host, place);
-        if (docking) dockAnimation(o);else animationsShown.push(o);
+        if (docking) dockAnimation(o);
+        else { animationsShown.push(o);if (host !== document.getElementById('viewport')) bringAnimationIntoView(o.el); }
     }
     /** An animation's box in the code: right of the code from `line` on when it fits there, else under that line. */
     function placeInCode(el: HTMLElement, line: number) {

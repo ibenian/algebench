@@ -7774,7 +7774,13 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 /* In the Code panel's tab bar, the height of the buttons beside it (and of the tab's other ⋯). */
 .code-top-tools .sv-pinned-btn { height: 20px; padding: 0 5px; }
 .sv-pinned-btn svg { fill: currentColor; stroke: none; }
-.sv-pinned-count { font-size: 10.5px; font-weight: 600; }
+/* The count, a badge that reads at a glance; hollow when the pins are all at other steps. The button it is on is not
+   dimmed like the bar's others while it has one. */
+.sv-pinned-count { min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; font-size: 10px; font-weight: 700;
+    line-height: 15px; text-align: center; color: var(--page-bg); background: var(--accent-color); }
+.sv-pinned-count:empty { display: none; }
+.sv-pinned-count.elsewhere { color: var(--accent-color); background: transparent; box-shadow: inset 0 0 0 1px var(--accent-color); }
+.code-top-tools .sv-pinned-btn:has(.sv-pinned-count:not(:empty)) { opacity: .95; }
 .sv-pinned-menu { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; min-width: 220px; max-width: 320px; max-height: 280px; overflow: auto; padding: 4px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--page-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .sv-pinned-menu[hidden] { display: none; }
 .sv-pinned-menu.sv-anim-seek-menu { position: fixed; min-width: 260px; max-width: 360px; }
