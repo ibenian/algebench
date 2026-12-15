@@ -187,10 +187,6 @@ ILL['grid-graphs'] = {
                 { kind: 'matrix', id: 'image2', label: 'image', rows: [[2, 2, 0], [2, 0, 0], [1, 0, 1]], indices: true },
                 { kind: 'queue', id: 'cells', label: 'queue', items: [t('(1, 0)', 'accent')] },
             ]),
-            part('count_islands', 'count_islands: a new 1, count = 2', [
-                { kind: 'matrix', id: 'grid', label: 'grid', rows: [[0, 0, 0, 0], [0, 0, 0, t(1, 'accent')], [1, 0, 1, 1]], indices: true, note: 'island 1 sunk to 0' },
-                val('count', 'count', 2, 'accent'),
-            ]),
             part('minutes_to_rot', 'minutes_to_rot: after minute 1', [
                 { kind: 'matrix', id: 'oranges', label: 'grid', rows: [[2, t(2, 'warn'), 1], [t(2, 'warn'), 1, 0], [0, 1, 1]], indices: true },
                 row('rot-state', [val('minutes', 'minutes', 1), val('fresh', 'fresh', 4)], { gap: 'sm' }),
@@ -198,7 +194,7 @@ ILL['grid-graphs'] = {
             ]),
         ],
         links: [{ id: 'down', from: 'image.0.0', to: 'image.1.0', label: 'down', tone: 'accent' }],
-        caption: 'No visited array: changing a cell (new colour, 0, rotten) is the mark. Check the bounds before reading a neighbour.',
+        caption: 'No visited array: changing a cell (new colour, rotten) is the mark. Check the bounds before reading a neighbour.',
     },
     recipe: recipe('grid search: 4 neighbours, the cell itself as the mark', [
         { fn: 'flood_fill', steps: [
@@ -211,9 +207,6 @@ ILL['grid-graphs'] = {
             { do: 'Colour the start, queue it', how: 'image[sr][sc] = color' },
             { loop: 'while the queue has cells', steps: [{ do: 'Each in-bounds old neighbour: colour, queue', how: 'colour when queued', key: true }] },
             { do: 'Return image' }] },
-        { fn: 'count_islands', steps: [
-            { loop: 'each cell', steps: [{ do: 'Land? count it, sink it', how: 'count += 1; sink(r, c)', key: true }] },
-            { do: 'Return count' }] },
         { fn: 'minutes_to_rot', steps: [
             { do: 'Queue every rotten, count fresh', how: 'many starts at once' },
             { loop: 'while queue and fresh', steps: [
@@ -221,6 +214,33 @@ ILL['grid-graphs'] = {
                 { do: 'A minute passes', how: 'minutes += 1' }] },
             { do: 'Return minutes, or -1 if fresh left' }] },
     ], 'Bounds first, then the cell. Mark by changing the cell. Many starts: queue them all before the first pop.'),
+};
+
+// ── Counting islands ──
+const sunk = t(0, 'good');
+ILL['count-islands'] = {
+    structure: {
+        title: 'count_islands: the scan meets a 1 that no fill has reached',
+        layout: 'row', gap: 'lg', align: 'center',
+        items: [
+            { kind: 'matrix', id: 'grid', label: 'grid', rows: [[sunk, sunk, 0, 0], [sunk, 0, 0, t(1, 'accent')], [0, 0, 1, 1]], indices: true, note: 'island 1 sunk to 0' },
+            { kind: 'group', id: 'state', layout: 'column', gap: 'md', align: 'start', items: [
+                val('count', 'count', '1 → 2', 'accent'),
+                { kind: 'stack', id: 'calls', label: 'calls', items: [t('sink(1, 3)', 'accent')], note: 'next: (2, 3), then (2, 2)' },
+            ] },
+        ],
+        links: [{ from: 'grid.1.3', to: 'count', label: 'a new island', tone: 'accent' }],
+        caption: 'The scan sinks each island at its first cell, so it meets every island as a 1 exactly once: that is the count.',
+    },
+    recipe: recipe('count_islands: count it, then sink it', [
+        { loop: 'each cell of the grid', steps: [
+            { do: 'Still land? A new island', how: 'if grid[r][c] == 1: count += 1', key: true },
+            { do: 'Sink all of it', how: 'sink(r, c)' }] },
+        { fn: 'sink(r, c)', steps: [
+            { do: 'Off the grid or not land? stop', how: 'not in bounds or grid[r][c] != 1', trap: true },
+            { do: 'Sink it, then its 4 neighbours', how: 'grid[r][c] = 0', key: true }] },
+        { do: 'Return count' },
+    ], 'One fill covers one island, so the fills started are the islands.'),
 };
 
 // ── State-space search ──

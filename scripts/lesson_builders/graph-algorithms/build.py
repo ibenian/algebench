@@ -1715,24 +1715,6 @@ def flood_fill_bfs(image, sr, sc, color):
                 queue.append((nr, nc))
     return image
 
-def count_islands(grid):
-    rows, cols = len(grid), len(grid[0])
-    count = 0
-
-    def sink(r, c):
-        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != 1:
-            return
-        grid[r][c] = 0  # visited: sunk, so it is never counted again
-        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            sink(r + dr, c + dc)
-
-    for r in range(rows):
-        for c in range(cols):
-            if grid[r][c] == 1:
-                count += 1  # land no fill has reached: a new island
-                sink(r, c)
-    return count
-
 def minutes_to_rot(grid):
     rows, cols = len(grid), len(grid[0])
     queue = deque()
@@ -1884,6 +1866,26 @@ def grid_bfs_trace(image, start, color):
     return trace
 
 
+# Counting islands, the grid scene's third step: in a file of its own, so it has its own illustration and recipe.
+ISLANDS_SOURCE = """def count_islands(grid):
+    rows, cols = len(grid), len(grid[0])
+    count = 0
+
+    def sink(r, c):
+        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != 1:
+            return
+        grid[r][c] = 0  # visited: sunk, so it is never counted again
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sink(r + dr, c + dc)
+
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 1:
+                count += 1  # land no fill has reached: a new island
+                sink(r, c)
+    return count"""
+
+
 def islands_trace(image):
     """count_islands on image, a grid of 1 (land) and 0 (water). Per frame: img (the grid, flattened: sunk land is 0, as the code leaves
     it); isle (per cell, the island it was counted in, 0 none), for the colours; r, c and cur (the cell the scan is
@@ -1892,7 +1894,7 @@ def islands_trace(image):
     The scan gets a frame at each land cell of the original image (water is passed over). A fill gets a frame per
     cell it sinks (calls that return at once are not shown: the first step plays those), then one back in the scan."""
     rows, cols = len(image), len(image[0])
-    L = lambda t: line_of(GRID_SOURCE, t, 'def count_islands')
+    L = lambda t: line_of(ISLANDS_SOURCE, t)
     img = [x for row in image for x in row]
     at = lambda r, c: r * cols + c
     st = {'img': list(img), 'isle': [0] * (rows * cols), 'r': -1, 'c': -1, 'cur': -1, 'count': 0, 'size': 0, 'checkText': 'check: —'}
@@ -1984,6 +1986,52 @@ def rot_trace(grid):
     return trace
 
 
+def islands_annotations():
+    """The Code panel's hover docs for count_islands.py."""
+    S = ISLANDS_SOURCE
+    return [
+        kg(doc('count_islands', 'How many groups of land (`1`) cells joined side by side the grid holds. Scans every cell and '
+            'flood-fills from each land cell not yet reached. Changes `grid`: sunk land becomes `0`. $O(R \\cdot C)$.'),
+           'dsa.flood-fill', 'dsa.connected-components'),
+        doc('grid', 'The map, a list of rows: `1` is land, anything else is water.'),
+        doc('rows', 'How many rows the map has: valid row indices are `0` to `rows - 1`.'),
+        doc('cols', 'How many columns the map has: valid column indices are `0` to `cols - 1`.'),
+        doc('count', 'The islands found so far: one more each time the scan meets land no fill has reached.'),
+        doc('sink', 'Flood fill that turns an island into water, cell by cell. Sinking is the visited mark: to keep the '
+            'grid unchanged, use a `visited` set instead.'),
+        doc('dr', 'The row step: `1` down, `-1` up, `0` for a step sideways.'),
+        doc('dc', 'The column step: `1` right, `-1` left, `0` for a step up or down.'),
+        doc('r', 'This call\'s row. It may be off the map: the check below decides.', 'def sink(r, c)', 'sink(r + dr, c + dc)', S),
+        doc('c', 'This call\'s column. It may be off the map: the check below decides.', 'def sink(r, c)', 'sink(r + dr, c + dc)', S),
+        doc('r', 'The row the scan is at.', 'for r in range(rows)', 'return count', S),
+        doc('c', 'The column the scan is at.', 'for r in range(rows)', 'return count', S),
+        doc_expr(S, 'if not (0 <= r < rows', '0 <= r < rows and 0 <= c < cols', 'On the map. This must come before `grid[r][c]`: `-1` would '
+                 'not fail, since Python reads it as the last row or column.'),
+        kg(doc_expr(S, 'if not (0 <= r < rows', 'grid[r][c] != 1', 'Water, or land already sunk: both read `0`, and both end this branch.'),
+           'dsa.visited-set', 'dsa.flood-fill'),
+        doc_expr(S, 'for dr, dc in', '((1, 0), (-1, 0), (0, 1), (0, -1))', 'Down, up, right, left: the four neighbours. Cells that touch only at a '
+                 'corner are not joined.'),
+        kg(doc_expr(S, 'sink(r + dr, c + dc)', 'sink(r + dr, c + dc)', 'Called without checking: the new call checks its cell first thing. A large '
+                 'island can go deeper than Python\'s default recursion limit of 1000; a queue avoids that.'),
+           'dsa.recursion', 'dsa.flood-fill'),
+        doc_block(S, 'for r in range(rows)', '                sink(r, c)', 'Two loops with a fill inside, and still $O(R \\cdot C)$: a cell is sunk at most '
+                  'once, so all the fills together do no more than one pass over the grid.'),
+    ]
+
+
+def islands_sections():
+    S = lambda *a, **k: section(ISLANDS_SOURCE, *a, **k)
+    return [
+        S('i-setup', 'No island counted yet', 'def count_islands(', 'count = 0',
+          hint='Read the grid\'s size and start the count at 0.'),
+        S('i-sink', 'Sink one island: a flood fill', 'def sink(r, c)', 'sink(r + dr, c + dc)',
+          hint='A flood fill that turns land into water: off the grid or not land, return; otherwise sink the cell and spread to its four neighbours.'),
+        S('i-scan', 'Scan every cell; each unsunk land cell is a new island', 'for r in range(rows)', 'return count',
+          hint='Visit every cell. Land that no fill has reached starts a new island: count it, then sink the whole island.',
+          prompt='Explain why scanning every cell and filling from each unvisited land cell counts the islands, and how sinking a cell serves as the visited mark.'),
+    ]
+
+
 def grid_annotations():
     """The Code panel's hover docs for the grid scene: flood fill by recursion, then by a queue."""
     S = GRID_SOURCE
@@ -2016,13 +2064,6 @@ def grid_annotations():
         doc('nr', 'The neighbour\'s row. It may be off the image, which the next line checks.'),
         doc('nc', 'The neighbour\'s column. It may be off the image, which the next line checks.'),
         doc('queue', 'Cells already painted whose neighbours are still to be checked, oldest first.'),
-        kg(doc('count_islands', 'How many groups of land (`1`) cells joined side by side the grid holds. Scans every cell and '
-            'flood-fills from each land cell not yet reached. Changes `grid`: sunk land becomes `0`. $O(R \\cdot C)$.'),
-           'dsa.flood-fill', 'dsa.connected-components'),
-        doc('grid', 'The map, a list of rows: `1` is land, anything else is water.'),
-        doc('count', 'The islands found so far: one more each time the scan meets land no fill has reached.'),
-        doc('sink', 'Flood fill that turns an island into water, cell by cell. Sinking is the visited mark: to keep the '
-            'grid unchanged, use a `visited` set instead.'),
         doc_expr(S, 'if old == color', 'old == color', 'Painting with the colour already there would leave every cell '
                  'still `old`. Nothing would count as visited, and the fill would go round forever.'),
         doc_expr(S, 'if not (0 <= r < rows', '0 <= r < rows and 0 <= c < cols', 'Inside the image. This must come '
@@ -2052,6 +2093,7 @@ def grid_annotations():
                   'neighbours, so the loop does $O(R \\cdot C)$ work.'),
         kg(doc('minutes_to_rot', 'Rotting Oranges: how many minutes until no orange is fresh, or `-1` when some can never rot. A **multi-source BFS**: $O(R \\cdot C)$.'),
            'dsa.multi-source-bfs', 'dsa.bfs'),
+        doc('grid', 'The crate, a list of rows: `2` is a rotten orange, `1` a fresh one, `0` an empty place. It is changed in place.'),
         doc('fresh', 'How many fresh oranges are left. It stops the loop, and at the end tells whether any was unreachable.'),
         doc('minutes', 'Minutes passed: the number of whole rings processed.'),
         kg(doc_expr(S, 'queue.append((r, c))  #', 'queue.append((r, c))', 'Every source goes in before the search starts, all at distance 0. From then on it is ordinary BFS: the result is each cell\'s distance to its **nearest** source.'),
@@ -2070,7 +2112,7 @@ def grid_scene(header):
     # The islands step reads the image as a map of 1s and 0s: the other colour (2) becomes water, so no cell is left unexplained.
     isl_trace = islands_trace([[1 if x == 1 else 0 for x in row] for row in image])
     L = lambda t: line_of(GRID_SOURCE, t)
-    LI = lambda t: line_of(GRID_SOURCE, t, 'def count_islands')
+    LI = lambda t: line_of(ISLANDS_SOURCE, t)
     LB = lambda t: line_of(GRID_SOURCE, t, 'def flood_fill_bfs')
     cell = 1.0
     cells = [{'x': round(-5.6 + c * cell, 3), 'y': round(3.5 - r * cell, 3)} for r in range(rows) for c in range(cols)]
@@ -2145,10 +2187,10 @@ def grid_scene(header):
          'colorExpr': f"idx == {i('cur')} ? '{GOLD}' : ({isle} == 1 ? '#b69bea' : ({isle} == 2 ? '#e5a65c' : {ipal}))",
          'connectTo': {'indexExpr': '-1', 'pinned': True}},
         *[{**l, 'position': [7.6, 0.6, 0]} for l in [
-            label('rc', f"{i('r')} < 0 ? '(r, c): —' : concat('(r, c) = (', {i('r')}, ', ', {i('c')}, ')')", ['grid', i('cur')], LI('for c in range(cols)'), 'grid-graphs'),
-            label('count', f"concat('count = ', {i('count')})", None, LI('count = 0'), 'grid-graphs'),
-            label('size', f"{i('size')} < 1 ? 'cells sunk: —' : concat('cells sunk: ', {i('size')})", None, LI('                sink(r, c)'), 'grid-graphs'),
-            {**label('check', i('checkText'), None, LI('if grid[r][c] == 1'), 'grid-graphs'), 'highlightExpr': f"{i('line')} == {LI('if grid[r][c] == 1')}"}]],
+            label('rc', f"{i('r')} < 0 ? '(r, c): —' : concat('(r, c) = (', {i('r')}, ', ', {i('c')}, ')')", ['grid', i('cur')], LI('for c in range(cols)'), 'count-islands'),
+            label('count', f"concat('count = ', {i('count')})", None, LI('count = 0'), 'count-islands'),
+            label('size', f"{i('size')} < 1 ? 'cells sunk: —' : concat('cells sunk: ', {i('size')})", None, LI('                sink(r, c)'), 'count-islands'),
+            {**label('check', i('checkText'), None, LI('if grid[r][c] == 1'), 'count-islands'), 'highlightExpr': f"{i('line')} == {LI('if grid[r][c] == 1')}"}]],
     ]
     elements += marks
     bfs_elements += marks
@@ -2217,7 +2259,8 @@ Gold is the call running now, pink cells wait on the call stack, and the edge fr
         more=[{'id': 'bfs', 'title': 'Flood fill by BFS (queue)', 'description': 'The same fill with a queue: the region grows in rings.',
                'table': 'ff_bfs', 'trace': bfs_trace, 'elements': bfs_elements, 'names': {'color': str(color), 'rows': str(rows), 'cols': str(cols)}},
               {'id': 'islands', 'title': 'Count the islands', 'description': 'Scan every cell; fill from each land cell not yet reached.',
-               'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements, 'names': {'rows': str(rows), 'cols': str(cols)}},
+               'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements, 'names': {'rows': str(rows), 'cols': str(cols)},
+               'code': {'id': 'count-islands', 'path': 'graphs/count_islands.py', 'source': ISLANDS_SOURCE, 'sections': islands_sections(), 'annotations': islands_annotations()}},
               {'id': 'multi-source', 'title': 'Many starts at once (rotting oranges)', 'description': 'Every source in the queue first; one ring per minute.',
                'table': 'ff_rot', 'trace': rtrace, 'elements': rot_elements}])
 
@@ -8057,13 +8100,6 @@ def code_sections(scene_id):
               prompt='Explain why this version paints a cell when it is queued rather than when it is taken, and how its order of painting differs from the recursive fill.'),
             S('q-return', 'Return the painted image', 'return image', None, 'queue.append((nr, nc))',
               hint='When the queue is empty the region is painted.'),
-            S('i-setup', 'No island counted yet', 'def count_islands(', 'count = 0', 'def count_islands(',
-              hint='Read the grid\'s size and start the count at 0.'),
-            S('i-sink', 'Sink one island: a flood fill', 'def sink(r, c)', 'sink(r + dr, c + dc)', 'def count_islands(',
-              hint='A flood fill that turns land into water: off the grid or not land, return; otherwise sink the cell and spread to its four neighbours.'),
-            S('i-scan', 'Scan every cell; each unsunk land cell is a new island', 'for r in range(rows)', 'return count', 'def count_islands(',
-              hint='Visit every cell. Land that no fill has reached starts a new island: count it, then sink the whole island.',
-              prompt='Explain why scanning every cell and filling from each unvisited land cell counts the islands, and how sinking a cell serves as the visited mark.'),
             S('m-scan', 'Queue every source; count what is fresh', 'def minutes_to_rot(', 'fresh += 1', 'def minutes_to_rot(',
               hint='Scan the grid once: every rotten orange joins the queue, and the fresh ones are counted.'),
             S('m-rings', 'Spread one whole ring per minute', 'minutes = 0', 'minutes += 1', 'def minutes_to_rot(',

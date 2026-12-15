@@ -2227,7 +2227,7 @@
       "id": "grid-graphs",
       "path": "graphs/flood_fill.py",
       "language": "python",
-      "source": "from collections import deque\n\ndef flood_fill(image, sr, sc, color):\n    rows, cols = len(image), len(image[0])\n    old = image[sr][sc]\n    if old == color:\n        return image\n\n    def fill(r, c):\n        if not (0 <= r < rows and 0 <= c < cols) or image[r][c] != old:\n            return\n        image[r][c] = color\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            fill(r + dr, c + dc)\n\n    fill(sr, sc)\n    return image\n\ndef flood_fill_bfs(image, sr, sc, color):\n    rows, cols = len(image), len(image[0])\n    old = image[sr][sc]\n    if old == color:\n        return image\n    image[sr][sc] = color\n    queue = deque([(sr, sc)])\n    while queue:\n        r, c = queue.popleft()\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == old:\n                image[nr][nc] = color\n                queue.append((nr, nc))\n    return image\n\ndef count_islands(grid):\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n\n    def sink(r, c):\n        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != 1:\n            return\n        grid[r][c] = 0  # visited: sunk, so it is never counted again\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            sink(r + dr, c + dc)\n\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 1:\n                count += 1  # land no fill has reached: a new island\n                sink(r, c)\n    return count\n\ndef minutes_to_rot(grid):\n    rows, cols = len(grid), len(grid[0])\n    queue = deque()\n    fresh = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 2:\n                queue.append((r, c))  # every source starts in the queue\n            elif grid[r][c] == 1:\n                fresh += 1\n    minutes = 0\n    while queue and fresh:\n        for _ in range(len(queue)):  # one whole ring per minute\n            r, c = queue.popleft()\n            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                nr, nc = r + dr, c + dc\n                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n                    grid[nr][nc] = 2\n                    fresh -= 1\n                    queue.append((nr, nc))\n        minutes += 1\n    return minutes if fresh == 0 else -1",
+      "source": "from collections import deque\n\ndef flood_fill(image, sr, sc, color):\n    rows, cols = len(image), len(image[0])\n    old = image[sr][sc]\n    if old == color:\n        return image\n\n    def fill(r, c):\n        if not (0 <= r < rows and 0 <= c < cols) or image[r][c] != old:\n            return\n        image[r][c] = color\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            fill(r + dr, c + dc)\n\n    fill(sr, sc)\n    return image\n\ndef flood_fill_bfs(image, sr, sc, color):\n    rows, cols = len(image), len(image[0])\n    old = image[sr][sc]\n    if old == color:\n        return image\n    image[sr][sc] = color\n    queue = deque([(sr, sc)])\n    while queue:\n        r, c = queue.popleft()\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == old:\n                image[nr][nc] = color\n                queue.append((nr, nc))\n    return image\n\ndef minutes_to_rot(grid):\n    rows, cols = len(grid), len(grid[0])\n    queue = deque()\n    fresh = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 2:\n                queue.append((r, c))  # every source starts in the queue\n            elif grid[r][c] == 1:\n                fresh += 1\n    minutes = 0\n    while queue and fresh:\n        for _ in range(len(queue)):  # one whole ring per minute\n            r, c = queue.popleft()\n            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                nr, nc = r + dr, c + dc\n                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:\n                    grid[nr][nc] = 2\n                    fresh -= 1\n                    queue.append((nr, nc))\n        minutes += 1\n    return minutes if fresh == 0 else -1",
       "sections": [
         {"id": "f-guard", "title": "Note the old colour; stop if it is already the new one", "from": 1, "to": 8, "hint": "Remember the colour being replaced; if it already is the new colour, nothing would ever stop the fill."},
         {"id": "f-stop", "title": "Stop outside the image or at another colour", "from": 9, "to": 11, "hint": "A cell off the image, or one not of the old colour, ends this branch of the fill."},
@@ -2237,12 +2237,9 @@
         {"id": "q-seed", "title": "Paint the start and queue it", "from": 24, "to": 25, "hint": "Paint the start cell when it is queued, so it is never queued again."},
         {"id": "q-spread", "title": "Take a cell, paint and queue its same-coloured neighbours", "from": 26, "to": 32, "hint": "Take the oldest cell; each neighbour inside the image with the old colour is painted and queued.", "prompt": "Explain why this version paints a cell when it is queued rather than when it is taken, and how its order of painting differs from the recursive fill."},
         {"id": "q-return", "title": "Return the painted image", "from": 33, "to": 34, "hint": "When the queue is empty the region is painted."},
-        {"id": "i-setup", "title": "No island counted yet", "from": 35, "to": 38, "hint": "Read the grid's size and start the count at 0."},
-        {"id": "i-sink", "title": "Sink one island: a flood fill", "from": 39, "to": 45, "hint": "A flood fill that turns land into water: off the grid or not land, return; otherwise sink the cell and spread to its four neighbours."},
-        {"id": "i-scan", "title": "Scan every cell; each unsunk land cell is a new island", "from": 46, "to": 52, "hint": "Visit every cell. Land that no fill has reached starts a new island: count it, then sink the whole island.", "prompt": "Explain why scanning every cell and filling from each unvisited land cell counts the islands, and how sinking a cell serves as the visited mark."},
-        {"id": "m-scan", "title": "Queue every source; count what is fresh", "from": 53, "to": 62, "hint": "Scan the grid once: every rotten orange joins the queue, and the fresh ones are counted."},
-        {"id": "m-rings", "title": "Spread one whole ring per minute", "from": 63, "to": 73, "hint": "While anything can still spread and something is still fresh: process exactly the cells queued so far, rotting their fresh neighbours, then count a minute.", "prompt": "Explain why starting with every source in the queue gives each cell its distance to the nearest source, and how reading the queue length once makes one pass equal one minute."},
-        {"id": "m-return", "title": "The minutes, or -1 if some stayed fresh", "from": 74, "to": 74, "hint": "If no fresh orange is left, return the minutes; otherwise some could never be reached."}
+        {"id": "m-scan", "title": "Queue every source; count what is fresh", "from": 35, "to": 44, "hint": "Scan the grid once: every rotten orange joins the queue, and the fresh ones are counted."},
+        {"id": "m-rings", "title": "Spread one whole ring per minute", "from": 45, "to": 55, "hint": "While anything can still spread and something is still fresh: process exactly the cells queued so far, rotting their fresh neighbours, then count a minute.", "prompt": "Explain why starting with every source in the queue gives each cell its distance to the nearest source, and how reading the queue length once makes one pass equal one minute."},
+        {"id": "m-return", "title": "The minutes, or -1 if some stayed fresh", "from": 56, "to": 56, "hint": "If no fresh orange is left, return the minutes; otherwise some could never be reached."}
       ],
       "annotations": [
         {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
@@ -2286,17 +2283,6 @@
         {"name": "nr", "text": "The neighbour's row. It may be off the image, which the next line checks."},
         {"name": "nc", "text": "The neighbour's column. It may be off the image, which the next line checks."},
         {"name": "queue", "text": "Cells already painted whose neighbours are still to be checked, oldest first."},
-        {
-          "name": "count_islands",
-          "text": "How many groups of land (`1`) cells joined side by side the grid holds. Scans every cell and flood-fills from each land cell not yet reached. Changes `grid`: sunk land becomes `0`. $O(R \\cdot C)$.",
-          "concepts": {
-            "main": "dsa.flood-fill",
-            "related": ["dsa.connected-components"]
-          }
-        },
-        {"name": "grid", "text": "The map, a list of rows: `1` is land, anything else is water."},
-        {"name": "count", "text": "The islands found so far: one more each time the scan meets land no fill has reached."},
-        {"name": "sink", "text": "Flood fill that turns an island into water, cell by cell. Sinking is the visited mark: to keep the grid unchanged, use a `visited` set instead."},
         {"line": 6, "col": 7, "endCol": 19, "text": "Painting with the colour already there would leave every cell still `old`. Nothing would count as visited, and the fill would go round forever."},
         {"line": 10, "col": 16, "endCol": 47, "text": "Inside the image. This must come before `image[r][c]`: `-1` would not fail, since Python reads it as the last row or column."},
         {
@@ -2335,10 +2321,11 @@
             "related": ["dsa.bfs"]
           }
         },
+        {"name": "grid", "text": "The crate, a list of rows: `2` is a rotten orange, `1` a fresh one, `0` an empty place. It is changed in place."},
         {"name": "fresh", "text": "How many fresh oranges are left. It stops the loop, and at the end tells whether any was unreachable."},
         {"name": "minutes", "text": "Minutes passed: the number of whole rings processed."},
         {
-          "line": 60,
+          "line": 42,
           "col": 16,
           "endCol": 36,
           "text": "Every source goes in before the search starts, all at distance 0. From then on it is ordinary BFS: the result is each cell's distance to its **nearest** source.",
@@ -2347,9 +2334,9 @@
             "related": ["dsa.bfs"]
           }
         },
-        {"line": 64, "col": 10, "endCol": 25, "text": "Stops when nothing is left to spread from, or nothing left to rot. Without `and fresh` the last ring would be processed too, adding a minute in which nothing happens."},
-        {"line": 65, "col": 17, "endCol": 34, "text": "The length is read **once**, before the pass. Cells queued during the pass belong to the next ring and wait for the next minute. This is how BFS counts in levels."},
-        {"line": 74, "col": 11, "endCol": 40, "text": "A fresh orange cut off from every rotten one is never reached."}
+        {"line": 46, "col": 10, "endCol": 25, "text": "Stops when nothing is left to spread from, or nothing left to rot. Without `and fresh` the last ring would be processed too, adding a minute in which nothing happens."},
+        {"line": 47, "col": 17, "endCol": 34, "text": "The length is read **once**, before the pass. Cells queued during the pass belong to the next ring and wait for the next minute. This is how BFS counts in levels."},
+        {"line": 56, "col": 11, "endCol": 40, "text": "A fresh orange cut off from every rotten one is never reached."}
       ],
       "locations": [
         {"line": 4, "scene": "grid-graphs", "step": "run", "snapshot": 0, "label": "A grid is a graph (islands, flood fill) · A 6 × 6 image. Fill the region around (1, 1) with colour 3."},
@@ -2678,89 +2665,42 @@
         {"line": 30, "scene": "grid-graphs", "step": "bfs", "snapshot": 122, "label": "Flood fill by BFS (queue) · Direction (0, -1): (5, 2) is colour 0, not 1: skip it."},
         {"line": 26, "scene": "grid-graphs", "step": "bfs", "snapshot": 123, "label": "Flood fill by BFS (queue) · The queue is empty."},
         {"line": 23, "scene": "grid-graphs", "step": "bfs", "snapshot": 124, "label": "Flood fill by BFS (queue) · Done: the same 15 cells as the DFS run, reached ring by ring: every cell of ring k was painted before any of ring k + 1, out to ring 8. Those numbers are shortest distances from the start, which the DFS run cannot give. O(rows × cols), with a queue in place of the call stack."},
-        {"line": 36, "scene": "grid-graphs", "step": "islands", "snapshot": 0, "label": "Count the islands · The same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells that held the other colour are water now). How many islands (groups of land joined side by side)?"},
-        {"line": 37, "scene": "grid-graphs", "step": "islands", "snapshot": 1, "label": "Count the islands · No island counted yet."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 2, "label": "Count the islands · (0, 0) is land that no fill has reached: it must be a new island."},
-        {"line": 49, "scene": "grid-graphs", "step": "islands", "snapshot": 3, "label": "Count the islands · count = 1."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 4, "label": "Count the islands · sink(0, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 5, "label": "Count the islands · sink(0, 1), called from (0, 0): land, so it is sunk too. 2 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 6, "label": "Count the islands · sink(1, 1), called from (0, 1): land, so it is sunk too. 3 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 7, "label": "Count the islands · sink(1, 2), called from (1, 1): land, so it is sunk too. 4 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 8, "label": "Count the islands · sink(2, 2), called from (1, 2): land, so it is sunk too. 5 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 9, "label": "Count the islands · sink(3, 2), called from (2, 2): land, so it is sunk too. 6 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 10, "label": "Count the islands · sink(3, 3), called from (3, 2): land, so it is sunk too. 7 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 11, "label": "Count the islands · sink(3, 4), called from (3, 3): land, so it is sunk too. 8 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 12, "label": "Count the islands · sink(4, 4), called from (3, 4): land, so it is sunk too. 9 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 13, "label": "Count the islands · sink(5, 4), called from (4, 4): land, so it is sunk too. 10 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 14, "label": "Count the islands · sink(5, 5), called from (5, 4): land, so it is sunk too. 11 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 15, "label": "Count the islands · sink(5, 3), called from (5, 4): land, so it is sunk too. 12 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 16, "label": "Count the islands · sink(2, 4), called from (3, 4): land, so it is sunk too. 13 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 17, "label": "Count the islands · sink(2, 5), called from (2, 4): land, so it is sunk too. 14 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 18, "label": "Count the islands · sink(1, 3), called from (1, 2): land, so it is sunk too. 15 cells so far."},
-        {"line": 50, "scene": "grid-graphs", "step": "islands", "snapshot": 19, "label": "Count the islands · Back in the scan: sink(0, 0) has returned. It was the flood fill of the first step, and it sank all 15 cells of this island, so the scan never counts them again."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 20, "label": "Count the islands · (0, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 21, "label": "Count the islands · (1, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 22, "label": "Count the islands · (1, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 23, "label": "Count the islands · (1, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 24, "label": "Count the islands · (2, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 25, "label": "Count the islands · (2, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 26, "label": "Count the islands · (2, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 27, "label": "Count the islands · (3, 0) is land that no fill has reached: it must be a new island."},
-        {"line": 49, "scene": "grid-graphs", "step": "islands", "snapshot": 28, "label": "Count the islands · count = 2."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 29, "label": "Count the islands · sink(3, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 30, "label": "Count the islands · sink(4, 0), called from (3, 0): land, so it is sunk too. 2 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 31, "label": "Count the islands · sink(5, 0), called from (4, 0): land, so it is sunk too. 3 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 32, "label": "Count the islands · sink(5, 1), called from (5, 0): land, so it is sunk too. 4 cells so far."},
-        {"line": 42, "scene": "grid-graphs", "step": "islands", "snapshot": 33, "label": "Count the islands · sink(4, 1), called from (5, 1): land, so it is sunk too. 5 cells so far."},
-        {"line": 50, "scene": "grid-graphs", "step": "islands", "snapshot": 34, "label": "Count the islands · Back in the scan: sink(3, 0) has returned. It was the flood fill of the first step, and it sank all 5 cells of this island, so the scan never counts them again."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 35, "label": "Count the islands · (3, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 36, "label": "Count the islands · (3, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 37, "label": "Count the islands · (3, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 38, "label": "Count the islands · (4, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 39, "label": "Count the islands · (4, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 40, "label": "Count the islands · (4, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 41, "label": "Count the islands · (5, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 42, "label": "Count the islands · (5, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 43, "label": "Count the islands · (5, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 44, "label": "Count the islands · (5, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 45, "label": "Count the islands · (5, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
-        {"line": 51, "scene": "grid-graphs", "step": "islands", "snapshot": 46, "label": "Count the islands · 2 islands. Each cell is scanned once and sunk at most once: O(rows × cols). The scan over every cell is the loop over every node of the DFS scene: one fill covers one piece."},
-        {"line": 54, "scene": "grid-graphs", "step": "multi-source", "snapshot": 0, "label": "Many starts at once (rotting oranges) · A crate of oranges: 2 is rotten, 1 fresh, 0 an empty slot. Each minute, every rotten orange rots the fresh ones next to it. How long until none is fresh?"},
-        {"line": 55, "scene": "grid-graphs", "step": "multi-source", "snapshot": 1, "label": "Many starts at once (rotting oranges) · The queue starts empty: this time there is not one start, but several."},
-        {"line": 60, "scene": "grid-graphs", "step": "multi-source", "snapshot": 2, "label": "Many starts at once (rotting oranges) · (0, 0) is rotten: a source. It joins the queue at minute 0."},
-        {"line": 60, "scene": "grid-graphs", "step": "multi-source", "snapshot": 3, "label": "Many starts at once (rotting oranges) · (3, 5) is rotten: a source. It joins the queue at minute 0, beside the first: every source starts in the queue together."},
-        {"line": 62, "scene": "grid-graphs", "step": "multi-source", "snapshot": 4, "label": "Many starts at once (rotting oranges) · The same scan counts the fresh oranges: 18. The count tells when to stop, and at the end whether any was never reached."},
-        {"line": 63, "scene": "grid-graphs", "step": "multi-source", "snapshot": 5, "label": "Many starts at once (rotting oranges) · No minute has passed."},
-        {"line": 65, "scene": "grid-graphs", "step": "multi-source", "snapshot": 6, "label": "Many starts at once (rotting oranges) · Minute 1. The queue holds exactly the 2 oranges that rotted in minute 0: process those 2 and no more, so one pass of this loop is one minute."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 7, "label": "Many starts at once (rotting oranges) · (0, 0) rots (1, 0) in minute 1. Marked as it is queued; 17 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 8, "label": "Many starts at once (rotting oranges) · (0, 0) rots (0, 1) in minute 1. Marked as it is queued; 16 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 9, "label": "Many starts at once (rotting oranges) · (3, 5) rots (2, 5) in minute 1. Marked as it is queued; 15 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 10, "label": "Many starts at once (rotting oranges) · (3, 5) rots (3, 4) in minute 1. Marked as it is queued; 14 fresh left."},
-        {"line": 73, "scene": "grid-graphs", "step": "multi-source", "snapshot": 11, "label": "Many starts at once (rotting oranges) · Minute 1 is over: minutes = 1. 14 fresh left."},
-        {"line": 65, "scene": "grid-graphs", "step": "multi-source", "snapshot": 12, "label": "Many starts at once (rotting oranges) · Minute 2. The queue holds exactly the 4 oranges that rotted in minute 1: process those 4 and no more, so one pass of this loop is one minute."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 13, "label": "Many starts at once (rotting oranges) · (1, 0) rots (2, 0) in minute 2. Marked as it is queued; 13 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 14, "label": "Many starts at once (rotting oranges) · (1, 0) rots (1, 1) in minute 2. Marked as it is queued; 12 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 15, "label": "Many starts at once (rotting oranges) · (0, 1) rots (0, 2) in minute 2. Marked as it is queued; 11 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 16, "label": "Many starts at once (rotting oranges) · (2, 5) rots (1, 5) in minute 2. Marked as it is queued; 10 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 17, "label": "Many starts at once (rotting oranges) · (2, 5) rots (2, 4) in minute 2. Marked as it is queued; 9 fresh left."},
-        {"line": 73, "scene": "grid-graphs", "step": "multi-source", "snapshot": 18, "label": "Many starts at once (rotting oranges) · Minute 2 is over: minutes = 2. 9 fresh left."},
-        {"line": 65, "scene": "grid-graphs", "step": "multi-source", "snapshot": 19, "label": "Many starts at once (rotting oranges) · Minute 3. The queue holds exactly the 5 oranges that rotted in minute 2: process those 5 and no more, so one pass of this loop is one minute."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 20, "label": "Many starts at once (rotting oranges) · (2, 0) rots (3, 0) in minute 3. Marked as it is queued; 8 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 21, "label": "Many starts at once (rotting oranges) · (0, 2) rots (0, 3) in minute 3. Marked as it is queued; 7 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 22, "label": "Many starts at once (rotting oranges) · (1, 5) rots (0, 5) in minute 3. Marked as it is queued; 6 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 23, "label": "Many starts at once (rotting oranges) · (1, 5) rots (1, 4) in minute 3. Marked as it is queued; 5 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 24, "label": "Many starts at once (rotting oranges) · (2, 4) rots (2, 3) in minute 3. Marked as it is queued; 4 fresh left."},
-        {"line": 73, "scene": "grid-graphs", "step": "multi-source", "snapshot": 25, "label": "Many starts at once (rotting oranges) · Minute 3 is over: minutes = 3. 4 fresh left."},
-        {"line": 65, "scene": "grid-graphs", "step": "multi-source", "snapshot": 26, "label": "Many starts at once (rotting oranges) · Minute 4. The queue holds exactly the 5 oranges that rotted in minute 3: process those 5 and no more, so one pass of this loop is one minute."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 27, "label": "Many starts at once (rotting oranges) · (3, 0) rots (3, 1) in minute 4. Marked as it is queued; 3 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 28, "label": "Many starts at once (rotting oranges) · (0, 3) rots (1, 3) in minute 4. Marked as it is queued; 2 fresh left."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 29, "label": "Many starts at once (rotting oranges) · (2, 3) rots (2, 2) in minute 4. Marked as it is queued; 1 fresh left."},
-        {"line": 73, "scene": "grid-graphs", "step": "multi-source", "snapshot": 30, "label": "Many starts at once (rotting oranges) · Minute 4 is over: minutes = 4. 1 fresh left."},
-        {"line": 65, "scene": "grid-graphs", "step": "multi-source", "snapshot": 31, "label": "Many starts at once (rotting oranges) · Minute 5. The queue holds exactly the 3 oranges that rotted in minute 4: process those 3 and no more, so one pass of this loop is one minute."},
-        {"line": 70, "scene": "grid-graphs", "step": "multi-source", "snapshot": 32, "label": "Many starts at once (rotting oranges) · (3, 1) rots (3, 2) in minute 5. Marked as it is queued; 0 fresh left."},
-        {"line": 73, "scene": "grid-graphs", "step": "multi-source", "snapshot": 33, "label": "Many starts at once (rotting oranges) · Minute 5 is over: minutes = 5. None is fresh."},
-        {"line": 64, "scene": "grid-graphs", "step": "multi-source", "snapshot": 34, "label": "Many starts at once (rotting oranges) · No fresh orange is left, so the loop stops. Without `and fresh` it would run one more pass over the last ring, rot nothing, and count a minute too many."},
-        {"line": 74, "scene": "grid-graphs", "step": "multi-source", "snapshot": 35, "label": "Many starts at once (rotting oranges) · 5 minutes. Each cell shows the minute it rotted: its distance to the **nearest** source. The two fronts (purple and orange) spread at the same speed and stop where they meet, as if one BFS had started from a hidden node joined to every source. A fresh orange walled off from every source would leave fresh above 0: return -1."}
+        {"line": 36, "scene": "grid-graphs", "step": "multi-source", "snapshot": 0, "label": "Many starts at once (rotting oranges) · A crate of oranges: 2 is rotten, 1 fresh, 0 an empty slot. Each minute, every rotten orange rots the fresh ones next to it. How long until none is fresh?"},
+        {"line": 37, "scene": "grid-graphs", "step": "multi-source", "snapshot": 1, "label": "Many starts at once (rotting oranges) · The queue starts empty: this time there is not one start, but several."},
+        {"line": 42, "scene": "grid-graphs", "step": "multi-source", "snapshot": 2, "label": "Many starts at once (rotting oranges) · (0, 0) is rotten: a source. It joins the queue at minute 0."},
+        {"line": 42, "scene": "grid-graphs", "step": "multi-source", "snapshot": 3, "label": "Many starts at once (rotting oranges) · (3, 5) is rotten: a source. It joins the queue at minute 0, beside the first: every source starts in the queue together."},
+        {"line": 44, "scene": "grid-graphs", "step": "multi-source", "snapshot": 4, "label": "Many starts at once (rotting oranges) · The same scan counts the fresh oranges: 18. The count tells when to stop, and at the end whether any was never reached."},
+        {"line": 45, "scene": "grid-graphs", "step": "multi-source", "snapshot": 5, "label": "Many starts at once (rotting oranges) · No minute has passed."},
+        {"line": 47, "scene": "grid-graphs", "step": "multi-source", "snapshot": 6, "label": "Many starts at once (rotting oranges) · Minute 1. The queue holds exactly the 2 oranges that rotted in minute 0: process those 2 and no more, so one pass of this loop is one minute."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 7, "label": "Many starts at once (rotting oranges) · (0, 0) rots (1, 0) in minute 1. Marked as it is queued; 17 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 8, "label": "Many starts at once (rotting oranges) · (0, 0) rots (0, 1) in minute 1. Marked as it is queued; 16 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 9, "label": "Many starts at once (rotting oranges) · (3, 5) rots (2, 5) in minute 1. Marked as it is queued; 15 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 10, "label": "Many starts at once (rotting oranges) · (3, 5) rots (3, 4) in minute 1. Marked as it is queued; 14 fresh left."},
+        {"line": 55, "scene": "grid-graphs", "step": "multi-source", "snapshot": 11, "label": "Many starts at once (rotting oranges) · Minute 1 is over: minutes = 1. 14 fresh left."},
+        {"line": 47, "scene": "grid-graphs", "step": "multi-source", "snapshot": 12, "label": "Many starts at once (rotting oranges) · Minute 2. The queue holds exactly the 4 oranges that rotted in minute 1: process those 4 and no more, so one pass of this loop is one minute."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 13, "label": "Many starts at once (rotting oranges) · (1, 0) rots (2, 0) in minute 2. Marked as it is queued; 13 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 14, "label": "Many starts at once (rotting oranges) · (1, 0) rots (1, 1) in minute 2. Marked as it is queued; 12 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 15, "label": "Many starts at once (rotting oranges) · (0, 1) rots (0, 2) in minute 2. Marked as it is queued; 11 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 16, "label": "Many starts at once (rotting oranges) · (2, 5) rots (1, 5) in minute 2. Marked as it is queued; 10 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 17, "label": "Many starts at once (rotting oranges) · (2, 5) rots (2, 4) in minute 2. Marked as it is queued; 9 fresh left."},
+        {"line": 55, "scene": "grid-graphs", "step": "multi-source", "snapshot": 18, "label": "Many starts at once (rotting oranges) · Minute 2 is over: minutes = 2. 9 fresh left."},
+        {"line": 47, "scene": "grid-graphs", "step": "multi-source", "snapshot": 19, "label": "Many starts at once (rotting oranges) · Minute 3. The queue holds exactly the 5 oranges that rotted in minute 2: process those 5 and no more, so one pass of this loop is one minute."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 20, "label": "Many starts at once (rotting oranges) · (2, 0) rots (3, 0) in minute 3. Marked as it is queued; 8 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 21, "label": "Many starts at once (rotting oranges) · (0, 2) rots (0, 3) in minute 3. Marked as it is queued; 7 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 22, "label": "Many starts at once (rotting oranges) · (1, 5) rots (0, 5) in minute 3. Marked as it is queued; 6 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 23, "label": "Many starts at once (rotting oranges) · (1, 5) rots (1, 4) in minute 3. Marked as it is queued; 5 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 24, "label": "Many starts at once (rotting oranges) · (2, 4) rots (2, 3) in minute 3. Marked as it is queued; 4 fresh left."},
+        {"line": 55, "scene": "grid-graphs", "step": "multi-source", "snapshot": 25, "label": "Many starts at once (rotting oranges) · Minute 3 is over: minutes = 3. 4 fresh left."},
+        {"line": 47, "scene": "grid-graphs", "step": "multi-source", "snapshot": 26, "label": "Many starts at once (rotting oranges) · Minute 4. The queue holds exactly the 5 oranges that rotted in minute 3: process those 5 and no more, so one pass of this loop is one minute."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 27, "label": "Many starts at once (rotting oranges) · (3, 0) rots (3, 1) in minute 4. Marked as it is queued; 3 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 28, "label": "Many starts at once (rotting oranges) · (0, 3) rots (1, 3) in minute 4. Marked as it is queued; 2 fresh left."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 29, "label": "Many starts at once (rotting oranges) · (2, 3) rots (2, 2) in minute 4. Marked as it is queued; 1 fresh left."},
+        {"line": 55, "scene": "grid-graphs", "step": "multi-source", "snapshot": 30, "label": "Many starts at once (rotting oranges) · Minute 4 is over: minutes = 4. 1 fresh left."},
+        {"line": 47, "scene": "grid-graphs", "step": "multi-source", "snapshot": 31, "label": "Many starts at once (rotting oranges) · Minute 5. The queue holds exactly the 3 oranges that rotted in minute 4: process those 3 and no more, so one pass of this loop is one minute."},
+        {"line": 52, "scene": "grid-graphs", "step": "multi-source", "snapshot": 32, "label": "Many starts at once (rotting oranges) · (3, 1) rots (3, 2) in minute 5. Marked as it is queued; 0 fresh left."},
+        {"line": 55, "scene": "grid-graphs", "step": "multi-source", "snapshot": 33, "label": "Many starts at once (rotting oranges) · Minute 5 is over: minutes = 5. None is fresh."},
+        {"line": 46, "scene": "grid-graphs", "step": "multi-source", "snapshot": 34, "label": "Many starts at once (rotting oranges) · No fresh orange is left, so the loop stops. Without `and fresh` it would run one more pass over the last ring, rot nothing, and count a minute too many."},
+        {"line": 56, "scene": "grid-graphs", "step": "multi-source", "snapshot": 35, "label": "Many starts at once (rotting oranges) · 5 minutes. Each cell shows the minute it rotted: its distance to the **nearest** source. The two fronts (purple and orange) spread at the same speed and stop where they meet, as if one BFS had started from a hidden node joined to every source. A fresh orange walled off from every source would leave fresh above 0: return -1."}
       ],
       "alternatives": [
         {
@@ -2848,36 +2788,6 @@
           },
           {
             "kind": "group",
-            "id": "part_count_islands",
-            "function": "count_islands",
-            "frame": true,
-            "title": "count_islands: a new 1, count = 2",
-            "layout": "column",
-            "align": "start",
-            "gap": "sm",
-            "items": [
-              {
-                "kind": "matrix",
-                "id": "grid",
-                "label": "grid",
-                "rows": [
-                  [0, 0, 0, 0],
-                  [
-                    0,
-                    0,
-                    0,
-                    {"value": 1, "tone": "accent"}
-                  ],
-                  [1, 0, 1, 1]
-                ],
-                "indices": true,
-                "note": "island 1 sunk to 0"
-              },
-              {"kind": "value", "id": "count", "label": "count", "value": 2, "tone": "accent"}
-            ]
-          },
-          {
-            "kind": "group",
             "id": "part_minutes_to_rot",
             "function": "minutes_to_rot",
             "frame": true,
@@ -2929,7 +2839,7 @@
         "links": [
           {"id": "down", "from": "image.0.0", "to": "image.1.0", "label": "down", "tone": "accent"}
         ],
-        "caption": "No visited array: changing a cell (new colour, 0, rotten) is the mark. Check the bounds before reading a neighbour."
+        "caption": "No visited array: changing a cell (new colour, rotten) is the mark. Check the bounds before reading a neighbour."
       },
       "recipe": {
         "title": "grid search: 4 neighbours, the cell itself as the mark",
@@ -2995,47 +2905,23 @@
             "gap": "sm",
             "align": "center",
             "frame": true,
-            "title": "count_islands",
-            "items": [
-              {
-                "kind": "group",
-                "id": "loop12",
-                "layout": "column",
-                "gap": "sm",
-                "align": "center",
-                "frame": true,
-                "title": "↻ each cell",
-                "items": [
-                  {"kind": "box", "id": "s13", "title": "Land? count it, sink it", "text": "count += 1; sink(r, c)", "shape": "rect", "tone": "accent"}
-                ]
-              },
-              {"kind": "box", "id": "s14", "title": "Return count", "shape": "rect", "tone": "good"}
-            ]
-          },
-          {
-            "kind": "group",
-            "id": "part15",
-            "layout": "column",
-            "gap": "sm",
-            "align": "center",
-            "frame": true,
             "title": "minutes_to_rot",
             "items": [
-              {"kind": "box", "id": "s16", "title": "Queue every rotten, count fresh", "text": "many starts at once", "shape": "rect"},
+              {"kind": "box", "id": "s12", "title": "Queue every rotten, count fresh", "text": "many starts at once", "shape": "rect"},
               {
                 "kind": "group",
-                "id": "loop17",
+                "id": "loop13",
                 "layout": "column",
                 "gap": "sm",
                 "align": "center",
                 "frame": true,
                 "title": "↻ while queue and fresh",
                 "items": [
-                  {"kind": "box", "id": "s18", "title": "One ring: rot fresh neighbours", "text": "for _ in range(len(queue))", "shape": "rect", "tone": "accent"},
-                  {"kind": "box", "id": "s19", "title": "A minute passes", "text": "minutes += 1", "shape": "rect"}
+                  {"kind": "box", "id": "s14", "title": "One ring: rot fresh neighbours", "text": "for _ in range(len(queue))", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s15", "title": "A minute passes", "text": "minutes += 1", "shape": "rect"}
                 ]
               },
-              {"kind": "box", "id": "s20", "title": "Return minutes, or -1 if fresh left", "shape": "rect", "tone": "good"}
+              {"kind": "box", "id": "s16", "title": "Return minutes, or -1 if fresh left", "shape": "rect", "tone": "good"}
             ]
           }
         ],
@@ -3071,31 +2957,244 @@
             "toSide": "top"
           },
           {
-            "from": ["loop12"],
-            "to": ["s14"],
+            "from": ["s14"],
+            "to": ["s15"],
             "fromSide": "bottom",
             "toSide": "top"
           },
           {
-            "from": ["s18"],
-            "to": ["s19"],
+            "from": ["s12"],
+            "to": ["loop13"],
             "fromSide": "bottom",
             "toSide": "top"
           },
           {
-            "from": ["s16"],
-            "to": ["loop17"],
-            "fromSide": "bottom",
-            "toSide": "top"
-          },
-          {
-            "from": ["loop17"],
-            "to": ["s20"],
+            "from": ["loop13"],
+            "to": ["s16"],
             "fromSide": "bottom",
             "toSide": "top"
           }
         ],
         "caption": "Bounds first, then the cell. Mark by changing the cell. Many starts: queue them all before the first pop."
+      }
+    },
+    {
+      "id": "count-islands",
+      "path": "graphs/count_islands.py",
+      "source": "def count_islands(grid):\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n\n    def sink(r, c):\n        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != 1:\n            return\n        grid[r][c] = 0  # visited: sunk, so it is never counted again\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            sink(r + dr, c + dc)\n\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 1:\n                count += 1  # land no fill has reached: a new island\n                sink(r, c)\n    return count",
+      "sections": [
+        {"id": "i-setup", "title": "No island counted yet", "from": 1, "to": 4, "hint": "Read the grid's size and start the count at 0."},
+        {"id": "i-sink", "title": "Sink one island: a flood fill", "from": 5, "to": 11, "hint": "A flood fill that turns land into water: off the grid or not land, return; otherwise sink the cell and spread to its four neighbours."},
+        {"id": "i-scan", "title": "Scan every cell; each unsunk land cell is a new island", "from": 12, "to": 17, "hint": "Visit every cell. Land that no fill has reached starts a new island: count it, then sink the whole island.", "prompt": "Explain why scanning every cell and filling from each unvisited land cell counts the islands, and how sinking a cell serves as the visited mark."}
+      ],
+      "annotations": [
+        {
+          "name": "count_islands",
+          "text": "How many groups of land (`1`) cells joined side by side the grid holds. Scans every cell and flood-fills from each land cell not yet reached. Changes `grid`: sunk land becomes `0`. $O(R \\cdot C)$.",
+          "concepts": {
+            "main": "dsa.flood-fill",
+            "related": ["dsa.connected-components"]
+          }
+        },
+        {"name": "grid", "text": "The map, a list of rows: `1` is land, anything else is water."},
+        {"name": "rows", "text": "How many rows the map has: valid row indices are `0` to `rows - 1`."},
+        {"name": "cols", "text": "How many columns the map has: valid column indices are `0` to `cols - 1`."},
+        {"name": "count", "text": "The islands found so far: one more each time the scan meets land no fill has reached."},
+        {"name": "sink", "text": "Flood fill that turns an island into water, cell by cell. Sinking is the visited mark: to keep the grid unchanged, use a `visited` set instead."},
+        {"name": "dr", "text": "The row step: `1` down, `-1` up, `0` for a step sideways."},
+        {"name": "dc", "text": "The column step: `1` right, `-1` left, `0` for a step up or down."},
+        {"name": "r", "line": 5, "endLine": 10, "text": "This call's row. It may be off the map: the check below decides."},
+        {"name": "c", "line": 5, "endLine": 10, "text": "This call's column. It may be off the map: the check below decides."},
+        {"name": "r", "line": 12, "endLine": 17, "text": "The row the scan is at."},
+        {"name": "c", "line": 12, "endLine": 17, "text": "The column the scan is at."},
+        {"line": 6, "col": 16, "endCol": 47, "text": "On the map. This must come before `grid[r][c]`: `-1` would not fail, since Python reads it as the last row or column."},
+        {
+          "line": 6,
+          "col": 52,
+          "endCol": 67,
+          "text": "Water, or land already sunk: both read `0`, and both end this branch.",
+          "concepts": {
+            "main": "dsa.visited-set",
+            "related": ["dsa.flood-fill"]
+          }
+        },
+        {"line": 9, "col": 22, "endCol": 56, "text": "Down, up, right, left: the four neighbours. Cells that touch only at a corner are not joined."},
+        {
+          "line": 10,
+          "col": 12,
+          "endCol": 32,
+          "text": "Called without checking: the new call checks its cell first thing. A large island can go deeper than Python's default recursion limit of 1000; a queue avoids that.",
+          "concepts": {
+            "main": "dsa.recursion",
+            "related": ["dsa.flood-fill"]
+          }
+        },
+        {"line": 12, "endLine": 16, "text": "Two loops with a fill inside, and still $O(R \\cdot C)$: a cell is sunk at most once, so all the fills together do no more than one pass over the grid."}
+      ],
+      "language": "python",
+      "locations": [
+        {"line": 2, "scene": "grid-graphs", "step": "islands", "snapshot": 0, "label": "Count the islands · The same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells that held the other colour are water now). How many islands (groups of land joined side by side)?"},
+        {"line": 3, "scene": "grid-graphs", "step": "islands", "snapshot": 1, "label": "Count the islands · No island counted yet."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 2, "label": "Count the islands · (0, 0) is land that no fill has reached: it must be a new island."},
+        {"line": 15, "scene": "grid-graphs", "step": "islands", "snapshot": 3, "label": "Count the islands · count = 1."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 4, "label": "Count the islands · sink(0, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 5, "label": "Count the islands · sink(0, 1), called from (0, 0): land, so it is sunk too. 2 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 6, "label": "Count the islands · sink(1, 1), called from (0, 1): land, so it is sunk too. 3 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 7, "label": "Count the islands · sink(1, 2), called from (1, 1): land, so it is sunk too. 4 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 8, "label": "Count the islands · sink(2, 2), called from (1, 2): land, so it is sunk too. 5 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 9, "label": "Count the islands · sink(3, 2), called from (2, 2): land, so it is sunk too. 6 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 10, "label": "Count the islands · sink(3, 3), called from (3, 2): land, so it is sunk too. 7 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 11, "label": "Count the islands · sink(3, 4), called from (3, 3): land, so it is sunk too. 8 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 12, "label": "Count the islands · sink(4, 4), called from (3, 4): land, so it is sunk too. 9 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 13, "label": "Count the islands · sink(5, 4), called from (4, 4): land, so it is sunk too. 10 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 14, "label": "Count the islands · sink(5, 5), called from (5, 4): land, so it is sunk too. 11 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 15, "label": "Count the islands · sink(5, 3), called from (5, 4): land, so it is sunk too. 12 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 16, "label": "Count the islands · sink(2, 4), called from (3, 4): land, so it is sunk too. 13 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 17, "label": "Count the islands · sink(2, 5), called from (2, 4): land, so it is sunk too. 14 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 18, "label": "Count the islands · sink(1, 3), called from (1, 2): land, so it is sunk too. 15 cells so far."},
+        {"line": 16, "scene": "grid-graphs", "step": "islands", "snapshot": 19, "label": "Count the islands · Back in the scan: sink(0, 0) has returned. It was the flood fill of the first step, and it sank all 15 cells of this island, so the scan never counts them again."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 20, "label": "Count the islands · (0, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 21, "label": "Count the islands · (1, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 22, "label": "Count the islands · (1, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 23, "label": "Count the islands · (1, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 24, "label": "Count the islands · (2, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 25, "label": "Count the islands · (2, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 26, "label": "Count the islands · (2, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 27, "label": "Count the islands · (3, 0) is land that no fill has reached: it must be a new island."},
+        {"line": 15, "scene": "grid-graphs", "step": "islands", "snapshot": 28, "label": "Count the islands · count = 2."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 29, "label": "Count the islands · sink(3, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 30, "label": "Count the islands · sink(4, 0), called from (3, 0): land, so it is sunk too. 2 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 31, "label": "Count the islands · sink(5, 0), called from (4, 0): land, so it is sunk too. 3 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 32, "label": "Count the islands · sink(5, 1), called from (5, 0): land, so it is sunk too. 4 cells so far."},
+        {"line": 8, "scene": "grid-graphs", "step": "islands", "snapshot": 33, "label": "Count the islands · sink(4, 1), called from (5, 1): land, so it is sunk too. 5 cells so far."},
+        {"line": 16, "scene": "grid-graphs", "step": "islands", "snapshot": 34, "label": "Count the islands · Back in the scan: sink(3, 0) has returned. It was the flood fill of the first step, and it sank all 5 cells of this island, so the scan never counts them again."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 35, "label": "Count the islands · (3, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 36, "label": "Count the islands · (3, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 37, "label": "Count the islands · (3, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 38, "label": "Count the islands · (4, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 39, "label": "Count the islands · (4, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 40, "label": "Count the islands · (4, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 41, "label": "Count the islands · (5, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 42, "label": "Count the islands · (5, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 43, "label": "Count the islands · (5, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 44, "label": "Count the islands · (5, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 14, "scene": "grid-graphs", "step": "islands", "snapshot": 45, "label": "Count the islands · (5, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."},
+        {"line": 17, "scene": "grid-graphs", "step": "islands", "snapshot": 46, "label": "Count the islands · 2 islands. Each cell is scanned once and sunk at most once: O(rows × cols). The scan over every cell is the loop over every node of the DFS scene: one fill covers one piece."}
+      ],
+      "structure": {
+        "title": "count_islands: the scan meets a 1 that no fill has reached",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "grid",
+            "label": "grid",
+            "rows": [
+              [
+                {"value": 0, "tone": "good"},
+                {"value": 0, "tone": "good"},
+                0,
+                0
+              ],
+              [
+                {"value": 0, "tone": "good"},
+                0,
+                0,
+                {"value": 1, "tone": "accent"}
+              ],
+              [0, 0, 1, 1]
+            ],
+            "indices": true,
+            "note": "island 1 sunk to 0"
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "column",
+            "gap": "md",
+            "align": "start",
+            "items": [
+              {"kind": "value", "id": "count", "label": "count", "value": "1 → 2", "tone": "accent"},
+              {
+                "kind": "stack",
+                "id": "calls",
+                "label": "calls",
+                "items": [
+                  {"value": "sink(1, 3)", "tone": "accent"}
+                ],
+                "note": "next: (2, 3), then (2, 2)"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "grid.1.3", "to": "count", "label": "a new island", "tone": "accent"}
+        ],
+        "caption": "The scan sinks each island at its first cell, so it meets every island as a 1 exactly once: that is the count."
+      },
+      "recipe": {
+        "title": "count_islands: count it, then sink it",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each cell of the grid",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Still land? A new island", "text": "if grid[r][c] == 1: count += 1", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Sink all of it", "text": "sink(r, c)", "shape": "rect"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part3",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "sink(r, c)",
+            "items": [
+              {"kind": "box", "id": "s4", "title": "Off the grid or not land? stop", "text": "not in bounds or grid[r][c] != 1", "shape": "rect", "tone": "bad"},
+              {"kind": "box", "id": "s5", "title": "Sink it, then its 4 neighbours", "text": "grid[r][c] = 0", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return count", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["part3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part3"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "One fill covers one island, so the fills started are the islands."
       }
     },
     {
@@ -24772,7 +24871,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 36,
+            "line": 2,
             "message": "The same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells that held the other colour are water now). How many islands (groups of land joined side by side)?"
           },
           {
@@ -24792,7 +24891,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 37,
+            "line": 3,
             "message": "No island counted yet."
           },
           {
@@ -24812,7 +24911,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(0, 0) is land that no fill has reached: it must be a new island."
           },
           {
@@ -24832,7 +24931,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 49,
+            "line": 15,
             "message": "count = 1."
           },
           {
@@ -24852,7 +24951,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(0, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."
           },
           {
@@ -24872,7 +24971,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(0, 1), called from (0, 0): land, so it is sunk too. 2 cells so far."
           },
           {
@@ -24892,7 +24991,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(1, 1), called from (0, 1): land, so it is sunk too. 3 cells so far."
           },
           {
@@ -24912,7 +25011,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(1, 2), called from (1, 1): land, so it is sunk too. 4 cells so far."
           },
           {
@@ -24932,7 +25031,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(2, 2), called from (1, 2): land, so it is sunk too. 5 cells so far."
           },
           {
@@ -24952,7 +25051,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(3, 2), called from (2, 2): land, so it is sunk too. 6 cells so far."
           },
           {
@@ -24972,7 +25071,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(3, 3), called from (3, 2): land, so it is sunk too. 7 cells so far."
           },
           {
@@ -24992,7 +25091,7 @@
               [1, 1, 0, 0, 1, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(3, 4), called from (3, 3): land, so it is sunk too. 8 cells so far."
           },
           {
@@ -25012,7 +25111,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 1, 1, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(4, 4), called from (3, 4): land, so it is sunk too. 9 cells so far."
           },
           {
@@ -25032,7 +25131,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 1, 0, 1]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(5, 4), called from (4, 4): land, so it is sunk too. 10 cells so far."
           },
           {
@@ -25052,7 +25151,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 1, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(5, 5), called from (5, 4): land, so it is sunk too. 11 cells so far."
           },
           {
@@ -25072,7 +25171,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(5, 3), called from (5, 4): land, so it is sunk too. 12 cells so far."
           },
           {
@@ -25092,7 +25191,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(2, 4), called from (3, 4): land, so it is sunk too. 13 cells so far."
           },
           {
@@ -25112,7 +25211,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(2, 5), called from (2, 4): land, so it is sunk too. 14 cells so far."
           },
           {
@@ -25132,7 +25231,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(1, 3), called from (1, 2): land, so it is sunk too. 15 cells so far."
           },
           {
@@ -25152,7 +25251,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 50,
+            "line": 16,
             "message": "Back in the scan: sink(0, 0) has returned. It was the flood fill of the first step, and it sank all 15 cells of this island, so the scan never counts them again."
           },
           {
@@ -25172,7 +25271,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(0, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25192,7 +25291,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(1, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25212,7 +25311,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(1, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25232,7 +25331,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(1, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25252,7 +25351,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(2, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25272,7 +25371,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(2, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25292,7 +25391,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(2, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25312,7 +25411,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(3, 0) is land that no fill has reached: it must be a new island."
           },
           {
@@ -25332,7 +25431,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 49,
+            "line": 15,
             "message": "count = 2."
           },
           {
@@ -25352,7 +25451,7 @@
               [1, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(3, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."
           },
           {
@@ -25372,7 +25471,7 @@
               [0, 1, 0, 0, 0, 0],
               [1, 1, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(4, 0), called from (3, 0): land, so it is sunk too. 2 cells so far."
           },
           {
@@ -25392,7 +25491,7 @@
               [0, 1, 0, 0, 0, 0],
               [0, 1, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(5, 0), called from (4, 0): land, so it is sunk too. 3 cells so far."
           },
           {
@@ -25412,7 +25511,7 @@
               [0, 1, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(5, 1), called from (5, 0): land, so it is sunk too. 4 cells so far."
           },
           {
@@ -25432,7 +25531,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 42,
+            "line": 8,
             "message": "sink(4, 1), called from (5, 1): land, so it is sunk too. 5 cells so far."
           },
           {
@@ -25452,7 +25551,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 50,
+            "line": 16,
             "message": "Back in the scan: sink(3, 0) has returned. It was the flood fill of the first step, and it sank all 5 cells of this island, so the scan never counts them again."
           },
           {
@@ -25472,7 +25571,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(3, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25492,7 +25591,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(3, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25512,7 +25611,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(3, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25532,7 +25631,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(4, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
@@ -25552,7 +25651,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(4, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
@@ -25572,7 +25671,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(4, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25592,7 +25691,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(5, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
@@ -25612,7 +25711,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(5, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
@@ -25632,7 +25731,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(5, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25652,7 +25751,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(5, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25672,7 +25771,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 48,
+            "line": 14,
             "message": "(5, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
@@ -25692,7 +25791,7 @@
               [0, 0, 0, 0, 0, 0],
               [0, 0, 0, 0, 0, 0]
             ],
-            "line": 51,
+            "line": 17,
             "message": "2 islands. Each cell is scanned once and sunk at most once: O(rows × cols). The scan over every cell is the loop over every node of the DFS scene: one fill covers one piece."
           }
         ],
@@ -25708,7 +25807,7 @@
             "queue": [],
             "fresh": 0,
             "minutes": 0,
-            "line": 54,
+            "line": 36,
             "message": "A crate of oranges: 2 is rotten, 1 fresh, 0 an empty slot. Each minute, every rotten orange rots the fresh ones next to it. How long until none is fresh?"
           },
           {
@@ -25722,7 +25821,7 @@
             "queue": [],
             "fresh": 0,
             "minutes": 0,
-            "line": 55,
+            "line": 37,
             "message": "The queue starts empty: this time there is not one start, but several."
           },
           {
@@ -25736,7 +25835,7 @@
             "queue": ["(0, 0)"],
             "fresh": 0,
             "minutes": 0,
-            "line": 60,
+            "line": 42,
             "message": "(0, 0) is rotten: a source. It joins the queue at minute 0."
           },
           {
@@ -25750,7 +25849,7 @@
             "queue": ["(0, 0)", "(3, 5)"],
             "fresh": 0,
             "minutes": 0,
-            "line": 60,
+            "line": 42,
             "message": "(3, 5) is rotten: a source. It joins the queue at minute 0, beside the first: every source starts in the queue together."
           },
           {
@@ -25764,7 +25863,7 @@
             "queue": ["(0, 0)", "(3, 5)"],
             "fresh": 18,
             "minutes": 0,
-            "line": 62,
+            "line": 44,
             "message": "The same scan counts the fresh oranges: 18. The count tells when to stop, and at the end whether any was never reached."
           },
           {
@@ -25778,7 +25877,7 @@
             "queue": ["(0, 0)", "(3, 5)"],
             "fresh": 18,
             "minutes": 0,
-            "line": 63,
+            "line": 45,
             "message": "No minute has passed."
           },
           {
@@ -25792,7 +25891,7 @@
             "queue": ["(0, 0)", "(3, 5)"],
             "fresh": 18,
             "minutes": 0,
-            "line": 65,
+            "line": 47,
             "message": "Minute 1. The queue holds exactly the 2 oranges that rotted in minute 0: process those 2 and no more, so one pass of this loop is one minute."
           },
           {
@@ -25806,7 +25905,7 @@
             "queue": ["(3, 5)", "(1, 0)"],
             "fresh": 17,
             "minutes": 0,
-            "line": 70,
+            "line": 52,
             "message": "(0, 0) rots (1, 0) in minute 1. Marked as it is queued; 17 fresh left."
           },
           {
@@ -25820,7 +25919,7 @@
             "queue": ["(3, 5)", "(1, 0)", "(0, 1)"],
             "fresh": 16,
             "minutes": 0,
-            "line": 70,
+            "line": 52,
             "message": "(0, 0) rots (0, 1) in minute 1. Marked as it is queued; 16 fresh left."
           },
           {
@@ -25834,7 +25933,7 @@
             "queue": ["(1, 0)", "(0, 1)", "(2, 5)"],
             "fresh": 15,
             "minutes": 0,
-            "line": 70,
+            "line": 52,
             "message": "(3, 5) rots (2, 5) in minute 1. Marked as it is queued; 15 fresh left."
           },
           {
@@ -25848,7 +25947,7 @@
             "queue": ["(1, 0)", "(0, 1)", "(2, 5)", "(3, 4)"],
             "fresh": 14,
             "minutes": 0,
-            "line": 70,
+            "line": 52,
             "message": "(3, 5) rots (3, 4) in minute 1. Marked as it is queued; 14 fresh left."
           },
           {
@@ -25862,7 +25961,7 @@
             "queue": ["(1, 0)", "(0, 1)", "(2, 5)", "(3, 4)"],
             "fresh": 14,
             "minutes": 1,
-            "line": 73,
+            "line": 55,
             "message": "Minute 1 is over: minutes = 1. 14 fresh left."
           },
           {
@@ -25876,7 +25975,7 @@
             "queue": ["(1, 0)", "(0, 1)", "(2, 5)", "(3, 4)"],
             "fresh": 14,
             "minutes": 1,
-            "line": 65,
+            "line": 47,
             "message": "Minute 2. The queue holds exactly the 4 oranges that rotted in minute 1: process those 4 and no more, so one pass of this loop is one minute."
           },
           {
@@ -25890,7 +25989,7 @@
             "queue": ["(0, 1)", "(2, 5)", "(3, 4)", "(2, 0)"],
             "fresh": 13,
             "minutes": 1,
-            "line": 70,
+            "line": 52,
             "message": "(1, 0) rots (2, 0) in minute 2. Marked as it is queued; 13 fresh left."
           },
           {
@@ -25904,7 +26003,7 @@
             "queue": ["(0, 1)", "(2, 5)", "(3, 4)", "(2, 0)", "(1, 1)"],
             "fresh": 12,
             "minutes": 1,
-            "line": 70,
+            "line": 52,
             "message": "(1, 0) rots (1, 1) in minute 2. Marked as it is queued; 12 fresh left."
           },
           {
@@ -25918,7 +26017,7 @@
             "queue": ["(2, 5)", "(3, 4)", "(2, 0)", "(1, 1)", "(0, 2)"],
             "fresh": 11,
             "minutes": 1,
-            "line": 70,
+            "line": 52,
             "message": "(0, 1) rots (0, 2) in minute 2. Marked as it is queued; 11 fresh left."
           },
           {
@@ -25932,7 +26031,7 @@
             "queue": ["(3, 4)", "(2, 0)", "(1, 1)", "(0, 2)", "(1, 5)"],
             "fresh": 10,
             "minutes": 1,
-            "line": 70,
+            "line": 52,
             "message": "(2, 5) rots (1, 5) in minute 2. Marked as it is queued; 10 fresh left."
           },
           {
@@ -25946,7 +26045,7 @@
             "queue": ["(3, 4)", "(2, 0)", "(1, 1)", "(0, 2)", "(1, 5)", "(2, 4)"],
             "fresh": 9,
             "minutes": 1,
-            "line": 70,
+            "line": 52,
             "message": "(2, 5) rots (2, 4) in minute 2. Marked as it is queued; 9 fresh left."
           },
           {
@@ -25960,7 +26059,7 @@
             "queue": ["(2, 0)", "(1, 1)", "(0, 2)", "(1, 5)", "(2, 4)"],
             "fresh": 9,
             "minutes": 2,
-            "line": 73,
+            "line": 55,
             "message": "Minute 2 is over: minutes = 2. 9 fresh left."
           },
           {
@@ -25974,7 +26073,7 @@
             "queue": ["(2, 0)", "(1, 1)", "(0, 2)", "(1, 5)", "(2, 4)"],
             "fresh": 9,
             "minutes": 2,
-            "line": 65,
+            "line": 47,
             "message": "Minute 3. The queue holds exactly the 5 oranges that rotted in minute 2: process those 5 and no more, so one pass of this loop is one minute."
           },
           {
@@ -25988,7 +26087,7 @@
             "queue": ["(1, 1)", "(0, 2)", "(1, 5)", "(2, 4)", "(3, 0)"],
             "fresh": 8,
             "minutes": 2,
-            "line": 70,
+            "line": 52,
             "message": "(2, 0) rots (3, 0) in minute 3. Marked as it is queued; 8 fresh left."
           },
           {
@@ -26002,7 +26101,7 @@
             "queue": ["(1, 5)", "(2, 4)", "(3, 0)", "(0, 3)"],
             "fresh": 7,
             "minutes": 2,
-            "line": 70,
+            "line": 52,
             "message": "(0, 2) rots (0, 3) in minute 3. Marked as it is queued; 7 fresh left."
           },
           {
@@ -26016,7 +26115,7 @@
             "queue": ["(2, 4)", "(3, 0)", "(0, 3)", "(0, 5)"],
             "fresh": 6,
             "minutes": 2,
-            "line": 70,
+            "line": 52,
             "message": "(1, 5) rots (0, 5) in minute 3. Marked as it is queued; 6 fresh left."
           },
           {
@@ -26030,7 +26129,7 @@
             "queue": ["(2, 4)", "(3, 0)", "(0, 3)", "(0, 5)", "(1, 4)"],
             "fresh": 5,
             "minutes": 2,
-            "line": 70,
+            "line": 52,
             "message": "(1, 5) rots (1, 4) in minute 3. Marked as it is queued; 5 fresh left."
           },
           {
@@ -26044,7 +26143,7 @@
             "queue": ["(3, 0)", "(0, 3)", "(0, 5)", "(1, 4)", "(2, 3)"],
             "fresh": 4,
             "minutes": 2,
-            "line": 70,
+            "line": 52,
             "message": "(2, 4) rots (2, 3) in minute 3. Marked as it is queued; 4 fresh left."
           },
           {
@@ -26058,7 +26157,7 @@
             "queue": ["(3, 0)", "(0, 3)", "(0, 5)", "(1, 4)", "(2, 3)"],
             "fresh": 4,
             "minutes": 3,
-            "line": 73,
+            "line": 55,
             "message": "Minute 3 is over: minutes = 3. 4 fresh left."
           },
           {
@@ -26072,7 +26171,7 @@
             "queue": ["(3, 0)", "(0, 3)", "(0, 5)", "(1, 4)", "(2, 3)"],
             "fresh": 4,
             "minutes": 3,
-            "line": 65,
+            "line": 47,
             "message": "Minute 4. The queue holds exactly the 5 oranges that rotted in minute 3: process those 5 and no more, so one pass of this loop is one minute."
           },
           {
@@ -26086,7 +26185,7 @@
             "queue": ["(0, 3)", "(0, 5)", "(1, 4)", "(2, 3)", "(3, 1)"],
             "fresh": 3,
             "minutes": 3,
-            "line": 70,
+            "line": 52,
             "message": "(3, 0) rots (3, 1) in minute 4. Marked as it is queued; 3 fresh left."
           },
           {
@@ -26100,7 +26199,7 @@
             "queue": ["(0, 5)", "(1, 4)", "(2, 3)", "(3, 1)", "(1, 3)"],
             "fresh": 2,
             "minutes": 3,
-            "line": 70,
+            "line": 52,
             "message": "(0, 3) rots (1, 3) in minute 4. Marked as it is queued; 2 fresh left."
           },
           {
@@ -26114,7 +26213,7 @@
             "queue": ["(3, 1)", "(1, 3)", "(2, 2)"],
             "fresh": 1,
             "minutes": 3,
-            "line": 70,
+            "line": 52,
             "message": "(2, 3) rots (2, 2) in minute 4. Marked as it is queued; 1 fresh left."
           },
           {
@@ -26128,7 +26227,7 @@
             "queue": ["(3, 1)", "(1, 3)", "(2, 2)"],
             "fresh": 1,
             "minutes": 4,
-            "line": 73,
+            "line": 55,
             "message": "Minute 4 is over: minutes = 4. 1 fresh left."
           },
           {
@@ -26142,7 +26241,7 @@
             "queue": ["(3, 1)", "(1, 3)", "(2, 2)"],
             "fresh": 1,
             "minutes": 4,
-            "line": 65,
+            "line": 47,
             "message": "Minute 5. The queue holds exactly the 3 oranges that rotted in minute 4: process those 3 and no more, so one pass of this loop is one minute."
           },
           {
@@ -26156,7 +26255,7 @@
             "queue": ["(1, 3)", "(2, 2)", "(3, 2)"],
             "fresh": 0,
             "minutes": 4,
-            "line": 70,
+            "line": 52,
             "message": "(3, 1) rots (3, 2) in minute 5. Marked as it is queued; 0 fresh left."
           },
           {
@@ -26170,7 +26269,7 @@
             "queue": ["(3, 2)"],
             "fresh": 0,
             "minutes": 5,
-            "line": 73,
+            "line": 55,
             "message": "Minute 5 is over: minutes = 5. None is fresh."
           },
           {
@@ -26184,7 +26283,7 @@
             "queue": ["(3, 2)"],
             "fresh": 0,
             "minutes": 5,
-            "line": 64,
+            "line": 46,
             "message": "No fresh orange is left, so the loop stops. Without `and fresh` it would run one more pass over the last ring, rot nothing, and count a minute too many."
           },
           {
@@ -26198,7 +26297,7 @@
             "queue": ["(3, 2)"],
             "fresh": 0,
             "minutes": 5,
-            "line": 74,
+            "line": 56,
             "message": "5 minutes. Each cell shows the minute it rotted: its distance to the **nearest** source. The two fronts (purple and orange) spread at the same speed and stop where they meet, as if one BFS had started from a hidden node joined to every source. A fresh orange walled off from every source would leave fresh above 0: return -1."
           }
         ],
@@ -26683,7 +26782,7 @@
             {"id": "frame", "label": "Execution state", "min": 0, "max": 46, "step": 1, "default": 0}
           ],
           "codeRef": {
-            "file": "grid-graphs",
+            "file": "count-islands",
             "lineExpr": "dataTable('ff_islands', frame, 'line')",
             "codeNames": {"rows": "6", "cols": "6"}
           },
@@ -26711,29 +26810,29 @@
               "position": [7.6, 0.6, 0],
               "textExpr": "dataTable('ff_islands', frame, 'r') < 0 ? '(r, c): —' : concat('(r, c) = (', dataTable('ff_islands', frame, 'r'), ', ', dataTable('ff_islands', frame, 'c'), ')')",
               "connectTo": {"object": "grid", "indexExpr": "dataTable('ff_islands', frame, 'cur')"},
-              "codeRef": {"file": "grid-graphs", "line": 47}
+              "codeRef": {"file": "count-islands", "line": 13}
             },
             {
               "id": "count",
               "type": "expression_label",
               "position": [7.6, 0.6, 0],
               "textExpr": "concat('count = ', dataTable('ff_islands', frame, 'count'))",
-              "codeRef": {"file": "grid-graphs", "line": 37}
+              "codeRef": {"file": "count-islands", "line": 3}
             },
             {
               "id": "size",
               "type": "expression_label",
               "position": [7.6, 0.6, 0],
               "textExpr": "dataTable('ff_islands', frame, 'size') < 1 ? 'cells sunk: —' : concat('cells sunk: ', dataTable('ff_islands', frame, 'size'))",
-              "codeRef": {"file": "grid-graphs", "line": 50}
+              "codeRef": {"file": "count-islands", "line": 16}
             },
             {
               "id": "check",
               "type": "expression_label",
               "position": [7.6, 0.6, 0],
               "textExpr": "dataTable('ff_islands', frame, 'checkText')",
-              "codeRef": {"file": "grid-graphs", "line": 48},
-              "highlightExpr": "dataTable('ff_islands', frame, 'line') == 48"
+              "codeRef": {"file": "count-islands", "line": 14},
+              "highlightExpr": "dataTable('ff_islands', frame, 'line') == 14"
             },
             {
               "id": "ff-row-0",
@@ -26886,7 +26985,7 @@
               "color": "#e67db0",
               "lengthExpr": "arrayCount(dataTable('ff_rot', frame, 'queue'))",
               "valueExpr": "arrayAt(dataTable('ff_rot', frame, 'queue'), idx)",
-              "highlightExpr": "idx == arrayCount(dataTable('ff_rot', frame, 'queue')) - 1 and (dataTable('ff_rot', frame, 'line') == 70 or dataTable('ff_rot', frame, 'line') == 60)"
+              "highlightExpr": "idx == arrayCount(dataTable('ff_rot', frame, 'queue')) - 1 and (dataTable('ff_rot', frame, 'line') == 52 or dataTable('ff_rot', frame, 'line') == 42)"
             },
             {
               "id": "rc",
@@ -26894,22 +26993,22 @@
               "position": [7.6, 0.6, 0],
               "textExpr": "dataTable('ff_rot', frame, 'r') < 0 ? '(r, c): —' : concat('(r, c) = (', dataTable('ff_rot', frame, 'r'), ', ', dataTable('ff_rot', frame, 'c'), ')')",
               "connectTo": {"object": "crate", "indexExpr": "dataTable('ff_rot', frame, 'cur')"},
-              "codeRef": {"file": "grid-graphs", "line": 66}
+              "codeRef": {"file": "grid-graphs", "line": 48}
             },
             {
               "id": "fresh",
               "type": "expression_label",
               "position": [7.6, 0.6, 0],
               "textExpr": "concat('fresh = ', dataTable('ff_rot', frame, 'fresh'))",
-              "codeRef": {"file": "grid-graphs", "line": 56}
+              "codeRef": {"file": "grid-graphs", "line": 38}
             },
             {
               "id": "minutes",
               "type": "expression_label",
               "position": [7.6, 0.6, 0],
               "textExpr": "concat('minutes = ', dataTable('ff_rot', frame, 'minutes'))",
-              "codeRef": {"file": "grid-graphs", "line": 63},
-              "highlightExpr": "dataTable('ff_rot', frame, 'line') == 73"
+              "codeRef": {"file": "grid-graphs", "line": 45},
+              "highlightExpr": "dataTable('ff_rot', frame, 'line') == 55"
             },
             {
               "id": "or-row-0",
