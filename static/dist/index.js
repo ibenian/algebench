@@ -30779,7 +30779,8 @@ async function requestDiagram(ask) {
 			topic: ask.topic.slice(0, 2e3),
 			context: (ask.context ?? "").slice(0, 8e3),
 			...code ? { code } : {},
-			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {}
+			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {},
+			...ask.kinds?.length ? { kinds: ask.kinds } : {}
 		}, { timeoutMs: 18e4 });
 		if (!out.result?.diagram) return { reason: out.reason ?? "No diagram came back." };
 		if (out.result.problems?.length) console.info("[diagram] problems", out.result.problems);
@@ -34987,6 +34988,15 @@ var ILLUSTRATION_PROMPTS = [
 		prompt: "A flow diagram (flowchart) of this code: its control flow from start to end. Each step is a box with what it does, each decision a pill box with its condition and labelled yes/no edges, each loop an edge back to where it starts. Use a directed graph or boxes in a column with links, top to bottom, with the code's own names."
 	}
 ];
+/** Every kind with how it is drawn, for the expert to choose from when the learner picked none. */
+var ILLUSTRATION_KINDS = ILLUSTRATION_PROMPTS.map((p) => ({
+	name: p.label,
+	how: `${p.description}.\n${p.prompt}`
+}));
+/** The topic sent when the learner picked no preset: what they asked (a kind they name is drawn), else the code's key idea. */
+function illustrationTopic(path, ask) {
+	return ask ? `${ask} (an illustration for ${path}: use its own data structures and names where they fit)` : `An illustration of ${path}: the one idea that makes this code work, as the kind of diagram that shows it best.`;
+}
 /** The topic sent to the diagram expert for a preset: its request, focused by what the learner asked (if anything). */
 function illustrationPresetTopic(preset, path, ask) {
 	return `${preset.prompt}${ask ? ` Focus on: ${ask}.` : ""} It is of ${path}: use its own names, data and steps.`;
@@ -36234,7 +36244,7 @@ function setupCodePanel() {
 	const illustrateBtn = document.createElement("button");
 	illustrateBtn.type = "button";
 	illustrateBtn.className = "code-animate-btn code-illustrate-btn";
-	const ILLUSTRATE_TITLE = "Illustrate: a new cheat-sheet illustration, of what you ask for or of the code's key idea, made now and added to this tab";
+	const ILLUSTRATE_TITLE = "Illustrate: a new cheat-sheet illustration, of what you ask for or of the code's key idea, as the kind of diagram that fits best (or the one you name), made now and added to this tab";
 	illustrateBtn.textContent = "✦ Illustrate";
 	illustrateBtn.title = ILLUSTRATE_TITLE;
 	let illustrating = false;
@@ -36280,7 +36290,7 @@ function setupCodePanel() {
 		});
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		try {
-			const topic = preset ? illustrationPresetTopic(preset, file.path, ask) : ask ? `${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)` : `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`;
+			const topic = preset ? illustrationPresetTopic(preset, file.path, ask) : illustrationTopic(file.path, ask);
 			const context = [`Lesson: ${state.lessonSpec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n");
 			const made = await requestDiagram({
 				topic,
@@ -36289,7 +36299,8 @@ function setupCodePanel() {
 					path: file.path,
 					lines: file.source.split("\n")
 				},
-				structure: file.structure
+				structure: file.structure,
+				...preset ? {} : { kinds: ILLUSTRATION_KINDS }
 			});
 			if ("reason" in made) {
 				label.textContent = `No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;

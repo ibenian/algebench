@@ -2,7 +2,7 @@
 // diagram expert that fits in its topic, sent with what the learner asked when they said anything.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ILLUSTRATION_PROMPTS, illustrationPresetTopic } from './illustration-prompts.ts';
+import { ILLUSTRATION_PROMPTS, ILLUSTRATION_KINDS, illustrationPresetTopic, illustrationTopic } from './illustration-prompts.ts';
 
 test('the presets are the kinds of diagram asked for, each labelled once', () => {
     assert.deepEqual(ILLUSTRATION_PROMPTS.map(p => p.label), ['Sequence diagram', 'Activity diagram', 'Collaboration diagram',
@@ -20,4 +20,13 @@ test("a preset's topic is its request, focused by the learner's ask when there i
     assert.ok(plain.startsWith(seq.prompt) && plain.includes('interview/lru_cache.py') && !plain.includes('Focus on'));
     assert.match(illustrationPresetTopic(seq, 'a.py', 'a cache miss'), /Focus on: a cache miss\./);
     for (const p of ILLUSTRATION_PROMPTS) assert.ok(illustrationPresetTopic(p, 'x'.repeat(200), 'y'.repeat(300)).length <= 2000, p.label);
+});
+
+test('with no preset the learner\'s ask goes as said, and every kind goes along for the expert to choose from', () => {
+    assert.match(illustrationTopic('a.sql', 'durum makinesi olarak'), /^durum makinesi olarak \(/);
+    const open = illustrationTopic('a.sql', '');
+    assert.ok(open.includes('a.sql') && !ILLUSTRATION_PROMPTS.some(p => open.toLowerCase().includes(p.label.toLowerCase())));
+    assert.deepEqual(ILLUSTRATION_KINDS.map(k => k.name), ILLUSTRATION_PROMPTS.map(p => p.label));
+    // What the server takes: at most 30 kinds, a name of 80 characters, 2000 for how it is drawn.
+    assert.ok(ILLUSTRATION_KINDS.length <= 30 && ILLUSTRATION_KINDS.every(k => k.name.length <= 80 && k.how.length <= 2000));
 });

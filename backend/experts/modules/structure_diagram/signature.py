@@ -120,9 +120,27 @@ class StructureDiagramSig(dspy.Signature):
     - The `caption` states the takeaway in words with the figure's own values (under 160 characters); the `title`
       names what is drawn in a few words.
 
+    When `kinds` is given, first choose the ONE kind of diagram that fits the topic best (`kind`), then draw it as its
+    request there says:
+    - The topic asks for a kind, by name or by what it is for, in any language: that kind, always. "durum makinesi" is
+      the state machine; "something to remember it by", "akılda kalıcı kart" the mnemonic; "which one when" the
+      decision tree; "where is it slow" the bottleneck analysis.
+    - Otherwise compare before choosing (`candidates`): three kinds of different families, each with the one thing a
+      learner would see in it at a glance. Families: the data itself (data structures, entities), behaviour (states,
+      flow, messages), structure (classes, components, dependencies), judgement (comparison, decision tree, what if,
+      bottleneck, mnemonic). Choose the one whose picture IS the takeaway, not the one that retells the code.
+    - A sequence diagram retells who did what in order, and nearly any code can be told that way, so it is the easy
+      choice and seldom the best. Choose it only when the topic asks for the order of the exchange, or when parts
+      that call each other (client, service, store) are the idea. Two sessions or threads interleaving are no such
+      case by themselves: what went wrong shows in the data (what each read, what was left at the end, against what
+      should have been), in who waits for whom, or in the rule that was broken.
+    - When no kind on the list shows it as well as the data structures drawn at their telling moment, draw those
+      (`kind`: "data structures").
+
     When `code` is given, draw the data structures that code works on, named as it names them, at the moment the
-    takeaway is about. `structure`, when given, is the lesson's existing diagram of this code: stay consistent with
-    its names and shapes, but draw the new point, not a copy of it.
+    takeaway is about (or, with a kind chosen, that kind of diagram of this code). `structure`, when given, is the
+    lesson's existing diagram of this code: stay consistent with its names and shapes, but draw the new point, not a
+    copy of it.
 
     When `feedback` names problems with an earlier attempt, fix each of them and keep the rest.
     """
@@ -131,9 +149,12 @@ class StructureDiagramSig(dspy.Signature):
     context: str = dspy.InputField(desc="where it is shown: the lesson, the step, what the learner is studying; may be empty")
     code: str = dspy.InputField(desc="the code the learner works on (its file name, then its lines); `none` when there is none")
     structure: str = dspy.InputField(desc="the lesson's existing diagram of this code (JSON), to stay consistent with; `none` when there is none")
+    kinds: str = dspy.InputField(desc="the kinds of diagram to choose from, each `## name`, then how to draw it; `none` when the topic says what to draw")
     feedback: str = dspy.InputField(desc="problems found in an earlier attempt, one per line, with that attempt; `none` on the first try")
 
-    takeaway: str = dspy.OutputField(desc="decided first: the one sentence the learner should remember")
+    candidates: str = dspy.OutputField(desc="the kind the topic asks for, if it asks for one; else three candidates of different families, one per line: the kind, then what a learner sees in it at a glance; `none` when `kinds` is none")
+    kind: str = dspy.OutputField(desc="the kind of diagram chosen, by its name in `kinds` (or `data structures`), nothing else; `none` when `kinds` is none")
+    takeaway: str = dspy.OutputField(desc="decided before drawing: the one sentence the learner should remember")
     plan: str = dspy.OutputField(desc="each piece to draw, one per line, with why it is needed for the takeaway")
     diagram: str = dspy.OutputField(desc="the diagram as JSON in the language above: one object, nothing before or after it")
 

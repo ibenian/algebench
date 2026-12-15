@@ -45,7 +45,7 @@ import type { CodePrompt } from '/code-prompts.js';
 import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES, sectionMap, mapRegion } from '/code-sections.js';
 import type { CodeSection, StructureMode, SectionMap } from '/code-sections.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
-import { ILLUSTRATION_PROMPTS, ILLUSTRATION_PROMPT_KEY, illustrationPresetTopic, type IllustrationPrompt } from '/illustration-prompts.js';
+import { ILLUSTRATION_PROMPTS, ILLUSTRATION_KINDS, ILLUSTRATION_PROMPT_KEY, illustrationPresetTopic, illustrationTopic, type IllustrationPrompt } from '/illustration-prompts.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
@@ -406,7 +406,7 @@ export function setupCodePanel(): void {
     // ✦ Illustrate: a new illustration of this file made now (the structure_diagram expert, from the code and the lesson's
     // diagram), drawn under the others in this tab; the chat makes them on request too ("draw a diagram of …").
     const illustrateBtn=document.createElement('button');illustrateBtn.type='button';illustrateBtn.className='code-animate-btn code-illustrate-btn';
-    const ILLUSTRATE_TITLE='Illustrate: a new cheat-sheet illustration, of what you ask for or of the code\'s key idea, made now and added to this tab';
+    const ILLUSTRATE_TITLE='Illustrate: a new cheat-sheet illustration, of what you ask for or of the code\'s key idea, as the kind of diagram that fits best (or the one you name), made now and added to this tab';
     illustrateBtn.textContent='✦ Illustrate';illustrateBtn.title=ILLUSTRATE_TITLE;
     let illustrating=false;
     // ✦ asks first, in place at the top of the tab: what it should show (optional; empty, the code's key idea).
@@ -434,10 +434,9 @@ export function setupCodePanel(): void {
         pending.append(dots,label);structPane.append(pending);pending.scrollIntoView({block:'nearest',behavior:'smooth'});
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         try{
-            const topic=preset?illustrationPresetTopic(preset,file.path,ask):ask?`${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)`
-                    :`A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure?', a different point from the lesson\'s own diagram':''}.`;
+            const topic=preset?illustrationPresetTopic(preset,file.path,ask):illustrationTopic(file.path,ask);
             const context=[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`].join('\n');
-            const made=await requestDiagram({topic,context,code:{path:file.path,lines:file.source.split('\n')},structure:file.structure});
+            const made=await requestDiagram({topic,context,code:{path:file.path,lines:file.source.split('\n')},structure:file.structure,...(preset?{}:{kinds:ILLUSTRATION_KINDS})});
             if('reason' in made){label.textContent=`No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;dots.remove();return;}
             pending.remove();
             // The request it was drawn from goes with it (kept, pinned, in the notebook): its JSON view shows it.

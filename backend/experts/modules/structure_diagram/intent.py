@@ -26,6 +26,8 @@ CALL_FAILED = "I couldn't draw that diagram this time."
 
 class DiagramDraft(BaseModel):
     takeaway: str = ""
+    #: The kind of diagram it chose, when it was given kinds to choose from.
+    kind: str = ""
     plan: str = ""
     diagram: str = ""
     #: Set when the CALL failed.
@@ -54,5 +56,6 @@ def draw(**inputs) -> DiagramDraft:
     except Exception as e:
         log.exception("structure_diagram: the model call failed")
         return DiagramDraft(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
-    return DiagramDraft(takeaway=str(getattr(out, "takeaway", "") or "").strip(), plan=str(getattr(out, "plan", "") or "").strip(),
+    return DiagramDraft(takeaway=str(getattr(out, "takeaway", "") or "").strip(), kind=str(getattr(out, "kind", "") or "").strip(),
+                        plan=str(getattr(out, "plan", "") or "").strip(),
                         diagram=str(getattr(out, "diagram", "") or "").strip())

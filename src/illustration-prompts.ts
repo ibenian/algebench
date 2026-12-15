@@ -2,6 +2,7 @@
  * The Illustration tab's "⋯" beside ✦ Illustrate: kinds of diagram to draw of the open code file. The menu shows the
  * short label (its description as the tooltip); the diagram expert gets the fuller request, which says how to draw that
  * kind with the shapes it has (boxes, groups, graphs, tables, links), since none of these is a shape of its own.
+ * ✦ itself names no kind: the expert gets them all, unseen by the learner, and picks the one that fits the ask.
  */
 export interface IllustrationPrompt {
     label: string;
@@ -53,6 +54,15 @@ export const ILLUSTRATION_PROMPTS: IllustrationPrompt[] = [
     {label: 'Flow diagram', description: 'The control flow: the branches and loops, step by step',
         prompt: 'A flow diagram (flowchart) of this code: its control flow from start to end. Each step is a box with what it does, each decision a pill box with its condition and labelled yes/no edges, each loop an edge back to where it starts. Use a directed graph or boxes in a column with links, top to bottom, with the code\'s own names.'},
 ];
+
+/** Every kind with how it is drawn, for the expert to choose from when the learner picked none. */
+export const ILLUSTRATION_KINDS = ILLUSTRATION_PROMPTS.map(p => ({name: p.label, how: `${p.description}.\n${p.prompt}`}));
+
+/** The topic sent when the learner picked no preset: what they asked (a kind they name is drawn), else the code's key idea. */
+export function illustrationTopic(path: string, ask: string): string {
+    return ask ? `${ask} (an illustration for ${path}: use its own data structures and names where they fit)`
+        : `An illustration of ${path}: the one idea that makes this code work, as the kind of diagram that shows it best.`;
+}
 
 /** The topic sent to the diagram expert for a preset: its request, focused by what the learner asked (if anything). */
 export function illustrationPresetTopic(preset: IllustrationPrompt, path: string, ask: string): string {

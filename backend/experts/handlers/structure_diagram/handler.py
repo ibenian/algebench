@@ -1,6 +1,6 @@
 """``POST /api/expert/structure_diagram``: one static diagram that explains a topic, as a cheat sheet would.
 
-Returns ``{"result": {diagram, takeaway, problems}}`` (the diagram as the structure-diagram language's JSON, drawn by
+Returns ``{"result": {diagram, takeaway, problems, kind?}}`` (the diagram as the structure-diagram language's JSON, drawn by
 src/structure/; ``problems``: what is still wrong after a second try, which the renderer drops), or
 ``{"reason": ...}``. What the model writes is checked against the lesson schema (`$defs/structureDiagram`) and for
 connections that land on no shape; with problems it is asked once more, told what they are.
@@ -94,8 +94,9 @@ def problems_of(diagram: dict) -> list[str]:
 
 def render_inputs(req: StructureDiagramRequest, feedback: str = "none") -> dict:
     structure = json.dumps(req.structure, ensure_ascii=False, separators=(",", ":"))[:MAX_STRUCTURE_CHARS] if req.structure else "none"
+    kinds = "\n\n".join(f"## {k.name}\n{k.how.strip()}" for k in req.kinds) or "none"
     return {"topic": req.topic.strip(), "context": req.context.strip(), "code": req.code.strip() or "none",
-            "structure": structure, "feedback": feedback}
+            "structure": structure, "kinds": kinds, "feedback": feedback}
 
 
 @register_handler("structure_diagram", request_model=StructureDiagramRequest, draws=True)
@@ -107,13 +108,13 @@ def structure_diagram(req: StructureDiagramRequest) -> dict:
             return {"reason": out.error}
         diagram, why = parse(out.diagram)
         problems = [why] if diagram is None else problems_of(diagram)
-        log.info("%s attempt %d: %s", LOG_TAG, attempt, "ok" if not problems else f"{len(problems)} problem(s): {problems[0][:120]}")
+        log.info("%s attempt %d, %s: %s", LOG_TAG, attempt, out.kind if req.kinds else "kind as asked", "ok" if not problems else f"{len(problems)} problem(s): {problems[0][:120]}")
         if diagram is not None and (best is None or len(problems) < len(best[1])):
-            best = (diagram, problems, out.takeaway)
+            best = (diagram, problems, out.takeaway, out.kind if req.kinds else "")
         if not problems:
             break
         feedback = "\n".join(problems) + "\n\nThe attempt:\n" + out.diagram[:6000]
     if best is None:
         return {"reason": NOTHING}
-    diagram, problems, takeaway = best
-    return {"result": {"diagram": diagram, "takeaway": takeaway, "problems": problems}}
+    diagram, problems, takeaway, kind = best
+    return {"result": {"diagram": diagram, "takeaway": takeaway, "problems": problems, **({"kind": kind} if kind else {})}}

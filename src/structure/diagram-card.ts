@@ -20,8 +20,10 @@ export interface DiagramAsk {
     code?: {path: string; lines: string[]} | null;
     /** The lesson's diagram of that code, for consistent names and shapes. */
     structure?: unknown;
+    /** Kinds of diagram the expert chooses from (each with how it is drawn), when the topic leaves the kind open. */
+    kinds?: {name: string; how: string}[];
 }
-export interface MadeDiagram { diagram: Record<string, unknown>; takeaway: string; problems: string[] }
+export interface MadeDiagram { diagram: Record<string, unknown>; takeaway: string; problems: string[]; /** The kind chosen, when it was given kinds to choose from. */ kind?: string }
 
 /** Adds a made diagram to a code file's Structure tab: `{path, diagram}`. */
 export const ADD_DIAGRAM_EVENT = 'algebench:adddiagram';
@@ -32,7 +34,7 @@ export async function requestDiagram(ask: DiagramAsk): Promise<MadeDiagram | {re
     try {
         const out = await invokeExpert('structure_diagram', {
             topic: ask.topic.slice(0, 2000), context: (ask.context ?? '').slice(0, 8000), ...(code ? {code} : {}),
-            ...(ask.structure && typeof ask.structure === 'object' ? {structure: ask.structure} : {}),
+            ...(ask.structure && typeof ask.structure === 'object' ? {structure: ask.structure} : {}), ...(ask.kinds?.length ? {kinds: ask.kinds} : {}),
         }, {timeoutMs: 180_000}) as {result?: MadeDiagram; reason?: string};
         if (!out.result?.diagram) return {reason: out.reason ?? 'No diagram came back.'};
         if (out.result.problems?.length) console.info('[diagram] problems', out.result.problems);
