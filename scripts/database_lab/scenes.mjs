@@ -2,7 +2,7 @@
 // trace table (`db`); sliders are the simulation inputs, and steps set them.
 import { DB, LAB, SCENARIO, T, slider } from './util.mjs';
 import { board, matrix } from './board.mjs';
-import { algorithmDag } from './algorithms.mjs';
+import { algorithmDag, lockTreeDag } from './algorithms.mjs';
 import { anomalyPairs, CONDITIONS_TABLE, LEVELS_TABLE, QUERY_TABLE } from './anomalies.mjs';
 
 const { FRAMES, ORDER_SLOTS } = LAB.limits;
@@ -37,7 +37,7 @@ export const PICK = {
 const SCENARIO_SQL = { fileExpr: "concat('sql-', dbScenarioId(scenario))", lineExpr: `dbSqlLine(scenario, scenario, ${T('opref')})` };
 // Or the mechanism: its algorithm, which marks the lines its path went through itself (activeLineExpr), so no line here.
 const ALGORITHM = { fileExpr: "concat('algo-', dbFamily(mechanism))", lineExpr: '0' };
-function txScene({ id, title, description, markdown, prompt, trace, sliders, steps, extras = [], views = [], range, camera, everything, codeRef = SCENARIO_SQL, tickFirst = false }) {
+function txScene({ id, title, description, markdown, prompt, trace, sliders, steps, extras = [], opening = null, openingCamera, views = [], range, camera, everything, codeRef = SCENARIO_SQL, tickFirst = false }) {
     // `everything`: a view that becomes the opening camera, listed first.
     const allViews = [...(everything ? [everything] : []), { name: 'Board', position: [1, -9, 44], target: [1, -9, 0] }, ...views];
     return {
@@ -56,9 +56,11 @@ function txScene({ id, title, description, markdown, prompt, trace, sliders, ste
             id: step.id, title: step.title, description: step.guide,
             descriptionExpr: `dbCaption(frame, dataTable('db'), dataTable('guides', ${i}, 'text')${tickFirst ? ', 1' : ''})`,
             prompt: step.prompt ?? step.guide,
-            ...(i === 0 ? { sliders, add: [...board(), ...extras, ...(step.add ?? [])] } : {
+            ...(opening && i < 2 ? { camera: i ? { position: allViews[0].position, target: allViews[0].target } : openingCamera } : {}),
+            ...(i === 0 ? { sliders, add: opening ?? [...board(), ...extras, ...(step.add ?? [])] } : {
                 ...(step.sliders ? { sliders: step.sliders } : {}),
-                ...(step.add ? { add: step.add } : {}),
+                // `opening`: what the first step shows in the board's place; the second step swaps the board in.
+                ...(opening && i === 1 ? { add: [...board(), ...extras], remove: opening.map(el => ({ id: el.id })) } : step.add ? { add: step.add } : {}),
             }),
             ...(step.remove ? { remove: step.remove.map(id => ({ id })) } : {}),
         })),
@@ -106,12 +108,17 @@ The exclusive lock is **always** kept until the transaction ends. The shared loc
 
 **In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain \`SELECT\` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.
 
-**The board.** The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.
+**The decision tree** (first step) has every case: follow the questions down to the result. The lit path is the latest request's.
+
+**The board** (the other steps). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.
 
 > Next scene: what goes wrong when these locks are missing, or are released too early.`;
 
 const RC = 2, RR = 3; // `guard` values
 const lockSteps = [
+    { id: 'lock-cases', title: 'Every case on one decision tree', scenario: 'shared-exclusive', guard: RR,
+        guide: 'Read the tree from the top: **is the row locked by someone else, with which lock, and what do you want?** Each leaf is a result: granted, waits, or deadlock. Press ▶ to light the path of each request, and move **Access** to try another case. The next steps take them one by one.',
+        prompt: 'Give the overview before the details. Read the decision tree top down and name its six results: no lock held means granted; S held and S wanted means both read; S held and X wanted means the writer waits; X held means reader or writer waits; two readers who both want X deadlock. Let the learner pick a case with the Access slider and predict the leaf before pressing play.' },
     { id: 'shared-shared', title: 'Shared + shared: both read', guard: RR,
         guide: 'To read A, each transaction takes a **shared (S) lock**. Two shared locks are **compatible**, so T1 and T2 hold one at the same time and nobody waits.',
         prompt: 'Introduce the shared lock: it means others may read the row too but nobody may change it. Point at the lock table, where T1 and T2 both appear under S. Ask the learner why two readers can never harm each other.' },
@@ -125,7 +132,7 @@ const lockSteps = [
         guide: 'Both want to write A. Only one transaction can hold the **exclusive lock**, so T2 **waits** for T1 to commit, then writes 80.',
         prompt: 'Explain that two writers of one row always queue, at every isolation level and in practically every database, including those that read from snapshots. The exclusive lock is kept until commit so that nobody builds on a value that may be rolled back.' },
     { id: 'lock-duration', title: 'How long a shared lock is held', scenario: 'shared-exclusive', guard: RC,
-        guide: 'The read and write of step 2, now at **Read Committed**. T1 lets its shared lock go **as soon as it has read**, so T2 does not wait. Move **Isolation** to Repeatable Read: the lock stays until commit, and T2 waits again.',
+        guide: 'The same read and write as *Shared, then exclusive*, now at **Read Committed**. T1 lets its shared lock go **as soon as it has read**, so T2 does not wait. Move **Isolation** to Repeatable Read: the lock stays until commit, and T2 waits again.',
         prompt: 'Explain that with locking, isolation levels differ mainly in how long shared locks are held: not taken at Read Uncommitted, for one statement at Read Committed, until commit at Repeatable Read. The exclusive lock is held until commit at every level. Ask what T1 would see if it read A a second time here (a non-repeatable read, shown in the next scene).' },
     { id: 'lock-upgrade', title: 'Shared to exclusive: the upgrade deadlock', guard: RR,
         guide: 'Both read A, so both hold a **shared lock**. Now each wants the **exclusive** one, and waits for the other to let go. Neither can: a **deadlock**. The database aborts T2, and T1 goes on.',
@@ -342,7 +349,8 @@ export const SCENES = [
         markdown: MD_LOCKS,
         prompt: 'You are a patient database-systems mentor, and this is the learner\'s first scene: assume no knowledge of locks or isolation levels. Teach the shared lock, the exclusive lock, the compatibility rule (only shared with shared), how long each is held, and the upgrade deadlock. Use the live lock table as the evidence. Ask whether the second transaction will wait before revealing it. Say that PostgreSQL and InnoDB serve plain reads from a snapshot without a row lock.',
         trace: 'dbGuardTrace(scenario, guard, order)',
-        sliders: [...load(PICK.locks, 'shared-shared'), S.guard(RR)],
+        sliders: [...load(PICK.locks, 'shared-exclusive'), S.guard(RR)],
+        opening: [lockTreeDag([-10.5, 6, 0])], openingCamera: { position: [0, -4.7, 18.5], target: [0, -4.7, 0] },
         steps: lockSteps.map(st => ({ ...st, sliders: [...load(PICK.locks, st.scenario), S.guard(st.guard)] })),
         views: [{ name: 'Lock table', position: [-9, -5, 22], target: [-9, -5, 0] }],
     }),

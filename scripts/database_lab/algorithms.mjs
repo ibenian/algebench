@@ -109,6 +109,51 @@ export const ALGORITHMS = {
     },
 };
 
+// The lock rule as a decision tree: every case of the locks scene is one way down, and each leaf its result. The trace records
+// the way the latest request took (row.lockPath). Same block and edge shapes as above, without code.
+const GRANTED = '#6fbf8b', WAITS = '#e7be63', ABORTED = '#e0675a';
+export const LOCK_TREE = {
+    blocks: [
+        ['ask', 'New lock request', 'ask', [1.5, 0], 'client', 'S to read · X to write'],
+        ['held', 'Is the row locked?', 'held?', [1.5, 1], 'gateway', 'by someone else'],
+        ['free', 'GRANTED', 'free', [0, 1], 'store', 'no other lock', GRANTED],
+        ['sheld', 'S held. You want?', 's-held', [0.5, 2], 'gateway', 'someone is reading'],
+        ['xheld', 'X held. You want?', 'x-held', [2.5, 2], 'gateway', 'someone is writing'],
+        ['share', 'GRANTED', 'share', [0, 3], 'store', 'read + read', GRANTED],
+        ['each', 'Do both want X?', 'each-other?', [1, 3], 'gateway', 'and both hold S?'],
+        ['waitread', 'READER WAITS', 'wait-read', [2, 3], 'worker', 'write, then read', WAITS],
+        ['waitwrite', 'WRITER WAITS', 'wait-write', [3, 3], 'worker', 'write + write', WAITS],
+        ['waitreaders', 'WRITER WAITS', 'wait-readers', [0.5, 4], 'worker', 'read, then write', WAITS],
+        ['dead', 'DEADLOCK', 'deadlocked', [1.5, 4], 'worker', 'one is aborted', ABORTED],
+    ],
+    edges: [
+        ['ask', 's', 'held', 'n'], ['held', 'w', 'free', 'e', 'no'], ['held', 's', 'sheld', 'n', 'S held'], ['held', 's', 'xheld', 'n', 'X held'],
+        ['sheld', 's', 'share', 'n', 'S'], ['sheld', 's', 'each', 'n', 'X'], ['xheld', 's', 'waitread', 'n', 'S'], ['xheld', 's', 'waitwrite', 'n', 'X'],
+        ['each', 's', 'waitreaders', 'n', 'no'], ['each', 's', 'dead', 'n', 'yes'],
+    ],
+};
+// Small blocks and a close camera: a block's text stops growing with it at about this height.
+const TREE_W = 4.9, TREE_H = 1.7, TREE_ROW = 2.9, TREE_SPAN = 21;
+/** The lock decision tree as a system_dag at `origin`, its left edge. */
+export function lockTreeDag(origin) {
+    const LOCK_PATH = T('lockPath'), LOCK_INFO = T('lockInfo');
+    const byId = Object.fromEntries(LOCK_TREE.blocks.map(b => [b[0], b])), pitch = (TREE_SPAN - TREE_W) / 3;
+    const used = LOCK_TREE.edges.flatMap(([a, ap, b, bp]) => [a + ap, b + bp]);
+    return {
+        type: 'system_dag', id: 'lock-tree', label: 'Who waits? Every case, and its result', pipeRadius: 0.035, origin,
+        blocks: LOCK_TREE.blocks.map(([id, label, node, [c, r], kind, idle, color]) => ({
+            id, label, kind, position: [TREE_W / 2 + c * pitch, -r * TREE_ROW, 0], size: [TREE_W, TREE_H, 0.16], ...(color ? { color } : {}),
+            ports: PORTS.filter(p => used.includes(id + p.id)),
+            textExpr: `dbInfo(${LOCK_INFO}, '${node}', '${idle}')`, highlightExpr: `dbHit(${LOCK_PATH}, '${node}')`,
+        })),
+        connections: LOCK_TREE.edges.map(([from, fp, to, tp, label], i) => ({
+            id: `${from}-${to}-${i}`, from: { block: from, port: fp }, to: { block: to, port: tp },
+            activeExpr: `dbHop(${LOCK_PATH}, '${byId[from][2]}', '${byId[to][2]}')`, ...(label ? { label } : {}),
+        })),
+        prompt: 'Explain this decision tree of row locks: is the row locked by another transaction, with which lock, and what does the new request want? Walk the highlighted path of the latest request to its result (granted, waits, or deadlock and abort), then compare it with the other leaves.',
+    };
+}
+
 const PATH = T('path'), INFO = T('pathInfo');
 /** Expand the shorthand in an edge's activeExpr: PATH and HOP(a, b). */
 function expandActive(expr) {

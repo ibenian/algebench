@@ -29,6 +29,7 @@ function runOf(scene: string, steps: Step[], step: Step): string {
 
 // What each illustration says happened, as the engine words it, in this order.
 const CLAIMS: Record<string, string[]> = {
+    'lock-cases': ['T1 reads A = 100', 'T2 waits', 'T1 commits', 'T2 writes A = 70', 'Serializable'],
     'shared-shared': ['T1 reads A = 100', 'T2 reads A = 100', 'T1 commits', 'T2 commits', 'Serializable'],
     'shared-exclusive': ['T1 reads A = 100', 'T2 needs an exclusive (X) lock on A', 'T2 waits', 'T1 commits', 'T2 writes A = 70', 'Serializable'],
     'exclusive-shared': ['T1 writes A = 70', 'T2 needs a shared (S) lock on A', 'T2 waits', 'T1 commits', 'T2 reads A = 70', 'Serializable'],

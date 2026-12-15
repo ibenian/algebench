@@ -44,7 +44,23 @@ const lockPicture = ({ title, held, asks, label, cell, tone, caption }) => {
         highlights: [highlight], caption,
     };
 };
+const leaf = (choose, why, tone) => ({ choose, why, tone });
 const LOCKS = {
+    'lock-cases': {
+        title: 'Who waits? Every case, and its result',
+        items: [{ kind: 'decision', id: 'cases', root: { question: 'Is the row locked?', branches: [
+            { label: 'no', then: leaf('Granted', 'nobody is there', 'good') },
+            { label: 'S held', then: { question: 'You want?', branches: [
+                { label: 'S', then: leaf('Granted', 'both read', 'good') },
+                { label: 'X', then: { question: 'Do both want X?', branches: [
+                    { label: 'no', then: leaf('Writer waits', 'for the reader', 'warn') },
+                    { label: 'yes', then: leaf('Deadlock', 'one is aborted', 'bad') }] } }] } },
+            { label: 'X held', then: { question: 'You want?', branches: [
+                { label: 'S', then: leaf('Reader waits', 'for the writer', 'warn') },
+                { label: 'X', then: leaf('Writer waits', 'for the writer', 'warn') }] } }] } }],
+        legend: ['S: shared lock, to read', 'X: exclusive lock, to write', 'locked: by another transaction'],
+        caption: 'Only reading together is free. How long the first lock is held decides how long the others wait.',
+    },
     'shared-shared': lockPicture({ title: 'Two readers share the row', held: 'S lock, reading', asks: 'S lock, reading', label: 'granted', cell: 'S.S_held', tone: 'good',
         caption: 'Reading changes nothing, so readers cannot disturb each other. This is the only pair that goes together.' }),
     'shared-exclusive': lockPicture({ title: 'A writer waits for the reader', held: 'S lock, reading', asks: 'wants X, to write 70', label: 'waits', cell: 'X.S_held', tone: 'warn',

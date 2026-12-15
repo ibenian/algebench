@@ -251,6 +251,19 @@ test('schedule slots naming a transaction the scenario lacks are skipped, and th
     assert.equal(last('hot-counter', 'none', { order: [3, 3, 3] }).scheduleNote, '');
 });
 
+test('each case of the lock decision tree ends at its own leaf, and every row lock request walks the tree', () => {
+    const leaves = (scenario, guard) => [...api.dbGuardTrace(scenario, guard, 0)].filter(r => r.flow_op && !r.ops.some(o => /:commit$/.test(o))).map(r => r.lockPath.at(-1));
+    const RR = 3;
+    assert.deepEqual(leaves('shared-shared', RR), ['free', 'share']);
+    assert.deepEqual(leaves('shared-exclusive', RR), ['free', 'wait-readers', 'free']);
+    assert.deepEqual(leaves('exclusive-shared', RR), ['free', 'wait-read', 'free']);
+    assert.deepEqual(leaves('exclusive-exclusive', RR), ['free', 'wait-write', 'free']);
+    assert.deepEqual(leaves('lock-upgrade', RR), ['free', 'share', 'wait-readers', 'deadlocked', 'free']);
+    // Read Committed has let the S lock go; with no isolation nobody asks for one.
+    assert.deepEqual(leaves('shared-exclusive', 2), ['free', 'free']);
+    assert.deepEqual(leaves('shared-exclusive', 0), ['ask', 'ask']);
+});
+
 test('slots after the last statement have no effect, and the trace says so', () => {
     const base = [1, 2, 2, 2, 1, 1], at = order => api.dbTrace('non-repeatable-read', 'none', order, 0).at(-1);
     assert.equal(at(base).scheduleNote, '');

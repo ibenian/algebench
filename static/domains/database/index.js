@@ -350,6 +350,20 @@
         if (detail !== undefined) ctx.info[node] = String(detail);
     }
 
+    /** The way a row-lock request took through the lock decision tree (locks scene), ending at its result. Kept until the next request. */
+    function lockTrail(s, tx, key, mode, holders) {
+        const path = ['ask', 'held?'], info = { ask: `${tx.id} wants ${mode} on ${key}, to ${mode === 'S' ? 'read' : 'write'}` };
+        const l = s.locks[key], others = [...l.S].filter(h => h !== tx.id);
+        if (l.X && l.X !== tx.id) path.push('x-held', mode === 'S' ? 'wait-read' : 'wait-write');
+        else if (!others.length) path.push('free');
+        else if (mode === 'S') path.push('s-held', 'share');
+        else path.push('s-held', 'each-other?', holders.some(h => { const t = s.txs.find(x => x.id === h); return t.status === 'waiting' && t.wait.holders.includes(tx.id); }) ? 'deadlocked' : 'wait-readers');
+        const end = path.at(-1), who = holders.join(', ');
+        info[end] = end === 'free' ? `${tx.id} gets ${mode}: nobody else has a lock` : end === 'share' ? `${tx.id} gets S too, beside ${others.join(', ')}`
+            : end === 'deadlocked' ? `${tx.id} is aborted` : `${tx.id} waits for ${who}`;
+        s.lockTrail = { path, info };
+    }
+
     // Events ---------------------------------------------------------------------
     function note(ctx, text) { if (text && !ctx.notes.includes(text)) ctx.notes.push(text); }
     function anomaly(s, ctx, kind, tx, text) {
@@ -426,6 +440,7 @@
         }
         const holders = conflicts(s, tx, key, mode);
         const heldBy = () => { const l = s.locks[key]; return [l.X ? 'X:' + l.X : '', ...[...l.S].map(h => 'S:' + h)].filter(Boolean).join(' ') || 'free'; };
+        lockTrail(s, tx, key, mode, holders);
         trail(ctx, 'lock-req', `${tx.id} → ${mode}(${key})`);
         trail(ctx, 'compat?', holders.length ? `conflicts with ${heldBy()}` : `compatible (${heldBy()})`);
         if (holders.length) {
@@ -864,6 +879,8 @@
         ctx.actor = tx.id;
         tx.codes[tx.pc] = 4;
         if (op.kind === 'commit') trail(ctx, 'commit', `${tx.id} commits`);
+        // A row statement that asks for no lock lights only the first block; a lock request replaces this.
+        if (op.key && op.kind !== 'insert') s.lockTrail = { path: ['ask'], info: { ask: `${tx.id} uses ${op.key} without asking for a lock` } };
         let r;
         switch (op.kind) {
             case 'read': r = execRead(s, ctx, tx, op); break;
@@ -982,7 +999,7 @@
             laneCodes: s.txs.map(t => t.codes.concat(Array(MAX_OPS - t.codes.length).fill(0)).slice(0, MAX_OPS)),
             laneRows: s.txs.map(t => txStatus(s, t)).concat((s.missingTx || []).length ? Array.from({ length: MAX_TX - s.txs.length }, (_, i) => s.missingTx.includes(s.txs.length + i + 1) ? `T${s.txs.length + i + 1} n/a` : '') : []),
             scheduleNote: s.missingNote || '',
-            path: ctx.path || [], pathInfo: ctx.info || {},
+            path: ctx.path || [], pathInfo: ctx.info || {}, lockPath: s.lockTrail?.path ?? [], lockInfo: s.lockTrail?.info ?? {},
             keys, verLabels, verCodes, lockRows: keys.map(k => lockText(s, k)), lockGrid: keys.map(k => lockCells(s, k)), lockCodes: keys.map(k => lockCells(s, k).map((c, i) => (c && c !== '—' ? i + 1 : 0))),
             locksHeld: s.txs.map(t => lockNames(s, t).join(' ') || '—'),
             values: keys.map(k => latestCommitted(s, k)?.v ?? 0),

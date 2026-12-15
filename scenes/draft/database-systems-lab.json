@@ -26336,6 +26336,30 @@
         {
           "line": 6,
           "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
           "step": "shared-shared",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -26498,6 +26522,30 @@
       ],
       "activeLineExpr": "[dbSqlLine(17, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
+        {
+          "line": 6,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · COMMIT;"
+        },
         {
           "line": 6,
           "scene": "locks",
@@ -26666,6 +26714,30 @@
         {
           "line": 6,
           "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
           "step": "shared-shared",
           "label": "T1 · UPDATE accounts SET v = :v WHERE id = 'A';"
         },
@@ -26831,6 +26903,30 @@
         {
           "line": 6,
           "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
           "step": "shared-shared",
           "label": "T1 · UPDATE accounts SET v = :v WHERE id = 'A';"
         },
@@ -26993,6 +27089,42 @@
       ],
       "activeLineExpr": "[dbSqlLine(20, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
+        {
+          "line": 6,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "locks",
+          "step": "lock-cases",
+          "label": "T2 · COMMIT;"
+        },
         {
           "line": 6,
           "scene": "locks",
@@ -27386,7 +27518,7 @@
       "id": "locks",
       "title": "Shared and Exclusive Locks",
       "description": "The two locks everything else builds on: who may read or write a row while someone else is using it, and for how long.",
-      "markdown": "### Shared and exclusive locks\n\nWhen two transactions use the same row at the same time, the database can make one of them **wait**. It does this with a **lock**: a note that says who is using the row, and how.\n\n| Lock | Taken to | What it says |\n|---|---|---|\n| **Shared (S)**, or read lock | read a row | others may read it too, nobody may change it |\n| **Exclusive (X)**, or write lock | write a row | nobody else may lock it |\n\n**The one rule.** A lock is granted only if it is compatible with the locks other transactions already hold on that row:\n\n| T2 asks for ↓ · T1 holds → | nothing | S | X |\n|---|---|---|---|\n| **S** (to read) | ✅ granted | ✅ granted | ⏳ waits |\n| **X** (to write) | ✅ granted | ⏳ waits | ⏳ waits |\n\nOnly **S with S** go together. Locks on **different rows** never conflict here.\n\n**How long is a lock held?** This is what the isolation levels change:\n\n| Level (with locks) | Shared lock | Exclusive lock |\n|---|---|---|\n| **Read Uncommitted** | not taken | until commit |\n| **Read Committed** | only while the statement reads | until commit |\n| **Repeatable Read** | until commit | until commit |\n| **Serializable** | until commit, and also on the *condition* | until commit |\n\nThe exclusive lock is **always** kept until the transaction ends. The shared lock is the part that varies.\n\n**Which statement takes which lock?**\n\n| Statement | Lock |\n|---|---|\n| `SELECT` | shared, in a database that reads with locks |\n| `SELECT … FOR SHARE` | shared, until commit |\n| `SELECT … FOR UPDATE` | **exclusive**, although it only reads |\n| `INSERT`, `UPDATE`, `DELETE` | exclusive |\n\n**In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain `SELECT` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.\n\n**The board.** The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.\n\n> Next scene: what goes wrong when these locks are missing, or are released too early.",
+      "markdown": "### Shared and exclusive locks\n\nWhen two transactions use the same row at the same time, the database can make one of them **wait**. It does this with a **lock**: a note that says who is using the row, and how.\n\n| Lock | Taken to | What it says |\n|---|---|---|\n| **Shared (S)**, or read lock | read a row | others may read it too, nobody may change it |\n| **Exclusive (X)**, or write lock | write a row | nobody else may lock it |\n\n**The one rule.** A lock is granted only if it is compatible with the locks other transactions already hold on that row:\n\n| T2 asks for ↓ · T1 holds → | nothing | S | X |\n|---|---|---|---|\n| **S** (to read) | ✅ granted | ✅ granted | ⏳ waits |\n| **X** (to write) | ✅ granted | ⏳ waits | ⏳ waits |\n\nOnly **S with S** go together. Locks on **different rows** never conflict here.\n\n**How long is a lock held?** This is what the isolation levels change:\n\n| Level (with locks) | Shared lock | Exclusive lock |\n|---|---|---|\n| **Read Uncommitted** | not taken | until commit |\n| **Read Committed** | only while the statement reads | until commit |\n| **Repeatable Read** | until commit | until commit |\n| **Serializable** | until commit, and also on the *condition* | until commit |\n\nThe exclusive lock is **always** kept until the transaction ends. The shared lock is the part that varies.\n\n**Which statement takes which lock?**\n\n| Statement | Lock |\n|---|---|\n| `SELECT` | shared, in a database that reads with locks |\n| `SELECT … FOR SHARE` | shared, until commit |\n| `SELECT … FOR UPDATE` | **exclusive**, although it only reads |\n| `INSERT`, `UPDATE`, `DELETE` | exclusive |\n\n**In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain `SELECT` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.\n\n**The decision tree** (first step) has every case: follow the questions down to the result. The lit path is the latest request's.\n\n**The board** (the other steps). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.\n\n> Next scene: what goes wrong when these locks are missing, or are released too early.",
       "prompt": "You are a patient database-systems mentor, and this is the learner's first scene: assume no knowledge of locks or isolation levels. Teach the shared lock, the exclusive lock, the compatibility rule (only shared with shared), how long each is held, and the upgrade deadlock. Use the live lock table as the evidence. Ask whether the second transaction will wait before revealing it. Say that PostgreSQL and InnoDB serve plain reads from a snapshot without a row lock.",
       "codeRef": {
         "fileExpr": "concat('sql-', dbScenarioId(scenario))",
@@ -27455,6 +27587,10 @@
       "data": {
         "guides": [
           {
+            "id": "lock-cases",
+            "text": "Read the tree from the top: **is the row locked by someone else, with which lock, and what do you want?** Each leaf is a result: granted, waits, or deadlock. Press ▶ to light the path of each request, and move **Access** to try another case. The next steps take them one by one."
+          },
+          {
             "id": "shared-shared",
             "text": "To read A, each transaction takes a **shared (S) lock**. Two shared locks are **compatible**, so T1 and T2 hold one at the same time and nobody waits."
           },
@@ -27472,7 +27608,7 @@
           },
           {
             "id": "lock-duration",
-            "text": "The read and write of step 2, now at **Read Committed**. T1 lets its shared lock go **as soon as it has read**, so T2 does not wait. Move **Isolation** to Repeatable Read: the lock stays until commit, and T2 waits again."
+            "text": "The same read and write as *Shared, then exclusive*, now at **Read Committed**. T1 lets its shared lock go **as soon as it has read**, so T2 does not wait. Move **Isolation** to Repeatable Read: the lock stays until commit, and T2 waits again."
           },
           {
             "id": "lock-upgrade",
@@ -27489,11 +27625,633 @@
       "elements": [],
       "steps": [
         {
+          "id": "lock-cases",
+          "title": "Every case on one decision tree",
+          "description": "Read the tree from the top: **is the row locked by someone else, with which lock, and what do you want?** Each leaf is a result: granted, waits, or deadlock. Press ▶ to light the path of each request, and move **Access** to try another case. The next steps take them one by one.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 0, 'text'))",
+          "prompt": "Give the overview before the details. Read the decision tree top down and name its six results: no lock held means granted; S held and S wanted means both read; S held and X wanted means the writer waits; X held means reader or writer waits; two readers who both want X deadlock. Let the learner pick a case with the Access slider and predict the leaf before pressing play.",
+          "camera": {
+            "position": [
+              0,
+              -4.7,
+              18.5
+            ],
+            "target": [
+              0,
+              -4.7,
+              0
+            ]
+          },
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Access",
+              "min": 16,
+              "max": 20,
+              "step": 1,
+              "default": 17,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                1,
+                2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "add": [
+            {
+              "type": "system_dag",
+              "id": "lock-tree",
+              "label": "Who waits? Every case, and its result",
+              "pipeRadius": 0.035,
+              "origin": [
+                -10.5,
+                6,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "ask",
+                  "label": "New lock request",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'ask', 'S to read · X to write')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'ask')"
+                },
+                {
+                  "id": "held",
+                  "label": "Is the row locked?",
+                  "kind": "gateway",
+                  "position": [
+                    10.5,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'held?', 'by someone else')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'held?')"
+                },
+                {
+                  "id": "free",
+                  "label": "GRANTED",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'free', 'no other lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'free')"
+                },
+                {
+                  "id": "sheld",
+                  "label": "S held. You want?",
+                  "kind": "gateway",
+                  "position": [
+                    5.133333333333334,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 's-held', 'someone is reading')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 's-held')"
+                },
+                {
+                  "id": "xheld",
+                  "label": "X held. You want?",
+                  "kind": "gateway",
+                  "position": [
+                    15.866666666666667,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'x-held', 'someone is writing')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'x-held')"
+                },
+                {
+                  "id": "share",
+                  "label": "GRANTED",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'share', 'read + read')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'share')"
+                },
+                {
+                  "id": "each",
+                  "label": "Do both want X?",
+                  "kind": "gateway",
+                  "position": [
+                    7.816666666666667,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'each-other?', 'and both hold S?')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'each-other?')"
+                },
+                {
+                  "id": "waitread",
+                  "label": "READER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    13.183333333333334,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'wait-read', 'write, then read')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'wait-read')"
+                },
+                {
+                  "id": "waitwrite",
+                  "label": "WRITER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    18.55,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'wait-write', 'write + write')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'wait-write')"
+                },
+                {
+                  "id": "waitreaders",
+                  "label": "WRITER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    5.133333333333334,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'wait-readers', 'read, then write')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'wait-readers')"
+                },
+                {
+                  "id": "dead",
+                  "label": "DEADLOCK",
+                  "kind": "worker",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'deadlocked', 'one is aborted')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'deadlocked')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "ask-held-0",
+                  "from": {
+                    "block": "ask",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "held",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'ask', 'held?')"
+                },
+                {
+                  "id": "held-free-1",
+                  "from": {
+                    "block": "held",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "free",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'held?', 'free')",
+                  "label": "no"
+                },
+                {
+                  "id": "held-sheld-2",
+                  "from": {
+                    "block": "held",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "sheld",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'held?', 's-held')",
+                  "label": "S held"
+                },
+                {
+                  "id": "held-xheld-3",
+                  "from": {
+                    "block": "held",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "xheld",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'held?', 'x-held')",
+                  "label": "X held"
+                },
+                {
+                  "id": "sheld-share-4",
+                  "from": {
+                    "block": "sheld",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "share",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 's-held', 'share')",
+                  "label": "S"
+                },
+                {
+                  "id": "sheld-each-5",
+                  "from": {
+                    "block": "sheld",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "each",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 's-held', 'each-other?')",
+                  "label": "X"
+                },
+                {
+                  "id": "xheld-waitread-6",
+                  "from": {
+                    "block": "xheld",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "waitread",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'x-held', 'wait-read')",
+                  "label": "S"
+                },
+                {
+                  "id": "xheld-waitwrite-7",
+                  "from": {
+                    "block": "xheld",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "waitwrite",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'x-held', 'wait-write')",
+                  "label": "X"
+                },
+                {
+                  "id": "each-waitreaders-8",
+                  "from": {
+                    "block": "each",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "waitreaders",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'each-other?', 'wait-readers')",
+                  "label": "no"
+                },
+                {
+                  "id": "each-dead-9",
+                  "from": {
+                    "block": "each",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "dead",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'each-other?', 'deadlocked')",
+                  "label": "yes"
+                }
+              ],
+              "prompt": "Explain this decision tree of row locks: is the row locked by another transaction, with which lock, and what does the new request want? Walk the highlighted path of the latest request to its result (granted, waits, or deadlock and abort), then compare it with the other leaves."
+            }
+          ],
+          "structure": {
+            "title": "Who waits? Every case, and its result",
+            "items": [
+              {
+                "kind": "decision",
+                "id": "cases",
+                "root": {
+                  "question": "Is the row locked?",
+                  "branches": [
+                    {
+                      "label": "no",
+                      "then": {
+                        "choose": "Granted",
+                        "why": "nobody is there",
+                        "tone": "good"
+                      }
+                    },
+                    {
+                      "label": "S held",
+                      "then": {
+                        "question": "You want?",
+                        "branches": [
+                          {
+                            "label": "S",
+                            "then": {
+                              "choose": "Granted",
+                              "why": "both read",
+                              "tone": "good"
+                            }
+                          },
+                          {
+                            "label": "X",
+                            "then": {
+                              "question": "Do both want X?",
+                              "branches": [
+                                {
+                                  "label": "no",
+                                  "then": {
+                                    "choose": "Writer waits",
+                                    "why": "for the reader",
+                                    "tone": "warn"
+                                  }
+                                },
+                                {
+                                  "label": "yes",
+                                  "then": {
+                                    "choose": "Deadlock",
+                                    "why": "one is aborted",
+                                    "tone": "bad"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "label": "X held",
+                      "then": {
+                        "question": "You want?",
+                        "branches": [
+                          {
+                            "label": "S",
+                            "then": {
+                              "choose": "Reader waits",
+                              "why": "for the writer",
+                              "tone": "warn"
+                            }
+                          },
+                          {
+                            "label": "X",
+                            "then": {
+                              "choose": "Writer waits",
+                              "why": "for the writer",
+                              "tone": "warn"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "legend": [
+              "S: shared lock, to read",
+              "X: exclusive lock, to write",
+              "locked: by another transaction"
+            ],
+            "caption": "Only reading together is free. How long the first lock is held decides how long the others wait."
+          }
+        },
+        {
           "id": "shared-shared",
           "title": "Shared + shared: both read",
           "description": "To read A, each transaction takes a **shared (S) lock**. Two shared locks are **compatible**, so T1 and T2 hold one at the same time and nobody waits.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 0, 'text'))",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 1, 'text'))",
           "prompt": "Introduce the shared lock: it means others may read the row too but nobody may change it. Point at the lock table, where T1 and T2 both appear under S. Ask the learner why two readers can never harm each other.",
+          "camera": {
+            "position": [
+              1,
+              -9,
+              44
+            ],
+            "target": [
+              1,
+              -9,
+              0
+            ]
+          },
           "sliders": [
             {
               "id": "frame",
@@ -28027,6 +28785,11 @@
               "prompt": "Explain these counters: commits, aborts forced by the database, application rollbacks, ticks spent waiting for locks, deadlocks, and distinct anomalies. Relate them to the trade-off between waiting, aborting and anomalies."
             }
           ],
+          "remove": [
+            {
+              "id": "lock-tree"
+            }
+          ],
           "structure": {
             "title": "Two readers share the row",
             "layout": "column",
@@ -28119,7 +28882,7 @@
           "id": "shared-exclusive",
           "title": "Shared, then exclusive: the writer waits",
           "description": "T1 is reading A. To write A, T2 needs an **exclusive (X) lock**, which is compatible with nothing. T2 **waits** until T1 commits and releases its shared lock.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 1, 'text'))",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 2, 'text'))",
           "prompt": "Introduce the exclusive lock: needed to write, and compatible with no other lock on the row. Show T2 under waits while T1 holds S, and the X lock granted once T1 commits. Ask what T1 could have seen if T2 had not waited.",
           "sliders": [
             {
@@ -28271,7 +29034,7 @@
           "id": "exclusive-shared",
           "title": "Exclusive, then shared: the reader waits",
           "description": "T1 has written A but not committed, and holds the **exclusive lock**. T2 only wants to read, yet it **waits**, then reads the committed 70.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 2, 'text'))",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 3, 'text'))",
           "prompt": "Explain why a reader waits for a writer: the new value is not committed and could still be rolled back. Then say that databases with row versions (PostgreSQL, InnoDB) avoid this wait for a plain SELECT by showing the last committed value.",
           "sliders": [
             {
@@ -28423,7 +29186,7 @@
           "id": "exclusive-exclusive",
           "title": "Exclusive + exclusive: one writer at a time",
           "description": "Both want to write A. Only one transaction can hold the **exclusive lock**, so T2 **waits** for T1 to commit, then writes 80.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 3, 'text'))",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 4, 'text'))",
           "prompt": "Explain that two writers of one row always queue, at every isolation level and in practically every database, including those that read from snapshots. The exclusive lock is kept until commit so that nobody builds on a value that may be rolled back.",
           "sliders": [
             {
@@ -28574,8 +29337,8 @@
         {
           "id": "lock-duration",
           "title": "How long a shared lock is held",
-          "description": "The read and write of step 2, now at **Read Committed**. T1 lets its shared lock go **as soon as it has read**, so T2 does not wait. Move **Isolation** to Repeatable Read: the lock stays until commit, and T2 waits again.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 4, 'text'))",
+          "description": "The same read and write as *Shared, then exclusive*, now at **Read Committed**. T1 lets its shared lock go **as soon as it has read**, so T2 does not wait. Move **Isolation** to Repeatable Read: the lock stays until commit, and T2 waits again.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 5, 'text'))",
           "prompt": "Explain that with locking, isolation levels differ mainly in how long shared locks are held: not taken at Read Uncommitted, for one statement at Read Committed, until commit at Repeatable Read. The exclusive lock is held until commit at every level. Ask what T1 would see if it read A a second time here (a non-repeatable read, shown in the next scene).",
           "sliders": [
             {
@@ -28700,7 +29463,7 @@
           "id": "lock-upgrade",
           "title": "Shared to exclusive: the upgrade deadlock",
           "description": "Both read A, so both hold a **shared lock**. Now each wants the **exclusive** one, and waits for the other to let go. Neither can: a **deadlock**. The database aborts T2, and T1 goes on.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 5, 'text'))",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 6, 'text'))",
           "prompt": "Explain the lock upgrade: a transaction that read a row and now writes it turns S into X, which needs every other S on the row gone. Two upgrades wait for each other. Ask how to avoid it, then reveal SELECT … FOR UPDATE: take the exclusive lock at the read, so the second transaction waits before it has read anything.",
           "sliders": [
             {
