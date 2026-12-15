@@ -195,6 +195,16 @@ test('each database is told the isolation level in its own words, on one line', 
     assert.match(api.dbBegin(SQLITE, RR), /^BEGIN;/);
 });
 
+test('every anomaly happens with no isolation, and its fix is the guard that stops it on the same schedule', () => {
+    assert.equal(api.dbGuard(0), 'No isolation'); assert.equal(api.dbGuard(1), 'Read Uncommitted'); assert.equal(api.dbGuard(5), 'Serializable');
+    const last = (sc, guard) => api.dbGuardTrace(sc, guard, api.dbOrder(sc)).at(-1);
+    // [scenario, the guard that fixes it, a weaker one that does not]
+    for (const [sc, fix, weaker] of [[0, 3, 2], [1, 1, 0], [2, 2, 1], [3, 3, 2], [4, 4, 2], [5, 5, 3], [6, 5, 4]]) {
+        assert.ok(last(sc, 0).anomalies.length, api.dbScenario(sc)); assert.ok(last(sc, weaker).anomalies.length, api.dbScenario(sc));
+        assert.equal(last(sc, fix).anomalies.length, 0, api.dbScenario(sc)); assert.equal(last(sc, fix).serialOk, 1, api.dbScenario(sc));
+    }
+});
+
 test('each mechanism names the algorithm it runs', () => {
     assert.deepEqual([0, 1, 2, 3, 4].map(m => api.dbFamily(m)), ['lock', 'occ', 'mvcc', 'mvcc', 'single']);
 });

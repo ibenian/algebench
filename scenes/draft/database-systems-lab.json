@@ -114,8 +114,18 @@
       "lineTexts": [
         {
           "line": 5,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
+        },
+        {
+          "line": 5,
           "scene": "isolation-levels",
           "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
         },
         {
           "line": 11,
@@ -200,6 +210,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "dirty-write",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -231,6 +277,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "dirty-write",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
           "label": "T2 · COMMIT;"
         },
         {
@@ -272,6 +354,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "non-repeatable-read",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -303,6 +421,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "non-repeatable-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
           "label": "T2 · COMMIT;"
         },
         {
@@ -344,6 +498,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "phantom",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -380,6 +570,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "write-skew",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -411,6 +637,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "write-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
           "label": "T2 · COMMIT;"
         },
         {
@@ -1143,8 +1405,18 @@
       "lineTexts": [
         {
           "line": 5,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
+        },
+        {
+          "line": 5,
           "scene": "isolation-levels",
           "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
         },
         {
           "line": 11,
@@ -1229,6 +1501,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "dirty-write",
           "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
         },
@@ -1260,6 +1568,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "dirty-write",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
           "label": "T2 · COMMIT;"
         },
         {
@@ -1301,6 +1645,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "non-repeatable-read",
           "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
         },
@@ -1332,6 +1712,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "non-repeatable-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
           "label": "T2 · COMMIT;"
         },
         {
@@ -1373,6 +1789,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "phantom",
           "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
         },
@@ -1409,6 +1861,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "write-skew",
           "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
         },
@@ -1440,6 +1928,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "write-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'listing';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE cars SET v = :v WHERE id = 'invoice';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
           "label": "T2 · COMMIT;"
         },
         {
@@ -2172,8 +2696,18 @@
       "lineTexts": [
         {
           "line": 5,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
+        },
+        {
+          "line": 5,
           "scene": "isolation-levels",
           "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
         },
         {
           "line": 11,
@@ -2258,6 +2792,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · ROLLBACK;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "dirty-write",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -2289,6 +2859,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "dirty-write",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · ROLLBACK;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
           "label": "T2 · COMMIT;"
         },
         {
@@ -2330,6 +2936,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · ROLLBACK;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "non-repeatable-read",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -2361,6 +3003,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "non-repeatable-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · ROLLBACK;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
           "label": "T2 · COMMIT;"
         },
         {
@@ -2402,6 +3080,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · ROLLBACK;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "phantom",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -2438,6 +3152,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · ROLLBACK;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "write-skew",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -2469,6 +3219,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "write-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · ROLLBACK;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
           "label": "T2 · COMMIT;"
         },
         {
@@ -3201,8 +3987,18 @@
       "lineTexts": [
         {
           "line": 5,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
+        },
+        {
+          "line": 5,
           "scene": "isolation-levels",
           "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
         },
         {
           "line": 11,
@@ -3287,6 +4083,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "dirty-write",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -3318,6 +4150,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "dirty-write",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
           "label": "T2 · COMMIT;"
         },
         {
@@ -3359,6 +4227,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "non-repeatable-read",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -3390,6 +4294,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "non-repeatable-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
           "label": "T2 · COMMIT;"
         },
         {
@@ -3431,6 +4371,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "phantom",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -3467,6 +4443,42 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "write-skew",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -3498,6 +4510,42 @@
           "line": 14,
           "scene": "anomalies",
           "step": "write-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
           "label": "T2 · COMMIT;"
         },
         {
@@ -4230,8 +5278,18 @@
       "lineTexts": [
         {
           "line": 5,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
+        },
+        {
+          "line": 5,
           "scene": "isolation-levels",
           "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
         },
         {
           "line": 11,
@@ -4340,6 +5398,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE accounts SET v = :new_b WHERE id = 'B';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "dirty-write",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -4383,6 +5489,54 @@
           "line": 16,
           "scene": "anomalies",
           "step": "dirty-write",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE accounts SET v = :new_b WHERE id = 'B';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
           "label": "T2 · COMMIT;"
         },
         {
@@ -4436,6 +5590,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE accounts SET v = :new_b WHERE id = 'B';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "non-repeatable-read",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -4479,6 +5681,54 @@
           "line": 16,
           "scene": "anomalies",
           "step": "non-repeatable-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE accounts SET v = :new_b WHERE id = 'B';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
           "label": "T2 · COMMIT;"
         },
         {
@@ -4532,6 +5782,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_b WHERE id = 'B';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "phantom",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -4580,6 +5878,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE accounts SET v = :new_b WHERE id = 'B';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "write-skew",
           "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
         },
@@ -4623,6 +5969,54 @@
           "line": 16,
           "scene": "anomalies",
           "step": "write-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'B';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE accounts SET v = :new_b WHERE id = 'B';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
           "label": "T2 · COMMIT;"
         },
         {
@@ -5595,8 +6989,18 @@
       "lineTexts": [
         {
           "line": 5,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
+        },
+        {
+          "line": 5,
           "scene": "isolation-levels",
           "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 11,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
         },
         {
           "line": 11,
@@ -5669,6 +7073,36 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · INSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "dirty-write",
           "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
         },
@@ -5694,6 +7128,36 @@
           "line": 13,
           "scene": "anomalies",
           "step": "dirty-write",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · INSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
           "label": "T2 · COMMIT;"
         },
         {
@@ -5729,6 +7193,36 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · INSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "non-repeatable-read",
           "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
         },
@@ -5754,6 +7248,36 @@
           "line": 13,
           "scene": "anomalies",
           "step": "non-repeatable-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · INSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
           "label": "T2 · COMMIT;"
         },
         {
@@ -5789,6 +7313,36 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · INSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "phantom",
           "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
         },
@@ -5819,6 +7373,36 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · INSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "write-skew",
           "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
         },
@@ -5844,6 +7428,36 @@
           "line": 13,
           "scene": "anomalies",
           "step": "write-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT SUM(v) FROM orders WHERE tag = 'order';"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · INSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
           "label": "T2 · COMMIT;"
         },
         {
@@ -6456,8 +8070,18 @@
       "lineTexts": [
         {
           "line": 5,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
+        },
+        {
+          "line": 5,
           "scene": "isolation-levels",
           "textExpr": "dbBegin(profile, level)"
+        },
+        {
+          "line": 12,
+          "scene": "anomalies",
+          "textExpr": "guard > 0 ? dbBegin(0, guard - 1) : 0"
         },
         {
           "line": 12,
@@ -6566,6 +8190,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · UPDATE doctors SET v = :v WHERE id = 'alice';"
+        },
+        {
+          "line": 9,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · UPDATE doctors SET v = :v WHERE id = 'bob';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-lost-update",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "dirty-write",
           "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
         },
@@ -6609,6 +8281,54 @@
           "line": 16,
           "scene": "anomalies",
           "step": "dirty-write",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · UPDATE doctors SET v = :v WHERE id = 'alice';"
+        },
+        {
+          "line": 9,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
+          "label": "T2 · UPDATE doctors SET v = :v WHERE id = 'bob';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-dirty-write",
           "label": "T2 · COMMIT;"
         },
         {
@@ -6662,6 +8382,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · UPDATE doctors SET v = :v WHERE id = 'alice';"
+        },
+        {
+          "line": 9,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · UPDATE doctors SET v = :v WHERE id = 'bob';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-dirty-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "non-repeatable-read",
           "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
         },
@@ -6705,6 +8473,54 @@
           "line": 16,
           "scene": "anomalies",
           "step": "non-repeatable-read",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · UPDATE doctors SET v = :v WHERE id = 'alice';"
+        },
+        {
+          "line": 9,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
+          "label": "T2 · UPDATE doctors SET v = :v WHERE id = 'bob';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-non-repeatable-read",
           "label": "T2 · COMMIT;"
         },
         {
@@ -6758,6 +8574,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · UPDATE doctors SET v = :v WHERE id = 'alice';"
+        },
+        {
+          "line": 9,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · UPDATE doctors SET v = :v WHERE id = 'bob';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-read-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "phantom",
           "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
         },
@@ -6806,6 +8670,54 @@
         {
           "line": 6,
           "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · UPDATE doctors SET v = :v WHERE id = 'alice';"
+        },
+        {
+          "line": 9,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · UPDATE doctors SET v = :v WHERE id = 'bob';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-phantom",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
           "step": "write-skew",
           "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
         },
@@ -6849,6 +8761,54 @@
           "line": 16,
           "scene": "anomalies",
           "step": "write-skew",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 7,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 8,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · UPDATE doctors SET v = :v WHERE id = 'alice';"
+        },
+        {
+          "line": 9,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 13,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · SELECT SUM(v) FROM doctors WHERE tag = 'oncall';"
+        },
+        {
+          "line": 14,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · -- app: if oncall >= 2 continue, else ROLLBACK"
+        },
+        {
+          "line": 15,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
+          "label": "T2 · UPDATE doctors SET v = :v WHERE id = 'bob';"
+        },
+        {
+          "line": 16,
+          "scene": "anomalies",
+          "step": "fix-write-skew",
           "label": "T2 · COMMIT;"
         },
         {
@@ -10441,9 +12401,9 @@
     {
       "id": "anomalies",
       "title": "Concurrency Anomalies",
-      "description": "Interleave two transactions with no isolation and watch each classic anomaly happen.",
-      "markdown": "### What goes wrong without isolation\n\nEach scenario is two (or three) short transactions and a **schedule**: the order in which their statements reach the database. Here the engine provides **no isolation at all** — reads see the newest value even if it is uncommitted, and writes overwrite each other — so every interleaving problem shows up.\n\n| Anomaly | What happens |\n|---|---|\n| **Dirty write** | A transaction overwrites another's **uncommitted** write. Rollback no longer has a clean \"before\" value, and rows written together end up mixed. |\n| **Lost update** | Two read-modify-writes of the same row; the later commit erases the earlier, already **committed** one. |\n| **Dirty read** | A transaction uses data that another transaction wrote and later rolled back. |\n| **Non-repeatable read** | Reading the same row twice in one transaction gives two values. |\n| **Read skew** | Two reads of related rows come from two different database states. |\n| **Phantom read** | Re-running the same query returns a new row. |\n| **Write skew** | Two transactions each check a rule, then update *different* rows; together they break the rule. |\n\n**The board.** *Sessions* (top) shows each transaction's statements: blue ran, **white** is running now, amber is waiting, green committed, red aborted, magenta caused an anomaly. *Storage* (right) shows every version of every row. *Conflict graph* records, for committed transactions, who must come before whom.\n\n**Edit the schedule.** The *Schedule* slider is a row of 12 slots. Hover a cell and set it to 1, 2 or 3 to decide which transaction sends its next statement. Leftover statements run in turn after the last slot. Change the order and watch whether the anomaly survives.\n\n> The ground truth is the **serializability check** at the end: does *any* one-at-a-time order of the same transactions produce the same reads and the same final table? An anomaly is precisely a schedule where the answer is no.",
-      "prompt": "You are a database-systems mentor. The learner sees transactions interleaving with no isolation. Ground every claim in the live state (versions, conflict graph, serializability verdict). Ask the learner to predict before revealing. Be precise about the difference between the anomalies, and flag that this is a simplified teaching model.",
+      "description": "Watch each classic anomaly happen with no isolation, then replay the same schedule at the isolation level that stops it.",
+      "markdown": "### What goes wrong without isolation, and what fixes it\n\nEach scenario is two short transactions and a **schedule**: the order in which their statements reach the database. The steps come in pairs: first the anomaly with **no isolation at all**, then the **same schedule** at an isolation level that stops it.\n\n| Anomaly | What happens | Fixed by | How |\n|---|---|---|---|\n| **Lost update** | Two read-modify-writes of the same row; the later commit erases the earlier, already **committed** one. | **Repeatable Read** | read locks are held, so one transaction aborts and retries |\n| **Dirty write** | A transaction overwrites another's **uncommitted** write, so rows written together end up mixed. | **Read Uncommitted** (any level) | write locks are held until commit |\n| **Dirty read** | A transaction uses data that another wrote and later rolled back. | **Read Committed** | readers wait for the writer, or see the last committed version |\n| **Non-repeatable read** | Reading the same row twice in one transaction gives two values. | **Repeatable Read** | read locks are held until commit |\n| **Read skew** | Two reads of related rows come from two different database states. | **Snapshot** (or Repeatable Read) | every read uses one snapshot |\n| **Phantom read** | Re-running the same query returns a new row. | **Serializable** (or Snapshot) | a predicate lock covers rows that don't exist yet |\n| **Write skew** | Two transactions each check a rule, then update *different* rows; together they break the rule. | **Serializable** | what each one read is protected too, so one aborts |\n\nThe levels here are the textbook, lock-based ones (Snapshot keeps versions). Products differ: see the next scene. Move the **Isolation** slider to see which other levels stop an anomaly, and which don't.\n\n**The board.** *Sessions* (top) shows each transaction's statements: blue ran, **white** is running now, amber is waiting, green committed, red aborted, magenta caused an anomaly. *Storage* (right) shows every version of every row. *Conflict graph* records, for committed transactions, who must come before whom.\n\n**Edit the schedule.** The *Schedule* slider is a row of 12 slots. Hover a cell and set it to 1, 2 or 3 to decide which transaction sends its next statement. Leftover statements run in turn after the last slot. Change the order and watch whether the anomaly survives.\n\n> The ground truth is the **serializability check** at the end: does *any* one-at-a-time order of the same transactions produce the same reads and the same final table? An anomaly is precisely a schedule where the answer is no.",
+      "prompt": "You are a database-systems mentor. The steps come in pairs: an anomaly with no isolation, then the same schedule at an isolation level that fixes it (the Isolation slider). Ground every claim in the live state (versions, conflict graph, serializability verdict). Ask the learner to predict before revealing. Be precise about the difference between the anomalies, and flag that this is a simplified teaching model.",
       "codeRef": {
         "fileExpr": "concat('sql-', dbScenarioId(scenario))",
         "lineExpr": "dbSqlLine(scenario, scenario, dataTable('db', frame, 'opref'))"
@@ -10503,31 +12463,59 @@
           },
           {
             "id": "lost-update",
-            "text": "Both read A = 100. T1 writes 70 and commits; T2 then writes 80 from its **stale** read and erases the committed withdrawal."
+            "text": "Both read A = 100. T1 writes 70 and commits; T2 then writes 80 from its **stale** read and erases the committed withdrawal.\n\n**What would stop T2?** The next step replays this schedule with the fix."
+          },
+          {
+            "id": "fix-lost-update",
+            "text": "**Repeatable Read** holds read locks until commit, so neither can write over the other's read. They deadlock, T2 is **aborted**, and its retry would read 70."
           },
           {
             "id": "dirty-write",
-            "text": "Alice and Bob buy the same car. Bob overwrites Alice's **uncommitted** listing; the listing ends up Bob's and the invoice Alice's."
+            "text": "Alice and Bob buy the same car. Bob overwrites Alice's **uncommitted** listing; the listing ends up Bob's and the invoice Alice's.\n\n**What should Bob have to do?** The next step replays this schedule with the fix."
+          },
+          {
+            "id": "fix-dirty-write",
+            "text": "Even **Read Uncommitted** holds write locks until commit. Bob **waits** for Alice, then writes both rows: one buyer, not two."
           },
           {
             "id": "dirty-read",
-            "text": "T2 copies A into a report while T1's debit is **uncommitted**. Then T1 rolls back."
+            "text": "T2 copies A into a report while T1's debit is **uncommitted**. Then T1 rolls back.\n\n**What should T2 have to do?** The next step replays this schedule with the fix."
+          },
+          {
+            "id": "fix-dirty-read",
+            "text": "At **Read Committed** T2's read **waits** until T1 rolls back, then sees the committed 100."
           },
           {
             "id": "non-repeatable-read",
-            "text": "T1 reads A twice. T2 commits a change in between, so T1's two reads **disagree**."
+            "text": "T1 reads A twice. T2 commits a change in between, so T1's two reads **disagree**.\n\n**What would keep A still?** The next step replays this schedule with the fix."
+          },
+          {
+            "id": "fix-non-repeatable-read",
+            "text": "**Repeatable Read** keeps T1's read lock until commit. T2's write **waits**, so both reads give 100."
           },
           {
             "id": "read-skew",
-            "text": "An auditor sums A + B while a transfer of 20 commits between its two reads. The money appears to **grow**."
+            "text": "An auditor sums A + B while a transfer of 20 commits between its two reads. The money appears to **grow**.\n\n**What would give one consistent view?** The next step replays this schedule with the fix."
+          },
+          {
+            "id": "fix-read-skew",
+            "text": "With **Snapshot** every read of T1 comes from one moment. The transfer commits without waiting, and the audit still adds up to **100**."
           },
           {
             "id": "phantom",
-            "text": "T1 totals the orders twice. T2 **inserts** a new order in between: no existing row changed, yet the total did."
+            "text": "T1 totals the orders twice. T2 **inserts** a new order in between: no existing row changed, yet the total did.\n\n**What could T1 lock?** The next step replays this schedule with the fix."
+          },
+          {
+            "id": "fix-phantom",
+            "text": "**Serializable** locks the condition itself, not only the rows found. T2's insert **waits**, so both totals are 100."
           },
           {
             "id": "write-skew",
-            "text": "Each doctor checks \"two on call\", sees 2, and goes off call. They wrote **different rows** — and now nobody is on call."
+            "text": "Each doctor checks \"two on call\", sees 2, and goes off call. They wrote **different rows** — and now nobody is on call.\n\n**What would catch this?** The next step replays this schedule with the fix."
+          },
+          {
+            "id": "fix-write-skew",
+            "text": "**Serializable** protects what each doctor **read**. They block each other, T2 is **aborted**, and one doctor stays on call."
           },
           {
             "id": "your-schedule",
@@ -10538,7 +12526,7 @@
       "tableBindings": [
         {
           "table": "db",
-          "rowsExpr": "dbTrace(scenario, 'none', order, 0)"
+          "rowsExpr": "dbGuardTrace(scenario, guard, order)"
         }
       ],
       "elements": [],
@@ -10594,6 +12582,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "add": [
@@ -11150,7 +13148,7 @@
         {
           "id": "lost-update",
           "title": "Lost update",
-          "description": "Both read A = 100. T1 writes 70 and commits; T2 then writes 80 from its **stale** read and erases the committed withdrawal.",
+          "description": "Both read A = 100. T1 writes 70 and commits; T2 then writes 80 from its **stale** read and erases the committed withdrawal.\n\n**What would stop T2?** The next step replays this schedule with the fix.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 1, 'text'))",
           "prompt": "Explain the lost update using the live versions: both transactions read 100, T1 commits 70, T2 writes 80 computed from its stale read. Stress that T2 overwrote COMMITTED data, so this is not a dirty write. Ask which single schedule change would fix it.",
           "sliders": [
@@ -11198,6 +13196,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -11308,10 +13316,144 @@
           }
         },
         {
+          "id": "fix-lost-update",
+          "title": "Lost update fixed: Repeatable Read",
+          "description": "**Repeatable Read** holds read locks until commit, so neither can write over the other's read. They deadlock, T2 is **aborted**, and its retry would read 70.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 2, 'text'))",
+          "prompt": "Explain the fix on the same schedule: both hold a shared lock on A, both need the exclusive lock, the deadlock aborts T2, and no committed withdrawal is lost. Stress that the application must retry T2. Mention the fixes in the query itself: SELECT ... FOR UPDATE and an atomic UPDATE (next scene).",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Anomaly",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 3,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                1,
+                1,
+                2,
+                2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "structure": {
+            "title": "Repeatable Read: T2 aborts instead of erasing 70",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: withdraw 30",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "A",
+                    "name": "A = 100"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: withdraw 20",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "read 100, keep the S lock"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "read 100, keep the S lock"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "write? T1 waits for T2",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "write? T2 waits for T1",
+                    "tone": "warn"
+                  },
+                  {
+                    "note": "deadlock: T2 aborts",
+                    "over": "T2",
+                    "tone": "bad"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "write 70, COMMIT",
+                    "tone": "good"
+                  },
+                  {
+                    "note": "retry: would read 70,\nthen write 50",
+                    "over": "T2",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "legend": [
+              "S: shared lock, for reading; it blocks writers"
+            ],
+            "caption": "Same schedule, but a row someone has read cannot be changed under them. One withdrawal fails loudly, so the application can run it again."
+          }
+        },
+        {
           "id": "dirty-write",
           "title": "Dirty write",
-          "description": "Alice and Bob buy the same car. Bob overwrites Alice's **uncommitted** listing; the listing ends up Bob's and the invoice Alice's.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 2, 'text'))",
+          "description": "Alice and Bob buy the same car. Bob overwrites Alice's **uncommitted** listing; the listing ends up Bob's and the invoice Alice's.\n\n**What should Bob have to do?** The next step replays this schedule with the fix.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 3, 'text'))",
           "prompt": "Explain the dirty write: T2 overwrote a value T1 had not committed. Contrast with the lost update (which overwrites committed data via a stale read). Explain why every isolation level, even Read Uncommitted, forbids dirty writes: rollback and multi-row consistency would be meaningless. Write locks held to commit prevent it.",
           "sliders": [
             {
@@ -11358,6 +13500,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -11445,10 +13597,150 @@
           }
         },
         {
+          "id": "fix-dirty-write",
+          "title": "Dirty write fixed: Read Uncommitted",
+          "description": "Even **Read Uncommitted** holds write locks until commit. Bob **waits** for Alice, then writes both rows: one buyer, not two.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 4, 'text'))",
+          "prompt": "Explain the fix on the same schedule: T1 keeps the exclusive lock on listing until it commits, so T2 waits and then writes both rows. The weakest level is enough, so every level prevents dirty writes. Bob still takes over the sale: that is a serial outcome, T1 then T2.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Anomaly",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 1,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 3,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                2,
+                2,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 1,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "structure": {
+            "title": "Any level: Bob waits until Alice has finished",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: Alice",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "L",
+                    "name": "listing"
+                  },
+                  {
+                    "id": "I",
+                    "name": "invoice"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: Bob",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "L",
+                    "text": "write 1, take the X lock"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "L",
+                    "text": "write? T2 waits",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "I",
+                    "text": "write 1"
+                  },
+                  {
+                    "note": "T1 commits,\nfrees its locks",
+                    "over": "T1"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "L",
+                    "text": "write 2",
+                    "tone": "good"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "I",
+                    "text": "write 2",
+                    "tone": "good"
+                  },
+                  {
+                    "note": "both name Bob",
+                    "over": [
+                      "L",
+                      "I"
+                    ],
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "legend": [
+              "X: exclusive lock, for writing"
+            ],
+            "caption": "The lock lasts until commit, not just for one statement. Read Uncommitted already does this, so every level is safe from dirty writes."
+          }
+        },
+        {
           "id": "dirty-read",
           "title": "Dirty read",
-          "description": "T2 copies A into a report while T1's debit is **uncommitted**. Then T1 rolls back.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 3, 'text'))",
+          "description": "T2 copies A into a report while T1's debit is **uncommitted**. Then T1 rolls back.\n\n**What should T2 have to do?** The next step replays this schedule with the fix.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 5, 'text'))",
           "prompt": "Explain the dirty read: T2 reads an uncommitted version, T1 rolls back, so T2 committed a value that never existed in any committed state.",
           "sliders": [
             {
@@ -11495,6 +13787,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -11574,10 +13876,139 @@
           }
         },
         {
+          "id": "fix-dirty-read",
+          "title": "Dirty read fixed: Read Committed",
+          "description": "At **Read Committed** T2's read **waits** until T1 rolls back, then sees the committed 100.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 6, 'text'))",
+          "prompt": "Explain the fix on the same schedule: the read needs a shared lock, which T1's exclusive lock blocks until it ends. Contrast with MVCC databases, which show the last committed version without waiting. Ask why Read Uncommitted is not enough.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Anomaly",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 3,
+              "step": 1,
+              "default": [
+                1,
+                1,
+                2,
+                2,
+                1,
+                2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "structure": {
+            "title": "Read Committed: the report copies a real value",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: debit 60",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "A",
+                    "name": "A = 100"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: report",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "B",
+                    "name": "B (report)"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "write 40, take the X lock"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "read? T2 waits",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "ROLLBACK, free the lock"
+                  },
+                  {
+                    "from": "A",
+                    "to": "T2",
+                    "text": "100, committed",
+                    "type": "return",
+                    "tone": "good"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "B",
+                    "text": "write 100",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "legend": [
+              "X: exclusive lock, for writing"
+            ],
+            "caption": "T2 cannot look until T1 has made up its mind. The 40 is gone before anyone reads it, so the report holds 100."
+          }
+        },
+        {
           "id": "non-repeatable-read",
           "title": "Non-repeatable read",
-          "description": "T1 reads A twice. T2 commits a change in between, so T1's two reads **disagree**.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 4, 'text'))",
+          "description": "T1 reads A twice. T2 commits a change in between, so T1's two reads **disagree**.\n\n**What would keep A still?** The next step replays this schedule with the fix.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 7, 'text'))",
           "prompt": "Explain the non-repeatable read and when it matters: a report or a decision that reads the same row twice and must see one consistent value.",
           "sliders": [
             {
@@ -11624,6 +14055,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -11708,10 +14149,145 @@
           }
         },
         {
+          "id": "fix-non-repeatable-read",
+          "title": "Non-repeatable read fixed: Repeatable Read",
+          "description": "**Repeatable Read** keeps T1's read lock until commit. T2's write **waits**, so both reads give 100.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 8, 'text'))",
+          "prompt": "Explain the fix on the same schedule: the shared lock on A is held to commit, so T2 cannot change A between the reads. Ask why Read Committed, which releases the read lock after each statement, is not enough.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Anomaly",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 3,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                2,
+                2,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "structure": {
+            "title": "Repeatable Read: A holds still until T1 is done",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: reads twice",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "A",
+                    "name": "A = 100"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: withdraw 30",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "read, keep the S lock"
+                  },
+                  {
+                    "from": "A",
+                    "to": "T1",
+                    "text": "100",
+                    "type": "return"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "write? T2 waits",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "A",
+                    "text": "read again"
+                  },
+                  {
+                    "from": "A",
+                    "to": "T1",
+                    "text": "100",
+                    "type": "return",
+                    "tone": "good"
+                  },
+                  {
+                    "note": "T1 commits,\nfrees its lock",
+                    "over": "T1"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "A",
+                    "text": "write 70",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "legend": [
+              "S: shared lock, for reading; it blocks writers"
+            ],
+            "caption": "Read Committed frees the read lock after each statement, which lets T2 in between. Keeping it until commit closes that gap."
+          }
+        },
+        {
           "id": "read-skew",
           "title": "Read skew",
-          "description": "An auditor sums A + B while a transfer of 20 commits between its two reads. The money appears to **grow**.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 5, 'text'))",
+          "description": "An auditor sums A + B while a transfer of 20 commits between its two reads. The money appears to **grow**.\n\n**What would give one consistent view?** The next step replays this schedule with the fix.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 9, 'text'))",
           "prompt": "Explain read skew: each individual read was of committed data, but the two reads come from different database states, so the auditor sees 120 instead of 100. No dirty read and no non-repeatable read happened.",
           "sliders": [
             {
@@ -11758,6 +14334,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -11833,10 +14419,146 @@
           }
         },
         {
+          "id": "fix-read-skew",
+          "title": "Read skew fixed: Snapshot",
+          "description": "With **Snapshot** every read of T1 comes from one moment. The transfer commits without waiting, and the audit still adds up to **100**.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 10, 'text'))",
+          "prompt": "Explain the fix on the same schedule: T1 took its snapshot before the transfer committed, so it reads the old version of B. Nobody waits. Mention that locking Repeatable Read also fixes it, by making the transfer wait.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Anomaly",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 4,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 3,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 4,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "structure": {
+            "title": "Snapshot: the auditor stays on one row of history",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "db",
+                "label": "versions of the database",
+                "columns": [
+                  "state",
+                  "A",
+                  "B",
+                  "A + B"
+                ],
+                "rows": [
+                  {
+                    "id": "before",
+                    "cells": [
+                      "T1’s snapshot",
+                      "50",
+                      "50",
+                      "100"
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "after",
+                    "cells": [
+                      "after the transfer",
+                      "30",
+                      "70",
+                      "100"
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "box",
+                "id": "audit",
+                "title": "T1 · the auditor adds",
+                "text": "50 + 50 = 100",
+                "tone": "good"
+              }
+            ],
+            "links": [
+              {
+                "from": "db.before.A",
+                "to": "audit",
+                "label": "read first",
+                "tone": "good"
+              },
+              {
+                "from": "db.before.B",
+                "to": "audit",
+                "label": "read later",
+                "tone": "good"
+              }
+            ],
+            "highlights": [
+              {
+                "targets": [
+                  "db.before.A",
+                  "db.before.B"
+                ],
+                "tone": "good",
+                "style": "outline"
+              }
+            ],
+            "caption": "The transfer commits in between, but T1 keeps reading the versions from when it began. Both reads agree, and nobody waits."
+          }
+        },
+        {
           "id": "phantom",
           "title": "Phantom read",
-          "description": "T1 totals the orders twice. T2 **inserts** a new order in between: no existing row changed, yet the total did.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 6, 'text'))",
+          "description": "T1 totals the orders twice. T2 **inserts** a new order in between: no existing row changed, yet the total did.\n\n**What could T1 lock?** The next step replays this schedule with the fix.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 11, 'text'))",
           "prompt": "Explain the phantom: row-level locks on existing rows cannot stop an insert of a new row matching the predicate. Ask what would have to be locked instead (the predicate or the index range).",
           "sliders": [
             {
@@ -11883,6 +14605,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -11969,10 +14701,142 @@
           }
         },
         {
+          "id": "fix-phantom",
+          "title": "Phantom read fixed: Serializable",
+          "description": "**Serializable** locks the condition itself, not only the rows found. T2's insert **waits**, so both totals are 100.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 12, 'text'))",
+          "prompt": "Explain the fix on the same schedule: T1 takes a predicate lock on every order, present or not, so the insert waits. Have the learner try Repeatable Read (the phantom returns) and Snapshot (T1 does not see the new row, and nobody waits).",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Anomaly",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 5,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 3,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                2,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 5,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "structure": {
+            "title": "Serializable: the new order has to wait",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: SUM twice",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "O",
+                    "name": "every order,\npresent or not"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: new order",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "O",
+                    "text": "SUM, lock the condition"
+                  },
+                  {
+                    "from": "O",
+                    "to": "T1",
+                    "text": "100",
+                    "type": "return"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "O",
+                    "text": "INSERT o3? T2 waits",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "O",
+                    "text": "SUM again"
+                  },
+                  {
+                    "from": "O",
+                    "to": "T1",
+                    "text": "100",
+                    "type": "return",
+                    "tone": "good"
+                  },
+                  {
+                    "note": "T1 commits,\nfrees the lock",
+                    "over": "T1"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "O",
+                    "text": "INSERT o3",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "A lock on the condition covers orders that do not exist yet. Repeatable Read locks only the rows it found, so o3 would slip in."
+          }
+        },
+        {
           "id": "write-skew",
           "title": "Write skew",
-          "description": "Each doctor checks \"two on call\", sees 2, and goes off call. They wrote **different rows** — and now nobody is on call.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 7, 'text'))",
+          "description": "Each doctor checks \"two on call\", sees 2, and goes off call. They wrote **different rows** — and now nobody is on call.\n\n**What would catch this?** The next step replays this schedule with the fix.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 13, 'text'))",
           "prompt": "Explain write skew: no row was written by both transactions, so no lost update or dirty write; each check was valid on its own snapshot, but the combination breaks the invariant. Point to the rw–rw cycle in the conflict graph.",
           "sliders": [
             {
@@ -12019,6 +14883,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -12097,10 +14971,141 @@
           }
         },
         {
+          "id": "fix-write-skew",
+          "title": "Write skew fixed: Serializable",
+          "description": "**Serializable** protects what each doctor **read**. They block each other, T2 is **aborted**, and one doctor stays on call.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 14, 'text'))",
+          "prompt": "Explain the fix on the same schedule: each transaction holds locks on the rows it checked, so the writes block each other and the deadlock aborts T2. Have the learner set the slider to Snapshot: the skew is back, because the two wrote different rows.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Anomaly",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 6,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 3,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                1,
+                2,
+                1,
+                2,
+                1,
+                2,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 5,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "structure": {
+            "title": "Serializable: what you checked cannot change",
+            "items": [
+              {
+                "kind": "sequence",
+                "id": "run",
+                "numbered": true,
+                "participants": [
+                  {
+                    "id": "T1",
+                    "name": "T1: Alice leaves",
+                    "type": "actor"
+                  },
+                  {
+                    "id": "D",
+                    "name": "doctors"
+                  },
+                  {
+                    "id": "T2",
+                    "name": "T2: Bob leaves",
+                    "type": "actor"
+                  }
+                ],
+                "messages": [
+                  {
+                    "from": "T1",
+                    "to": "D",
+                    "text": "2 on call, keep the locks"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "D",
+                    "text": "2 on call, keep the locks"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "D",
+                    "text": "alice = 0? T1 waits",
+                    "tone": "warn"
+                  },
+                  {
+                    "from": "T2",
+                    "to": "D",
+                    "text": "bob = 0? T2 waits",
+                    "tone": "warn"
+                  },
+                  {
+                    "note": "deadlock: T2 aborts",
+                    "over": "T2",
+                    "tone": "bad"
+                  },
+                  {
+                    "from": "T1",
+                    "to": "D",
+                    "text": "alice = 0, COMMIT",
+                    "tone": "good"
+                  },
+                  {
+                    "note": "Bob stays:\n1 on call",
+                    "over": "D",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "Each write would change a row the other one checked, so they block each other and one aborts. On retry, Bob would see 1 on call and stay."
+          }
+        },
+        {
           "id": "your-schedule",
           "title": "Edit the schedule",
           "description": "This schedule runs T1 to completion, then T2: **serial**. Pick any scenario, then edit the Schedule cells to find the interleavings that break it.",
-          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 8, 'text'))",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 15, 'text'))",
           "prompt": "Coach the learner to find, for the selected scenario, the minimal reordering that creates or removes the anomaly. Use the conflict graph and the serializability verdict to justify each answer.",
           "sliders": [
             {
@@ -12147,6 +15152,16 @@
                 0
               ],
               "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 0,
+              "max": 5,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
             }
           ],
           "structure": {
@@ -12377,7 +15392,7 @@
       "steps": [
         {
           "id": "ansi",
-          "title": "Same schedule, stronger levels",
+          "title": "Lost update: Read Committed is not enough",
           "description": "Textbook locking at **Read Committed**: the lost update still happens. Move **Isolation level** to Repeatable Read and replay.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 0, 'text'))",
           "prompt": "Have the learner raise the isolation level one notch at a time on the lost-update schedule and explain what changed: at RR shared locks are held, so the two upgrades deadlock and one transaction aborts.",
@@ -13047,7 +16062,7 @@
         },
         {
           "id": "dirty",
-          "title": "Read Committed: wait for the writer",
+          "title": "Dirty read: Read Committed makes T2 wait",
           "description": "With locking Read Committed, T2's read **waits** for T1's exclusive lock and then sees the committed value.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 1, 'text'))",
           "prompt": "Contrast the locking way (reader waits) with the MVCC way (reader sees the last committed version without waiting). Switch Database to PostgreSQL to show the MVCC behaviour.",
@@ -13182,7 +16197,7 @@
         },
         {
           "id": "rr-phantom",
-          "title": "Repeatable Read lets phantoms in",
+          "title": "Phantom read: Repeatable Read is not enough",
           "description": "Row locks protect existing rows, not **new** ones. Raise the level to Serializable: the insert waits on a predicate lock.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 2, 'text'))",
           "prompt": "Explain predicate (range / next-key) locks and why Repeatable Read under locking still admits phantoms. Then show that a snapshot (level Snapshot) hides the phantom without any lock.",
@@ -13387,7 +16402,7 @@
         },
         {
           "id": "pg-write-skew",
-          "title": "PostgreSQL: snapshot ≠ serializable",
+          "title": "Write skew: PostgreSQL needs Serializable",
           "description": "PostgreSQL **Repeatable Read** is snapshot isolation: both doctors leave. Switch the level to **Serializable**.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 3, 'text'))",
           "prompt": "Explain why snapshot isolation allows write skew (no write-write conflict) and how SSI detects the rw-antidependency cycle and aborts one transaction with SQLSTATE 40001. Emphasise that the application must retry.",
@@ -13533,7 +16548,7 @@
         },
         {
           "id": "mysql-lost-update",
-          "title": "InnoDB: the silent lost update",
+          "title": "Lost update: InnoDB loses it silently",
           "description": "MySQL's default **Repeatable Read**: reads come from a snapshot, but UPDATE writes on the newest row. The withdrawal is **lost with no error**.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 4, 'text'))",
           "prompt": "Contrast with PostgreSQL Repeatable Read, which aborts the same schedule. Ask the learner how to fix it in MySQL without changing the isolation level.",
@@ -13706,7 +16721,7 @@
         },
         {
           "id": "fixes",
-          "title": "Fix it in the query",
+          "title": "Lost update: fix it in the query",
           "description": "**SELECT … FOR UPDATE** locks the row at read time, so T2 waits and reads 70. Also try *Lost update fixed with an atomic UPDATE*.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 5, 'text'))",
           "prompt": "Compare the three fixes for the lost update: a locking read (pessimistic), an atomic UPDATE computed by the database, and a higher isolation level with retries. Discuss when each is appropriate.",
@@ -13828,7 +16843,7 @@
         },
         {
           "id": "sqlite-mongo",
-          "title": "SQLite and MongoDB",
+          "title": "Write skew: SQLite stops it, MongoDB lets it in",
           "description": "**SQLite** serializes writers, so the second doctor's snapshot is stale and it cannot write. Switch Database to **MongoDB**: snapshot reads, and write skew is back.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 6, 'text'))",
           "prompt": "Explain SQLite's single-writer design (serializable by construction, low write concurrency) and MongoDB's snapshot transactions (no isolation levels; write conflicts abort immediately). Neither uses the ANSI level names meaningfully.",
@@ -13991,7 +17006,7 @@
         },
         {
           "id": "matrix",
-          "title": "Read the isolation matrix",
+          "title": "Every anomaly at every level",
           "description": "Each cell ran the engine. Flip **Database** and compare the matrices: where do products differ from the textbook?",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 7, 'text'))",
           "prompt": "Walk through the computed isolation matrix for the selected database. Ask the learner to explain two cells that surprise them, using the board to replay those cases.",

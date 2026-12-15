@@ -1025,6 +1025,9 @@
     function dbTrace(scenario, engine, order, retry, errors) { return run(scenario, engine, order, { retry: Number(retry) ? 1 : 0, errors: errors ? String(errors) : 'textbook' }); }
     /** Trace for a product profile and isolation level: dbLevelTrace(scenario, profile, level, order). */
     function dbLevelTrace(scenario, profile, level, order, retry) { return dbTrace(scenario, dbEngine(profile, level), order, retry, dbErrors(profile)); }
+    /** Trace with no isolation (guard 0) or at a textbook isolation level (guard 1..5), on the same schedule. */
+    function dbGuardTrace(scenario, guard, order) { return Number(guard) > 0 ? dbLevelTrace(scenario, 0, Number(guard) - 1, order, 0) : dbTrace(scenario, 'none', order, 0); }
+    function dbGuard(n) { return Number(n) > 0 ? dbLevel(Number(n) - 1) : 'No isolation'; }
     /** Trace for a concurrency-control mechanism index (0..4). */
     function dbMechTrace(scenario, mechanism, order, retry) {
         const m = MECHANISMS[clampInt(mechanism, 0, MECHANISMS.length - 1)];
@@ -1162,7 +1165,7 @@
     }
     function dbOp(ops, name) { return listOf(ops).some(o => String(o).endsWith(':' + name) || o === name) ? 1 : 0; }
 
-    const api = { dbTrace, dbLevelTrace, dbMechTrace, dbEngine, dbErrors, dbMechanism, dbLevel, dbProfile, dbProfileNote, dbScenario, dbScenarioId, dbStory, dbTxCount,
+    const api = { dbTrace, dbLevelTrace, dbGuardTrace, dbGuard, dbMechTrace, dbEngine, dbErrors, dbMechanism, dbLevel, dbProfile, dbProfileNote, dbScenario, dbScenarioId, dbStory, dbTxCount,
         dbOrder, dbOrderText, dbCell, dbText, dbAt, dbCount, dbLaneColor, dbMatrix, dbMatrixText, dbMatrixRow, dbMechMatrix, dbMechMatrixText, dbMechMatrixRow,
         dbCaption, dbContext, dbSqlLine, dbBegin, dbFamily, dbOp, dbHit, dbHop, dbInfo };
     if (typeof window !== 'undefined' && window.AlgeBenchDomains) window.AlgeBenchDomains.register('database', api);

@@ -20,7 +20,7 @@ const api = sandbox.api!;
 /** The step's run at the settings it opens with: what its ticks say, in order, then its final invariant. */
 function runOf(scene: string, steps: Step[], step: Step): string {
     const v = Object.fromEntries([...steps[0]!.sliders!, ...(step.sliders ?? [])].map(s => [s.id, s.default]));
-    const rows = scene === 'anomalies' ? api.dbTrace!(v.scenario, 'none', v.order, 0)
+    const rows = scene === 'anomalies' ? api.dbGuardTrace!(v.scenario, v.guard, v.order)
         : 'level' in v ? api.dbLevelTrace!(v.scenario, v.profile, v.level, v.order, v.retry ?? 0)
             : api.dbMechTrace!(v.scenario, v.mechanism, v.order, v.retry);
     const end = rows.findIndex(r => r.done);
@@ -36,6 +36,13 @@ const CLAIMS: Record<string, string[]> = {
     'read-skew': ['T2 writes A = 30', 'T2 writes B = 70', 'T1 saw A=50 + B=70 = 120'],
     phantom: ['100 (o1, o2)', 'T2 inserts row o3', '130 (o1, o2, o3)'],
     'write-skew': ['T1 writes alice = 0', 'T2 writes bob = 0', '0 on call'],
+    'fix-lost-update': ['T1 waits', 'T2 waits', 'T2 is aborted', 'T1 writes A = 70', 'T1 commits', 'Serializable', '= 70 (committed work implies 70)'],
+    'fix-dirty-write': ['T1 writes listing = 1', 'T2 waits', 'T1 writes invoice = 1', 'T1 commits', 'T2 writes listing = 2', 'T2 writes invoice = 2', 'Serializable'],
+    'fix-dirty-read': ['T1 writes A = 40', 'T2 waits', 'T1 rolls back', 'T2 reads A = 100', 'T2 writes B = 100', 'Serializable'],
+    'fix-non-repeatable-read': ['T1 reads A = 100', 'T2 waits', 'T1 reads A = 100', 'T1 commits', 'T2 writes A = 70', 'Serializable'],
+    'fix-read-skew': ['T1 reads A = 50', 'T2 commits', 'T1 reads B = 50', 'Serializable', '= 100'],
+    'fix-phantom': ['predicate lock', 'T2 waits', '100 (o1, o2)', 'T1 commits', 'T2 inserts row o3', 'Serializable'],
+    'fix-write-skew': ['T1 waits', 'T2 waits', 'T2 is aborted', 'T1 writes alice = 0', 'Serializable', '1 on call'],
     'your-schedule': ['T1 commits', 'T2 reads A = 70', 'T2 writes A = 50', 'Serializable'],
     ansi: ['Lost update'],
     dirty: ['needs a shared (S) lock on A', 'T2 waits', 'T1 rolls back', 'T2 reads A = 100'],
@@ -84,6 +91,21 @@ for (const scene of lesson.scenes) for (const step of scene.steps) test(`${scene
 for (const [what, args, says] of ELSEWHERE) test(what, () => {
     const rows = api.dbLevelTrace!(...args);
     assert.ok([...rows.map(r => r.text.replace(/\*\*/g, '')), String(rows.at(-1)!.invariant)].some(t => t.includes(says)), says);
+});
+
+test('every anomaly step is followed by its fix: the same schedule, at the level its title names', () => {
+    const steps = lesson.scenes.find(s => s.id === 'anomalies')!.steps as (Step & { title: string })[];
+    const at = (step: Step, id: string) => step.sliders!.find(s => s.id === id)!.default;
+    const anomalies = steps.filter(s => !['predict', 'your-schedule'].includes(s.id) && !s.id.startsWith('fix-'));
+    assert.equal(anomalies.length, 7);
+    for (const step of anomalies) {
+        const fix = steps[steps.indexOf(step) + 1]!;
+        assert.equal(fix.id, `fix-${step.id}`);
+        assert.deepEqual([at(fix, 'scenario'), at(fix, 'order')], [at(step, 'scenario'), at(step, 'order')]);
+        assert.equal(fix.title, `${step.title} fixed: ${api.dbGuard!(at(fix, 'guard')) as unknown as string}`);
+        const bad = (s: Step) => (api.dbGuardTrace!(at(s, 'scenario'), at(s, 'guard'), at(s, 'order')).at(-1)!.anomalies as unknown[]).length;
+        assert.deepEqual([bad(step) > 0, bad(fix)], [true, 0], step.id);
+    }
 });
 
 test('the prediction is not given away by its illustration, and no two steps share one', () => {
