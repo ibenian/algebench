@@ -41,6 +41,8 @@ test('Python operators become math.js ones', () => {
     assert.equal(py('u ** 2', { u: 3 }), 9);
     assert.equal(py('True', { u: 0 }), true);
     assert.equal(py('u in queue', { u: 2, queue: [1, 2] }), true);
+    assert.equal(py('(r, c) not in parent', { r: 0, c: 1, parent: [[0, 0], [0, 1]] }), false, 'a tuple key');
+    assert.equal(py('(r, c) not in parent', { r: 1, c: 0, parent: [[0, 0], [0, 1]] }), true);
     assert.equal(py('u + 1 not in queue', { u: 2, queue: [1, 2] }), true);
     assert.equal(py('not u in queue', { u: 2, queue: [1, 2] }), false);
 });
@@ -75,6 +77,7 @@ test('indexing is Python indexing: negative, nested, strings, dicts', () => {
 
 test("a call to the code's own function has no value, only when reached", () => {
     assert.equal(py('u == 0 and dfs(v)', { u: 1, v: 2 }), false);
+    assert.throws(() => py('dls(u, {u})', { u: 0 }), (e: unknown) => e instanceof PendingCall || /has not returned yet/.test(String(e)), 'a set among its arguments');
     assert.throws(() => py('u == 0 and dfs(v)', { u: 0, v: 2 }), (e: unknown) => e instanceof PendingCall || /has not returned yet/.test(String(e)));
 });
 

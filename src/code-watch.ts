@@ -19,7 +19,7 @@ export class PendingCall extends Error {}
 
 type Tok = { kind: 'num' | 'str' | 'name' | 'op'; text: string };
 
-const OPS = ['**', '//', '==', '!=', '<=', '>=', '+', '-', '*', '/', '%', '<', '>', '(', ')', '[', ']', ',', '=', '.'];
+const OPS = ['**', '//', '==', '!=', '<=', '>=', '+', '-', '*', '/', '%', '<', '>', '(', ')', '[', ']', '{', '}', ',', '=', '.'];
 
 function tokenize(src: string): Tok[] {
     const out: Tok[] = [];
@@ -149,7 +149,14 @@ export function watchExpr(python: string, table: string, names: readonly string[
         if (!t) throw new WatchError('The expression ends too soon.');
         if (t.kind === 'num') return t.text;
         if (t.kind === 'str') return `'${t.text.replace(/'/g, "\\'")}'`;
-        if (t.kind === 'op' && t.text === '(') { const e = or();expect(')');return `(${e})`; }
+        if (t.kind === 'op' && t.text === '(') {
+            const e = or();
+            if (isOp(')')) { k++;return `(${e})`; }
+            // A tuple, `(r, c)`: a list to the evaluator, which is how a run records one.
+            const items = [e];
+            while (!isOp(')')) { expect(',');if (!isOp(')')) items.push(or()); }
+            k++;return `[${items.join(', ')}]`;
+        }
         if (t.kind === 'op' && t.text === '[') {
             const items: string[] = [];
             while (!isOp(']')) { items.push(or());if (!isOp(']')) expect(','); }

@@ -161,16 +161,17 @@ VISITS = [ISLES.count(i) if i >= 0 else 0 for i in ISLES]        # how often the
 
 
 def dfs_trace():
-    """The scan and its sinks. Per frame: cur (the cell looked at, −1 none, also for one off the grid); grid (the values
-    now); isle (per cell, the island it was sunk with, −1 none); stack (the waiting calls, as cells and as texts);
+    """The scan and its sinks. Per frame: cur (the cell looked at, −1 none, also for one off the grid); r, c (the code's,
+    −1 before the scan); grid (the rows as the code holds them) and flat (the same, one list); isle (per cell, the island it was sunk with, −1 none); stack (the waiting calls, as cells and as texts);
     calls (their call sites, for the Code panel); count. The refused calls are shown for the first island only."""
     L = lambda text, after=None: line_of(SOURCE, text, after)
     grid = fresh()
-    st = {'cur': -1, 'isle': [-1] * (ROWS * COLS), 'stack': [], 'calls': [], 'count': 0, 'result': ''}
+    st = {'cur': -1, 'isle': [-1] * (ROWS * COLS), 'stack': [], 'calls': [], 'count': 0, 'result': '', 'r': -1, 'c': -1}
     frames = []
 
     def emit(line, message):
-        frames.append({'line': line, 'message': message, 'cur': st['cur'], 'grid': [v for row in grid for v in row], 'isle': list(st['isle']),
+        frames.append({'line': line, 'message': message, 'cur': st['cur'], 'r': st['r'], 'c': st['c'],
+                       'grid': [list(row) for row in grid], 'flat': [v for row in grid for v in row], 'isle': list(st['isle']),
                        'stack': [idx(*x) for x in st['stack']], 'stackText': [cell(*x) for x in st['stack']], 'calls': list(st['calls']),
                        'count': st['count'], 'result': st['result']})
 
@@ -178,7 +179,7 @@ def dfs_trace():
         st['stack'].append((r, c))
         st['calls'].append(site)
         inside = 0 <= r < ROWS and 0 <= c < COLS
-        st['cur'] = idx(r, c) if inside else -1
+        st.update(cur=idx(r, c) if inside else -1, r=r, c=c)
         if not inside or grid[r][c] != '1':
             if st['count'] == 1:
                 why = 'off the grid' if not inside else 'already sunk' if st['isle'][idx(r, c)] >= 0 else 'water'
@@ -198,7 +199,7 @@ def dfs_trace():
     emit(L('count = 0'), f'{ROWS} rows, {COLS} columns. Look at every cell once, left to right, top to bottom.')
     for r in range(ROWS):
         for c in range(COLS):
-            st['cur'] = idx(r, c)
+            st.update(cur=idx(r, c), r=r, c=c)
             if grid[r][c] == '1':
                 st['count'] += 1
                 emit(L('count += 1'), f'{cell(r, c)} is still 1: no island so far reached it, so it is a new one. count = {st["count"]}. Sink all of it.')
@@ -212,12 +213,13 @@ def dfs_trace():
 
 
 def union_trace():
-    """Land added one cell at a time. Per frame: cur (the cell being added); near (the neighbour being joined, −1 none);
+    """Land added one cell at a time. Per frame: cur (the cell being added) and r, c (the code's, −1 before the first);
+    parent (the land cells, its keys); nb (the neighbour being joined, −1 none);
     up (per cell, its parent's index, −1 for water and for a root: the arrows); isle (per cell, its island's colour);
     count; counts; at (the place in positions)."""
     L = lambda text, after=None: line_of(UNION_SOURCE, text, after)
     parent, tint, frames = {}, {}, []
-    st = {'cur': -1, 'near': -1, 'count': 0, 'counts': [], 'at': -1}
+    st = {'cur': -1, 'nb': -1, 'count': 0, 'counts': [], 'at': -1, 'r': -1, 'c': -1}
 
     def root(x):
         while parent[x] != x:
@@ -232,13 +234,13 @@ def union_trace():
 
     def emit(line, message):
         cells = [(r, c) for r in range(ROWS) for c in range(COLS)]
-        frames.append({'line': line, 'message': message, 'cur': st['cur'], 'near': st['near'], 'count': st['count'], 'counts': list(st['counts']), 'at': st['at'],
+        frames.append({'line': line, 'message': message, 'cur': st['cur'], 'r': st['r'], 'c': st['c'], 'parent': [list(x) for x in parent], 'nb': st['nb'], 'count': st['count'], 'counts': list(st['counts']), 'at': st['at'],
                        'up': [idx(*parent[x]) if x in parent and parent[x] != x else -1 for x in cells],
                        'isle': [tint[root(x)] if x in parent else -1 for x in cells]})
 
     emit(L('parent = {}'), 'All water. Cells turn to land one at a time; after each one, how many islands are there?')
     for k, p in enumerate(POSITIONS):
-        st.update(cur=idx(*p), near=-1, at=k)
+        st.update(cur=idx(*p), nb=-1, at=k, r=p[0], c=p[1])
         if p in parent:
             emit(L('if (r, c) not in parent'), f'{cell(*p)} is land already: nothing changes.')
         else:
@@ -251,7 +253,7 @@ def union_trace():
                 near = (p[0] + dr, p[1] + dc)
                 if near in parent:
                     a, b = find(p), find(near)
-                    st['near'] = idx(*near)
+                    st['nb'] = idx(*near)
                     if a != b:
                         parent[a] = b
                         st['count'] -= 1
@@ -259,7 +261,7 @@ def union_trace():
                     else:
                         emit(L('if a != b'), f'Land {side}, {cell(*near)}, has the same root: already one island.')
         st['counts'] = st['counts'] + [st['count']]
-        st['near'] = -1
+        st['nb'] = -1
         emit(L('counts.append(count)'), f'After {cell(*p)}: {st["count"]} island{"" if st["count"] == 1 else "s"}.')
     st['cur'] = -1
     emit(L('return counts'), f'{st["counts"]}: the count after each cell, without ever scanning the grid again.')
@@ -300,7 +302,7 @@ def legend(table):
 
 def dfs_elements():
     c = lambda name: col(TABLE, name)
-    v, isle = f"arrayAt({c('grid')}, idx)", f"arrayAt({c('isle')}, idx)"
+    v, isle = f"arrayAt({c('flat')}, idx)", f"arrayAt({c('isle')}, idx)"
     land = f"(equalText({v}, '1') ? '{BLUE}' : '{WATER}')"
     color = f"idx == {c('cur')} ? '{GOLD}' : (keyIndex({c('stack')}, idx) >= 0 ? '{PINK}' : ({isle_color(isle, land)}))"
     return [
@@ -318,7 +320,7 @@ def dfs_elements():
 def union_elements():
     c = lambda name: col(UNION, name)
     isle = f"arrayAt({c('isle')}, idx)"
-    color = f"idx == {c('cur')} ? '{GOLD}' : (idx == {c('near')} ? '{PINK}' : ({isle_color(isle, chr(39) + WATER + chr(39))}))"
+    color = f"idx == {c('cur')} ? '{GOLD}' : (idx == {c('nb')} ? '{PINK}' : ({isle_color(isle, chr(39) + WATER + chr(39))}))"
     arr = lambda id, label, n, value, y, **rest: {
         'id': id, 'type': 'array', 'itemType': 'text', 'label': label, 'labelSide': 'left', 'origin': [-1.65, y, 0], 'cellSize': 1.15, 'fontSize': 14,
         'axisLabels': 'plane', 'labelSize': 0.42, 'lengthExpr': n, 'valueExpr': value, 'showIndices': False, 'codeSymbol': label, **rest}
