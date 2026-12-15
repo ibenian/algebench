@@ -24,6 +24,17 @@ export interface NotebookStore {
     saveProgress(records: ConceptProgress[], opts?: {replace?: boolean}): Promise<void>;
 }
 
+const savedListeners = new Set<() => void>();
+const tellSaved = () => { for (const f of [...savedListeners]) f(); };
+/** The app's other tabs share the records: told when one of them writes, so a graph open there follows too. */
+const otherTabs = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('algebench-progress') : null;
+otherTabs?.addEventListener('message', tellSaved);
+/** Calls `fn` each time progress records were written, in this tab or another, until the returned function is called. */
+export function onProgressSaved(fn: () => void): () => void {
+    savedListeners.add(fn);
+    return () => { savedListeners.delete(fn); };
+}
+
 function promised<T>(req: IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result);req.onerror = () => reject(req.error); });
 }
@@ -87,10 +98,14 @@ export function createNotebookStore(factory: IDBFactory | undefined = globalThis
             const want = concepts ? new Set(concepts) : null;
             return new Map(all.filter(p => !want || want.has(p.concept)).map(p => [p.concept, p]));
         },
-        saveProgress: (records, opts = {}) => write(PROGRESS, s => {
-            if (opts.replace) s.clear();
-            for (const r of records) s.put(r);
-        }),
+        async saveProgress(records, opts = {}) {
+            await write(PROGRESS, s => {
+                if (opts.replace) s.clear();
+                for (const r of records) s.put(r);
+            });
+            tellSaved();
+            otherTabs?.postMessage('saved');
+        },
     };
 }
 

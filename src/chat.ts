@@ -39,7 +39,8 @@ import { codeView } from '/code-panel.js';
 import { diagramCard, requestDiagram } from '/structure/diagram-card.js';
 import { structureContext } from '/structure/ask-message.js';
 import { animationsContext } from '/structure/animation-present.js';
-import { notebookContext, runNotebookTool } from '/notebook/ops.js';
+import { notebookContext, recordChatQuiz, runNotebookTool } from '/notebook/ops.js';
+import { isQuizVerdict, VERDICT_SCORES } from '/notebook/progress.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
 import {
@@ -1641,6 +1642,10 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                         // A tour started here: this reply gives its first stop.
                         tourStop = learningModeOf(tc.args?.mode) === 'teach';
                     }
+                } else if (tc.name === 'record_quiz_answer') {
+                    // The tutor judged an answer to its question: it counts toward the mastery of the concepts it tested.
+                    const labels = Array.isArray(tc.args?.concepts) ? tc.args.concepts.filter((c: unknown): c is string => typeof c === 'string') : [];
+                    if (isQuizVerdict(tc.args?.verdict)) void recordChatQuiz(VERDICT_SCORES[tc.args.verdict], labels);
                 } else if (tc.name === 'open_lesson') {
                     // The tutor goes to another lesson, where it shows the concept being taught (1-based scene; step 0 = base).
                     const scene = Math.max(1, Math.round(Number(tc.args?.scene) || 1));
@@ -2080,6 +2085,9 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
         const topic = String(tc.args.topic || '').trim();
         friendlyText = mode === 'none' ? '🎓 Learning mode off'
             : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name}` + (topic ? ` · ${e(topic)}` : ' on');
+    } else if (tc.name === 'record_quiz_answer') {
+        const v = String(tc.args.verdict || ''), about = Array.isArray(tc.args.concepts) ? tc.args.concepts.map(String).join(', ') : '';
+        friendlyText = (v === 'correct' ? '✅ Correct' : v === 'partly' ? '🟡 Partly right' : '❌ Not right') + (about ? ' · ' + e(about) : '');
     } else if (tc.name === 'show_concept') {
         friendlyText = '🕸️ Showing ' + e(String(tc.args.concept || ''));
     } else if (tc.name === 'open_lesson') {

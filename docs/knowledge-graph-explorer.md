@@ -76,6 +76,29 @@ Data mutations (engine patches) and presentation changes are separate paths:
 touch the engine, and engine changes never reset exploration state (they only
 repair it if, say, the focused node is removed).
 
+### Mastery colours
+
+The toolbar's graduation cap recolours the concepts by how well the student has
+answered questions about them, from the notebook's Concept Progress Index
+(`docs/notebook.md` §7). Off by default; the choice is kept in this browser and
+shared by every explorer. `mastery.ts` turns a record into a band:
+
+| Band | Mastery | Colour |
+|---|---|---|
+| Strong | ≥ 0.7 (three right answers in a row) | green |
+| Developing | 0.4–0.7 (one right answer gives 0.4) | amber |
+| Needs work | < 0.4 | red |
+| Met, not tested | exposures, no evaluation | grey |
+| Not met yet | no record | empty outline |
+
+The **shape** stays the category's. A key on the canvas names the colours and
+counts the concepts in view per band. The details panel shows a selected
+concept's band, score, how often it was tested and when, with the colours on or
+off; with nothing selected and the colours on, it explains the bands. The colours follow new answers as they are scored
+(`onProgressSaved` in `src/notebook/store.ts`), in this tab or another. It is an overlay only: a
+`NodeOverlay` (`graph-type.ts`) gives each drawn node one `ov-*` class, and
+neither the graph nor the index is written.
+
 ### Presentation modes
 
 One `GraphExplorer` per context, moved between hosts by `mount(host, mode)`:

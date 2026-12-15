@@ -254,6 +254,24 @@ export function conceptAtPlace(concepts: ParsedConcept[], lessonId: string, scen
     return best ? (best as { id: string }).id : null;
 }
 
+/** Most concepts one piece of work at a place counts for. */
+const TAUGHT_MAX = 4;
+
+/**
+ * The concepts work done at a place is evidence of: those the lesson maps to this very step, and the problem the scene
+ * is about. A scene's other concepts (its whole background) don't count, unless it names nothing closer: then its first.
+ */
+export function conceptsTaughtAt(concepts: Iterable<{ id: string; data: ConceptData }>, lessonId: string, scene: number, step: number): string[] {
+    const exact: string[] = [], problem: string[] = [], whole: string[] = [];
+    for (const c of concepts) {
+        const places = (c.data.lessons.find((l) => l.lessonId === lessonId)?.places ?? []).filter((p) => p.scene === scene);
+        if (step >= 0 && places.some((p) => p.step === step)) exact.push(c.id);
+        else if (places.some((p) => p.step === -1)) (c.data.category === 'problem' ? problem : whole).push(c.id);
+    }
+    const near = [...problem, ...exact];
+    return near.length ? near.slice(0, TAUGHT_MAX) : whole.slice(0, 1);
+}
+
 /**
  * The concept a lesson explicitly links to a glossary key (`"glossary": "<key>"`
  * on the concept) — never by label or alias, and only among concepts that

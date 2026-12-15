@@ -11,7 +11,8 @@ import { captureViewState, applyViewState, sceneMaps } from '/view-state-bridge.
 import { pushView } from '/nav-history.js';
 import type { ViewState } from '/view-state.js';
 import type { LessonFormat } from '/types/lesson.js';
-import { activeKnowledgeView, knowledgeStore, loadGlobalKnowledge, openConcept } from '/graph-explorer/knowledge-app.js';
+import { conceptByLabel } from '/graph-explorer/agent-context.js';
+import { activeKnowledgeView, conceptsTaughtHere, knowledgeStore, loadGlobalKnowledge, openConcept } from '/graph-explorer/knowledge-app.js';
 import { revealCodeLines } from '/code-panel.js';
 import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
@@ -20,7 +21,7 @@ import {
     scopeMaterialText, toggleScopeCell, updateCell, visualFromShapes, visualSummary, workingContextText,
     type Cell, type Evaluation, type NewCell, type Solution, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
 } from './model.js';
-import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, type ConceptProgress } from './progress.js';
+import { applyEvaluation, applyExposure, applyOutside, conceptScores, emptyProgress, progressLines, type ConceptProgress, type OutsideSource } from './progress.js';
 import { notebookStore, type NotebookStore } from './store.js';
 import { NOTEBOOK_CAPTURE_EVENT } from './contribute.js';
 import { ALL_PATTERNS, RANDOM, carryPattern, chooseObjective, choosePattern, objectiveById, patternBrief, type AskedPattern } from './objectives.js';
@@ -318,6 +319,21 @@ function updateProgress(concepts: string[], f: (p: ConceptProgress) => ConceptPr
 
 const cellConcepts = (c: Cell): string[] => c.type === 'question' ? c.question.concepts : c.concepts ?? [];
 async function exposeConcepts(c: Cell): Promise<void> { await updateProgress(cellConcepts(c), p => applyExposure(p, c.id)); }
+
+/**
+ * A score from outside the notebooks (code finished in Type along, a quiz question answered there or in chat) for
+ * `concepts`. `score` in 0..1, or null when the concepts were met but nothing was judged.
+ */
+export async function recordOutside(source: OutsideSource, concepts: string[], score: number | null): Promise<void> {
+    const ev = {id: newId('o'), source, score, at: Date.now()};
+    await updateProgress([...new Set(concepts)], p => applyOutside(p, ev));
+}
+
+/** A quiz answer the tutor judged in chat: its concepts by label as the tutor named them, else those taught here. */
+export async function recordChatQuiz(score: number, labels: string[]): Promise<void> {
+    const named = labels.map(l => conceptByLabel(knowledgeStore, l)).filter((id): id is string => !!id);
+    await recordOutside('chat-quiz', named.length ? named : conceptsTaughtHere(), score);
+}
 
 /** The progress records the next question is written from. */
 export const conceptProgress = (concepts?: string[]): Promise<Map<string, ConceptProgress>> => store.progress(concepts);

@@ -15,7 +15,7 @@
 
 import { aimAt, moveIndex, orderMoves, Walk, type Direction, type Move } from '/graph-explorer/walk.js';
 import { graphViewSettings, HOVER_DIM_OPTIONS, saveGraphViewSettings } from '/graph-explorer/hover-dim.js';
-import type { GraphTypeAdapter, DetailsActions, DetailsContext, VisibleGraph } from '/graph-explorer/graph-type.js';
+import type { GraphTypeAdapter, DetailsActions, DetailsContext, NodeOverlay, VisibleGraph } from '/graph-explorer/graph-type.js';
 import type { GraphViewModel, PresentationMode } from '/graph-explorer/view-model.js';
 import { CytoscapeGraphView } from '/graph-explorer/cy-view.js';
 import { WINDOW_DOCK_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
@@ -29,6 +29,8 @@ const ICON = {
     forward: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
     hubs: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="7" r="3" fill="currentColor"/><circle cx="18" cy="9" r="3" fill="currentColor"/><circle cx="11" cy="18" r="3" fill="currentColor"/><path d="M8.8 7.5l6.3 1M7.4 9.6l2.4 5.6M16.2 11.4l-3.4 4.6"/></svg>',
     overview: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="12" cy="20.5" r="2"/><path d="M6.3 7l3.6 3.2M17.7 7l-3.6 3.2M12 15v3.5"/></svg>',
+    // A graduation cap: what has been learned.
+    overlay: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 9.5L12 5l10 4.5L12 14z" fill="currentColor" fill-opacity=".35"/><path d="M6.5 11.8V16c1.5 1.6 3.3 2.4 5.5 2.4s4-.8 5.5-2.4v-4.2M22 9.5V15"/></svg>',
     fit: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
     // A centre node with nodes laid out on a ring around it: "arrange around the focus".
     layout: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><circle cx="12" cy="4.5" r="2" fill="currentColor" stroke="none"/><circle cx="18.5" cy="15.8" r="2" fill="currentColor" stroke="none"/><circle cx="5.5" cy="15.8" r="2" fill="currentColor" stroke="none"/></svg>',
@@ -63,6 +65,8 @@ export interface ExplorerOptions<N, E> {
     onScope?: (id: string) => void;
     /** Host context for the details panel (e.g. the open lesson, to mark external references). */
     detailsContext?: () => DetailsContext;
+    /** Another way to colour the nodes, with its own toolbar switch (mastery.ts). */
+    overlay?: NodeOverlay;
     /** Builds an "Ask AI" button (the host owns the chat); omitted = no button. */
     makeAskButton?: (title: string, getMessage: () => import('/labels.js').AiAsk | null) => HTMLElement;
 }
@@ -134,6 +138,7 @@ export class GraphExplorer<N, E> {
                 ${opts.overview ? `<button type="button" class="kg-tb-btn" data-kg-tb="overview" title="Overview of the best-connected concepts" aria-label="Overview">${ICON.overview}</button>` : ''}
                 <button type="button" class="kg-tb-btn" data-kg-tb="hubs" title="Hubs: the best-connected concepts and what links them; + on a hub expands it" aria-label="Show hubs">${ICON.hubs}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="walk" aria-pressed="false" title="Walk: hop from concept to concept along their links (W)" aria-label="Walk the graph">${ICON.walk}</button>
+                ${opts.overlay ? `<button type="button" class="kg-tb-btn" data-kg-tb="overlay" aria-pressed="false" title="${esc(opts.overlay.title)}" aria-label="${esc(opts.overlay.label)}">${ICON.overlay}</button>` : ''}
                 <button type="button" class="kg-tb-btn" data-kg-tb="layout" title="Arrange nodes in rings around the focus" aria-label="Arrange around the focus">${ICON.layout}</button>
                 <span class="kg-depth" role="group" aria-label="Neighbourhood depth">
                     <button type="button" class="kg-tb-btn" data-kg-tb="depth-" title="Fewer hops around the focus" aria-label="Decrease depth">−</button>
@@ -157,6 +162,7 @@ export class GraphExplorer<N, E> {
                     <div class="kg-canvas" tabindex="0" aria-label="Graph canvas. Click a concept to inspect it; double-click to expand. The details panel lists every relationship as a button."></div>
                     <div class="kg-overlay" aria-live="polite"></div>
                     <div class="kg-walk-caption" aria-live="polite" hidden></div>
+                    <ul class="kg-overlay-key" aria-label="What the colours mean" hidden></ul>
                 </div>
                 <aside class="kg-details" aria-label="Details" aria-live="polite"></aside>
             </div>
@@ -177,6 +183,7 @@ export class GraphExplorer<N, E> {
         this.wire();
         this.unsubs.push(this.vm.events.on('state', () => this.renderChrome()));
         this.unsubs.push(this.vm.events.on('view', () => this.renderChrome()));
+        if (opts.overlay) this.unsubs.push(opts.overlay.subscribe(() => { this.view?.paintOverlay(); this.renderChrome(); }));
         this.renderChrome();
     }
 
@@ -197,6 +204,7 @@ export class GraphExplorer<N, E> {
                 onZoom: (pct) => { zoomLabel.textContent = `${pct}%`; },
                 onMultiTap: (id) => this.toggleStop(id),
                 onBackgroundTap: () => this.endRoute(),
+                overlayClass: () => this.opts.overlay?.isOn() ? this.opts.overlay.classOf : null,
             });
             this.viewInit = this.view.init().catch((err) => {
                 console.error('[graph-explorer] failed to start the renderer', err);
@@ -380,6 +388,7 @@ export class GraphExplorer<N, E> {
         const depthBox = this.root.querySelector<HTMLElement>('.kg-depth')!;
         this.depthLabel.textContent = vm.focus === null ? 'overview' : vm.hubView ? 'hubs' : `${vm.focusDepth}-hop`;
         this.root.querySelector('[data-kg-tb="hubs"]')?.classList.toggle('active', vm.hubView);
+        this.renderOverlayKey();
         this.renderDetails();
         const shown = vm.visibleNodes.size;
         const total = vm.scopedNodeCount();       // Local counts only the lesson's concepts
@@ -396,6 +405,23 @@ export class GraphExplorer<N, E> {
         }
     }
 
+    /** The switch, and what the overlay's colours mean with how many concepts in view have each. */
+    private renderOverlayKey(): void {
+        const ov = this.opts.overlay;
+        if (!ov) return;
+        const on = ov.isOn();
+        this.root.querySelector('[data-kg-tb="overlay"]')?.setAttribute('aria-pressed', String(on));
+        const box = this.root.querySelector<HTMLElement>('.kg-overlay-key')!;   // ! — in the template
+        box.hidden = !on;
+        if (!on) { box.replaceChildren(); return; }
+        const count = new Map<string, number>();
+        for (const id of this.vm.visibleNodes) { const c = ov.classOf(id); count.set(c, (count.get(c) ?? 0) + 1); }
+        box.innerHTML = ov.key().map(([cls, name, meaning]) => {
+            const n = count.get(cls) ?? 0;
+            return `<li class="${n ? '' : 'kg-key-empty'}" title="${esc(`${meaning}. ${n} in view.`)}"><span class="kg-swatch kg-swatch-node ${esc(cls)}"></span>${esc(name)} <span class="kg-key-count">${n}</span></li>`;
+        }).join('');
+    }
+
     private renderDetails(): void {
         if (this.stops.length) { this.renderRoute(); return; }
         const vm = this.vm;
@@ -406,6 +432,8 @@ export class GraphExplorer<N, E> {
                 this.details.innerHTML = this.adapter.nodeDetailsHtml(n, vm.engine,
                     { ...this.opts.detailsContext?.(), expanded: vm.isExpanded(sel.id), isFocus: vm.focus === sel.id, hidden: vm.hiddenNeighborCount(sel.id) });
                 this.details.dataset.kgFor = sel.id;
+                const ov = this.opts.overlay;
+                if (ov) this.details.querySelector('.kg-details-head')?.insertAdjacentHTML('afterend', ov.detailsHtml(sel.id));
                 const ask = this.adapter.askPrompt;
                 // Read at click time, so the question matches what is on screen then.
                 if (ask) this.addAskButton(`Ask AI about ${this.adapter.nodeLabel(n)}`, () => ask(n, vm.engine, this.visibleGraph()));
@@ -440,7 +468,12 @@ export class GraphExplorer<N, E> {
 
     private legendHtml(): string {
         const lg = this.adapter.legend();
-        return `<div class="kg-legend"><div class="kg-legend-title">Legend</div>`
+        // An overlay colours the nodes (its key is on the canvas): here only the shapes still mean something.
+        const ov = this.opts.overlay, shapes = !!ov?.isOn();
+        const colours = !ov || !shapes ? '' : `<div class="kg-legend"><div class="kg-legend-title">${esc(ov.name)}</div>`
+            + ov.key().map(([cls, name, meaning]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-node ${esc(cls)}"></span><span><b>${esc(name)}</b> · ${esc(meaning)}</span></div>`).join('')
+            + `<p class="kg-mastery-facts">${esc(ov.about)}</p></div>`;
+        return `${colours}<div class="kg-legend${shapes ? ' kg-legend-shapes' : ''}"><div class="kg-legend-title">Legend${shapes ? ' (shapes)' : ''}</div>`
             + lg.nodes.map(([cls, label]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-node ${esc(cls)}"></span>${esc(label)}</div>`).join('')
             + lg.edges.map(([cls, label]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-edge ${esc(cls)}"></span>${esc(label)}</div>`).join('')
             + `</div>`;
@@ -851,6 +884,7 @@ export class GraphExplorer<N, E> {
             case 'zoom-': this.view?.zoomBy(1 / 1.2); break;
             case 'zoom+': this.view?.zoomBy(1.2); break;
             case 'fit': this.view?.fit(); break;
+            case 'overlay': this.opts.overlay?.setOn(!this.opts.overlay.isOn()); break;
             case 'layout': this.view?.runLayout(); break;
             case 'walk': if (this.walk) this.endWalk(); else this.startWalk(); break;
         }

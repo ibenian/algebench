@@ -1,7 +1,7 @@
 """Learning Mode (Teach, Mentor, Quiz) is the app's state, sent in the context every turn: the prompt follows it, not
 the chat history. Quiz Mode keeps its rules and lifecycle as before the generalization."""
 import pytest
-from backend.agent_tools import (ALL_TOOL_DECLS, LEARNING_MODE_LIFECYCLE, MENTOR_MODE_RULES, QUIZ_GRAPH_RULES,
+from backend.agent_tools import (quiz_answer_tool_result, ALL_TOOL_DECLS, LEARNING_MODE_LIFECYCLE, MENTOR_MODE_RULES, QUIZ_GRAPH_RULES,
                                  SHOW_WHERE_TAUGHT, graph_moved_from_scope, knowledge_graph_section, tour_text,
                                  QUIZ_MODE_RULES, TEACH_MODE_RULES, build_system_prompt, learning_mode_section,
                                  learning_mode_tool_result, learning_scope_text, learning_state_note)
@@ -120,6 +120,21 @@ def test_scope_lists_are_capped():
     many = [f'c{i}' for i in range(100)]
     text = learning_scope_text({'source': 'graph_view', 'graph': {'concepts': many}})
     assert 'c39' in text and 'c40' not in text
+
+
+# ---- recording quiz answers ----
+
+def test_quiz_answers_are_recorded_by_a_tool_the_quiz_rules_ask_for():
+    assert 'record_quiz_answer' in {d.name for d in ALL_TOOL_DECLS}
+    assert 'record_quiz_answer' in QUIZ_MODE_RULES
+    assert 'record_quiz_answer' not in TEACH_MODE_RULES + MENTOR_MODE_RULES
+
+
+def test_quiz_answer_result_normalizes_and_refuses_an_unknown_verdict():
+    args = {'verdict': ' Partly ', 'concepts': ['Union-Find', '', 3, 'a', 'b', 'c']}
+    assert quiz_answer_tool_result(args)['status'] == 'success'
+    assert args == {'verdict': 'partly', 'concepts': ['Union-Find', 'a', 'b']}
+    assert quiz_answer_tool_result({'verdict': 'maybe'})['status'] == 'error'
 
 
 # ---- the tool ----

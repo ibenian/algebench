@@ -972,7 +972,7 @@ def generate_html(debug=False, skip_tour=False):
 # that read it, and the failure surfaced at collection time in unrelated tests.
 # `_make_tools` composes the tool list; ALL_TOOL_DECLS is its own default.
 from backend.agent_tools import (ALL_TOOL_DECLS, _make_tools, build_system_prompt, learning_mode_tool_result,
-                                 learning_state_note)
+                                 learning_state_note, quiz_answer_tool_result)
 from gemini_live_tools import safe_eval_math, eval_math_sweep, MATH_NAMES, HAS_NUMPY
 
 
@@ -1616,6 +1616,11 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                     tc_result = learning_mode_tool_result(tc_args, (context.get('runtime') or {}).get('knowledgeGraph'))
                     if DEBUG_MODE:
                         print(f"   🎓 set_learning_mode: {tc_args.get('mode')} ({tc_args.get('source', '')})")
+                elif tc_name == 'record_quiz_answer':
+                    # Client-executed: the browser updates the concepts' mastery (src/notebook/ops.ts).
+                    tc_result = quiz_answer_tool_result(tc_args)
+                    if DEBUG_MODE:
+                        print(f"   ✅ record_quiz_answer: {tc_args.get('verdict')} {tc_args.get('concepts')}")
                 elif tc_name == 'open_lesson':
                     # Client-executed: the browser loads the lesson and goes to the place. Checked here against the
                     # lesson's file, and the place's text returned so the agent can explain it.

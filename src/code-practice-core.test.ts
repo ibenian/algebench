@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { similarity, alignLines, scorePractice, focusSection, finishLine, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
+import { similarity, alignLines, scorePractice, finishedScore, focusSection, finishLine, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
 
 const REF = ['def f(n):', '    # sum it', '    total = 0', '    for i in range(n):', '        total += i', '', '    return total'].join('\n');
 const sections = [{id: 'init', title: 'Start at zero', from: 11, to: 12}, {id: 'loop', title: 'Add each', from: 13, to: 14}, {id: 'ret', title: 'Answer', from: 16, to: 16}];
@@ -174,4 +174,17 @@ test('a double space turned into ". " is found, and nothing else is', () => {
     assert.equal(doubleSpacePeriod('x = 1', 5, 'x = 1.'), null, 'a period typed after no space');
     assert.equal(doubleSpacePeriod('x ', 2, 'x  '), null, 'two spaces as typed');
     assert.equal(doubleSpacePeriod('x ', 2, 'x . '), null, 'not a replacement of the space');
+});
+
+test('finished code as evidence: from memory in full, seen at half, the AI\'s not judged', () => {
+    const all = new Set([11, 13, 14, 15, 16, 17]);
+    const at = (peeked: Set<number>, assisted = new Set<number>()) => scorePractice(REF, 11, REF, peeked, [], assisted);
+    assert.equal(finishedScore(at(new Set())), 1);
+    assert.equal(finishedScore(at(all)), 0.5);
+    assert.equal(finishedScore(at(new Set(), all)), null);
+    // Written their own way, right by the coach: its score, less the help taken.
+    const own = 'def g(k):\n    return k * (k - 1) // 2';
+    assert.equal(finishedScore(scorePractice(REF, 11, own, new Set()), 90), 0.9);
+    assert.equal(finishedScore(scorePractice(REF, 11, own, all), 100), 0.5);
+    assert.equal(finishedScore(scorePractice(REF, 11, own, new Set(), [], all), 100), null);
 });

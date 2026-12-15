@@ -33,6 +33,30 @@ export interface VisibleGraph {
 /** One reference out of this graph into another graph type. */
 export interface CrossLink { graphType: string; nodeId: string; label: string }
 
+/**
+ * A second way to colour the nodes, switched on by the learner (mastery.ts). While it is on, every node carries one
+ * overlay class, whose colour replaces its category's; the shape stays the category's.
+ */
+export interface NodeOverlay {
+    /** The toolbar button's tooltip and accessible name. */
+    title: string;
+    label: string;
+    /** What the colours show: "Mastery". */
+    name: string;
+    isOn(): boolean;
+    setOn(on: boolean): void;
+    /** The node's overlay class, one of key()'s. */
+    classOf(id: string): string;
+    /** What the colours mean: [class, name, explanation]. */
+    key(): [string, string, string][];
+    /** Lines for the details panel of a node, shown whether the colours are on or off. */
+    detailsHtml(id: string): string;
+    /** Where the values come from, for the panel's legend while the colours are on. */
+    about: string;
+    /** Calls back when it was switched or its data changed; returns the unsubscribe. */
+    subscribe(fn: () => void): () => void;
+}
+
 export interface GraphTypeAdapter<N, E> {
     /** Stable type key: "knowledge" (future: "expression", "code", "lesson"). */
     readonly type: string;

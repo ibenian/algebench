@@ -99,6 +99,11 @@
   --code-comment: #7d887f;
   --code-operator: #b7b3a3;
 
+  /* Mastery bands in the Knowledge Graph (src/graph-explorer/mastery.ts). */
+  --mastery-high: #63b878;
+  --mastery-mid: #e3b341;
+  --mastery-low: #d1604d;
+
   /* Elevation — print, not glow */
   --shadow-sm: 0 2px 0 rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -160,6 +165,10 @@ html[data-theme="light"] {
   --code-number: #a4532c;
   --code-comment: #7c857e;
   --code-operator: #59625b;
+
+  --mastery-high: #3a8a50;
+  --mastery-mid: #c98f14;
+  --mastery-low: #b4442f;
 }
 
 /* ── EXPERIMENTAL palette variants ────────────────────────────────────────

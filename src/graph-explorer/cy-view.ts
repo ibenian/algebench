@@ -24,7 +24,7 @@ export interface WalkView { here: string; moves: Move[]; aim: string | null; vis
 import { dimDepth, graphViewSettings, hopDistances, hoverOpacity } from '/graph-explorer/hover-dim.js';
 import type { Core, ElementDefinition, NodeSingular, StylesheetJson } from 'cytoscape';
 import type { GraphViewModel, ViewPatch } from '/graph-explorer/view-model.js';
-import type { GraphTypeAdapter } from '/graph-explorer/graph-type.js';
+import { classToken, type GraphTypeAdapter } from '/graph-explorer/graph-type.js';
 import { ringPlacement, toCyEdge, toCyNode } from '/graph-explorer/cy-elements.js';
 
 type CytoscapeFactory = typeof import('cytoscape');
@@ -55,6 +55,8 @@ export interface CyViewOptions {
     onMultiTap?: (id: string) => void;
     /** The empty canvas clicked (before the selection falls back to the focus). */
     onBackgroundTap?: () => void;
+    /** Each node's overlay class while an overlay is on (null: off). */
+    overlayClass?: () => ((id: string) => string) | null;
 }
 
 /** Resolve the app's theme tokens into concrete colours Cytoscape can use. */
@@ -72,6 +74,9 @@ function themeColors(el: HTMLElement): Record<string, string> {
         technique: v('--code-function', '#a9c47f'),
         invariant: v('--code-decorator', '#c49bd8'),
         analysis: v('--code-constant', '#d48f6a'),
+        masteryHigh: v('--mastery-high', '#63b878'),
+        masteryMid: v('--mastery-mid', '#e3b341'),
+        masteryLow: v('--mastery-low', '#d1604d'),
         font: v('--font-body', 'sans-serif'),
         // The neon "tube": the accent pushed most of the way to white, so the
         // core reads as lit even on the light theme.
@@ -122,6 +127,14 @@ export function buildStylesheet(c: Record<string, string>): StylesheetJson {
         { selector: 'node.cat-technique', style: { 'background-color': c.technique!, 'shape': 'round-triangle' } },
         { selector: 'node.cat-invariant', style: { 'background-color': c.invariant!, 'shape': 'diamond', 'width': 22, 'height': 22 } },
         { selector: 'node.cat-analysis', style: { 'background-color': c.analysis!, 'shape': 'round-pentagon' as never } },
+        // Mastery colours (mastery.ts), over the category's. Never met is an
+        // empty outline, so a blank map reads as blank; met but untested is
+        // filled grey. Before the state styles: focus, selection and routes keep their borders.
+        { selector: 'node.ov-mastery-high', style: { 'background-color': c.masteryHigh! } },
+        { selector: 'node.ov-mastery-mid', style: { 'background-color': c.masteryMid! } },
+        { selector: 'node.ov-mastery-low', style: { 'background-color': c.masteryLow! } },
+        { selector: 'node.ov-mastery-met', style: { 'background-color': c.muted! } },
+        { selector: 'node.ov-mastery-none', style: { 'background-color': c.page!, 'border-color': c.muted!, 'border-width': 1.5 } },
         { selector: 'node.runtime', style: { 'border-style': 'dashed', 'border-color': c.accent!, 'border-width': 2 } },
         { selector: 'node.expanded', style: { 'border-color': c.text!, 'border-width': 2 } },
         // The focus reads as a lit neon tube: a near-white core (border), a
@@ -471,6 +484,7 @@ export class CytoscapeGraphView<N, E> {
                 el.addClass('selected');
                 if (sel.kind === 'node') el.connectedEdges().addClass('incident');
             }
+            this.paintOverlay();
             this.updateFocusGlow();
         });
         this.syncToggles();
@@ -920,6 +934,20 @@ export class CytoscapeGraphView<N, E> {
             });
         });
         for (const [v, btn] of this.toggles) btn.style.opacity = String(opacity(v));
+    }
+
+    /** Give each node its overlay class (an update replaces a node's classes, so this runs with every state sync). */
+    paintOverlay(): void {
+        const classOf = this.opts.overlayClass?.() ?? null;
+        this.cy?.batch(() => {
+            this.cy!.nodes().forEach((n) => {                            // ! — inside this.cy?.
+                const want = classOf ? classToken(classOf(n.id())) : null;
+                const has = (n.classes() as unknown as string[]).filter((c) => c.startsWith('ov-'));
+                if (has.length === (want ? 1 : 0) && (!want || has[0] === want)) return;
+                if (has.length) n.removeClass(has.join(' '));
+                if (want) n.addClass(want);
+            });
+        });
     }
 
     /** Theme changed: rebuild the stylesheet only. */

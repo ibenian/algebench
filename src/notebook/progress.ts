@@ -25,7 +25,21 @@ export interface ConceptProgress {
     mastery: number | null;
     lastEvaluatedAt: number | null;
     applied: string[];
+    /** Scored outside the notebooks (Type along, a chat quiz), where no cell keeps the evidence: kept here, so a rebuild has it. */
+    outside?: OutsideEvidence[];
 }
+
+/** Where a score outside the notebooks came from: code finished in Type along, a question answered there, one answered in chat. */
+export type OutsideSource = 'code' | 'code-quiz' | 'chat-quiz';
+/** `score` null: the concept was met but nothing was judged (an exposure). */
+export interface OutsideEvidence { id: string; source: OutsideSource; score: number | null; at: number }
+/** Outside evidence kept per concept (oldest dropped past this). */
+export const OUTSIDE_LIMIT = 200;
+
+/** Quiz verdicts as scores. */
+export const VERDICT_SCORES = {correct: 1, partly: 0.5, incorrect: 0} as const;
+export type QuizVerdict = keyof typeof VERDICT_SCORES;
+export const isQuizVerdict = (v: unknown): v is QuizVerdict => typeof v === 'string' && Object.hasOwn(VERDICT_SCORES, v);
 
 export const emptyProgress = (concept: string): ConceptProgress => ({concept, exposures: 0, evaluated: 0, mastery: null, lastEvaluatedAt: null, applied: []});
 
@@ -48,6 +62,14 @@ export function applyEvaluation(p: ConceptProgress, evaluationId: string, score:
     return {...p, evaluated: p.evaluated + 1, mastery: ema(p.mastery, score, alpha), lastEvaluatedAt: at, applied: remember(p, key)};
 }
 
+/** Evidence from outside the notebooks: the concept was met, and, when it was judged, scored. */
+export function applyOutside(p: ConceptProgress, ev: OutsideEvidence, alpha = MASTERY_ALPHA): ConceptProgress {
+    if (p.applied.includes(`x:${ev.id}`)) return p;
+    const met = applyExposure(p, ev.id);
+    const scored = ev.score === null ? met : applyEvaluation(met, ev.id, ev.score, ev.at, alpha);
+    return {...scored, outside: [...(p.outside ?? []), ev].slice(-OUTSIDE_LIMIT)};
+}
+
 /** What one evaluation means per concept: each assessed concept's own score, else the overall score. */
 export function conceptScores(concepts: string[], perConcept: {id: string; score: number}[], overall: number): {id: string; score: number}[] {
     const own = new Map(perConcept.map(c => [c.id, clamp01(c.score)]));
@@ -56,8 +78,8 @@ export function conceptScores(concepts: string[], perConcept: {id: string; score
 }
 
 /** Rebuild the whole index from the notebooks: exposures from questions and explanations naming concepts, mastery
- *  from evaluations in time order. */
-export function rebuildProgress(notebooks: Notebook[], alpha = MASTERY_ALPHA): Map<string, ConceptProgress> {
+ *  from evaluations in time order, with the evidence from outside the notebooks that `kept` (the index so far) holds. */
+export function rebuildProgress(notebooks: Notebook[], alpha = MASTERY_ALPHA, kept: Iterable<ConceptProgress> = []): Map<string, ConceptProgress> {
     const out = new Map<string, ConceptProgress>();
     const get = (id: string) => out.get(id) ?? emptyProgress(id);
     const events: {at: number; f: () => void}[] = [];
@@ -70,6 +92,7 @@ export function rebuildProgress(notebooks: Notebook[], alpha = MASTERY_ALPHA): M
             }
         }
     }
+    for (const p of kept) for (const ev of p.outside ?? []) events.push({at: ev.at, f: () => out.set(p.concept, applyOutside(get(p.concept), ev, alpha))});
     events.sort((a, b) => a.at - b.at).forEach(e => e.f());
     return out;
 }

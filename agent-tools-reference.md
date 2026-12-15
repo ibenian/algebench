@@ -169,6 +169,18 @@ lesson you taught is complete. The Quiz chip and the pill's × change it themsel
 
 ---
 
+### `record_quiz_answer` — An answer judged, for the concepts' mastery
+
+```
+record_quiz_answer(verdict="correct", concepts=["Union-Find"])
+record_quiz_answer(verdict="partly")            # no concept fits: those taught at this step are used
+```
+
+Call it once for every answer you judge to a question you asked as a test (a quiz or interview question), before
+you write the reply. Not for a hint request, a question back, a skipped question, or one whose answer they asked to see.
+
+---
+
 ### `show_concept` — Focus a concept in the Knowledge Graph
 
 ```

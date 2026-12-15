@@ -17,7 +17,7 @@ import { WINDOW_EXIT_FULLSCREEN_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
 import { codeSections } from '/code-sections.js';
 import type { CodeSection } from '/code-sections.js';
-import { scorePractice, focusSection, finishLine, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR, OTHER_DEPTH } from '/code-practice-core.js';
+import { scorePractice, finishedScore, focusSection, finishLine, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR, OTHER_DEPTH } from '/code-practice-core.js';
 import type { PracticeScore } from '/code-practice-core.js';
 import { lineTokens, paintTokens } from '/code-highlight.js';
 import type { CodeToken } from '/code-highlight.js';
@@ -28,6 +28,9 @@ import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace,
 import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
 import { createPracticeStore } from '/practice-store.js';
+import { conceptsTaughtHere } from '/graph-explorer/knowledge-app.js';
+import { recordOutside } from '/notebook/ops.js';
+import { isQuizVerdict, VERDICT_SCORES } from '/notebook/progress.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { renderMarkdown, sendAiPrompt } from '/labels.js';
 import { editsBetween, keystrokes, backspaces, keyDelay, findSelection } from '/code-assist-play.js';
@@ -89,7 +92,9 @@ interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?
     /** Visual Hint: the element the coach last named as next (its `next_cue`), shown for a moment on request; never revealed by it. */
     hint?: string;
     /** Visual Cue: the code is complete (a success), so the whole diagram shows, as in Full. */
-    visualDone?: boolean }
+    visualDone?: boolean;
+    /** This attempt's finished code already counted toward the concepts' mastery (Reset starts afresh). */
+    counted?: boolean }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
 interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[];
     /** Animation Presentation: what an animation plays after this step's words (over the code); asked for as the turn arrives. */
@@ -839,6 +844,7 @@ export function setupCodePractice(): void {
         if (empty && hadText && (attempt.peeked.length || attempt.assisted?.length || Object.keys(attempt.paired ?? {}).length)) {
             attempt.peeked = [];delete attempt.assisted;delete attempt.paired;persist();
         }
+        if (empty && hadText && attempt.counted) { delete attempt.counted;persist(); }
         hadText = !empty;
         const before = score;
         score = scorePractice(block, current.from, input.value, new Set(attempt.peeked), sections, new Set(attempt.assisted), pairedShares());
@@ -1087,13 +1093,13 @@ export function setupCodePractice(): void {
         const say = showCheer;
         for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
         const names = after.renamed ? ', with names of your own' : '';
-        if (after.total === 100 && before.total !== 100) { say('block', `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);completeVisual();offerNextBlock(); }
+        if (after.total === 100 && before.total !== 100) { say('block', `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);completeVisual();countFinished();offerNextBlock(); }
         else if (after.typedAll && !before.typedAll && after.total < 100) {
             // Right, but not all from memory: say what held the score back, seen code or the AI's part in it.
             const seen = after.lines.some(l => l.peeked), helped = after.lines.some(l => l.assisted || l.paired);
             say('typed', `✓ Every line right${names}.${seen ? ' Hide the code and type it from memory for full marks.'
                 : helped ? ' Part of it was written with the AI: type it all yourself for full marks.' : ''}`);
-            completeVisual();offerNextBlock();
+            completeVisual();countFinished();offerNextBlock();
         }
     }
 
@@ -1167,7 +1173,7 @@ export function setupCodePractice(): void {
             if (out.result) out.result.achievements = await celebrate(out.result.achievements, 'review');
             if (out.result && key === playedOn) await markDone(out.result, focus);
             // The coach found the whole block written and correct: the code is complete (Visual Cue shows it all).
-            if (out.result?.complete && key === playedOn) completeVisual();
+            if (out.result?.complete && key === playedOn) { completeVisual();countFinished(out.result.score); }
             if (key !== playedOn) return;   // another block was opened meanwhile: this review was about the last one
             showReview(out, focus, before, cast);
         } catch (e) {
@@ -1218,10 +1224,10 @@ export function setupCodePractice(): void {
         const ok = meaningOk.get(key) ?? new Set<string>();meaningOk.set(key, ok);
         if (perfect) ok.add(focus?.id ?? '*');else ok.delete(focus?.id ?? '*');
         if (!attempt.celebrated.includes('block') && (ok.has('*') || (sections.length > 0 && sections.every(sec => ok.has(sec.id)))))
-            { showCheer('meaning', '🏆 Correct: the whole block works, written your own way. Well done!', true);completeVisual();offerNextBlock(); }
+            { showCheer('meaning', '🏆 Correct: the whole block works, written your own way. Well done!', true);completeVisual();countFinished(r.score);offerNextBlock(); }
         // The whole block judged correct (not one section), whatever the score's points for style: the code is complete,
         // so Visual Cue shows the whole diagram, as it does once the code is typed exactly.
-        else if (r.verdict === 'correct' && !focus) completeVisual();
+        else if (r.verdict === 'correct' && !focus) { completeVisual();countFinished(r.score); }
         reportGrip.classList.toggle('perfect', perfect);
         const about = el('span', 'cp-report-about');about.textContent = focus ? focus.title : 'The whole block';
         top.append(badge, about);
@@ -1475,6 +1481,12 @@ export function setupCodePractice(): void {
         // Marked once; drawn every time (a success cheer may have marked it done a moment before this runs).
         if (!attempt.visualDone) { attempt.visualDone = true;attempt.hint = undefined;persist(); }
         pendingCues.clear();paintVisual();
+    }
+    /** The code is finished: its score counts once an attempt toward the mastery of the concepts taught here. */
+    function countFinished(review: number | null = null) {
+        if (!score || attempt.counted) return;
+        attempt.counted = true;persist();
+        void recordOutside('code', conceptsTaughtHere(), finishedScore(score, review));
     }
     const pickTab = (t: 'code' | 'visual') => { prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
     codeTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('code'); });
@@ -3376,6 +3388,7 @@ export function setupCodePractice(): void {
                     // Answered: its card keeps the question, not its controls.
                     pending?.card.querySelector('.cp-quiz-controls')?.remove();
                     quizTurnDone((r.verdict ?? 'partly') as QuizTurn['outcome'], pending?.kind === 'answer' ? own : '');quiz = null;modesChanged();
+                    if (isQuizVerdict(r.verdict)) void recordOutside('code-quiz', conceptsTaughtHere(), VERDICT_SCORES[r.verdict]);
                 }
                 await say(r.feedback ?? '', text, run);
                 // Still waiting for the answer: its box comes down under this reply, where the learner is reading.
@@ -3387,7 +3400,7 @@ export function setupCodePractice(): void {
             else if (scope === 'pair' && (r as {complete?: boolean}).complete) {
                 // Done and right, though someone chipped in on the way: pairing ends as plainly as a perfect review.
                 pairing = false;modesChanged();
-                completeVisual();
+                completeVisual();countFinished(100);
                 if (deriving?.key === blockKey) { deriving.floor = 99;paintDerivationProgress(); }
                 canvas.clearCrosses();
                 const body = bubble('cp-assist-close');body.closest('.chat-msg')?.classList.add('cp-msg-perfect');

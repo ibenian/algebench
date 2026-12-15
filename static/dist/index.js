@@ -34930,6 +34930,8 @@ var OPS = [
 	")",
 	"[",
 	"]",
+	"{",
+	"}",
 	",",
 	"=",
 	"."
@@ -35091,8 +35093,17 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 		if (t.kind === "str") return `'${t.text.replace(/'/g, "\\'")}'`;
 		if (t.kind === "op" && t.text === "(") {
 			const e = or();
-			expect(")");
-			return `(${e})`;
+			if (isOp(")")) {
+				k++;
+				return `(${e})`;
+			}
+			const items = [e];
+			while (!isOp(")")) {
+				expect(",");
+				if (!isOp(")")) items.push(or());
+			}
+			k++;
+			return `[${items.join(", ")}]`;
 		}
 		if (t.kind === "op" && t.text === "[") {
 			const items = [];
@@ -50109,7 +50120,10 @@ var HOVER_DIM_OPTIONS = [
 	]
 ];
 var KEY = "algebench-kg-view";
-var DEFAULTS = { hoverDim: "exp" };
+var DEFAULTS = {
+	hoverDim: "exp",
+	mastery: false
+};
 var current = null;
 if (typeof window !== "undefined") window.addEventListener("storage", (e) => {
 	if (e.key === KEY || e.key === null) current = null;
@@ -50122,7 +50136,10 @@ function graphViewSettings() {
 		saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
 	} catch {}
 	const dim = saved?.hoverDim;
-	current = { hoverDim: HOVER_DIM_OPTIONS.some(([m]) => m === dim) ? dim : DEFAULTS.hoverDim };
+	current = {
+		hoverDim: HOVER_DIM_OPTIONS.some(([m]) => m === dim) ? dim : DEFAULTS.hoverDim,
+		mastery: saved?.mastery === true
+	};
 	return current;
 }
 function saveGraphViewSettings(change) {
@@ -50278,6 +50295,9 @@ function themeColors(el) {
 		technique: v("--code-function", "#a9c47f"),
 		invariant: v("--code-decorator", "#c49bd8"),
 		analysis: v("--code-constant", "#d48f6a"),
+		masteryHigh: v("--mastery-high", "#63b878"),
+		masteryMid: v("--mastery-mid", "#e3b341"),
+		masteryLow: v("--mastery-low", "#d1604d"),
 		font: v("--font-body", "sans-serif"),
 		neon: mixHex(v("--accent-color", "#d9a441"), "#ffffff", .6),
 		...document.documentElement.dataset.theme === "light" ? {
@@ -50367,6 +50387,30 @@ function buildStylesheet(c) {
 			style: {
 				"background-color": c.analysis,
 				"shape": "round-pentagon"
+			}
+		},
+		{
+			selector: "node.ov-mastery-high",
+			style: { "background-color": c.masteryHigh }
+		},
+		{
+			selector: "node.ov-mastery-mid",
+			style: { "background-color": c.masteryMid }
+		},
+		{
+			selector: "node.ov-mastery-low",
+			style: { "background-color": c.masteryLow }
+		},
+		{
+			selector: "node.ov-mastery-met",
+			style: { "background-color": c.muted }
+		},
+		{
+			selector: "node.ov-mastery-none",
+			style: {
+				"background-color": c.page,
+				"border-color": c.muted,
+				"border-width": 1.5
 			}
 		},
 		{
@@ -50938,6 +50982,7 @@ var CytoscapeGraphView = class {
 				el.addClass("selected");
 				if (sel.kind === "node") el.connectedEdges().addClass("incident");
 			}
+			this.paintOverlay();
 			this.updateFocusGlow();
 		});
 		this.syncToggles();
@@ -51429,6 +51474,19 @@ var CytoscapeGraphView = class {
 		});
 		for (const [v, btn] of this.toggles) btn.style.opacity = String(opacity(v));
 	}
+	/** Give each node its overlay class (an update replaces a node's classes, so this runs with every state sync). */
+	paintOverlay() {
+		const classOf = this.opts.overlayClass?.() ?? null;
+		this.cy?.batch(() => {
+			this.cy.nodes().forEach((n) => {
+				const want = classOf ? classToken(classOf(n.id())) : null;
+				const has = n.classes().filter((c) => c.startsWith("ov-"));
+				if (has.length === (want ? 1 : 0) && (!want || has[0] === want)) return;
+				if (has.length) n.removeClass(has.join(" "));
+				if (want) n.addClass(want);
+			});
+		});
+	}
 	/** Theme changed: rebuild the stylesheet only. */
 	restyle() {
 		this.cy?.style(buildStylesheet(themeColors(this.container)));
@@ -51469,6 +51527,7 @@ var ICON = {
 	forward: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 18l6-6-6-6\"/></svg>",
 	hubs: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"7\" r=\"3\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><circle cx=\"11\" cy=\"18\" r=\"3\" fill=\"currentColor\"/><path d=\"M8.8 7.5l6.3 1M7.4 9.6l2.4 5.6M16.2 11.4l-3.4 4.6\"/></svg>",
 	overview: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><circle cx=\"4.5\" cy=\"6\" r=\"2\"/><circle cx=\"19.5\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"20.5\" r=\"2\"/><path d=\"M6.3 7l3.6 3.2M17.7 7l-3.6 3.2M12 15v3.5\"/></svg>",
+	overlay: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M2 9.5L12 5l10 4.5L12 14z\" fill=\"currentColor\" fill-opacity=\".35\"/><path d=\"M6.5 11.8V16c1.5 1.6 3.3 2.4 5.5 2.4s4-.8 5.5-2.4v-4.2M22 9.5V15\"/></svg>",
 	fit: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/></svg>",
 	layout: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"7.5\" stroke-dasharray=\"2.5 2.5\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"4.5\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"18.5\" cy=\"15.8\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"5.5\" cy=\"15.8\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/></svg>",
 	popup: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><rect x=\"11\" y=\"11\" width=\"8\" height=\"8\" rx=\"1\"/></svg>",
@@ -51536,6 +51595,7 @@ var GraphExplorer = class {
                 ${opts.overview ? `<button type="button" class="kg-tb-btn" data-kg-tb="overview" title="Overview of the best-connected concepts" aria-label="Overview">${ICON.overview}</button>` : ""}
                 <button type="button" class="kg-tb-btn" data-kg-tb="hubs" title="Hubs: the best-connected concepts and what links them; + on a hub expands it" aria-label="Show hubs">${ICON.hubs}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="walk" aria-pressed="false" title="Walk: hop from concept to concept along their links (W)" aria-label="Walk the graph">${ICON.walk}</button>
+                ${opts.overlay ? `<button type="button" class="kg-tb-btn" data-kg-tb="overlay" aria-pressed="false" title="${esc(opts.overlay.title)}" aria-label="${esc(opts.overlay.label)}">${ICON.overlay}</button>` : ""}
                 <button type="button" class="kg-tb-btn" data-kg-tb="layout" title="Arrange nodes in rings around the focus" aria-label="Arrange around the focus">${ICON.layout}</button>
                 <span class="kg-depth" role="group" aria-label="Neighbourhood depth">
                     <button type="button" class="kg-tb-btn" data-kg-tb="depth-" title="Fewer hops around the focus" aria-label="Decrease depth">−</button>
@@ -51559,6 +51619,7 @@ var GraphExplorer = class {
                     <div class="kg-canvas" tabindex="0" aria-label="Graph canvas. Click a concept to inspect it; double-click to expand. The details panel lists every relationship as a button."></div>
                     <div class="kg-overlay" aria-live="polite"></div>
                     <div class="kg-walk-caption" aria-live="polite" hidden></div>
+                    <ul class="kg-overlay-key" aria-label="What the colours mean" hidden></ul>
                 </div>
                 <aside class="kg-details" aria-label="Details" aria-live="polite"></aside>
             </div>
@@ -51579,6 +51640,10 @@ var GraphExplorer = class {
 		this.wire();
 		this.unsubs.push(this.vm.events.on("state", () => this.renderChrome()));
 		this.unsubs.push(this.vm.events.on("view", () => this.renderChrome()));
+		if (opts.overlay) this.unsubs.push(opts.overlay.subscribe(() => {
+			this.view?.paintOverlay();
+			this.renderChrome();
+		}));
 		this.renderChrome();
 	}
 	get cyView() {
@@ -51600,7 +51665,8 @@ var GraphExplorer = class {
 					zoomLabel.textContent = `${pct}%`;
 				},
 				onMultiTap: (id) => this.toggleStop(id),
-				onBackgroundTap: () => this.endRoute()
+				onBackgroundTap: () => this.endRoute(),
+				overlayClass: () => this.opts.overlay?.isOn() ? this.opts.overlay.classOf : null
 			});
 			this.viewInit = this.view.init().catch((err) => {
 				console.error("[graph-explorer] failed to start the renderer", err);
@@ -51801,6 +51867,7 @@ var GraphExplorer = class {
 		this.root.querySelector(".kg-depth");
 		this.depthLabel.textContent = vm.focus === null ? "overview" : vm.hubView ? "hubs" : `${vm.focusDepth}-hop`;
 		this.root.querySelector("[data-kg-tb=\"hubs\"]")?.classList.toggle("active", vm.hubView);
+		this.renderOverlayKey();
 		this.renderDetails();
 		const shown = vm.visibleNodes.size;
 		const total = vm.scopedNodeCount();
@@ -51811,6 +51878,28 @@ var GraphExplorer = class {
 		if (this.walk) s += ` · <span class="kg-walk-score">walking: ${this.walk.visited.size} visited, ${this.walk.hops} hop${this.walk.hops === 1 ? "" : "s"}</span>`;
 		this.status.innerHTML = s;
 		if (this.view?.isReady) this.overlay.innerHTML = shown ? "" : `<div class="kg-empty">${esc((typeof this.opts.emptyText === "function" ? this.opts.emptyText() : this.opts.emptyText) ?? "Nothing to show yet. Search for a concept to start exploring.")}</div>`;
+	}
+	/** The switch, and what the overlay's colours mean with how many concepts in view have each. */
+	renderOverlayKey() {
+		const ov = this.opts.overlay;
+		if (!ov) return;
+		const on = ov.isOn();
+		this.root.querySelector("[data-kg-tb=\"overlay\"]")?.setAttribute("aria-pressed", String(on));
+		const box = this.root.querySelector(".kg-overlay-key");
+		box.hidden = !on;
+		if (!on) {
+			box.replaceChildren();
+			return;
+		}
+		const count = /* @__PURE__ */ new Map();
+		for (const id of this.vm.visibleNodes) {
+			const c = ov.classOf(id);
+			count.set(c, (count.get(c) ?? 0) + 1);
+		}
+		box.innerHTML = ov.key().map(([cls, name, meaning]) => {
+			const n = count.get(cls) ?? 0;
+			return `<li class="${n ? "" : "kg-key-empty"}" title="${esc(`${meaning}. ${n} in view.`)}"><span class="kg-swatch kg-swatch-node ${esc(cls)}"></span>${esc(name)} <span class="kg-key-count">${n}</span></li>`;
+		}).join("");
 	}
 	renderDetails() {
 		if (this.stops.length) {
@@ -51829,6 +51918,8 @@ var GraphExplorer = class {
 					hidden: vm.hiddenNeighborCount(sel.id)
 				});
 				this.details.dataset.kgFor = sel.id;
+				const ov = this.opts.overlay;
+				if (ov) this.details.querySelector(".kg-details-head")?.insertAdjacentHTML("afterend", ov.detailsHtml(sel.id));
 				const ask = this.adapter.askPrompt;
 				if (ask) this.addAskButton(`Ask AI about ${this.adapter.nodeLabel(n)}`, () => ask(n, vm.engine, this.visibleGraph()));
 				return;
@@ -51860,7 +51951,8 @@ var GraphExplorer = class {
 	}
 	legendHtml() {
 		const lg = this.adapter.legend();
-		return `<div class="kg-legend"><div class="kg-legend-title">Legend</div>` + lg.nodes.map(([cls, label]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-node ${esc(cls)}"></span>${esc(label)}</div>`).join("") + lg.edges.map(([cls, label]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-edge ${esc(cls)}"></span>${esc(label)}</div>`).join("") + `</div>`;
+		const ov = this.opts.overlay, shapes = !!ov?.isOn();
+		return `${!ov || !shapes ? "" : `<div class="kg-legend"><div class="kg-legend-title">${esc(ov.name)}</div>` + ov.key().map(([cls, name, meaning]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-node ${esc(cls)}"></span><span><b>${esc(name)}</b> · ${esc(meaning)}</span></div>`).join("") + `<p class="kg-mastery-facts">${esc(ov.about)}</p></div>`}<div class="kg-legend${shapes ? " kg-legend-shapes" : ""}"><div class="kg-legend-title">Legend${shapes ? " (shapes)" : ""}</div>` + lg.nodes.map(([cls, label]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-node ${esc(cls)}"></span>${esc(label)}</div>`).join("") + lg.edges.map(([cls, label]) => `<div class="kg-legend-row"><span class="kg-swatch kg-swatch-edge ${esc(cls)}"></span>${esc(label)}</div>`).join("") + `</div>`;
 	}
 	wire() {
 		const root = this.root;
@@ -52364,6 +52456,9 @@ var GraphExplorer = class {
 				break;
 			case "fit":
 				this.view?.fit();
+				break;
+			case "overlay":
+				this.opts.overlay?.setOn(!this.opts.overlay.isOn());
 				break;
 			case "layout":
 				this.view?.runLayout();
@@ -53632,6 +53727,22 @@ function conceptAtPlace(concepts, lessonId, scene, step, preferred) {
 	});
 	return best ? best.id : null;
 }
+/** Most concepts one piece of work at a place counts for. */
+var TAUGHT_MAX = 4;
+/**
+* The concepts work done at a place is evidence of: those the lesson maps to this very step, and the problem the scene
+* is about. A scene's other concepts (its whole background) don't count, unless it names nothing closer: then its first.
+*/
+function conceptsTaughtAt(concepts, lessonId, scene, step) {
+	const exact = [], problem = [], whole = [];
+	for (const c of concepts) {
+		const places = (c.data.lessons.find((l) => l.lessonId === lessonId)?.places ?? []).filter((p) => p.scene === scene);
+		if (step >= 0 && places.some((p) => p.step === step)) exact.push(c.id);
+		else if (places.some((p) => p.step === -1)) (c.data.category === "problem" ? problem : whole).push(c.id);
+	}
+	const near = [...problem, ...exact];
+	return near.length ? near.slice(0, TAUGHT_MAX) : whole.slice(0, 1);
+}
 /**
 * The concept a lesson explicitly links to a glossary key (`"glossary": "<key>"`
 * on the concept) — never by label or alias, and only among concepts that
@@ -53864,6 +53975,227 @@ function lessonTitleOf(kg, edge, lessonId) {
 	return lessonId;
 }
 Object.keys(RELATION_TYPES);
+//#endregion
+//#region src/graph-explorer/mastery.ts
+/** Mastery from here on is "developing": one fully right answer (0.4) gets there. */
+var MID_FROM = .4;
+/** Mastery from here on is "strong": three right answers in a row (0.78) get there, two (0.64) do not. */
+var HIGH_FROM = .7;
+/** Best first, as the key lists them: [band, name, what it means]. */
+var MASTERY_BANDS = [
+	[
+		"high",
+		"Strong",
+		`Mastery ${HIGH_FROM * 100}% or more: about three right answers in a row`
+	],
+	[
+		"mid",
+		"Developing",
+		`Mastery ${MID_FROM * 100}–${HIGH_FROM * 100}%: some right answers`
+	],
+	[
+		"low",
+		"Needs work",
+		`Mastery under ${MID_FROM * 100}%: recent answers were wrong or incomplete`
+	],
+	[
+		"met",
+		"Met, not tested",
+		"Came up, but nothing about it was scored yet"
+	],
+	[
+		"none",
+		"Not met yet",
+		"No question or code about it yet"
+	]
+];
+/** The band of a concept's record. Never tested is its own answer, not a low one. */
+function masteryBand(p) {
+	if (!p) return "none";
+	if (p.mastery === null) return p.exposures > 0 ? "met" : "none";
+	return p.mastery >= .699999999 ? "high" : p.mastery >= .399999999 ? "mid" : "low";
+}
+var times = (n) => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
+/** How long ago `at` was, in days: "today", "yesterday", "5 days ago". */
+function daysAgo(at, now) {
+	const day = (t) => {
+		const d = new Date(t);
+		return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+	};
+	const n = Math.max(0, day(now) - day(at));
+	return n === 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`;
+}
+/** The details panel's lines about a concept (numbers and fixed words only, so no escaping is needed). */
+function masteryDetailsHtml(p, now) {
+	const band = masteryBand(p);
+	const [, name, meaning] = MASTERY_BANDS.find(([b]) => b === band);
+	const tested = !!p && p.mastery !== null;
+	const pct = tested ? Math.round(p.mastery * 100) : 0;
+	const facts = !p || band === "none" ? "Answer a question about it, or type its code along." : !tested ? `Came up ${times(p.exposures)}. Answer a question about it, or type its code along, to get a score.` : `Tested ${times(p.evaluated)}${p.lastEvaluatedAt ? `, last ${daysAgo(p.lastEvaluatedAt, now)}` : ""}. Recent answers count most.`;
+	return `<div class="kg-mastery" title="${meaning}"><div class="kg-mastery-head"><span class="kg-swatch kg-swatch-node ov-mastery-${band}"></span><span class="kg-mastery-title">Mastery</span><b>${name}</b>${tested ? `<span class="kg-mastery-pct">${pct}%</span>` : ""}</div>` + (tested ? `<div class="kg-mastery-bar" role="meter" aria-label="Mastery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="ov-mastery-${band}" style="width:${pct}%"></span></div>` : "") + `<p class="kg-mastery-facts">${facts}</p></div>`;
+}
+/** The overlay every knowledge explorer shares, so the docked and the all-lessons graph switch together. */
+function createMasteryOverlay(deps) {
+	let index = /* @__PURE__ */ new Map();
+	let asked = false, latest = 0;
+	const listeners = /* @__PURE__ */ new Set();
+	const tell = () => {
+		for (const f of [...listeners]) f();
+	};
+	const refresh = async () => {
+		asked = true;
+		const mine = ++latest;
+		try {
+			const got = await deps.load();
+			if (mine !== latest) return;
+			index = got;
+		} catch (e) {
+			console.info("[knowledge-graph] mastery not read", e);
+		}
+		tell();
+	};
+	deps.onSaved(() => {
+		if (asked) refresh();
+	});
+	return {
+		title: "Mastery: colour each concept by how well you have answered questions about it",
+		label: "Show mastery",
+		name: "Mastery",
+		isOn: () => {
+			const on = deps.isOn();
+			if (on && !asked) refresh();
+			return on;
+		},
+		setOn(on) {
+			deps.setOn(on);
+			if (on) refresh();
+			tell();
+		},
+		classOf: (id) => `ov-mastery-${masteryBand(index.get(id))}`,
+		key: () => MASTERY_BANDS.map(([band, name, meaning]) => [
+			`ov-mastery-${band}`,
+			name,
+			meaning
+		]),
+		detailsHtml: (id) => {
+			if (!asked) refresh();
+			return masteryDetailsHtml(index.get(id), (deps.now ?? Date.now)());
+		},
+		about: "Scored from answers in the Notebook, in chat quizzes and in Type along, and from code you finish there. Kept in this browser.",
+		subscribe(fn) {
+			listeners.add(fn);
+			return () => {
+				listeners.delete(fn);
+			};
+		}
+	};
+}
+//#endregion
+//#region src/notebook/store.ts
+var DB_NAME$2 = "algebench-notebook";
+var DB_VERSION$2 = 1;
+var NOTEBOOKS = "notebooks";
+var PROGRESS = "progress";
+var savedListeners = /* @__PURE__ */ new Set();
+var tellSaved = () => {
+	for (const f of [...savedListeners]) f();
+};
+/** The app's other tabs share the records: told when one of them writes, so a graph open there follows too. */
+var otherTabs = typeof window !== "undefined" && typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("algebench-progress") : null;
+otherTabs?.addEventListener("message", tellSaved);
+/** Calls `fn` each time progress records were written, in this tab or another, until the returned function is called. */
+function onProgressSaved(fn) {
+	savedListeners.add(fn);
+	return () => {
+		savedListeners.delete(fn);
+	};
+}
+function promised$2(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$2(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+var usableNotebook = (r) => {
+	const o = r;
+	return !!o && typeof o.id === "string" && typeof o.name === "string" && Array.isArray(o.cells);
+};
+var usableProgress = (r) => {
+	const o = r;
+	return !!o && typeof o.concept === "string" && Array.isArray(o.applied);
+};
+function createNotebookStore(factory = globalThis.indexedDB) {
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
+		db ??= (() => {
+			const req = factory.open(DB_NAME$2, DB_VERSION$2);
+			req.onupgradeneeded = () => {
+				const d = req.result;
+				if (!d.objectStoreNames.contains(NOTEBOOKS)) d.createObjectStore(NOTEBOOKS, { keyPath: "id" }).createIndex("updatedAt", "updatedAt");
+				if (!d.objectStoreNames.contains(PROGRESS)) d.createObjectStore(PROGRESS, { keyPath: "concept" });
+			};
+			return promised$2(req).then((d) => {
+				d.onversionchange = () => {
+					d.close();
+					db = null;
+				};
+				d.onclose = () => {
+					db = null;
+				};
+				return d;
+			}, (e) => {
+				db = null;
+				throw e;
+			});
+		})();
+		return db;
+	};
+	const read = async (store, f) => {
+		return promised$2(f((await conn()).transaction(store, "readonly").objectStore(store)));
+	};
+	const write = async (store, f) => {
+		const tx = (await conn()).transaction(store, "readwrite");
+		f(tx.objectStore(store));
+		return done$2(tx);
+	};
+	return {
+		async list() {
+			return (await read(NOTEBOOKS, (s) => s.getAll())).filter(usableNotebook).sort((a, b) => b.updatedAt - a.updatedAt);
+		},
+		async get(id) {
+			const r = await read(NOTEBOOKS, (s) => s.get(id));
+			return usableNotebook(r) ? r : null;
+		},
+		save: (nb) => write(NOTEBOOKS, (s) => {
+			s.put(nb);
+		}),
+		delete: (id) => write(NOTEBOOKS, (s) => {
+			s.delete(id);
+		}),
+		async progress(concepts) {
+			const all = (await read(PROGRESS, (s) => s.getAll())).filter(usableProgress);
+			const want = concepts ? new Set(concepts) : null;
+			return new Map(all.filter((p) => !want || want.has(p.concept)).map((p) => [p.concept, p]));
+		},
+		async saveProgress(records, opts = {}) {
+			await write(PROGRESS, (s) => {
+				if (opts.replace) s.clear();
+				for (const r of records) s.put(r);
+			});
+			tellSaved();
+			otherTabs?.postMessage("saved");
+		}
+	};
+}
+var notebookStore = createNotebookStore();
 var DEF_MAX = 300;
 var clip$1 = (s, n) => s === void 0 ? void 0 : s.length > n ? s.slice(0, n - 1) + "…" : s;
 function concept(kg, id, extra = {}) {
@@ -54003,6 +54335,13 @@ var adapter = createKnowledgeAdapter({ renderMarkdown: (md) => renderMarkdown$1(
 	glossary: false,
 	untrusted: true
 }) });
+/** Mastery colours, from the notebook's Concept Progress Index. One switch for every explorer. */
+var mastery = createMasteryOverlay({
+	load: () => notebookStore.progress(),
+	onSaved: onProgressSaved,
+	isOn: () => graphViewSettings().mastery,
+	setOn: (on) => saveGraphViewSettings({ mastery: on })
+});
 var coverage = {
 	lessonsWithGraph: 0,
 	lessonCount: 0,
@@ -54219,6 +54558,11 @@ function updateCoverageText() {
 }
 function currentLessonId() {
 	return builtinIdFromPath(state.currentSceneSourcePath) ?? (state.currentSceneSourcePath ? `local:${state.currentSceneSourcePath}` : null);
+}
+/** The concepts the open lesson teaches where the learner is now: what their work there is evidence of. */
+function conceptsTaughtHere() {
+	const lesson = currentLessonId();
+	return lesson ? conceptsTaughtAt(knowledgeStore.allNodes(), lesson, state.currentSceneIndex, state.currentStepIndex) : [];
 }
 async function openLesson(lessonId, scene, step) {
 	if (lessonId !== currentLessonId()) {
@@ -54620,6 +54964,7 @@ function getGlobalSlot() {
 		overview: () => vm.showOverview(40),
 		makeAskButton,
 		toolbarExtras: kgAiTools(vm),
+		overlay: mastery,
 		detailsContext: () => ({ currentLessonId: currentLessonId() }),
 		scopes: SCOPES,
 		onScope: (id) => {
@@ -54780,6 +55125,7 @@ function onLessonLoaded(spec) {
 		overview: () => vm.showOverview(vm.scopeId === "local" ? 1e3 : 40),
 		makeAskButton,
 		toolbarExtras: kgAiTools(vm),
+		overlay: mastery,
 		detailsContext: () => ({ currentLessonId: currentLessonId() }),
 		scopes: SCOPES,
 		onScope: (id) => applyScope(vm, id, lessonId, focus)
@@ -55587,6 +55933,13 @@ function setupShareButton() {
 //#endregion
 //#region src/notebook/progress.ts
 var MASTERY_ALPHA = .4;
+/** Quiz verdicts as scores. */
+var VERDICT_SCORES = {
+	correct: 1,
+	partly: .5,
+	incorrect: 0
+};
+var isQuizVerdict = (v) => typeof v === "string" && Object.hasOwn(VERDICT_SCORES, v);
 var emptyProgress = (concept) => ({
 	concept,
 	exposures: 0,
@@ -55620,6 +55973,15 @@ function applyEvaluation(p, evaluationId, score, at, alpha = MASTERY_ALPHA) {
 		applied: remember$1(p, key)
 	};
 }
+/** Evidence from outside the notebooks: the concept was met, and, when it was judged, scored. */
+function applyOutside(p, ev, alpha = MASTERY_ALPHA) {
+	if (p.applied.includes(`x:${ev.id}`)) return p;
+	const met = applyExposure(p, ev.id);
+	return {
+		...ev.score === null ? met : applyEvaluation(met, ev.id, ev.score, ev.at, alpha),
+		outside: [...p.outside ?? [], ev].slice(-200)
+	};
+}
 /** What one evaluation means per concept: each assessed concept's own score, else the overall score. */
 function conceptScores(concepts, perConcept, overall) {
 	const own = new Map(perConcept.map((c) => [c.id, clamp01(c.score)]));
@@ -55636,94 +55998,6 @@ function progressLines(scope, index) {
 		return `${id}: seen ${p.exposures}×, evaluated ${p.evaluated}×, mastery ${p.mastery === null ? "unknown (never evaluated)" : p.mastery.toFixed(2)}`;
 	});
 }
-//#endregion
-//#region src/notebook/store.ts
-var DB_NAME$2 = "algebench-notebook";
-var DB_VERSION$2 = 1;
-var NOTEBOOKS = "notebooks";
-var PROGRESS = "progress";
-function promised$2(req) {
-	return new Promise((resolve, reject) => {
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
-	});
-}
-function done$2(tx) {
-	return new Promise((resolve, reject) => {
-		tx.oncomplete = () => resolve();
-		tx.onerror = () => reject(tx.error);
-		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
-	});
-}
-var usableNotebook = (r) => {
-	const o = r;
-	return !!o && typeof o.id === "string" && typeof o.name === "string" && Array.isArray(o.cells);
-};
-var usableProgress = (r) => {
-	const o = r;
-	return !!o && typeof o.concept === "string" && Array.isArray(o.applied);
-};
-function createNotebookStore(factory = globalThis.indexedDB) {
-	let db = null;
-	const conn = () => {
-		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
-		db ??= (() => {
-			const req = factory.open(DB_NAME$2, DB_VERSION$2);
-			req.onupgradeneeded = () => {
-				const d = req.result;
-				if (!d.objectStoreNames.contains(NOTEBOOKS)) d.createObjectStore(NOTEBOOKS, { keyPath: "id" }).createIndex("updatedAt", "updatedAt");
-				if (!d.objectStoreNames.contains(PROGRESS)) d.createObjectStore(PROGRESS, { keyPath: "concept" });
-			};
-			return promised$2(req).then((d) => {
-				d.onversionchange = () => {
-					d.close();
-					db = null;
-				};
-				d.onclose = () => {
-					db = null;
-				};
-				return d;
-			}, (e) => {
-				db = null;
-				throw e;
-			});
-		})();
-		return db;
-	};
-	const read = async (store, f) => {
-		return promised$2(f((await conn()).transaction(store, "readonly").objectStore(store)));
-	};
-	const write = async (store, f) => {
-		const tx = (await conn()).transaction(store, "readwrite");
-		f(tx.objectStore(store));
-		return done$2(tx);
-	};
-	return {
-		async list() {
-			return (await read(NOTEBOOKS, (s) => s.getAll())).filter(usableNotebook).sort((a, b) => b.updatedAt - a.updatedAt);
-		},
-		async get(id) {
-			const r = await read(NOTEBOOKS, (s) => s.get(id));
-			return usableNotebook(r) ? r : null;
-		},
-		save: (nb) => write(NOTEBOOKS, (s) => {
-			s.put(nb);
-		}),
-		delete: (id) => write(NOTEBOOKS, (s) => {
-			s.delete(id);
-		}),
-		async progress(concepts) {
-			const all = (await read(PROGRESS, (s) => s.getAll())).filter(usableProgress);
-			const want = concepts ? new Set(concepts) : null;
-			return new Map(all.filter((p) => !want || want.has(p.concept)).map((p) => [p.concept, p]));
-		},
-		saveProgress: (records, opts = {}) => write(PROGRESS, (s) => {
-			if (opts.replace) s.clear();
-			for (const r of records) s.put(r);
-		})
-	};
-}
-var notebookStore = createNotebookStore();
 //#endregion
 //#region src/notebook/objectives.ts
 var p = (objective, id, name, instruction, example, criterion) => ({
@@ -56254,6 +56528,24 @@ function updateProgress(concepts, f) {
 var cellConcepts = (c) => c.type === "question" ? c.question.concepts : c.concepts ?? [];
 async function exposeConcepts(c) {
 	await updateProgress(cellConcepts(c), (p) => applyExposure(p, c.id));
+}
+/**
+* A score from outside the notebooks (code finished in Type along, a quiz question answered there or in chat) for
+* `concepts`. `score` in 0..1, or null when the concepts were met but nothing was judged.
+*/
+async function recordOutside(source, concepts, score) {
+	const ev = {
+		id: newId$1("o"),
+		source,
+		score,
+		at: Date.now()
+	};
+	await updateProgress([...new Set(concepts)], (p) => applyOutside(p, ev));
+}
+/** A quiz answer the tutor judged in chat: its concepts by label as the tutor named them, else those taught here. */
+async function recordChatQuiz(score, labels) {
+	const named = labels.map((l) => conceptByLabel(knowledgeStore, l)).filter((id) => !!id);
+	await recordOutside("chat-quiz", named.length ? named : conceptsTaughtHere(), score);
 }
 /** The progress records the next question is written from. */
 var conceptProgress = (concepts) => store$1.progress(concepts);
@@ -58108,6 +58400,15 @@ function scorePractice(reference, first, typedText, peeked, sections = [], assis
 		typedAll: lines.length > 0 && lines.every((l) => l.similarity === 1),
 		renamed: own.renamed
 	};
+}
+/**
+* What finished code says about the learner, 0 to 1, or null when too little of it was theirs to judge. Typed as the
+* reference has it: the practice score. Right in their own way: the coach's score, less the share seen or helped with.
+*/
+function finishedScore(score, review = null) {
+	const credit = mean(score.lines.map((l) => 100 * (l.assisted ? ASSIST_FACTOR : Math.min(l.share, l.peeked ? PEEK_FACTOR : 1)))) / 100;
+	const s = score.typedAll || review === null ? score.total / 100 : Math.max(0, Math.min(1, review / 100)) * credit;
+	return s >= .4 ? s : null;
 }
 /**
 * The section the learner is on: the one holding the reference line paired with the cursor's line, else the
@@ -61959,6 +62260,9 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 					modesAt = chatModeVersion;
 					tourStop = learningModeOf(tc.args?.mode) === "teach";
 				}
+			} else if (tc.name === "record_quiz_answer") {
+				const labels = Array.isArray(tc.args?.concepts) ? tc.args.concepts.filter((c) => typeof c === "string") : [];
+				if (isQuizVerdict(tc.args?.verdict)) recordChatQuiz(VERDICT_SCORES[tc.args.verdict], labels);
 			} else if (tc.name === "open_lesson") {
 				const scene = Math.max(1, Math.round(Number(tc.args?.scene) || 1));
 				const step = Math.max(0, Math.round(Number(tc.args?.step) || 0));
@@ -62360,6 +62664,9 @@ function renderToolCallChip(tc) {
 		const mode = learningModeOf(tc.args.mode);
 		const topic = String(tc.args.topic || "").trim();
 		friendlyText = mode === "none" ? "🎓 Learning mode off" : `${LEARNING_MODE_INFO[mode].icon} ${LEARNING_MODE_INFO[mode].name}` + (topic ? ` · ${e(topic)}` : " on");
+	} else if (tc.name === "record_quiz_answer") {
+		const v = String(tc.args.verdict || ""), about = Array.isArray(tc.args.concepts) ? tc.args.concepts.map(String).join(", ") : "";
+		friendlyText = (v === "correct" ? "✅ Correct" : v === "partly" ? "🟡 Partly right" : "❌ Not right") + (about ? " · " + e(about) : "");
 	} else if (tc.name === "show_concept") friendlyText = "🕸️ Showing " + e(String(tc.args.concept || ""));
 	else if (tc.name === "open_lesson") friendlyText = "📖 Opening lesson " + e(String(tc.args.title || tc.args.lesson || "")) + ", scene " + e(String(tc.args.scene ?? 1)) + ", step " + e(String(tc.args.step ?? 0)) + (tc.args.reason ? " — " + e(String(tc.args.reason)) : "");
 	else if (tc.name === "set_language") friendlyText = "🌐 Language: " + e(String(tc.args.language || ""));
@@ -65070,6 +65377,10 @@ function setupCodePractice() {
 			delete attempt.paired;
 			persist();
 		}
+		if (empty && hadText && attempt.counted) {
+			delete attempt.counted;
+			persist();
+		}
 		hadText = !empty;
 		const before = score;
 		score = scorePractice(block, current.from, input.value, new Set(attempt.peeked), sections, new Set(attempt.assisted), pairedShares());
@@ -65385,11 +65696,13 @@ function setupCodePractice() {
 		if (after.total === 100 && before.total !== 100) {
 			say("block", `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);
 			completeVisual();
+			countFinished();
 			offerNextBlock();
 		} else if (after.typedAll && !before.typedAll && after.total < 100) {
 			const seen = after.lines.some((l) => l.peeked), helped = after.lines.some((l) => l.assisted || l.paired);
 			say("typed", `✓ Every line right${names}.${seen ? " Hide the code and type it from memory for full marks." : helped ? " Part of it was written with the AI: type it all yourself for full marks." : ""}`);
 			completeVisual();
+			countFinished();
 			offerNextBlock();
 		}
 	}
@@ -65490,7 +65803,10 @@ function setupCodePractice() {
 			const playedOn = key;
 			if (out.result) out.result.achievements = await celebrate(out.result.achievements, "review");
 			if (out.result && key === playedOn) await markDone(out.result, focus);
-			if (out.result?.complete && key === playedOn) completeVisual();
+			if (out.result?.complete && key === playedOn) {
+				completeVisual();
+				countFinished(out.result.score);
+			}
 			if (key !== playedOn) return;
 			showReview(out, focus, before, cast);
 		} catch (e) {
@@ -65548,8 +65864,12 @@ function setupCodePractice() {
 		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) {
 			showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
 			completeVisual();
+			countFinished(r.score);
 			offerNextBlock();
-		} else if (r.verdict === "correct" && !focus) completeVisual();
+		} else if (r.verdict === "correct" && !focus) {
+			completeVisual();
+			countFinished(r.score);
+		}
 		reportGrip.classList.toggle("perfect", perfect);
 		const about = el("span", "cp-report-about");
 		about.textContent = focus ? focus.title : "The whole block";
@@ -65879,6 +66199,13 @@ function setupCodePractice() {
 		}
 		pendingCues.clear();
 		paintVisual();
+	}
+	/** The code is finished: its score counts once an attempt toward the mastery of the concepts taught here. */
+	function countFinished(review = null) {
+		if (!score || attempt.counted) return;
+		attempt.counted = true;
+		persist();
+		recordOutside("code", conceptsTaughtHere(), finishedScore(score, review));
 	}
 	const pickTab = (t) => {
 		prefs.visualTab = t;
@@ -68770,6 +69097,7 @@ function setupCodePractice() {
 					quizTurnDone(r.verdict ?? "partly", pending?.kind === "answer" ? own : "");
 					quiz = null;
 					modesChanged();
+					if (isQuizVerdict(r.verdict)) recordOutside("code-quiz", conceptsTaughtHere(), VERDICT_SCORES[r.verdict]);
 				}
 				await say(r.feedback ?? "", text, run);
 				const controls = asked && quiz ? quiz.card.querySelector(".cp-quiz-controls") : null;
@@ -68782,6 +69110,7 @@ function setupCodePractice() {
 				pairing = false;
 				modesChanged();
 				completeVisual();
+				countFinished(100);
 				if (deriving?.key === blockKey) {
 					deriving.floor = 99;
 					paintDerivationProgress();

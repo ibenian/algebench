@@ -15,10 +15,14 @@ export const HOVER_DIM_OPTIONS: readonly [HoverDim, string, string][] = [
     ['off', 'Off', 'Hovering doesn\'t fade anything'],
 ];
 
-export interface GraphViewSettings { hoverDim: HoverDim }
+export interface GraphViewSettings {
+    hoverDim: HoverDim;
+    /** Colour concepts by mastery (mastery.ts) instead of by category. */
+    mastery: boolean;
+}
 
 const KEY = 'algebench-kg-view';
-const DEFAULTS: GraphViewSettings = { hoverDim: 'exp' };
+const DEFAULTS: GraphViewSettings = { hoverDim: 'exp', mastery: false };
 let current: GraphViewSettings | null = null;
 // Changed in another tab: read afresh on next use.
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) current = null; });
@@ -29,7 +33,10 @@ export function graphViewSettings(): GraphViewSettings {
     let saved: Partial<GraphViewSettings> | null = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<GraphViewSettings> | null; } catch { /* none */ }
     const dim = saved?.hoverDim;
-    current = { hoverDim: HOVER_DIM_OPTIONS.some(([m]) => m === dim) ? dim! : DEFAULTS.hoverDim };
+    current = {
+        hoverDim: HOVER_DIM_OPTIONS.some(([m]) => m === dim) ? dim! : DEFAULTS.hoverDim,
+        mastery: saved?.mastery === true,
+    };
     return current;
 }
 

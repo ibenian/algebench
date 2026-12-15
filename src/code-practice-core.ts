@@ -146,6 +146,19 @@ export function scorePractice(reference: string, first: number, typedText: strin
         renamed: own.renamed};
 }
 
+/** Under this, finished code was mostly the AI's (or copied): no sign of what the learner knows, so it isn't judged. */
+export const JUDGED_FROM = 0.4;
+
+/**
+ * What finished code says about the learner, 0 to 1, or null when too little of it was theirs to judge. Typed as the
+ * reference has it: the practice score. Right in their own way: the coach's score, less the share seen or helped with.
+ */
+export function finishedScore(score: PracticeScore, review: number | null = null): number | null {
+    const credit = mean(score.lines.map(l => 100 * (l.assisted ? ASSIST_FACTOR : Math.min(l.share, l.peeked ? PEEK_FACTOR : 1)))) / 100;
+    const s = score.typedAll || review === null ? score.total / 100 : Math.max(0, Math.min(1, review / 100)) * credit;
+    return s >= JUDGED_FROM ? s : null;
+}
+
 /**
  * The section the learner is on: the one holding the reference line paired with the cursor's line, else the
  * one after the last paired line above the cursor (where they will go next), else the first.

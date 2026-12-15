@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    conceptAtPlace, conceptForGlossaryKey, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, relationId, relationInfo,
+    conceptAtPlace, conceptForGlossaryKey, conceptsTaughtAt, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, relationId, relationInfo, type ConceptData,
 } from '/graph-explorer/knowledge-model.js';
 
 const LESSON = { lessonId: 'draft/demo', lessonTitle: 'Demo', draft: true };
@@ -250,4 +250,15 @@ test('mainConcept: the lesson default focus; the deprecated "focus" alias still 
     assert.ok(both.issues.some((m) => m.includes('disagree')));
     const bad = parseLessonKnowledgeGraph({ mainConcept: 'zz', concepts }, LESSON);
     assert.ok(bad.issues.some((m) => m.startsWith('mainConcept "zz"')));
+});
+
+test('conceptsTaughtAt: this step\'s concepts and the scene\'s problem, not its whole background', () => {
+    const c = (id: string, category: string, places: [number, number][], lessonId = 'l') =>
+        ({ id, data: { category, lessons: [{ lessonId, places: places.map(([scene, step]) => ({ scene, step })) }] } as unknown as ConceptData });
+    const all = [c('bfs', 'technique', [[0, -1]]), c('islands', 'problem', [[0, -1]]), c('uf', 'data-structure', [[0, -1], [0, 4]]),
+        c('dfs', 'technique', [[1, -1]]), c('stack', 'data-structure', [[1, -1]]), c('other', 'problem', [[0, 4]], 'm')];
+    assert.deepEqual(conceptsTaughtAt(all, 'l', 0, 4), ['islands', 'uf']);
+    assert.deepEqual(conceptsTaughtAt(all, 'l', 0, 1), ['islands']);
+    assert.deepEqual(conceptsTaughtAt(all, 'l', 1, 2), ['dfs'], 'nothing closer: the scene\'s first');
+    assert.deepEqual(conceptsTaughtAt(all, 'l', 7, 0), []);
 });

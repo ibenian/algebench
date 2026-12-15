@@ -512,7 +512,8 @@ LEARNING_SOURCES = ('lesson', 'scene', 'graph_view', 'graph_concept', 'graph_rou
 #: generalization into Learning Mode: a lesson quiz behaves exactly as before.
 QUIZ_MODE_RULES = (
     "Ask one question at a time about this lesson, starting with what is on screen. After each answer, tell the "
-    "learner briefly whether they are right and why, then ask the next question, a little harder each time. When the "
+    "learner briefly whether they are right and why, then ask the next question, a little harder each time. Call "
+    "`record_quiz_answer` once for every answer you judge, in the same reply, before you write it. When the "
     "learner asks for a question about a topic another scene or step covers (see Lesson Structure), call `navigate_to` "
     "to it first, in the same reply, and ask the question there, about its view: that request is the navigation.")
 
@@ -617,6 +618,44 @@ SET_LEARNING_MODE_TOOL_DECL = types.FunctionDeclaration(
     ),
 )
 ALL_TOOL_DECLS.append(SET_LEARNING_MODE_TOOL_DECL)
+
+#: How an answer went, as the app scores it (src/notebook/progress.ts VERDICT_SCORES).
+QUIZ_VERDICTS = ('correct', 'partly', 'incorrect')
+
+RECORD_QUIZ_ANSWER_TOOL_DECL = types.FunctionDeclaration(
+    name="record_quiz_answer",
+    description=(
+        "Record how the learner answered a question you asked to test them (a quiz or interview question), so the "
+        "app can track their mastery of the concepts. Call it once for each answer you judge, in the reply that "
+        "judges it. Don't call it when they only asked for a hint, asked something back, skipped the question or "
+        "asked for the answer, nor for questions you didn't ask as a test."),
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "verdict": types.Schema(type="STRING", enum=list(QUIZ_VERDICTS), description=(
+                "correct; partly = on the right track, something missing or a little off; incorrect.")),
+            "concepts": types.Schema(type="ARRAY", items=types.Schema(type="STRING"), description=(
+                "The one to three concepts the question tested, by the labels the Knowledge Graph section gives "
+                "them. Only what it really tested. Leave out when none fits: the concepts taught here are used.")),
+        },
+        required=["verdict"],
+    ),
+)
+ALL_TOOL_DECLS.append(RECORD_QUIZ_ANSWER_TOOL_DECL)
+
+
+def quiz_answer_tool_result(args):
+    """The server's reply to a record_quiz_answer call (the browser records it). Normalizes `args` in place."""
+    verdict = str(args.get('verdict') or '').strip().lower()
+    args['verdict'] = verdict
+    if verdict not in QUIZ_VERDICTS:
+        return {"status": "error", "message": "verdict is one of: " + ', '.join(QUIZ_VERDICTS) + '.'}
+    concepts = args.get('concepts')
+    args['concepts'] = [_kg_text(x, 120) for x in concepts if isinstance(x, str) and x.strip()][:3] \
+        if isinstance(concepts, list) else []
+    return {"status": "success", "message": ("Recorded. Now write the reply: whether they are right and why, then go "
+                                             "on. Don't mention the recording.")}
+
 
 SHOW_CONCEPT_TOOL_DECL = types.FunctionDeclaration(
     name="show_concept",

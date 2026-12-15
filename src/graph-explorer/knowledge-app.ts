@@ -19,9 +19,12 @@ import { loadBuiltinScene } from '/ui.js';
 import { GraphExplorer } from '/graph-explorer/explorer.js';
 import { GraphViewModel, type PresentationMode } from '/graph-explorer/view-model.js';
 import { createKnowledgeAdapter } from '/graph-explorer/knowledge-adapter.js';
+import { graphViewSettings, saveGraphViewSettings } from '/graph-explorer/hover-dim.js';
+import { createMasteryOverlay } from '/graph-explorer/mastery.js';
+import { notebookStore, onProgressSaved } from '/notebook/store.js';
 import { conceptByLabel, snapshotKnowledgeView, type KGRoute, type KnowledgeGraphContext } from '/graph-explorer/agent-context.js';
 import {
-    applyRuntimeUpdate, conceptAtPlace, conceptForGlossaryKey as lookupGlossaryConcept, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, type RuntimeUpdate,
+    applyRuntimeUpdate, conceptAtPlace, conceptForGlossaryKey as lookupGlossaryConcept, conceptsTaughtAt, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, type RuntimeUpdate,
     type ConceptData, type KnowledgeGraph, type ParsedLessonGraph, type RelationData,
 } from '/graph-explorer/knowledge-model.js';
 
@@ -37,6 +40,14 @@ export const knowledgeStore: KnowledgeGraph = createKnowledgeGraph();
 // glossary has no say over another lesson's concept.
 const adapter = createKnowledgeAdapter({
     renderMarkdown: (md) => renderMarkdown(md, { glossary: false, untrusted: true }),
+});
+
+/** Mastery colours, from the notebook's Concept Progress Index. One switch for every explorer. */
+const mastery = createMasteryOverlay({
+    load: () => notebookStore.progress(),
+    onSaved: onProgressSaved,
+    isOn: () => graphViewSettings().mastery,
+    setOn: (on) => saveGraphViewSettings({ mastery: on }),
 });
 
 const coverage = { lessonsWithGraph: 0, lessonCount: 0, loaded: false, failed: false };
@@ -280,6 +291,12 @@ function updateCoverageText(): void {
 
 function currentLessonId(): string | null {
     return builtinIdFromPath(state.currentSceneSourcePath) ?? (state.currentSceneSourcePath ? `local:${state.currentSceneSourcePath}` : null);
+}
+
+/** The concepts the open lesson teaches where the learner is now: what their work there is evidence of. */
+export function conceptsTaughtHere(): string[] {
+    const lesson = currentLessonId();
+    return lesson ? conceptsTaughtAt(knowledgeStore.allNodes(), lesson, state.currentSceneIndex, state.currentStepIndex) : [];
 }
 
 async function openLesson(lessonId: string, scene: number, step: number): Promise<void> {
@@ -670,6 +687,7 @@ function getGlobalSlot(): ExplorerSlot {
         overview: () => vm.showOverview(40),
         makeAskButton,
         toolbarExtras: kgAiTools(vm),
+        overlay: mastery,
         detailsContext: () => ({ currentLessonId: currentLessonId() }),
         scopes: SCOPES,
         onScope: (id) => {
@@ -827,6 +845,7 @@ export function onLessonLoaded(spec: unknown): void {
         overview: () => vm.showOverview(vm.scopeId === 'local' ? 1000 : 40),
         makeAskButton,
         toolbarExtras: kgAiTools(vm),
+        overlay: mastery,
         detailsContext: () => ({ currentLessonId: currentLessonId() }),
         scopes: SCOPES,
         onScope: (id) => applyScope(vm, id, lessonId, focus),

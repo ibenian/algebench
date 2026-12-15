@@ -212,6 +212,15 @@ ConceptProgress { concept, exposures, evaluated, mastery: number | null, lastEva
   concept it did not score falls back to the overall score.
 - **Idempotent.** Each update is keyed (`e:<evaluationId>`) and recorded in `applied`; applying the same key again
   changes nothing.
+- **From outside the notebooks** (`recordOutside` in `ops.ts`), each an exposure and, when judged, a score:
+  - *Code finished in Type along* (`code`), once per attempt (Reset or emptying the editor starts another): the
+    practice score when it matches the lesson's code, else the coach's score less the help taken
+    (`finishedScore`). Under 0.4, most of it was the AI's, so it is an exposure only.
+  - *A question answered in Type along* (`code-quiz`) and *a quiz answer the tutor judged in chat* (`chat-quiz`, its
+    `record_quiz_answer` tool): correct 1, partly 0.5, incorrect 0. A question skipped or shown counts for nothing.
+  - Concepts: the ones the tutor names in chat; else `conceptsTaughtAt` — what the lesson maps to this very step and
+    the scene's problem, not the scene's whole background.
+  - The evidence is kept in the record (`outside`), and `rebuildProgress(notebooks, α, index)` replays it.
 - **Derived.** `rebuildProgress(notebooks)` recomputes the whole index from the notebooks' questions and evaluations
   (kept as evidence), so the scoring can change later.
 - **Used by** *Generate next question*: the records of the scope's concepts go to the expert, which reads them with
@@ -258,8 +267,7 @@ ConceptProgress { concept, exposures, evaluated, mastery: number | null, lastEva
 - **Presentation from a cell.** Every cell keeps a `SourceRef` (lesson, scene, step, code, concept) and its content;
   the existing presenter (`presentQuestion` → `scene_present`) can take a cell's question/evaluation and its source as
   the topic and place, navigate there, and present with the notebook's working context. No new presentation system.
-- **KG mastery overlay.** The explorer colors nodes from the Concept Progress Index (unexplored: no record; low /
-  developing / high mastery by bands; exposure vs. evaluated coverage). An overlay only; the graph is unchanged.
+- **KG mastery overlay.** Built: see *Mastery colours* in `docs/knowledge-graph-explorer.md`.
 - **Knowledge tracing.** The notebooks keep every question, response, evaluation and concept score with timestamps,
   and the index is rebuildable (`rebuildProgress`), so EMA can be replaced (e.g. BKT) without losing history.
 

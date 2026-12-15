@@ -2,7 +2,7 @@
 // scores, and a rebuild from notebook evidence that agrees with the incremental updates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, rebuildProgress, MASTERY_ALPHA } from '/notebook/progress.js';
+import { applyEvaluation, applyExposure, applyOutside, conceptScores, emptyProgress, progressLines, rebuildProgress, MASTERY_ALPHA } from '/notebook/progress.js';
 import { appendCell, newNotebook, updateCell } from '/notebook/model.js';
 
 test('consecutive correct answers from nothing give 0.4, 0.64, 0.784, 0.870', () => {
@@ -60,4 +60,16 @@ test('the index rebuilds from the notebooks\' evidence, as the incremental updat
     // Rebuilding twice is the same: nothing counted twice.
     assert.deepEqual(rebuildProgress([nb, nb]).get('a')!.exposures, 2);
     assert.deepEqual(progressLines(['a', 'z'], idx), ['a: seen 2×, evaluated 2×, mastery 0.44', 'z: not explored yet']);
+});
+
+test('evidence from outside the notebooks: scored or only met, once each, and a rebuild keeps it', () => {
+    let p = applyOutside(emptyProgress('a'), {id: 'o1', source: 'code', score: 1, at: 1});
+    assert.equal(p.mastery, 0.4);
+    assert.equal(p.exposures, 1);
+    assert.equal(applyOutside(p, {id: 'o1', source: 'code', score: 1, at: 1}), p, 'again changes nothing');
+    p = applyOutside(p, {id: 'o2', source: 'code-quiz', score: null, at: 2});
+    assert.deepEqual([p.mastery, p.exposures, p.evaluated], [0.4, 2, 1], 'met, not judged');
+    p = applyOutside(p, {id: 'o3', source: 'chat-quiz', score: 0.5, at: 3});
+    assert.ok(Math.abs(p.mastery! - 0.44) < 1e-9);
+    assert.deepEqual(rebuildProgress([], MASTERY_ALPHA, [p]).get('a'), p);
 });
