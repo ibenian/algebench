@@ -5850,6 +5850,29 @@ function animateSlider$1(id, target, duration) {
 }
 //#endregion
 //#region src/code-panel-model.ts
+/**
+* The titled parts of a SQL script, each opened by a divider comment at the margin ("-- ── Session T1 ────"): its title and
+* its lines, from the first with text to the last. Empty for a source without dividers.
+*/
+function dividedBlocks(source) {
+	const out = [];
+	let open = null;
+	source.split("\n").forEach((text, k) => {
+		const title = /^-- ─+ (.+?) ─+\s*$/.exec(text)?.[1];
+		if (title) {
+			open = {
+				name: title,
+				from: 0,
+				to: 0
+			};
+			out.push(open);
+		} else if (open && text.trim()) {
+			open.from ||= k + 1;
+			open.to = k + 1;
+		}
+	});
+	return out.filter((b) => b.from);
+}
 function fileTree(files) {
 	const root = {
 		folders: /* @__PURE__ */ new Map(),
@@ -38019,9 +38042,10 @@ function setupCodePanel() {
 				return;
 			}
 			if (!named) followed = target?.file;
+			if (!target && named && named === selected) runMoves(scene, ref, named.id);
 			if (target && target.file === selected) {
 				lines = /* @__PURE__ */ new Set([target.line]);
-				runMoves(scene, ref);
+				runMoves(scene, ref, selected.id);
 				if (ref.returnsExpr) try {
 					returns = callReturns(evaluate(ref.returnsExpr));
 				} catch {}
@@ -38037,7 +38061,7 @@ function setupCodePanel() {
 			else if (selected && isPseudoPath(selected.path)) {
 				const code = target?.file ?? named;
 				if (code && pseudoPair(code, files) === selected) {
-					if (target) runMoves(scene, ref);
+					if (target) runMoves(scene, ref, target.file.id);
 					mirror = mirrorOf(code, selected, target?.line ?? null);
 				}
 			}
@@ -38159,7 +38183,7 @@ function setupCodePanel() {
 			shown: shownLines,
 			hidden: () => veiled,
 			setHidden,
-			blocks: pseudo ? () => mirrorBlocks(pseudo, file) : () => runBlocks(file.source),
+			blocks: pseudo ? () => mirrorBlocks(pseudo, file) : () => runBlocks(file),
 			jumpTo: (block) => jumpTo(codeBlocks.get(block) ?? block)
 		};
 		const key = `${file.id}:${scope.from}-${scope.to}:${!!running}:${held}`;
@@ -38172,17 +38196,25 @@ function setupCodePanel() {
 	* What Type along can practise in this step, in file order: the top-level blocks the step's run goes through,
 	* and the file's other functions (a variant shown beside the traced one), marked as not run.
 	*/
-	function runBlocks(source) {
-		const out = /* @__PURE__ */ new Map(), lines = source.split("\n");
+	function runBlocks({ id, source }) {
+		if (id !== runFile) return [];
+		const out = /* @__PURE__ */ new Map(), lines = source.split("\n"), parts = dividedBlocks(source);
 		for (const line of new Set(runLines)) {
+			if (line < 1 || line > lines.length) continue;
 			const scope = inlineScope(source, /* @__PURE__ */ new Set([line]));
 			if (!scope || out.has(scope.from)) continue;
 			const head = lines[scope.from - 1] ?? "";
 			const def = /^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(head) ?? /^(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(head) ?? /^([A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*)\(/.exec(head);
 			out.set(scope.from, {
-				name: def ? def[1] : `lines ${scope.from}–${scope.to}`,
+				name: parts.find((p) => p.from === scope.from)?.name ?? (def ? def[1] : `lines ${scope.from}–${scope.to}`),
 				...scope,
 				run: true
+			});
+		}
+		if (out.size) {
+			for (const p of parts) if (!out.has(p.from)) out.set(p.from, {
+				...p,
+				run: false
 			});
 		}
 		if (out.size) lines.forEach((text, i) => {
@@ -38200,7 +38232,7 @@ function setupCodePanel() {
 	/** Pseudocode's blocks: each of its code's run blocks, carried over by section id; one with no paired section is left out. */
 	function mirrorBlocks(m, pseudo) {
 		const out = /* @__PURE__ */ new Map(), lines = pseudo.source.split("\n");
-		for (const b of runBlocks(m.code.source)) {
+		for (const b of runBlocks(m.code)) {
 			const r = mapRegion(m.map, b);
 			if (!r || out.has(r.from)) continue;
 			const head = /^\s*(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(lines[r.from - 1] ?? "");
@@ -38240,11 +38272,12 @@ function setupCodePanel() {
 	* Every move between lines in the step's whole run, for the hover arrows: the slider the codeRef's line follows
 	* is replayed over its range (with the slider overridden, not moved). Cached per scene, step and codeRef.
 	*/
-	let moves = [], movesKey = "", runLines = [], runSlider = null;
-	function runMoves(scene, ref) {
-		const key = `${state.currentSceneIndex}/${state.currentStepIndex}/${ref.lineExpr ?? ref.line}`;
+	let moves = [], movesKey = "", runFile = "", runLines = [], runSlider = null;
+	function runMoves(scene, ref, fileId) {
+		const key = `${state.currentSceneIndex}/${state.currentStepIndex}/${fileId}/${ref.lineExpr ?? ref.line}`;
 		if (key === movesKey) return;
 		movesKey = key;
+		runFile = fileId;
 		moves = [];
 		runLines = [];
 		runSlider = null;
@@ -38883,6 +38916,11 @@ function setupCodePanel() {
 	function inlineScope(source, executing) {
 		const at = Math.min(...executing);
 		if (!Number.isFinite(at)) return null;
+		const part = dividedBlocks(source).find((b) => at >= b.from && at <= b.to);
+		if (part) return {
+			from: part.from,
+			to: part.to
+		};
 		const lines = source.split("\n"), top = (i) => /^\S/.test(lines[i - 1] ?? "");
 		let from = at;
 		while (from > 1 && !top(from)) from--;
@@ -58450,10 +58488,10 @@ var ASSIST_FACTOR = .1;
 /** Blank and comment-only lines carry no score: nobody has to type them. */
 function isNeutral(text) {
 	const t = text.trim();
-	return !t || t.startsWith("#") || t.startsWith("//");
+	return !t || t.startsWith("#") || t.startsWith("//") || /^--(\s|$)/.test(t);
 }
 /** A line without its trailing comment: nobody types those from memory. */
-var codeOf = (s) => s.replace(/\s+(#|\/\/).*$/, "").trimEnd();
+var codeOf = (s) => s.replace(/\s+(#|\/\/|--\s).*$/, "").trimEnd();
 var squeeze = (s) => s.replace(/\s+/g, "");
 /** Levenshtein distance, two rows at a time. */
 function distance(a, b) {
@@ -65422,13 +65460,23 @@ function setupCodePractice() {
 		if (opened && (!shown || shown.file.id !== opened.file || opened.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) opened = null;
 		const live = shown && (opened || !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id))) ? shown : null;
 		if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
-		const v = live && pinned ? {
+		let v = live && pinned ? {
 			...live,
 			from: pinned.from,
 			to: pinned.to
 		} : live;
 		const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
-		if (!v && current && shown && place === shownPlace) return;
+		const run = !v && shown && !shown.held ? shown.blocks().filter((b) => b.run) : [];
+		if (!v && current && shown && place === shownPlace && !(run.length && shown.file.id !== current.file.id)) return;
+		if (!v && shown && run.length) {
+			const at = run.find((b) => current?.file.id === shown.file.id && b.from === current.from) ?? run[0];
+			v = {
+				...shown,
+				from: at.from,
+				to: at.to,
+				running: true
+			};
+		}
 		if (v) shownPlace = place;
 		if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
 		root.hidden = !v && !focused;

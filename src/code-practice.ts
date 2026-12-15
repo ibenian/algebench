@@ -744,11 +744,19 @@ export function setupCodePractice(): void {
         if (opened && (!shown || shown.file.id !== opened.file || opened.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) opened = null;
         const live = shown && (opened || !shown.held && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id))) ? shown : null;
         if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
-        const v = live && pinned ? {...live, from: pinned.from, to: pinned.to} : live;
+        let v = live && pinned ? {...live, from: pinned.from, to: pinned.to} : live;
         // Another file opened in the Code panel to read, or a frame of this step where nothing runs (every thread
         // blocked, a deadlock): the block being typed stays.
         const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
-        if (!v && current && shown && place === shownPlace) return;
+        // Unless the step itself moved to another file (a slider chose another scenario): that one is typed now.
+        const run = !v && shown && !shown.held ? shown.blocks().filter(b => b.run) : [];
+        if (!v && current && shown && place === shownPlace && !(run.length && shown.file.id !== current.file.id)) return;
+        // A step reached before anything of it runs (its first frame): the block being typed if the step runs it too,
+        // else the first it runs. The run then takes over, as always.
+        if (!v && shown && run.length) {
+            const at = run.find(b => current?.file.id === shown.file.id && b.from === current.from) ?? run[0]!;
+            v = {...shown, from: at.from, to: at.to, running: true};
+        }
         if (v) shownPlace = place;
         // Focus mode stays through a moment between steps that runs nothing; another scene without a block ends it.
         if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);

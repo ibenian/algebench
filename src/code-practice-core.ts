@@ -21,11 +21,11 @@ export const MIN_MATCH = 0.4;
 /** Blank and comment-only lines carry no score: nobody has to type them. */
 export function isNeutral(text: string): boolean {
     const t = text.trim();
-    return !t || t.startsWith('#') || t.startsWith('//');
+    return !t || t.startsWith('#') || t.startsWith('//') || /^--(\s|$)/.test(t);
 }
 
 /** A line without its trailing comment: nobody types those from memory. */
-export const codeOf = (s: string) => s.replace(/\s+(#|\/\/).*$/, '').trimEnd();
+export const codeOf = (s: string) => s.replace(/\s+(#|\/\/|--\s).*$/, '').trimEnd();
 const squeeze = (s: string) => s.replace(/\s+/g, '');
 
 /** Levenshtein distance, two rows at a time. */

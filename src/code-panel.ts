@@ -7,7 +7,7 @@ import { annotationFor, annotatedExpressions, annotatedBlockAt } from '/code-ann
 import type { CodeAnnotation } from '/code-annotations.js';
 import { techAnnotations } from '/pseudocode-tech.js';
 import { navigateTo, addTransientElements } from '/scene-loader.js';
-import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef, sourceNow, pseudoPair, isPseudoPath, withPairedVisuals } from '/code-panel-model.js';
+import { dividedBlocks, fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef, sourceNow, pseudoPair, isPseudoPath, withPairedVisuals } from '/code-panel-model.js';
 import { setCodeFocus } from '/code-focus.js';
 import { mergeRanges, inRanges, toggleRanges, rangesLabel, rangesText, type LineRange } from '/code-line-ranges.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
@@ -1466,9 +1466,11 @@ export function setupCodePanel(): void {
             }
             if(target&&(entering||target.file!==followed)&&shownFor(target.file)!==selected){follow(target.file);return;}
             if(!named)followed=target?.file;
+            // Nothing runs at this state: the step's run is still read, for the blocks Type along can offer.
+            if(!target&&named&&named===selected)runMoves(scene!,ref,named.id);
             if(target&&target.file===selected){
                 lines=new Set([target.line]);
-                runMoves(scene!,ref);
+                runMoves(scene!,ref,selected.id);
                 if(ref.returnsExpr)try{returns=callReturns(evaluate(ref.returnsExpr));}catch{/* nothing returned at this position */}
                 if(ref.callsExpr&&ref.callEntryLine){entry=ref.callEntryLine;try{calls=waitingCalls(evaluate(ref.callsExpr),target.file.source.split('\n').length);}catch{/* no stack at this position */}}
             }
@@ -1479,7 +1481,7 @@ export function setupCodePanel(): void {
             else if(selected&&isPseudoPath(selected.path)){
                 const code=target?.file??named;
                 if(code&&pseudoPair(code,files)===selected){
-                    if(target)runMoves(scene!,ref);
+                    if(target)runMoves(scene!,ref,target.file.id);
                     mirror=mirrorOf(code,selected,target?.line??null);
                 }
             }
@@ -1579,7 +1581,7 @@ export function setupCodePanel(): void {
         const file=selected,scope=running??{from:1,to:file.source.split('\n').length};
         const held=!!mirror?.held,pseudo=mirror;
         view={file,...scope,running:!!running,held,tone:id=>tones.get(id),shown:shownLines,hidden:()=>veiled,setHidden,
-            blocks:pseudo?()=>mirrorBlocks(pseudo,file):()=>runBlocks(file.source),jumpTo:block=>jumpTo(codeBlocks.get(block)??block)};
+            blocks:pseudo?()=>mirrorBlocks(pseudo,file):()=>runBlocks(file),jumpTo:block=>jumpTo(codeBlocks.get(block)??block)};
         const key=`${file.id}:${scope.from}-${scope.to}:${!!running}:${held}`;
         if(key!==lastViewKey){lastViewKey=key;window.dispatchEvent(new CustomEvent('algebench:codeview'));}
     }
@@ -1587,17 +1589,22 @@ export function setupCodePanel(): void {
      * What Type along can practise in this step, in file order: the top-level blocks the step's run goes through,
      * and the file's other functions (a variant shown beside the traced one), marked as not run.
      */
-    function runBlocks(source:string):CodeBlock[] {
-        const out=new Map<number,CodeBlock>(),lines=source.split('\n');
+    function runBlocks({id,source}:CodeFile):CodeBlock[] {
+        // A file opened to read is not the one whose lines the run goes through.
+        if(id!==runFile)return [];
+        const out=new Map<number,CodeBlock>(),lines=source.split('\n'),parts=dividedBlocks(source);
         for(const line of new Set(runLines)){
+            // Line 0 (or past the end) is a state that runs nothing.
+            if(line<1||line>lines.length)continue;
             const scope=inlineScope(source,new Set([line]));
             if(!scope||out.has(scope.from))continue;
             const head=lines[scope.from-1]??'';
             // A pseudocode procedure is named by its heading: "Procedure Allow-Request(user):" or CLRS's "ALLOW-REQUEST(user)".
             const def=/^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(head)
                 ??/^(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(head)??/^([A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*)\(/.exec(head);
-            out.set(scope.from,{name:def?def[1]!:`lines ${scope.from}–${scope.to}`,...scope,run:true});
+            out.set(scope.from,{name:parts.find(p=>p.from===scope.from)?.name??(def?def[1]!:`lines ${scope.from}–${scope.to}`),...scope,run:true});
         }
+        if(out.size)for(const p of parts)if(!out.has(p.from))out.set(p.from,{...p,run:false});
         if(out.size)lines.forEach((text,i)=>{
             const def=/^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(text),scope=def&&inlineScope(source,new Set([i+1]));
             if(def&&scope&&!out.has(scope.from))out.set(scope.from,{name:def[1]!,...scope,run:false});
@@ -1609,7 +1616,7 @@ export function setupCodePanel(): void {
     /** Pseudocode's blocks: each of its code's run blocks, carried over by section id; one with no paired section is left out. */
     function mirrorBlocks(m:NonNullable<typeof mirror>,pseudo:CodeFile):CodeBlock[] {
         const out=new Map<number,CodeBlock>(),lines=pseudo.source.split('\n');
-        for(const b of runBlocks(m.code.source)){
+        for(const b of runBlocks(m.code)){
             const r=mapRegion(m.map,b);
             if(!r||out.has(r.from))continue;
             const head=/^\s*(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(lines[r.from-1]??'');
@@ -1640,11 +1647,11 @@ export function setupCodePanel(): void {
      * Every move between lines in the step's whole run, for the hover arrows: the slider the codeRef's line follows
      * is replayed over its range (with the slider overridden, not moved). Cached per scene, step and codeRef.
      */
-    let moves:{from:number;to:number}[]=[],movesKey='',runLines:number[]=[],runSlider:{id:string;min:number;step:number}|null=null;
-    function runMoves(scene: Scene, ref: NonNullable<Scene['codeRef']>) {
-        const key=`${state.currentSceneIndex}/${state.currentStepIndex}/${ref.lineExpr??ref.line}`;
+    let moves:{from:number;to:number}[]=[],movesKey='',runFile='',runLines:number[]=[],runSlider:{id:string;min:number;step:number}|null=null;
+    function runMoves(scene: Scene, ref: NonNullable<Scene['codeRef']>, fileId: string) {
+        const key=`${state.currentSceneIndex}/${state.currentStepIndex}/${fileId}/${ref.lineExpr??ref.line}`;
         if(key===movesKey)return;
-        movesKey=key;moves=[];runLines=[];runSlider=null;
+        movesKey=key;runFile=fileId;moves=[];runLines=[];runSlider=null;
         if(!ref.lineExpr)return;
         // The current step's own sliders first: a later step may reuse the id over a different range.
         const steps=scene.steps??[],own=steps[state.currentStepIndex];
@@ -2062,6 +2069,9 @@ export function setupCodePanel(): void {
     function inlineScope(source:string,executing:Set<number>):{from:number;to:number}|null {
         const at=Math.min(...executing);
         if(!Number.isFinite(at))return null;
+        // A script written in titled parts (SQL's sessions): its statements all start a line, so the part is the block.
+        const part=dividedBlocks(source).find(b=>at>=b.from&&at<=b.to);
+        if(part)return {from:part.from,to:part.to};
         const lines=source.split('\n'),top=(i:number)=>/^\S/.test(lines[i-1]??'');
         let from=at;while(from>1&&!top(from))from--;
         let to=at+1;while(to<=lines.length&&!top(to))to++;

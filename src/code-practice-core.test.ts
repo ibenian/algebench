@@ -188,3 +188,9 @@ test('finished code as evidence: from memory in full, seen at half, the AI\'s no
     assert.equal(finishedScore(scorePractice(REF, 11, own, all), 100), 0.5);
     assert.equal(finishedScore(scorePractice(REF, 11, own, new Set(), [], all), 100), null);
 });
+
+test('SQL comments are not typed: a comment line is neutral, a trailing one ignored; a decrement is code', () => {
+    assert.ok(isNeutral('-- Two sessions.') && isNeutral('--'));
+    assert.ok(!isNeutral('--i;'));
+    assert.equal(similarity('COMMIT;', 'COMMIT;  -- releases every lock'), 1);
+});

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCodeRef, sourceNow, fileTree, relatedLocations, markedSegments, activeCodeLines, stepCodeLocations, lineActionsFor, pseudoPair, isPseudoPath, withPairedVisuals } from './code-panel-model.js';
+import { dividedBlocks, resolveCodeRef, sourceNow, fileTree, relatedLocations, markedSegments, activeCodeLines, stepCodeLocations, lineActionsFor, pseudoPair, isPseudoPath, withPairedVisuals } from './code-panel-model.js';
 import type { CodeFile } from './code-panel-model.js';
 test('file browser preserves full paths and groups folders independently of lesson steps',()=>{
  const a={id:'a',path:'brackets/main.py',source:'a'},b={id:'b',path:'brackets/helpers/main.py',source:'b'};
@@ -146,4 +146,11 @@ test('a line that follows the sliders shows its text in its scene only, and the 
  assert.equal(sourceNow(file,src,'levels',()=>'BEGIN ISOLATION LEVEL SERIALIZABLE;'),'-- T1\nBEGIN ISOLATION LEVEL SERIALIZABLE;\nCOMMIT;');
  assert.equal(sourceNow(file,src,'anomalies',()=>'x'),src);
  for(const bad of [()=>0,()=>'',()=>'two\nlines',()=>{throw new Error('no slider');}])assert.equal(sourceNow(file,src,'levels',bad),src);
+});
+
+test('a SQL script divided by titled comments gives one block per part, without the titles and blank lines',()=>{
+ const sql=['-- Two sessions.','','-- ── Session T1 ─────','BEGIN;','COMMIT;','','-- ── Session T2 ─────','BEGIN;',"SELECT v FROM accounts;",'COMMIT;',''].join('\n');
+ assert.deepEqual(dividedBlocks(sql),[{name:'Session T1',from:4,to:5},{name:'Session T2',from:8,to:10}]);
+ assert.deepEqual(dividedBlocks('CREATE TABLE a (\n  id int\n);'),[]);
+ assert.deepEqual(dividedBlocks('# ── Helpers ─────\ndef f():\n    pass'),[],'Python keeps its functions');
 });

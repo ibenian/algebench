@@ -2,6 +2,21 @@
 import type { CodeFile, CodeRef } from '/types/lesson.js';
 export type { CodeFile } from '/types/lesson.js';
 export interface FileTree { folders: Map<string, FileTree>; files: CodeFile[] }
+/**
+ * The titled parts of a SQL script, each opened by a divider comment at the margin ("-- ── Session T1 ────"): its title and
+ * its lines, from the first with text to the last. Empty for a source without dividers.
+ */
+export function dividedBlocks(source: string): {name: string; from: number; to: number}[] {
+    const out: {name: string; from: number; to: number}[] = [];
+    let open: {name: string; from: number; to: number} | null = null;
+    source.split('\n').forEach((text, k) => {
+        const title = /^-- ─+ (.+?) ─+\s*$/.exec(text)?.[1];
+        if (title) { open = {name: title, from: 0, to: 0};out.push(open); }
+        else if (open && text.trim()) { open.from ||= k + 1;open.to = k + 1; }
+    });
+    return out.filter(b => b.from);
+}
+
 export function fileTree(files: CodeFile[]): FileTree {
     const root: FileTree = {folders:new Map(),files:[]};
     for (const file of files) {
