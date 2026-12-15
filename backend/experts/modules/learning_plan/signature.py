@@ -38,7 +38,9 @@ class LearningPlanSig(dspy.Signature):
     3. NOT COVERED: the catalog has nothing that genuinely builds toward the
        target. Set `is_plan` true, leave `steps` empty, and say so in `reason`,
        e.g. "AlgeBench doesn't cover the chemistry of ablation yet." Don't pad
-       a plan with steps that are only loosely related.
+       a plan with steps that are only loosely related. `catalog` is only the
+       few lessons closest to the target, out of many: name what is missing,
+       and never say what AlgeBench or the catalog covers instead.
     4. A PLAN: set `is_plan` true and give 2 to 8 steps, in the order to take
        them. Start from what the target rests on and end at the target itself.
        If coverage is partial, plan what is covered and name the gap in
@@ -65,7 +67,7 @@ class LearningPlanSig(dspy.Signature):
         desc="questions you already asked and the learner's answers; may be empty. Use them "
              "and don't ask again")
     catalog: str = dspy.InputField(
-        desc="the lessons you may choose from: one line per entry, `handle [kind] title — "
+        desc="the few lessons closest to the target, which you may choose from: one line per entry, `handle [kind] title — "
              "description`, indented under its scene or proof")
     omitted: str = dspy.InputField(
         desc="catalog entries left out because they didn't fit; may be empty")

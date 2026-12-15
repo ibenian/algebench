@@ -83,3 +83,30 @@ def test_short_words_dont_match_every_title():
     # "a" and "is" are stopwords, so they can't pull in a lesson by its title.
     assert [c.lesson for c in C.preselect("what is a vector")][:1] == ["vector-operations"]
     assert C.preselect("is a") == []
+
+
+def test_a_plan_can_lead_to_a_draft_from_anywhere():
+    """Drafts were left out, so a learner inside the database lab was told
+    AlgeBench doesn't cover snapshot isolation."""
+    lab = "draft/database-systems-lab"
+    for where in (None, "eigenvalues", lab):
+        assert lab in [c.lesson for c in C.preselect("database concurrency and snapshot isolation", where)], where
+    assert [c.lesson for c in C.preselect("snapshot isolation")][0] == lab
+    assert all(e.ref["lesson"] == lab for e in C.catalog_for(lab).entries)
+
+
+def test_no_plan_leads_to_a_test_lesson_or_the_draft_of_a_published_one():
+    files = C.all_lessons()
+    out = {lesson for lesson in files if not C.teaches(lesson, files)}
+    assert {"draft/test-graph", "draft/chart-demo", "draft/structure-showcase", "draft/quantum-states"} <= out
+    assert "draft/graph-algorithms" not in out and not any(not x.startswith("draft/") for x in out)
+    picked = [c.lesson for c in C.preselect("quantum states on the Bloch sphere")]
+    assert "quantum-states" in picked and "draft/quantum-states" not in picked
+    # Still the learner's own lesson when they are in one.
+    assert [c.lesson for c in C.preselect("qubits", "draft/quantum-states")][0] == "draft/quantum-states"
+
+
+def test_every_lesson_fits_the_prompt_whole():
+    from backend.experts.handlers.learning_plan.format import MAX_ENTRIES
+    for lesson in C.all_lessons():
+        assert len(C.catalog_for(lesson).entries) <= MAX_ENTRIES, lesson

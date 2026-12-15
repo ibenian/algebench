@@ -68,8 +68,9 @@ def test_root_level_proof_has_no_scene():
     assert refs["step"] == {"lesson": "x", "sc": "s", "st": "t"}
 
 
-def test_only_published_lessons_and_no_path_from_the_request():
-    assert C.catalog_for("draft/chart-demo") is None
+def test_only_listed_lessons_and_no_path_from_the_request():
+    assert C.catalog_for("draft/no-such-lesson") is None
+    assert C.catalog_for("draft/../eigenvalues") is None
     assert C.catalog_for("../scenes/eigenvalues") is None
     assert C.catalog_for("eigenvalues") is not None
 

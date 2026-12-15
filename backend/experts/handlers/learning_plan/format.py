@@ -19,8 +19,8 @@ from .models import Clarification, LearningPlanRequest
 
 MAX_TITLE = 120
 MAX_DETAIL = 120
-#: Entries shown per lesson. The busiest published lesson has about 140.
-MAX_ENTRIES = 160
+#: Entries shown per lesson. The busiest lesson (interview questions) has about 330.
+MAX_ENTRIES = 360
 MAX_KNOWN = 30
 
 _KIND_LABEL = {"scene": "scene", "step": "step", "proof": "proof",
@@ -87,7 +87,7 @@ def format_catalog(cats: list[LessonCatalog]) -> tuple[str, dict[str, Entry], st
 
 def format_where(req: LearningPlanRequest, cats: list[LessonCatalog]) -> str:
     """Where the learner is, as titles from the catalog. Ids that don't match
-    anything published are dropped rather than shown as raw ids."""
+    the lesson are dropped rather than shown as raw ids."""
     w = req.where
     if not w.lesson:
         return ""

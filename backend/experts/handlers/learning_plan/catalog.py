@@ -1,4 +1,4 @@
-"""What a plan can be built from: the published lessons' scenes, steps, proofs,
+"""What a plan can be built from: the lessons' scenes, steps, proofs,
 proof steps and glossary terms, each with the ref the client navigates by.
 
 Read from the raw lesson JSON, not through ``_load_scene``, which would trigger
@@ -7,8 +7,9 @@ walk that mirrors how the client resolves ``sc``/``st``/``pf``/``ps``, so a ref
 built here lands where a share link would. Each lesson is parsed once per
 change of its file (cached by mtime), like the lesson picker's index.
 
-Only published lessons (``scenes/*.json``). Drafts duplicate them, and a plan
-step pointing into a draft would break the day the draft is promoted.
+Every lesson the picker offers, drafts included (``scenes/draft/*.json``, as
+``draft/<name>``): a plan is about a concept, wherever it is taught. Left out
+are drafts of a published lesson and those made to test the app (``teaches``).
 
 Lesson ids from a request are looked up in the directory listing, never turned
 into a path, so nothing a caller sends can name a file.
@@ -27,6 +28,8 @@ from backend.lesson_ids import iter_id_targets
 ROOT = Path(__file__).resolve().parents[4]
 SCENES_DIR = ROOT / "scenes"
 DOMAINS_DIR = ROOT / "static" / "domains"
+#: Drafts: a folder under scenes/, and the prefix of their lesson ids.
+DRAFT = "draft"
 
 #: The client's step kinds (``ContentKind`` in src/plan-core.ts).
 KINDS = ("scene", "step", "proof", "proofStep", "glossary")
@@ -234,24 +237,42 @@ _cache: dict[str, tuple[tuple, list, LessonCatalog]] = {}
 _lock = threading.Lock()
 
 
-def published_lessons() -> dict[str, Path]:
-    """Published lesson id -> its file, confined to scenes/."""
-    if not SCENES_DIR.exists():
+#: Drafts that exercise the app rather than teach: a plan may start in one, never lead to one.
+_NOT_TEACHING = re.compile(r"test-.*|.*-(?:demo|showcase)")
+
+
+def _listing(folder: Path, prefix: str = "") -> dict[str, Path]:
+    """Lesson id -> its file, for the lessons of one folder, confined to it."""
+    if not folder.exists():
         return {}
-    root = SCENES_DIR.resolve()
+    root = folder.resolve()
     out = {}
-    for f in sorted(SCENES_DIR.glob("*.json")):
+    for f in sorted(folder.glob("*.json")):
         try:
             if f.resolve().is_relative_to(root):
-                out[f.stem] = f
+                out[prefix + f.stem] = f
         except OSError:
             continue
     return out
 
 
+def all_lessons() -> dict[str, Path]:
+    """Every lesson the picker lists, published ones first."""
+    return {**_listing(SCENES_DIR), **_listing(SCENES_DIR / DRAFT, f"{DRAFT}/")}
+
+
+def teaches(lesson: str, files: dict[str, Path]) -> bool:
+    """Whether a plan may send a learner to this lesson: not to a draft made to
+    test the app, nor to the draft of a lesson that is published."""
+    if not lesson.startswith(f"{DRAFT}/"):
+        return True
+    name = lesson[len(DRAFT) + 1:]
+    return name not in files and not _NOT_TEACHING.fullmatch(name)
+
+
 def catalog_for(lesson: str, files: Optional[dict[str, Path]] = None) -> Optional[LessonCatalog]:
-    """The catalog of a published lesson, or None for anything else."""
-    path = (files if files is not None else published_lessons()).get(lesson)
+    """The catalog of a lesson in the listing, or None for anything else."""
+    path = (files if files is not None else all_lessons()).get(lesson)
     if path is None:
         return None
     try:
@@ -295,20 +316,20 @@ MAX_LESSONS = 4
 def preselect(target: str, current: Optional[str] = None,
               limit: int = MAX_LESSONS) -> list[LessonCatalog]:
     """The lessons worth showing the model for this target: the learner's own
-    lesson (when it's published) first, then the best matches. A lesson with no
+    lesson first, then the best matches. A lesson with no
     match is never added just to fill the quota."""
-    files = published_lessons()
+    files = all_lessons()
     picked: list[LessonCatalog] = []
     if current and (cat := catalog_for(current, files)):
         picked.append(cat)
     ranked = []
     for lesson in files:
-        if lesson == current:
+        if lesson == current or not teaches(lesson, files):
             continue
         cat = catalog_for(lesson, files)
         if cat and (s := score(cat, target)) > 0:
             ranked.append((-s, lesson, cat))
-    ranked.sort(key=lambda r: (r[0], r[1]))
+    ranked.sort(key=lambda r: (r[0], r[1].startswith(f"{DRAFT}/"), r[1]))   # equal: published first
     # A lesson that shares a word or two with the target ("velocity" in a
     # relativity lesson, for "terminal velocity") is noise next to one that is
     # about it, and every lesson sent costs prompt.

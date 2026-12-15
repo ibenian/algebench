@@ -42,7 +42,7 @@ def learning_plan(req: LearningPlanRequest) -> dict:
     # it" → "terminal velocity"), so it picks lessons along with the target.
     cats = preselect(" ".join([req.target] + [c.answer for c in req.clarifications]), req.where.lesson)
     if not cats:
-        # Nothing published matches, so there is nothing for the model to choose.
+        # No lesson matches, so there is nothing for the model to choose.
         log.info("%s no lessons match %r", LOG_TAG, req.target[:120])
         return {"reason": NOT_COVERED}
 

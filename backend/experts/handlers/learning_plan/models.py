@@ -2,7 +2,7 @@
 
 The request says what the learner wants to understand, where they are, and
 what they already know. It carries no lesson content: the catalog is built on
-the server from the published lessons, so nothing the client sends becomes a
+the server from its own lesson files, so nothing the client sends becomes a
 step the model can pick.
 """
 from __future__ import annotations
