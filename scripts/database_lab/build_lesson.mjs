@@ -37,12 +37,12 @@ function codeFiles(scenes) {
         const statements = Object.entries(lines).map(([ref, line]) => ({ line, label: `${ref.split(':')[0]} · ${text[line - 1].replace(/\s+--.*$/, '')}` }));
         // Where the scene has an isolation level, each session's BEGIN sets it as the selected database writes it (standard SQL
         // in the anomalies scene, whose `guard` may also be no isolation: the authored line).
-        const begins = i <= PICK.isolation.max ? text.flatMap((t, k) => (t.startsWith('BEGIN;') ? [k + 1] : [])) : [];
+        const begins = i <= Math.max(PICK.anomalies.max, PICK.isolation.max) ? text.flatMap((t, k) => (t.startsWith('BEGIN;') ? [k + 1] : [])) : [];
         return {
             id: 'sql-' + sc.id, path: `database_lab/sql/${sc.id}.sql`, language: 'sql', source,
             ...(begins.length ? { lineTexts: begins.flatMap(line => [
                 ...(i <= PICK.anomalies.max ? [{ line, scene: 'anomalies', textExpr: 'guard > 0 ? dbBegin(0, guard - 1) : 0' }] : []),
-                { line, scene: 'isolation-levels', textExpr: 'dbBegin(profile, level)' }]) } : {}),
+                ...(i <= PICK.isolation.max ? [{ line, scene: 'isolation-levels', textExpr: 'dbBegin(profile, level)' }] : [])]) } : {}),
             activeLineExpr: `[dbSqlLine(${i}, scenario, ${T('opref')})]`,
             locations: steps.filter(st => i <= st.maxScenario).flatMap(st => statements.map(x => ({ line: x.line, scene: st.scene, step: st.step, label: x.label }))),
         };

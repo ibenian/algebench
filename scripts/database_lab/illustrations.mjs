@@ -27,7 +27,7 @@ const OUTCOME = { '✓': 'prevented', waits: 'waits', abort: 'aborts one', deadl
 const outcome = cell => OUTCOME[cell] ?? (cell.startsWith('✗') ? '✗ happens' : cell);
 const toneOf = cell => cell.startsWith('✗') ? 'bad' : cell === '✓' || cell === 'waits' ? 'good' : 'warn';
 const LEVELS = ['Read Uncommitted', 'Read Committed', 'Repeatable Read', 'Snapshot', 'Serializable'];
-const LOST_UPDATE = 2, TEXTBOOK = 0;
+const LOST_UPDATE = 2, WRITE_SKEW = 6, TEXTBOOK = 0;
 
 const ANOMALIES = {
     predict: {
@@ -127,7 +127,7 @@ const ANOMALIES = {
         caption: 'Same schedule, but a row someone has read cannot be changed under them. One withdrawal fails loudly, so the application can run it again.',
     },
     'fix-dirty-write': {
-        title: 'Any level: Bob waits until Alice has finished',
+        title: 'A write lock: Bob waits until Alice has finished',
         items: [timeline([['T1', 'T1: Alice', 1], ['L', 'listing'], ['I', 'invoice'], ['T2', 'T2: Bob', 1]], [
             call('T1', 'L', 'write 1, take the X lock'),
             call('T2', 'L', 'write? T2 waits', 'warn'),
@@ -164,7 +164,7 @@ const ANOMALIES = {
         legend: ['S: shared lock, for reading; it blocks writers'],
         caption: 'Read Committed frees the read lock after each statement, which lets T2 in between. Keeping it until commit closes that gap.',
     },
-    'fix-read-skew': {
+    'fix-read-skew-snapshot': {
         title: 'Snapshot: the auditor stays on one row of history', layout: 'column', gap: 'md', align: 'center',
         items: [
             table('db', 'versions of the database', ['state', 'A', 'B', 'A + B'],
@@ -175,7 +175,7 @@ const ANOMALIES = {
         highlights: [{ targets: ['db.before.A', 'db.before.B'], tone: 'good', style: 'outline' }],
         caption: 'The transfer commits in between, but T1 keeps reading the versions from when it began. Both reads agree, and nobody waits.',
     },
-    'fix-phantom': {
+    'fix-phantom-serializable': {
         title: 'Serializable: the new order has to wait',
         items: [timeline([['T1', 'T1: SUM twice', 1], ['O', 'every order,\npresent or not'], ['T2', 'T2: new order', 1]], [
             call('T1', 'O', 'SUM, lock the condition'), reply('O', 'T1', '100'),
@@ -187,7 +187,7 @@ const ANOMALIES = {
         caption: 'A lock on the condition covers orders that do not exist yet. Repeatable Read locks only the rows it found, so o3 would slip in.',
     },
     'fix-write-skew': {
-        title: 'Serializable: what you checked cannot change',
+        title: 'Read locks: what you checked cannot change',
         items: [timeline([['T1', 'T1: Alice leaves', 1], ['D', 'doctors'], ['T2', 'T2: Bob leaves', 1]], [
             call('T1', 'D', '2 on call, keep the locks'),
             call('T2', 'D', '2 on call, keep the locks'),
@@ -197,7 +197,159 @@ const ANOMALIES = {
             call('T1', 'D', 'alice = 0, COMMIT', 'good'),
             note('D', 'Bob stays:\n1 on call', 'good'),
         ])],
-        caption: 'Each write would change a row the other one checked, so they block each other and one aborts. On retry, Bob would see 1 on call and stay.',
+        caption: 'Each write would change a row the other one checked, so they block each other and one aborts. A Repeatable Read that reads a snapshot keeps no such locks.',
+    },
+    'fix-lost-update-snapshot': {
+        title: 'Snapshot: T2’s write finds a newer version', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            versions('A', 'committed versions of A', [['v0', 100, 'start'], ['v1', 70, 'T1', 'good']]),
+            plain('t2', [box('read', 'T2 · read', 'its snapshot: 100'), box('write', 'T2 · write 80?', 'A has a newer version: abort', 'bad'), box('retry', 'T2 · retry', 'reads 70, writes 50', 'good')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('read', 'A.v0', 'sees'), link('write', 'A.v1', 'committed after its snapshot', 'bad', { line: 'dashed' }), link('write', 'retry')],
+        caption: 'No one waited for a lock. The check happens at the write: a row changed since your snapshot may not be overwritten.',
+    },
+    'fix-lost-update-for-update': {
+        title: 'FOR UPDATE: the lock comes with the read',
+        items: [timeline([['T1', 'T1: withdraw 30', 1], ['A', 'A = 100'], ['T2', 'T2: withdraw 20', 1]], [
+            call('T1', 'A', 'read 100 FOR UPDATE, take the X lock'),
+            call('T2', 'A', 'read FOR UPDATE? T2 waits', 'warn'),
+            call('T1', 'A', 'write 70, COMMIT'),
+            reply('A', 'T2', '70, fresh', 'good'),
+            call('T2', 'A', 'write 50, COMMIT', 'good'),
+        ])],
+        legend: ['X: exclusive lock, for writing'],
+        caption: 'T2 waits before it reads, not after, so it never holds a stale 100. Both withdrawals count, and nobody has to retry.',
+    },
+    'fix-lost-update-atomic': {
+        title: 'Atomic UPDATE: no copy that could go stale', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            plain('txs', [box('T1', 'T1', 'SET v = v − 30'), box('T2', 'T2', 'waits, then SET v = v − 20')], { layout: 'row', gap: 'lg' }),
+            versions('A', 'committed versions of A', [['v0', 100, 'start'], ['v1', 70, 'T1'], ['v2', 50, 'T2', 'good']]),
+        ],
+        links: [link('T1', 'A.v1', '100 − 30'), link('T2', 'A.v2', '70 − 20', 'good')],
+        caption: 'Read, subtract and write are one statement under one lock. The application sends “take 30”, not a balance it worked out earlier.',
+    },
+    'fix-lost-update-compare-and-set': {
+        title: 'Compare-and-set: write only if nothing changed', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            table('tries', 'UPDATE … WHERE id = A AND v = what I read', ['who', 'it read', 'A now', 'rows changed'],
+                [row('t1', ['T1', '100', '100', '1'], 'good'), row('t2', ['T2', '100', '70', '0'], 'bad')]),
+            box('retry', 'T2 · rolls back and retries', 'reads 70, writes 50', 'good'),
+        ],
+        links: [link('tries.t2', 'retry', '0 rows: someone was faster', 'warn')],
+        caption: 'The database reports 0 rows as a success, so the application must check the count. A version column is safer than the value itself.',
+    },
+    'fix-dirty-write-snapshot': {
+        title: 'Snapshot: Bob waits, then is turned away',
+        items: [timeline([['T1', 'T1: Alice', 1], ['L', 'listing'], ['I', 'invoice'], ['T2', 'T2: Bob', 1]], [
+            call('T1', 'L', 'write 1, take the X lock'),
+            call('T2', 'L', 'write? T2 waits', 'warn'),
+            call('T1', 'I', 'write 1'),
+            note('T1', 'T1 commits,\nfrees its locks'),
+            note('T2', 'listing is newer than his\nsnapshot: T2 aborts', 'bad'),
+            note(['L', 'I'], 'both name Alice', 'good'),
+        ])],
+        legend: ['X: exclusive lock, for writing'],
+        caption: 'The same write lock stops the dirty write. The snapshot adds a check after the wait, so Bob cannot replace a sale he never saw.',
+    },
+    'fix-dirty-read-snapshot': {
+        title: 'Snapshot: the report reads the version before', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            versions('A', 'versions of A', [['v0', 100, 'committed', 'good'], ['v1', 40, 'T1, uncommitted', 'muted']]),
+            plain('txs', [box('T2', 'T2 · the report', 'copies 100', 'good'), box('T1', 'T1', 'writes 40, then rolls back', 'warn')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('T2', 'A.v0', 'reads, no waiting', 'good'), link('T1', 'A.v1', 'only T1 can see it', undefined, { line: 'dashed' })],
+        caption: 'A new version does not replace the old one until it commits. Readers get the last committed value, and the writer is not held up either.',
+    },
+    'fix-non-repeatable-read-snapshot': {
+        title: 'Snapshot: A changes, but not for T1', layout: 'column', gap: 'lg', align: 'center',
+        items: [
+            versions('A', 'committed versions of A', [['v0', 100, 'start', 'good'], ['v1', 70, 'T2']]),
+            plain('T1', [box('r1', 'T1 · first read', 'A = 100'), box('r2', 'T1 · second read', 'A = 100', 'good')], { layout: 'row', gap: 'lg' }),
+        ],
+        links: [link('r1', 'A.v0', 'sees'), link('r2', 'A.v0', 'sees again', 'good')],
+        caption: 'T2 committed 70 without waiting. T1 stays on the version from its snapshot, so its reads agree, though 100 is no longer the latest.',
+    },
+    'fix-non-repeatable-read-for-update': {
+        title: 'A locking read: hold just this one row',
+        items: [timeline([['T1', 'T1: reads twice', 1], ['A', 'A = 100'], ['T2', 'T2: withdraw 30', 1]], [
+            call('T1', 'A', 'read FOR UPDATE, take the X lock'), reply('A', 'T1', '100'),
+            call('T2', 'A', 'read? T2 waits', 'warn'),
+            call('T1', 'A', 'read again'), reply('A', 'T1', '100', 'good'),
+            note('T1', 'T1 commits,\nfrees its lock'),
+            call('T2', 'A', 'read 100, write 70', 'good'),
+        ])],
+        legend: ['X: exclusive lock, for writing'],
+        caption: 'The level is still Read Committed: only the row this query names holds still. FOR SHARE would do, and would let other readers in.',
+    },
+    'fix-read-skew': {
+        title: 'Repeatable Read: the transfer waits for the audit',
+        items: [timeline([['T1', 'T1: auditor', 1], ['A', 'A = 50'], ['B', 'B = 50'], ['T2', 'T2: move 20', 1]], [
+            call('T1', 'A', 'read 50, keep the S lock'),
+            call('T2', 'A', 'write 30? T2 waits', 'warn'),
+            call('T1', 'B', 'read 50', 'good'),
+            note('T1', '50 + 50 = 100,\nT1 commits', 'good'),
+            call('T2', 'A', 'write 30', 'good'),
+            call('T2', 'B', 'write 70', 'good'),
+        ])],
+        legend: ['S: shared lock, for reading; it blocks writers'],
+        caption: 'The transfer cannot start changing things while the auditor is between its reads. It costs the transfer a wait.',
+    },
+    'fix-read-skew-one-query': {
+        title: 'One query: no gap for a transfer to land in', layout: 'column', gap: 'md', align: 'center',
+        items: [
+            table('db', 'A and B while the transfer runs', ['moment', 'A', 'B', 'A + B'],
+                [row('mid', ['in the middle, uncommitted', '30', '50', '80'], 'warn'), row('after', ['after it commits', '30', '70', '100'], 'good')]),
+            box('audit', 'T1 · one SELECT SUM(v)', 'waits, then 100', 'good'),
+        ],
+        links: [link('db.after', 'audit', 'reads both at once', 'good')],
+        caption: 'With two SELECTs a commit can fall between them. One statement waits for the transfer here; PostgreSQL would show it the state before, also 100.',
+    },
+    'fix-phantom': {
+        title: 'Snapshot: the new order is too new to see', layout: 'row', gap: 'lg', align: 'center',
+        items: [
+            table('orders', 'orders', [{ name: 'id', key: 'pk' }, 'v', 'T1 sees it'], [row('o1', ['o1', '40', 'yes'], 'good'), row('o2', ['o2', '60', 'yes'], 'good'), row('o3', ['o3', '30', 'no: newer'], 'muted')]),
+            plain('sums', [box('s1', 'T1 · first SUM', 'o1, o2 = 100'), box('t2', 'T2 · INSERT o3', 'commits, no waiting'), box('s2', 'T1 · second SUM', 'o1, o2 = 100', 'good')]),
+        ],
+        links: [link('t2', 'orders.o3', 'after T1’s snapshot')],
+        caption: 'The order exists, T1 just looks at an earlier moment. That keeps a report consistent; it does not stop anyone from adding orders.',
+    },
+    'fix-phantom-parent-lock': {
+        title: 'A parent row: lock something that exists',
+        items: [timeline([['T1', 'T1: SUM twice', 1], ['D', 'the row “day”'], ['O', 'its orders'], ['T2', 'T2: new order', 1]], [
+            call('T1', 'D', 'FOR UPDATE, take the X lock'),
+            call('T1', 'O', 'SUM'), reply('O', 'T1', '100'),
+            call('T2', 'D', 'FOR UPDATE? T2 waits', 'warn'),
+            call('T1', 'O', 'SUM again'), reply('O', 'T1', '100', 'good'),
+            note('T1', 'T1 commits,\nfrees the lock'),
+            call('T2', 'O', 'INSERT o3', 'good'),
+        ])],
+        legend: ['X: exclusive lock, for writing'],
+        caption: 'The new order has no row to lock yet, but its day has. It works only if everyone who adds an order locks the day first.',
+    },
+    'fix-write-skew-serializable': {
+        title: 'Serializable: the only level that always stops it', layout: 'column', gap: 'md', align: 'center',
+        items: [
+            table('levels', 'two doctors leave at once', ['isolation level', 'what it protects', 'outcome'],
+                [['rr', 2, 'the rows you read'], ['si', 3, 'only the rows you write'], ['ser', 4, 'all you read, and new rows']].map(([id, level, what]) => {
+                    const cell = DB.dbMatrixText(TEXTBOOK, WRITE_SKEW, level);
+                    return row(id, [LEVELS[level], what, outcome(cell)], toneOf(cell));
+                })),
+            box('insert', 'a rule that an insert can break', 'only Serializable covers it', 'good'),
+        ],
+        links: [link('levels.ser', 'insert', undefined, 'good')],
+        caption: 'Repeatable Read locks the two doctors’ rows, so it is enough here. A rule such as “one booking per room” is broken by a new row, which it does not lock.',
+    },
+    'fix-write-skew-for-update': {
+        title: 'FOR UPDATE: Bob counts after Alice has left',
+        items: [timeline([['T1', 'T1: Alice leaves', 1], ['D', 'doctors'], ['T2', 'T2: Bob leaves', 1]], [
+            call('T1', 'D', '2 on call, lock both rows'),
+            call('T2', 'D', 'count? T2 waits', 'warn'),
+            call('T1', 'D', 'alice = 0, COMMIT'),
+            reply('D', 'T2', '1 on call', 'good'),
+            note('T2', '1 is fewer than 2:\nBob stays', 'good'),
+        ])],
+        caption: 'Both lock every row they check, so the checks run one after the other. The second sees the first one’s result and decides correctly.',
     },
     'your-schedule': {
         title: 'Same six statements, two orders', layout: 'column', gap: 'lg', align: 'start',

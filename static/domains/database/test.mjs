@@ -195,6 +195,19 @@ test('each database is told the isolation level in its own words, on one line', 
     assert.match(api.dbBegin(SQLITE, RR), /^BEGIN;/);
 });
 
+test('fixes in the query prevent their anomaly at every level, and a retried compare-and-set keeps both withdrawals', () => {
+    for (const id of ['for-update', 'atomic-update', 'compare-and-set', 'locking-reads', 'parent-lock', 'write-skew-for-update']) for (let guard = 1; guard <= 5; guard++) {
+        const r = api.dbGuardTrace(id, guard, 0).at(-1);
+        assert.deepEqual([r.anomalies.length, r.serialOk, r.invariantOk], [0, 1, 1], `${id} at ${api.dbGuard(guard)}`);
+    }
+    // One statement sees one committed state from Read Committed up; Read Uncommitted still shows it a half-done transfer.
+    assert.deepEqual([1, 2, 3, 4, 5].map(g => api.dbGuardTrace('one-query', g, 0).at(-1).invariantOk), [0, 1, 1, 1, 1]);
+    for (const engine of ['lock-rc', 'mvcc-rc', 'innodb-rr']) assert.deepEqual([...last('compare-and-set', engine, { retry: 1 }).values], [50], engine);
+    // FOR UPDATE on every row checked: T2 counts again after the wait, and its own check says no.
+    const r = last('write-skew-for-update', 'mvcc-rc');
+    assert.deepEqual([r.m_aborts, r.m_rollbacks, ...r.values], [0, 1, 0, 1]);
+});
+
 test('every anomaly happens with no isolation, and its fix is the guard that stops it on the same schedule', () => {
     assert.equal(api.dbGuard(0), 'No isolation'); assert.equal(api.dbGuard(1), 'Read Uncommitted'); assert.equal(api.dbGuard(5), 'Serializable');
     const last = (sc, guard) => api.dbGuardTrace(sc, guard, api.dbOrder(sc)).at(-1);
@@ -203,6 +216,13 @@ test('every anomaly happens with no isolation, and its fix is the guard that sto
         assert.ok(last(sc, 0).anomalies.length, api.dbScenario(sc)); assert.ok(last(sc, weaker).anomalies.length, api.dbScenario(sc));
         assert.equal(last(sc, fix).anomalies.length, 0, api.dbScenario(sc)); assert.equal(last(sc, fix).serialOk, 1, api.dbScenario(sc));
     }
+});
+
+test('a caption puts the tick after the guide, or first when asked', () => {
+    const rows = api.dbTrace('lost-update', 'none', 0, 0);
+    const order = first => { const c = api.dbCaption(1, rows, 'GUIDE', first); return c.indexOf('GUIDE') - c.indexOf('Tick 1'); };
+    assert.ok(order() < 0); assert.ok(order(1) > 0);
+    assert.equal(api.dbCaption(0, rows, 'GUIDE', 1), 'GUIDE');
 });
 
 test('each mechanism names the algorithm it runs', () => {

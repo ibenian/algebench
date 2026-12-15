@@ -30,9 +30,11 @@
     // ── Scenarios ────────────────────────────────────────────────────────────
     // Op language: R k (SELECT) · RX k (SELECT … FOR UPDATE) · W k = a [+|- b] (UPDATE with a value the
     // application computed) · U k += n (UPDATE … SET v = v + n, computed by the database) · S tag (SELECT SUM … WHERE tag)
-    // · IF var >= n (application check; false → ROLLBACK) · I k tag v (INSERT) · C (COMMIT) · A (ROLLBACK).
+    // · W? k = … (the same UPDATE, only if the row still holds what was read: 0 rows → the application rolls back and retries)
+    // · SX tag (SELECT … WHERE tag FOR UPDATE, added up in the application) · IF var >= n (application check; false → ROLLBACK) · I k tag v (INSERT) · C (COMMIT) · A (ROLLBACK).
     // Order matters: scenes expose a prefix of this list. 0-6 anomalies (anomalies scene),
-    // 7-8 lost-update fixes (+ isolation scene), 9-10 contention workloads (+ concurrency-control scene).
+    // 7-8 lost-update fixes (+ isolation scene), 9-13 more fixes in the query (anomalies scene),
+    // 14-15 contention workloads (+ concurrency-control scene).
     const SCENARIOS = [
         { id: 'lost-update', title: 'Lost update', anomaly: 'lost-update', table: 'accounts',
             rows: [['A', 100, 'acct']], tx: [['R A', 'W A = A - 30', 'C'], ['R A', 'W A = A - 20', 'C']],
@@ -71,6 +73,27 @@
             rows: [['A', 100, 'acct']], tx: [['U A -= 30', 'C'], ['U A -= 20', 'C']],
             order: [1, 2, 1, 2], invariant: { type: 'final', key: 'A', value: 50, label: 'A after both withdrawals' },
             story: 'The same withdrawals as one statement each: UPDATE accounts SET v = v - 30.' },
+        { id: 'compare-and-set', title: 'Lost update fixed with compare-and-set', anomaly: 'lost-update', table: 'accounts',
+            rows: [['A', 100, 'acct']], tx: [['R A', 'W? A = A - 30', 'C'], ['R A', 'W? A = A - 20', 'C']],
+            order: [1, 2, 1, 1, 2, 2], invariant: { type: 'final', key: 'A', value: 50, label: 'A after both withdrawals' },
+            story: 'The same withdrawals, but each UPDATE applies only if A still holds the value that was read.' },
+        { id: 'locking-reads', title: 'Non-repeatable read fixed with FOR UPDATE', anomaly: 'non-repeatable-read', table: 'accounts',
+            rows: [['A', 100, 'acct']], tx: [['RX A', 'RX A', 'C'], ['R A', 'W A = A - 30', 'C']],
+            order: [1, 2, 2, 2, 1, 1], invariant: { type: 'repeatable', tx: 0, label: 'T1 reads the same A twice' },
+            story: 'T1 reads A twice again, but locks the row with its first read.' },
+        { id: 'one-query', title: 'Read skew fixed with one query', anomaly: 'read-skew', table: 'accounts',
+            rows: [['A', 50, 'acct'], ['B', 50, 'acct']], tx: [['S acct', 'C'], ['R A', 'R B', 'W A = A - 20', 'W B = B + 20', 'C']],
+            order: [2, 2, 2, 1, 2, 2, 1], invariant: { type: 'observedSum', tx: 0, tag: 'acct', value: 100, label: 'T1 audits A + B = 100' },
+            story: 'The auditor (T1) adds both accounts in one SELECT, issued in the middle of the transfer (T2).' },
+        { id: 'parent-lock', title: 'Phantom read fixed with a parent lock', anomaly: 'phantom', table: 'orders',
+            rows: [['day', 0, 'header'], ['o1', 40, 'order'], ['o2', 60, 'order']], tx: [['RX day', 'S order', 'S order', 'C'], ['RX day', 'I o3 order 30', 'C']],
+            order: [1, 1, 2, 2, 1, 1], invariant: { type: 'repeatable', tx: 0, label: 'T1 sums the same orders twice' },
+            story: 'The same totals and insert, but both transactions first lock one header row, day, that stands for all its orders.' },
+        { id: 'write-skew-for-update', title: 'Write skew fixed with FOR UPDATE', anomaly: 'write-skew', table: 'doctors',
+            rows: [['alice', 1, 'oncall'], ['bob', 1, 'oncall']],
+            tx: [['SX oncall', 'IF oncall >= 2', 'W alice = 0', 'C'], ['SX oncall', 'IF oncall >= 2', 'W bob = 0', 'C']],
+            order: [1, 2, 1, 2, 1, 2, 1, 2], invariant: { type: 'atLeast', tag: 'oncall', value: 1, label: 'at least one doctor on call' },
+            story: 'Alice and Bob make the same check, but lock every row they check.' },
         { id: 'deadlock', title: 'Opposite-order transfers', anomaly: 'deadlock', table: 'accounts',
             rows: [['A', 100, 'acct'], ['B', 100, 'acct']],
             tx: [['R A', 'W A = A - 10', 'R B', 'W B = B + 10', 'C'], ['R B', 'W B = B - 10', 'R A', 'W A = A + 10', 'C']],
@@ -112,7 +135,7 @@
             summary: 'Readers use a snapshot; only one transaction may write at a time. A transaction whose snapshot is stale cannot become the writer.' },
     };
     const ERR = {
-        textbook: { deadlock: 'deadlock detected', fuw: 'serialization failure: concurrent update', ssi: 'serialization failure: dependency cycle', occ: 'validation failed', conflict: 'write conflict', busy: 'snapshot is stale' },
+        textbook: { deadlock: 'deadlock detected', fuw: 'serialization failure: concurrent update', ssi: 'serialization failure: dependency cycle', occ: 'validation failed', conflict: 'write conflict', busy: 'snapshot is stale', cas: 'UPDATE changed 0 rows' },
         postgres: { deadlock: 'ERROR: deadlock detected (40P01)', fuw: 'ERROR: could not serialize access due to concurrent update (40001)', ssi: 'ERROR: could not serialize access due to read/write dependencies among transactions (40001)' },
         mysql: { deadlock: 'ERROR 1213 (40001): Deadlock found when trying to get lock; try restarting transaction' },
         sqlite: { busy: 'SQLITE_BUSY_SNAPSHOT: another connection committed since this snapshot' },
@@ -147,8 +170,10 @@
             case 'R': return { kind: 'read', key: t[1], src };
             case 'RX': return { kind: 'read', key: t[1], lock: true, src };
             case 'W': if (t[2] !== '=') break; return { kind: 'write', key: t[1], expr: t.slice(3), src };
+            case 'W?': if (t[2] !== '=') break; return { kind: 'write', key: t[1], expr: t.slice(3), ifSame: true, src };
             case 'U': return { kind: 'update', key: t[1], delta: Number(t[3]) * (t[2] === '-=' ? -1 : 1), src };
             case 'S': return { kind: 'scan', tag: t[1], src };
+            case 'SX': return { kind: 'scan', tag: t[1], lock: true, src };
             case 'IF': return { kind: 'guard', name: t[1], cmp: t[2], value: Number(t[3]), src };
             case 'I': return { kind: 'insert', key: t[1], tag: t[2], v: Number(t[3]), src };
             case 'C': return { kind: 'commit', src };
@@ -174,9 +199,9 @@
     function opLabel(op) {
         switch (op.kind) {
             case 'read': return (op.lock ? 'R⁺ ' : 'R ') + op.key;
-            case 'write': return 'W ' + op.key;
+            case 'write': return (op.ifSame ? 'W? ' : 'W ') + op.key;
             case 'update': return 'U ' + op.key;
-            case 'scan': return 'Σ ' + op.tag;
+            case 'scan': return (op.lock ? 'Σ⁺ ' : 'Σ ') + op.tag;
             case 'guard': return 'IF';
             case 'insert': return 'INS ' + op.key;
             case 'commit': return 'COMMIT';
@@ -189,9 +214,10 @@
     function sqlOf(op, table) {
         switch (op.kind) {
             case 'read': return `SELECT v FROM ${table} WHERE id = '${op.key}'${op.lock ? ' FOR UPDATE' : ''};`;
-            case 'write': return `UPDATE ${table} SET v = :${op.expr.length > 1 ? 'new_' + op.key.toLowerCase() : 'v'} WHERE id = '${op.key}';  -- ${op.key} = ${op.expr.join(' ')}, computed in the app`;
+            case 'write': if (op.ifSame) return `UPDATE ${table} SET v = :new_${op.key.toLowerCase()} WHERE id = '${op.key}' AND v = :${op.key.toLowerCase()};  -- ${op.key} = ${op.expr.join(' ')}; 0 rows changed? ROLLBACK and retry`;
+                return `UPDATE ${table} SET v = :${op.expr.length > 1 ? 'new_' + op.key.toLowerCase() : 'v'} WHERE id = '${op.key}';  -- ${op.key} = ${op.expr.join(' ')}, computed in the app`;
             case 'update': return `UPDATE ${table} SET v = v ${op.delta < 0 ? '-' : '+'} ${Math.abs(op.delta)} WHERE id = '${op.key}';`;
-            case 'scan': return `SELECT SUM(v) FROM ${table} WHERE tag = '${op.tag}';`;
+            case 'scan': return op.lock ? `SELECT id, v FROM ${table} WHERE tag = '${op.tag}' FOR UPDATE;  -- the app adds up v` : `SELECT SUM(v) FROM ${table} WHERE tag = '${op.tag}';`;
             case 'guard': return `-- app: if ${op.name} ${op.cmp} ${op.value} continue, else ROLLBACK`;
             case 'insert': return `INSERT INTO ${table} (id, tag, v) VALUES ('${op.key}', '${op.tag}', ${op.v});`;
             case 'commit': return 'COMMIT;';
@@ -316,7 +342,7 @@
         note(ctx, `⚠️ **${ANOMALY_LABEL[kind]}** — ${text}`);
     }
     const ABORT_SHORT = { deadlock: 'deadlock victim', fuw: 'newer commit (first-updater-wins)', ssi: 'dependency cycle (SSI)', occ: 'validation failed',
-        conflict: 'write conflict', busy: 'stale snapshot (BUSY_SNAPSHOT)' };
+        conflict: 'write conflict', busy: 'stale snapshot (BUSY_SNAPSHOT)', cas: 'row changed since it was read' };
     const ANOMALY_SHORT = { 'dirty-write': 'd-write', 'dirty-read': 'd-read', 'lost-update': 'lost', 'non-repeatable-read': 'NRR', 'read-skew': 'skew', phantom: 'phantom', 'write-skew': 'w-skew' };
     const ANOMALY_LABEL = { 'dirty-read': 'Dirty read', 'lost-update': 'Lost update', 'non-repeatable-read': 'Non-repeatable read', 'read-skew': 'Read skew',
         phantom: 'Phantom read', 'write-skew': 'Write skew', 'dirty-write': 'Dirty write', deadlock: 'Deadlock' };
@@ -442,8 +468,9 @@
     function execScan(s, ctx, tx, op) {
         const e = s.eng;
         const rows = s.keys.filter(k => tagOf(s, k) === op.tag);
+        if (op.lock) for (const k of rows) { const r = acquireRow(s, ctx, tx, k, 'X', 'for SELECT … FOR UPDATE'); if (r !== 'ok') return r; }
         if (e.family === 'lock' && e.readLock !== 'none') {
-            for (const k of rows) { const r = acquireRow(s, ctx, tx, k, 'S', 'to scan it'); if (r !== 'ok') return r; }
+            if (!op.lock) for (const k of rows) { const r = acquireRow(s, ctx, tx, k, 'S', 'to scan it'); if (r !== 'ok') return r; }
             if (e.predicate) { (s.pred[op.tag] = s.pred[op.tag] || new Set()).add(tx.id); note(ctx, `${tx.id} also takes a **predicate lock** on tag = '${op.tag}', so no one can insert a matching row until it commits.`); }
         }
         const seen = {};
@@ -457,7 +484,7 @@
         const prev = tx.scans.filter(x => x.tag === op.tag).pop();
         tx.scans.push({ tag: op.tag, seen, sum, snap: snapFor(s, tx), tick: s.t });
         tx.vars[op.tag] = sum;
-        tx.labels[tx.pc] = 'Σ ' + sum;
+        tx.labels[tx.pc] = (op.lock ? 'Σ⁺ ' : 'Σ ') + sum;
         const f = e.family, seenText = `${Object.keys(seen).join(',') || 'no rows'} → ${sum}`;
         if (f === 'occ') trail(ctx, 'read-set', `scan '${op.tag}': ${seenText}`);
         else if (f === 'mvcc' || f === 'single') trail(ctx, 'visible', `scan '${op.tag}' at snap@${snapFor(s, tx)}: ${seenText}`);
@@ -477,18 +504,22 @@
         const r = acquireRow(s, ctx, tx, op.key, 'X', 'to write it');
         if (r !== 'ok') return r;
         let value;
-        if (op.kind === 'update') {
-            // The database computes v + delta on the row version this engine updates.
-            const base = e.family === 'occ' || (e.family === 'mvcc' && e.fuw) || e.family === 'single' ? versionFor(s, tx, op.key, op)
+        // The row version this engine's UPDATE acts on.
+        const base = e.family === 'occ' || (e.family === 'mvcc' && e.fuw) || e.family === 'single' ? versionFor(s, tx, op.key, op)
                 : e.family === 'none' || (e.family === 'lock' && e.readLock === 'none') ? latestLive(s, op.key) : (own(s, op.key, tx) || latestCommitted(s, op.key));
+        if (op.ifSame && (!base || base.v !== tx.vars[op.key])) {
+            return abort(s, ctx, tx, s.errors.cas, `${op.key} is ${base ? base.v : 'gone'}, no longer the ${tx.vars[op.key]} it read, so its UPDATE matches no row.`, 'the application');
+        }
+        if (op.kind === 'update') {
+            // The database computes v + delta itself.
             value = (base ? base.v : 0) + op.delta;
             if (e.family === 'occ') tx.reads.push({ key: op.key, vid: base ? base.id : 0, value: base ? base.v : 0, ts: base && committed(base) ? base.ts : -1, writer: base ? base.writer : '', state: 'committed', own: false, implicit: true, tick: s.t });
             tx.labels[tx.pc] = 'U ' + op.key + '=' + value;
             note(ctx, `${tx.id} runs \`SET v = v ${op.delta < 0 ? '−' : '+'} ${Math.abs(op.delta)}\` on ${op.key}: the **database** reads the current version (${base ? base.v : 0}) and writes **${value}**.`);
         } else {
             value = evalExpr(op.expr, tx.vars);
-            tx.labels[tx.pc] = 'W ' + op.key + '=' + value;
-            note(ctx, `${tx.id} writes ${op.key} = **${value}** (computed in the application from ${op.expr.filter(x => /[A-Za-z]/.test(x)).join(', ') || 'a constant'}).`);
+            tx.labels[tx.pc] = (op.ifSame ? 'W? ' : 'W ') + op.key + '=' + value;
+            note(ctx, `${op.ifSame ? `${op.key} is still the ${tx.vars[op.key]} ${tx.id} read. ` : ''}${tx.id} writes ${op.key} = **${value}** (computed in the application from ${op.expr.filter(x => /[A-Za-z]/.test(x)).join(', ') || 'a constant'}).`);
         }
         installWrite(s, ctx, tx, op.key, value, op);
         return 'done';
@@ -609,7 +640,7 @@
         dirtyFallout(s, ctx, tx);
         note(ctx, `**${tx.id} rolls back** (${reason}); its writes are discarded.`);
     }
-    function abort(s, ctx, tx, error, why) {
+    function abort(s, ctx, tx, error, why, by = 'the database') {
         finishVersions(s, tx, 'aborted');
         release(s, tx);
         tx.status = 'aborted'; tx.ccAborted = true; tx.abortReason = error; tx.finishedAt = s.t; tx.wait = null;
@@ -620,7 +651,7 @@
         s.m.aborts++;
         ctx.ops.push(tx.id + ':abort');
         ctx.abort = true;
-        note(ctx, `**${tx.id} is aborted** by the database${why ? ': ' + why : '.'} \`${error}\``);
+        note(ctx, `**${tx.id} is aborted** by ${by}${why ? ': ' + why : '.'} \`${error}\``);
         for (const [k, a] of s.anoms) if (a.tx === tx.id && a.kind !== 'deadlock') {
             s.anoms.delete(k);
             note(ctx, `What ${tx.id} observed (${ANOMALY_LABEL[a.kind].toLowerCase()}) is discarded with it: an aborted transaction leaves no effect.`);
@@ -766,7 +797,12 @@
             case 'equal': { const vs = inv.keys.map(val); return { ok: vs.every(v => v === vs[0]), text: `${inv.label}: ${inv.keys.map((k, i) => k + ' = ' + vs[i]).join(', ')}` }; }
             case 'atLeast': { const n = s.keys.filter(k => tagOf(s, k) === inv.tag).reduce((a, k) => a + val(k), 0); return { ok: n >= inv.value, text: `${inv.label}: ${n} on call` }; }
             case 'observedSum': {
-                const t = s.txs[inv.tx], rs = inv.keys.map(k => t.reads.filter(r => r.key === k).pop());
+                const t = s.txs[inv.tx];
+                if (inv.tag) {
+                    const scan = t.scans.filter(x => x.tag === inv.tag).pop();
+                    return scan ? { ok: scan.sum === inv.value, text: `${inv.label}: T${inv.tx + 1}'s one query saw ${scan.sum}` } : { ok: true, text: `${inv.label}: T${inv.tx + 1} has not run its query yet` };
+                }
+                const rs = inv.keys.map(k => t.reads.filter(r => r.key === k).pop());
                 if (rs.some(r => !r)) return { ok: true, text: `${inv.label}: T${inv.tx + 1} has not read both rows yet` };
                 const sum = rs.reduce((a, r) => a + r.value, 0);
                 return { ok: sum === inv.value, text: `${inv.label}: T${inv.tx + 1} saw ${rs.map(r => r.key + '=' + r.value).join(' + ')} = ${sum}` };
@@ -774,7 +810,7 @@
             case 'repeatable': {
                 const t = s.txs[inv.tx];
                 const reads = t.reads.filter(r => !r.own), scans = t.scans;
-                const vals = reads.length ? reads.map(r => r.value) : scans.map(x => x.sum + ' [' + Object.keys(x.seen).join(',') + ']');
+                const vals = !t.ops.some(op => op.kind === 'scan') ? reads.map(r => r.value) : scans.map(x => x.sum + ' [' + Object.keys(x.seen).join(',') + ']');
                 if (vals.length < 2) return { ok: true, text: `${inv.label}: ${vals.length ? 'first read ' + String(vals[0]).split(' ')[0] : 'not read yet'}` };
                 return { ok: vals.every(v => v === vals[0]), text: `${inv.label}: ${vals.map(v => String(v).split(' ')[0]).join(' then ')}` };
             }
@@ -845,7 +881,7 @@
         const op = tx.ops[tx.pc], e = s.eng;
         if (e.family === 'single') return !!(s.writer && s.writer !== tx.id);
         if (op.kind === 'insert') return predConflicts(s, tx, op.tag).length > 0;
-        if (op.kind === 'scan') return s.keys.some(k => tagOf(s, k) === op.tag && conflicts(s, tx, k, 'S').length);
+        if (op.kind === 'scan') return s.keys.some(k => tagOf(s, k) === op.tag && conflicts(s, tx, k, op.lock ? 'X' : 'S').length);
         const mode = op.kind === 'read' && !op.lock ? 'S' : 'X';
         return conflicts(s, tx, op.key, mode).length > 0;
     }
@@ -1100,14 +1136,15 @@
     function dbMechMatrixText(row, col) { return mechCell(row, col).text; }
     function dbMechMatrixRow(row) { return SCENARIOS[SCENARIO_INDEX.get(MECH_SCENARIOS[clampInt(row, 0, MECH_SCENARIOS.length - 1)])].title; }
 
-    /** Captions. */
-    function dbCaption(frame, rows, guide) {
+    /** Captions: the step's guide, then what this tick did; tickFirst puts the tick on top, for guides too long to keep both in view. */
+    function dbCaption(frame, rows, guide, tickFirst) {
         rows = rowsOf(rows);
         const f = clampInt(frame, 0, rows.length - 1), row = rows[f];
         if (!row) return '';
         const verdict = row.serialOk === 1 ? ' · ✅ serializable' : row.serialOk === 0 ? ' · ❌ not serializable' : '';
         const body = f === 0 ? '' : `**Tick ${f}** — ${row.brief}\n\n${row.invariantOk ? '✅' : '❌'} ${row.invariant}${verdict}`;
-        return [guide ? String(guide) : '', row.scheduleNote, body].filter(Boolean).join('\n\n');
+        const parts = [guide ? String(guide) : '', row.scheduleNote, body];
+        return (Number(tickFirst) ? parts.reverse() : parts).filter(Boolean).join('\n\n');
     }
     /** Compact factual state for the AI tutor. */
     function dbContext(frame, rows, extra) {

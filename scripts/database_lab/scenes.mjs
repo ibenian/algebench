@@ -3,6 +3,7 @@
 import { DB, LAB, SCENARIO, T, slider } from './util.mjs';
 import { board, matrix } from './board.mjs';
 import { algorithmDag } from './algorithms.mjs';
+import { anomalyPairs, CONDITIONS_TABLE, LEVELS_TABLE, QUERY_TABLE } from './anomalies.mjs';
 
 const { FRAMES, ORDER_SLOTS } = LAB.limits;
 
@@ -13,7 +14,7 @@ const S = {
     order: id => ({ id: 'order', kind: 'tensor', shape: [ORDER_SLOTS], label: 'Schedule: which transaction runs in each slot (0 = skip)', min: 0, max: 3, step: 1,
         default: DB.dbOrder(SCENARIO[id]), reset: true }),
     level: d => slider('level', 'Isolation level', 0, 4, d, { valueExpr: 'dbLevel(level)' }),
-    // No isolation, or a textbook level: an anomaly step sets 0, and its fix step the level that stops it.
+    // No isolation, or a textbook level: an anomaly step sets 0, and each of its fix steps a level.
     guard: d => slider('guard', 'Isolation', 0, 5, d, { valueExpr: 'dbGuard(guard)' }),
     profile: d => slider('profile', 'Database', 0, 4, d, { valueExpr: 'dbProfile(profile)' }),
     mechanism: d => slider('mechanism', 'Concurrency control', 0, 4, d, { valueExpr: 'dbMechanism(mechanism)' }),
@@ -23,7 +24,7 @@ const S = {
 const load = (scene, id, extra = []) => [S.frame(), S.scenario(id, scene.label, scene.max), S.order(id), ...extra];
 /** What each scene's Scenario slider offers: a prefix of the domain's scenario list (see SCENARIOS there). */
 export const PICK = {
-    anomalies: { label: 'Anomaly', max: 6 },
+    anomalies: { label: 'Anomaly', max: SCENARIO['write-skew-for-update'] },
     isolation: { label: 'Scenario', max: 8 },
     cc: { label: 'Workload', max: LAB.SCENARIOS.length - 1 },
 };
@@ -34,7 +35,7 @@ export const PICK = {
 const SCENARIO_SQL = { fileExpr: "concat('sql-', dbScenarioId(scenario))", lineExpr: `dbSqlLine(scenario, scenario, ${T('opref')})` };
 // Or the mechanism: its algorithm, which marks the lines its path went through itself (activeLineExpr), so no line here.
 const ALGORITHM = { fileExpr: "concat('algo-', dbFamily(mechanism))", lineExpr: '0' };
-function txScene({ id, title, description, markdown, prompt, trace, sliders, steps, extras = [], views = [], range, camera, everything, codeRef = SCENARIO_SQL }) {
+function txScene({ id, title, description, markdown, prompt, trace, sliders, steps, extras = [], views = [], range, camera, everything, codeRef = SCENARIO_SQL, tickFirst = false }) {
     // `everything`: a view that becomes the opening camera, listed first.
     const allViews = [...(everything ? [everything] : []), { name: 'Board', position: [1, -9, 44], target: [1, -9, 0] }, ...views];
     return {
@@ -51,7 +52,7 @@ function txScene({ id, title, description, markdown, prompt, trace, sliders, ste
         elements: [],
         steps: steps.map((step, i) => ({
             id: step.id, title: step.title, description: step.guide,
-            descriptionExpr: `dbCaption(frame, dataTable('db'), dataTable('guides', ${i}, 'text'))`,
+            descriptionExpr: `dbCaption(frame, dataTable('db'), dataTable('guides', ${i}, 'text')${tickFirst ? ', 1' : ''})`,
             prompt: step.prompt ?? step.guide,
             ...(i === 0 ? { sliders, add: [...board(), ...extras, ...(step.add ?? [])] } : {
                 ...(step.sliders ? { sliders: step.sliders } : {}),
@@ -63,21 +64,46 @@ function txScene({ id, title, description, markdown, prompt, trace, sliders, ste
 }
 
 // ── Scene 4 · Concurrency anomalies ──────────────────────────────────────────
-const MD_ANOMALIES = `### What goes wrong without isolation, and what fixes it
+const MD_ANOMALIES = `### What goes wrong without isolation, and what prevents it
 
-Each scenario is two short transactions and a **schedule**: the order in which their statements reach the database. The steps come in pairs: first the anomaly with **no isolation at all**, then the **same schedule** at an isolation level that stops it.
+Each scenario is two short transactions and a **schedule**: the order in which their statements reach the database. For every anomaly, the first step shows it with **no isolation at all**: when it happens, which levels allow it and which prevent it. The steps after it each show **one way to prevent it**. There is usually more than one.
 
-| Anomaly | What happens | Fixed by | How |
+${CONDITIONS_TABLE}
+
+**Which levels prevent it.** The **minimum level** is the weakest one that is enough for this schedule. Stronger levels usually prevent it too, sometimes by another mechanism.
+
+${LEVELS_TABLE}
+
+★ the minimum level · ✓ also prevents it · ✗ allows it. *RU* Read Uncommitted, *RC* Read Committed, *RR* Repeatable Read, *Snap* Snapshot, *SER* Serializable.
+
+These are the textbook levels, run by this lab: locks everywhere except **Snapshot**, which keeps versions. They are **not a simple ladder**: Repeatable Read with locks prevents this write skew but not phantoms, and Snapshot the reverse.
+
+**In the query, at Read Committed.** Raising the level is not the only way:
+
+${QUERY_TABLE}
+
+**How each mechanism prevents it**
+
+| Mechanism | What it does | What the other transaction notices |
+|---|---|---|
+| **Write lock until commit** | nobody else writes the row, or reads it with a lock | it waits |
+| **Read lock until commit** | nobody changes what you read | it waits, or a deadlock aborts one |
+| **Predicate lock** | nobody adds a row that matches your condition | its insert waits |
+| **Snapshot** | you read one past moment | nothing; but a second writer of the same row aborts |
+| **In the query** | \`FOR UPDATE\`, one atomic statement, or a check in the \`WHERE\` | it waits, or changes 0 rows |
+
+An abort is not a failure of the fix: the application **retries** the transaction, which then sees the new data.
+
+**The same name, another mechanism**
+
+| Level | PostgreSQL | MySQL / InnoDB | SQL Server |
 |---|---|---|---|
-| **Lost update** | Two read-modify-writes of the same row; the later commit erases the earlier, already **committed** one. | **Repeatable Read** | read locks are held, so one transaction aborts and retries |
-| **Dirty write** | A transaction overwrites another's **uncommitted** write, so rows written together end up mixed. | **Read Uncommitted** (any level) | write locks are held until commit |
-| **Dirty read** | A transaction uses data that another wrote and later rolled back. | **Read Committed** | readers wait for the writer, or see the last committed version |
-| **Non-repeatable read** | Reading the same row twice in one transaction gives two values. | **Repeatable Read** | read locks are held until commit |
-| **Read skew** | Two reads of related rows come from two different database states. | **Snapshot** (or Repeatable Read) | every read uses one snapshot |
-| **Phantom read** | Re-running the same query returns a new row. | **Serializable** (or Snapshot) | a predicate lock covers rows that don't exist yet |
-| **Write skew** | Two transactions each check a rule, then update *different* rows; together they break the rule. | **Serializable** | what each one read is protected too, so one aborts |
+| **Read Uncommitted** | runs as Read Committed | dirty reads | dirty reads |
+| **Read Committed** | a snapshot per statement | a snapshot per statement | read locks, or a snapshot per statement if enabled |
+| **Repeatable Read** | a snapshot: no phantoms, aborts a lost update, allows write skew | a snapshot for plain reads: allows lost updates and write skew | read locks, as here: allows phantoms |
+| **Serializable** | a snapshot that also tracks reads, aborts | reads take locks, with index ranges | read locks, with index ranges |
 
-The levels here are the textbook, lock-based ones (Snapshot keeps versions). Products differ: see the next scene. Move the **Isolation** slider to see which other levels stop an anomaly, and which don't.
+Move the **Isolation** slider to check any level on any schedule. The next scene replays them under a model of each database.
 
 **The board.** *Sessions* (top) shows each transaction's statements: blue ran, **white** is running now, amber is waiting, green committed, red aborted, magenta caused an anomaly. *Storage* (right) shows every version of every row. *Conflict graph* records, for committed transactions, who must come before whom.
 
@@ -89,55 +115,14 @@ const anomalySteps = [
     { id: 'predict', title: 'Predict', scenario: 'lost-update',
         guide: 'Two withdrawals of 30 and 20 from A = 100 run interleaved. **Predict the final balance**, then press ▶ or step with ▷.',
         prompt: 'Ask the learner to predict the final balance of A after two concurrent withdrawals of 30 and 20 from 100, interleaved R1 R2 W1 W2. Do not reveal the answer until they commit to a number.' },
-    { id: 'lost-update', title: 'Lost update', scenario: 'lost-update',
-        guide: 'Both read A = 100. T1 writes 70 and commits; T2 then writes 80 from its **stale** read and erases the committed withdrawal.\n\n**What would stop T2?** The next step replays this schedule with the fix.',
-        prompt: 'Explain the lost update using the live versions: both transactions read 100, T1 commits 70, T2 writes 80 computed from its stale read. Stress that T2 overwrote COMMITTED data, so this is not a dirty write. Ask which single schedule change would fix it.' },
-    { id: 'fix-lost-update', title: 'Lost update fixed: Repeatable Read', scenario: 'lost-update', guard: 3,
-        guide: '**Repeatable Read** holds read locks until commit, so neither can write over the other\'s read. They deadlock, T2 is **aborted**, and its retry would read 70.',
-        prompt: 'Explain the fix on the same schedule: both hold a shared lock on A, both need the exclusive lock, the deadlock aborts T2, and no committed withdrawal is lost. Stress that the application must retry T2. Mention the fixes in the query itself: SELECT ... FOR UPDATE and an atomic UPDATE (next scene).' },
-    { id: 'dirty-write', title: 'Dirty write', scenario: 'dirty-write',
-        guide: 'Alice and Bob buy the same car. Bob overwrites Alice\'s **uncommitted** listing; the listing ends up Bob\'s and the invoice Alice\'s.\n\n**What should Bob have to do?** The next step replays this schedule with the fix.',
-        prompt: 'Explain the dirty write: T2 overwrote a value T1 had not committed. Contrast with the lost update (which overwrites committed data via a stale read). Explain why every isolation level, even Read Uncommitted, forbids dirty writes: rollback and multi-row consistency would be meaningless. Write locks held to commit prevent it.' },
-    { id: 'fix-dirty-write', title: 'Dirty write fixed: Read Uncommitted', scenario: 'dirty-write', guard: 1,
-        guide: 'Even **Read Uncommitted** holds write locks until commit. Bob **waits** for Alice, then writes both rows: one buyer, not two.',
-        prompt: 'Explain the fix on the same schedule: T1 keeps the exclusive lock on listing until it commits, so T2 waits and then writes both rows. The weakest level is enough, so every level prevents dirty writes. Bob still takes over the sale: that is a serial outcome, T1 then T2.' },
-    { id: 'dirty-read', title: 'Dirty read', scenario: 'dirty-read',
-        guide: 'T2 copies A into a report while T1\'s debit is **uncommitted**. Then T1 rolls back.\n\n**What should T2 have to do?** The next step replays this schedule with the fix.',
-        prompt: 'Explain the dirty read: T2 reads an uncommitted version, T1 rolls back, so T2 committed a value that never existed in any committed state.' },
-    { id: 'fix-dirty-read', title: 'Dirty read fixed: Read Committed', scenario: 'dirty-read', guard: 2,
-        guide: 'At **Read Committed** T2\'s read **waits** until T1 rolls back, then sees the committed 100.',
-        prompt: 'Explain the fix on the same schedule: the read needs a shared lock, which T1\'s exclusive lock blocks until it ends. Contrast with MVCC databases, which show the last committed version without waiting. Ask why Read Uncommitted is not enough.' },
-    { id: 'non-repeatable-read', title: 'Non-repeatable read', scenario: 'non-repeatable-read',
-        guide: 'T1 reads A twice. T2 commits a change in between, so T1\'s two reads **disagree**.\n\n**What would keep A still?** The next step replays this schedule with the fix.',
-        prompt: 'Explain the non-repeatable read and when it matters: a report or a decision that reads the same row twice and must see one consistent value.' },
-    { id: 'fix-non-repeatable-read', title: 'Non-repeatable read fixed: Repeatable Read', scenario: 'non-repeatable-read', guard: 3,
-        guide: '**Repeatable Read** keeps T1\'s read lock until commit. T2\'s write **waits**, so both reads give 100.',
-        prompt: 'Explain the fix on the same schedule: the shared lock on A is held to commit, so T2 cannot change A between the reads. Ask why Read Committed, which releases the read lock after each statement, is not enough.' },
-    { id: 'read-skew', title: 'Read skew', scenario: 'read-skew',
-        guide: 'An auditor sums A + B while a transfer of 20 commits between its two reads. The money appears to **grow**.\n\n**What would give one consistent view?** The next step replays this schedule with the fix.',
-        prompt: 'Explain read skew: each individual read was of committed data, but the two reads come from different database states, so the auditor sees 120 instead of 100. No dirty read and no non-repeatable read happened.' },
-    { id: 'fix-read-skew', title: 'Read skew fixed: Snapshot', scenario: 'read-skew', guard: 4,
-        guide: 'With **Snapshot** every read of T1 comes from one moment. The transfer commits without waiting, and the audit still adds up to **100**.',
-        prompt: 'Explain the fix on the same schedule: T1 took its snapshot before the transfer committed, so it reads the old version of B. Nobody waits. Mention that locking Repeatable Read also fixes it, by making the transfer wait.' },
-    { id: 'phantom', title: 'Phantom read', scenario: 'phantom',
-        guide: 'T1 totals the orders twice. T2 **inserts** a new order in between: no existing row changed, yet the total did.\n\n**What could T1 lock?** The next step replays this schedule with the fix.',
-        prompt: 'Explain the phantom: row-level locks on existing rows cannot stop an insert of a new row matching the predicate. Ask what would have to be locked instead (the predicate or the index range).' },
-    { id: 'fix-phantom', title: 'Phantom read fixed: Serializable', scenario: 'phantom', guard: 5,
-        guide: '**Serializable** locks the condition itself, not only the rows found. T2\'s insert **waits**, so both totals are 100.',
-        prompt: 'Explain the fix on the same schedule: T1 takes a predicate lock on every order, present or not, so the insert waits. Have the learner try Repeatable Read (the phantom returns) and Snapshot (T1 does not see the new row, and nobody waits).' },
-    { id: 'write-skew', title: 'Write skew', scenario: 'write-skew',
-        guide: 'Each doctor checks "two on call", sees 2, and goes off call. They wrote **different rows** — and now nobody is on call.\n\n**What would catch this?** The next step replays this schedule with the fix.',
-        prompt: 'Explain write skew: no row was written by both transactions, so no lost update or dirty write; each check was valid on its own snapshot, but the combination breaks the invariant. Point to the rw–rw cycle in the conflict graph.' },
-    { id: 'fix-write-skew', title: 'Write skew fixed: Serializable', scenario: 'write-skew', guard: 5,
-        guide: '**Serializable** protects what each doctor **read**. They block each other, T2 is **aborted**, and one doctor stays on call.',
-        prompt: 'Explain the fix on the same schedule: each transaction holds locks on the rows it checked, so the writes block each other and the deadlock aborts T2. Have the learner set the slider to Snapshot: the skew is back, because the two wrote different rows.' },
+    ...anomalyPairs,
     { id: 'your-schedule', title: 'Edit the schedule', scenario: 'lost-update', order: [1, 1, 1, 2, 2, 2],
         guide: 'This schedule runs T1 to completion, then T2: **serial**. Pick any scenario, then edit the Schedule cells to find the interleavings that break it.',
         prompt: 'Coach the learner to find, for the selected scenario, the minimal reordering that creates or removes the anomaly. Use the conflict graph and the serializability verdict to justify each answer.' },
 ];
 
 // ── Scene 5 · Isolation levels ───────────────────────────────────────────────
-const MD_ISOLATION = `### Isolation levels: replay the same schedule
+const MD_ISOLATION = `### Isolation levels on different databases
 
 An isolation level is a promise about **which anomalies cannot happen**. This scene replays the **same anomaly schedules** from the previous scene — what changes is the database underneath. Pick an anomaly, keep its schedule, and move **Isolation level** and **Database**: the same statements now meet locks, snapshots or aborts. Two extra scenarios show the lost update fixed in the query itself (\`FOR UPDATE\`, atomic \`UPDATE\`).
 
@@ -283,16 +268,16 @@ const MECH_LABELS = ['2PL', 'OCC', 'SI', 'SSI', '1-writer'];
 
 export const SCENES = [
     () => txScene({
-        id: 'anomalies', title: 'Concurrency Anomalies',
-        description: 'Watch each classic anomaly happen with no isolation, then replay the same schedule at the isolation level that stops it.',
+        id: 'anomalies', title: 'Concurrency Anomalies', tickFirst: true, // long guides: levels and conditions
+        description: 'Watch each classic anomaly happen with no isolation, see which levels allow or prevent it, and replay it with each way to prevent it.',
         markdown: MD_ANOMALIES,
-        prompt: 'You are a database-systems mentor. The steps come in pairs: an anomaly with no isolation, then the same schedule at an isolation level that fixes it (the Isolation slider). Ground every claim in the live state (versions, conflict graph, serializability verdict). Ask the learner to predict before revealing. Be precise about the difference between the anomalies, and flag that this is a simplified teaching model.',
+        prompt: 'You are a database-systems mentor. Each anomaly is shown with no isolation, then with each distinct way to prevent it: the minimum isolation level, other levels that work by another mechanism, and fixes in the query itself. Never suggest that the minimum level is the only solution, and say when a product\'s level of the same name behaves differently. Ground every claim in the live state (versions, conflict graph, serializability verdict). Ask the learner to predict before revealing. Be precise about the difference between the anomalies, and flag that this is a simplified teaching model.',
         trace: 'dbGuardTrace(scenario, guard, order)',
         sliders: [...load(PICK.anomalies, 'lost-update'), S.guard(0)],
         steps: anomalySteps.map(st => ({ ...st, sliders: [...load(PICK.anomalies, st.scenario), S.guard(st.guard ?? 0)].map(s => (s.id === 'order' && st.order ? { ...s, default: st.order.concat(Array(ORDER_SLOTS - st.order.length).fill(0)) } : s)) })),
     }),
     () => txScene({
-        id: 'isolation-levels', title: 'Isolation Levels',
+        id: 'isolation-levels', title: 'Isolation Levels on Different Databases',
         description: 'Replay the same schedule at each isolation level, under textbook locking and modelled PostgreSQL, MySQL, SQLite and MongoDB.',
         markdown: MD_ISOLATION,
         prompt: 'You are a database-systems mentor preparing the learner for senior system-design interviews. Use the live board and the computed isolation matrix. Distinguish ANSI definitions from product behaviour precisely (PostgreSQL RR = snapshot isolation, InnoDB RR lost update, SQLite single writer, MongoDB snapshot transactions). Always say these are models of documented behaviour.',

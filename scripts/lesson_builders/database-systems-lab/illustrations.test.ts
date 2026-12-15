@@ -40,9 +40,23 @@ const CLAIMS: Record<string, string[]> = {
     'fix-dirty-write': ['T1 writes listing = 1', 'T2 waits', 'T1 writes invoice = 1', 'T1 commits', 'T2 writes listing = 2', 'T2 writes invoice = 2', 'Serializable'],
     'fix-dirty-read': ['T1 writes A = 40', 'T2 waits', 'T1 rolls back', 'T2 reads A = 100', 'T2 writes B = 100', 'Serializable'],
     'fix-non-repeatable-read': ['T1 reads A = 100', 'T2 waits', 'T1 reads A = 100', 'T1 commits', 'T2 writes A = 70', 'Serializable'],
-    'fix-read-skew': ['T1 reads A = 50', 'T2 commits', 'T1 reads B = 50', 'Serializable', '= 100'],
-    'fix-phantom': ['predicate lock', 'T2 waits', '100 (o1, o2)', 'T1 commits', 'T2 inserts row o3', 'Serializable'],
+    'fix-read-skew-snapshot': ['T1 reads A = 50', 'T2 commits', 'T1 reads B = 50', 'Serializable', '= 100'],
+    'fix-phantom-serializable': ['predicate lock', 'T2 waits', '100 (o1, o2)', 'T1 commits', 'T2 inserts row o3', 'Serializable'],
     'fix-write-skew': ['T1 waits', 'T2 waits', 'T2 is aborted', 'T1 writes alice = 0', 'Serializable', '1 on call'],
+    'fix-lost-update-snapshot': ['T2 reads A = 100', 'T1 writes A = 70', 'T1 commits', 'T2 is aborted', 'first-updater-wins', 'Serializable'],
+    'fix-lost-update-for-update': ['T1 reads A = 100', 'T2 waits', 'T1 writes A = 70', 'T2 reads A = 70', 'T2 writes A = 50', 'Serializable', '= 50'],
+    'fix-lost-update-atomic': ['reads the current version (100) and writes 70', 'T2 waits', 'reads the current version (70) and writes 50', 'Serializable', '= 50'],
+    'fix-lost-update-compare-and-set': ['T2 reads A = 100', 'A is still the 100 T1 read', 'T1 commits', 'T2 is aborted by the application', 'A is 70, no longer the 100', 'UPDATE changed 0 rows', 'Serializable'],
+    'fix-dirty-write-snapshot': ['T1 writes listing = 1', 'T2 waits', 'T1 writes invoice = 1', 'T1 commits', 'T2 is aborted', 'Serializable', 'listing = 1, invoice = 1'],
+    'fix-dirty-read-snapshot': ['T1 writes A = 40', 'T2 reads A = 100', 'T2 writes B = 100', 'T1 rolls back', 'Serializable'],
+    'fix-non-repeatable-read-snapshot': ['T1 reads A = 100', 'T2 writes A = 70', 'T2 commits', 'T1 reads A = 100', 'Serializable'],
+    'fix-non-repeatable-read-for-update': ['T1 reads A = 100', 'T2 waits', 'T1 reads A = 100', 'T1 commits', 'T2 reads A = 100', 'T2 writes A = 70', 'Serializable'],
+    'fix-read-skew': ['T1 reads A = 50', 'T2 waits', 'T1 reads B = 50', 'T1 commits', 'T2 writes A = 30', 'T2 writes B = 70', 'Serializable', '= 100'],
+    'fix-read-skew-one-query': ['T2 writes A = 30', 'T1 waits', 'T2 writes B = 70', 'T2 commits', "'acct': 100", 'Serializable', 'one query saw 100'],
+    'fix-phantom': ['100 (o1, o2)', 'T2 inserts row o3', 'T2 commits', '100 (o1, o2)', 'Serializable', '100 then 100'],
+    'fix-phantom-parent-lock': ['T1 reads day', '100 (o1, o2)', 'T2 waits', '100 (o1, o2)', 'T1 commits', 'T2 inserts row o3', 'Serializable', '100 then 100'],
+    'fix-write-skew-serializable': ['T2 is aborted', 'Serializable', '1 on call'],
+    'fix-write-skew-for-update': ['2 (alice, bob)', 'T2 waits', 'T1 writes alice = 0', 'T1 commits', '1 (alice, bob)', 'it saw 1', 'T2 rolls back', 'Serializable', '1 on call'],
     'your-schedule': ['T1 commits', 'T2 reads A = 70', 'T2 writes A = 50', 'Serializable'],
     ansi: ['Lost update'],
     dirty: ['needs a shared (S) lock on A', 'T2 waits', 'T1 rolls back', 'T2 reads A = 100'],
@@ -65,6 +79,13 @@ const CLAIMS: Record<string, string[]> = {
 };
 /** Other settings an illustration speaks of: the outcome the engine gives there (scenario, database, level). */
 const ELSEWHERE: [string, unknown[], string][] = [
+    ['fix-read-skew-one-query: PostgreSQL shows the state before', ['one-query', 1, 1, 0, 0], 'one query saw 100'],
+    ['fix-lost-update: MySQL Repeatable Read does not prevent it', ['lost-update', 2, 2, 0, 0], 'Lost update'],
+    ['fix-lost-update-atomic: PostgreSQL Repeatable Read aborts T2', ['atomic-update', 1, 2, 0, 0], 'T2 is aborted'],
+    ['fix-lost-update-for-update: PostgreSQL Repeatable Read aborts T2', ['for-update', 1, 2, 0, 0], 'T2 is aborted'],
+    ['fix-write-skew: PostgreSQL Repeatable Read lets both leave', ['write-skew', 1, 2, 0, 0], '0 on call'],
+    ['fix-write-skew: MySQL Repeatable Read lets both leave', ['write-skew', 2, 2, 0, 0], '0 on call'],
+    ['fix-phantom: PostgreSQL Repeatable Read has none', ['phantom', 1, 2, 0, 0], '100 then 100'],
     ['pg-write-skew: Serializable aborts T2', ['write-skew', 1, 4, 0, 0], '1 on call'],
     ['mysql-lost-update: PostgreSQL aborts T2', ['lost-update', 1, 2, 0, 0], 'T2 is aborted'],
     ['rr-phantom: at Serializable the insert waits', ['phantom', 0, 4, 0, 0], 'T2 waits'],
@@ -93,18 +114,45 @@ for (const [what, args, says] of ELSEWHERE) test(what, () => {
     assert.ok([...rows.map(r => r.text.replace(/\*\*/g, '')), String(rows.at(-1)!.invariant)].some(t => t.includes(says)), says);
 });
 
-test('every anomaly step is followed by its fix: the same schedule, at the level its title names', () => {
-    const steps = lesson.scenes.find(s => s.id === 'anomalies')!.steps as (Step & { title: string })[];
+test('every anomaly is shown, then each way to prevent it, the minimum level first and marked', () => {
+    type Said = Step & { title: string; description: string };
+    const steps = lesson.scenes.find(s => s.id === 'anomalies')!.steps as Said[];
     const at = (step: Step, id: string) => step.sliders!.find(s => s.id === id)!.default;
+    const bad = (s: Step, guard = at(s, 'guard')) => (api.dbGuardTrace!(at(s, 'scenario'), guard, at(s, 'order')).at(-1)!.anomalies as unknown[]).length > 0;
+    const nameOf = (guard: number) => api.dbGuard!(guard) as unknown as string;
     const anomalies = steps.filter(s => !['predict', 'your-schedule'].includes(s.id) && !s.id.startsWith('fix-'));
     assert.equal(anomalies.length, 7);
     for (const step of anomalies) {
-        const fix = steps[steps.indexOf(step) + 1]!;
-        assert.equal(fix.id, `fix-${step.id}`);
-        assert.deepEqual([at(fix, 'scenario'), at(fix, 'order')], [at(step, 'scenario'), at(step, 'order')]);
-        assert.equal(fix.title, `${step.title} fixed: ${api.dbGuard!(at(fix, 'guard')) as unknown as string}`);
-        const bad = (s: Step) => (api.dbGuardTrace!(at(s, 'scenario'), at(s, 'guard'), at(s, 'order')).at(-1)!.anomalies as unknown[]).length;
-        assert.deepEqual([bad(step) > 0, bad(fix)], [true, 0], step.id);
+        // The problem step says when, and sorts every level as the engine does.
+        assert.ok(bad(step), step.id);
+        const line = (label: string) => step.description.split('\n').find(l => l.startsWith(`- **${label}:**`)) ?? assert.fail(`${step.id}: no "${label}"`);
+        line('When');
+        const listed = (text: string) => text.split('. ')[0]!;
+        const prevents = [1, 2, 3, 4, 5].filter(g => !bad(step, g));
+        for (const g of [1, 2, 3, 4, 5]) {
+            assert.equal(listed(line('Prevented by')).includes(nameOf(g)), prevents.includes(g), `${step.id}: ${nameOf(g)} prevents`);
+            assert.equal(listed(line('Allowed by')).includes(nameOf(g)), !prevents.includes(g), `${step.id}: ${nameOf(g)} allows`);
+        }
+        assert.ok(line('Prevented by').includes(`**${nameOf(prevents[0]!)}** (the minimum)`), step.id);
+        const start = steps.indexOf(step) + 1;
+        const fixes = steps.slice(start, steps.findIndex((s, i) => i >= start && !s.id.startsWith('fix-')));
+        assert.ok(fixes.length >= 2, `${step.id}: more than one way`);
+        fixes.forEach((fix, i) => {
+            assert.ok(fix.id.startsWith(`fix-${step.id}`) && fix.title.startsWith(`${step.title}: `), fix.id);
+            assert.equal(bad(fix), false, fix.id);
+            assert.ok(fix.description.includes('**In practice:**') || fix.description.includes('**Only with locks:**'), `${fix.id}: how databases differ`);
+            assert.equal(/minimum/.test(fix.title), i === 0, fix.title);
+            const ownSchedule = at(fix, 'scenario') === at(step, 'scenario');
+            if (i === 0) assert.deepEqual([ownSchedule, at(fix, 'guard')], [true, prevents[0]], fix.id);
+            if (ownSchedule) {
+                assert.deepEqual(at(fix, 'order'), at(step, 'order'), fix.id);
+                assert.ok(fix.title.includes(nameOf(at(fix, 'guard') as number)), fix.title);
+            } else {
+                // Changed statements, at a level where the anomaly itself still happens.
+                assert.match(fix.title, /\(in the query\)$/);
+                assert.ok(bad(step, at(fix, 'guard')), fix.id);
+            }
+        });
     }
 });
 
