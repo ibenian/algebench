@@ -20,11 +20,11 @@ const api = sandbox.api!;
 /** The step's run at the settings it opens with: what its ticks say, in order, then its final invariant. */
 function runOf(scene: string, steps: Step[], step: Step): string {
     const v = Object.fromEntries([...steps[0]!.sliders!, ...(step.sliders ?? [])].map(s => [s.id, s.default]));
-    const rows = 'guard' in v ? api.dbGuardTrace!(v.scenario, v.guard, v.order)
+    const rows = 'lockcase' in v ? api.dbEscTrace!(v.lockcase, v.rows, v.dbms, v.level) : 'guard' in v ? api.dbGuardTrace!(v.scenario, v.guard, v.order)
         : 'level' in v ? api.dbLevelTrace!(v.scenario, v.profile, v.level, v.order, v.retry ?? 0)
             : api.dbMechTrace!(v.scenario, v.mechanism, v.order, v.retry);
     const end = rows.findIndex(r => r.done);
-    return [...rows.slice(1, end + 1).map(r => r.text), String(rows.at(-1)!.invariant)].join('\n').replace(/\*\*/g, '');
+    return [...rows.slice(1, end + 1).map(r => r.text), String(rows.at(-1)!.invariant ?? '')].join('\n').replace(/\*\*/g, '');
 }
 
 // What each illustration says happened, as the engine words it, in this order.
@@ -36,6 +36,16 @@ const CLAIMS: Record<string, string[]> = {
     'exclusive-exclusive': ['T1 writes A = 70', 'T2 needs an exclusive (X) lock on A', 'T2 waits', 'T1 commits', 'T2 writes A = 80', 'Serializable'],
     'lock-duration': ['T1 reads A = 100', 'T2 writes A = 70', 'T1 commits', 'T2 commits', 'Serializable'],
     'lock-upgrade': ['T1 waits', 'T2 waits', 'Deadlock', 'aborting T2', 'T1 writes A = 70', 'T1 commits', 'Serializable'],
+    'which-lock': ['5,000 row locks: the limit', 'Escalation.', 'T2 waits'],
+    'read-lock': ['T1 takes IS on the table', 'T1 locks row 1 with S', 'T2 takes IS on the table', 'T2 locks row 1 with S, next to T1', 'T2 commits', 'T1 commits'],
+    'intent-lock': ['T1 takes IX on the table', 'T1 locks row 1 with X', 'T2 wants S on the whole table', 'T2 waits', 'T1 commits', 'T2 takes S on the whole table'],
+    'update-lock': ['T1 locks row 1 with U', 'T2 asks for U on row 1', 'before it has read anything', 'its U becomes X', 'T1 commits', 'T2 locks row 1 with U', 'T2 commits'],
+    'lock-states': ['T1 locks row 1 with S and keeps it', 'its S becomes X', 'T1 commits'],
+    'many-rows': ['holds 3,750 row locks', 'T2 locks row 9,999 with X', 'does not wait', 'T1 commits and releases all 3,750'],
+    escalation: ['5,000 row locks: the limit', 'IX on the table becomes X', '5,000 row locks are dropped', 'no new locks', 'T2 only wants row 9,999', 'T2 waits', 'T1 commits', 'T2 locks row 9,999'],
+    'escalation-refused': ['holds 5,000', 'Escalation refused', 'holds 6,250', 'Escalation refused', 'T2 commits', 'holds 7,500', 'Escalation.'],
+    'in-batches': ['T1 commits this batch and releases all 2,500', 'rows 2,501 to 3,750', 'T1 commits this batch', 'rows 5,001 to 6,250', 'does not wait', 'T1 commits and releases all 2,500'],
+    'never-escalates': ['holds 5,000 row locks, written on the rows', 'holds 7,500', 'T2 locks row 9,999 with X', 'does not wait'],
     'lost-update': ['T2 reads A = 100', 'T1 writes A = 70', 'T2 writes A = 80', 'Lost update', '= 80 (committed work implies 50)'],
     'dirty-write': ['T1 writes listing = 1', 'Dirty write', 'listing = 2, invoice = 1'],
     'dirty-read': ['T1 writes A = 40', 'T2 reads A = 40 (version by T1, uncommitted)', 'T2 writes B = 40', 'T1 rolls back', 'T2 commits'],

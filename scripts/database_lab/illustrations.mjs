@@ -87,6 +87,79 @@ const LOCKS = {
     },
 };
 
+const ESCALATION = {
+    'which-lock': {
+        title: 'Which lock, and when it escalates',
+        items: [{ kind: 'decision', id: 'cases', root: { question: 'Row locks held by one statement?', branches: [
+            { label: 'below 5,000', then: leaf('Row locks stay', 'S, U or X on each row', 'good') },
+            { label: '5,000 or more', then: { question: 'Conflicting lock on the table?', branches: [
+                { label: 'no', then: leaf('Escalated', 'one S or X on the table', 'warn') },
+                { label: 'yes', then: leaf('Refused', 'row locks stay, tries again', 'good') }] } }] } }],
+        legend: ['S: to read', 'U: to read, then write', 'X: to write'],
+        caption: 'What the statement does picks the lock. How many rows it locks decides whether it grows to the table.',
+    },
+    'read-lock': {
+        title: 'A small lock on the table, the real one on the row', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('locks', 'locks held', ['who', 'on_the_table', 'on_row_1'], [row('T1', ['T1', 'IS', 'S'], 'good'), row('T2', ['T2', 'IS', 'S'], 'good')])],
+        caption: 'IS goes with IS, and S goes with S, so any number of readers share the row.',
+    },
+    'intent-lock': {
+        title: 'IX answers for all 10,000 rows', layout: 'column', gap: 'lg', align: 'center',
+        items: [plain('txs', [box('T1', 'T1', 'changes row 1'), box('T2', 'T2', 'wants S on the table', 'warn')], { layout: 'row', gap: 'lg' }),
+            group('orders', 'orders', [box('tab', 'the table', 'IX by T1', 'accent'), box('r1', 'row 1', 'X by T1', 'bad'), box('rest', 'rows 2 to 10,000', 'not locked')])],
+        links: [link('T1', 'tab', 'IX first'), link('T2', 'tab', 'waits here', 'warn', { line: 'dashed' })],
+        caption: 'T2 looks at one lock on the table and knows a row inside is being changed. It never searches the rows.',
+    },
+    'update-lock': {
+        title: 'Only one transaction may plan to write', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('rule', 'is the new lock granted?', ['asks_for', 'S_held', 'U_held', 'X_held'],
+            [row('S', ['S, to read', 'yes', 'yes', 'waits']), row('U', ['U, to read, then write', 'yes', 'waits', 'waits']), row('X', ['X, to write', 'waits', 'waits', 'waits'])])],
+        highlights: [{ targets: ['rule.U.U_held'], tone: 'warn', style: 'outline' }],
+        caption: 'With S, both would read first and then block each other. With U, T2 waits before it reads, so there is no deadlock.',
+    },
+    'lock-states': {
+        title: 'The isolation level decides when S is let go', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('levels', 'T1 reads row 1, then writes it', ['level', 'after_the_read', 'at_the_write', 'at_commit'], [
+            row('ru', ['Read Uncommitted', 'no lock', 'takes X', 'X released']),
+            row('rc', ['Read Committed', 'S released', 'takes X', 'X released'], 'accent'),
+            row('rr', ['Repeatable Read', 'S kept', 'S becomes X', 'X released'], 'warn'),
+            row('si', ['Snapshot', 'no lock', 'takes X', 'X released']),
+            row('ser', ['Serializable', 'S kept, and the gap', 'S becomes X', 'X released'], 'warn')])],
+        caption: 'Only a level that keeps S has an upgrade, and so an upgrade deadlock. X is kept until commit at every level.',
+    },
+    'many-rows': {
+        title: '3,750 row locks, and room for T2', layout: 'column', gap: 'lg', align: 'center',
+        items: [group('orders', 'orders', [box('t1', 'rows 1 to 3,750', 'X × 3,750 by T1', 'bad'), box('free', 'rows 3,751 to 9,998', 'not locked'), box('t2', 'row 9,999', 'X by T2: no waiting', 'good')])],
+        caption: 'Below 5,000, every row keeps its own lock. That uses memory, but leaves the other rows free.',
+    },
+    escalation: {
+        title: 'Escalation: 5,000 small locks become one big one', layout: 'column', gap: 'lg', align: 'center',
+        items: [plain('swap', [group('before', 'before', [box('b1', 'the table', 'IX'), box('b2', 'rows 1 to 5,000', 'X × 5,000', 'bad')]),
+            group('after', 'after', [box('a1', 'the table', 'X: all 10,000 rows', 'warn'), box('a2', 'rows', 'no locks needed')])], { layout: 'row', gap: 'lg' }),
+            box('T2', 'T2', 'wants row 9,999: waits', 'warn')],
+        links: [link('before', 'after', 'swap'), link('T2', 'a1', 'blocked by', 'warn', { line: 'dashed' })],
+        caption: 'The database saves memory. The price is that T2 waits for a row that T1 never uses.',
+    },
+    'escalation-refused': {
+        title: 'Refused twice, then granted', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('tries', 'T1 asks for X on the table', ['row_locks', 'T2_holds', 'answer'], [
+            row('a', ['5,000', 'IX', 'refused, goes on'], 'warn'), row('b', ['6,250', 'IX', 'refused, goes on'], 'warn'), row('c', ['7,500', 'nothing', 'escalated'], 'accent')])],
+        caption: 'T1 never waits for the table lock. Between the second and third try, T2 commits.',
+    },
+    'in-batches': {
+        title: 'Three small transactions instead of a big one', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('batches', 'T1, one batch at a time', ['batch', 'rows', 'locks_at_most', 'then'], [
+            row('b1', ['1', '1 to 2,500', '2,500', 'commit'], 'good'), row('b2', ['2', '2,501 to 5,000', '2,500', 'commit'], 'good'), row('b3', ['3', '5,001 to 7,500', '2,500', 'commit'], 'good')])],
+        caption: 'Each commit lets every lock go, so the count never reaches 5,000. The job is no longer all-or-nothing.',
+    },
+    'never-escalates': {
+        title: 'Where is the row lock kept?', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('dbs', 'one UPDATE of 7,500 rows', ['database', 'row_lock_kept', 'escalates', 'T2_row_9999'], [
+            row('ss', ['SQL Server', 'in lock memory', 'yes, at 5,000', 'waits'], 'warn'), row('pg', ['PostgreSQL', 'on the row itself', 'never', 'does not wait'], 'good')])],
+        caption: 'No lock memory is used per row, so PostgreSQL has nothing to save. InnoDB and Oracle keep row locks too.',
+    },
+};
+
 const ANOMALIES = {
     predict: {
         title: 'Two withdrawals, one balance: what is left?',
@@ -629,7 +702,7 @@ const INSIDE = {
     },
 };
 
-const ILLUSTRATIONS = { locks: LOCKS, anomalies: ANOMALIES, 'isolation-levels': ISOLATION, 'concurrency-control': MECHANISMS, algorithms: INSIDE };
+const ILLUSTRATIONS = { locks: LOCKS, 'lock-escalation': ESCALATION, anomalies: ANOMALIES, 'isolation-levels': ISOLATION, 'concurrency-control': MECHANISMS, algorithms: INSIDE };
 
 /** The scenes with each step's illustration on it; throws when a step and its illustration don't match up. */
 export function withIllustrations(scenes) {

@@ -44,6 +44,29 @@
       ],
       "markdown": "A lock taken to write a row. Only one transaction can hold it, and nobody else can lock the row meanwhile. It is kept until commit or rollback."
     },
+    "Update lock": {
+      "aliases": [
+        "update locks",
+        "U lock",
+        "UPDLOCK"
+      ],
+      "markdown": "A lock taken to read a row that will be written next (SQL Server). Plain readers may join it, but only one transaction can hold it, so two of them cannot deadlock on the upgrade to an exclusive lock."
+    },
+    "Intent lock": {
+      "aliases": [
+        "intent locks",
+        "IS lock",
+        "IX lock"
+      ],
+      "markdown": "A lock on the table that says a transaction holds locks on some of its rows: IS to read them, IX to change them. Whoever wants the whole table checks this one lock instead of every row."
+    },
+    "Lock escalation": {
+      "aliases": [
+        "escalation",
+        "escalates"
+      ],
+      "markdown": "Replacing many row locks of one statement with a single lock on the whole table, to save memory. SQL Server tries it at about 5,000 locks; PostgreSQL, InnoDB and Oracle do not do it."
+    },
     "Snapshot isolation": {
       "aliases": [
         "snapshot"
@@ -27485,6 +27508,1850 @@
       ]
     },
     {
+      "id": "esc-read-rows",
+      "path": "database_lab/sql/escalation/read-rows.sql",
+      "language": "sql",
+      "source": "-- T1 reads, T2 reads too: T1 reads rows, and T2 reads row 1 as well. The isolation level decides how long their shared locks stay.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;  -- keeps S until commit\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "textExpr": "dbms == 1 ? \"SELECT total FROM orders WHERE id <= :n FOR SHARE;  -- keeps a shared lock until commit\" : level == 0 ? \"SELECT total FROM orders WITH (READUNCOMMITTED) WHERE id <= :n;  -- no row lock\" : level == 1 ? \"SELECT total FROM orders WITH (READCOMMITTED) WHERE id <= :n;  -- S, only while reading\" : level == 2 ? \"SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;  -- keeps S until commit\" : level == 3 ? \"SELECT total FROM orders WHERE id <= :n;  -- in a SNAPSHOT transaction: no row lock\" : level == 4 ? \"SELECT total FROM orders WITH (SERIALIZABLE) WHERE id <= :n;  -- keeps S until commit\" : 0"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "textExpr": "dbms == 1 ? \"SELECT total FROM orders WHERE id = 1 FOR SHARE;  -- keeps a shared lock until commit\" : level == 0 ? \"SELECT total FROM orders WITH (READUNCOMMITTED) WHERE id = 1;  -- no row lock\" : level == 1 ? \"SELECT total FROM orders WITH (READCOMMITTED) WHERE id = 1;  -- S, only while reading\" : level == 2 ? \"SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\" : level == 3 ? \"SELECT total FROM orders WHERE id = 1;  -- in a SNAPSHOT transaction: no row lock\" : level == 4 ? \"SELECT total FROM orders WITH (SERIALIZABLE) WHERE id = 1;  -- keeps S until commit\" : 0"
+        }
+      ],
+      "activeLineExpr": "[dbEscLine(0, lockcase, dataTable('db', frame, 'opref'))]",
+      "locations": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · COMMIT;"
+        }
+      ]
+    },
+    {
+      "id": "esc-write-rows",
+      "path": "database_lab/sql/escalation/write-rows.sql",
+      "language": "sql",
+      "source": "-- T1 writes, T2 reads the whole table: T1 writes rows. T2 then wants a shared lock on the whole table.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);  -- S on the whole table\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "textExpr": "dbms == 1 ? \"LOCK TABLE orders IN SHARE MODE;  -- S on the whole table, then SELECT SUM(total)\" : 0"
+        }
+      ],
+      "activeLineExpr": "[dbEscLine(1, lockcase, dataTable('db', frame, 'opref'))]",
+      "locations": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · COMMIT;"
+        }
+      ]
+    },
+    {
+      "id": "esc-read-to-write",
+      "path": "database_lab/sql/escalation/read-to-write.sql",
+      "language": "sql",
+      "source": "-- Both read a row to write it: T1 and T2 each read row 1 in order to write it, and say so when they read.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;  -- U: read now, write later\nUPDATE orders SET total = :total WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;  -- U: read now, write later\nUPDATE orders SET total = :total WHERE id = 1;\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "textExpr": "dbms == 1 ? \"SELECT total FROM orders WHERE id <= :n FOR UPDATE;  -- exclusive at once: PostgreSQL has no U lock\" : 0"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "textExpr": "dbms == 1 ? \"SELECT total FROM orders WHERE id = 1 FOR UPDATE;  -- exclusive at once: PostgreSQL has no U lock\" : 0"
+        }
+      ],
+      "activeLineExpr": "[dbEscLine(2, lockcase, dataTable('db', frame, 'opref'))]",
+      "locations": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · SELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id <= :n;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · SELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;"
+        },
+        {
+          "line": 13,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 14,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · COMMIT;"
+        }
+      ]
+    },
+    {
+      "id": "esc-bulk-update",
+      "path": "database_lab/sql/escalation/bulk-update.sql",
+      "language": "sql",
+      "source": "-- T1 updates many rows, T2 one other: T1 updates many rows in one transaction. T2 then updates row 9,999.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
+      "lineTexts": [],
+      "activeLineExpr": "[dbEscLine(3, lockcase, dataTable('db', frame, 'opref'))]",
+      "locations": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · COMMIT;"
+        }
+      ]
+    },
+    {
+      "id": "esc-busy-table",
+      "path": "database_lab/sql/escalation/busy-table.sql",
+      "language": "sql",
+      "source": "-- T2 is already writing a row: T2 has updated row 9,999 and not committed yet. T1 then updates many rows.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
+      "lineTexts": [],
+      "activeLineExpr": "[dbEscLine(4, lockcase, dataTable('db', frame, 'opref'))]",
+      "locations": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id <= :n;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · COMMIT;"
+        }
+      ]
+    },
+    {
+      "id": "esc-batches",
+      "path": "database_lab/sql/escalation/batches.sql",
+      "language": "sql",
+      "source": "-- T1 updates in batches of 2,500: T1 updates many rows, committing after every 2,500. T2 updates row 9,999.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;\nCOMMIT;  -- then the next 2,500 rows, until none are left\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
+      "lineTexts": [],
+      "activeLineExpr": "[dbEscLine(5, lockcase, dataTable('db', frame, 'opref'))]",
+      "locations": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · UPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · UPDATE orders SET status = 'archived' WHERE id = 9999;"
+        },
+        {
+          "line": 12,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T2 · COMMIT;"
+        }
+      ]
+    },
+    {
+      "id": "esc-one-row",
+      "path": "database_lab/sql/escalation/one-row.sql",
+      "language": "sql",
+      "source": "-- T1 alone: reads a row, then writes it: T1 reads row 1, writes it and commits. Nobody else is there: watch how its lock on the row changes.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\nUPDATE orders SET total = :total WHERE id = 1;\nCOMMIT;\n",
+      "lineTexts": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "textExpr": "dbms == 1 ? \"SELECT total FROM orders WHERE id = 1;  -- no row lock, at any level\" : level == 0 ? \"SELECT total FROM orders WITH (READUNCOMMITTED) WHERE id = 1;  -- no row lock\" : level == 1 ? \"SELECT total FROM orders WITH (READCOMMITTED) WHERE id = 1;  -- S, only while reading\" : level == 2 ? \"SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\" : level == 3 ? \"SELECT total FROM orders WHERE id = 1;  -- in a SNAPSHOT transaction: no row lock\" : level == 4 ? \"SELECT total FROM orders WITH (SERIALIZABLE) WHERE id = 1;  -- keeps S until commit\" : 0"
+        }
+      ],
+      "activeLineExpr": "[dbEscLine(6, lockcase, dataTable('db', frame, 'opref'))]",
+      "locations": [
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "which-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "read-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "intent-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "update-lock",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "lock-states",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "many-rows",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "escalation",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "escalation-refused",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "in-batches",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · SELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;"
+        },
+        {
+          "line": 7,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · UPDATE orders SET total = :total WHERE id = 1;"
+        },
+        {
+          "line": 8,
+          "scene": "lock-escalation",
+          "step": "never-escalates",
+          "label": "T1 · COMMIT;"
+        }
+      ]
+    },
+    {
       "id": "algo-lock",
       "path": "database_lab/algorithms/two_phase_locking.py",
       "language": "python",
@@ -27518,7 +29385,7 @@
       "id": "locks",
       "title": "Shared and Exclusive Locks",
       "description": "The two locks everything else builds on: who may read or write a row while someone else is using it, and for how long.",
-      "markdown": "### Shared and exclusive locks\n\nWhen two transactions use the same row at the same time, the database can make one of them **wait**. It does this with a **lock**: a note that says who is using the row, and how.\n\n| Lock | Taken to | What it says |\n|---|---|---|\n| **Shared (S)**, or read lock | read a row | others may read it too, nobody may change it |\n| **Exclusive (X)**, or write lock | write a row | nobody else may lock it |\n\n**The one rule.** A lock is granted only if it is compatible with the locks other transactions already hold on that row:\n\n| T2 asks for ↓ · T1 holds → | nothing | S | X |\n|---|---|---|---|\n| **S** (to read) | ✅ granted | ✅ granted | ⏳ waits |\n| **X** (to write) | ✅ granted | ⏳ waits | ⏳ waits |\n\nOnly **S with S** go together. Locks on **different rows** never conflict here.\n\n**How long is a lock held?** This is what the isolation levels change:\n\n| Level (with locks) | Shared lock | Exclusive lock |\n|---|---|---|\n| **Read Uncommitted** | not taken | until commit |\n| **Read Committed** | only while the statement reads | until commit |\n| **Repeatable Read** | until commit | until commit |\n| **Serializable** | until commit, and also on the *condition* | until commit |\n\nThe exclusive lock is **always** kept until the transaction ends. The shared lock is the part that varies.\n\n**Which statement takes which lock?**\n\n| Statement | Lock |\n|---|---|\n| `SELECT` | shared, in a database that reads with locks |\n| `SELECT … FOR SHARE` | shared, until commit |\n| `SELECT … FOR UPDATE` | **exclusive**, although it only reads |\n| `INSERT`, `UPDATE`, `DELETE` | exclusive |\n\n**In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain `SELECT` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.\n\n**The decision tree** (first step) has every case: follow the questions down to the result. The lit path is the latest request's.\n\n**The board** (the other steps). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.\n\n> Next scene: what goes wrong when these locks are missing, or are released too early.",
+      "markdown": "### Shared and exclusive locks\n\nWhen two transactions use the same row at the same time, the database can make one of them **wait**. It does this with a **lock**: a note that says who is using the row, and how.\n\n| Lock | Taken to | What it says |\n|---|---|---|\n| **Shared (S)**, or read lock | read a row | others may read it too, nobody may change it |\n| **Exclusive (X)**, or write lock | write a row | nobody else may lock it |\n\n**The one rule.** A lock is granted only if it is compatible with the locks other transactions already hold on that row:\n\n| T2 asks for ↓ · T1 holds → | nothing | S | X |\n|---|---|---|---|\n| **S** (to read) | ✅ granted | ✅ granted | ⏳ waits |\n| **X** (to write) | ✅ granted | ⏳ waits | ⏳ waits |\n\nOnly **S with S** go together. Locks on **different rows** never conflict here.\n\n**How long is a lock held?** This is what the isolation levels change:\n\n| Level (with locks) | Shared lock | Exclusive lock |\n|---|---|---|\n| **Read Uncommitted** | not taken | until commit |\n| **Read Committed** | only while the statement reads | until commit |\n| **Repeatable Read** | until commit | until commit |\n| **Serializable** | until commit, and also on the *condition* | until commit |\n\nThe exclusive lock is **always** kept until the transaction ends. The shared lock is the part that varies.\n\n**Which statement takes which lock?**\n\n| Statement | Lock |\n|---|---|\n| `SELECT` | shared, in a database that reads with locks |\n| `SELECT … FOR SHARE` | shared, until commit |\n| `SELECT … FOR UPDATE` | **exclusive**, although it only reads |\n| `INSERT`, `UPDATE`, `DELETE` | exclusive |\n\n**In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain `SELECT` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.\n\n**The decision tree** (first step) has every case: follow the questions down to the result. The lit path is the latest request's.\n\n**The board** (the other steps). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.\n\n> Next scene: the other kinds of lock, and what happens when one statement locks thousands of rows.",
       "prompt": "You are a patient database-systems mentor, and this is the learner's first scene: assume no knowledge of locks or isolation levels. Teach the shared lock, the exclusive lock, the compatibility rule (only shared with shared), how long each is held, and the upgrade deadlock. Use the live lock table as the evidence. Ask whether the second transaction will wait before revealing it. Say that PostgreSQL and InnoDB serve plain reads from a snapshot without a row lock.",
       "codeRef": {
         "fileExpr": "concat('sql-', dbScenarioId(scenario))",
@@ -29574,6 +31441,2467 @@
               }
             ],
             "caption": "X needs every other S lock gone, and neither lets go. The database aborts T2, then T1 writes 70. Reading with FOR UPDATE takes X at once and avoids this."
+          }
+        }
+      ]
+    },
+    {
+      "id": "lock-escalation",
+      "title": "Lock Types and Escalation",
+      "description": "Which lock each kind of statement takes, on its rows and on the table, and when thousands of row locks become one lock on the whole table.",
+      "markdown": "### Which lock, and how big?\n\nThe last scene had two locks on one row. A real database also has to decide two more things: **what to lock** (a row, or the whole table), and what to do when one statement locks **very many rows**.\n\n**Which lock does a statement take?**\n\n| The statement | On each row | On the table | When to use it |\n|---|---|---|---|\n| reads | **S**, shared | **IS** | just reading |\n| reads a row it will write | **U**, update | **IX** | `WITH (UPDLOCK)`: read, decide, then write |\n| writes | **X**, exclusive | **IX** | `INSERT`, `UPDATE`, `DELETE` |\n| uses the whole table | none | **S** or **X** | `WITH (TABLOCK)`, some bulk work |\n\n**How long is the row lock kept?** The changes a lock can go through are the same everywhere; the isolation level decides whether a plain read locks, and when that lock is let go:\n\n| Level | A plain read | S released | X released | Also |\n|---|---|---|---|---|\n| **Read Uncommitted** | no lock | never taken | commit | |\n| **Read Committed** | S | after the read | commit | |\n| **Repeatable Read** | S | commit | commit | |\n| **Serializable** | S, and on ranges | commit | commit | no new row can appear in the range |\n| **Snapshot** | no lock, an old version | never taken | commit | the writer is aborted if the row changed since |\n\nThis is SQL Server with its default settings. With many rows, only the levels that **keep** S can escalate a read.\n\n**Intent locks (IS, IX)** go on the table and say \"I have locks on some rows in here\". Whoever wants the whole table looks at **one** lock instead of checking 10,000 rows.\n\n**The update lock (U)** is a shared lock that says \"I will write this\". Readers may join it, but **only one** transaction can hold it. That prevents the upgrade deadlock of the last scene.\n\n**Which table locks go together?**\n\n| asks for ↓ · held → | IS | IX | S | X |\n|---|---|---|---|---|\n| **IS** | ✅ | ✅ | ✅ | ⏳ |\n| **IX** | ✅ | ✅ | ⏳ | ⏳ |\n| **S** | ✅ | ⏳ | ✅ | ⏳ |\n| **X** | ⏳ | ⏳ | ⏳ | ⏳ |\n\n### Lock escalation\n\nEach row lock takes memory. In **SQL Server**, when one statement holds about **5,000** locks on a table, the database tries to swap them for **one table lock**:\n\n| Before | After |\n|---|---|\n| IS on the table, many S on rows | **S** on the table |\n| IX on the table, many X (or U) on rows | **X** on the table |\n\n- It looks every **1,250** new locks, and goes straight from rows to the **whole table** (or a partition, if so configured), never to a page.\n- If another transaction's table lock is in the way, escalation is **refused**. The statement does not wait: it keeps its row locks and tries again after 1,250 more.\n- It also happens when locks use too much memory overall.\n\n**The price:** everyone else now waits, even for rows the statement never touches.\n\n**How to avoid it**\n\n1. **Work in batches** well below 5,000 rows, and commit after each one.\n2. Use an index, so the statement locks only the rows it needs.\n3. Turn it off for one table: `ALTER TABLE orders SET (LOCK_ESCALATION = DISABLE)`. The locks then keep using memory.\n\n**Other databases**\n\n| Database | Escalates? |\n|---|---|\n| **SQL Server** | yes, rows to table |\n| **Db2** | yes, when its lock memory runs low |\n| **PostgreSQL** | no: a row lock is written on the row itself |\n| **MySQL / InnoDB** | no: row locks are stored as compact bitmaps |\n| **Oracle** | no: row locks are stored in the data block |\n\n> *Escalation* is not the *upgrade* of the last scene. An **upgrade** makes a lock **stronger** on the same row (S to X). **Escalation** makes it **bigger** (rows to table).\n\n**The board.** Left: the locks T1 and T2 hold. Right: the table, 125 rows per cell. Amber means one table lock covers everything. It is a simplified model: page locks are left out, and the newest SQL Server versions can avoid most row locks (*optimized locking*).\n\n> Next scene: what goes wrong when locks are missing, or are released too early.",
+      "prompt": "You are a patient database-systems mentor. The learner has just met shared and exclusive row locks. Teach which lock a statement takes (S, U, X on rows; IS, IX, S, X on the table), why intent locks exist, why the update lock prevents the upgrade deadlock, and lock escalation: SQL Server checks every 1,250 new locks and, from 5,000 held by one statement on one table, replaces them with one table lock, or carries on if it cannot. Never confuse escalation (bigger) with upgrade (stronger). Say that PostgreSQL, InnoDB and Oracle do not escalate row locks. Use the live board as evidence and ask for a prediction before revealing.",
+      "codeRef": {
+        "fileExpr": "concat('esc-', dbEscCaseId(lockcase))",
+        "lineExpr": "dbEscLine(lockcase, lockcase, dataTable('db', frame, 'opref'))"
+      },
+      "promptExpr": "dbEscContext(frame, dataTable('db'), rows)",
+      "range": [
+        [
+          -12,
+          19
+        ],
+        [
+          -45,
+          8
+        ],
+        [
+          -6,
+          6
+        ]
+      ],
+      "camera": {
+        "position": [
+          4,
+          -2.4,
+          25
+        ],
+        "target": [
+          4,
+          -2.4,
+          0
+        ]
+      },
+      "views": [
+        {
+          "name": "Board",
+          "position": [
+            4,
+            -2.4,
+            25
+          ],
+          "target": [
+            4,
+            -2.4,
+            0
+          ]
+        },
+        {
+          "name": "Lock states",
+          "position": [
+            4,
+            -39.2,
+            18.5
+          ],
+          "target": [
+            4,
+            -39.2,
+            0
+          ]
+        }
+      ],
+      "stepPlayback": {
+        "slider": "frame",
+        "intervalMs": 1400,
+        "speedControl": true
+      },
+      "data": {
+        "guides": [
+          {
+            "id": "which-lock",
+            "text": "Read the tree from the top. **What the statement does** picks the lock: S to read, U to read and then write, X to write. **How many rows it locks** decides the rest: at 5,000, the database tries to swap them for one lock on the table. Press ▶ to light the path, and move **Case** or **Rows T1 uses** to try another."
+          },
+          {
+            "id": "read-lock",
+            "text": "T1 reads one row. It takes **IS** on the table (\"I am reading some rows here\"), then **S** on the row. T2 does the same, and **nobody waits**: IS goes with IS, and S with S."
+          },
+          {
+            "id": "intent-lock",
+            "text": "T1 changes one row: **IX** on the table, **X** on the row. T2 wants to read the **whole table**, so it asks for **S** on it. T1's IX says \"a row in here is being changed\", so T2 **waits**, without checking a single row."
+          },
+          {
+            "id": "update-lock",
+            "text": "Last scene, two readers both wanted to write, and **deadlocked**. Here each reads with an **update lock (U)**. Only one can hold it, so T2 waits **before it reads**. T1's U becomes X, T1 commits, and T2 goes on. **No deadlock.**"
+          },
+          {
+            "id": "lock-states",
+            "text": "T1 reads row 1, writes it and commits. The **arrows are the same at every level**. What the level decides is **when S is let go**. Here, at **Repeatable Read**, S stays and is **upgraded** to X. Move **Isolation** to *Read Committed*: S goes straight to released, and X starts again from no lock. X is **always** kept until commit."
+          },
+          {
+            "id": "many-rows",
+            "text": "T1 updates **3,750 rows** in one transaction and holds 3,750 row locks. That is below 5,000, so they stay **row locks**. T2 updates row 9,999 and **does not wait**."
+          },
+          {
+            "id": "escalation",
+            "text": "Same statement, **7,500 rows**. At 5,000 row locks the database swaps them all for **one X lock on the table**. Memory drops from 5,001 locks to 1, but T2 now **waits** for row 9,999, which T1 never touches."
+          },
+          {
+            "id": "escalation-refused",
+            "text": "T2 has already changed row 9,999, so it holds **IX** on the table. At 5,000 locks T1 asks for X on the table and is **refused**. It **does not wait**: it keeps its row locks and tries again at 6,250, and at 7,500, when T2 has gone and it succeeds."
+          },
+          {
+            "id": "in-batches",
+            "text": "The same 7,500 rows, **2,500 at a time** with a commit after each. T1 never holds more than 2,500 row locks, so it **never escalates**, and T2 **does not wait**."
+          },
+          {
+            "id": "never-escalates",
+            "text": "The same 7,500-row update on **PostgreSQL**. A row lock is **written on the row itself**, not kept in lock memory, so there is nothing to save and **no escalation**. T2 does not wait. MySQL/InnoDB and Oracle do not escalate either."
+          }
+        ]
+      },
+      "tableBindings": [
+        {
+          "table": "db",
+          "rowsExpr": "dbEscTrace(lockcase, rows, dbms, level)"
+        }
+      ],
+      "elements": [],
+      "steps": [
+        {
+          "id": "which-lock",
+          "title": "Which lock, and when it escalates",
+          "description": "Read the tree from the top. **What the statement does** picks the lock: S to read, U to read and then write, X to write. **How many rows it locks** decides the rest: at 5,000, the database tries to swap them for one lock on the table. Press ▶ to light the path, and move **Case** or **Rows T1 uses** to try another.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 0, 'text'))",
+          "prompt": "Give the overview before the details. The top of the tree picks the lock type from what the statement does; the bottom decides whether the row locks stay or become one table lock. Say that escalation makes a lock bigger, while the upgrade in the last scene made it stronger. Let the learner predict the leaf for another case before pressing play.",
+          "camera": {
+            "position": [
+              0,
+              -4.7,
+              18.5
+            ],
+            "target": [
+              0,
+              -4.7,
+              0
+            ]
+          },
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 6,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "add": [
+            {
+              "type": "system_dag",
+              "id": "esc-tree",
+              "label": "Which lock, and when it escalates",
+              "pipeRadius": 0.035,
+              "origin": [
+                -10.5,
+                6,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "ask",
+                  "label": "A statement runs",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'ask', 'what does it do?')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'ask')"
+                },
+                {
+                  "id": "read",
+                  "label": "READS",
+                  "kind": "processor",
+                  "position": [
+                    2.45,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'take-read', 'S on rows, IS on table')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'take-read')"
+                },
+                {
+                  "id": "update",
+                  "label": "READS, WILL WRITE",
+                  "kind": "processor",
+                  "position": [
+                    7.816666666666667,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'take-update', 'U on rows, IX on table')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'take-update')"
+                },
+                {
+                  "id": "write",
+                  "label": "WRITES",
+                  "kind": "processor",
+                  "position": [
+                    13.183333333333334,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'take-write', 'X on rows, IX on table')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'take-write')"
+                },
+                {
+                  "id": "whole",
+                  "label": "ONE TABLE LOCK",
+                  "kind": "store",
+                  "position": [
+                    18.55,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'take-table', 'asks for the whole table')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'take-table')"
+                },
+                {
+                  "id": "many",
+                  "label": "5,000 row locks?",
+                  "kind": "gateway",
+                  "position": [
+                    7.816666666666667,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'many?', 'by one statement')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'many?')"
+                },
+                {
+                  "id": "stay",
+                  "label": "KEEPS ROW LOCKS",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'stay', 'other rows stay free')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'stay')"
+                },
+                {
+                  "id": "others",
+                  "label": "Others in the way?",
+                  "kind": "gateway",
+                  "position": [
+                    13.183333333333334,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'others?', 'a conflicting table lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'others?')"
+                },
+                {
+                  "id": "escalated",
+                  "label": "ESCALATED",
+                  "kind": "worker",
+                  "position": [
+                    7.816666666666667,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'escalated', 'one lock, whole table')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'escalated')"
+                },
+                {
+                  "id": "refused",
+                  "label": "REFUSED",
+                  "kind": "store",
+                  "position": [
+                    18.55,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'lockInfo'), 'refused', 'again after 1,250 more')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'lockPath'), 'refused')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "ask-read-0",
+                  "from": {
+                    "block": "ask",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "read",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'ask', 'take-read')"
+                },
+                {
+                  "id": "ask-update-1",
+                  "from": {
+                    "block": "ask",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "update",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'ask', 'take-update')"
+                },
+                {
+                  "id": "ask-write-2",
+                  "from": {
+                    "block": "ask",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "write",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'ask', 'take-write')"
+                },
+                {
+                  "id": "ask-whole-3",
+                  "from": {
+                    "block": "ask",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "whole",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'ask', 'take-table')"
+                },
+                {
+                  "id": "read-many-4",
+                  "from": {
+                    "block": "read",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "many",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'take-read', 'many?')"
+                },
+                {
+                  "id": "update-many-5",
+                  "from": {
+                    "block": "update",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "many",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'take-update', 'many?')"
+                },
+                {
+                  "id": "write-many-6",
+                  "from": {
+                    "block": "write",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "many",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'take-write', 'many?')"
+                },
+                {
+                  "id": "many-stay-7",
+                  "from": {
+                    "block": "many",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "stay",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'many?', 'stay')",
+                  "label": "no"
+                },
+                {
+                  "id": "many-others-8",
+                  "from": {
+                    "block": "many",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "others",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'many?', 'others?')",
+                  "label": "yes"
+                },
+                {
+                  "id": "others-escalated-9",
+                  "from": {
+                    "block": "others",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "escalated",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'others?', 'escalated')",
+                  "label": "no"
+                },
+                {
+                  "id": "others-refused-10",
+                  "from": {
+                    "block": "others",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "refused",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'lockPath'), 'others?', 'refused')",
+                  "label": "yes"
+                }
+              ],
+              "prompt": "Explain this decision tree of SQL Server locking. First, what the statement does decides its lock on each row (S to read, U to read and then write, X to write) and its intent lock on the table (IS or IX), or it asks for the whole table at once. Second, once one statement holds 5,000 row locks on the table, the database tries to replace them with one table lock; that succeeds unless another transaction holds a conflicting lock on the table. Walk the highlighted path."
+            }
+          ],
+          "structure": {
+            "title": "Which lock, and when it escalates",
+            "items": [
+              {
+                "kind": "decision",
+                "id": "cases",
+                "root": {
+                  "question": "Row locks held by one statement?",
+                  "branches": [
+                    {
+                      "label": "below 5,000",
+                      "then": {
+                        "choose": "Row locks stay",
+                        "why": "S, U or X on each row",
+                        "tone": "good"
+                      }
+                    },
+                    {
+                      "label": "5,000 or more",
+                      "then": {
+                        "question": "Conflicting lock on the table?",
+                        "branches": [
+                          {
+                            "label": "no",
+                            "then": {
+                              "choose": "Escalated",
+                              "why": "one S or X on the table",
+                              "tone": "warn"
+                            }
+                          },
+                          {
+                            "label": "yes",
+                            "then": {
+                              "choose": "Refused",
+                              "why": "row locks stay, tries again",
+                              "tone": "good"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "legend": [
+              "S: to read",
+              "U: to read, then write",
+              "X: to write"
+            ],
+            "caption": "What the statement does picks the lock. How many rows it locks decides whether it grows to the table."
+          }
+        },
+        {
+          "id": "read-lock",
+          "title": "Reading: S on the row, IS on the table",
+          "description": "T1 reads one row. It takes **IS** on the table (\"I am reading some rows here\"), then **S** on the row. T2 does the same, and **nobody waits**: IS goes with IS, and S with S.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 1, 'text'))",
+          "prompt": "Introduce the two levels: an intent lock on the table, then the real lock on the row. Show both transactions holding IS and S at once. Mention that under Read Committed the S lock is dropped right after the read; here REPEATABLEREAD keeps it, so we can see it.",
+          "camera": {
+            "position": [
+              4,
+              -2.4,
+              25
+            ],
+            "target": [
+              4,
+              -2.4,
+              0
+            ]
+          },
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "add": [
+            {
+              "type": "system_dag",
+              "id": "esc-board",
+              "label": "Locks on the orders table",
+              "pipeRadius": 0.04,
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "t1",
+                  "label": "T1",
+                  "kind": "client",
+                  "position": [
+                    -6.6,
+                    5.1,
+                    0
+                  ],
+                  "size": [
+                    6.4,
+                    1.8,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dataTable('db', frame, 't1State')",
+                  "highlightExpr": "dataTable('db', frame, 't1Runs')"
+                },
+                {
+                  "id": "t2",
+                  "label": "T2",
+                  "kind": "client",
+                  "position": [
+                    0.6,
+                    5.1,
+                    0
+                  ],
+                  "size": [
+                    6.4,
+                    1.8,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dataTable('db', frame, 't2State')",
+                  "highlightExpr": "dataTable('db', frame, 't2Runs')"
+                },
+                {
+                  "id": "locks",
+                  "label": "Lock manager · who holds what",
+                  "kind": "processor",
+                  "position": [
+                    -3,
+                    -1,
+                    0
+                  ],
+                  "size": [
+                    13.6,
+                    7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "a",
+                      "side": "top",
+                      "offset": -0.53
+                    },
+                    {
+                      "id": "b",
+                      "side": "top",
+                      "offset": 0.53
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "elements": [
+                    {
+                      "type": "tensor",
+                      "id": "esc-locks",
+                      "shape": [
+                        2,
+                        3
+                      ],
+                      "origin": [
+                        -2.5,
+                        -3.2,
+                        0.2
+                      ],
+                      "cellSize": 2.2,
+                      "gap": 0.08,
+                      "plane": "xy",
+                      "textColor": "auto",
+                      "opacity": 0.95,
+                      "shader": {
+                        "ignorePlaneOpacity": true
+                      },
+                      "axisLabels": "plane",
+                      "valueExpr": "dbCell(dataTable('db', frame, 'lockCodes'), row, col)",
+                      "textExpr": "dbText(dataTable('db', frame, 'lockGrid'), row, col)",
+                      "colorMap": {
+                        "stops": [
+                          {
+                            "t": 0,
+                            "color": "#1f2b37"
+                          },
+                          {
+                            "t": 0.2,
+                            "color": "#4f8fc0"
+                          },
+                          {
+                            "t": 0.4,
+                            "color": "#8a7bc0"
+                          },
+                          {
+                            "t": 0.6,
+                            "color": "#9a5f4c"
+                          },
+                          {
+                            "t": 0.8,
+                            "color": "#b5524f"
+                          },
+                          {
+                            "t": 1,
+                            "color": "#d9a441"
+                          }
+                        ]
+                      },
+                      "colorDomain": [
+                        0,
+                        5
+                      ],
+                      "axes": [
+                        {
+                          "labels": [
+                            "T1",
+                            "T2"
+                          ],
+                          "color": "#b8cee0"
+                        },
+                        {
+                          "labels": [
+                            "on the table",
+                            "on rows",
+                            "waits for"
+                          ],
+                          "color": "#b8cee0"
+                        }
+                      ],
+                      "prompt": "Explain the locks each transaction holds now: on the table (IS or IX say it uses rows of it; S or X is the whole table), on rows with how many, and whom it waits for. Say why the two table locks do or do not go together."
+                    }
+                  ]
+                },
+                {
+                  "id": "table",
+                  "label": "orders · 10,000 rows",
+                  "kind": "database",
+                  "position": [
+                    11.2,
+                    0.6,
+                    0
+                  ],
+                  "size": [
+                    13.4,
+                    10.8,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": -0.296
+                    }
+                  ],
+                  "elements": [
+                    {
+                      "type": "tensor",
+                      "id": "esc-rows",
+                      "shape": [
+                        8,
+                        10
+                      ],
+                      "origin": [
+                        -3.6,
+                        -4.7,
+                        0.2
+                      ],
+                      "cellSize": 0.98,
+                      "gap": 0.05,
+                      "plane": "xy",
+                      "textColor": "auto",
+                      "opacity": 0.95,
+                      "shader": {
+                        "ignorePlaneOpacity": true
+                      },
+                      "axisLabels": "plane",
+                      "valueExpr": "dbCell(dataTable('db', frame, 'cellCodes'), row, col)",
+                      "textExpr": "dbText(dataTable('db', frame, 'cellText'), row, col)",
+                      "colorMap": {
+                        "stops": [
+                          {
+                            "t": 0,
+                            "color": "#1c2631"
+                          },
+                          {
+                            "t": 0.14285714285714285,
+                            "color": "#4f8fc0"
+                          },
+                          {
+                            "t": 0.2857142857142857,
+                            "color": "#8a7bc0"
+                          },
+                          {
+                            "t": 0.42857142857142855,
+                            "color": "#b5524f"
+                          },
+                          {
+                            "t": 0.5714285714285714,
+                            "color": "#c561b5"
+                          },
+                          {
+                            "t": 0.7142857142857143,
+                            "color": "#d9a441"
+                          },
+                          {
+                            "t": 0.8571428571428571,
+                            "color": "#2f6b4f"
+                          },
+                          {
+                            "t": 1,
+                            "color": "#ffffff"
+                          }
+                        ]
+                      },
+                      "colorDomain": [
+                        0,
+                        7
+                      ],
+                      "axes": [
+                        {
+                          "labels": [
+                            "to 1,250",
+                            "to 2,500",
+                            "to 3,750",
+                            "to 5,000",
+                            "to 6,250",
+                            "to 7,500",
+                            "to 8,750",
+                            "to 10,000"
+                          ],
+                          "color": "#b8cee0"
+                        },
+                        {}
+                      ],
+                      "label": "125 rows per cell",
+                      "prompt": "Explain this picture of the table: each cell is 125 rows, each line 1,250. Blue is locked to read (S), violet to read and then write (U), red to write (X), magenta is T2's write lock, amber everything covered by one table lock, green changed and committed, white the row T2 waits for. Compare how much of the table is locked with how many rows the statement needs."
+                    }
+                  ]
+                }
+              ],
+              "connections": [
+                {
+                  "id": "a",
+                  "from": {
+                    "block": "t1",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "locks",
+                    "port": "a"
+                  },
+                  "activeExpr": "dataTable('db', frame, 't1Runs')"
+                },
+                {
+                  "id": "b",
+                  "from": {
+                    "block": "t2",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "locks",
+                    "port": "b"
+                  },
+                  "activeExpr": "dataTable('db', frame, 't2Runs')"
+                },
+                {
+                  "id": "c",
+                  "from": {
+                    "block": "locks",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "table",
+                    "port": "w"
+                  },
+                  "activeExpr": "dataTable('db', frame, 't1Runs') + dataTable('db', frame, 't2Runs')"
+                }
+              ]
+            },
+            {
+              "id": "esc-metrics",
+              "type": "tensor",
+              "shape": [
+                1,
+                4
+              ],
+              "origin": [
+                4.6,
+                -9,
+                0
+              ],
+              "cellSize": 3.2,
+              "gap": 0.06,
+              "plane": "xy",
+              "textColor": "#edf4ff",
+              "opacity": 0.95,
+              "shader": {
+                "ignorePlaneOpacity": true
+              },
+              "axisLabels": "plane",
+              "valueExpr": "col == 0 ? dataTable('db', frame, 'm_locks') : col == 1 ? dataTable('db', frame, 'm_escalations') : col == 2 ? dataTable('db', frame, 'm_refused') : dataTable('db', frame, 'm_waits')",
+              "textExpr": "value",
+              "colorMap": {
+                "stops": [
+                  {
+                    "t": 0,
+                    "color": "#22384d"
+                  },
+                  {
+                    "t": 1,
+                    "color": "#22384d"
+                  }
+                ]
+              },
+              "colorDomain": [
+                0,
+                1
+              ],
+              "axes": [
+                {},
+                {
+                  "labels": [
+                    "Locks in memory",
+                    "Escalations",
+                    "Refused",
+                    "Wait ticks"
+                  ],
+                  "color": "#b8cee0",
+                  "labelBand": 0.35
+                }
+              ],
+              "prompt": "Explain these counters: how many locks the lock manager keeps in memory now, escalations that happened, escalations refused, and ticks spent waiting. Escalation trades memory for waiting."
+            }
+          ],
+          "remove": [
+            {
+              "id": "esc-tree"
+            }
+          ],
+          "structure": {
+            "title": "A small lock on the table, the real one on the row",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "locks",
+                "label": "locks held",
+                "columns": [
+                  "who",
+                  "on_the_table",
+                  "on_row_1"
+                ],
+                "rows": [
+                  {
+                    "id": "T1",
+                    "cells": [
+                      "T1",
+                      "IS",
+                      "S"
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "T2",
+                    "cells": [
+                      "T2",
+                      "IS",
+                      "S"
+                    ],
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "IS goes with IS, and S goes with S, so any number of readers share the row."
+          }
+        },
+        {
+          "id": "intent-lock",
+          "title": "Writing: X on the row, IX on the table",
+          "description": "T1 changes one row: **IX** on the table, **X** on the row. T2 wants to read the **whole table**, so it asks for **S** on it. T1's IX says \"a row in here is being changed\", so T2 **waits**, without checking a single row.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 2, 'text'))",
+          "prompt": "Explain why intent locks exist: without IX, T2 would have to look at every row lock to know whether the table is free. Ask what T2 would see if it did not wait. Then ask whether IX would stop another writer of a different row (no: IX goes with IX).",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 1,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "structure": {
+            "title": "IX answers for all 10,000 rows",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "txs",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "T1",
+                    "title": "T1",
+                    "text": "changes row 1"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "T2",
+                    "title": "T2",
+                    "text": "wants S on the table",
+                    "tone": "warn"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "orders",
+                "title": "orders",
+                "frame": true,
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "tab",
+                    "title": "the table",
+                    "text": "IX by T1",
+                    "tone": "accent"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "r1",
+                    "title": "row 1",
+                    "text": "X by T1",
+                    "tone": "bad"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "rest",
+                    "title": "rows 2 to 10,000",
+                    "text": "not locked"
+                  }
+                ]
+              }
+            ],
+            "links": [
+              {
+                "from": "T1",
+                "to": "tab",
+                "label": "IX first"
+              },
+              {
+                "from": "T2",
+                "to": "tab",
+                "label": "waits here",
+                "tone": "warn",
+                "line": "dashed"
+              }
+            ],
+            "caption": "T2 looks at one lock on the table and knows a row inside is being changed. It never searches the rows."
+          }
+        },
+        {
+          "id": "update-lock",
+          "title": "Reading to write: U prevents the upgrade deadlock",
+          "description": "Last scene, two readers both wanted to write, and **deadlocked**. Here each reads with an **update lock (U)**. Only one can hold it, so T2 waits **before it reads**. T1's U becomes X, T1 commits, and T2 goes on. **No deadlock.**",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 3, 'text'))",
+          "prompt": "Connect to the upgrade deadlock of the previous scene. U is compatible with S, so plain readers are not blocked, but not with another U, so only one transaction can be on its way to writing. Compare with FOR UPDATE in PostgreSQL, which takes a stronger lock at once; the Database slider shows it.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "structure": {
+            "title": "Only one transaction may plan to write",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "rule",
+                "label": "is the new lock granted?",
+                "columns": [
+                  "asks_for",
+                  "S_held",
+                  "U_held",
+                  "X_held"
+                ],
+                "rows": [
+                  {
+                    "id": "S",
+                    "cells": [
+                      "S, to read",
+                      "yes",
+                      "yes",
+                      "waits"
+                    ]
+                  },
+                  {
+                    "id": "U",
+                    "cells": [
+                      "U, to read, then write",
+                      "yes",
+                      "waits",
+                      "waits"
+                    ]
+                  },
+                  {
+                    "id": "X",
+                    "cells": [
+                      "X, to write",
+                      "waits",
+                      "waits",
+                      "waits"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "highlights": [
+              {
+                "targets": [
+                  "rule.U.U_held"
+                ],
+                "tone": "warn",
+                "style": "outline"
+              }
+            ],
+            "caption": "With S, both would read first and then block each other. With U, T2 waits before it reads, so there is no deadlock."
+          }
+        },
+        {
+          "id": "lock-states",
+          "title": "How a lock changes, at each isolation level",
+          "description": "T1 reads row 1, writes it and commits. The **arrows are the same at every level**. What the level decides is **when S is let go**. Here, at **Repeatable Read**, S stays and is **upgraded** to X. Move **Isolation** to *Read Committed*: S goes straight to released, and X starts again from no lock. X is **always** kept until commit.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 4, 'text'))",
+          "prompt": "Use the state diagram to separate two things: the possible lock changes, the same everywhere, and the isolation level, which decides whether a read takes S and how long it is kept. Have the learner replay the case at Read Uncommitted, Read Committed, Repeatable Read, Snapshot and Serializable and say what changed. Ask which level allows an upgrade deadlock (Repeatable Read and Serializable) and which allows a lost update instead (Read Committed). Snapshot is different: it aborts a writer whose row changed meanwhile.",
+          "camera": {
+            "position": [
+              4,
+              -39.2,
+              18.5
+            ],
+            "target": [
+              4,
+              -39.2,
+              0
+            ]
+          },
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 6,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "add": [
+            {
+              "type": "system_dag",
+              "id": "esc-states",
+              "label": "T1's lock on its rows: how it changes",
+              "pipeRadius": 0.035,
+              "origin": [
+                -6.5,
+                -30,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'none', 'nothing locked')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'none')"
+                },
+                {
+                  "id": "u",
+                  "label": "U",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'u', 'until it writes')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'u')"
+                },
+                {
+                  "id": "s",
+                  "label": "S",
+                  "kind": "processor",
+                  "position": [
+                    2.45,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 's', 'until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 's')"
+                },
+                {
+                  "id": "x",
+                  "label": "X",
+                  "kind": "processor",
+                  "position": [
+                    18.55,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'x', 'until commit, always')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'x')"
+                },
+                {
+                  "id": "table",
+                  "label": "TABLE LOCK",
+                  "kind": "worker",
+                  "position": [
+                    10.5,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'table', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'table')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'released', 'others may go on')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-s-0",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 's')",
+                  "label": "read"
+                },
+                {
+                  "id": "none-u-1",
+                  "from": {
+                    "block": "none",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "u",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'u')",
+                  "label": "read to write"
+                },
+                {
+                  "id": "none-x-2",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "u-x-3",
+                  "from": {
+                    "block": "u",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "s-x-4",
+                  "from": {
+                    "block": "s",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'x')",
+                  "label": "write: upgrade"
+                },
+                {
+                  "id": "s-table-5",
+                  "from": {
+                    "block": "s",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "table",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'table')",
+                  "label": "many rows"
+                },
+                {
+                  "id": "x-table-6",
+                  "from": {
+                    "block": "x",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "table",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'table')",
+                  "label": "many rows"
+                },
+                {
+                  "id": "s-released-7",
+                  "from": {
+                    "block": "s",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'released')",
+                  "label": "release"
+                },
+                {
+                  "id": "x-released-8",
+                  "from": {
+                    "block": "x",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "table-released-9",
+                  "from": {
+                    "block": "table",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'table', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of one transaction's lock on its rows: no lock, S, U, X, one table lock, released. The arrows are the same at every isolation level. What the level changes is whether a plain read takes S at all and when S is released: after the read at Read Committed, at commit from Repeatable Read up. X is always kept until commit. Walk the highlighted arrow of this tick and compare two levels."
+            }
+          ],
+          "structure": {
+            "title": "The isolation level decides when S is let go",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "levels",
+                "label": "T1 reads row 1, then writes it",
+                "columns": [
+                  "level",
+                  "after_the_read",
+                  "at_the_write",
+                  "at_commit"
+                ],
+                "rows": [
+                  {
+                    "id": "ru",
+                    "cells": [
+                      "Read Uncommitted",
+                      "no lock",
+                      "takes X",
+                      "X released"
+                    ]
+                  },
+                  {
+                    "id": "rc",
+                    "cells": [
+                      "Read Committed",
+                      "S released",
+                      "takes X",
+                      "X released"
+                    ],
+                    "tone": "accent"
+                  },
+                  {
+                    "id": "rr",
+                    "cells": [
+                      "Repeatable Read",
+                      "S kept",
+                      "S becomes X",
+                      "X released"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "si",
+                    "cells": [
+                      "Snapshot",
+                      "no lock",
+                      "takes X",
+                      "X released"
+                    ]
+                  },
+                  {
+                    "id": "ser",
+                    "cells": [
+                      "Serializable",
+                      "S kept, and the gap",
+                      "S becomes X",
+                      "X released"
+                    ],
+                    "tone": "warn"
+                  }
+                ]
+              }
+            ],
+            "caption": "Only a level that keeps S has an upgrade, and so an upgrade deadlock. X is kept until commit at every level."
+          }
+        },
+        {
+          "id": "many-rows",
+          "title": "Many rows, below the limit",
+          "description": "T1 updates **3,750 rows** in one transaction and holds 3,750 row locks. That is below 5,000, so they stay **row locks**. T2 updates row 9,999 and **does not wait**.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 5, 'text'))",
+          "prompt": "Show the cost and the benefit of row locks: thousands of locks in memory, but the rest of the table stays free. Ask the learner to predict what changes with 7,500 rows.",
+          "camera": {
+            "position": [
+              4,
+              -2.4,
+              25
+            ],
+            "target": [
+              4,
+              -2.4,
+              0
+            ]
+          },
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "structure": {
+            "title": "3,750 row locks, and room for T2",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "orders",
+                "title": "orders",
+                "frame": true,
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "t1",
+                    "title": "rows 1 to 3,750",
+                    "text": "X × 3,750 by T1",
+                    "tone": "bad"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "free",
+                    "title": "rows 3,751 to 9,998",
+                    "text": "not locked"
+                  },
+                  {
+                    "kind": "box",
+                    "id": "t2",
+                    "title": "row 9,999",
+                    "text": "X by T2: no waiting",
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "Below 5,000, every row keeps its own lock. That uses memory, but leaves the other rows free."
+          }
+        },
+        {
+          "id": "escalation",
+          "title": "Escalation: row locks become one table lock",
+          "description": "Same statement, **7,500 rows**. At 5,000 row locks the database swaps them all for **one X lock on the table**. Memory drops from 5,001 locks to 1, but T2 now **waits** for row 9,999, which T1 never touches.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 6, 'text'))",
+          "prompt": "Walk through the escalation tick: 5,000 row locks dropped, IX on the table becomes X, the whole picture turns amber. Then show T2 waiting for a row that T1 never uses. Ask why the database accepts that. Let the learner set Case to the first one with 8 steps of rows: reads escalate to S, and other readers still get in.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 6,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "structure": {
+            "title": "Escalation: 5,000 small locks become one big one",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "swap",
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "group",
+                    "id": "before",
+                    "title": "before",
+                    "frame": true,
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "items": [
+                      {
+                        "kind": "box",
+                        "id": "b1",
+                        "title": "the table",
+                        "text": "IX"
+                      },
+                      {
+                        "kind": "box",
+                        "id": "b2",
+                        "title": "rows 1 to 5,000",
+                        "text": "X × 5,000",
+                        "tone": "bad"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "group",
+                    "id": "after",
+                    "title": "after",
+                    "frame": true,
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "items": [
+                      {
+                        "kind": "box",
+                        "id": "a1",
+                        "title": "the table",
+                        "text": "X: all 10,000 rows",
+                        "tone": "warn"
+                      },
+                      {
+                        "kind": "box",
+                        "id": "a2",
+                        "title": "rows",
+                        "text": "no locks needed"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "box",
+                "id": "T2",
+                "title": "T2",
+                "text": "wants row 9,999: waits",
+                "tone": "warn"
+              }
+            ],
+            "links": [
+              {
+                "from": "before",
+                "to": "after",
+                "label": "swap"
+              },
+              {
+                "from": "T2",
+                "to": "a1",
+                "label": "blocked by",
+                "tone": "warn",
+                "line": "dashed"
+              }
+            ],
+            "caption": "The database saves memory. The price is that T2 waits for a row that T1 never uses."
+          }
+        },
+        {
+          "id": "escalation-refused",
+          "title": "Escalation refused: someone is in the table",
+          "description": "T2 has already changed row 9,999, so it holds **IX** on the table. At 5,000 locks T1 asks for X on the table and is **refused**. It **does not wait**: it keeps its row locks and tries again at 6,250, and at 7,500, when T2 has gone and it succeeds.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 7, 'text'))",
+          "prompt": "Explain that escalation is an optimization, not a requirement: if it cannot be had at once, the statement carries on with row locks and tries again after 1,250 more. Point out that the same UPDATE can therefore block others one day and not the next, depending on who else was in the table.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 4,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 7,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "structure": {
+            "title": "Refused twice, then granted",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "tries",
+                "label": "T1 asks for X on the table",
+                "columns": [
+                  "row_locks",
+                  "T2_holds",
+                  "answer"
+                ],
+                "rows": [
+                  {
+                    "id": "a",
+                    "cells": [
+                      "5,000",
+                      "IX",
+                      "refused, goes on"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "b",
+                    "cells": [
+                      "6,250",
+                      "IX",
+                      "refused, goes on"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "c",
+                    "cells": [
+                      "7,500",
+                      "nothing",
+                      "escalated"
+                    ],
+                    "tone": "accent"
+                  }
+                ]
+              }
+            ],
+            "caption": "T1 never waits for the table lock. Between the second and third try, T2 commits."
+          }
+        },
+        {
+          "id": "in-batches",
+          "title": "Avoid it: work in batches",
+          "description": "The same 7,500 rows, **2,500 at a time** with a commit after each. T1 never holds more than 2,500 row locks, so it **never escalates**, and T2 **does not wait**.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 8, 'text'))",
+          "prompt": "Explain the standard fix for large updates and deletes: small batches, each its own transaction. Ask what is lost: the whole job is no longer atomic, so it must be safe to stop in the middle and continue.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 5,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 6,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 0,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "structure": {
+            "title": "Three small transactions instead of a big one",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "batches",
+                "label": "T1, one batch at a time",
+                "columns": [
+                  "batch",
+                  "rows",
+                  "locks_at_most",
+                  "then"
+                ],
+                "rows": [
+                  {
+                    "id": "b1",
+                    "cells": [
+                      "1",
+                      "1 to 2,500",
+                      "2,500",
+                      "commit"
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "b2",
+                    "cells": [
+                      "2",
+                      "2,501 to 5,000",
+                      "2,500",
+                      "commit"
+                    ],
+                    "tone": "good"
+                  },
+                  {
+                    "id": "b3",
+                    "cells": [
+                      "3",
+                      "5,001 to 7,500",
+                      "2,500",
+                      "commit"
+                    ],
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "Each commit lets every lock go, so the count never reaches 5,000. The job is no longer all-or-nothing."
+          }
+        },
+        {
+          "id": "never-escalates",
+          "title": "PostgreSQL: row locks stay row locks",
+          "description": "The same 7,500-row update on **PostgreSQL**. A row lock is **written on the row itself**, not kept in lock memory, so there is nothing to save and **no escalation**. T2 does not wait. MySQL/InnoDB and Oracle do not escalate either.",
+          "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 9, 'text'))",
+          "prompt": "Contrast the designs: SQL Server keeps every row lock in memory, so it limits them; PostgreSQL marks the row version, which costs a disk write but no lock memory. Be precise: PostgreSQL calls the table-level intent lock ROW EXCLUSIVE, and its Serializable predicate locks (which never block) can be promoted from rows to pages to tables.",
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "lockcase",
+              "label": "Case",
+              "min": 0,
+              "max": 6,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbEscCase(lockcase)"
+            },
+            {
+              "id": "rows",
+              "label": "Rows T1 uses",
+              "min": 0,
+              "max": 8,
+              "step": 1,
+              "default": 6,
+              "reset": true,
+              "valueExpr": "dbEscRows(rows)"
+            },
+            {
+              "id": "level",
+              "label": "Isolation",
+              "min": 0,
+              "max": 4,
+              "step": 1,
+              "default": 2,
+              "reset": true,
+              "valueExpr": "dbLevel(level)"
+            },
+            {
+              "id": "dbms",
+              "label": "Database",
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "default": 1,
+              "reset": true,
+              "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "structure": {
+            "title": "Where is the row lock kept?",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "dbs",
+                "label": "one UPDATE of 7,500 rows",
+                "columns": [
+                  "database",
+                  "row_lock_kept",
+                  "escalates",
+                  "T2_row_9999"
+                ],
+                "rows": [
+                  {
+                    "id": "ss",
+                    "cells": [
+                      "SQL Server",
+                      "in lock memory",
+                      "yes, at 5,000",
+                      "waits"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "pg",
+                    "cells": [
+                      "PostgreSQL",
+                      "on the row itself",
+                      "never",
+                      "does not wait"
+                    ],
+                    "tone": "good"
+                  }
+                ]
+              }
+            ],
+            "caption": "No lock memory is used per row, so PostgreSQL has nothing to save. InnoDB and Oracle keep row locks too."
           }
         }
       ]

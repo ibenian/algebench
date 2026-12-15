@@ -44,6 +44,14 @@
     "dbBegin": { "signature": "dbBegin(profile, level)", "description": "The statement that starts a transaction at an isolation level in the selected database (BEGIN ISOLATION LEVEL ..., SET TRANSACTION ...; START TRANSACTION;, or a plain BEGIN where there is no level to set)." },
     "dbFamily": { "signature": "dbFamily(mechanism)", "description": "The algorithm a concurrency-control mechanism runs: lock, occ, mvcc or single." },
     "dbOp": { "signature": "dbOp(ops, name)", "description": "1 when an operation kind (read, write, commit, abort, retry, ...) happened this tick." },
+    "dbEscTrace": { "signature": "dbEscTrace(lockcase, rows, dbms, level)", "description": "Per-tick rows (0..36) of the lock-escalation model: T1 locks rows × 1,250 rows (0 = one row) of a 10,000-row table while T2 meets it. lockcase 0..6 (read, write, read to write, bulk update, busy table, batches, T1 alone on one row); level 0..4 (as dbLevel, default Repeatable Read) decides whether a plain read locks and for how long; dbms 0 SQL Server (escalates at 5,000 row locks), 1 PostgreSQL (never)." },
+    "dbEscCase": { "signature": "dbEscCase(n)", "description": "Title of a lock-escalation case." },
+    "dbEscCaseId": { "signature": "dbEscCaseId(n)", "description": "Id of a lock-escalation case (code file suffix)." },
+    "dbEscRows": { "signature": "dbEscRows(rows)", "description": "How many rows T1 uses, as text: '1 row', '7,500 rows'." },
+    "dbEscDb": { "signature": "dbEscDb(dbms)", "description": "Database name for the lock-escalation model, and whether it escalates." },
+    "dbEscLine": { "signature": "dbEscLine(file, current, opref)", "description": "Active SQL line of a lock-escalation case's file when it is the current case; 0 otherwise." },
+    "dbEscCaption": { "signature": "dbEscCaption(frame, rows, guide)", "description": "Markdown caption: the guide, a note when a moved slider changes nothing in this case, then what happened at this tick." },
+    "dbEscContext": { "signature": "dbEscContext(frame, rows, load)", "description": "Compact factual state of the lock-escalation model for the AI tutor." },
     "dbLaneColor": { "signature": "dbLaneColor(code)", "description": "Color for a lane code: 0 empty, 1 pending, 2 done, 3 waiting, 4 running, 5 committed, 6 aborted, 7 anomaly." }
   }
 }

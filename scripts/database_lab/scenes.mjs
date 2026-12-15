@@ -3,6 +3,7 @@
 import { DB, LAB, SCENARIO, T, slider } from './util.mjs';
 import { board, matrix } from './board.mjs';
 import { algorithmDag, lockTreeDag } from './algorithms.mjs';
+import { escalationScene } from './escalation.mjs';
 import { anomalyPairs, CONDITIONS_TABLE, LEVELS_TABLE, QUERY_TABLE } from './anomalies.mjs';
 
 const { FRAMES, ORDER_SLOTS } = LAB.limits;
@@ -112,7 +113,7 @@ The exclusive lock is **always** kept until the transaction ends. The shared loc
 
 **The board** (the other steps). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.
 
-> Next scene: what goes wrong when these locks are missing, or are released too early.`;
+> Next scene: the other kinds of lock, and what happens when one statement locks thousands of rows.`;
 
 const RC = 2, RR = 3; // `guard` values
 const lockSteps = [
@@ -354,6 +355,7 @@ export const SCENES = [
         steps: lockSteps.map(st => ({ ...st, sliders: [...load(PICK.locks, st.scenario), S.guard(st.guard)] })),
         views: [{ name: 'Lock table', position: [-9, -5, 22], target: [-9, -5, 0] }],
     }),
+    escalationScene,
     () => txScene({
         id: 'anomalies', title: 'Concurrency Anomalies', tickFirst: true, // long guides: levels and conditions
         description: 'Watch each classic anomaly happen with no isolation, see which levels allow or prevent it, and replay it with each way to prevent it.',

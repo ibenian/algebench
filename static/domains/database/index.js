@@ -1250,10 +1250,304 @@
     }
     function dbOp(ops, name) { return listOf(ops).some(o => String(o).endsWith(':' + name) || o === name) ? 1 : 0; }
 
+    // ── Lock types and escalation ────────────────────────────────────────────
+    // A second small model, of locks only: one table of 10,000 rows, T1 running one statement over many of them, and T2
+    // meeting it. Lock modes, their compatibility and the escalation rule are SQL Server's (checked every 1,250 new locks,
+    // taken from 5,000, refused without waiting when another transaction's table lock conflicts).
+    const ESC_ROWS = 10000, ESC_CHUNK = 1250, ESC_LIMIT = 5000, ESC_COLS = 10, ESC_LOADS = ESC_ROWS / ESC_CHUNK;
+    const ESC_CELL = ESC_CHUNK / ESC_COLS, ESC_T2_ROW = 9999;
+    // mode: what T1 takes on each row. other: what T2 does ('same': T1's statement on row 1, 'row': writes row 9,999,
+    // 'table': reads the whole table, 'none': there is no T2). writes: T1 then writes what it read. single: one row only. first: T2 is there before T1. batch: chunks T1 locks before it commits.
+    const ESC_CASES = [
+        { id: 'read-rows', title: 'T1 reads, T2 reads too', mode: 'S', other: 'same',
+            story: 'T1 reads rows, and T2 reads row 1 as well. The isolation level decides how long their shared locks stay.' },
+        { id: 'write-rows', title: 'T1 writes, T2 reads the whole table', mode: 'X', other: 'table',
+            story: 'T1 writes rows. T2 then wants a shared lock on the whole table.' },
+        { id: 'read-to-write', title: 'Both read a row to write it', mode: 'U', other: 'same',
+            story: 'T1 and T2 each read row 1 in order to write it, and say so when they read.' },
+        { id: 'bulk-update', title: 'T1 updates many rows, T2 one other', mode: 'X', other: 'row',
+            story: 'T1 updates many rows in one transaction. T2 then updates row 9,999.' },
+        { id: 'busy-table', title: 'T2 is already writing a row', mode: 'X', other: 'row', first: true,
+            story: 'T2 has updated row 9,999 and not committed yet. T1 then updates many rows.' },
+        { id: 'batches', title: 'T1 updates in batches of 2,500', mode: 'X', other: 'row', batch: 2,
+            story: 'T1 updates many rows, committing after every 2,500. T2 updates row 9,999.' },
+        { id: 'one-row', title: 'T1 alone: reads a row, then writes it', mode: 'S', other: 'none', writes: true, single: true,
+            story: 'T1 reads row 1, writes it and commits. Nobody else is there: watch how its lock on the row changes.' },
+    ];
+    const ESC_INDEX = new Map(ESC_CASES.map((c, i) => [c.id, i]));
+    const ESC_DBS = [{ label: 'SQL Server: escalates', who: 'SQL Server' }, { label: 'PostgreSQL: never escalates', who: 'PostgreSQL' }];
+    // [held][asked]: granted together. Table and row locks use one matrix; U is never asked for on the table.
+    const LOCK_FITS = { IS: { IS: 1, IX: 1, S: 1, U: 1, X: 0 }, IX: { IS: 1, IX: 1, S: 0, U: 0, X: 0 }, S: { IS: 1, IX: 0, S: 1, U: 1, X: 0 },
+        U: { IS: 1, IX: 0, S: 1, U: 0, X: 0 }, X: { IS: 0, IX: 0, S: 0, U: 0, X: 0 } };
+    // What a plain read does to its row, by isolation level (LEVELS): whether it locks, and for how long the lock stays.
+    const ESC_READS = [{ lock: false, rule: 'not taken at this level' }, { lock: true, rule: 'only while reading' }, { lock: true, keep: true, rule: 'until commit' },
+        { lock: false, rule: 'not taken: old version' }, { lock: true, keep: true, rule: 'commit, also on ranges' }];
+    const ESC_HINTS = ['READUNCOMMITTED', 'READCOMMITTED', 'REPEATABLEREAD', null, 'SERIALIZABLE'];
+    const ESC_RR = 2;
+    /** Whether the isolation level changes anything: only SQL Server's plain reads (writes and U keep their locks to commit; FOR SHARE asks for one by name). */
+    const escLevelMatters = (c, never) => c.mode === 'S' && !never;
+    const escCase = v => ESC_CASES[ESC_INDEX.has(String(v)) ? ESC_INDEX.get(String(v)) : clampInt(v, 0, ESC_CASES.length - 1)];
+    const commas = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+    const rowsText = n => n === 1 ? '1 row' : commas(n) + ' rows';
+    const escCache = new Map();
+
+    function escRun(which, load, db, level) {
+        const c = escCase(which), n = c.single ? 0 : clampInt(load, 0, ESC_LOADS), never = clampInt(db, 0, 1) === 1;
+        const iso = level == null ? ESC_RR : clampInt(level, 0, LEVELS.length - 1), key = [c.id, clampInt(load, 0, ESC_LOADS), never, iso].join();
+        // A slider that was moved and changes nothing in this case: the caption says why.
+        const unused = [c.single && clampInt(load, 0, ESC_LOADS) ? 'This case uses **one row**, whatever *Rows T1 uses* says.' : '',
+            iso === ESC_RR || escLevelMatters(c, never) ? '' : '**Isolation** changes nothing here: ' + (c.mode !== 'S' ? `${c.mode === 'U' && !never ? 'U and X are' : 'X is'} kept until commit at every level.`
+                : c.writes ? 'a plain SELECT in PostgreSQL locks no row at any level.' : 'FOR SHARE asks for the lock by name, and keeps it until commit.')].filter(Boolean).join(' ');
+        if (escCache.has(key)) return escCache.get(key);
+        // PostgreSQL has no update lock: SELECT … FOR UPDATE takes the exclusive one.
+        const mode = never && c.mode === 'U' ? 'X' : c.mode, intent = mode === 'S' ? 'IS' : 'IX', big = mode === 'S' ? 'S' : 'X';
+        const take = c.mode === 'S' ? 'read' : c.mode === 'U' ? 'update' : 'write';
+        // A plain read in PostgreSQL never locks its row; the read-rows case asks for the lock (FOR SHARE) and keeps it.
+        const reads = c.mode !== 'S' ? ESC_READS[ESC_RR] : never ? ESC_READS[c.writes ? 3 : ESC_RR] : ESC_READS[iso];
+        const t1 = [];
+        const chunks = n || 1, per = c.batch && n ? c.batch : chunks;
+        for (let i = 0; i < chunks; i += per) {
+            if (reads.lock) t1.push({ op: 'intent' });
+            for (let k = i; k < Math.min(chunks, i + per); k++) t1.push({ op: 'lock', k });
+            if (c.mode === 'U' || c.writes) t1.push({ op: 'convert' });
+            t1.push({ op: 'commit' });
+        }
+        const t2 = c.other === 'none' ? [] : c.other === 'table' ? [{ op: 'table' }, { op: 'commit' }]
+            : [...(c.other === 'same' && !reads.lock ? [] : [{ op: 'intent' }]), { op: 'row' }, ...(c.other === 'same' && c.mode === 'U' ? [{ op: 'convert' }] : []), { op: 'commit' }];
+        const t2Mode = c.other === 'row' ? 'X' : mode, t2Row = c.other === 'same' ? 1 : ESC_T2_ROW;
+        const s = { table: ['', ''], count: 0, from: 1, upTo: 0, kind: mode, escalated: false, refused: 0, checkedAt: 0, t2Row: '', waits: ['', ''],
+            pc: [0, 0], done: ['', ''], changed: 0, waitTicks: 0, escalations: 0, path: [], info: {}, peak: 0, held: 'none', states: ['none'], said: {} };
+        const rows = [], cell = r => Math.floor((r - 1) / ESC_CELL);
+        const rowIn = r => s.count > 0 && !s.escalated && r >= s.from && r <= s.upTo;
+        const walk = (path, info) => { s.path = path; s.info = info; };
+        const node = kind => 'take-' + kind;
+        // T1's lock on its rows as a state: none, s, u, x, or table (one lock over all of them). `states`: the way it went this tick.
+        const rules = { none: 'nothing locked', s: never ? 'only with FOR SHARE' : ESC_READS[iso].rule, u: never ? 'no U lock here' : 'until it writes', x: 'until commit, always',
+            table: never ? 'never happens here' : 'one lock, until commit', released: 'others may go on' };
+        function become(...to) {
+            const from = s.held === 'released' ? 'none' : s.held;
+            s.states = [from, ...to].filter((x, i, all) => x !== all[i - 1]);
+            s.held = to[to.length - 1];
+        }
+
+        function snap(text, opref) {
+            const codes = [], texts = [];
+            for (let i = 0; i < ESC_LOADS * ESC_COLS; i++) {
+                let code = 0, label = '';
+                const first = i * ESC_CELL + 1;
+                if (s.changed >= first && take !== 'read' && s.changed > 1) code = 6;
+                if (rowIn(first)) { code = { S: 1, U: 2, X: 3 }[s.kind]; label = s.kind; }
+                if (s.escalated) { code = 5; label = s.table[0]; }
+                if (c.other === 'table' && s.table[1] === 'S') { code = 1; label = 'S'; }
+                if (i === cell(t2Row) && c.other !== 'table' && c.other !== 'none') {
+                    if (s.t2Row) { const both = rowIn(t2Row); code = { S: 1, U: 2, X: 4 }[s.t2Row]; label = both ? s.kind + ' ' + s.t2Row : s.t2Row; }
+                    else if (s.waits[1]) { code = 7; label = rowIn(t2Row) ? s.kind + ' T2' : 'T2'; }
+                }
+                codes.push(code); texts.push(label);
+            }
+            const grid = list => Array.from({ length: ESC_LOADS }, (_, r) => list.slice(r * ESC_COLS, (r + 1) * ESC_COLS));
+            // PostgreSQL writes a row lock on the row, so only table locks use its lock memory.
+            const memory = (s.table[0] ? 1 : 0) + (s.table[1] ? 1 : 0) + (never ? 0 : s.count + (s.t2Row ? 1 : 0));
+            s.peak = Math.max(s.peak, memory);
+            const onRows = !s.escalated && s.count ? (s.count === 1 ? s.kind : `${s.kind}\n${commas(s.count)}`) : '';
+            const state = i => i && c.other === 'none' ? 'not here' : s.done[i] || (s.waits[i] ? 'waits' : s.table[i] ? 'running' : 'not started');
+            s.said = s.said || {};
+            rows.push({ tick: rows.length, text, brief: text, opref: opref || '', done: s.done[0] && s.done[1] ? 1 : 0, scenario: c.title, database: ESC_DBS[never ? 1 : 0].who,
+                cellCodes: grid(codes), cellText: grid(texts),
+                lockGrid: [[s.table[0], onRows, s.waits[0]], [s.table[1], s.t2Row, s.waits[1]]],
+                lockCodes: [[lockCode(s.table[0]), onRows ? lockCode(s.kind) : 0, s.waits[0] ? 5 : 0], [lockCode(s.table[1]), lockCode(s.t2Row), s.waits[1] ? 5 : 0]],
+                t1State: state(0), t2State: state(1), t1Runs: opref && opref[1] === '1' ? 1 : 0, t2Runs: opref && opref[1] === '2' ? 1 : 0, t2Waits: s.waits[1] ? 1 : 0,
+                unused, statePath: s.states.slice(), stateInfo: Object.assign({}, rules, s.said), level: escLevelMatters(c, never) ? LEVELS[iso] : '',
+                lockPath: s.path.slice(), lockInfo: Object.assign({}, s.info), escalated: s.escalated ? 1 : 0,
+                m_locks: memory, m_rows: s.escalated ? 0 : s.count, m_escalations: s.escalations, m_refused: s.refused, m_waits: s.waitTicks, m_peak: s.peak });
+        }
+        const lockCode = m => ({ '': 0, IS: 1, S: 1, U: 2, IX: 3, X: 4 })[m];
+
+        /** T1's next operation; false when it has to wait. */
+        function runT1() {
+            const op = t1[s.pc[0]], ref = 'T1:work';
+            if (s.check) return escalate();
+            if (op.op === 'intent') {
+                if (s.table[1] && !LOCK_FITS[s.table[1]][intent]) return blocked(0, 'T2', `T1 asks for **${intent}** on the table, but T2 holds **${s.table[1]}** on it: T1 waits.`, ref);
+                s.table[0] = intent; s.waits[0] = ''; s.from = s.changed > 1 ? s.changed + 1 : 1;
+                walk(['ask', node(take)], { [node(take)]: `T1: ${intent} on the table` });
+                snap(`T1 takes **${intent}** on the table: "I am going to ${intent === 'IS' ? 'read' : 'change'} some rows here."`, ref);
+            } else if (op.op === 'lock') {
+                const last = n ? (op.k + 1) * ESC_CHUNK : 1, first = n ? op.k * ESC_CHUNK + 1 : 1, size = last - first + 1;
+                if (!reads.lock || !reads.keep) {
+                    s.upTo = last;
+                    const which = n ? `rows ${commas(first)} to ${commas(last)}` : 'row 1';
+                    if (reads.lock) { become('s', 'released'); walk(['ask', node(take), 'many?', 'stay'], { [node(take)]: `T1: ${intent} on the table`, 'many?': 'T1 keeps none', stay: 'each freed after reading' }); }
+                    else { become('none'); s.said = { none: never || iso === 3 ? 'reads an old version' : 'reads without a lock' }; walk(['ask', node(take)], { [node(take)]: 'T1: no row lock' }); }
+                    snap(reads.lock ? `T1 reads ${which}: it takes **S** on ${n ? 'each row' : 'the row'} and lets it go **as soon as it has read it**.${n ? ' It never holds many.' : ''}`
+                        : never || iso === 3 ? `T1 reads ${which} from a **snapshot**: the last committed version, and **no lock** on the row.` : `T1 reads ${which} with **no lock** at all. It may even see a value that is not committed.`, ref);
+                } else if (s.escalated) {
+                    s.upTo = last; become('table');
+                    snap(`T1 ${take === 'read' ? 'reads' : take === 'update' ? 'reads' : 'changes'} rows ${commas(first)} to ${commas(last)} and takes **no new locks**: its ${big} on the table covers them.`, ref);
+                } else {
+                    if (s.t2Row && t2Row >= first && t2Row <= last && !LOCK_FITS[s.t2Row][mode]) return blocked(0, 'T2', `T1 reaches row ${commas(t2Row)}, which T2 has locked with **${s.t2Row}**: T1 waits.`, ref);
+                    s.waits[0] = ''; s.count += size; s.upTo = last; become(mode.toLowerCase());
+                    const full = s.count >= ESC_LIMIT && s.count - s.checkedAt >= ESC_CHUNK;
+                    walk(['ask', node(take), 'many?', ...(full && !never ? [] : ['stay'])], { [node(take)]: `T1: ${intent} on the table`,
+                        'many?': `T1 has ${commas(s.count)}`, stay: never && s.count >= ESC_LIMIT ? 'never escalates here' : `${mode} on ${rowsText(s.count)}` });
+                    s.check = full && !never;
+                    snap(n ? `T1 locks rows ${commas(first)} to ${commas(last)} with **${mode}**. It now holds ${commas(s.count)} row locks${s.check ? `: ${s.count === ESC_LIMIT ? 'the limit' : 'over the limit'} of 5,000` : never && s.count >= ESC_LIMIT ? ', written on the rows themselves, so there is no limit' : ''}.`
+                        : `T1 locks row 1 with **${mode}**${c.mode === 'S' && iso === 4 && !never ? ', and the gap beside it, so that no new row can appear there.' : c.writes ? ' and keeps it until commit.' : mode === 'U' ? ': "I am reading it, and I will write it."' : never && c.mode === 'U' ? ': FOR UPDATE takes the exclusive lock at once.' : '.'}`, ref);
+                }
+            } else if (op.op === 'convert') {
+                if (c.writes) {
+                    const had = s.count > 0;
+                    s.table[0] = 'IX'; s.count = 1; s.upTo = 1; s.kind = 'X'; become('x');
+                    walk(['ask', node('write'), 'many?', 'stay'], { [node('write')]: 'T1: IX on the table', 'many?': 'T1 has 1', stay: 'X on 1 row' });
+                    snap(had ? 'T1 writes the row: its **S** becomes **X** (an upgrade), and IS on the table becomes **IX**. Nobody else holds S, so it does not wait.'
+                        : 'T1 writes the row. It holds no lock on it, so it takes **X** from nothing. ' + (iso === 3 && !never ? 'Had someone else changed the row since the snapshot, T1 would be aborted.' : 'Someone else could have changed the row since T1 read it.'), 'T1:write');
+                } else if (become(s.escalated ? 'table' : 'x'), s.escalated || s.kind === 'X') snap(`T1 writes ${rowsText(n * ESC_CHUNK || 1)}. ${s.escalated ? 'Its X on the table' : 'Its X'} already allows it.`, 'T1:write');
+                else { s.kind = 'X'; snap(`T1 writes ${n ? 'the rows' : 'the row'}: its **U** becomes **X**. Nobody else could hold U, so it does not wait.`, 'T1:write'); }
+            } else {
+                const freed = !s.count && !s.escalated ? s.table[0] ? `its ${s.table[0]} on the table; the row was free already` : '' : s.escalated ? `its ${big} on the table` : n ? `all ${commas(s.count)} row locks` : 'its locks';
+                if (take !== 'read' || c.writes) s.changed = s.upTo;
+                if (s.held !== 'released' && (s.count || s.escalated)) become('released'); else s.states = [s.held];
+                s.table[0] = ''; s.count = 0; s.escalated = false; s.checkedAt = 0; s.kind = mode;
+                const end = s.pc[0] === t1.length - 1;
+                if (end) s.done[0] = 'committed';
+                snap(`T1 commits${end ? '' : ' this batch'}${freed ? ` and releases ${freed}` : '. It held no locks'}.`, 'T1:commit');
+            }
+            s.pc[0]++;
+            return true;
+        }
+        function escalate() {
+            s.check = false; s.checkedAt = s.count;
+            const at = { [node(take)]: `T1: ${intent} on the table`, 'many?': `T1 has ${commas(s.count)}` };
+            if (s.table[1] && !LOCK_FITS[s.table[1]][big]) {
+                s.refused++;
+                walk(['ask', node(take), 'many?', 'others?', 'refused'], Object.assign(at, { 'others?': `T2 holds ${s.table[1]}`, refused: `try ${s.refused} refused` }));
+                snap(`**Escalation refused.** T1 asks for **${big}** on the table, but T2 holds **${s.table[1]}** there. T1 does not wait: it keeps its row locks and tries again after 1,250 more.`, 'T1:work');
+            } else {
+                const had = s.count;
+                s.escalated = true; s.escalations++; become('table'); s.table[0] = big; s.count = 0;
+                walk(['ask', node(take), 'many?', 'others?', 'escalated'], Object.assign(at, { 'others?': s.table[1] ? `T2's ${s.table[1]} is fine` : 'nobody', escalated: `${commas(had)} locks → 1 ${big}` }));
+                snap(`**Escalation.** T1's ${intent} on the table becomes **${big}**, and its ${commas(had)} row locks are dropped: one lock now covers all 10,000 rows.`, 'T1:work');
+            }
+            return true;
+        }
+        /** T2's next operation; false when it has to wait. */
+        function runT2() {
+            const op = t2[s.pc[1]], ref = 'T2:work', theirs = t2Mode === 'S' ? 'IS' : 'IX', kind = c.other === 'row' ? 'write' : take;
+            if (op.op === 'intent') {
+                walk(['ask', node(kind)], { [node(kind)]: `T2: ${theirs} on the table` });
+                if (s.table[0] && !LOCK_FITS[s.table[0]][theirs]) return blocked(1, 'T1', `T2 only wants row ${commas(t2Row)}, but needs **${theirs}** on the table first, and T1 holds **${s.table[0]}** on all of it: T2 waits.`, ref);
+                s.waits[1] = ''; s.table[1] = theirs;
+                snap(`T2 takes **${theirs}** on the table.${s.table[0] ? ` It goes with T1's ${s.table[0]}.` : ''}`, ref);
+            } else if (op.op === 'table') {
+                walk(['ask', 'take-table'], { 'take-table': 'T2: S on the table' });
+                if (s.table[0] && !LOCK_FITS[s.table[0]].S) return blocked(1, 'T1', `T2 wants **S** on the whole table. One look at T1's **${s.table[0]}** there is enough: some row is being changed, so T2 waits.`, ref);
+                s.waits[1] = ''; s.table[1] = 'S';
+                snap('T2 takes **S** on the whole table: one lock, and no row locks at all.', ref);
+            } else if (op.op === 'row') {
+                walk(['ask', node(kind), 'many?', 'stay'], { [node(kind)]: `T2: ${theirs} on the table`, 'many?': 'T2 has 1', stay: `T2: ${t2Mode} on row ${commas(t2Row)}` });
+                if (rowIn(t2Row) && !LOCK_FITS[s.kind][t2Mode]) return blocked(1, 'T1', `T2 asks for **${t2Mode}** on row ${commas(t2Row)}, but T1 holds **${s.kind}** on it: T2 waits${t2Mode === 'U' ? ', before it has read anything' : ''}.`, ref);
+                s.waits[1] = '';
+                if (c.other === 'same' && !(reads.lock && reads.keep)) {
+                    snap(reads.lock ? 'T2 reads row 1 too: **S** on the row, gone as soon as it has read it.' : 'T2 reads row 1 too, with no lock.', ref);
+                    s.pc[1]++;
+                    return true;
+                }
+                s.t2Row = t2Mode;
+                snap(`T2 locks row ${commas(t2Row)} with **${t2Mode}**${rowIn(t2Row) ? `, next to T1's ${s.kind}: they go together` : s.escalated ? `: T1's ${big} on the table allows it` : s.table[0] ? ": T1 has not locked that row, so T2 does not wait" : ''}.`, ref);
+            } else if (op.op === 'convert') { if (s.t2Row === 'U') { s.t2Row = 'X'; snap('T2 writes the row: its **U** becomes **X**.', 'T2:write'); } else snap('T2 writes the row. Its X already allows it.', 'T2:write'); }
+            else { const had2 = s.table[1] || s.t2Row; s.table[1] = ''; s.t2Row = ''; s.done[1] = 'committed'; snap(had2 ? 'T2 commits and releases its locks.' : 'T2 commits. It held no locks.', 'T2:commit'); }
+            s.pc[1]++;
+            return true;
+        }
+        function blocked(i, by, text, ref) {
+            const fresh = !s.waits[i];
+            s.waits[i] = by;
+            if (fresh) snap(text, ref);
+            return false;
+        }
+
+        if (c.other === 'none') s.done[1] = 'committed';
+        walk([], {});
+        snap(c.story);
+        const over = i => s.pc[i] >= [t1, t2][i].length;
+        for (let guard = 0; guard < 200 && !(over(0) && over(1)); guard++) {
+            const before = rows.length;
+            s.said = {}; s.states = [s.held];
+            const at = over(0) ? null : t1[s.pc[0]].op, last = !over(0) && !t1.slice(s.pc[0]).some(o => o.op === 'lock');
+            let t2Turn;
+            if (over(1)) t2Turn = false;
+            else if (over(0)) t2Turn = true;
+            // There first: holds its row until T1 was refused twice, is stuck on it, or is about to finish.
+            else if (c.first) t2Turn = s.pc[1] < t2.length - 1 || s.refused >= 2 && !s.check || !!s.waits[0] || (last && !s.check);
+            // Or arrives when T1 has all its locks, and steps aside once it waits.
+            else t2Turn = last && !s.check && (at === 'commit' || at === 'convert') && !s.waits[1];
+            (t2Turn ? runT2 : runT1)();
+            if (rows.length > before && (s.waits[0] || s.waits[1])) { s.waitTicks++; rows[rows.length - 1].m_waits = s.waitTicks; }
+        }
+        const finished = c.other === 'none' ? 'T1 has finished.' : 'Both transactions have finished.';
+        while (rows.length <= FRAMES) rows.push(Object.assign({}, rows[rows.length - 1], { tick: rows.length, text: finished, brief: finished, opref: '', statePath: rows[rows.length - 1].statePath.slice(-1), t1Runs: 0, t2Runs: 0 }));
+        if (escCache.size >= 128) escCache.delete(escCache.keys().next().value);
+        escCache.set(key, rows);
+        return rows;
+    }
+
+    /** SQL of an escalation case, in SQL Server's words, and what PostgreSQL writes where it differs: { source, lines, postgres: { line: text }, levels: { line: text at each level } }. */
+    function renderEscSql(which) {
+        const c = escCase(which), out = [], lines = {}, postgres = {}, levels = {};
+        const add = (text, ref, pg) => { out.push(text); if (ref) lines[ref] = out.length; if (pg) postgres[out.length] = pg; };
+        const session = (tx, kind, where) => {
+            add(`-- ── Session ${tx} ──────────────────────────────`);
+            add('BEGIN TRANSACTION;');
+            if (kind === 'S') {
+                const at = ESC_READS.map((r, i) => `SELECT total FROM orders${ESC_HINTS[i] ? ` WITH (${ESC_HINTS[i]})` : ''} WHERE ${where};  -- ${i === 3 ? 'in a SNAPSHOT transaction: no row lock' : !r.lock ? 'no row lock' : r.keep ? 'keeps S until commit' : 'S, only while reading'}`);
+                add(at[ESC_RR], tx + ':work', c.writes ? `SELECT total FROM orders WHERE ${where};  -- no row lock, at any level` : `SELECT total FROM orders WHERE ${where} FOR SHARE;  -- keeps a shared lock until commit`);
+                levels[out.length] = at;
+                if (c.writes) add(`UPDATE orders SET total = :total WHERE ${where};`, tx + ':write');
+            }
+            if (kind === 'U') {
+                add(`SELECT total FROM orders WITH (UPDLOCK) WHERE ${where};  -- U: read now, write later`, tx + ':work', `SELECT total FROM orders WHERE ${where} FOR UPDATE;  -- exclusive at once: PostgreSQL has no U lock`);
+                add(`UPDATE orders SET total = :total WHERE ${where};`, tx + ':write');
+            }
+            if (kind === 'X') add(`UPDATE orders SET status = 'archived' WHERE ${where};`, tx + ':work');
+            if (kind === 'table') add('SELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);  -- S on the whole table', tx + ':work', 'LOCK TABLE orders IN SHARE MODE;  -- S on the whole table, then SELECT SUM(total)');
+            add(c.batch && tx === 'T1' ? 'COMMIT;  -- then the next 2,500 rows, until none are left' : 'COMMIT;', tx + ':commit');
+            add('');
+        };
+        add(`-- ${c.title}: ${c.story}`);
+        add('-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.');
+        add('');
+        session('T1', c.mode, c.single ? 'id = 1' : c.batch ? 'id > :done AND id <= :done + 2500' : 'id <= :n');
+        if (c.other !== 'none') session('T2', c.other === 'same' ? c.mode : c.other === 'table' ? 'table' : 'X', c.other === 'same' ? 'id = 1' : 'id = 9999');
+        return { source: out.join('\n'), lines, postgres, levels };
+    }
+    function dbEscTrace(which, load, db, level) { return escRun(which, load, db, level); }
+    function dbEscCase(n) { return escCase(n).title; }
+    function dbEscCaseId(n) { return escCase(n).id; }
+    function dbEscRows(load) { return rowsText(clampInt(load, 0, ESC_LOADS) * ESC_CHUNK || 1); }
+    function dbEscDb(n) { return ESC_DBS[clampInt(n, 0, ESC_DBS.length - 1)].label; }
+    /** Code tab: active line of case `file`'s SQL while `current` is the case shown. */
+    function dbEscLine(file, current, opref) { return escCase(file) === escCase(current) && opref ? renderEscSql(escCase(file).id).lines[String(opref)] || 0 : 0; }
+    function dbEscCaption(frame, rows, guide) {
+        rows = rowsOf(rows);
+        const f = clampInt(frame, 0, rows.length - 1), row = rows[f];
+        return [guide ? String(guide) : '', row ? row.unused : '', row && f ? `**Tick ${f}**: ${row.text}` : ''].filter(Boolean).join('\n\n');
+    }
+    /** Compact factual state for the AI tutor. */
+    function dbEscContext(frame, rows, load) {
+        rows = rowsOf(rows);
+        const f = clampInt(frame, 0, rows.length - 1), row = rows[f];
+        if (!row) return '';
+        const tx = i => `T${i + 1} (${i ? row.t2State : row.t1State}): table lock ${row.lockGrid[i][0] || 'none'}, row locks ${row.lockGrid[i][1].replace('\n', ' × ') || 'none'}${row.lockGrid[i][2] ? ', waits for ' + row.lockGrid[i][2] : ''}`;
+        return [`Case: ${row.scenario}. ${row.unused ? row.unused + ' ' : ''}Database: ${row.database}. ${row.level ? `Isolation level: ${row.level}. ` : ''}T1 uses ${dbEscRows(load)} of 10,000 (one row when it is alone). T1's row lock: ${row.statePath.join(' → ')}. Tick ${f}.`, tx(0), tx(1),
+            `Locks in memory: ${row.m_locks} (most so far ${row.m_peak}). Escalations: ${row.m_escalations}, refused: ${row.m_refused}. Wait ticks: ${row.m_waits}.`,
+            `History:\n${rows.slice(1, f + 1).map(r => `t${r.tick}: ${r.text}`).join('\n')}`].join('\n');
+    }
+
     const api = { dbTrace, dbLevelTrace, dbGuardTrace, dbGuard, dbMechTrace, dbEngine, dbErrors, dbMechanism, dbLevel, dbProfile, dbProfileNote, dbScenario, dbScenarioId, dbStory, dbTxCount,
         dbOrder, dbOrderText, dbCell, dbText, dbAt, dbCount, dbLaneColor, dbMatrix, dbMatrixText, dbMatrixRow, dbMechMatrix, dbMechMatrixText, dbMechMatrixRow,
-        dbCaption, dbContext, dbSqlLine, dbBegin, dbFamily, dbOp, dbHit, dbHop, dbInfo };
+        dbCaption, dbContext, dbSqlLine, dbBegin, dbFamily, dbOp, dbHit, dbHop, dbInfo,
+        dbEscTrace, dbEscCase, dbEscCaseId, dbEscRows, dbEscDb, dbEscLine, dbEscCaption, dbEscContext };
     if (typeof window !== 'undefined' && window.AlgeBenchDomains) window.AlgeBenchDomains.register('database', api);
-    if (typeof globalThis !== 'undefined') globalThis.__databaseLab = { SCENARIOS, ENGINES, PROFILES, MECHANISMS, LEVELS, renderSql, run, serialRun,
-        COLORS: { lane: LANE_COLORS, version: VERSION_COLORS, edge: EDGE_COLORS }, limits: { MAX_TX, MAX_OPS, MAX_KEYS, VERSION_SLOTS, ORDER_SLOTS, FRAMES } };
+    if (typeof globalThis !== 'undefined') globalThis.__databaseLab = { SCENARIOS, ENGINES, PROFILES, MECHANISMS, LEVELS, renderSql, run, serialRun, ESC_CASES, renderEscSql,
+        COLORS: { lane: LANE_COLORS, version: VERSION_COLORS, edge: EDGE_COLORS }, limits: { MAX_TX, MAX_OPS, MAX_KEYS, VERSION_SLOTS, ORDER_SLOTS, FRAMES, ESC_LOADS, ESC_COLS } };
 })();

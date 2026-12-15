@@ -283,3 +283,73 @@ test('a schedule with every slot cleared runs round-robin, not the scenario defa
     // No schedule at all still means the scenario's own.
     assert.equal(api.dbOrderText(0, 0), 'T1 T2 T1 T1 T2 T2');
 });
+
+const escEnd = (id, load, db = 0) => api.dbEscTrace(id, load, db).at(-1);
+const escText = (id, load, db = 0) => [...api.dbEscTrace(id, load, db)].map(r => r.text).join('\n');
+
+test('every escalation case finishes at every size, on both databases, with all locks released', () => {
+    for (const c of lab.ESC_CASES) for (let load = 0; load <= lab.limits.ESC_LOADS; load++) for (const db of [0, 1]) {
+        const rows = api.dbEscTrace(c.id, load, db), r = rows.at(-1);
+        assert.equal(rows.length, lab.limits.FRAMES + 1);
+        assert.equal(r.done, 1, `${c.id} ${load} ${db}`);
+        assert.equal(r.m_locks, 0);
+        assert.deepEqual([r.t1State, r.t2State], ['committed', c.other === 'none' ? 'not here' : 'committed']);
+    }
+});
+
+test('row locks escalate from 5,000 up, in one transaction, on SQL Server only', () => {
+    for (let load = 0; load <= 8; load++) {
+        const many = load * 1250 >= 5000;
+        for (const id of ['read-rows', 'bulk-update', 'read-to-write']) assert.equal(escEnd(id, load).m_escalations, many ? 1 : 0, `${id} ${load}`);
+        assert.equal(escEnd('batches', load).m_escalations, 0);
+        for (const c of lab.ESC_CASES) assert.equal(escEnd(c.id, load, 1).m_escalations, 0);
+    }
+    // Reads end as S on the table, which another reader may join; writes as X, which nobody may.
+    assert.match(escText('read-rows', 8), /IS on the table becomes \*\*S\*\*/);
+    assert.equal(escEnd('read-rows', 8).m_waits, 0);
+    assert.ok(escEnd('bulk-update', 6).m_waits > 0);
+    assert.equal(escEnd('bulk-update', 3).m_waits, 0);
+    assert.equal(escEnd('bulk-update', 6, 1).m_waits, 0);
+    // PostgreSQL's row locks take no lock memory.
+    assert.equal(escEnd('bulk-update', 6, 1).m_peak, 2);
+});
+
+test('a refused escalation does not wait: the statement goes on and tries again', () => {
+    const r = escEnd('busy-table', 7);
+    assert.deepEqual([r.m_refused, r.m_escalations, r.m_waits], [2, 1, 0]);
+});
+
+test('two transactions that read to write never deadlock, and each case has its running SQL line', () => {
+    assert.match(escText('read-to-write', 0), /T2 waits, before it has read anything/);
+    for (const c of lab.ESC_CASES) {
+        const { source, lines } = lab.renderEscSql(c.id), text = source.split('\n');
+        for (const r of api.dbEscTrace(c.id, 6, 0)) if (r.opref) assert.ok(text[lines[r.opref] - 1], `${c.id} ${r.opref}`);
+    }
+});
+
+test('the isolation level decides whether a read locks and when S is released; X always stays until commit', () => {
+    const ways = (level, db = 0) => [...api.dbEscTrace('one-row', 0, db, level)].map(r => r.statePath.join('>')).filter(p => p.includes('>'));
+    const [RU, RC, RR, SI, SER] = [0, 1, 2, 3, 4], fresh = ['none>x', 'x>released'], upgrade = ['none>s', 's>x', 'x>released'];
+    assert.deepEqual([RU, RC, RR, SI, SER].map(l => ways(l)), [fresh, ['none>s>released', ...fresh], upgrade, fresh, upgrade]);
+    // PostgreSQL's plain SELECT locks no row at any level.
+    for (const l of [RU, RC, RR, SI, SER]) assert.deepEqual(ways(l, 1), fresh);
+    // Only a read that keeps its locks can escalate.
+    assert.deepEqual([RU, RC, RR, SI, SER].map(l => api.dbEscTrace('read-rows', 8, 0, l).at(-1).m_escalations), [0, 0, 1, 0, 1]);
+    // Writes and update locks do the same at every level.
+    for (const id of ['write-rows', 'read-to-write', 'bulk-update', 'busy-table', 'batches']) for (const l of [RU, RC, SI, SER])
+        assert.deepEqual([...api.dbEscTrace(id, 6, 0, l)].map(r => r.text), [...api.dbEscTrace(id, 6, 0, RR)].map(r => r.text), `${id} ${l}`);
+    for (const c of lab.ESC_CASES) for (let load = 0; load <= 8; load++) for (const l of [RU, RC, RR, SI, SER]) {
+        const r = api.dbEscTrace(c.id, load, 0, l).at(-1);
+        assert.deepEqual([r.done, r.m_locks], [1, 0], `${c.id} ${load} ${l}`);
+    }
+});
+
+test('a slider that changes nothing in a case is explained in the caption, once it is moved', () => {
+    const caption = (...args) => api.dbEscCaption(0, api.dbEscTrace(...args), '');
+    for (const c of lab.ESC_CASES) assert.equal(caption(c.id, 0, 0, 2), '');
+    assert.match(caption('one-row', 6, 0, 2), /uses \*\*one row\*\*/);
+    assert.match(caption('bulk-update', 6, 0, 1), /X is kept until commit at every level/);
+    assert.match(caption('read-to-write', 0, 0, 1), /U and X are kept/);
+    assert.equal(caption('read-rows', 6, 0, 1), '');
+    assert.match(caption('read-rows', 6, 1, 1), /FOR SHARE/);
+});

@@ -13,6 +13,7 @@ import { ROOT, LAB, T, readExample, lineIn } from './util.mjs';
 import { PICK, SCENES } from './scenes.mjs';
 import { GLOSSARY } from './glossary.mjs';
 import { ALGORITHMS, algorithmCodeFile } from './algorithms.mjs';
+import { escalationCodeFiles } from './escalation.mjs';
 import { withIllustrations } from './illustrations.mjs';
 
 const OUT = join(ROOT, 'scenes', 'draft', 'database-systems-lab.json');
@@ -59,6 +60,7 @@ function codeFiles(scenes) {
             ...retryLines.map(([op, needle]) => at(op, needle))].join(', ') + ']',
         locations: steps.filter(st => st.retry).flatMap(st => retryLines.map(([, needle, label]) => ({ line: lineIn(retry, needle), scene: st.scene, step: st.step, label }))),
     });
+    files.push(...escalationCodeFiles(scenes.find(s => s.id === 'lock-escalation')));
     files.push(...Object.keys(ALGORITHMS).map(algorithmCodeFile));
     return files;
 }

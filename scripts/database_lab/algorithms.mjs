@@ -111,7 +111,7 @@ export const ALGORITHMS = {
 
 // The lock rule as a decision tree: every case of the locks scene is one way down, and each leaf its result. The trace records
 // the way the latest request took (row.lockPath). Same block and edge shapes as above, without code.
-const GRANTED = '#6fbf8b', WAITS = '#e7be63', ABORTED = '#e0675a';
+export const GRANTED = '#6fbf8b', WAITS = '#e7be63', ABORTED = '#e0675a';
 export const LOCK_TREE = {
     blocks: [
         ['ask', 'New lock request', 'ask', [1.5, 0], 'client', 'S to read · X to write'],
@@ -134,25 +134,27 @@ export const LOCK_TREE = {
 };
 // Small blocks and a close camera: a block's text stops growing with it at about this height.
 const TREE_W = 4.9, TREE_H = 1.7, TREE_ROW = 2.9, TREE_SPAN = 21;
-/** The lock decision tree as a system_dag at `origin`, its left edge. */
-export function lockTreeDag(origin) {
-    const LOCK_PATH = T('lockPath'), LOCK_INFO = T('lockInfo');
-    const byId = Object.fromEntries(LOCK_TREE.blocks.map(b => [b[0], b])), pitch = (TREE_SPAN - TREE_W) / 3;
-    const used = LOCK_TREE.edges.flatMap(([a, ap, b, bp]) => [a + ap, b + bp]);
+/** A decision tree of locks (blocks and edges as in LOCK_TREE) as a system_dag at `origin`, its left edge. */
+export function decisionDag(tree, origin, { id: dagId, label: title, prompt, path = 'lockPath', info = 'lockInfo' }) {
+    const LOCK_PATH = T(path), LOCK_INFO = T(info);
+    const byId = Object.fromEntries(tree.blocks.map(b => [b[0], b])), pitch = (TREE_SPAN - TREE_W) / 3;
+    const used = tree.edges.flatMap(([a, ap, b, bp]) => [a + ap, b + bp]);
     return {
-        type: 'system_dag', id: 'lock-tree', label: 'Who waits? Every case, and its result', pipeRadius: 0.035, origin,
-        blocks: LOCK_TREE.blocks.map(([id, label, node, [c, r], kind, idle, color]) => ({
+        type: 'system_dag', id: dagId, label: title, pipeRadius: 0.035, origin,
+        blocks: tree.blocks.map(([id, label, node, [c, r], kind, idle, color]) => ({
             id, label, kind, position: [TREE_W / 2 + c * pitch, -r * TREE_ROW, 0], size: [TREE_W, TREE_H, 0.16], ...(color ? { color } : {}),
             ports: PORTS.filter(p => used.includes(id + p.id)),
             textExpr: `dbInfo(${LOCK_INFO}, '${node}', '${idle}')`, highlightExpr: `dbHit(${LOCK_PATH}, '${node}')`,
         })),
-        connections: LOCK_TREE.edges.map(([from, fp, to, tp, label], i) => ({
+        connections: tree.edges.map(([from, fp, to, tp, label], i) => ({
             id: `${from}-${to}-${i}`, from: { block: from, port: fp }, to: { block: to, port: tp },
             activeExpr: `dbHop(${LOCK_PATH}, '${byId[from][2]}', '${byId[to][2]}')`, ...(label ? { label } : {}),
         })),
-        prompt: 'Explain this decision tree of row locks: is the row locked by another transaction, with which lock, and what does the new request want? Walk the highlighted path of the latest request to its result (granted, waits, or deadlock and abort), then compare it with the other leaves.',
+        prompt,
     };
 }
+export const lockTreeDag = origin => decisionDag(LOCK_TREE, origin, { id: 'lock-tree', label: 'Who waits? Every case, and its result',
+    prompt: 'Explain this decision tree of row locks: is the row locked by another transaction, with which lock, and what does the new request want? Walk the highlighted path of the latest request to its result (granted, waits, or deadlock and abort), then compare it with the other leaves.' });
 
 const PATH = T('path'), INFO = T('pathInfo');
 /** Expand the shorthand in an edge's activeExpr: PATH and HOP(a, b). */
