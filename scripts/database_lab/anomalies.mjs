@@ -27,7 +27,7 @@ function preventedText(id) {
  */
 export const ANOMALIES = [
     {
-        id: 'lost-update', name: 'Lost update', inQuery: '`FOR UPDATE`, atomic `UPDATE`, compare-and-set',
+        id: 'lost-update', name: 'Lost update', inQuery: '`FOR UPDATE`, atomic `UPDATE`, optimistic compare-and-set',
         levelsNote: 'MySQL\'s Repeatable Read is an exception: it allows it.',
         guide: 'Both read A = 100. T1 writes 70 and commits; T2 then writes 80 from its **stale** read and erases the committed withdrawal.',
         when: 'two transactions read the same row, compute the new value in the application, and write it back, and the second one read before the first committed.',
@@ -45,9 +45,9 @@ export const ANOMALIES = [
             { id: 'fix-lost-update-atomic', scenario: 'atomic-update', title: 'Atomic UPDATE (in the query)',
                 guide: '`SET v = v - 30` lets the **database** subtract, from the current row, under its write lock. No stale value exists: T2 waits, subtracts from 70, and leaves 50.\n\n- **Use it when** SQL can do the sum. A condition fits too: `AND v >= 30`.\n- **In practice:** it works at the default level of PostgreSQL, MySQL and SQL Server. At PostgreSQL\'s Repeatable Read, T2 aborts instead.',
                 prompt: 'Explain that read and write are one statement, so there is no gap and no application copy of the value. It is usually the simplest and fastest fix. With a guard such as AND v >= 30, the application checks the number of changed rows.' },
-            { id: 'fix-lost-update-compare-and-set', scenario: 'compare-and-set', title: 'Compare-and-set (in the query)',
-                guide: 'Each `UPDATE` adds `AND v = ` the value it read. T2 looks for 100 but finds 70: **0 rows change**, so the application rolls back and retries.\n\n- **Use it when** conflicts are rare, or the user thinks between the read and the write: no lock is held.\n- **In practice:** compare a `version` column, not the value, which could change and change back.',
-                prompt: 'Explain optimistic locking: no lock is kept between read and write; the WHERE clause detects the change. The database reports success with 0 rows changed, so forgetting to check the row count brings the bug back silently. Explain the ABA problem and why a version column that only grows avoids it. It works across requests, where a database transaction would not stay open. At MySQL Repeatable Read the UPDATE still checks the newest row, so it works, but the retry must be a new transaction to see the new value.' },
+            { id: 'fix-lost-update-compare-and-set', scenario: 'compare-and-set', title: 'Optimistic concurrency with compare-and-set (in the query)',
+                guide: '**Optimistic concurrency:** lock nothing, and check at the write that nothing changed. Each `UPDATE` adds `AND v = ` the value it read. T2 looks for 100 but finds 70: **0 rows change**, so the application rolls back and retries.\n\n- **Use it when** conflicts are rare, or the user thinks between the read and the write: no lock is held.\n- **In practice:** compare a `version` column, not the value, which could change and change back.',
+                prompt: 'Explain optimistic concurrency (also called optimistic locking), done here by the application: no lock is kept between read and write; the compare-and-set in the WHERE clause detects the change. Contrast with FOR UPDATE, the pessimistic way. A database can also do it itself, checking everything a transaction read at commit (OCC, in the Concurrency Control scene); this check covers only the row being written. The database reports success with 0 rows changed, so forgetting to check the row count brings the bug back silently. Explain the ABA problem and why a version column that only grows avoids it. It works across requests, where a database transaction would not stay open. At MySQL Repeatable Read the UPDATE still checks the newest row, so it works, but the retry must be a new transaction to see the new value.' },
         ],
     },
     {

@@ -230,7 +230,7 @@ const ANOMALIES = {
         caption: 'Read, subtract and write are one statement under one lock. The application sends “take 30”, not a balance it worked out earlier.',
     },
     'fix-lost-update-compare-and-set': {
-        title: 'Compare-and-set: write only if nothing changed', layout: 'column', gap: 'lg', align: 'center',
+        title: 'Optimistic concurrency: write only if nothing changed', layout: 'column', gap: 'lg', align: 'center',
         items: [
             table('tries', 'UPDATE … WHERE id = A AND v = what I read', ['who', 'it read', 'A now', 'rows changed'],
                 [row('t1', ['T1', '100', '100', '1'], 'good'), row('t2', ['T2', '100', '70', '0'], 'bad')]),
