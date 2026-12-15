@@ -5259,6 +5259,429 @@
         {"line": 11, "scene": "word-ladder", "step": "bidirectional", "snapshot": 13, "label": "Bidirectional · Grow the side from cog: dog, log (2 vs 2)."},
         {"line": 19, "scene": "word-ladder", "step": "bidirectional", "snapshot": 14, "label": "Bidirectional · do? gives dot, which the other search already reached: they meet. 4 + 1 = 5 words."}
       ]
+    },
+    {
+      "id": "islands",
+      "path": "interview/num_islands.py",
+      "language": "python",
+      "source": "def num_islands(grid):\n    rows, cols = len(grid), len(grid[0])\n\n    def sink(r, c):\n        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != '1':\n            return\n        grid[r][c] = '0'            # visited: it can never be counted again\n        sink(r + 1, c)\n        sink(r - 1, c)\n        sink(r, c + 1)\n        sink(r, c - 1)\n\n    count = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == '1':\n                count += 1          # land no island so far has reached\n                sink(r, c)\n    return count\n",
+      "sections": [
+        {"id": "ni-stop", "title": "Where a sink stops", "from": 1, "to": 6, "hint": "Off the grid, water, or sunk already: nothing to do. Check the bounds before reading the cell."},
+        {"id": "ni-sink", "title": "Sink it, then its four neighbours", "from": 7, "to": 12, "hint": "Sink the cell first, then call on each side. No diagonals.", "prompt": "Explain why the cell must be sunk before the four calls: what would two neighbouring land cells do to each other otherwise?"},
+        {"id": "ni-scan", "title": "Each land cell left is a new island", "from": 13, "to": 20, "hint": "Scan every cell. A 1 still there belongs to no island counted so far: count it, and sink all of it.", "prompt": "Explain why a 1 met by the scan is always a new island, and why two nested loops with a search inside still cost O(R · C)."}
+      ],
+      "annotations": [
+        {
+          "name": "num_islands",
+          "text": "Counts groups of `1`s joined up, down, left or right. $O(R \\cdot C)$ time; the recursion can hold $O(R \\cdot C)$ calls. It sinks the caller's grid.",
+          "concepts": {
+            "main": "dsa.number-of-islands",
+            "related": ["dsa.flood-fill", "dsa.dfs", "dsa.visited-set"]
+          },
+          "see": {"file": "islands-bfs", "label": "with a queue"}
+        },
+        {"name": "grid", "text": "Rows of `'1'` (land) and `'0'` (water). LeetCode gives **strings**, not numbers: comparing with `1` would find no land at all."},
+        {
+          "name": "sink",
+          "text": "Turns the whole island holding `(r, c)` to water: a flood fill.",
+          "concepts": {
+            "main": "dsa.flood-fill",
+            "related": ["dsa.dfs"]
+          }
+        },
+        {"name": "count", "text": "Islands found so far."},
+        {"line": 5, "text": "The bounds come first: `grid[-1][c]` is not an error in Python, it reads the last row, and would join the top edge to the bottom one."},
+        {
+          "line": 7,
+          "text": "The visited mark, kept in the grid itself. If the input must not change, keep a `seen` set instead: $O(R \\cdot C)$ more memory.",
+          "concepts": {"main": "dsa.visited-set"}
+        },
+        {"line": 18, "text": "On an all-land 300 × 300 grid this can go 90,000 calls deep; Python stops at about 1,000. Use a queue or your own stack there."}
+      ],
+      "structure": {
+        "title": "num_islands: the scan has just met the second island",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "grid",
+            "label": "grid",
+            "rows": [
+              [
+                {"value": "0", "tone": "good"},
+                {"value": "0", "tone": "good"},
+                "0",
+                "0",
+                {"value": "1", "tone": "accent"}
+              ],
+              [
+                {"value": "0", "tone": "good"},
+                "0",
+                "0",
+                {"value": "1", "tone": "accent"},
+                {"value": "1", "tone": "accent"}
+              ],
+              ["0", "0", "1", "0", "0"],
+              ["0", "0", "1", "1", "0"]
+            ],
+            "indices": true
+          },
+          {
+            "kind": "group",
+            "id": "now",
+            "layout": "column",
+            "gap": "md",
+            "align": "start",
+            "items": [
+              {"kind": "value", "id": "first", "label": "island 1", "value": "sunk, 3 cells", "tone": "good"},
+              {"kind": "value", "id": "count", "label": "count", "value": "1 → 2", "tone": "accent"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "grid.0.4", "to": "count", "label": "still 1: new", "tone": "accent"}
+        ],
+        "caption": "Sunk cells read 0, so the scan passes over them: every 1 it meets is a new island."
+      },
+      "recipe": {
+        "title": "Number of Islands: scan, count, sink",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Scan every cell", "text": "grid[r][c] == '1' → a new island: count += 1"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Sink all of it", "text": "sink(r, c): off the grid or not '1' → return", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Mark, then spread", "text": "grid[r][c] = '0' · sink the 4 neighbours"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Return count", "text": "O(R · C): each cell sunk at most once", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Touch an island, sink it. What is still land when you get there is new."
+      },
+      "locations": [
+        {"line": 13, "scene": "number-of-islands", "step": "optimal", "snapshot": 0, "label": "Scan and sink · 4 rows, 5 columns. Look at every cell once, left to right, top to bottom."},
+        {"line": 17, "scene": "number-of-islands", "step": "optimal", "snapshot": 1, "label": "Scan and sink · (0, 0) is still 1: no island so far reached it, so it is a new one. count = 1. Sink all of it."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 2, "label": "Scan and sink · Sink (0, 0): it belongs to island 1. Land beside it: (1, 0) below, (0, 1) right."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 3, "label": "Scan and sink · Sink (1, 0): it belongs to island 1. No land left beside it: go back."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 4, "label": "Scan and sink · sink(2, 0): water. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 5, "label": "Scan and sink · sink(0, 0): already sunk. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 6, "label": "Scan and sink · sink(1, 1): water. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 7, "label": "Scan and sink · sink(1, -1): off the grid. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 8, "label": "Scan and sink · sink(-1, 0): off the grid. Return."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 9, "label": "Scan and sink · Sink (0, 1): it belongs to island 1. No land left beside it: go back."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 10, "label": "Scan and sink · sink(1, 1): water. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 11, "label": "Scan and sink · sink(-1, 1): off the grid. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 12, "label": "Scan and sink · sink(0, 2): water. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 13, "label": "Scan and sink · sink(0, 0): already sunk. Return."},
+        {"line": 6, "scene": "number-of-islands", "step": "optimal", "snapshot": 14, "label": "Scan and sink · sink(0, -1): off the grid. Return."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 15, "label": "Scan and sink · (0, 1) is 0: sunk with island 1, already counted."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 16, "label": "Scan and sink · (0, 2) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 17, "label": "Scan and sink · (0, 3) is 0: water."},
+        {"line": 17, "scene": "number-of-islands", "step": "optimal", "snapshot": 18, "label": "Scan and sink · (0, 4) is still 1: no island so far reached it, so it is a new one. count = 2. Sink all of it."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 19, "label": "Scan and sink · Sink (0, 4): it belongs to island 2. Land beside it: (1, 4) below."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 20, "label": "Scan and sink · Sink (1, 4): it belongs to island 2. Land beside it: (1, 3) left."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 21, "label": "Scan and sink · Sink (1, 3): it belongs to island 2. No land left beside it: go back."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 22, "label": "Scan and sink · (1, 0) is 0: sunk with island 1, already counted."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 23, "label": "Scan and sink · (1, 1) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 24, "label": "Scan and sink · (1, 2) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 25, "label": "Scan and sink · (1, 3) is 0: sunk with island 2, already counted."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 26, "label": "Scan and sink · (1, 4) is 0: sunk with island 2, already counted."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 27, "label": "Scan and sink · (2, 0) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 28, "label": "Scan and sink · (2, 1) is 0: water."},
+        {"line": 17, "scene": "number-of-islands", "step": "optimal", "snapshot": 29, "label": "Scan and sink · (2, 2) is still 1: no island so far reached it, so it is a new one. count = 3. Sink all of it."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 30, "label": "Scan and sink · Sink (2, 2): it belongs to island 3. Land beside it: (3, 2) below."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 31, "label": "Scan and sink · Sink (3, 2): it belongs to island 3. Land beside it: (3, 3) right."},
+        {"line": 7, "scene": "number-of-islands", "step": "optimal", "snapshot": 32, "label": "Scan and sink · Sink (3, 3): it belongs to island 3. No land left beside it: go back."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 33, "label": "Scan and sink · (2, 3) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 34, "label": "Scan and sink · (2, 4) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 35, "label": "Scan and sink · (3, 0) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 36, "label": "Scan and sink · (3, 1) is 0: water."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 37, "label": "Scan and sink · (3, 2) is 0: sunk with island 3, already counted."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 38, "label": "Scan and sink · (3, 3) is 0: sunk with island 3, already counted."},
+        {"line": 16, "scene": "number-of-islands", "step": "optimal", "snapshot": 39, "label": "Scan and sink · (3, 4) is 0: water."},
+        {"line": 19, "scene": "number-of-islands", "step": "optimal", "snapshot": 40, "label": "Scan and sink · 3 islands. Each cell is scanned once and sunk at most once: O(R · C)."}
+      ]
+    },
+    {
+      "id": "islands-brute",
+      "path": "interview/num_islands_brute.py",
+      "language": "python",
+      "source": "def num_islands_brute(grid):\n    rows, cols = len(grid), len(grid[0])\n\n    def island_of(r, c):            # its whole island, searched from scratch\n        seen, stack = {(r, c)}, [(r, c)]\n        while stack:\n            x, y = stack.pop()\n            for near in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):\n                nr, nc = near\n                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == '1' and near not in seen:\n                    seen.add(near)\n                    stack.append(near)\n        return seen\n\n    count = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == '1' and min(island_of(r, c)) == (r, c):\n                count += 1          # count an island once, at its first cell\n    return count\n",
+      "sections": [
+        {"id": "ni-b-search", "title": "Search a whole island", "from": 1, "to": 14, "hint": "A stack and a seen set of its own, thrown away after each search."},
+        {"id": "ni-b-count", "title": "From every land cell", "from": 15, "to": 21, "hint": "An island is counted by one of its cells only: the first in scan order.", "prompt": "Explain how often an island of k cells is searched, and what that costs when the whole grid is land."}
+      ],
+      "annotations": [
+        {
+          "name": "num_islands_brute",
+          "text": "Searches the island again from every one of its cells. An island of $k$ cells costs $k^2$ visits: $O((R \\cdot C)^2)$ when all is land.",
+          "concepts": {
+            "main": "dsa.number-of-islands",
+            "related": ["dsa.dfs", "cs.time-complexity"]
+          },
+          "see": {"file": "islands", "label": "each cell once"}
+        },
+        {"name": "island_of", "text": "Every cell of the island holding `(r, c)`, found with a stack."},
+        {
+          "name": "seen",
+          "text": "The cells this search has reached. Forgotten when it returns, which is the waste.",
+          "concepts": {"main": "dsa.visited-set"}
+        },
+        {"line": 18, "text": "Tuples compare row first, then column, so `min` is the island's first cell in scan order."}
+      ],
+      "structure": {
+        "title": "num_islands_brute: how often each cell is visited",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "visits",
+            "label": "visits",
+            "rows": [
+              ["3", "3", "", "", "3"],
+              ["3", "", "", "3", "3"],
+              ["", "", "3", "", ""],
+              ["", "", "3", "3", ""]
+            ],
+            "indices": true
+          },
+          {"kind": "box", "id": "cost", "title": "27 visits", "text": "9 searches for 9 land cells", "tone": "bad"}
+        ],
+        "caption": "Every cell of an island starts a search of the whole island: k cells, k² visits."
+      },
+      "recipe": {
+        "title": "Number of Islands the slow way",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Every land cell", "text": "search its whole island, from scratch"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Count it once", "text": "only when this is the island's first cell", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Cost", "text": "an island of k cells: k searches of k cells", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"}
+        ],
+        "caption": "Right, but each search forgets what it saw. What if the mark stayed?"
+      },
+      "alternatives": [
+        {
+          "id": "islands",
+          "title": "Count the islands",
+          "prompt": "Compare how each makes sure an island is counted once: searched again from every cell, sunk by recursion, sunk from a queue, or kept as joined sets; what each costs in time and memory, and which can take land that is still being added.",
+          "members": [
+            {"function": "num_islands_brute", "label": "Search from every cell", "approach": "Searches the whole island again from each of its cells and counts it at the first. O((R · C)²) when all is land.", "when": "To say first in an interview; it changes nothing in the grid."},
+            {"file": "islands", "function": "num_islands", "label": "Scan and sink, recursive", "approach": "Each land cell the scan meets is a new island, sunk at once by a DFS. O(R · C), recursion up to R · C deep.", "when": "The answer expected: the shortest to write."},
+            {"file": "islands-bfs", "function": "num_islands_bfs", "label": "Scan and sink, with a queue", "approach": "The same scan, sinking from a queue instead of by recursion. O(R · C).", "when": "A large grid in Python, where the recursion would go too deep."},
+            {"file": "islands-union", "function": "num_islands2", "label": "Union-find", "approach": "Takes the land cells one at a time and joins each to the islands beside it: a few finds a cell. Returns the count after every one.", "when": "Land that appears over time (LC 305); for one fixed grid it is more code for the same cost."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "islands-bfs",
+      "path": "interview/num_islands_bfs.py",
+      "language": "python",
+      "source": "from collections import deque\n\n\ndef num_islands_bfs(grid):\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] != '1':\n                continue\n            count += 1\n            grid[r][c] = '0'\n            queue = deque([(r, c)])\n            while queue:\n                x, y = queue.popleft()\n                for nr, nc in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):\n                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == '1':\n                        grid[nr][nc] = '0'      # sunk when queued, not when taken\n                        queue.append((nr, nc))\n    return count\n",
+      "sections": [
+        {"id": "ni-q-scan", "title": "Scan for land", "from": 1, "to": 10, "hint": "As in the recursive version: every cell once, water and sunk cells skipped."},
+        {"id": "ni-q-start", "title": "A new island", "from": 11, "to": 13, "hint": "Count it, sink its first cell, and queue that cell."},
+        {"id": "ni-q-spread", "title": "Spread from the queue", "from": 14, "to": 21, "hint": "Take a cell; sink and queue each land neighbour.", "prompt": "Explain why a cell is sunk when it is queued: how many times could one cell enter the queue if it were sunk only when taken?"}
+      ],
+      "annotations": [
+        {
+          "name": "num_islands_bfs",
+          "text": "The same scan and sink, with a queue in place of recursion: nothing to overflow. $O(R \\cdot C)$ time; the queue holds about $\\min(R, C)$ cells.",
+          "concepts": {
+            "main": "dsa.number-of-islands",
+            "related": ["dsa.flood-fill", "dsa.bfs", "dsa.queue"]
+          },
+          "see": {"file": "islands", "label": "with recursion"}
+        },
+        {
+          "name": "queue",
+          "text": "Cells sunk whose neighbours are still to be looked at.",
+          "concepts": {
+            "main": "dsa.queue",
+            "related": ["dsa.bfs"]
+          }
+        },
+        {
+          "line": 18,
+          "text": "Marked as it joins. Marked only on leaving, a cell with two queued neighbours would be queued twice.",
+          "concepts": {"main": "dsa.visited-set"}
+        }
+      ],
+      "structure": {
+        "title": "num_islands_bfs: the first island, from (0, 0)",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "grid",
+            "label": "grid",
+            "indices": true,
+            "rows": [
+              [
+                {"value": "0", "tone": "good"},
+                {"value": "0", "tone": "good"},
+                "0",
+                "0",
+                "1"
+              ],
+              [
+                {"value": "0", "tone": "good"},
+                "0",
+                "0",
+                "1",
+                "1"
+              ],
+              ["0", "0", "1", "0", "0"],
+              ["0", "0", "1", "1", "0"]
+            ]
+          },
+          {
+            "kind": "queue",
+            "id": "queue",
+            "label": "queue",
+            "items": [
+              {"value": "(1, 0)", "tone": "good"},
+              {"value": "(0, 1)", "tone": "good"}
+            ]
+          }
+        ],
+        "caption": "Both neighbours are sunk the moment they are queued. No recursion, so a 300 × 300 island is no problem."
+      },
+      "recipe": {
+        "title": "Number of Islands with a queue",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Scan: '1' is a new island", "text": "count += 1 · sink it · queue = [it]"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "While the queue has cells", "text": "take one, look at its 4 neighbours"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Land? Sink it and queue it", "text": "at once, so it is queued only once", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Return count", "text": "O(R · C), no recursion", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Sink when queued, not when taken."
+      }
+    },
+    {
+      "id": "islands-union",
+      "path": "interview/num_islands2.py",
+      "language": "python",
+      "source": "def num_islands2(rows, cols, positions):\n    parent = {}                     # land cell -> its parent; a root is its own\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]   # halve the path on the way up\n            x = parent[x]\n        return x\n\n    count, counts = 0, []\n    for r, c in positions:\n        if (r, c) not in parent:    # the same cell may come twice\n            parent[(r, c)] = (r, c)\n            count += 1              # an island of its own, until it touches one\n            for near in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n                if near in parent:\n                    a, b = find((r, c)), find(near)\n                    if a != b:\n                        parent[a] = b\n                        count -= 1  # two islands become one\n        counts.append(count)\n    return counts\n",
+      "sections": [
+        {"id": "ni-u-find", "title": "Find a cell's root", "from": 1, "to": 9, "hint": "Follow parents up to the cell that is its own parent. Two cells with one root are one island."},
+        {"id": "ni-u-add", "title": "New land is a new island", "from": 10, "to": 14, "hint": "Skip a cell that is land already; otherwise it starts as its own root and the count goes up."},
+        {"id": "ni-u-join", "title": "Join the islands beside it", "from": 15, "to": 23, "hint": "For each land neighbour with a different root: point one root at the other, and the count goes down.", "prompt": "Explain why the count goes down by one only when the roots differ, and how one new cell can bring it down by three in total."}
+      ],
+      "annotations": [
+        {
+          "name": "num_islands2",
+          "text": "Number of Islands II (LC 305): the count after each cell turns to land. A few finds per cell, $O(\\log(R \\cdot C))$ each on average, instead of a scan of the grid per cell.",
+          "concepts": {
+            "main": "dsa.union-find",
+            "related": ["dsa.number-of-islands"]
+          },
+          "see": {"file": "islands", "label": "one fixed grid"}
+        },
+        {"name": "positions", "text": "The cells in the order they turn to land. One may appear twice."},
+        {
+          "name": "parent",
+          "text": "Land cell → its parent in its island's tree. Holds only land, so it also says which cells are land.",
+          "concepts": {"main": "dsa.union-find"}
+        },
+        {
+          "name": "find",
+          "text": "The root of the cell's tree: the one cell that stands for the whole island.",
+          "concepts": {"main": "dsa.union-find"}
+        },
+        {"name": "counts", "text": "The answer: one count per position."},
+        {"line": 6, "text": "Each cell passed on the way up is pointed at its grandparent, so the next find is shorter. Hanging the smaller tree under the larger as well makes a find almost $O(1)$."},
+        {"line": 18, "text": "The same root: the two are one island already, through another neighbour."}
+      ],
+      "structure": {
+        "title": "num_islands2: (1, 2) joins two islands",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "tree",
+            "id": "before",
+            "label": "root (2, 2)",
+            "root": {
+              "value": "(2, 2)",
+              "children": [
+                {"value": "(1, 2)", "tone": "accent"}
+              ]
+            }
+          },
+          {"kind": "box", "id": "other", "title": "(1, 3)", "text": "the root of the other island"},
+          {"kind": "value", "id": "count", "label": "count", "value": "4 → 3 → 2", "tone": "good"}
+        ],
+        "links": [
+          {"from": "before", "to": "other", "label": "parent[(2, 2)] = (1, 3)", "tone": "accent"}
+        ],
+        "caption": "New land adds one; each neighbour under a different root takes one away."
+      },
+      "recipe": {
+        "title": "Islands that appear: union-find",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "New land", "text": "parent[cell] = cell · count += 1 (land already: skip)"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Each land neighbour", "text": "a = find(cell) · b = find(near)"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Roots differ: join", "text": "parent[a] = b · count -= 1", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Record", "text": "counts.append(count)", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Plus one for the new cell, minus one for every island it connects."
+      },
+      "locations": [
+        {"line": 2, "scene": "number-of-islands", "step": "union-find", "snapshot": 0, "label": "Union-find · All water. Cells turn to land one at a time; after each one, how many islands are there?"},
+        {"line": 14, "scene": "number-of-islands", "step": "union-find", "snapshot": 1, "label": "Union-find · (0, 0) turns to land: an island of its own, its own root. count = 1."},
+        {"line": 21, "scene": "number-of-islands", "step": "union-find", "snapshot": 2, "label": "Union-find · After (0, 0): 1 island."},
+        {"line": 14, "scene": "number-of-islands", "step": "union-find", "snapshot": 3, "label": "Union-find · (0, 1) turns to land: an island of its own, its own root. count = 2."},
+        {"line": 19, "scene": "number-of-islands", "step": "union-find", "snapshot": 4, "label": "Union-find · Land left, (0, 0), in another island: root (0, 1) now points to root (0, 0). Two islands become one: count = 1."},
+        {"line": 21, "scene": "number-of-islands", "step": "union-find", "snapshot": 5, "label": "Union-find · After (0, 1): 1 island."},
+        {"line": 14, "scene": "number-of-islands", "step": "union-find", "snapshot": 6, "label": "Union-find · (1, 3) turns to land: an island of its own, its own root. count = 2."},
+        {"line": 21, "scene": "number-of-islands", "step": "union-find", "snapshot": 7, "label": "Union-find · After (1, 3): 2 islands."},
+        {"line": 14, "scene": "number-of-islands", "step": "union-find", "snapshot": 8, "label": "Union-find · (2, 2) turns to land: an island of its own, its own root. count = 3."},
+        {"line": 21, "scene": "number-of-islands", "step": "union-find", "snapshot": 9, "label": "Union-find · After (2, 2): 3 islands."},
+        {"line": 14, "scene": "number-of-islands", "step": "union-find", "snapshot": 10, "label": "Union-find · (1, 2) turns to land: an island of its own, its own root. count = 4."},
+        {"line": 19, "scene": "number-of-islands", "step": "union-find", "snapshot": 11, "label": "Union-find · Land below, (2, 2), in another island: root (1, 2) now points to root (2, 2). Two islands become one: count = 3."},
+        {"line": 19, "scene": "number-of-islands", "step": "union-find", "snapshot": 12, "label": "Union-find · Land right, (1, 3), in another island: root (2, 2) now points to root (1, 3). Two islands become one: count = 2."},
+        {"line": 21, "scene": "number-of-islands", "step": "union-find", "snapshot": 13, "label": "Union-find · After (1, 2): 2 islands."},
+        {"line": 14, "scene": "number-of-islands", "step": "union-find", "snapshot": 14, "label": "Union-find · (1, 1) turns to land: an island of its own, its own root. count = 3."},
+        {"line": 19, "scene": "number-of-islands", "step": "union-find", "snapshot": 15, "label": "Union-find · Land above, (0, 1), in another island: root (1, 1) now points to root (0, 0). Two islands become one: count = 2."},
+        {"line": 19, "scene": "number-of-islands", "step": "union-find", "snapshot": 16, "label": "Union-find · Land right, (1, 2), in another island: root (0, 0) now points to root (1, 3). Two islands become one: count = 1."},
+        {"line": 21, "scene": "number-of-islands", "step": "union-find", "snapshot": 17, "label": "Union-find · After (1, 1): 1 island."},
+        {"line": 12, "scene": "number-of-islands", "step": "union-find", "snapshot": 18, "label": "Union-find · (0, 1) is land already: nothing changes."},
+        {"line": 21, "scene": "number-of-islands", "step": "union-find", "snapshot": 19, "label": "Union-find · After (0, 1): 1 island."},
+        {"line": 22, "scene": "number-of-islands", "step": "union-find", "snapshot": 20, "label": "Union-find · [1, 1, 2, 3, 2, 1, 1]: the count after each cell, without ever scanning the grid again."}
+      ]
     }
   ],
   "codeDerivations": [
@@ -5507,6 +5930,117 @@
           }
         },
         {"id": "write-it", "title": "Write the sliding counter", "description": "counts maps (user, window number) to a count; allow reads this window's and the last, weights the last, refuses when the estimate reaches the limit, else counts the request.", "code": "class SlidingCounter:\n    def __init__(self, limit, window):\n        self.limit, self.window = limit, window\n        self.counts = {}                       # (user, window number) -> requests let through\n\n    def allow(self, user, now):\n        w = now // self.window\n        current = self.counts.get((user, w), 0)\n        previous = self.counts.get((user, w - 1), 0)\n        overlap = 1 - (now % self.window) / self.window\n        estimate = current + previous * overlap\n        if estimate >= self.limit:\n            return False\n        self.counts[(user, w)] = current + 1\n        return True"}
+      ]
+    },
+    {
+      "id": "ni-search-to-sink",
+      "title": "Sink each island once",
+      "intent": "optimize",
+      "from": {"file": "islands-brute", "function": "num_islands_brute"},
+      "to": {"file": "islands", "function": "num_islands"},
+      "description": "The brute force searches an island of k cells k times, because each search forgets what it saw. Mark the cells in the grid itself instead: sink the whole island the first time it is touched. Each cell is then sunk at most once, and any land the scan still meets is a new island: O(R · C).",
+      "concepts": ["dsa.number-of-islands", "dsa.flood-fill", "dsa.visited-set", "dsa.dfs"],
+      "steps": [
+        {
+          "id": "find-the-repeats",
+          "title": "Find the repeated work",
+          "description": "How many times is each cell of a three-cell island visited?",
+          "leap": {
+            "insight": "Every cell of an island starts a search of the whole island, so k cells cost k² visits.",
+            "reasoning": "seen belongs to one call of island_of and is thrown away when it returns. The next cell of the same island starts with an empty set and finds the same cells again.",
+            "expertPrompt": "Ask \"What does one search learn that the next one has to find again?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says an island of k cells is searched k times, because seen is forgotten.",
+            "visualization": {"focus": "the visits written in each cell", "scene": "number-of-islands", "step": "brute-force"}
+          }
+        },
+        {
+          "id": "leave-a-mark",
+          "title": "Leave a mark that stays",
+          "description": "What could the first search leave behind, so that the scan passes over the rest of the island?",
+          "leap": {
+            "insight": "Turn every cell of the island to water as it is found. The scan then meets the island only once, at its first cell.",
+            "reasoning": "The scan reaches the first cell of each island before any other, and sinks the rest at that moment. So a 1 the scan meets belongs to no island counted so far, and counting those cells counts the islands: the min(...) test is no longer needed.",
+            "expertPrompt": "Ask \"If the whole island were gone after the first visit, what would a 1 further on mean?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says each 1 the scan meets is a new island, and why none is counted twice.",
+            "visualization": {"focus": "the gold cells, the first of each island", "scene": "number-of-islands", "step": "insight"}
+          }
+        },
+        {"id": "sink-by-recursion", "title": "Let the calls be the stack", "description": "island_of kept its own stack and seen set. Now the grid is the seen set, and a recursive sink(r, c) needs no stack: it returns on water or off the grid, else sinks the cell and calls itself on the four neighbours."},
+        {"id": "write-it", "title": "Write the scan and the sink", "description": "For each cell still land: add one to count, then sink its island. Each cell is sunk once and looked at from at most four sides: O(R · C).", "code": "def num_islands(grid):\n    rows, cols = len(grid), len(grid[0])\n\n    def sink(r, c):\n        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != '1':\n            return\n        grid[r][c] = '0'            # visited: it can never be counted again\n        sink(r + 1, c)\n        sink(r - 1, c)\n        sink(r, c + 1)\n        sink(r, c - 1)\n\n    count = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == '1':\n                count += 1          # land no island so far has reached\n                sink(r, c)\n    return count"}
+      ]
+    },
+    {
+      "id": "ni-recursion-to-queue",
+      "title": "Sink without recursion",
+      "intent": "alternative",
+      "from": {"file": "islands", "function": "num_islands"},
+      "to": {"file": "islands-bfs", "function": "num_islands_bfs"},
+      "description": "On a large island the recursion goes one call deeper for nearly every cell, and Python stops at about 1,000. A queue of cells still to spread from does the same work without the calls: the same O(R · C), and nothing to overflow.",
+      "concepts": ["dsa.number-of-islands", "dsa.flood-fill", "dsa.bfs", "dsa.queue"],
+      "steps": [
+        {
+          "id": "how-deep",
+          "title": "See how deep the calls go",
+          "description": "How many calls can be waiting at once on a grid that is all land?",
+          "leap": {
+            "insight": "Up to one per cell: on an all-land 300 × 300 grid, as many as 90,000, far past Python's limit of about 1,000.",
+            "reasoning": "sink goes down first, then sideways, so one path can wind through the whole island before any call returns.",
+            "expertPrompt": "Ask \"In a grid of all land, when does the first call to sink return?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the depth can reach the number of land cells, and what Python does then.",
+            "visualization": {"focus": "the calls row as an island is sunk", "scene": "number-of-islands", "step": "optimal"}
+          }
+        },
+        {"id": "queue-the-cells", "title": "Keep the cells to spread from in a queue", "description": "The waiting calls only remember which cells still have neighbours to look at. Keep those cells in a deque: take one, look at its four neighbours, and add the ones that are land. The order changes from deepest first to nearest first; the island sunk is the same."},
+        {
+          "id": "mark-when-queued",
+          "title": "Sink a cell when it is queued",
+          "description": "When should a cell be turned to water: when it joins the queue, or when it is taken from it?",
+          "leap": {
+            "insight": "When it joins. Otherwise a cell with two queued neighbours is still land when the second one looks, and is queued twice.",
+            "reasoning": "Between joining and being taken a cell waits, and other cells look at it meanwhile. The mark must already be there.",
+            "expertPrompt": "Ask \"In a 2 × 2 block of land, how often would the far corner be queued if cells were sunk only when taken?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner finds the far corner is queued twice, once from each side.",
+            "visualization": {"focus": "the far corner of a block of land", "scene": "number-of-islands", "step": "optimal"}
+          }
+        },
+        {"id": "write-it", "title": "Write it with the queue", "description": "deque is imported from collections. Water is skipped with continue; each new island is counted, its first cell sunk and queued, and the loop spreads until the queue is empty.", "code": "def num_islands_bfs(grid):\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] != '1':\n                continue\n            count += 1\n            grid[r][c] = '0'\n            queue = deque([(r, c)])\n            while queue:\n                x, y = queue.popleft()\n                for nr, nc in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):\n                    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == '1':\n                        grid[nr][nc] = '0'      # sunk when queued, not when taken\n                        queue.append((nr, nc))\n    return count"}
+      ]
+    },
+    {
+      "id": "ni-fixed-to-growing",
+      "title": "Count while land keeps appearing",
+      "intent": "generalize",
+      "from": {"file": "islands", "function": "num_islands"},
+      "to": {"file": "islands-union", "function": "num_islands2"},
+      "description": "Now the cells turn to land one at a time and the count is wanted after each (LC 305). Scanning again every time is O(R · C) per cell. Keep the islands instead, as trees of cells with one root each: a new cell adds an island, and every neighbour under a different root joins two into one.",
+      "concepts": ["dsa.union-find", "dsa.number-of-islands"],
+      "steps": [
+        {
+          "id": "what-changes",
+          "title": "See how little one cell changes",
+          "description": "One cell turns to land. Which islands can that affect?",
+          "leap": {
+            "insight": "Only the ones beside it: at most four. Everything else in the grid stays as it was.",
+            "reasoning": "The count goes up by one for the new cell, and down by one for each different island it touches. Scanning the whole grid again finds out what was already known.",
+            "expertPrompt": "Ask \"When one cell turns to land, by how much can the count go up, and by how much down?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says up by one, then down by one for each different island beside it.",
+            "visualization": {"focus": "count as (1, 2) is added", "scene": "number-of-islands", "step": "union-find"}
+          }
+        },
+        {
+          "id": "one-root-each",
+          "title": "Give each island one name",
+          "description": "Two neighbours of the new cell may be in the same island or in two. How can you tell without searching?",
+          "leap": {
+            "insight": "Let each cell point to a parent, up to one root per island: the same root means the same island.",
+            "reasoning": "Joining two islands is then a single change: point one root at the other. No cell has to be relabelled, and find follows the parents to see the result.",
+            "expertPrompt": "Ask \"If every island had one cell that speaks for it, how would you join two islands?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the roots are compared, and that joining points one root at the other.",
+            "visualization": {"focus": "the arrows from each cell to its parent", "scene": "number-of-islands", "step": "union-find"}
+          }
+        },
+        {"id": "shorten-the-path", "title": "Keep the paths short", "description": "find points each cell it passes at its grandparent, so the next find from there is about half as long. Over many calls a find costs O(log(R · C)) on average."},
+        {"id": "write-it", "title": "Write the union-find", "description": "parent holds only land, so a cell already in it is skipped. A new cell is its own root and adds one; each land neighbour with a different root is joined and takes one away; the count is recorded after each position.", "code": "def num_islands2(rows, cols, positions):\n    parent = {}                     # land cell -> its parent; a root is its own\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]   # halve the path on the way up\n            x = parent[x]\n        return x\n\n    count, counts = 0, []\n    for r, c in positions:\n        if (r, c) not in parent:    # the same cell may come twice\n            parent[(r, c)] = (r, c)\n            count += 1              # an island of its own, until it touches one\n            for near in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):\n                if near in parent:\n                    a, b = find((r, c)), find(near)\n                    if a != b:\n                        parent[a] = b\n                        count -= 1  # two islands become one\n        counts.append(count)\n    return counts"}
       ]
     }
   ],
@@ -30272,9 +30806,779 @@
         ],
         "next": [
           {"id": "split-array", "name": "Next: 13. Split Array Largest Sum ▶", "color": "#3c4a5c", "x": 5.6, "y": -4.3}
+        ],
+        "ni_cells": [
+          {"x": -0.2, "y": 3.6, "v": "1", "isle": 0, "visits": "3"},
+          {"x": 0.8, "y": 3.6, "v": "1", "isle": 0, "visits": "3"},
+          {"x": 1.8, "y": 3.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": 2.8, "y": 3.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": 3.8, "y": 3.6, "v": "1", "isle": 1, "visits": "3"},
+          {"x": -0.2, "y": 2.6, "v": "1", "isle": 0, "visits": "3"},
+          {"x": 0.8, "y": 2.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": 1.8, "y": 2.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": 2.8, "y": 2.6, "v": "1", "isle": 1, "visits": "3"},
+          {"x": 3.8, "y": 2.6, "v": "1", "isle": 1, "visits": "3"},
+          {"x": -0.2, "y": 1.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": 0.8, "y": 1.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": 1.8, "y": 1.6, "v": "1", "isle": 2, "visits": "3"},
+          {"x": 2.8, "y": 1.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": 3.8, "y": 1.6, "v": "0", "isle": -1, "visits": ""},
+          {"x": -0.2, "y": 0.6000000000000001, "v": "0", "isle": -1, "visits": ""},
+          {"x": 0.8, "y": 0.6000000000000001, "v": "0", "isle": -1, "visits": ""},
+          {"x": 1.8, "y": 0.6000000000000001, "v": "1", "isle": 2, "visits": "3"},
+          {"x": 2.8, "y": 0.6000000000000001, "v": "1", "isle": 2, "visits": "3"},
+          {"x": 3.8, "y": 0.6000000000000001, "v": "0", "isle": -1, "visits": ""}
+        ],
+        "ni_dfs": [
+          {
+            "line": 13,
+            "message": "4 rows, 5 columns. Look at every cell once, left to right, top to bottom.",
+            "cur": -1,
+            "grid": ["1", "1", "0", "0", "1", "1", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 0,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "(0, 0) is still 1: no island so far reached it, so it is a new one. count = 1. Sink all of it.",
+            "cur": 0,
+            "grid": ["1", "1", "0", "0", "1", "1", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (0, 0): it belongs to island 1. Land beside it: (1, 0) below, (0, 1) right.",
+            "cur": 0,
+            "grid": ["0", "1", "0", "0", "1", "1", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0],
+            "stackText": ["(0, 0)"],
+            "calls": [18],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (1, 0): it belongs to island 1. No land left beside it: go back.",
+            "cur": 5,
+            "grid": ["0", "1", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 5],
+            "stackText": ["(0, 0)", "(1, 0)"],
+            "calls": [18, 8],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(2, 0): water. Return.",
+            "cur": 10,
+            "grid": ["0", "1", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 5, 10],
+            "stackText": ["(0, 0)", "(1, 0)", "(2, 0)"],
+            "calls": [18, 8, 8],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(0, 0): already sunk. Return.",
+            "cur": 0,
+            "grid": ["0", "1", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 5, 0],
+            "stackText": ["(0, 0)", "(1, 0)", "(0, 0)"],
+            "calls": [18, 8, 9],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(1, 1): water. Return.",
+            "cur": 6,
+            "grid": ["0", "1", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 5, 6],
+            "stackText": ["(0, 0)", "(1, 0)", "(1, 1)"],
+            "calls": [18, 8, 10],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(1, -1): off the grid. Return.",
+            "cur": -1,
+            "grid": ["0", "1", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 5, 4],
+            "stackText": ["(0, 0)", "(1, 0)", "(1, -1)"],
+            "calls": [18, 8, 11],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(-1, 0): off the grid. Return.",
+            "cur": -1,
+            "grid": ["0", "1", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, -5],
+            "stackText": ["(0, 0)", "(-1, 0)"],
+            "calls": [18, 9],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (0, 1): it belongs to island 1. No land left beside it: go back.",
+            "cur": 1,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 1],
+            "stackText": ["(0, 0)", "(0, 1)"],
+            "calls": [18, 10],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(1, 1): water. Return.",
+            "cur": 6,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 1, 6],
+            "stackText": ["(0, 0)", "(0, 1)", "(1, 1)"],
+            "calls": [18, 10, 8],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(-1, 1): off the grid. Return.",
+            "cur": -1,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 1, -4],
+            "stackText": ["(0, 0)", "(0, 1)", "(-1, 1)"],
+            "calls": [18, 10, 9],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(0, 2): water. Return.",
+            "cur": 2,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 1, 2],
+            "stackText": ["(0, 0)", "(0, 1)", "(0, 2)"],
+            "calls": [18, 10, 10],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(0, 0): already sunk. Return.",
+            "cur": 0,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, 1, 0],
+            "stackText": ["(0, 0)", "(0, 1)", "(0, 0)"],
+            "calls": [18, 10, 11],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 6,
+            "message": "sink(0, -1): off the grid. Return.",
+            "cur": -1,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [0, -1],
+            "stackText": ["(0, 0)", "(0, -1)"],
+            "calls": [18, 11],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(0, 1) is 0: sunk with island 1, already counted.",
+            "cur": 1,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(0, 2) is 0: water.",
+            "cur": 2,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(0, 3) is 0: water.",
+            "cur": 3,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 1,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "(0, 4) is still 1: no island so far reached it, so it is a new one. count = 2. Sink all of it.",
+            "cur": 4,
+            "grid": ["0", "0", "0", "0", "1", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (0, 4): it belongs to island 2. Land beside it: (1, 4) below.",
+            "cur": 4,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [4],
+            "stackText": ["(0, 4)"],
+            "calls": [18],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (1, 4): it belongs to island 2. Land beside it: (1, 3) left.",
+            "cur": 9,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [4, 9],
+            "stackText": ["(0, 4)", "(1, 4)"],
+            "calls": [18, 8],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (1, 3): it belongs to island 2. No land left beside it: go back.",
+            "cur": 8,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [4, 9, 8],
+            "stackText": ["(0, 4)", "(1, 4)", "(1, 3)"],
+            "calls": [18, 8, 11],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(1, 0) is 0: sunk with island 1, already counted.",
+            "cur": 5,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(1, 1) is 0: water.",
+            "cur": 6,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(1, 2) is 0: water.",
+            "cur": 7,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(1, 3) is 0: sunk with island 2, already counted.",
+            "cur": 8,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(1, 4) is 0: sunk with island 2, already counted.",
+            "cur": 9,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(2, 0) is 0: water.",
+            "cur": 10,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(2, 1) is 0: water.",
+            "cur": 11,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 2,
+            "result": ""
+          },
+          {
+            "line": 17,
+            "message": "(2, 2) is still 1: no island so far reached it, so it is a new one. count = 3. Sink all of it.",
+            "cur": 12,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (2, 2): it belongs to island 3. Land beside it: (3, 2) below.",
+            "cur": 12,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1],
+            "stack": [12],
+            "stackText": ["(2, 2)"],
+            "calls": [18],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (3, 2): it belongs to island 3. Land beside it: (3, 3) right.",
+            "cur": 17,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, -1, -1],
+            "stack": [12, 17],
+            "stackText": ["(2, 2)", "(3, 2)"],
+            "calls": [18, 8],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 7,
+            "message": "Sink (3, 3): it belongs to island 3. No land left beside it: go back.",
+            "cur": 18,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [12, 17, 18],
+            "stackText": ["(2, 2)", "(3, 2)", "(3, 3)"],
+            "calls": [18, 8, 10],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(2, 3) is 0: water.",
+            "cur": 13,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(2, 4) is 0: water.",
+            "cur": 14,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(3, 0) is 0: water.",
+            "cur": 15,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(3, 1) is 0: water.",
+            "cur": 16,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(3, 2) is 0: sunk with island 3, already counted.",
+            "cur": 17,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(3, 3) is 0: sunk with island 3, already counted.",
+            "cur": 18,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 16,
+            "message": "(3, 4) is 0: water.",
+            "cur": 19,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": ""
+          },
+          {
+            "line": 19,
+            "message": "3 islands. Each cell is scanned once and sunk at most once: O(R · C).",
+            "cur": -1,
+            "grid": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+            "isle": [0, 0, -1, -1, 1, 0, -1, -1, 1, 1, -1, -1, 2, -1, -1, -1, -1, 2, 2, -1],
+            "stack": [],
+            "stackText": [],
+            "calls": [],
+            "count": 3,
+            "result": "3"
+          }
+        ],
+        "ni_union": [
+          {
+            "line": 2,
+            "message": "All water. Cells turn to land one at a time; after each one, how many islands are there?",
+            "cur": -1,
+            "near": -1,
+            "count": 0,
+            "counts": [],
+            "at": -1,
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 14,
+            "message": "(0, 0) turns to land: an island of its own, its own root. count = 1.",
+            "cur": 0,
+            "near": -1,
+            "count": 1,
+            "counts": [],
+            "at": 0,
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 21,
+            "message": "After (0, 0): 1 island.",
+            "cur": 0,
+            "near": -1,
+            "count": 1,
+            "counts": [1],
+            "at": 0,
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 14,
+            "message": "(0, 1) turns to land: an island of its own, its own root. count = 2.",
+            "cur": 1,
+            "near": -1,
+            "count": 2,
+            "counts": [1],
+            "at": 1,
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 19,
+            "message": "Land left, (0, 0), in another island: root (0, 1) now points to root (0, 0). Two islands become one: count = 1.",
+            "cur": 1,
+            "near": 0,
+            "count": 1,
+            "counts": [1],
+            "at": 1,
+            "up": [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 21,
+            "message": "After (0, 1): 1 island.",
+            "cur": 1,
+            "near": -1,
+            "count": 1,
+            "counts": [1, 1],
+            "at": 1,
+            "up": [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 14,
+            "message": "(1, 3) turns to land: an island of its own, its own root. count = 2.",
+            "cur": 8,
+            "near": -1,
+            "count": 2,
+            "counts": [1, 1],
+            "at": 2,
+            "up": [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 21,
+            "message": "After (1, 3): 2 islands.",
+            "cur": 8,
+            "near": -1,
+            "count": 2,
+            "counts": [1, 1, 2],
+            "at": 2,
+            "up": [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 14,
+            "message": "(2, 2) turns to land: an island of its own, its own root. count = 3.",
+            "cur": 12,
+            "near": -1,
+            "count": 3,
+            "counts": [1, 1, 2],
+            "at": 3,
+            "up": [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 21,
+            "message": "After (2, 2): 3 islands.",
+            "cur": 12,
+            "near": -1,
+            "count": 3,
+            "counts": [1, 1, 2, 3],
+            "at": 3,
+            "up": [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 14,
+            "message": "(1, 2) turns to land: an island of its own, its own root. count = 4.",
+            "cur": 7,
+            "near": -1,
+            "count": 4,
+            "counts": [1, 1, 2, 3],
+            "at": 4,
+            "up": [-1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, 3, 1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 19,
+            "message": "Land below, (2, 2), in another island: root (1, 2) now points to root (2, 2). Two islands become one: count = 3.",
+            "cur": 7,
+            "near": 12,
+            "count": 3,
+            "counts": [1, 1, 2, 3],
+            "at": 4,
+            "up": [-1, 0, -1, -1, -1, -1, -1, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, 2, 1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 19,
+            "message": "Land right, (1, 3), in another island: root (2, 2) now points to root (1, 3). Two islands become one: count = 2.",
+            "cur": 7,
+            "near": 8,
+            "count": 2,
+            "counts": [1, 1, 2, 3],
+            "at": 4,
+            "up": [-1, 0, -1, -1, -1, -1, -1, 12, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 21,
+            "message": "After (1, 2): 2 islands.",
+            "cur": 7,
+            "near": -1,
+            "count": 2,
+            "counts": [1, 1, 2, 3, 2],
+            "at": 4,
+            "up": [-1, 0, -1, -1, -1, -1, -1, 12, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, -1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 14,
+            "message": "(1, 1) turns to land: an island of its own, its own root. count = 3.",
+            "cur": 6,
+            "near": -1,
+            "count": 3,
+            "counts": [1, 1, 2, 3, 2],
+            "at": 5,
+            "up": [-1, 0, -1, -1, -1, -1, -1, 12, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, 2, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 19,
+            "message": "Land above, (0, 1), in another island: root (1, 1) now points to root (0, 0). Two islands become one: count = 2.",
+            "cur": 6,
+            "near": 1,
+            "count": 2,
+            "counts": [1, 1, 2, 3, 2],
+            "at": 5,
+            "up": [-1, 0, -1, -1, -1, -1, 0, 12, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [0, 0, -1, -1, -1, -1, 0, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 19,
+            "message": "Land right, (1, 2), in another island: root (0, 0) now points to root (1, 3). Two islands become one: count = 1.",
+            "cur": 6,
+            "near": 7,
+            "count": 1,
+            "counts": [1, 1, 2, 3, 2],
+            "at": 5,
+            "up": [8, 0, -1, -1, -1, -1, 0, 8, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [1, 1, -1, -1, -1, -1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 21,
+            "message": "After (1, 1): 1 island.",
+            "cur": 6,
+            "near": -1,
+            "count": 1,
+            "counts": [1, 1, 2, 3, 2, 1],
+            "at": 5,
+            "up": [8, 0, -1, -1, -1, -1, 0, 8, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [1, 1, -1, -1, -1, -1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 12,
+            "message": "(0, 1) is land already: nothing changes.",
+            "cur": 1,
+            "near": -1,
+            "count": 1,
+            "counts": [1, 1, 2, 3, 2, 1],
+            "at": 6,
+            "up": [8, 0, -1, -1, -1, -1, 0, 8, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [1, 1, -1, -1, -1, -1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 21,
+            "message": "After (0, 1): 1 island.",
+            "cur": 1,
+            "near": -1,
+            "count": 1,
+            "counts": [1, 1, 2, 3, 2, 1, 1],
+            "at": 6,
+            "up": [8, 0, -1, -1, -1, -1, 0, 8, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [1, 1, -1, -1, -1, -1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          },
+          {
+            "line": 22,
+            "message": "[1, 1, 2, 3, 2, 1, 1]: the count after each cell, without ever scanning the grid again.",
+            "cur": -1,
+            "near": -1,
+            "count": 1,
+            "counts": [1, 1, 2, 3, 2, 1, 1],
+            "at": 6,
+            "up": [8, 0, -1, -1, -1, -1, 0, 8, -1, -1, -1, -1, 8, -1, -1, -1, -1, -1, -1, -1],
+            "isle": [1, 1, -1, -1, -1, -1, 1, 1, 1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1]
+          }
+        ],
+        "ni_positions": [
+          {"t": "(0, 0)"},
+          {"t": "(0, 1)"},
+          {"t": "(1, 3)"},
+          {"t": "(2, 2)"},
+          {"t": "(1, 2)"},
+          {"t": "(1, 1)"},
+          {"t": "(0, 1)"}
+        ],
+        "ni_key_dfs": [
+          {"text": "water", "color": "#2c3b4e"},
+          {"text": "land", "color": "#9dbde3"},
+          {"text": "looking at", "color": "#f1c65b"},
+          {"text": "call waiting", "color": "#e67db0"}
+        ],
+        "ni_key_union": [
+          {"text": "water", "color": "#2c3b4e"},
+          {"text": "new land", "color": "#f1c65b"},
+          {"text": "neighbour", "color": "#e67db0"},
+          {"text": "an island", "color": "#ba8bea"}
         ]
       },
-      "markdown": "# 12. Number of Islands\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Grid DFS / BFS (flood fill)\n\n**Why it is here.** Meta and Google. The entry point to every grid question: a grid is a graph whose edges are the four neighbours.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Number of Islands | ~E3–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Number of Islands | L4 | Onsite coding | 2024–2026 | Frequency list |\n\n## Problems\n\n- LeetCode 200: Number of Islands\n\n## Follow-ups interviewers ask\n\n- Union-find instead of DFS\n- Islands added one at a time (LC 305)\n- Largest island / distinct shapes\n\n## Already in AlgeBench\n\n- Graph algorithms: grid graphs\n- Patterns: matrix traversal\n\n## The steps of this scene\n\n1. **The problem**: Count groups of land cells connected up, down, left or right.\n2. **Brute force first**: For each land cell, search its group from scratch: the same cells are visited many times.\n3. **The insight**: Sink (mark) a whole island the first time you touch it; each new unmarked land cell starts a new island.\n4. **The optimal solution**: Scan the grid; flood fill from each unmarked land cell with DFS or a queue: O(R · C).\n5. **Follow-up: islands that appear one by one**: Union-find merges neighbours as each cell turns to land, counting groups as it goes.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*The steps are laid out; their visualizations are coming.*\n\n**Next:** 13. Split Array Largest Sum.",
+      "markdown": "# 12. Number of Islands\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium · **Pattern:** Grid DFS / BFS (flood fill)\n\n**Why it is here.** Meta and Google. The entry point to every grid question: a grid is a graph whose edges are the four neighbours.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Number of Islands | ~E3–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Number of Islands | L4 | Onsite coding | 2024–2026 | Frequency list |\n\n## Problems\n\n- LeetCode 200: Number of Islands\n\n## Follow-ups interviewers ask\n\n- Union-find instead of DFS\n- Islands added one at a time (LC 305)\n- Largest island / distinct shapes\n\n## Already in AlgeBench\n\n- Graph algorithms: grid graphs\n- Patterns: matrix traversal\n\n## The steps of this scene\n\n1. **The problem**: Count groups of land cells connected up, down, left or right.\n2. **Brute force first**: For each land cell, search its group from scratch: the same cells are visited many times.\n3. **The insight**: Sink (mark) a whole island the first time you touch it; each new unmarked land cell starts a new island.\n4. **The optimal solution**: Scan the grid; flood fill from each unmarked land cell with DFS or a queue: O(R · C).\n5. **Follow-up: islands that appear one by one**: Union-find merges neighbours as each cell turns to land, counting groups as it goes.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 13. Split Array Largest Sum.",
       "prompt": "Interview question 12 of the study list: Number of Islands. Pattern: Grid DFS / BFS (flood fill). Asked at Meta, Google. Meta and Google. The entry point to every grid question: a grid is a graph whose edges are the four neighbours. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Union-find instead of DFS; Islands added one at a time (LC 305); Largest island / distinct shapes).",
       "elements": [
         {
@@ -30411,117 +31715,880 @@
       ],
       "steps": [
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "problem",
           "title": "The problem",
-          "description": "Count groups of land cells connected up, down, left or right. *(Visualization coming.)*",
-          "prompt": "Interview question: Number of Islands (Grid DFS / BFS (flood fill)). Teach this step, \"The problem\": Count groups of land cells connected up, down, left or right. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "A grid of land (1) and water (0). Land cells joined up, down, left or right form an island. How many islands are there (LC 200)? Corners do not join.",
+          "prompt": "Teach LeetCode 200 from this grid. Ask the learner to count the islands by eye, then whether (1, 3) and (2, 2) are one island (no: they touch only at a corner). Ask what the cells and their sides are in graph terms (nodes and edges), and what is being counted (connected components).",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-problem",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "ni-grid",
+              "type": "graph",
+              "label": "",
+              "codeSymbol": "grid",
+              "lengthExpr": "20",
+              "valueExpr": "dataTable('ni_cells', idx, 'v')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('ni_cells', idx, 'x')", "dataTable('ni_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.92,
+              "nodeCornerRadius": 0.12,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(dataTable('ni_cells', idx, 'v'), '1') ? '#9dbde3' : '#2c3b4e'"
+            },
+            {
+              "id": "ni-row-0",
               "type": "text",
-              "text": "Step: The problem",
-              "position": [1.5, -2.6, 0],
+              "text": "0",
+              "position": [-1.05, 3.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-1",
+              "type": "text",
+              "text": "1",
+              "position": [-1.05, 2.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-2",
+              "type": "text",
+              "text": "2",
+              "position": [-1.05, 1.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-3",
+              "type": "text",
+              "text": "3",
+              "position": [-1.05, 0.6000000000000001, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-0",
+              "type": "text",
+              "text": "0",
+              "position": [-0.2, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-1",
+              "type": "text",
+              "text": "1",
+              "position": [0.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-2",
+              "type": "text",
+              "text": "2",
+              "position": [1.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-3",
+              "type": "text",
+              "text": "3",
+              "position": [2.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-4",
+              "type": "text",
+              "text": "4",
+              "position": [3.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-q-0",
+              "type": "text",
+              "text": "1 = land, 0 = water",
+              "position": [1.8, -0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-q-1",
+              "type": "text",
+              "text": "joined: up, down, left, right. Not corners",
+              "position": [1.8, -1.75, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-q-2",
+              "type": "text",
+              "text": "Are (1, 3) and (2, 2) one island?",
+              "position": [1.8, -2.6, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-q-3",
+              "type": "text",
+              "text": "How many islands?",
+              "position": [1.8, -3.4499999999999997, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "brute-force",
           "title": "Brute force first",
-          "description": "For each land cell, search its group from scratch: the same cells are visited many times. *(Visualization coming.)*",
-          "prompt": "Interview question: Number of Islands (Grid DFS / BFS (flood fill)). Teach this step, \"Brute force first\": For each land cell, search its group from scratch: the same cells are visited many times. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "From every land cell, search its whole island from scratch, and count the island only at its first cell. The numbers are how often each cell is visited: 27 visits for 9 land cells. An island of k cells costs k².",
+          "prompt": "Have the learner state the brute force and say why an island of k cells is searched k times. Ask for the cost when a 300 × 300 grid is all land (90,000 squared, about 8 billion visits), then what each search knows that the next one has to find again.",
+          "codeRef": {"file": "islands-brute", "line": 18},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-brute-force",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "ni-grid",
+              "type": "graph",
+              "label": "",
+              "codeSymbol": "grid",
+              "lengthExpr": "20",
+              "valueExpr": "dataTable('ni_cells', idx, 'visits')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('ni_cells', idx, 'x')", "dataTable('ni_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.92,
+              "nodeCornerRadius": 0.12,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(dataTable('ni_cells', idx, 'v'), '1') ? '#9dbde3' : '#2c3b4e'"
+            },
+            {
+              "id": "ni-row-0",
               "type": "text",
-              "text": "Step: Brute force first",
-              "position": [1.5, -2.6, 0],
+              "text": "0",
+              "position": [-1.05, 3.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-1",
+              "type": "text",
+              "text": "1",
+              "position": [-1.05, 2.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-2",
+              "type": "text",
+              "text": "2",
+              "position": [-1.05, 1.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-3",
+              "type": "text",
+              "text": "3",
+              "position": [-1.05, 0.6000000000000001, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-0",
+              "type": "text",
+              "text": "0",
+              "position": [-0.2, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-1",
+              "type": "text",
+              "text": "1",
+              "position": [0.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-2",
+              "type": "text",
+              "text": "2",
+              "position": [1.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-3",
+              "type": "text",
+              "text": "3",
+              "position": [2.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-4",
+              "type": "text",
+              "text": "4",
+              "position": [3.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-b-0",
+              "type": "text",
+              "text": "visits per cell: 9 searches, 27 visits",
+              "position": [1.8, -0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-b-1",
+              "type": "text",
+              "text": "300 × 300, all land: 8.1 billion visits",
+              "position": [1.8, -1.75, 0],
+              "color": "#e0645c",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-b-2",
+              "type": "text",
+              "text": "each search forgets what it saw",
+              "position": [1.8, -2.6, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-b-3",
+              "type": "text",
+              "text": "What could one search leave for the next?",
+              "position": [1.8, -3.4499999999999997, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-problem"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "insight",
           "title": "The insight",
-          "description": "Sink (mark) a whole island the first time you touch it; each new unmarked land cell starts a new island. *(Visualization coming.)*",
-          "prompt": "Interview question: Number of Islands (Grid DFS / BFS (flood fill)). Teach this step, \"The insight\": Sink (mark) a whole island the first time you touch it; each new unmarked land cell starts a new island. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Leave a mark. The first time an island is touched, sink all of it: turn its cells to 0. Whatever is still 1 when the scan gets there belongs to no island counted so far, so it starts a new one. The number of times that happens is the answer.",
+          "prompt": "The gold cells are where the scan first touches each island. Ask the learner why the scan meets the rest of each island as 0, and so why counting the gold cells counts the islands. Ask what to do if the grid must not be changed (a seen set).",
+          "codeRef": {"file": "islands", "line": 17},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-insight",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "ni-grid",
+              "type": "graph",
+              "label": "",
+              "codeSymbol": "grid",
+              "lengthExpr": "20",
+              "valueExpr": "dataTable('ni_cells', idx, 'v')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('ni_cells', idx, 'x')", "dataTable('ni_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.92,
+              "nodeCornerRadius": 0.12,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "(idx == 0 or idx == 4 or idx == 12) ? '#f1c65b' : (dataTable('ni_cells', idx, 'isle') == 0 ? '#ba8bea' : (dataTable('ni_cells', idx, 'isle') == 1 ? '#e5a65c' : (dataTable('ni_cells', idx, 'isle') == 2 ? '#58c9a3' : '#2c3b4e')))"
+            },
+            {
+              "id": "ni-row-0",
               "type": "text",
-              "text": "Step: The insight",
-              "position": [1.5, -2.6, 0],
+              "text": "0",
+              "position": [-1.05, 3.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-1",
+              "type": "text",
+              "text": "1",
+              "position": [-1.05, 2.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-2",
+              "type": "text",
+              "text": "2",
+              "position": [-1.05, 1.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-3",
+              "type": "text",
+              "text": "3",
+              "position": [-1.05, 0.6000000000000001, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-0",
+              "type": "text",
+              "text": "0",
+              "position": [-0.2, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-1",
+              "type": "text",
+              "text": "1",
+              "position": [0.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-2",
+              "type": "text",
+              "text": "2",
+              "position": [1.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-3",
+              "type": "text",
+              "text": "3",
+              "position": [2.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-4",
+              "type": "text",
+              "text": "4",
+              "position": [3.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-i-0",
+              "type": "text",
+              "text": "gold: where the scan first meets an island",
+              "position": [1.8, -0.9, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "ni-i-1",
+              "type": "text",
+              "text": "sink the rest at once: it is never counted again",
+              "position": [1.8, -1.75, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-i-2",
+              "type": "text",
+              "text": "still 1 when the scan gets there = a new island",
+              "position": [1.8, -2.6, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-i-3",
+              "type": "text",
+              "text": "each cell sunk at most once: O(R · C)",
+              "position": [1.8, -3.4499999999999997, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-brute-force"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "optimal",
           "title": "The optimal solution",
-          "description": "Scan the grid; flood fill from each unmarked land cell with DFS or a queue: O(R · C). *(Visualization coming.)*",
-          "prompt": "Interview question: Number of Islands (Grid DFS / BFS (flood fill)). Teach this step, \"The optimal solution\": Scan the grid; flood fill from each unmarked land cell with DFS or a queue: O(R · C). Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Scan the grid. Each 1 is a new island: count it, and sink all of it with a DFS. O(R · C) time. On a large grid the recursion can go too deep: the queue version does the same without it.",
+          "descriptionExpr": "dataTable('ni_dfs', frame, 'message')",
+          "prompt": "Step through. Before each scan step, ask whether the cell will be counted. In the first island, ask what each refused call found (off the grid, water, already sunk). At (0, 1), ask why it is not a second island. At the end, ask what breaks on a 300 × 300 grid of land (recursion depth) and have the learner rewrite sink with a queue: num_islands_bfs.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 40, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "islands", "lineExpr": "dataTable('ni_dfs', frame, 'line')", "callsExpr": "dataTable('ni_dfs', frame, 'calls')", "callEntryLine": 4},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-optimal",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "ni-grid",
+              "type": "graph",
+              "label": "",
+              "codeSymbol": "grid",
+              "lengthExpr": "20",
+              "valueExpr": "arrayAt(dataTable('ni_dfs', frame, 'grid'), idx)",
+              "itemType": "string",
+              "positionExpr": ["dataTable('ni_cells', idx, 'x')", "dataTable('ni_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.92,
+              "nodeHeight": 0.92,
+              "nodeCornerRadius": 0.12,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('ni_dfs', frame, 'cur') ? '#f1c65b' : (keyIndex(dataTable('ni_dfs', frame, 'stack'), idx) >= 0 ? '#e67db0' : (arrayAt(dataTable('ni_dfs', frame, 'isle'), idx) == 0 ? '#ba8bea' : (arrayAt(dataTable('ni_dfs', frame, 'isle'), idx) == 1 ? '#e5a65c' : (arrayAt(dataTable('ni_dfs', frame, 'isle'), idx) == 2 ? '#58c9a3' : (equalText(arrayAt(dataTable('ni_dfs', frame, 'grid'), idx), '1') ? '#9dbde3' : '#2c3b4e')))))"
+            },
+            {
+              "id": "ni-row-0",
               "type": "text",
-              "text": "Step: The optimal solution",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "text": "0",
+              "position": [-1.05, 3.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-1",
+              "type": "text",
+              "text": "1",
+              "position": [-1.05, 2.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-2",
+              "type": "text",
+              "text": "2",
+              "position": [-1.05, 1.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-3",
+              "type": "text",
+              "text": "3",
+              "position": [-1.05, 0.6000000000000001, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-0",
+              "type": "text",
+              "text": "0",
+              "position": [-0.2, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-1",
+              "type": "text",
+              "text": "1",
+              "position": [0.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-2",
+              "type": "text",
+              "text": "2",
+              "position": [1.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-3",
+              "type": "text",
+              "text": "3",
+              "position": [2.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-4",
+              "type": "text",
+              "text": "4",
+              "position": [3.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-stack",
+              "type": "stack",
+              "arrayLayout": "horizontal",
+              "label": "calls",
+              "itemType": "text",
+              "origin": [-0.2, -1.9, 0],
+              "cellSize": 1.3,
+              "showTop": false,
+              "containerColor": "#e67db0",
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('ni_dfs', frame, 'stackText'))",
+              "valueExpr": "arrayAt(dataTable('ni_dfs', frame, 'stackText'), idx)"
+            },
+            {
+              "id": "ni-count",
+              "type": "expression_label",
+              "position": [1.8, 5.6, 0],
+              "textExpr": "equalText(dataTable('ni_dfs', frame, 'result'), '') ? concat('count = ', string(dataTable('ni_dfs', frame, 'count'))) : concat('islands: ', dataTable('ni_dfs', frame, 'result'))"
+            },
+            {
+              "id": "ni-sunk",
+              "type": "text",
+              "text": "sunk: 0, in its island's colour",
+              "position": [1.8, -0.4, 0],
+              "color": "#c9d4e2",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('ni_key_dfs', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.25 + idx * 2.7", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('ni_key_dfs', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-insight"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "union-find",
           "title": "Follow-up: islands that appear one by one",
-          "description": "Union-find merges neighbours as each cell turns to land, counting groups as it goes. *(Visualization coming.)*",
-          "prompt": "Interview question: Number of Islands (Grid DFS / BFS (flood fill)). Teach this step, \"Follow-up: islands that appear one by one\": Union-find merges neighbours as each cell turns to land, counting groups as it goes. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Cells turn to land one at a time; report the count after each (LC 305). Scanning again each time is O(R · C) per cell. Union-find keeps the islands instead: a new cell adds one, and each neighbour in a different island takes one away.",
+          "descriptionExpr": "dataTable('ni_union', frame, 'message')",
+          "prompt": "Step through. Before each cell, ask the learner to predict the count. At (2, 2), ask why it does not join (1, 3). At (1, 2), ask why one cell lowers the count twice. At the repeated (0, 1), ask what would go wrong without the check.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 20, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "islands-union", "lineExpr": "dataTable('ni_union', frame, 'line')"},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-union-find",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "ni-grid",
+              "type": "graph",
+              "label": "",
+              "codeSymbol": "grid",
+              "lengthExpr": "20",
+              "valueExpr": "arrayAt(dataTable('ni_union', frame, 'isle'), idx) >= 0 ? '1' : ''",
+              "itemType": "string",
+              "positionExpr": ["dataTable('ni_cells', idx, 'x')", "dataTable('ni_cells', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.66,
+              "nodeHeight": 0.66,
+              "nodeCornerRadius": 0.12,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('ni_union', frame, 'cur') ? '#f1c65b' : (idx == dataTable('ni_union', frame, 'near') ? '#e67db0' : (arrayAt(dataTable('ni_union', frame, 'isle'), idx) == 0 ? '#ba8bea' : (arrayAt(dataTable('ni_union', frame, 'isle'), idx) == 1 ? '#e5a65c' : (arrayAt(dataTable('ni_union', frame, 'isle'), idx) == 2 ? '#58c9a3' : '#2c3b4e'))))",
+              "connectTo": {"indexExpr": "arrayAt(dataTable('ni_union', frame, 'up'), idx)", "pinned": true, "arrow": true, "color": "#e8eef6", "widthExpr": "2.4"}
+            },
+            {
+              "id": "ni-row-0",
               "type": "text",
-              "text": "Step: Follow-up: islands that appear one by one",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "text": "0",
+              "position": [-1.05, 3.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-1",
+              "type": "text",
+              "text": "1",
+              "position": [-1.05, 2.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-2",
+              "type": "text",
+              "text": "2",
+              "position": [-1.05, 1.6, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-row-3",
+              "type": "text",
+              "text": "3",
+              "position": [-1.05, 0.6000000000000001, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-0",
+              "type": "text",
+              "text": "0",
+              "position": [-0.2, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-1",
+              "type": "text",
+              "text": "1",
+              "position": [0.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-2",
+              "type": "text",
+              "text": "2",
+              "position": [1.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-3",
+              "type": "text",
+              "text": "3",
+              "position": [2.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-col-4",
+              "type": "text",
+              "text": "4",
+              "position": [3.8, 4.4, 0],
+              "color": "#8fa3ba",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-positions",
+              "type": "array",
+              "itemType": "text",
+              "label": "positions",
+              "labelSide": "left",
+              "origin": [-1.65, -1.5, 0],
+              "cellSize": 1.15,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "7",
+              "valueExpr": "dataTable('ni_positions', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "positions",
+              "colorExpr": "idx == dataTable('ni_union', frame, 'at') ? '#f1c65b' : (idx < dataTable('ni_union', frame, 'at') ? '#9dbde3' : '#56677c')"
+            },
+            {
+              "id": "ni-counts",
+              "type": "array",
+              "itemType": "text",
+              "label": "counts",
+              "labelSide": "left",
+              "origin": [-1.65, -2.9, 0],
+              "cellSize": 1.15,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('ni_union', frame, 'counts'))",
+              "valueExpr": "concat('', arrayAt(dataTable('ni_union', frame, 'counts'), idx))",
+              "showIndices": false,
+              "codeSymbol": "counts",
+              "color": "#58c9a3"
+            },
+            {
+              "id": "ni-count",
+              "type": "expression_label",
+              "position": [1.8, 5.6, 0],
+              "textExpr": "concat('count = ', string(dataTable('ni_union', frame, 'count')))"
+            },
+            {
+              "id": "ni-arrow",
+              "type": "text",
+              "text": "arrow: a cell to its parent. A root has none",
+              "position": [1.8, -0.4, 0],
+              "color": "#c9d4e2",
+              "fontSize": 11
+            },
+            {
+              "id": "ni-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('ni_key_union', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.25 + idx * 2.7", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('ni_key_union', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-optimal"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "practice",
           "title": "Practice next",
-          "description": "Related problems that use the same pattern, easiest first. *(Visualization coming.)*",
-          "prompt": "Interview question: Number of Islands (Grid DFS / BFS (flood fill)). Teach this step, \"Practice next\": Related problems that use the same pattern, easiest first. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "LeetCode 200 Number of Islands, then 695 Max Area of Island (make sink return how many cells it sank), 130 Surrounded Regions (start from the border), 694 Number of Distinct Islands (record each island's shape), and 305 Number of Islands II (union-find).",
+          "prompt": "Suggest 200 from memory, then 695 and 130 (the same fill, with one change each), then 694 and 305. For each, ask what changes: what the fill returns, where it starts, or what it records.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-practice",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "ni-pr-0",
               "type": "text",
-              "text": "Step: Practice next",
-              "position": [1.5, -2.6, 0],
+              "text": "200 Number of Islands: this one, from memory",
+              "position": [1.8, 3.6, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "ni-pr-1",
+              "type": "text",
+              "text": "695 Max Area of Island: sink returns a size",
+              "position": [1.8, 2.7, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-pr-2",
+              "type": "text",
+              "text": "130 Surrounded Regions: start from the border",
+              "position": [1.8, 1.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-pr-3",
+              "type": "text",
+              "text": "694 Distinct Islands: record the shape",
+              "position": [1.8, 0.8999999999999999, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "ni-pr-4",
+              "type": "text",
+              "text": "305 Number of Islands II: union-find",
+              "position": [1.8, 0.0, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-union-find"}
           ]
         }
-      ]
+      ],
+      "stepPlayback": {"slider": "frame", "intervalMs": 1200}
     },
     {
       "id": "split-array",

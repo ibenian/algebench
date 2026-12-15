@@ -11,6 +11,7 @@ import re
 import course_schedule
 import lfu_cache
 import lru_cache
+import number_of_islands
 import rate_limiter
 import word_ladder
 
@@ -93,6 +94,9 @@ def code_derivations():
     sliding_log = top_code(rate_limiter.LOG_SOURCE, 'SlidingLog')
     sliding_counter = top_code(rate_limiter.COUNTER_SOURCE, 'SlidingCounter')
     lfu = class_code(lfu_cache.SOURCE, 'LFUCache')
+    islands = top_code(number_of_islands.SOURCE, 'num_islands')
+    islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
+    islands_union = top_code(number_of_islands.UNION_SOURCE, 'num_islands2')
     return [
         {
             'id': 'lru-list-to-linked', 'title': 'Make every LRU call O(1)', 'intent': 'optimize',
@@ -240,6 +244,72 @@ def code_derivations():
                     'The learner derives the weight 1 − elapsed / window and says when the estimate is exact.',
                     'the two counters and the weight', 'sliding-counter', 'rate-limiter')),
                 step('write-it', 'Write the sliding counter', 'counts maps (user, window number) to a count; allow reads this window\'s and the last, weights the last, refuses when the estimate reaches the limit, else counts the request.', code=sliding_counter),
+            ],
+        },
+        {
+            'id': 'ni-search-to-sink', 'title': 'Sink each island once', 'intent': 'optimize',
+            'from': {'file': 'islands-brute', 'function': 'num_islands_brute'}, 'to': {'file': 'islands', 'function': 'num_islands'},
+            'description': 'The brute force searches an island of k cells k times, because each search forgets what it saw. Mark the cells in the grid itself instead: sink the whole island the first time it is touched. Each cell is then sunk at most once, and any land the scan still meets is a new island: O(R · C).',
+            'concepts': ['dsa.number-of-islands', 'dsa.flood-fill', 'dsa.visited-set', 'dsa.dfs'],
+            'steps': [
+                step('find-the-repeats', 'Find the repeated work', 'How many times is each cell of a three-cell island visited?', leap=leap(
+                    'Every cell of an island starts a search of the whole island, so k cells cost k² visits.',
+                    'seen belongs to one call of island_of and is thrown away when it returns. The next cell of the same island starts with an empty set and finds the same cells again.',
+                    'What does one search learn that the next one has to find again?',
+                    'The learner says an island of k cells is searched k times, because seen is forgotten.',
+                    'the visits written in each cell', 'brute-force', 'number-of-islands')),
+                step('leave-a-mark', 'Leave a mark that stays', 'What could the first search leave behind, so that the scan passes over the rest of the island?', leap=leap(
+                    'Turn every cell of the island to water as it is found. The scan then meets the island only once, at its first cell.',
+                    'The scan reaches the first cell of each island before any other, and sinks the rest at that moment. So a 1 the scan meets belongs to no island counted so far, and counting those cells counts the islands: the min(...) test is no longer needed.',
+                    'If the whole island were gone after the first visit, what would a 1 further on mean?',
+                    'The learner says each 1 the scan meets is a new island, and why none is counted twice.',
+                    'the gold cells, the first of each island', 'insight', 'number-of-islands')),
+                step('sink-by-recursion', 'Let the calls be the stack', 'island_of kept its own stack and seen set. Now the grid is the seen set, and a recursive sink(r, c) needs no stack: it returns on water or off the grid, else sinks the cell and calls itself on the four neighbours.'),
+                step('write-it', 'Write the scan and the sink', 'For each cell still land: add one to count, then sink its island. Each cell is sunk once and looked at from at most four sides: O(R · C).', code=islands),
+            ],
+        },
+        {
+            'id': 'ni-recursion-to-queue', 'title': 'Sink without recursion', 'intent': 'alternative',
+            'from': {'file': 'islands', 'function': 'num_islands'}, 'to': {'file': 'islands-bfs', 'function': 'num_islands_bfs'},
+            'description': 'On a large island the recursion goes one call deeper for nearly every cell, and Python stops at about 1,000. A queue of cells still to spread from does the same work without the calls: the same O(R · C), and nothing to overflow.',
+            'concepts': ['dsa.number-of-islands', 'dsa.flood-fill', 'dsa.bfs', 'dsa.queue'],
+            'steps': [
+                step('how-deep', 'See how deep the calls go', 'How many calls can be waiting at once on a grid that is all land?', leap=leap(
+                    'Up to one per cell: on an all-land 300 × 300 grid, as many as 90,000, far past Python\'s limit of about 1,000.',
+                    'sink goes down first, then sideways, so one path can wind through the whole island before any call returns.',
+                    'In a grid of all land, when does the first call to sink return?',
+                    'The learner says the depth can reach the number of land cells, and what Python does then.',
+                    'the calls row as an island is sunk', 'optimal', 'number-of-islands')),
+                step('queue-the-cells', 'Keep the cells to spread from in a queue', 'The waiting calls only remember which cells still have neighbours to look at. Keep those cells in a deque: take one, look at its four neighbours, and add the ones that are land. The order changes from deepest first to nearest first; the island sunk is the same.'),
+                step('mark-when-queued', 'Sink a cell when it is queued', 'When should a cell be turned to water: when it joins the queue, or when it is taken from it?', leap=leap(
+                    'When it joins. Otherwise a cell with two queued neighbours is still land when the second one looks, and is queued twice.',
+                    'Between joining and being taken a cell waits, and other cells look at it meanwhile. The mark must already be there.',
+                    'In a 2 × 2 block of land, how often would the far corner be queued if cells were sunk only when taken?',
+                    'The learner finds the far corner is queued twice, once from each side.',
+                    'the far corner of a block of land', 'optimal', 'number-of-islands')),
+                step('write-it', 'Write it with the queue', 'deque is imported from collections. Water is skipped with continue; each new island is counted, its first cell sunk and queued, and the loop spreads until the queue is empty.', code=islands_queue),
+            ],
+        },
+        {
+            'id': 'ni-fixed-to-growing', 'title': 'Count while land keeps appearing', 'intent': 'generalize',
+            'from': {'file': 'islands', 'function': 'num_islands'}, 'to': {'file': 'islands-union', 'function': 'num_islands2'},
+            'description': 'Now the cells turn to land one at a time and the count is wanted after each (LC 305). Scanning again every time is O(R · C) per cell. Keep the islands instead, as trees of cells with one root each: a new cell adds an island, and every neighbour under a different root joins two into one.',
+            'concepts': ['dsa.union-find', 'dsa.number-of-islands'],
+            'steps': [
+                step('what-changes', 'See how little one cell changes', 'One cell turns to land. Which islands can that affect?', leap=leap(
+                    'Only the ones beside it: at most four. Everything else in the grid stays as it was.',
+                    'The count goes up by one for the new cell, and down by one for each different island it touches. Scanning the whole grid again finds out what was already known.',
+                    'When one cell turns to land, by how much can the count go up, and by how much down?',
+                    'The learner says up by one, then down by one for each different island beside it.',
+                    'count as (1, 2) is added', 'union-find', 'number-of-islands')),
+                step('one-root-each', 'Give each island one name', 'Two neighbours of the new cell may be in the same island or in two. How can you tell without searching?', leap=leap(
+                    'Let each cell point to a parent, up to one root per island: the same root means the same island.',
+                    'Joining two islands is then a single change: point one root at the other. No cell has to be relabelled, and find follows the parents to see the result.',
+                    'If every island had one cell that speaks for it, how would you join two islands?',
+                    'The learner says the roots are compared, and that joining points one root at the other.',
+                    'the arrows from each cell to its parent', 'union-find', 'number-of-islands')),
+                step('shorten-the-path', 'Keep the paths short', 'find points each cell it passes at its grandparent, so the next find from there is about half as long. Over many calls a find costs O(log(R · C)) on average.'),
+                step('write-it', 'Write the union-find', 'parent holds only land, so a cell already in it is skipped. A new cell is its own root and adds one; each land neighbour with a different root is joined and takes one away; the count is recorded after each position.', code=islands_union),
             ],
         },
     ]

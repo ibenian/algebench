@@ -168,7 +168,8 @@ def test_code_derivations_end_on_their_target():
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     derivations = lesson['codeDerivations']
     assert {d['id'] for d in derivations} == {'lru-list-to-linked', 'lru-to-lfu', 'wl-pairs-to-neighbours', 'wl-one-end-to-both',
-                                             'course-scan-to-kahn', 'rl-fixed-to-log', 'rl-log-to-counter'}
+                                             'course-scan-to-kahn', 'rl-fixed-to-log', 'rl-log-to-counter',
+                                             'ni-search-to-sink', 'ni-recursion-to-queue', 'ni-fixed-to-growing'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -181,7 +182,7 @@ def test_alternatives_groups_name_real_functions():
     lesson = json.loads(build.render())
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
-    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder'}
+    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:

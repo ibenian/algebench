@@ -78,6 +78,26 @@ GROUPS = {
              'when': 'The follow-up "make it faster": a long ladder in a big dictionary.'},
         ],
     }],
+    'islands-brute': [{
+        'id': 'islands', 'title': 'Count the islands',
+        'prompt': 'Compare how each makes sure an island is counted once: searched again from every cell, sunk by '
+                  'recursion, sunk from a queue, or kept as joined sets; what each costs in time and memory, and which '
+                  'can take land that is still being added.',
+        'members': [
+            {'function': 'num_islands_brute', 'label': 'Search from every cell',
+             'approach': 'Searches the whole island again from each of its cells and counts it at the first. O((R · C)²) when all is land.',
+             'when': 'To say first in an interview; it changes nothing in the grid.'},
+            {'file': 'islands', 'function': 'num_islands', 'label': 'Scan and sink, recursive',
+             'approach': 'Each land cell the scan meets is a new island, sunk at once by a DFS. O(R · C), recursion up to R · C deep.',
+             'when': 'The answer expected: the shortest to write.'},
+            {'file': 'islands-bfs', 'function': 'num_islands_bfs', 'label': 'Scan and sink, with a queue',
+             'approach': 'The same scan, sinking from a queue instead of by recursion. O(R · C).',
+             'when': 'A large grid in Python, where the recursion would go too deep.'},
+            {'file': 'islands-union', 'function': 'num_islands2', 'label': 'Union-find',
+             'approach': 'Takes the land cells one at a time and joins each to the islands beside it: a few finds a cell. Returns the count after every one.',
+             'when': 'Land that appears over time (LC 305); for one fixed grid it is more code for the same cost.'},
+        ],
+    }],
 }
 
 
