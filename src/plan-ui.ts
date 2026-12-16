@@ -1546,13 +1546,18 @@ function mountDocked(body: HTMLElement): void {
     host.appendChild(body);
     side.appendChild(host);
     dom.dockEl = host;
+    dockChanged();
 }
+
+/** The docked plan was put up, folded, opened or taken down: the Chat tab's sections may fold only beside an open one (side-sections.ts). */
+function dockChanged(): void { window.dispatchEvent(new Event('algebench:plandock')); }
 
 function unmount(): void {
     dom.panel?.destroy();
     dom.panel = null;
     dom.dockEl?.remove();
     dom.dockEl = null;
+    dockChanged();
 }
 
 /** Move the open plan between floating and docked, keeping what it shows. */
@@ -1590,6 +1595,7 @@ function setDockCollapsed(collapsed: boolean): void {
     ui.dockCollapsed = collapsed;
     try { localStorage.setItem(DOCK_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch { /* not remembered */ }
     dom.dockEl?.classList.toggle('plan-dock-collapsed', collapsed);
+    dockChanged();
     refreshHeaderButtons();
 }
 

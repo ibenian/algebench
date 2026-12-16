@@ -40610,6 +40610,8 @@ var wired = [];
 var isFolded = (w) => w.host.classList.contains(w.sec.cls);
 /** On screen: the proof panel is closed (`hidden`) when there's no proof to show. */
 var isShown = (w) => !w.head.closest(".hidden");
+/** The learning plan docked under the tabs is open (plan-ui.ts): the side panel shows something without these two. */
+var planOpen = () => !!document.querySelector("#explanation-panel > .plan-docked:not(.plan-dock-collapsed)");
 function setFolded(w, folded, remember = true) {
 	w.host.classList.toggle(w.sec.cls, folded);
 	w.head.classList.toggle("side-section-folded", folded);
@@ -40619,14 +40621,15 @@ function setFolded(w, folded, remember = true) {
 /**
 * At least one shown section stays open: the tab must show something. Fold
 * one while the other is folded and the other opens; a section on its own
-* (the chat, with the proof closed) can't fold at all.
+* (the chat, with the proof closed) can't fold at all. With the learning plan
+* open under the tab, both may fold.
 */
 function keepOneOpen(changed) {
 	const shown = wired.filter(isShown);
-	if (shown.length && shown.every(isFolded)) setFolded(shown.find((w) => w !== changed) ?? shown[0], false, !!changed);
+	if (shown.length && shown.every(isFolded) && !planOpen()) setFolded(shown.find((w) => w !== changed) ?? shown[0], false, !!changed);
 	refreshButtons();
 }
-/** Re-apply the saved folds: the proof has just been shown again. */
+/** Re-apply the saved folds: the proof, or the docked plan, has just been shown again. */
 function restoreSaved() {
 	for (const w of wired) setFolded(w, loadFolded$1(w.sec.key), false);
 	keepOneOpen();
@@ -40635,7 +40638,7 @@ function refreshButtons() {
 	const shown = wired.filter(isShown);
 	for (const w of wired) {
 		const folded = isFolded(w);
-		const alone = shown.length === 1 && shown[0] === w;
+		const alone = shown.length === 1 && shown[0] === w && !planOpen();
 		w.btn.innerHTML = folded ? ICON_UNFOLD$2 : ICON_FOLD$2;
 		w.btn.disabled = alone && !folded;
 		w.btn.title = folded ? `Show the ${w.sec.name}` : alone ? `The ${w.sec.name} is the only section open, so it stays open` : `Fold the ${w.sec.name} down to its header`;
@@ -40726,6 +40729,14 @@ function setupSideSections() {
 			attributeFilter: ["class"]
 		});
 	}
+	let plan = planOpen();
+	window.addEventListener("algebench:plandock", () => {
+		const now = planOpen();
+		if (now === plan) return;
+		plan = now;
+		if (now) restoreSaved();
+		else keepOneOpen();
+	});
 	keepOneOpen();
 	watchUnread();
 	window.addEventListener("algebench:chatopen", showChatSection);
@@ -74463,12 +74474,18 @@ function mountDocked(body) {
 	host.appendChild(body);
 	side.appendChild(host);
 	dom.dockEl = host;
+	dockChanged();
+}
+/** The docked plan was put up, folded, opened or taken down: the Chat tab's sections may fold only beside an open one (side-sections.ts). */
+function dockChanged() {
+	window.dispatchEvent(new Event("algebench:plandock"));
 }
 function unmount() {
 	dom.panel?.destroy();
 	dom.panel = null;
 	dom.dockEl?.remove();
 	dom.dockEl = null;
+	dockChanged();
 }
 /** Move the open plan between floating and docked, keeping what it shows. */
 function setDocked(docked) {
@@ -74508,6 +74525,7 @@ function setDockCollapsed(collapsed) {
 		localStorage.setItem(DOCK_COLLAPSED_KEY, collapsed ? "1" : "0");
 	} catch {}
 	dom.dockEl?.classList.toggle("plan-dock-collapsed", collapsed);
+	dockChanged();
 	refreshHeaderButtons();
 }
 /**

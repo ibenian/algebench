@@ -5,7 +5,8 @@
 //
 // Folding the Proof leaves only its header above the chat; folding the Chat
 // hides the messages and the input and gives the proof the whole tab. At
-// least one stays open. A reply that arrives while the Chat is folded marks
+// least one stays open, unless the learning plan docked under them is open:
+// then it takes the room. A reply that arrives while the Chat is folded marks
 // its header until it's opened.
 // ============================================================
 
@@ -47,6 +48,9 @@ const isFolded = (w: Wired): boolean => w.host.classList.contains(w.sec.cls);
 /** On screen: the proof panel is closed (`hidden`) when there's no proof to show. */
 const isShown = (w: Wired): boolean => !w.head.closest('.hidden');
 
+/** The learning plan docked under the tabs is open (plan-ui.ts): the side panel shows something without these two. */
+const planOpen = (): boolean => !!document.querySelector('#explanation-panel > .plan-docked:not(.plan-dock-collapsed)');
+
 function setFolded(w: Wired, folded: boolean, remember = true): void {
     w.host.classList.toggle(w.sec.cls, folded);
     w.head.classList.toggle('side-section-folded', folded);
@@ -57,21 +61,22 @@ function setFolded(w: Wired, folded: boolean, remember = true): void {
 /**
  * At least one shown section stays open: the tab must show something. Fold
  * one while the other is folded and the other opens; a section on its own
- * (the chat, with the proof closed) can't fold at all.
+ * (the chat, with the proof closed) can't fold at all. With the learning plan
+ * open under the tab, both may fold.
  */
 function keepOneOpen(changed?: Wired): void {
     const shown = wired.filter(isShown);
-    if (shown.length && shown.every(isFolded)) {
+    if (shown.length && shown.every(isFolded) && !planOpen()) {
         const other = shown.find((w) => w !== changed) ?? shown[0]!;
         // Saved only when the learner's own fold forced it. Opened because the
-        // proof is closed (at load, before a scene shows one, say), the chat's
-        // saved fold is kept and comes back once the proof is shown again.
+        // proof or the plan is closed (at load, before a scene shows one, say), the
+        // chat's saved fold is kept and comes back once either is shown again.
         setFolded(other, false, !!changed);
     }
     refreshButtons();
 }
 
-/** Re-apply the saved folds: the proof has just been shown again. */
+/** Re-apply the saved folds: the proof, or the docked plan, has just been shown again. */
 function restoreSaved(): void {
     for (const w of wired) setFolded(w, loadFolded(w.sec.key), false);
     keepOneOpen();
@@ -81,7 +86,7 @@ function refreshButtons(): void {
     const shown = wired.filter(isShown);
     for (const w of wired) {
         const folded = isFolded(w);
-        const alone = shown.length === 1 && shown[0] === w;
+        const alone = shown.length === 1 && shown[0] === w && !planOpen();
         w.btn.innerHTML = folded ? ICON_UNFOLD : ICON_FOLD;
         w.btn.disabled = alone && !folded;
         w.btn.title = folded ? `Show the ${w.sec.name}`
@@ -174,6 +179,15 @@ export function setupSideSections(): void {
             else keepOneOpen();
         }).observe(proof, { attributes: true, attributeFilter: ['class'] });
     }
+    // The docked plan opening, folding or leaving changes it too.
+    let plan = planOpen();
+    window.addEventListener('algebench:plandock', () => {
+        const now = planOpen();
+        if (now === plan) return;
+        plan = now;
+        if (now) restoreSaved();
+        else keepOneOpen();
+    });
     keepOneOpen();
     watchUnread();
     window.addEventListener('algebench:chatopen', showChatSection);
