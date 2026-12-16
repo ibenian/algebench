@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { normalizeDiagram } from '/structure/model.js';
 
 type Row = Record<string, unknown> & { text: string; done: number };
-type Step = { id: string; structure?: Record<string, unknown>; sliders?: { id: string; default: unknown }[] };
+type Step = { id: string; structure?: Record<string, unknown>; illustrations?: Record<string, unknown>[]; sliders?: { id: string; default: unknown }[] };
 type Api = Record<string, (...args: unknown[]) => Row[]>;
 const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
 const lesson = JSON.parse(read('scenes/draft/database-systems-lab.json')) as { scenes: { id: string; steps: Step[] }[] };
@@ -115,6 +115,7 @@ const ELSEWHERE: [string, unknown[], string][] = [
 for (const scene of lesson.scenes) for (const step of scene.steps) test(`${scene.id}/${step.id}: its illustration draws, and the engine agrees`, () => {
     assert.ok(step.structure, 'no illustration');
     assert.deepEqual(normalizeDiagram(step.structure).problems, []);
+    for (const more of step.illustrations ?? []) assert.deepEqual(normalizeDiagram(more).problems, []);
     const said = runOf(scene.id, scene.steps, step);
     let from = 0;
     for (const claim of CLAIMS[step.id] ?? []) {
@@ -182,6 +183,31 @@ test('the locks scene comes first, and its tables of who waits and how long a lo
     // Levels 1 RU, 2 RC, 3 RR, 5 Serializable: the shared lock outlives the statement only from RR on, the exclusive lock always does.
     assert.deepEqual([1, 2, 3, 5].map(g => waits('shared-exclusive', g)), [false, false, true, true]);
     assert.deepEqual([1, 2, 3, 5].map(g => waits('exclusive-exclusive', g)), [true, true, true, true]);
+});
+
+test('each isolation level has its own state diagram of the lock changes, escalation included', () => {
+    const drawn = lesson.scenes.flatMap(s => s.steps).find(s => s.id === 'lock-states')!.illustrations as { type: string; title: string; items: { edges: { from: string; to: string; label: string }[] }[] }[];
+    assert.deepEqual(drawn.map(d => [d.type, d.title.split(':')[0]]), ['Read Uncommitted', 'Read Committed', 'Repeatable Read', 'Snapshot', 'Serializable'].map(l => ['state', l]));
+    const [ru, rc, rr, si, ser] = drawn.map(d => d.items[0]!.edges.map(e => `${e.from}>${e.to}`)) as string[][];
+    const writes = ['none>u', 'none>x', 'u>x', 'u>tableX', 'x>tableX', 'x>released', 'tableX>released'];
+    assert.deepEqual(ru!.toSorted(), writes.toSorted());
+    assert.deepEqual(si!.toSorted(), [...writes, 'none>aborted'].toSorted());
+    assert.deepEqual(rc!.toSorted(), [...writes, 'none>s', 's>released'].toSorted());
+    assert.deepEqual(rr!.toSorted(), [...writes, 'none>s', 's>released', 's>x', 's>tableS', 'tableS>released'].toSorted());
+    assert.deepEqual(ser, rr);
+    // The 3D scene has the same diagrams, one shown per level.
+    type Dag = { id: string; visibleExpr?: string; connections?: { from: { block: string }; to: { block: string } }[] };
+    const dags = (lesson.scenes.flatMap(s => s.steps).find(s => s.id === 'lock-states') as unknown as { add: Dag[] }).add.filter(e => e.connections);
+    const moves = dags.map(d => d.connections!.map(c => `${c.from.block}>${c.to.block}`).toSorted());
+    assert.deepEqual(moves.slice(0, 5), [ru, rc, rr, si, ser].map(m => m!.toSorted()));
+    assert.deepEqual(dags.map(d => d.visibleExpr), [0, 1, 2, 3, 4].map(l => `dbms == 0 and level == ${l}`).concat('dbms == 1'));
+    // PostgreSQL: no U and no table lock.
+    assert.deepEqual(moves[5], ['none>s', 'none>x', 's>released', 'x>released']);
+    // Each has a legend, of the locks it draws only.
+    const legends = drawn.map(d => (d as unknown as { legend: string[] }).legend.map(l => l.split(':')[0]));
+    assert.deepEqual(legends.map(l => l.includes('S')), [false, true, true, false, true]);
+    assert.ok(legends.every(l => l.includes('U') && l.includes('X')));
+    for (const d of drawn) for (const e of d.items[0]!.edges) assert.ok(e.label, `${d.title}: ${e.from}>${e.to}`);
 });
 
 test('the prediction is not given away by its illustration, and no two steps share one', () => {

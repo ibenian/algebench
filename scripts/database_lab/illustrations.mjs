@@ -5,6 +5,7 @@
 // The values are the engine's (illustrations.test.ts replays every step and checks them); the tables of outcomes are
 // read from it here.
 import { DB } from './util.mjs';
+import { LEVELS, lockMoves } from './escalation.mjs';
 
 const box = (id, title, text, tone, extra = {}) => ({ kind: 'box', id, title, ...(text ? { text } : {}), ...(tone ? { tone } : {}), ...extra });
 const group = (id, title, items, extra = {}) => ({ kind: 'group', id, title, frame: true, layout: 'column', gap: 'sm', align: 'center', items, ...extra });
@@ -26,7 +27,6 @@ const note = (over, text, tone) => ({ note: text, over, ...(tone ? { tone } : {}
 const OUTCOME = { '✓': 'prevented', waits: 'waits', abort: 'aborts one', deadlock: 'deadlock, aborts one' };
 const outcome = cell => OUTCOME[cell] ?? (cell.startsWith('✗') ? '✗ happens' : cell);
 const toneOf = cell => cell.startsWith('✗') ? 'bad' : cell === '✓' || cell === 'waits' ? 'good' : 'warn';
-const LEVELS = ['Read Uncommitted', 'Read Committed', 'Repeatable Read', 'Snapshot', 'Serializable'];
 const LOST_UPDATE = 2, WRITE_SKEW = 6, TEXTBOOK = 0;
 
 /** Who holds the lock on A, who asks, and the answer; the cell of the rule that decides it. */
@@ -159,6 +159,43 @@ const ESCALATION = {
         caption: 'No lock memory is used per row, so PostgreSQL has nothing to save. InnoDB and Oracle keep row locks too.',
     },
 };
+
+// One state diagram per isolation level (SQL Server): the same changes as the 3D diagrams (lockMoves), all
+// levels at once. Only where a state is drawn and how an arrow is worded is written here.
+const LOCK_STATES = [['none', 'no lock', [1.3, 0]], ['u', 'U on each row', [1.3, 1]], ['s', 'S on each row', [0, 1.8]], ['x', 'X on each row', [2.6, 1.8]],
+    ['tableS', 'S on the table', [0, 3.3], 'warn'], ['tableX', 'X on the table', [2.6, 3.3], 'warn'], ['released', 'released', [1.3, 4.3], 'good']];
+const LOCK_MOVES = { 'none>s': 'read', 'none>u': 'read to write', 'none>x': 'write', 'u>x': 'write', 's>x': 'write' };
+const LEVEL_NOTES = [
+    'A read takes no lock, so it can never escalate. Writes lock and escalate as at every level.',
+    'S goes as soon as the row is read. The count of S locks never grows, so a read never escalates.',
+    'S stays until commit. So 5,000 rows read become one S on the table, and a later write has to upgrade S to X.',
+    'A read uses an old version and takes no lock. A write to a row that changed since the snapshot aborts T1.',
+    'The same arrows as Repeatable Read. S also covers the gaps between the rows, so no new row can appear.',
+];
+const SNAPSHOT = LEVELS.indexOf('Snapshot'), READ_COMMITTED = LEVELS.indexOf('Read Committed');
+/** What the symbols stand for: only those the level's diagram has. */
+const lockLegend = used => [
+    ...(used.has('s') ? ['S: shared lock, to read'] : []), 'U: update lock, to read and then write', 'X: exclusive lock, to write',
+    'yellow: escalated, one lock on the table instead of 5,000 on rows', 'commit: T1 ends and lets its locks go',
+    ...(used.has('aborted') ? ['dashed red: the write is refused, T1 starts again'] : []),
+];
+const lockStateDiagram = level => {
+    const moves = lockMoves(level).map(m => m.split('>')), used = new Set(moves.flat()), conflict = level === SNAPSHOT;
+    const label = (from, to) => to.startsWith('table') ? '5,000 rows' : to !== 'released' ? LOCK_MOVES[`${from}>${to}`] : from === 's' && level === READ_COMMITTED ? 'row read' : 'commit';
+    return {
+        type: 'state', title: `${LEVELS[level]}: how T1's row locks change`,
+        items: [{ kind: 'graph', id: 'locks', directed: true, layout: 'grid',
+            nodes: [...LOCK_STATES.filter(([id]) => used.has(id)).map(([id, name, at, tone]) => ({ id, label: name, at, ...(tone ? { tone } : {}) })),
+                // The engine plays one transaction's locks, not a write conflict: this one is the level's own rule.
+                ...(conflict ? [{ id: 'aborted', label: 'T1 aborted', at: [0, 1.8], tone: 'bad' }] : [])],
+            edges: [...moves.map(([from, to]) => ({ from, to, label: label(from, to), ...(to.startsWith('table') ? { tone: 'warn' } : {}) })),
+                ...(conflict ? [{ from: 'none', to: 'aborted', label: 'row changed', tone: 'bad', line: 'dashed' }] : [])] }],
+        legend: lockLegend(new Set([...used, ...(conflict ? ['aborted'] : [])])),
+        caption: LEVEL_NOTES[level],
+    };
+};
+/** Further illustrations of a step (its `illustrations`), drawn under its first one. */
+const MORE = { 'lock-states': LEVELS.map((_, level) => lockStateDiagram(level)) };
 
 const ANOMALIES = {
     predict: {
@@ -710,7 +747,10 @@ export function withIllustrations(scenes) {
         const drawn = ILLUSTRATIONS[scene.id] ?? {}, steps = scene.steps.map(s => s.id);
         const missing = steps.filter(id => !drawn[id]), stray = Object.keys(drawn).filter(id => !steps.includes(id));
         if (missing.length || stray.length) throw new Error(`${scene.id}: no illustration for [${missing}], none of its steps is [${stray}]`);
-        for (const step of scene.steps) step.structure = drawn[step.id];
+        for (const step of scene.steps) {
+            step.structure = drawn[step.id];
+            if (MORE[step.id]) step.illustrations = MORE[step.id];
+        }
     }
     return scenes;
 }

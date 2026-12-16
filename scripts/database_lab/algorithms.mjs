@@ -143,7 +143,7 @@ export function decisionDag(tree, origin, { id: dagId, label: title, prompt, pat
         type: 'system_dag', id: dagId, label: title, pipeRadius: 0.035, origin,
         blocks: tree.blocks.map(([id, label, node, [c, r], kind, idle, color]) => ({
             id, label, kind, position: [TREE_W / 2 + c * pitch, -r * TREE_ROW, 0], size: [TREE_W, TREE_H, 0.16], ...(color ? { color } : {}),
-            ports: PORTS.filter(p => used.includes(id + p.id)),
+            ports: [...PORTS, ...(tree.ports ?? [])].filter(p => used.includes(id + p.id)),
             textExpr: `dbInfo(${LOCK_INFO}, '${node}', '${idle}')`, highlightExpr: `dbHit(${LOCK_PATH}, '${node}')`,
         })),
         connections: tree.edges.map(([from, fp, to, tp, label], i) => ({

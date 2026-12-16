@@ -331,6 +331,10 @@ test('the isolation level decides whether a read locks and when S is released; X
     const ways = (level, db = 0) => [...api.dbEscTrace('one-row', 0, db, level)].map(r => r.statePath.join('>')).filter(p => p.includes('>'));
     const [RU, RC, RR, SI, SER] = [0, 1, 2, 3, 4], fresh = ['none>x', 'x>released'], upgrade = ['none>s', 's>x', 'x>released'];
     assert.deepEqual([RU, RC, RR, SI, SER].map(l => ways(l)), [fresh, ['none>s>released', ...fresh], upgrade, fresh, upgrade]);
+    // With many rows, a kept S and an X each grow to their own kind of table lock.
+    const grown = (id, l) => [...api.dbEscTrace(id, 8, 0, l)].flatMap(r => r.statePath).filter(s => s.startsWith('table'));
+    assert.deepEqual([...new Set([...grown('read-rows', RR), ...grown('read-rows', RC)])], ['tableS']);
+    assert.deepEqual([...new Set(grown('bulk-update', RC))], ['tableX']);
     // PostgreSQL's plain SELECT locks no row at any level.
     for (const l of [RU, RC, RR, SI, SER]) assert.deepEqual(ways(l, 1), fresh);
     // Only a read that keeps its locks can escalate.

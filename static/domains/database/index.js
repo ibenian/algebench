@@ -1321,9 +1321,9 @@
         const rowIn = r => s.count > 0 && !s.escalated && r >= s.from && r <= s.upTo;
         const walk = (path, info) => { s.path = path; s.info = info; };
         const node = kind => 'take-' + kind;
-        // T1's lock on its rows as a state: none, s, u, x, or table (one lock over all of them). `states`: the way it went this tick.
+        // T1's lock on its rows as a state: none, s, u, x, or tableS / tableX (one lock over all of them). `states`: the way it went this tick.
         const rules = { none: 'nothing locked', s: never ? 'only with FOR SHARE' : ESC_READS[iso].rule, u: never ? 'no U lock here' : 'until it writes', x: 'until commit, always',
-            table: never ? 'never happens here' : 'one lock, until commit', released: 'others may go on' };
+            tableS: 'one lock, until commit', tableX: 'one lock, until commit', released: 'others may go on' };
         function become(...to) {
             const from = s.held === 'released' ? 'none' : s.held;
             s.states = [from, ...to].filter((x, i, all) => x !== all[i - 1]);
@@ -1382,7 +1382,7 @@
                     snap(reads.lock ? `T1 reads ${which}: it takes **S** on ${n ? 'each row' : 'the row'} and lets it go **as soon as it has read it**.${n ? ' It never holds many.' : ''}`
                         : never || iso === 3 ? `T1 reads ${which} from a **snapshot**: the last committed version, and **no lock** on the row.` : `T1 reads ${which} with **no lock** at all. It may even see a value that is not committed.`, ref);
                 } else if (s.escalated) {
-                    s.upTo = last; become('table');
+                    s.upTo = last; become('table' + big);
                     snap(`T1 ${take === 'read' ? 'reads' : take === 'update' ? 'reads' : 'changes'} rows ${commas(first)} to ${commas(last)} and takes **no new locks**: its ${big} on the table covers them.`, ref);
                 } else {
                     if (s.t2Row && t2Row >= first && t2Row <= last && !LOCK_FITS[s.t2Row][mode]) return blocked(0, 'T2', `T1 reaches row ${commas(t2Row)}, which T2 has locked with **${s.t2Row}**: T1 waits.`, ref);
@@ -1401,7 +1401,7 @@
                     walk(['ask', node('write'), 'many?', 'stay'], { [node('write')]: 'T1: IX on the table', 'many?': 'T1 has 1', stay: 'X on 1 row' });
                     snap(had ? 'T1 writes the row: its **S** becomes **X** (an upgrade), and IS on the table becomes **IX**. Nobody else holds S, so it does not wait.'
                         : 'T1 writes the row. It holds no lock on it, so it takes **X** from nothing. ' + (iso === 3 && !never ? 'Had someone else changed the row since the snapshot, T1 would be aborted.' : 'Someone else could have changed the row since T1 read it.'), 'T1:write');
-                } else if (become(s.escalated ? 'table' : 'x'), s.escalated || s.kind === 'X') snap(`T1 writes ${rowsText(n * ESC_CHUNK || 1)}. ${s.escalated ? 'Its X on the table' : 'Its X'} already allows it.`, 'T1:write');
+                } else if (become(s.escalated ? 'table' + big : 'x'), s.escalated || s.kind === 'X') snap(`T1 writes ${rowsText(n * ESC_CHUNK || 1)}. ${s.escalated ? 'Its X on the table' : 'Its X'} already allows it.`, 'T1:write');
                 else { s.kind = 'X'; snap(`T1 writes ${n ? 'the rows' : 'the row'}: its **U** becomes **X**. Nobody else could hold U, so it does not wait.`, 'T1:write'); }
             } else {
                 const freed = !s.count && !s.escalated ? s.table[0] ? `its ${s.table[0]} on the table; the row was free already` : '' : s.escalated ? `its ${big} on the table` : n ? `all ${commas(s.count)} row locks` : 'its locks';
@@ -1424,7 +1424,7 @@
                 snap(`**Escalation refused.** T1 asks for **${big}** on the table, but T2 holds **${s.table[1]}** there. T1 does not wait: it keeps its row locks and tries again after 1,250 more.`, 'T1:work');
             } else {
                 const had = s.count;
-                s.escalated = true; s.escalations++; become('table'); s.table[0] = big; s.count = 0;
+                s.escalated = true; s.escalations++; become('table' + big); s.table[0] = big; s.count = 0;
                 walk(['ask', node(take), 'many?', 'others?', 'escalated'], Object.assign(at, { 'others?': s.table[1] ? `T2's ${s.table[1]} is fine` : 'nobody', escalated: `${commas(had)} locks → 1 ${big}` }));
                 snap(`**Escalation.** T1's ${intent} on the table becomes **${big}**, and its ${commas(had)} row locks are dropped: one lock now covers all 10,000 rows.`, 'T1:work');
             }

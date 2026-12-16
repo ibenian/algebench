@@ -1,6 +1,6 @@
 // "Lock Types and Escalation": which lock a statement takes on its rows and on the table, and when many row locks become
 // one lock on the table. Its own small model (dbEscTrace in the domain) and board: one table of 10,000 rows.
-import { LAB, T, slider, codeColorMap } from './util.mjs';
+import { DB, LAB, T, slider, codeColorMap } from './util.mjs';
 import { decisionDag, GRANTED, WAITS } from './algorithms.mjs';
 
 const { FRAMES, ESC_LOADS, ESC_COLS } = LAB.limits;
@@ -29,28 +29,67 @@ export const ESC_TREE = {
 const tree = () => decisionDag(ESC_TREE, [-10.5, 6, 0], { id: 'esc-tree', label: 'Which lock, and when it escalates',
     prompt: 'Explain this decision tree of SQL Server locking. First, what the statement does decides its lock on each row (S to read, U to read and then write, X to write) and its intent lock on the table (IS or IX), or it asks for the whole table at once. Second, once one statement holds 5,000 row locks on the table, the database tries to replace them with one table lock; that succeeds unless another transaction holds a conflicting lock on the table. Walk the highlighted path.' });
 
-// T1's lock on its rows as a state diagram (row.statePath). The boxes say how long each lock is held at the chosen level.
-export const STATE_TREE = {
-    blocks: [
-        ['none', 'NO LOCK', 'none', [1.5, 0], 'client', 'nothing locked'],
-        ['u', 'U', 'u', [1.5, 1], 'processor', 'until it writes'],
-        ['s', 'S', 's', [0, 2], 'processor', 'until commit'],
-        ['x', 'X', 'x', [3, 2], 'processor', 'until commit, always'],
-        ['table', 'TABLE LOCK', 'table', [1.5, 3], 'worker', 'one lock, until commit', WAITS],
-        ['released', 'RELEASED', 'released', [1.5, 4], 'store', 'others may go on', GRANTED],
-    ],
-    edges: [
-        ['none', 'w', 's', 'n', 'read'], ['none', 's', 'u', 'n', 'read to write'], ['none', 'e', 'x', 'n', 'write'],
-        ['u', 'e', 'x', 'w', 'write'], ['s', 'e', 'x', 'w', 'write: upgrade'],
-        ['s', 's', 'table', 'w', 'many rows'], ['x', 's', 'table', 'e', 'many rows'],
-        ['s', 's', 'released', 'w', 'release'], ['x', 's', 'released', 'e', 'commit'], ['table', 's', 'released', 'n', 'commit'],
-    ],
+// T1's lock on its rows as a state diagram (row.statePath), one per isolation level: only the changes that level has,
+// read from the engine over every case and amount of rows. Here is only where a state or an arrow is drawn, and its words.
+export const LEVELS = [0, 1, 2, 3, 4].map(n => DB.dbLevel(n));
+const READ_COMMITTED = LEVELS.indexOf('Read Committed'), SNAPSHOT = LEVELS.indexOf('Snapshot');
+const STATE_BLOCKS = [
+    ['none', 'NO LOCK', 'none', [1.5, 0], 'client', 'nothing locked'],
+    ['u', 'U', 'u', [1.5, 1], 'processor', 'until it writes'],
+    ['s', 'S', 's', [0.5, 2], 'processor', 'until commit'],
+    ['aborted', 'ABORTED', 'aborted', [0.5, 2], 'store', 'the row changed since', '#e0675a'],
+    ['x', 'X', 'x', [2.5, 2], 'processor', 'until commit, always'],
+    ['tableS', 'S ON THE TABLE', 'tableS', [0.1, 3], 'worker', 'one lock, until commit', WAITS],
+    ['tableX', 'X ON THE TABLE', 'tableX', [2.9, 3], 'worker', 'one lock, until commit', WAITS],
+    ['released', 'RELEASED', 'released', [1.5, 4], 'store', 'others may go on', GRANTED],
+];
+// The ports and words of each arrow.
+const STATE_ARROWS = {
+    'none>s': ['w', 'n', 'read'], 'none>u': ['s', 'n', 'read to write'], 'none>x': ['e', 'n', 'write'], 'none>aborted': ['w', 'n', 'conflict'],
+    'u>x': ['s-right', 'w-up', 'write'], 's>x': ['e-down', 'w-down', 'write: upgrade'], 'u>tableX': ['s-left', 'w', '5,000 rows'],
+    's>tableS': ['s-out-left', 'n', '5,000 rows'], 'x>tableX': ['s-out-right', 'n', '5,000 rows'],
+    's>released': ['s-right', 'w', 'commit'], 'x>released': ['s-left', 'e', 'commit'], 'tableS>released': ['s', 'w', 'commit'], 'tableX>released': ['s', 'e', 'commit'],
 };
-// Below the board, which stays: the step that shows it moves the camera here.
-const STATES_AT = [-6.5, -30, 0], STATES_TARGET = [4, -39.2];
-const stateView = { name: 'Lock states', position: [...STATES_TARGET, 18.5], target: [...STATES_TARGET, 0] };
-const states = () => decisionDag(STATE_TREE, STATES_AT, { id: 'esc-states', label: 'T1\'s lock on its rows: how it changes', path: 'statePath', info: 'stateInfo',
-    prompt: 'Explain this state diagram of one transaction\'s lock on its rows: no lock, S, U, X, one table lock, released. The arrows are the same at every isolation level. What the level changes is whether a plain read takes S at all and when S is released: after the read at Read Committed, at commit from Repeatable Read up. X is always kept until commit. Walk the highlighted arrow of this tick and compare two levels.' });
+// A port per arrow, so that no two share a line; the table locks are straight below the outer edges of S and X.
+const STATE_PORTS = [['s-left', 'bottom', -0.5], ['s-right', 'bottom', 0.5], ['s-out-left', 'bottom', -0.874], ['s-out-right', 'bottom', 0.874],
+    ['w-up', 'left', 0.7], ['w-down', 'left', -0.7], ['e-down', 'right', -0.7]].map(([id, side, offset]) => ({ id, side, offset }));
+/** Every change of T1's row lock the engine makes at one level, each 'from>to', in the order of STATE_ARROWS. */
+export function lockMoves(level, db = SQLSERVER) {
+    const seen = new Set();
+    for (const c of LAB.ESC_CASES) for (let load = 0; load <= ESC_LOADS; load++) for (const { statePath: path } of DB.dbEscTrace(c.id, load, db, level))
+        for (let i = 1; i < path.length; i++) seen.add(`${path[i - 1]}>${path[i]}`);
+    const stray = [...seen].filter(move => !STATE_ARROWS[move]);
+    if (stray.length) throw new Error(`no arrow drawn for [${stray}]`);
+    return Object.keys(STATE_ARROWS).filter(move => seen.has(move));
+}
+/** One level's diagram (PostgreSQL has one for all its levels: its locks do not depend on them). */
+export function stateTree(level, db = SQLSERVER) {
+    const pg = db === POSTGRES;
+    // The engine plays one transaction's locks, not a write conflict: this arrow is Snapshot's own rule.
+    const moves = [...lockMoves(level, db), ...(level === SNAPSHOT && !pg ? ['none>aborted'] : [])], used = new Set(moves.flatMap(m => m.split('>')));
+    return {
+        ports: STATE_PORTS,
+        blocks: STATE_BLOCKS.filter(([id]) => used.has(id)),
+        edges: moves.map(move => {
+            const [from, to] = move.split('>'), [out, into, words] = STATE_ARROWS[move];
+            const soon = move === 's>released' && level === READ_COMMITTED && !pg;
+            return [from, out, to, into, soon ? 'row read' : move === 'none>s' && pg ? 'FOR SHARE' : words];
+        }),
+    };
+}
+// Below the board, which stays: the step that shows them moves the camera here, and the next one takes them away. All in one place, one shown at a time.
+const STATES_AT = [-6.5, -30, 0], STATES_TARGET = [4, -38.6];
+const stateView = { name: 'Lock states', position: [...STATES_TARGET, 21], target: [...STATES_TARGET, 0] };
+const PROMPT = 'Explain this state diagram of one transaction\'s lock on its rows. It holds only the changes possible at this isolation level; another level has another diagram. Say which state T1 is in now and which arrows leave it. Compare the read side with another level: no S at Read Uncommitted and Snapshot, S let go after the read at Read Committed, S kept until commit at Repeatable Read and Serializable, so that it can be upgraded or escalate. The write side (U, X, X on the table) is the same at every level.';
+const shownAt = level => `dbms == 0 and level == ${level}`;
+const states = () => [
+    ...[...LEVELS.map((name, level) => [level, name, shownAt(level)]), ['pg', 'PostgreSQL, every level', 'dbms == 1']].map(([id, text, visibleExpr]) =>
+        ({ type: 'text', id: `esc-states-title-${id}`, text, position: [4, -28.2, 0.1], color: '#ffd166', visibleExpr })),
+    ...LEVELS.map((name, level) => ({ ...decisionDag(stateTree(level), STATES_AT, { id: `esc-states-${level}`, label: `${name}: T1's lock on its rows`, path: 'statePath', info: 'stateInfo', prompt: PROMPT }),
+        visibleExpr: shownAt(level) })),
+    { ...decisionDag(stateTree(REPEATABLE_READ, POSTGRES), STATES_AT, { id: 'esc-states-pg', label: 'PostgreSQL: T1\'s lock on its rows', path: 'statePath', info: 'stateInfo',
+        prompt: 'Explain this state diagram of one transaction\'s lock on its rows in PostgreSQL: a plain read locks nothing, SELECT FOR SHARE takes S, a write takes X, and all are kept until commit. There is no U lock and no arrow to a table lock, because PostgreSQL never escalates. It is the same at every isolation level.' }), visibleExpr: 'dbms == 1' },
+];
 
 const plane = { plane: 'xy', textColor: 'auto', opacity: 0.95, shader: { ignorePlaneOpacity: true }, axisLabels: 'plane' };
 // Cell colors, by code: free, S, U, T1's X, T2's X, under a table lock, changed and committed, T2 waits for it.
@@ -103,7 +142,7 @@ The last scene had two locks on one row. A real database also has to decide two 
 | writes | **X**, exclusive | **IX** | \`INSERT\`, \`UPDATE\`, \`DELETE\` |
 | uses the whole table | none | **S** or **X** | \`WITH (TABLOCK)\`, some bulk work |
 
-**How long is the row lock kept?** The changes a lock can go through are the same everywhere; the isolation level decides whether a plain read locks, and when that lock is let go:
+**How long is the row lock kept?** Writes lock the same way at every isolation level. The read side depends on it: whether a plain read locks at all, and when that lock is let go:
 
 | Level | A plain read | S released | X released | Also |
 |---|---|---|---|---|
@@ -179,8 +218,8 @@ const guided = [
         guide: 'Last scene, two readers both wanted to write, and **deadlocked**. Here each reads with an **update lock (U)**. Only one can hold it, so T2 waits **before it reads**. T1\'s U becomes X, T1 commits, and T2 goes on. **No deadlock.**',
         prompt: 'Connect to the upgrade deadlock of the previous scene. U is compatible with S, so plain readers are not blocked, but not with another U, so only one transaction can be on its way to writing. Compare with FOR UPDATE in PostgreSQL, which takes a stronger lock at once; the Database slider shows it.' },
     { id: 'lock-states', title: 'How a lock changes, at each isolation level', case: 'one-row', rows: 0,
-        guide: 'T1 reads row 1, writes it and commits. The **arrows are the same at every level**. What the level decides is **when S is let go**. Here, at **Repeatable Read**, S stays and is **upgraded** to X. Move **Isolation** to *Read Committed*: S goes straight to released, and X starts again from no lock. X is **always** kept until commit.',
-        prompt: 'Use the state diagram to separate two things: the possible lock changes, the same everywhere, and the isolation level, which decides whether a read takes S and how long it is kept. Have the learner replay the case at Read Uncommitted, Read Committed, Repeatable Read, Snapshot and Serializable and say what changed. Ask which level allows an upgrade deadlock (Repeatable Read and Serializable) and which allows a lost update instead (Read Committed). Snapshot is different: it aborts a writer whose row changed meanwhile.' },
+        guide: 'Each isolation level has **its own diagram**: only the changes that can happen there. The lit box is the lock T1 holds now. Here, at **Repeatable Read**, S is kept, so it can be **upgraded** to X or grow to the table. Move **Isolation** to *Read Committed*: S can only be released. At *Read Uncommitted* there is no S at all. The **write side** is the same everywhere: X is always kept until commit.',
+        prompt: 'There is one state diagram per isolation level, and the Isolation slider shows the one for the chosen level. Have the learner replay the case at Read Uncommitted, Read Committed, Repeatable Read, Snapshot and Serializable, and say which states and arrows appear or disappear, and why. Ask which diagrams allow an upgrade deadlock (those with an arrow from S to X: Repeatable Read and Serializable) and which allow a lost update instead (Read Committed). Snapshot is different: it aborts a writer whose row changed meanwhile. Moving Case and Rows lights other arrows, such as the escalation to a table lock.' },
     { id: 'many-rows', title: 'Many rows, below the limit', case: 'bulk-update', rows: 3,
         guide: 'T1 updates **3,750 rows** in one transaction and holds 3,750 row locks. That is below 5,000, so they stay **row locks**. T2 updates row 9,999 and **does not wait**.',
         prompt: 'Show the cost and the benefit of row locks: thousands of locks in memory, but the rest of the table stays free. Ask the learner to predict what changes with 7,500 rows.' },
@@ -217,7 +256,7 @@ export function escalationScene() {
         promptExpr: "dbEscContext(frame, dataTable('db'), rows)",
         range: [[-12, 19], [-45, 8], [-6, 6]],
         camera: { position: boardView.position, target: boardView.target },
-        views: [boardView, stateView],
+        views: [boardView],
         stepPlayback: { slider: 'frame', intervalMs: 1400, speedControl: true },
         data: { guides: guided.map(st => ({ id: st.id, text: st.guide })) },
         tableBindings: [{ table: 'db', rowsExpr: 'dbEscTrace(lockcase, rows, dbms, level)' }],
@@ -229,7 +268,7 @@ export function escalationScene() {
             // A later step keeps the last camera, so the diagram's step moves it and the next one moves it back.
             ...(i === 0 ? { camera: { position: [0, -4.7, 18.5], target: [0, -4.7, 0] } } : i === statesStep ? { camera: { position: stateView.position, target: stateView.target } } : i === 1 || i === statesStep + 1 ? { camera: { position: boardView.position, target: boardView.target } } : {}),
             sliders: sliders(st),
-            ...(i === 0 ? { add: [first] } : i === 1 ? { add: board(), remove: [{ id: first.id }] } : i === statesStep ? { add: [states()] } : {}),
+            ...(i === 0 ? { add: [first] } : i === 1 ? { add: board(), remove: [{ id: first.id }] } : i === statesStep ? { add: states() } : i === statesStep + 1 ? { remove: states().map(({ id }) => ({ id })) } : {}),
         })),
     };
 }

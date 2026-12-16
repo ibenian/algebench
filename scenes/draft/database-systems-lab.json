@@ -31449,7 +31449,7 @@
       "id": "lock-escalation",
       "title": "Lock Types and Escalation",
       "description": "Which lock each kind of statement takes, on its rows and on the table, and when thousands of row locks become one lock on the whole table.",
-      "markdown": "### Which lock, and how big?\n\nThe last scene had two locks on one row. A real database also has to decide two more things: **what to lock** (a row, or the whole table), and what to do when one statement locks **very many rows**.\n\n**Which lock does a statement take?**\n\n| The statement | On each row | On the table | When to use it |\n|---|---|---|---|\n| reads | **S**, shared | **IS** | just reading |\n| reads a row it will write | **U**, update | **IX** | `WITH (UPDLOCK)`: read, decide, then write |\n| writes | **X**, exclusive | **IX** | `INSERT`, `UPDATE`, `DELETE` |\n| uses the whole table | none | **S** or **X** | `WITH (TABLOCK)`, some bulk work |\n\n**How long is the row lock kept?** The changes a lock can go through are the same everywhere; the isolation level decides whether a plain read locks, and when that lock is let go:\n\n| Level | A plain read | S released | X released | Also |\n|---|---|---|---|---|\n| **Read Uncommitted** | no lock | never taken | commit | |\n| **Read Committed** | S | after the read | commit | |\n| **Repeatable Read** | S | commit | commit | |\n| **Serializable** | S, and on ranges | commit | commit | no new row can appear in the range |\n| **Snapshot** | no lock, an old version | never taken | commit | the writer is aborted if the row changed since |\n\nThis is SQL Server with its default settings. With many rows, only the levels that **keep** S can escalate a read.\n\n**Intent locks (IS, IX)** go on the table and say \"I have locks on some rows in here\". Whoever wants the whole table looks at **one** lock instead of checking 10,000 rows.\n\n**The update lock (U)** is a shared lock that says \"I will write this\". Readers may join it, but **only one** transaction can hold it. That prevents the upgrade deadlock of the last scene.\n\n**Which table locks go together?**\n\n| asks for ↓ · held → | IS | IX | S | X |\n|---|---|---|---|---|\n| **IS** | ✅ | ✅ | ✅ | ⏳ |\n| **IX** | ✅ | ✅ | ⏳ | ⏳ |\n| **S** | ✅ | ⏳ | ✅ | ⏳ |\n| **X** | ⏳ | ⏳ | ⏳ | ⏳ |\n\n### Lock escalation\n\nEach row lock takes memory. In **SQL Server**, when one statement holds about **5,000** locks on a table, the database tries to swap them for **one table lock**:\n\n| Before | After |\n|---|---|\n| IS on the table, many S on rows | **S** on the table |\n| IX on the table, many X (or U) on rows | **X** on the table |\n\n- It looks every **1,250** new locks, and goes straight from rows to the **whole table** (or a partition, if so configured), never to a page.\n- If another transaction's table lock is in the way, escalation is **refused**. The statement does not wait: it keeps its row locks and tries again after 1,250 more.\n- It also happens when locks use too much memory overall.\n\n**The price:** everyone else now waits, even for rows the statement never touches.\n\n**How to avoid it**\n\n1. **Work in batches** well below 5,000 rows, and commit after each one.\n2. Use an index, so the statement locks only the rows it needs.\n3. Turn it off for one table: `ALTER TABLE orders SET (LOCK_ESCALATION = DISABLE)`. The locks then keep using memory.\n\n**Other databases**\n\n| Database | Escalates? |\n|---|---|\n| **SQL Server** | yes, rows to table |\n| **Db2** | yes, when its lock memory runs low |\n| **PostgreSQL** | no: a row lock is written on the row itself |\n| **MySQL / InnoDB** | no: row locks are stored as compact bitmaps |\n| **Oracle** | no: row locks are stored in the data block |\n\n> *Escalation* is not the *upgrade* of the last scene. An **upgrade** makes a lock **stronger** on the same row (S to X). **Escalation** makes it **bigger** (rows to table).\n\n**The board.** Left: the locks T1 and T2 hold. Right: the table, 125 rows per cell. Amber means one table lock covers everything. It is a simplified model: page locks are left out, and the newest SQL Server versions can avoid most row locks (*optimized locking*).\n\n> Next scene: what goes wrong when locks are missing, or are released too early.",
+      "markdown": "### Which lock, and how big?\n\nThe last scene had two locks on one row. A real database also has to decide two more things: **what to lock** (a row, or the whole table), and what to do when one statement locks **very many rows**.\n\n**Which lock does a statement take?**\n\n| The statement | On each row | On the table | When to use it |\n|---|---|---|---|\n| reads | **S**, shared | **IS** | just reading |\n| reads a row it will write | **U**, update | **IX** | `WITH (UPDLOCK)`: read, decide, then write |\n| writes | **X**, exclusive | **IX** | `INSERT`, `UPDATE`, `DELETE` |\n| uses the whole table | none | **S** or **X** | `WITH (TABLOCK)`, some bulk work |\n\n**How long is the row lock kept?** Writes lock the same way at every isolation level. The read side depends on it: whether a plain read locks at all, and when that lock is let go:\n\n| Level | A plain read | S released | X released | Also |\n|---|---|---|---|---|\n| **Read Uncommitted** | no lock | never taken | commit | |\n| **Read Committed** | S | after the read | commit | |\n| **Repeatable Read** | S | commit | commit | |\n| **Serializable** | S, and on ranges | commit | commit | no new row can appear in the range |\n| **Snapshot** | no lock, an old version | never taken | commit | the writer is aborted if the row changed since |\n\nThis is SQL Server with its default settings. With many rows, only the levels that **keep** S can escalate a read.\n\n**Intent locks (IS, IX)** go on the table and say \"I have locks on some rows in here\". Whoever wants the whole table looks at **one** lock instead of checking 10,000 rows.\n\n**The update lock (U)** is a shared lock that says \"I will write this\". Readers may join it, but **only one** transaction can hold it. That prevents the upgrade deadlock of the last scene.\n\n**Which table locks go together?**\n\n| asks for ↓ · held → | IS | IX | S | X |\n|---|---|---|---|---|\n| **IS** | ✅ | ✅ | ✅ | ⏳ |\n| **IX** | ✅ | ✅ | ⏳ | ⏳ |\n| **S** | ✅ | ⏳ | ✅ | ⏳ |\n| **X** | ⏳ | ⏳ | ⏳ | ⏳ |\n\n### Lock escalation\n\nEach row lock takes memory. In **SQL Server**, when one statement holds about **5,000** locks on a table, the database tries to swap them for **one table lock**:\n\n| Before | After |\n|---|---|\n| IS on the table, many S on rows | **S** on the table |\n| IX on the table, many X (or U) on rows | **X** on the table |\n\n- It looks every **1,250** new locks, and goes straight from rows to the **whole table** (or a partition, if so configured), never to a page.\n- If another transaction's table lock is in the way, escalation is **refused**. The statement does not wait: it keeps its row locks and tries again after 1,250 more.\n- It also happens when locks use too much memory overall.\n\n**The price:** everyone else now waits, even for rows the statement never touches.\n\n**How to avoid it**\n\n1. **Work in batches** well below 5,000 rows, and commit after each one.\n2. Use an index, so the statement locks only the rows it needs.\n3. Turn it off for one table: `ALTER TABLE orders SET (LOCK_ESCALATION = DISABLE)`. The locks then keep using memory.\n\n**Other databases**\n\n| Database | Escalates? |\n|---|---|\n| **SQL Server** | yes, rows to table |\n| **Db2** | yes, when its lock memory runs low |\n| **PostgreSQL** | no: a row lock is written on the row itself |\n| **MySQL / InnoDB** | no: row locks are stored as compact bitmaps |\n| **Oracle** | no: row locks are stored in the data block |\n\n> *Escalation* is not the *upgrade* of the last scene. An **upgrade** makes a lock **stronger** on the same row (S to X). **Escalation** makes it **bigger** (rows to table).\n\n**The board.** Left: the locks T1 and T2 hold. Right: the table, 125 rows per cell. Amber means one table lock covers everything. It is a simplified model: page locks are left out, and the newest SQL Server versions can avoid most row locks (*optimized locking*).\n\n> Next scene: what goes wrong when locks are missing, or are released too early.",
       "prompt": "You are a patient database-systems mentor. The learner has just met shared and exclusive row locks. Teach which lock a statement takes (S, U, X on rows; IS, IX, S, X on the table), why intent locks exist, why the update lock prevents the upgrade deadlock, and lock escalation: SQL Server checks every 1,250 new locks and, from 5,000 held by one statement on one table, replaces them with one table lock, or carries on if it cannot. Never confuse escalation (bigger) with upgrade (stronger). Say that PostgreSQL, InnoDB and Oracle do not escalate row locks. Use the live board as evidence and ask for a prediction before revealing.",
       "codeRef": {
         "fileExpr": "concat('esc-', dbEscCaseId(lockcase))",
@@ -31495,19 +31495,6 @@
             -2.4,
             0
           ]
-        },
-        {
-          "name": "Lock states",
-          "position": [
-            4,
-            -39.2,
-            18.5
-          ],
-          "target": [
-            4,
-            -39.2,
-            0
-          ]
         }
       ],
       "stepPlayback": {
@@ -31535,7 +31522,7 @@
           },
           {
             "id": "lock-states",
-            "text": "T1 reads row 1, writes it and commits. The **arrows are the same at every level**. What the level decides is **when S is let go**. Here, at **Repeatable Read**, S stays and is **upgraded** to X. Move **Isolation** to *Read Committed*: S goes straight to released, and X starts again from no lock. X is **always** kept until commit."
+            "text": "Each isolation level has **its own diagram**: only the changes that can happen there. The lit box is the lock T1 holds now. Here, at **Repeatable Read**, S is kept, so it can be **upgraded** to X or grow to the table. Move **Isolation** to *Read Committed*: S can only be released. At *Read Uncommitted* there is no S at all. The **write side** is the same everywhere: X is always kept until commit."
           },
           {
             "id": "many-rows",
@@ -32847,18 +32834,18 @@
         {
           "id": "lock-states",
           "title": "How a lock changes, at each isolation level",
-          "description": "T1 reads row 1, writes it and commits. The **arrows are the same at every level**. What the level decides is **when S is let go**. Here, at **Repeatable Read**, S stays and is **upgraded** to X. Move **Isolation** to *Read Committed*: S goes straight to released, and X starts again from no lock. X is **always** kept until commit.",
+          "description": "Each isolation level has **its own diagram**: only the changes that can happen there. The lit box is the lock T1 holds now. Here, at **Repeatable Read**, S is kept, so it can be **upgraded** to X or grow to the table. Move **Isolation** to *Read Committed*: S can only be released. At *Read Uncommitted* there is no S at all. The **write side** is the same everywhere: X is always kept until commit.",
           "descriptionExpr": "dbEscCaption(frame, dataTable('db'), dataTable('guides', 4, 'text'))",
-          "prompt": "Use the state diagram to separate two things: the possible lock changes, the same everywhere, and the isolation level, which decides whether a read takes S and how long it is kept. Have the learner replay the case at Read Uncommitted, Read Committed, Repeatable Read, Snapshot and Serializable and say what changed. Ask which level allows an upgrade deadlock (Repeatable Read and Serializable) and which allows a lost update instead (Read Committed). Snapshot is different: it aborts a writer whose row changed meanwhile.",
+          "prompt": "There is one state diagram per isolation level, and the Isolation slider shows the one for the chosen level. Have the learner replay the case at Read Uncommitted, Read Committed, Repeatable Read, Snapshot and Serializable, and say which states and arrows appear or disappear, and why. Ask which diagrams allow an upgrade deadlock (those with an arrow from S to X: Repeatable Read and Serializable) and which allow a lost update instead (Read Committed). Snapshot is different: it aborts a writer whose row changed meanwhile. Moving Case and Rows lights other arrows, such as the escalation to a table lock.",
           "camera": {
             "position": [
               4,
-              -39.2,
-              18.5
+              -38.6,
+              21
             ],
             "target": [
               4,
-              -39.2,
+              -38.6,
               0
             ]
           },
@@ -32915,9 +32902,351 @@
           ],
           "add": [
             {
+              "type": "text",
+              "id": "esc-states-title-0",
+              "text": "Read Uncommitted",
+              "position": [
+                4,
+                -28.2,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "dbms == 0 and level == 0"
+            },
+            {
+              "type": "text",
+              "id": "esc-states-title-1",
+              "text": "Read Committed",
+              "position": [
+                4,
+                -28.2,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "dbms == 0 and level == 1"
+            },
+            {
+              "type": "text",
+              "id": "esc-states-title-2",
+              "text": "Repeatable Read",
+              "position": [
+                4,
+                -28.2,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "dbms == 0 and level == 2"
+            },
+            {
+              "type": "text",
+              "id": "esc-states-title-3",
+              "text": "Snapshot",
+              "position": [
+                4,
+                -28.2,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "dbms == 0 and level == 3"
+            },
+            {
+              "type": "text",
+              "id": "esc-states-title-4",
+              "text": "Serializable",
+              "position": [
+                4,
+                -28.2,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "dbms == 0 and level == 4"
+            },
+            {
+              "type": "text",
+              "id": "esc-states-title-pg",
+              "text": "PostgreSQL, every level",
+              "position": [
+                4,
+                -28.2,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "dbms == 1"
+            },
+            {
               "type": "system_dag",
-              "id": "esc-states",
-              "label": "T1's lock on its rows: how it changes",
+              "id": "esc-states-0",
+              "label": "Read Uncommitted: T1's lock on its rows",
+              "pipeRadius": 0.035,
+              "origin": [
+                -6.5,
+                -30,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'none', 'nothing locked')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'none')"
+                },
+                {
+                  "id": "u",
+                  "label": "U",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'u', 'until it writes')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'u')"
+                },
+                {
+                  "id": "x",
+                  "label": "X",
+                  "kind": "processor",
+                  "position": [
+                    15.866666666666667,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-out-right",
+                      "side": "bottom",
+                      "offset": 0.874
+                    },
+                    {
+                      "id": "w-up",
+                      "side": "left",
+                      "offset": 0.7
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'x', 'until commit, always')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'x')"
+                },
+                {
+                  "id": "tableX",
+                  "label": "X ON THE TABLE",
+                  "kind": "worker",
+                  "position": [
+                    18.013333333333335,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'tableX', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'tableX')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'released', 'others may go on')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-u-0",
+                  "from": {
+                    "block": "none",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "u",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'u')",
+                  "label": "read to write"
+                },
+                {
+                  "id": "none-x-1",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "u-x-2",
+                  "from": {
+                    "block": "u",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w-up"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "u-tableX-3",
+                  "from": {
+                    "block": "u",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "x-tableX-4",
+                  "from": {
+                    "block": "x",
+                    "port": "s-out-right"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "x-released-5",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "tableX-released-6",
+                  "from": {
+                    "block": "tableX",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'tableX', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of one transaction's lock on its rows. It holds only the changes possible at this isolation level; another level has another diagram. Say which state T1 is in now and which arrows leave it. Compare the read side with another level: no S at Read Uncommitted and Snapshot, S let go after the read at Read Committed, S kept until commit at Repeatable Read and Serializable, so that it can be upgraded or escalate. The write side (U, X, X on the table) is the same at every level.",
+              "visibleExpr": "dbms == 0 and level == 0"
+            },
+            {
+              "type": "system_dag",
+              "id": "esc-states-1",
+              "label": "Read Committed: T1's lock on its rows",
               "pipeRadius": 0.035,
               "origin": [
                 -6.5,
@@ -32980,9 +33309,14 @@
                       "offset": 0
                     },
                     {
-                      "id": "e",
-                      "side": "right",
-                      "offset": 0
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
                     }
                   ],
                   "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'u', 'until it writes')",
@@ -32993,7 +33327,7 @@
                   "label": "S",
                   "kind": "processor",
                   "position": [
-                    2.45,
+                    5.133333333333334,
                     -5.8,
                     0
                   ],
@@ -33009,14 +33343,9 @@
                       "offset": 0
                     },
                     {
-                      "id": "s",
+                      "id": "s-right",
                       "side": "bottom",
-                      "offset": 0
-                    },
-                    {
-                      "id": "e",
-                      "side": "right",
-                      "offset": 0
+                      "offset": 0.5
                     }
                   ],
                   "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 's', 'until commit')",
@@ -33027,7 +33356,7 @@
                   "label": "X",
                   "kind": "processor",
                   "position": [
-                    18.55,
+                    15.866666666666667,
                     -5.8,
                     0
                   ],
@@ -33043,25 +33372,30 @@
                       "offset": 0
                     },
                     {
-                      "id": "s",
+                      "id": "s-left",
                       "side": "bottom",
-                      "offset": 0
+                      "offset": -0.5
                     },
                     {
-                      "id": "w",
+                      "id": "s-out-right",
+                      "side": "bottom",
+                      "offset": 0.874
+                    },
+                    {
+                      "id": "w-up",
                       "side": "left",
-                      "offset": 0
+                      "offset": 0.7
                     }
                   ],
                   "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'x', 'until commit, always')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'x')"
                 },
                 {
-                  "id": "table",
-                  "label": "TABLE LOCK",
+                  "id": "tableX",
+                  "label": "X ON THE TABLE",
                   "kind": "worker",
                   "position": [
-                    10.5,
+                    18.013333333333335,
                     -8.7,
                     0
                   ],
@@ -33073,13 +33407,13 @@
                   "color": "#e7be63",
                   "ports": [
                     {
-                      "id": "s",
-                      "side": "bottom",
+                      "id": "n",
+                      "side": "top",
                       "offset": 0
                     },
                     {
-                      "id": "e",
-                      "side": "right",
+                      "id": "s",
+                      "side": "bottom",
                       "offset": 0
                     },
                     {
@@ -33088,8 +33422,8 @@
                       "offset": 0
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'table', 'one lock, until commit')",
-                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'table')"
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'tableX', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'tableX')"
                 },
                 {
                   "id": "released",
@@ -33107,11 +33441,6 @@
                   ],
                   "color": "#6fbf8b",
                   "ports": [
-                    {
-                      "id": "n",
-                      "side": "top",
-                      "offset": 0
-                    },
                     {
                       "id": "e",
                       "side": "right",
@@ -33171,72 +33500,59 @@
                   "id": "u-x-3",
                   "from": {
                     "block": "u",
-                    "port": "e"
+                    "port": "s-right"
                   },
                   "to": {
                     "block": "x",
-                    "port": "w"
+                    "port": "w-up"
                   },
                   "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'x')",
                   "label": "write"
                 },
                 {
-                  "id": "s-x-4",
+                  "id": "u-tableX-4",
                   "from": {
-                    "block": "s",
-                    "port": "e"
+                    "block": "u",
+                    "port": "s-left"
                   },
                   "to": {
-                    "block": "x",
+                    "block": "tableX",
                     "port": "w"
                   },
-                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'x')",
-                  "label": "write: upgrade"
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'tableX')",
+                  "label": "5,000 rows"
                 },
                 {
-                  "id": "s-table-5",
-                  "from": {
-                    "block": "s",
-                    "port": "s"
-                  },
-                  "to": {
-                    "block": "table",
-                    "port": "w"
-                  },
-                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'table')",
-                  "label": "many rows"
-                },
-                {
-                  "id": "x-table-6",
+                  "id": "x-tableX-5",
                   "from": {
                     "block": "x",
-                    "port": "s"
+                    "port": "s-out-right"
                   },
                   "to": {
-                    "block": "table",
-                    "port": "e"
+                    "block": "tableX",
+                    "port": "n"
                   },
-                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'table')",
-                  "label": "many rows"
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'tableX')",
+                  "label": "5,000 rows"
                 },
                 {
-                  "id": "s-released-7",
+                  "id": "s-released-6",
                   "from": {
                     "block": "s",
-                    "port": "s"
+                    "port": "s-right"
                   },
                   "to": {
                     "block": "released",
                     "port": "w"
                   },
                   "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'released')",
-                  "label": "release"
+                  "label": "row read"
                 },
                 {
-                  "id": "x-released-8",
+                  "id": "x-released-7",
                   "from": {
                     "block": "x",
-                    "port": "s"
+                    "port": "s-left"
                   },
                   "to": {
                     "block": "released",
@@ -33246,20 +33562,1358 @@
                   "label": "commit"
                 },
                 {
-                  "id": "table-released-9",
+                  "id": "tableX-released-8",
                   "from": {
-                    "block": "table",
+                    "block": "tableX",
                     "port": "s"
                   },
                   "to": {
                     "block": "released",
-                    "port": "n"
+                    "port": "e"
                   },
-                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'table', 'released')",
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'tableX', 'released')",
                   "label": "commit"
                 }
               ],
-              "prompt": "Explain this state diagram of one transaction's lock on its rows: no lock, S, U, X, one table lock, released. The arrows are the same at every isolation level. What the level changes is whether a plain read takes S at all and when S is released: after the read at Read Committed, at commit from Repeatable Read up. X is always kept until commit. Walk the highlighted arrow of this tick and compare two levels."
+              "prompt": "Explain this state diagram of one transaction's lock on its rows. It holds only the changes possible at this isolation level; another level has another diagram. Say which state T1 is in now and which arrows leave it. Compare the read side with another level: no S at Read Uncommitted and Snapshot, S let go after the read at Read Committed, S kept until commit at Repeatable Read and Serializable, so that it can be upgraded or escalate. The write side (U, X, X on the table) is the same at every level.",
+              "visibleExpr": "dbms == 0 and level == 1"
+            },
+            {
+              "type": "system_dag",
+              "id": "esc-states-2",
+              "label": "Repeatable Read: T1's lock on its rows",
+              "pipeRadius": 0.035,
+              "origin": [
+                -6.5,
+                -30,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'none', 'nothing locked')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'none')"
+                },
+                {
+                  "id": "u",
+                  "label": "U",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'u', 'until it writes')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'u')"
+                },
+                {
+                  "id": "s",
+                  "label": "S",
+                  "kind": "processor",
+                  "position": [
+                    5.133333333333334,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
+                    },
+                    {
+                      "id": "s-out-left",
+                      "side": "bottom",
+                      "offset": -0.874
+                    },
+                    {
+                      "id": "e-down",
+                      "side": "right",
+                      "offset": -0.7
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 's', 'until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 's')"
+                },
+                {
+                  "id": "x",
+                  "label": "X",
+                  "kind": "processor",
+                  "position": [
+                    15.866666666666667,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-out-right",
+                      "side": "bottom",
+                      "offset": 0.874
+                    },
+                    {
+                      "id": "w-up",
+                      "side": "left",
+                      "offset": 0.7
+                    },
+                    {
+                      "id": "w-down",
+                      "side": "left",
+                      "offset": -0.7
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'x', 'until commit, always')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'x')"
+                },
+                {
+                  "id": "tableS",
+                  "label": "S ON THE TABLE",
+                  "kind": "worker",
+                  "position": [
+                    2.986666666666667,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'tableS', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'tableS')"
+                },
+                {
+                  "id": "tableX",
+                  "label": "X ON THE TABLE",
+                  "kind": "worker",
+                  "position": [
+                    18.013333333333335,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'tableX', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'tableX')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'released', 'others may go on')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-s-0",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 's')",
+                  "label": "read"
+                },
+                {
+                  "id": "none-u-1",
+                  "from": {
+                    "block": "none",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "u",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'u')",
+                  "label": "read to write"
+                },
+                {
+                  "id": "none-x-2",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "u-x-3",
+                  "from": {
+                    "block": "u",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w-up"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "s-x-4",
+                  "from": {
+                    "block": "s",
+                    "port": "e-down"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w-down"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'x')",
+                  "label": "write: upgrade"
+                },
+                {
+                  "id": "u-tableX-5",
+                  "from": {
+                    "block": "u",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "s-tableS-6",
+                  "from": {
+                    "block": "s",
+                    "port": "s-out-left"
+                  },
+                  "to": {
+                    "block": "tableS",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'tableS')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "x-tableX-7",
+                  "from": {
+                    "block": "x",
+                    "port": "s-out-right"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "s-released-8",
+                  "from": {
+                    "block": "s",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "x-released-9",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "tableS-released-10",
+                  "from": {
+                    "block": "tableS",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'tableS', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "tableX-released-11",
+                  "from": {
+                    "block": "tableX",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'tableX', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of one transaction's lock on its rows. It holds only the changes possible at this isolation level; another level has another diagram. Say which state T1 is in now and which arrows leave it. Compare the read side with another level: no S at Read Uncommitted and Snapshot, S let go after the read at Read Committed, S kept until commit at Repeatable Read and Serializable, so that it can be upgraded or escalate. The write side (U, X, X on the table) is the same at every level.",
+              "visibleExpr": "dbms == 0 and level == 2"
+            },
+            {
+              "type": "system_dag",
+              "id": "esc-states-3",
+              "label": "Snapshot: T1's lock on its rows",
+              "pipeRadius": 0.035,
+              "origin": [
+                -6.5,
+                -30,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'none', 'nothing locked')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'none')"
+                },
+                {
+                  "id": "u",
+                  "label": "U",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'u', 'until it writes')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'u')"
+                },
+                {
+                  "id": "aborted",
+                  "label": "ABORTED",
+                  "kind": "store",
+                  "position": [
+                    5.133333333333334,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'aborted', 'the row changed since')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'aborted')"
+                },
+                {
+                  "id": "x",
+                  "label": "X",
+                  "kind": "processor",
+                  "position": [
+                    15.866666666666667,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-out-right",
+                      "side": "bottom",
+                      "offset": 0.874
+                    },
+                    {
+                      "id": "w-up",
+                      "side": "left",
+                      "offset": 0.7
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'x', 'until commit, always')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'x')"
+                },
+                {
+                  "id": "tableX",
+                  "label": "X ON THE TABLE",
+                  "kind": "worker",
+                  "position": [
+                    18.013333333333335,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'tableX', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'tableX')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'released', 'others may go on')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-u-0",
+                  "from": {
+                    "block": "none",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "u",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'u')",
+                  "label": "read to write"
+                },
+                {
+                  "id": "none-x-1",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "u-x-2",
+                  "from": {
+                    "block": "u",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w-up"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "u-tableX-3",
+                  "from": {
+                    "block": "u",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "x-tableX-4",
+                  "from": {
+                    "block": "x",
+                    "port": "s-out-right"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "x-released-5",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "tableX-released-6",
+                  "from": {
+                    "block": "tableX",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'tableX', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "none-aborted-7",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "aborted",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'aborted')",
+                  "label": "conflict"
+                }
+              ],
+              "prompt": "Explain this state diagram of one transaction's lock on its rows. It holds only the changes possible at this isolation level; another level has another diagram. Say which state T1 is in now and which arrows leave it. Compare the read side with another level: no S at Read Uncommitted and Snapshot, S let go after the read at Read Committed, S kept until commit at Repeatable Read and Serializable, so that it can be upgraded or escalate. The write side (U, X, X on the table) is the same at every level.",
+              "visibleExpr": "dbms == 0 and level == 3"
+            },
+            {
+              "type": "system_dag",
+              "id": "esc-states-4",
+              "label": "Serializable: T1's lock on its rows",
+              "pipeRadius": 0.035,
+              "origin": [
+                -6.5,
+                -30,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'none', 'nothing locked')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'none')"
+                },
+                {
+                  "id": "u",
+                  "label": "U",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'u', 'until it writes')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'u')"
+                },
+                {
+                  "id": "s",
+                  "label": "S",
+                  "kind": "processor",
+                  "position": [
+                    5.133333333333334,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
+                    },
+                    {
+                      "id": "s-out-left",
+                      "side": "bottom",
+                      "offset": -0.874
+                    },
+                    {
+                      "id": "e-down",
+                      "side": "right",
+                      "offset": -0.7
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 's', 'until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 's')"
+                },
+                {
+                  "id": "x",
+                  "label": "X",
+                  "kind": "processor",
+                  "position": [
+                    15.866666666666667,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    },
+                    {
+                      "id": "s-out-right",
+                      "side": "bottom",
+                      "offset": 0.874
+                    },
+                    {
+                      "id": "w-up",
+                      "side": "left",
+                      "offset": 0.7
+                    },
+                    {
+                      "id": "w-down",
+                      "side": "left",
+                      "offset": -0.7
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'x', 'until commit, always')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'x')"
+                },
+                {
+                  "id": "tableS",
+                  "label": "S ON THE TABLE",
+                  "kind": "worker",
+                  "position": [
+                    2.986666666666667,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'tableS', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'tableS')"
+                },
+                {
+                  "id": "tableX",
+                  "label": "X ON THE TABLE",
+                  "kind": "worker",
+                  "position": [
+                    18.013333333333335,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'tableX', 'one lock, until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'tableX')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'released', 'others may go on')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-s-0",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 's')",
+                  "label": "read"
+                },
+                {
+                  "id": "none-u-1",
+                  "from": {
+                    "block": "none",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "u",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'u')",
+                  "label": "read to write"
+                },
+                {
+                  "id": "none-x-2",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "u-x-3",
+                  "from": {
+                    "block": "u",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w-up"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "s-x-4",
+                  "from": {
+                    "block": "s",
+                    "port": "e-down"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w-down"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'x')",
+                  "label": "write: upgrade"
+                },
+                {
+                  "id": "u-tableX-5",
+                  "from": {
+                    "block": "u",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'u', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "s-tableS-6",
+                  "from": {
+                    "block": "s",
+                    "port": "s-out-left"
+                  },
+                  "to": {
+                    "block": "tableS",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'tableS')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "x-tableX-7",
+                  "from": {
+                    "block": "x",
+                    "port": "s-out-right"
+                  },
+                  "to": {
+                    "block": "tableX",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'tableX')",
+                  "label": "5,000 rows"
+                },
+                {
+                  "id": "s-released-8",
+                  "from": {
+                    "block": "s",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "x-released-9",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "tableS-released-10",
+                  "from": {
+                    "block": "tableS",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'tableS', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "tableX-released-11",
+                  "from": {
+                    "block": "tableX",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'tableX', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of one transaction's lock on its rows. It holds only the changes possible at this isolation level; another level has another diagram. Say which state T1 is in now and which arrows leave it. Compare the read side with another level: no S at Read Uncommitted and Snapshot, S let go after the read at Read Committed, S kept until commit at Repeatable Read and Serializable, so that it can be upgraded or escalate. The write side (U, X, X on the table) is the same at every level.",
+              "visibleExpr": "dbms == 0 and level == 4"
+            },
+            {
+              "type": "system_dag",
+              "id": "esc-states-pg",
+              "label": "PostgreSQL: T1's lock on its rows",
+              "pipeRadius": 0.035,
+              "origin": [
+                -6.5,
+                -30,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'none', 'nothing locked')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'none')"
+                },
+                {
+                  "id": "s",
+                  "label": "S",
+                  "kind": "processor",
+                  "position": [
+                    5.133333333333334,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.5
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 's', 'until commit')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 's')"
+                },
+                {
+                  "id": "x",
+                  "label": "X",
+                  "kind": "processor",
+                  "position": [
+                    15.866666666666667,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.5
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'x', 'until commit, always')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'x')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'stateInfo'), 'released', 'others may go on')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'statePath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-s-0",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 's')",
+                  "label": "FOR SHARE"
+                },
+                {
+                  "id": "none-x-1",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "s-released-2",
+                  "from": {
+                    "block": "s",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 's', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "x-released-3",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'statePath'), 'x', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of one transaction's lock on its rows in PostgreSQL: a plain read locks nothing, SELECT FOR SHARE takes S, a write takes X, and all are kept until commit. There is no U lock and no arrow to a table lock, because PostgreSQL never escalates. It is the same at every isolation level.",
+              "visibleExpr": "dbms == 1"
             }
           ],
           "structure": {
@@ -33331,7 +34985,643 @@
               }
             ],
             "caption": "Only a level that keeps S has an upgrade, and so an upgrade deadlock. X is kept until commit at every level."
-          }
+          },
+          "illustrations": [
+            {
+              "type": "state",
+              "title": "Read Uncommitted: how T1's row locks change",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "locks",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.3,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "u",
+                      "label": "U on each row",
+                      "at": [
+                        1.3,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "X on each row",
+                      "at": [
+                        2.6,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "tableX",
+                      "label": "X on the table",
+                      "at": [
+                        2.6,
+                        3.3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.3,
+                        4.3
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "u",
+                      "label": "read to write"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "x",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "tableX",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "U: update lock, to read and then write",
+                "X: exclusive lock, to write",
+                "yellow: escalated, one lock on the table instead of 5,000 on rows",
+                "commit: T1 ends and lets its locks go"
+              ],
+              "caption": "A read takes no lock, so it can never escalate. Writes lock and escalate as at every level."
+            },
+            {
+              "type": "state",
+              "title": "Read Committed: how T1's row locks change",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "locks",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.3,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "u",
+                      "label": "U on each row",
+                      "at": [
+                        1.3,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "s",
+                      "label": "S on each row",
+                      "at": [
+                        0,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "X on each row",
+                      "at": [
+                        2.6,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "tableX",
+                      "label": "X on the table",
+                      "at": [
+                        2.6,
+                        3.3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.3,
+                        4.3
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "s",
+                      "label": "read"
+                    },
+                    {
+                      "from": "none",
+                      "to": "u",
+                      "label": "read to write"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "x",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "s",
+                      "to": "released",
+                      "label": "row read"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "tableX",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "S: shared lock, to read",
+                "U: update lock, to read and then write",
+                "X: exclusive lock, to write",
+                "yellow: escalated, one lock on the table instead of 5,000 on rows",
+                "commit: T1 ends and lets its locks go"
+              ],
+              "caption": "S goes as soon as the row is read. The count of S locks never grows, so a read never escalates."
+            },
+            {
+              "type": "state",
+              "title": "Repeatable Read: how T1's row locks change",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "locks",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.3,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "u",
+                      "label": "U on each row",
+                      "at": [
+                        1.3,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "s",
+                      "label": "S on each row",
+                      "at": [
+                        0,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "X on each row",
+                      "at": [
+                        2.6,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "tableS",
+                      "label": "S on the table",
+                      "at": [
+                        0,
+                        3.3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "tableX",
+                      "label": "X on the table",
+                      "at": [
+                        2.6,
+                        3.3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.3,
+                        4.3
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "s",
+                      "label": "read"
+                    },
+                    {
+                      "from": "none",
+                      "to": "u",
+                      "label": "read to write"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "s",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "s",
+                      "to": "tableS",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "x",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "s",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "tableS",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "tableX",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "S: shared lock, to read",
+                "U: update lock, to read and then write",
+                "X: exclusive lock, to write",
+                "yellow: escalated, one lock on the table instead of 5,000 on rows",
+                "commit: T1 ends and lets its locks go"
+              ],
+              "caption": "S stays until commit. So 5,000 rows read become one S on the table, and a later write has to upgrade S to X."
+            },
+            {
+              "type": "state",
+              "title": "Snapshot: how T1's row locks change",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "locks",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.3,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "u",
+                      "label": "U on each row",
+                      "at": [
+                        1.3,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "X on each row",
+                      "at": [
+                        2.6,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "tableX",
+                      "label": "X on the table",
+                      "at": [
+                        2.6,
+                        3.3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.3,
+                        4.3
+                      ],
+                      "tone": "good"
+                    },
+                    {
+                      "id": "aborted",
+                      "label": "T1 aborted",
+                      "at": [
+                        0,
+                        1.8
+                      ],
+                      "tone": "bad"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "u",
+                      "label": "read to write"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "x",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "tableX",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "none",
+                      "to": "aborted",
+                      "label": "row changed",
+                      "tone": "bad",
+                      "line": "dashed"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "U: update lock, to read and then write",
+                "X: exclusive lock, to write",
+                "yellow: escalated, one lock on the table instead of 5,000 on rows",
+                "commit: T1 ends and lets its locks go",
+                "dashed red: the write is refused, T1 starts again"
+              ],
+              "caption": "A read uses an old version and takes no lock. A write to a row that changed since the snapshot aborts T1."
+            },
+            {
+              "type": "state",
+              "title": "Serializable: how T1's row locks change",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "locks",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.3,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "u",
+                      "label": "U on each row",
+                      "at": [
+                        1.3,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "s",
+                      "label": "S on each row",
+                      "at": [
+                        0,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "X on each row",
+                      "at": [
+                        2.6,
+                        1.8
+                      ]
+                    },
+                    {
+                      "id": "tableS",
+                      "label": "S on the table",
+                      "at": [
+                        0,
+                        3.3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "tableX",
+                      "label": "X on the table",
+                      "at": [
+                        2.6,
+                        3.3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.3,
+                        4.3
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "s",
+                      "label": "read"
+                    },
+                    {
+                      "from": "none",
+                      "to": "u",
+                      "label": "read to write"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "s",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "u",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "s",
+                      "to": "tableS",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "x",
+                      "to": "tableX",
+                      "label": "5,000 rows",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "s",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "tableS",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "tableX",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "S: shared lock, to read",
+                "U: update lock, to read and then write",
+                "X: exclusive lock, to write",
+                "yellow: escalated, one lock on the table instead of 5,000 on rows",
+                "commit: T1 ends and lets its locks go"
+              ],
+              "caption": "The same arrows as Repeatable Read. S also covers the gaps between the rows, so no new row can appear."
+            }
+          ]
         },
         {
           "id": "many-rows",
@@ -33400,6 +35690,44 @@
               "default": 0,
               "reset": true,
               "valueExpr": "dbEscDb(dbms)"
+            }
+          ],
+          "remove": [
+            {
+              "id": "esc-states-title-0"
+            },
+            {
+              "id": "esc-states-title-1"
+            },
+            {
+              "id": "esc-states-title-2"
+            },
+            {
+              "id": "esc-states-title-3"
+            },
+            {
+              "id": "esc-states-title-4"
+            },
+            {
+              "id": "esc-states-title-pg"
+            },
+            {
+              "id": "esc-states-0"
+            },
+            {
+              "id": "esc-states-1"
+            },
+            {
+              "id": "esc-states-2"
+            },
+            {
+              "id": "esc-states-3"
+            },
+            {
+              "id": "esc-states-4"
+            },
+            {
+              "id": "esc-states-pg"
             }
           ],
           "structure": {
