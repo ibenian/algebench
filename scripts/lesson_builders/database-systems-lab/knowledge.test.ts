@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-type Concept = { id: string; glossary: string; refs: { scene: number; step: number }[] };
+type Concept = { id: string; glossary: string; refs: { scene: number; step: number; label?: string }[] };
 const lesson = JSON.parse(readFileSync(new URL('../../../scenes/draft/database-systems-lab.json', import.meta.url), 'utf8')) as {
-    scenes: { id: string; steps: { id: string }[] }[]; glossary: Record<string, { aliases?: string[] }>;
+    scenes: { id: string; steps: { id: string; title: string }[] }[]; glossary: Record<string, { aliases?: string[] }>;
     knowledgeGraph: { mainConcept: string; concepts: Concept[]; relations: { source: string; target: string; type: string }[] };
 };
 const { concepts, relations, mainConcept } = lesson.knowledgeGraph, ids = new Set(concepts.map(c => c.id));
@@ -17,6 +17,7 @@ test('every concept is defined, taught and connected', () => {
     for (const c of concepts) {
         assert.ok(lesson.glossary[c.glossary], `${c.id}: no glossary entry ${c.glossary}`);
         assert.ok(c.refs.length, `${c.id} is taught nowhere`);
+        for (const r of c.refs) assert.equal(r.label, lesson.scenes[r.scene]!.steps[r.step]!.title, `${c.id}: a place without its step's title`);
         assert.ok(relations.some(r => r.source === c.id || r.target === c.id), `${c.id} is connected to nothing`);
     }
 });

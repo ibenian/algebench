@@ -315,11 +315,13 @@
         "refs": [
           {
             "scene": 0,
-            "step": 7
+            "step": 7,
+            "label": "When two transactions meet, at each isolation level"
           },
           {
             "scene": 2,
-            "step": 0
+            "step": 0,
+            "label": "Predict"
           }
         ]
       },
@@ -331,11 +333,13 @@
         "refs": [
           {
             "scene": 0,
-            "step": 2
+            "step": 2,
+            "label": "Shared, then exclusive: the writer waits"
           },
           {
             "scene": 2,
-            "step": 10
+            "step": 10,
+            "label": "Dirty read"
           }
         ]
       },
@@ -347,11 +351,13 @@
         "refs": [
           {
             "scene": 2,
-            "step": 29
+            "step": 29,
+            "label": "Edit the schedule"
           },
           {
             "scene": 2,
-            "step": 0
+            "step": 0,
+            "label": "Predict"
           }
         ]
       },
@@ -363,15 +369,18 @@
         "refs": [
           {
             "scene": 2,
-            "step": 29
+            "step": 29,
+            "label": "Edit the schedule"
           },
           {
             "scene": 2,
-            "step": 27
+            "step": 27,
+            "label": "Write skew: Serializable (prevents every form)"
           },
           {
             "scene": 3,
-            "step": 7
+            "step": 7,
+            "label": "Every anomaly at every level"
           }
         ]
       },
@@ -383,15 +392,18 @@
         "refs": [
           {
             "scene": 4,
-            "step": 3
+            "step": 3,
+            "label": "Snapshot vs serializable snapshot"
           },
           {
             "scene": 2,
-            "step": 29
+            "step": 29,
+            "label": "Edit the schedule"
           },
           {
             "scene": 5,
-            "step": 3
+            "step": 3,
+            "label": "MVCC · the SSI commit check"
           }
         ]
       },
@@ -403,19 +415,23 @@
         "refs": [
           {
             "scene": 4,
-            "step": 5
+            "step": 5,
+            "label": "Compare the mechanisms"
           },
           {
             "scene": 4,
-            "step": 0
+            "step": 0,
+            "label": "Two-phase locking and deadlock"
           },
           {
             "scene": 4,
-            "step": 1
+            "step": 1,
+            "label": "Optimistic: validate at commit"
           },
           {
             "scene": 4,
-            "step": 2
+            "step": 2,
+            "label": "MVCC: readers never wait"
           }
         ]
       },
@@ -427,11 +443,13 @@
         "refs": [
           {
             "scene": 0,
-            "step": 0
+            "step": 0,
+            "label": "Every case on one decision tree"
           },
           {
             "scene": 1,
-            "step": 5
+            "step": 5,
+            "label": "Many rows, below the limit"
           }
         ]
       },
@@ -443,19 +461,23 @@
         "refs": [
           {
             "scene": 0,
-            "step": 1
+            "step": 1,
+            "label": "Shared + shared: both read"
           },
           {
             "scene": 0,
-            "step": 2
+            "step": 2,
+            "label": "Shared, then exclusive: the writer waits"
           },
           {
             "scene": 0,
-            "step": 5
+            "step": 5,
+            "label": "How long a shared lock is held"
           },
           {
             "scene": 1,
-            "step": 1
+            "step": 1,
+            "label": "Reading: S on the row, IS on the table"
           }
         ]
       },
@@ -467,15 +489,18 @@
         "refs": [
           {
             "scene": 0,
-            "step": 4
+            "step": 4,
+            "label": "Exclusive + exclusive: one writer at a time"
           },
           {
             "scene": 0,
-            "step": 3
+            "step": 3,
+            "label": "Exclusive, then shared: the reader waits"
           },
           {
             "scene": 0,
-            "step": 2
+            "step": 2,
+            "label": "Shared, then exclusive: the writer waits"
           }
         ]
       },
@@ -487,11 +512,13 @@
         "refs": [
           {
             "scene": 1,
-            "step": 3
+            "step": 3,
+            "label": "Reading to write: U prevents the upgrade deadlock"
           },
           {
             "scene": 1,
-            "step": 0
+            "step": 0,
+            "label": "Which lock, and when it escalates"
           }
         ]
       },
@@ -503,15 +530,18 @@
         "refs": [
           {
             "scene": 1,
-            "step": 2
+            "step": 2,
+            "label": "Writing: X on the row, IX on the table"
           },
           {
             "scene": 1,
-            "step": 1
+            "step": 1,
+            "label": "Reading: S on the row, IS on the table"
           },
           {
             "scene": 1,
-            "step": 7
+            "step": 7,
+            "label": "Escalation refused: someone is in the table"
           }
         ]
       },
@@ -523,11 +553,13 @@
         "refs": [
           {
             "scene": 1,
-            "step": 6
+            "step": 6,
+            "label": "Escalation: row locks become one table lock"
           },
           {
             "scene": 1,
-            "step": 2
+            "step": 2,
+            "label": "Writing: X on the row, IX on the table"
           }
         ]
       },
@@ -539,11 +571,13 @@
         "refs": [
           {
             "scene": 3,
-            "step": 2
+            "step": 2,
+            "label": "Phantom read: Repeatable Read is not enough"
           },
           {
             "scene": 2,
-            "step": 23
+            "step": 23,
+            "label": "Phantom read: Serializable (also prevents it)"
           }
         ]
       },
@@ -555,11 +589,13 @@
         "refs": [
           {
             "scene": 0,
-            "step": 6
+            "step": 6,
+            "label": "Shared to exclusive: the upgrade deadlock"
           },
           {
             "scene": 1,
-            "step": 4
+            "step": 4,
+            "label": "How a lock changes, at each isolation level"
           }
         ]
       },
@@ -571,19 +607,23 @@
         "refs": [
           {
             "scene": 1,
-            "step": 6
+            "step": 6,
+            "label": "Escalation: row locks become one table lock"
           },
           {
             "scene": 1,
-            "step": 0
+            "step": 0,
+            "label": "Which lock, and when it escalates"
           },
           {
             "scene": 1,
-            "step": 7
+            "step": 7,
+            "label": "Escalation refused: someone is in the table"
           },
           {
             "scene": 1,
-            "step": 9
+            "step": 9,
+            "label": "PostgreSQL: row locks stay row locks"
           }
         ]
       },
@@ -595,7 +635,8 @@
         "refs": [
           {
             "scene": 1,
-            "step": 8
+            "step": 8,
+            "label": "Avoid it: work in batches"
           }
         ]
       },
@@ -607,19 +648,23 @@
         "refs": [
           {
             "scene": 0,
-            "step": 6
+            "step": 6,
+            "label": "Shared to exclusive: the upgrade deadlock"
           },
           {
             "scene": 4,
-            "step": 0
+            "step": 0,
+            "label": "Two-phase locking and deadlock"
           },
           {
             "scene": 5,
-            "step": 0
+            "step": 0,
+            "label": "Two-phase locking"
           },
           {
             "scene": 0,
-            "step": 7
+            "step": 7,
+            "label": "When two transactions meet, at each isolation level"
           }
         ]
       },
@@ -631,11 +676,13 @@
         "refs": [
           {
             "scene": 4,
-            "step": 0
+            "step": 0,
+            "label": "Two-phase locking and deadlock"
           },
           {
             "scene": 5,
-            "step": 0
+            "step": 0,
+            "label": "Two-phase locking"
           }
         ]
       },
@@ -647,11 +694,13 @@
         "refs": [
           {
             "scene": 2,
-            "step": 0
+            "step": 0,
+            "label": "Predict"
           },
           {
             "scene": 3,
-            "step": 7
+            "step": 7,
+            "label": "Every anomaly at every level"
           }
         ]
       },
@@ -663,19 +712,23 @@
         "refs": [
           {
             "scene": 2,
-            "step": 1
+            "step": 1,
+            "label": "Lost update"
           },
           {
             "scene": 2,
-            "step": 2
+            "step": 2,
+            "label": "Lost update: Repeatable Read (minimum level)"
           },
           {
             "scene": 3,
-            "step": 0
+            "step": 0,
+            "label": "Lost update: Read Committed is not enough"
           },
           {
             "scene": 3,
-            "step": 4
+            "step": 4,
+            "label": "Lost update: InnoDB loses it silently"
           }
         ]
       },
@@ -687,11 +740,13 @@
         "refs": [
           {
             "scene": 2,
-            "step": 7
+            "step": 7,
+            "label": "Dirty write"
           },
           {
             "scene": 2,
-            "step": 8
+            "step": 8,
+            "label": "Dirty write: write locks, at every level (minimum: Read Uncommitted)"
           }
         ]
       },
@@ -703,15 +758,18 @@
         "refs": [
           {
             "scene": 2,
-            "step": 10
+            "step": 10,
+            "label": "Dirty read"
           },
           {
             "scene": 2,
-            "step": 11
+            "step": 11,
+            "label": "Dirty read: Read Committed (minimum level)"
           },
           {
             "scene": 3,
-            "step": 1
+            "step": 1,
+            "label": "Dirty read: Read Committed makes T2 wait"
           }
         ]
       },
@@ -723,15 +781,18 @@
         "refs": [
           {
             "scene": 2,
-            "step": 13
+            "step": 13,
+            "label": "Non-repeatable read"
           },
           {
             "scene": 2,
-            "step": 14
+            "step": 14,
+            "label": "Non-repeatable read: Repeatable Read (minimum level)"
           },
           {
             "scene": 2,
-            "step": 15
+            "step": 15,
+            "label": "Non-repeatable read: Snapshot (also prevents it)"
           }
         ]
       },
@@ -743,19 +804,23 @@
         "refs": [
           {
             "scene": 2,
-            "step": 17
+            "step": 17,
+            "label": "Read skew"
           },
           {
             "scene": 2,
-            "step": 18
+            "step": 18,
+            "label": "Read skew: Repeatable Read (minimum level)"
           },
           {
             "scene": 2,
-            "step": 19
+            "step": 19,
+            "label": "Read skew: Snapshot (also prevents it)"
           },
           {
             "scene": 2,
-            "step": 20
+            "step": 20,
+            "label": "Read skew: one query (in the query)"
           }
         ]
       },
@@ -767,15 +832,18 @@
         "refs": [
           {
             "scene": 2,
-            "step": 21
+            "step": 21,
+            "label": "Phantom read"
           },
           {
             "scene": 2,
-            "step": 22
+            "step": 22,
+            "label": "Phantom read: Snapshot (minimum level)"
           },
           {
             "scene": 3,
-            "step": 2
+            "step": 2,
+            "label": "Phantom read: Repeatable Read is not enough"
           }
         ]
       },
@@ -787,19 +855,23 @@
         "refs": [
           {
             "scene": 2,
-            "step": 25
+            "step": 25,
+            "label": "Write skew"
           },
           {
             "scene": 2,
-            "step": 26
+            "step": 26,
+            "label": "Write skew: Repeatable Read with locks (minimum level here)"
           },
           {
             "scene": 3,
-            "step": 3
+            "step": 3,
+            "label": "Write skew: PostgreSQL needs Serializable"
           },
           {
             "scene": 3,
-            "step": 6
+            "step": 6,
+            "label": "Write skew: SQLite stops it, MongoDB lets it in"
           }
         ]
       },
@@ -811,19 +883,23 @@
         "refs": [
           {
             "scene": 3,
-            "step": 7
+            "step": 7,
+            "label": "Every anomaly at every level"
           },
           {
             "scene": 3,
-            "step": 0
+            "step": 0,
+            "label": "Lost update: Read Committed is not enough"
           },
           {
             "scene": 1,
-            "step": 4
+            "step": 4,
+            "label": "How a lock changes, at each isolation level"
           },
           {
             "scene": 0,
-            "step": 7
+            "step": 7,
+            "label": "When two transactions meet, at each isolation level"
           }
         ]
       },
@@ -835,11 +911,13 @@
         "refs": [
           {
             "scene": 2,
-            "step": 8
+            "step": 8,
+            "label": "Dirty write: write locks, at every level (minimum: Read Uncommitted)"
           },
           {
             "scene": 1,
-            "step": 4
+            "step": 4,
+            "label": "How a lock changes, at each isolation level"
           }
         ]
       },
@@ -851,19 +929,23 @@
         "refs": [
           {
             "scene": 2,
-            "step": 11
+            "step": 11,
+            "label": "Dirty read: Read Committed (minimum level)"
           },
           {
             "scene": 0,
-            "step": 5
+            "step": 5,
+            "label": "How long a shared lock is held"
           },
           {
             "scene": 3,
-            "step": 0
+            "step": 0,
+            "label": "Lost update: Read Committed is not enough"
           },
           {
             "scene": 3,
-            "step": 1
+            "step": 1,
+            "label": "Dirty read: Read Committed makes T2 wait"
           }
         ]
       },
@@ -875,19 +957,23 @@
         "refs": [
           {
             "scene": 2,
-            "step": 14
+            "step": 14,
+            "label": "Non-repeatable read: Repeatable Read (minimum level)"
           },
           {
             "scene": 2,
-            "step": 2
+            "step": 2,
+            "label": "Lost update: Repeatable Read (minimum level)"
           },
           {
             "scene": 0,
-            "step": 5
+            "step": 5,
+            "label": "How long a shared lock is held"
           },
           {
             "scene": 3,
-            "step": 2
+            "step": 2,
+            "label": "Phantom read: Repeatable Read is not enough"
           }
         ]
       },
@@ -899,19 +985,23 @@
         "refs": [
           {
             "scene": 2,
-            "step": 22
+            "step": 22,
+            "label": "Phantom read: Snapshot (minimum level)"
           },
           {
             "scene": 2,
-            "step": 3
+            "step": 3,
+            "label": "Lost update: Snapshot (also prevents it)"
           },
           {
             "scene": 3,
-            "step": 3
+            "step": 3,
+            "label": "Write skew: PostgreSQL needs Serializable"
           },
           {
             "scene": 5,
-            "step": 2
+            "step": 2,
+            "label": "MVCC · first-updater-wins"
           }
         ]
       },
@@ -923,11 +1013,13 @@
         "refs": [
           {
             "scene": 4,
-            "step": 0
+            "step": 0,
+            "label": "Two-phase locking and deadlock"
           },
           {
             "scene": 5,
-            "step": 0
+            "step": 0,
+            "label": "Two-phase locking"
           }
         ]
       },
@@ -939,15 +1031,18 @@
         "refs": [
           {
             "scene": 4,
-            "step": 1
+            "step": 1,
+            "label": "Optimistic: validate at commit"
           },
           {
             "scene": 5,
-            "step": 1
+            "step": 1,
+            "label": "Optimistic validation"
           },
           {
             "scene": 2,
-            "step": 6
+            "step": 6,
+            "label": "Lost update: Optimistic concurrency with compare-and-set (in the query)"
           }
         ]
       },
@@ -959,15 +1054,18 @@
         "refs": [
           {
             "scene": 4,
-            "step": 2
+            "step": 2,
+            "label": "MVCC: readers never wait"
           },
           {
             "scene": 5,
-            "step": 2
+            "step": 2,
+            "label": "MVCC · first-updater-wins"
           },
           {
             "scene": 2,
-            "step": 12
+            "step": 12,
+            "label": "Dirty read: Snapshot (also prevents it)"
           }
         ]
       },
@@ -979,11 +1077,13 @@
         "refs": [
           {
             "scene": 4,
-            "step": 2
+            "step": 2,
+            "label": "MVCC: readers never wait"
           },
           {
             "scene": 2,
-            "step": 12
+            "step": 12,
+            "label": "Dirty read: Snapshot (also prevents it)"
           }
         ]
       },
@@ -995,15 +1095,18 @@
         "refs": [
           {
             "scene": 4,
-            "step": 3
+            "step": 3,
+            "label": "Snapshot vs serializable snapshot"
           },
           {
             "scene": 5,
-            "step": 3
+            "step": 3,
+            "label": "MVCC · the SSI commit check"
           },
           {
             "scene": 3,
-            "step": 3
+            "step": 3,
+            "label": "Write skew: PostgreSQL needs Serializable"
           }
         ]
       },
@@ -1015,15 +1118,18 @@
         "refs": [
           {
             "scene": 4,
-            "step": 4
+            "step": 4,
+            "label": "Single writer"
           },
           {
             "scene": 5,
-            "step": 4
+            "step": 4,
+            "label": "Single writer"
           },
           {
             "scene": 3,
-            "step": 6
+            "step": 6,
+            "label": "Write skew: SQLite stops it, MongoDB lets it in"
           }
         ]
       },
@@ -1035,15 +1141,18 @@
         "refs": [
           {
             "scene": 5,
-            "step": 2
+            "step": 2,
+            "label": "MVCC · first-updater-wins"
           },
           {
             "scene": 2,
-            "step": 3
+            "step": 3,
+            "label": "Lost update: Snapshot (also prevents it)"
           },
           {
             "scene": 2,
-            "step": 9
+            "step": 9,
+            "label": "Dirty write: Snapshot (also prevents it)"
           }
         ]
       },
@@ -1055,7 +1164,8 @@
         "refs": [
           {
             "scene": 2,
-            "step": 1
+            "step": 1,
+            "label": "Lost update"
           }
         ]
       },
@@ -1067,19 +1177,23 @@
         "refs": [
           {
             "scene": 2,
-            "step": 4
+            "step": 4,
+            "label": "Lost update: SELECT … FOR UPDATE (in the query)"
           },
           {
             "scene": 2,
-            "step": 16
+            "step": 16,
+            "label": "Non-repeatable read: a locking read (in the query)"
           },
           {
             "scene": 2,
-            "step": 28
+            "step": 28,
+            "label": "Write skew: SELECT … FOR UPDATE (in the query)"
           },
           {
             "scene": 3,
-            "step": 5
+            "step": 5,
+            "label": "Lost update: fix it in the query"
           }
         ]
       },
@@ -1091,11 +1205,13 @@
         "refs": [
           {
             "scene": 2,
-            "step": 5
+            "step": 5,
+            "label": "Lost update: Atomic UPDATE (in the query)"
           },
           {
             "scene": 3,
-            "step": 5
+            "step": 5,
+            "label": "Lost update: fix it in the query"
           }
         ]
       },
@@ -1107,7 +1223,8 @@
         "refs": [
           {
             "scene": 2,
-            "step": 6
+            "step": 6,
+            "label": "Lost update: Optimistic concurrency with compare-and-set (in the query)"
           }
         ]
       },
@@ -1119,7 +1236,8 @@
         "refs": [
           {
             "scene": 2,
-            "step": 24
+            "step": 24,
+            "label": "Phantom read: lock a parent row (in the query)"
           }
         ]
       },
@@ -1131,15 +1249,18 @@
         "refs": [
           {
             "scene": 2,
-            "step": 3
+            "step": 3,
+            "label": "Lost update: Snapshot (also prevents it)"
           },
           {
             "scene": 4,
-            "step": 1
+            "step": 1,
+            "label": "Optimistic: validate at commit"
           },
           {
             "scene": 5,
-            "step": 1
+            "step": 1,
+            "label": "Optimistic validation"
           }
         ]
       },
@@ -1151,11 +1272,13 @@
         "refs": [
           {
             "scene": 4,
-            "step": 5
+            "step": 5,
+            "label": "Compare the mechanisms"
           },
           {
             "scene": 1,
-            "step": 6
+            "step": 6,
+            "label": "Escalation: row locks become one table lock"
           }
         ]
       }

@@ -138,7 +138,7 @@ export function knowledgeGraph(scenes) {
         const [sceneId, stepId] = path.split('/'), scene = scenes.findIndex(s => s.id === sceneId);
         const step = scenes[scene]?.steps.findIndex(s => s.id === stepId) ?? -1;
         if (step < 0) throw new Error(`knowledge graph: no step ${path}`);
-        return { scene, step, label: scenes[scene].steps[step].label };
+        return { scene, step, label: scenes[scene].steps[step].title };
     };
     return {
         mainConcept: 'db.isolation-level',
