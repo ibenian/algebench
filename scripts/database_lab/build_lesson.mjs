@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { ROOT, LAB, T, readExample, lineIn } from './util.mjs';
 import { PICK, SCENES } from './scenes.mjs';
 import { GLOSSARY } from './glossary.mjs';
+import { knowledgeGraph } from './knowledge.mjs';
 import { ALGORITHMS, algorithmCodeFile } from './algorithms.mjs';
 import { escalationCodeFiles } from './escalation.mjs';
 import { scenarioPicture } from './sqlpictures.mjs';
@@ -72,9 +73,11 @@ function build() {
         import: ['database'],
         glossaryMatchThreshold: 4,
         glossary: GLOSSARY,
+        knowledgeGraph: null,
         codeFiles: null,
         scenes: withIllustrations(SCENES.map(scene => scene())),
     };
+    lesson.knowledgeGraph = knowledgeGraph(lesson.scenes);
     lesson.codeFiles = codeFiles(lesson.scenes);
     return JSON.stringify(lesson, null, 2) + '\n';
 }

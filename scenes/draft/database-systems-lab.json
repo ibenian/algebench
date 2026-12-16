@@ -74,9 +74,16 @@
       "markdown": "Each transaction reads from a consistent snapshot taken when it starts; a write to a row changed by a concurrent committed transaction aborts (first-updater-wins). Prevents most anomalies but allows write skew."
     },
     "SSI": {
+      "aliases": [
+        "serializable snapshot isolation",
+        "serializable snapshot"
+      ],
       "markdown": "Serializable Snapshot Isolation: snapshot isolation plus tracking of read/write dependencies. A transaction that would close a dependency cycle aborts. PostgreSQL uses it for SERIALIZABLE."
     },
     "MVCC": {
+      "aliases": [
+        "multi-version concurrency control"
+      ],
       "markdown": "Multi-version concurrency control: writers create new row versions instead of overwriting, so readers can see an older consistent version without waiting. Old versions are cleaned up later (VACUUM, purge)."
     },
     "Two-phase locking": {
@@ -103,6 +110,7 @@
     "OCC": {
       "aliases": [
         "optimistic concurrency control",
+        "optimistic concurrency",
         "optimistic"
       ],
       "markdown": "Run without locks, buffer writes, and validate at commit that nothing read has changed; abort on conflict. Cheap when conflicts are rare, wasteful on hot rows."
@@ -144,7 +152,1439 @@
         "locking read"
       ],
       "markdown": "A read that takes an exclusive row lock, so a later write in the same transaction cannot be lost to a concurrent writer."
+    },
+    "Commit": {
+      "aliases": [
+        "commits",
+        "committed"
+      ],
+      "markdown": "The end of a transaction that keeps its changes: they become visible to others, and its locks are released."
+    },
+    "Rollback": {
+      "aliases": [
+        "rolls back",
+        "roll back"
+      ],
+      "markdown": "The end of a transaction that undoes its changes, as if it had never run. Its locks are released."
+    },
+    "Abort": {
+      "aliases": [
+        "aborts",
+        "aborted"
+      ],
+      "markdown": "A rollback forced by the database, for example to end a deadlock or because of a conflict. The application gets an error and must run the whole transaction again."
+    },
+    "Retry": {
+      "aliases": [
+        "retries",
+        "retried"
+      ],
+      "markdown": "Running an aborted transaction again **from its first statement**, so that it reads fresh values. The application does this, not the database; PostgreSQL reports such aborts with the codes 40001 and 40P01."
+    },
+    "Serial schedule": {
+      "aliases": [
+        "serial order"
+      ],
+      "markdown": "A schedule that runs the transactions one after another, with nothing interleaved. It has no concurrency anomalies."
+    },
+    "Concurrency anomaly": {
+      "aliases": [
+        "concurrency anomalies",
+        "anomaly",
+        "anomalies"
+      ],
+      "markdown": "A wrong result that appears only because transactions ran at the same time. Running them one after another, in any order, could not give it."
+    },
+    "Read Uncommitted": {
+      "markdown": "The weakest isolation level. Reads take no locks and may see uncommitted data; writes still lock the row until commit, so dirty writes are prevented. PostgreSQL treats it as Read Committed."
+    },
+    "Read Committed": {
+      "markdown": "Every read sees only committed data, but two reads of the same row may differ, since each sees the newest commit. The default in PostgreSQL, Oracle and SQL Server."
+    },
+    "Repeatable Read": {
+      "markdown": "A row that was read does not change for the rest of the transaction. With locks, the read lock is kept until commit; PostgreSQL and MySQL read from a snapshot instead. The default in MySQL."
+    },
+    "Non-repeatable read": {
+      "aliases": [
+        "non-repeatable reads"
+      ],
+      "markdown": "Reading the same row twice in one transaction and getting two different values, because another transaction changed it and committed in between."
+    },
+    "Row lock": {
+      "aliases": [
+        "row locks"
+      ],
+      "markdown": "A lock on a single row. Transactions that use other rows do not wait for it."
+    },
+    "Table lock": {
+      "aliases": [
+        "table locks"
+      ],
+      "markdown": "A single lock that covers every row of a table. It costs little memory, but transactions that want any row in a conflicting way must wait."
+    },
+    "Lock upgrade": {
+      "aliases": [
+        "lock upgrades",
+        "upgrade deadlock"
+      ],
+      "markdown": "Turning a shared lock on a row into an exclusive one, to write what was read. If two transactions hold the shared lock and both upgrade, each waits for the other: a deadlock."
+    },
+    "Compatible locks": {
+      "aliases": [
+        "compatible"
+      ],
+      "markdown": "Two locks that different transactions may hold on the same row at once. Shared goes with shared; exclusive goes with nothing."
+    },
+    "Lock contention": {
+      "aliases": [
+        "contention"
+      ],
+      "markdown": "Many transactions wanting the same rows at the same time, so that they spend their time waiting, or retrying."
+    },
+    "Working in batches": {
+      "aliases": [
+        "batches"
+      ],
+      "markdown": "Splitting one large change into several small transactions with a commit after each. Locks are freed early and lock escalation is avoided, but the change is no longer all-or-nothing."
+    },
+    "Wait-for graph": {
+      "aliases": [
+        "wait-for cycle",
+        "wait-for cycles"
+      ],
+      "markdown": "One node per transaction, and an arrow from each waiting transaction to the one it waits for. A cycle is a deadlock."
+    },
+    "Victim": {
+      "aliases": [
+        "deadlock victim"
+      ],
+      "markdown": "The transaction the database aborts to break a deadlock, so that the others can go on."
+    },
+    "Concurrency control": {
+      "markdown": "How a database lets transactions run at the same time and still keeps the promise of their isolation level: by waiting (locks), by checking at commit (optimistic), or by keeping old versions (MVCC)."
+    },
+    "Row version": {
+      "aliases": [
+        "row versions",
+        "old version",
+        "old versions"
+      ],
+      "markdown": "One state of a row, with the transaction that wrote it. Under MVCC a write adds a version instead of overwriting, and each reader picks the version its snapshot may see."
+    },
+    "Validation": {
+      "aliases": [
+        "fails validation"
+      ],
+      "markdown": "The check an optimistic transaction makes at commit: has anything it read been changed by someone else since? If so, it aborts."
+    },
+    "Single writer": {
+      "aliases": [
+        "single-writer"
+      ],
+      "markdown": "Only one transaction in the whole database may write at a time, as in SQLite. Simple, and fine for short writes; readers can still go on."
+    },
+    "Read-modify-write": {
+      "markdown": "Reading a value, computing a new one from it in the application, and writing that back. Another transaction can change the row between the read and the write."
+    },
+    "Atomic UPDATE": {
+      "aliases": [
+        "atomic updates"
+      ],
+      "markdown": "One statement that reads and writes, such as `SET v = v - 30`. The database uses the current value under its own write lock, so no update is lost."
+    },
+    "Compare-and-set": {
+      "markdown": "An `UPDATE` that also checks the value that was read: `… WHERE id = 'A' AND v = 100`. If 0 rows change, someone was faster: roll back and retry."
+    },
+    "Parent-row lock": {
+      "aliases": [
+        "parent row",
+        "parent lock",
+        "header row"
+      ],
+      "markdown": "Locking one existing row that stands for a group, such as the day of its orders, before reading or adding rows in the group. It stops phantoms, if every writer does the same."
     }
+  },
+  "knowledgeGraph": {
+    "mainConcept": "db.isolation-level",
+    "concepts": [
+      {
+        "id": "db.transaction",
+        "label": "Transaction",
+        "category": "concept",
+        "glossary": "Transaction",
+        "refs": [
+          {
+            "scene": 0,
+            "step": 7
+          },
+          {
+            "scene": 2,
+            "step": 0
+          }
+        ]
+      },
+      {
+        "id": "db.commit",
+        "label": "Commit and Rollback",
+        "category": "concept",
+        "glossary": "Commit",
+        "refs": [
+          {
+            "scene": 0,
+            "step": 2
+          },
+          {
+            "scene": 2,
+            "step": 10
+          }
+        ]
+      },
+      {
+        "id": "db.schedule",
+        "label": "Schedule",
+        "category": "concept",
+        "glossary": "Schedule",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 29
+          },
+          {
+            "scene": 2,
+            "step": 0
+          }
+        ]
+      },
+      {
+        "id": "db.serializability",
+        "label": "Serializability",
+        "category": "invariant",
+        "glossary": "Serializable",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 29
+          },
+          {
+            "scene": 2,
+            "step": 27
+          },
+          {
+            "scene": 3,
+            "step": 7
+          }
+        ]
+      },
+      {
+        "id": "db.conflict-graph",
+        "label": "Conflict Graph",
+        "category": "analysis",
+        "glossary": "Conflict graph",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 3
+          },
+          {
+            "scene": 2,
+            "step": 29
+          },
+          {
+            "scene": 5,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "id": "db.concurrency-control",
+        "label": "Concurrency Control",
+        "category": "concept",
+        "glossary": "Concurrency control",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 5
+          },
+          {
+            "scene": 4,
+            "step": 0
+          },
+          {
+            "scene": 4,
+            "step": 1
+          },
+          {
+            "scene": 4,
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "db.row-lock",
+        "label": "Row Lock",
+        "category": "concept",
+        "glossary": "Row lock",
+        "refs": [
+          {
+            "scene": 0,
+            "step": 0
+          },
+          {
+            "scene": 1,
+            "step": 5
+          }
+        ]
+      },
+      {
+        "id": "db.shared-lock",
+        "label": "Shared Lock",
+        "category": "concept",
+        "glossary": "Shared lock",
+        "refs": [
+          {
+            "scene": 0,
+            "step": 1
+          },
+          {
+            "scene": 0,
+            "step": 2
+          },
+          {
+            "scene": 0,
+            "step": 5
+          },
+          {
+            "scene": 1,
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "db.exclusive-lock",
+        "label": "Exclusive Lock",
+        "category": "concept",
+        "glossary": "Exclusive lock",
+        "refs": [
+          {
+            "scene": 0,
+            "step": 4
+          },
+          {
+            "scene": 0,
+            "step": 3
+          },
+          {
+            "scene": 0,
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "db.update-lock",
+        "label": "Update Lock",
+        "category": "technique",
+        "glossary": "Update lock",
+        "refs": [
+          {
+            "scene": 1,
+            "step": 3
+          },
+          {
+            "scene": 1,
+            "step": 0
+          }
+        ]
+      },
+      {
+        "id": "db.intent-lock",
+        "label": "Intent Lock",
+        "category": "technique",
+        "glossary": "Intent lock",
+        "refs": [
+          {
+            "scene": 1,
+            "step": 2
+          },
+          {
+            "scene": 1,
+            "step": 1
+          },
+          {
+            "scene": 1,
+            "step": 7
+          }
+        ]
+      },
+      {
+        "id": "db.table-lock",
+        "label": "Table Lock",
+        "category": "concept",
+        "glossary": "Table lock",
+        "refs": [
+          {
+            "scene": 1,
+            "step": 6
+          },
+          {
+            "scene": 1,
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "db.predicate-lock",
+        "label": "Predicate Lock",
+        "category": "technique",
+        "glossary": "Predicate lock",
+        "refs": [
+          {
+            "scene": 3,
+            "step": 2
+          },
+          {
+            "scene": 2,
+            "step": 23
+          }
+        ]
+      },
+      {
+        "id": "db.lock-upgrade",
+        "label": "Lock Upgrade",
+        "category": "concept",
+        "glossary": "Lock upgrade",
+        "refs": [
+          {
+            "scene": 0,
+            "step": 6
+          },
+          {
+            "scene": 1,
+            "step": 4
+          }
+        ]
+      },
+      {
+        "id": "db.lock-escalation",
+        "label": "Lock Escalation",
+        "category": "technique",
+        "glossary": "Lock escalation",
+        "refs": [
+          {
+            "scene": 1,
+            "step": 6
+          },
+          {
+            "scene": 1,
+            "step": 0
+          },
+          {
+            "scene": 1,
+            "step": 7
+          },
+          {
+            "scene": 1,
+            "step": 9
+          }
+        ]
+      },
+      {
+        "id": "db.batching",
+        "label": "Working in Batches",
+        "category": "technique",
+        "glossary": "Working in batches",
+        "refs": [
+          {
+            "scene": 1,
+            "step": 8
+          }
+        ]
+      },
+      {
+        "id": "cs.deadlock",
+        "label": "Deadlock",
+        "category": "problem",
+        "glossary": "Deadlock",
+        "refs": [
+          {
+            "scene": 0,
+            "step": 6
+          },
+          {
+            "scene": 4,
+            "step": 0
+          },
+          {
+            "scene": 5,
+            "step": 0
+          },
+          {
+            "scene": 0,
+            "step": 7
+          }
+        ]
+      },
+      {
+        "id": "db.wait-for-graph",
+        "label": "Wait-For Graph",
+        "category": "analysis",
+        "glossary": "Wait-for graph",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 0
+          },
+          {
+            "scene": 5,
+            "step": 0
+          }
+        ]
+      },
+      {
+        "id": "db.anomaly",
+        "label": "Concurrency Anomaly",
+        "category": "problem",
+        "glossary": "Concurrency anomaly",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 0
+          },
+          {
+            "scene": 3,
+            "step": 7
+          }
+        ]
+      },
+      {
+        "id": "cs.lost-update",
+        "label": "Lost Update",
+        "category": "problem",
+        "glossary": "Lost update",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 1
+          },
+          {
+            "scene": 2,
+            "step": 2
+          },
+          {
+            "scene": 3,
+            "step": 0
+          },
+          {
+            "scene": 3,
+            "step": 4
+          }
+        ]
+      },
+      {
+        "id": "db.dirty-write",
+        "label": "Dirty Write",
+        "category": "problem",
+        "glossary": "Dirty write",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 7
+          },
+          {
+            "scene": 2,
+            "step": 8
+          }
+        ]
+      },
+      {
+        "id": "db.dirty-read",
+        "label": "Dirty Read",
+        "category": "problem",
+        "glossary": "Dirty read",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 10
+          },
+          {
+            "scene": 2,
+            "step": 11
+          },
+          {
+            "scene": 3,
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "db.non-repeatable-read",
+        "label": "Non-Repeatable Read",
+        "category": "problem",
+        "glossary": "Non-repeatable read",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 13
+          },
+          {
+            "scene": 2,
+            "step": 14
+          },
+          {
+            "scene": 2,
+            "step": 15
+          }
+        ]
+      },
+      {
+        "id": "db.read-skew",
+        "label": "Read Skew",
+        "category": "problem",
+        "glossary": "Read skew",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 17
+          },
+          {
+            "scene": 2,
+            "step": 18
+          },
+          {
+            "scene": 2,
+            "step": 19
+          },
+          {
+            "scene": 2,
+            "step": 20
+          }
+        ]
+      },
+      {
+        "id": "db.phantom-read",
+        "label": "Phantom Read",
+        "category": "problem",
+        "glossary": "Phantom",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 21
+          },
+          {
+            "scene": 2,
+            "step": 22
+          },
+          {
+            "scene": 3,
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "db.write-skew",
+        "label": "Write Skew",
+        "category": "problem",
+        "glossary": "Write skew",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 25
+          },
+          {
+            "scene": 2,
+            "step": 26
+          },
+          {
+            "scene": 3,
+            "step": 3
+          },
+          {
+            "scene": 3,
+            "step": 6
+          }
+        ]
+      },
+      {
+        "id": "db.isolation-level",
+        "label": "Isolation Level",
+        "category": "concept",
+        "glossary": "Isolation level",
+        "refs": [
+          {
+            "scene": 3,
+            "step": 7
+          },
+          {
+            "scene": 3,
+            "step": 0
+          },
+          {
+            "scene": 1,
+            "step": 4
+          },
+          {
+            "scene": 0,
+            "step": 7
+          }
+        ]
+      },
+      {
+        "id": "db.read-uncommitted",
+        "label": "Read Uncommitted",
+        "category": "concept",
+        "glossary": "Read Uncommitted",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 8
+          },
+          {
+            "scene": 1,
+            "step": 4
+          }
+        ]
+      },
+      {
+        "id": "db.read-committed",
+        "label": "Read Committed",
+        "category": "concept",
+        "glossary": "Read Committed",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 11
+          },
+          {
+            "scene": 0,
+            "step": 5
+          },
+          {
+            "scene": 3,
+            "step": 0
+          },
+          {
+            "scene": 3,
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "db.repeatable-read",
+        "label": "Repeatable Read",
+        "category": "concept",
+        "glossary": "Repeatable Read",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 14
+          },
+          {
+            "scene": 2,
+            "step": 2
+          },
+          {
+            "scene": 0,
+            "step": 5
+          },
+          {
+            "scene": 3,
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "db.snapshot-isolation",
+        "label": "Snapshot Isolation",
+        "category": "technique",
+        "glossary": "Snapshot isolation",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 22
+          },
+          {
+            "scene": 2,
+            "step": 3
+          },
+          {
+            "scene": 3,
+            "step": 3
+          },
+          {
+            "scene": 5,
+            "step": 2
+          }
+        ]
+      },
+      {
+        "id": "db.two-phase-locking",
+        "label": "Two-Phase Locking",
+        "category": "technique",
+        "glossary": "Two-phase locking",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 0
+          },
+          {
+            "scene": 5,
+            "step": 0
+          }
+        ]
+      },
+      {
+        "id": "db.occ",
+        "label": "Optimistic Concurrency Control",
+        "category": "technique",
+        "glossary": "OCC",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 1
+          },
+          {
+            "scene": 5,
+            "step": 1
+          },
+          {
+            "scene": 2,
+            "step": 6
+          }
+        ]
+      },
+      {
+        "id": "db.mvcc",
+        "label": "MVCC",
+        "category": "technique",
+        "glossary": "MVCC",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 2
+          },
+          {
+            "scene": 5,
+            "step": 2
+          },
+          {
+            "scene": 2,
+            "step": 12
+          }
+        ]
+      },
+      {
+        "id": "db.row-version",
+        "label": "Row Version",
+        "category": "concept",
+        "glossary": "Row version",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 2
+          },
+          {
+            "scene": 2,
+            "step": 12
+          }
+        ]
+      },
+      {
+        "id": "db.ssi",
+        "label": "Serializable Snapshot Isolation",
+        "category": "technique",
+        "glossary": "SSI",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 3
+          },
+          {
+            "scene": 5,
+            "step": 3
+          },
+          {
+            "scene": 3,
+            "step": 3
+          }
+        ]
+      },
+      {
+        "id": "db.single-writer",
+        "label": "Single Writer",
+        "category": "technique",
+        "glossary": "Single writer",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 4
+          },
+          {
+            "scene": 5,
+            "step": 4
+          },
+          {
+            "scene": 3,
+            "step": 6
+          }
+        ]
+      },
+      {
+        "id": "db.first-updater-wins",
+        "label": "First-Updater-Wins",
+        "category": "technique",
+        "glossary": "First-updater-wins",
+        "refs": [
+          {
+            "scene": 5,
+            "step": 2
+          },
+          {
+            "scene": 2,
+            "step": 3
+          },
+          {
+            "scene": 2,
+            "step": 9
+          }
+        ]
+      },
+      {
+        "id": "db.read-modify-write",
+        "label": "Read-Modify-Write",
+        "category": "concept",
+        "glossary": "Read-modify-write",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "db.for-update",
+        "label": "SELECT … FOR UPDATE",
+        "category": "technique",
+        "glossary": "SELECT … FOR UPDATE",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 4
+          },
+          {
+            "scene": 2,
+            "step": 16
+          },
+          {
+            "scene": 2,
+            "step": 28
+          },
+          {
+            "scene": 3,
+            "step": 5
+          }
+        ]
+      },
+      {
+        "id": "db.atomic-update",
+        "label": "Atomic UPDATE",
+        "category": "technique",
+        "glossary": "Atomic UPDATE",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 5
+          },
+          {
+            "scene": 3,
+            "step": 5
+          }
+        ]
+      },
+      {
+        "id": "db.compare-and-set",
+        "label": "Compare-and-Set",
+        "category": "technique",
+        "glossary": "Compare-and-set",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 6
+          }
+        ]
+      },
+      {
+        "id": "db.parent-row-lock",
+        "label": "Parent-Row Lock",
+        "category": "technique",
+        "glossary": "Parent-row lock",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 24
+          }
+        ]
+      },
+      {
+        "id": "sysd.retry",
+        "label": "Retry",
+        "category": "technique",
+        "glossary": "Retry",
+        "refs": [
+          {
+            "scene": 2,
+            "step": 3
+          },
+          {
+            "scene": 4,
+            "step": 1
+          },
+          {
+            "scene": 5,
+            "step": 1
+          }
+        ]
+      },
+      {
+        "id": "cs.lock-contention",
+        "label": "Lock Contention",
+        "category": "analysis",
+        "glossary": "Lock contention",
+        "refs": [
+          {
+            "scene": 4,
+            "step": 5
+          },
+          {
+            "scene": 1,
+            "step": 6
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "source": "db.commit",
+        "target": "db.transaction",
+        "type": "part-of",
+        "description": "A transaction ends with one or the other: all of its changes, or none."
+      },
+      {
+        "source": "db.transaction",
+        "target": "db.schedule",
+        "type": "part-of",
+        "description": "A schedule interleaves the statements of several transactions."
+      },
+      {
+        "source": "db.conflict-graph",
+        "target": "db.schedule",
+        "type": "related-to",
+        "description": "One graph per schedule: an arrow for each pair of conflicting statements."
+      },
+      {
+        "source": "db.serializability",
+        "target": "db.conflict-graph",
+        "type": "analyzed-by",
+        "description": "A cycle means that no one-at-a-time order explains the result."
+      },
+      {
+        "source": "db.concurrency-control",
+        "target": "db.transaction",
+        "type": "uses",
+        "description": "It decides which transaction may go on, wait, or must abort."
+      },
+      {
+        "source": "db.isolation-level",
+        "target": "db.concurrency-control",
+        "type": "related-to",
+        "description": "The level is the promise; concurrency control is how the database keeps it."
+      },
+      {
+        "source": "db.anomaly",
+        "target": "db.serializability",
+        "type": "related-to",
+        "description": "An anomaly is a result that no one-at-a-time order could give."
+      },
+      {
+        "source": "db.isolation-level",
+        "target": "db.anomaly",
+        "type": "solves",
+        "description": "Each level rules out some anomalies and allows the rest."
+      },
+      {
+        "source": "db.shared-lock",
+        "target": "db.row-lock",
+        "type": "specializes",
+        "description": "To read: others may read too."
+      },
+      {
+        "source": "db.exclusive-lock",
+        "target": "db.row-lock",
+        "type": "specializes",
+        "description": "To write: nobody else may lock the row."
+      },
+      {
+        "source": "db.update-lock",
+        "target": "db.row-lock",
+        "type": "specializes",
+        "description": "To read now and write next."
+      },
+      {
+        "source": "db.shared-lock",
+        "target": "db.lock-upgrade",
+        "type": "prerequisite-of"
+      },
+      {
+        "source": "db.exclusive-lock",
+        "target": "db.lock-upgrade",
+        "type": "prerequisite-of"
+      },
+      {
+        "source": "db.lock-upgrade",
+        "target": "cs.deadlock",
+        "type": "related-to",
+        "description": "Two readers that both upgrade wait for each other."
+      },
+      {
+        "source": "db.update-lock",
+        "target": "cs.deadlock",
+        "type": "solves",
+        "description": "Only one transaction may plan to write, so the upgrade deadlock cannot happen. Others still can."
+      },
+      {
+        "source": "db.intent-lock",
+        "target": "db.row-lock",
+        "type": "related-to",
+        "description": "It tells the table that some of its rows are locked."
+      },
+      {
+        "source": "db.intent-lock",
+        "target": "db.table-lock",
+        "type": "related-to",
+        "description": "Whoever wants the whole table checks this one lock, not every row."
+      },
+      {
+        "source": "db.lock-escalation",
+        "target": "db.table-lock",
+        "type": "uses",
+        "description": "Many row locks become one lock on the table."
+      },
+      {
+        "source": "db.row-lock",
+        "target": "db.lock-escalation",
+        "type": "prerequisite-of"
+      },
+      {
+        "source": "db.lock-escalation",
+        "target": "cs.lock-contention",
+        "type": "related-to",
+        "description": "It saves memory, but makes others wait for rows it never touched."
+      },
+      {
+        "source": "db.batching",
+        "target": "db.lock-escalation",
+        "type": "related-to",
+        "description": "Small batches stay under the limit, so it never starts."
+      },
+      {
+        "source": "db.batching",
+        "target": "cs.lock-contention",
+        "type": "solves",
+        "description": "A commit after each batch frees its locks early."
+      },
+      {
+        "source": "cs.deadlock",
+        "target": "db.wait-for-graph",
+        "type": "analyzed-by",
+        "description": "A cycle of waits is a deadlock; one transaction in it is aborted."
+      },
+      {
+        "source": "sysd.retry",
+        "target": "cs.deadlock",
+        "type": "related-to",
+        "description": "The aborted transaction must be run again by the application."
+      },
+      {
+        "source": "cs.lost-update",
+        "target": "db.anomaly",
+        "type": "specializes"
+      },
+      {
+        "source": "db.dirty-write",
+        "target": "db.anomaly",
+        "type": "specializes"
+      },
+      {
+        "source": "db.dirty-read",
+        "target": "db.anomaly",
+        "type": "specializes"
+      },
+      {
+        "source": "db.non-repeatable-read",
+        "target": "db.anomaly",
+        "type": "specializes"
+      },
+      {
+        "source": "db.read-skew",
+        "target": "db.anomaly",
+        "type": "specializes"
+      },
+      {
+        "source": "db.phantom-read",
+        "target": "db.anomaly",
+        "type": "specializes"
+      },
+      {
+        "source": "db.write-skew",
+        "target": "db.anomaly",
+        "type": "specializes"
+      },
+      {
+        "source": "db.read-modify-write",
+        "target": "cs.lost-update",
+        "type": "related-to",
+        "description": "Two of them overlapping on one row is how an update gets lost."
+      },
+      {
+        "source": "db.read-skew",
+        "target": "db.non-repeatable-read",
+        "type": "related-to",
+        "description": "The same cause, seen across two rows instead of one."
+      },
+      {
+        "source": "db.read-uncommitted",
+        "target": "db.isolation-level",
+        "type": "specializes"
+      },
+      {
+        "source": "db.read-committed",
+        "target": "db.isolation-level",
+        "type": "specializes"
+      },
+      {
+        "source": "db.repeatable-read",
+        "target": "db.isolation-level",
+        "type": "specializes"
+      },
+      {
+        "source": "db.serializability",
+        "target": "db.isolation-level",
+        "type": "related-to",
+        "description": "What the strongest level, Serializable, promises."
+      },
+      {
+        "source": "db.snapshot-isolation",
+        "target": "db.isolation-level",
+        "type": "related-to",
+        "description": "SQL Server offers it as a level of its own; PostgreSQL's Repeatable Read is this."
+      },
+      {
+        "source": "db.read-uncommitted",
+        "target": "db.dirty-write",
+        "type": "solves",
+        "description": "Even the weakest level keeps write locks until commit."
+      },
+      {
+        "source": "db.read-committed",
+        "target": "db.dirty-read",
+        "type": "solves"
+      },
+      {
+        "source": "db.repeatable-read",
+        "target": "db.non-repeatable-read",
+        "type": "solves"
+      },
+      {
+        "source": "db.repeatable-read",
+        "target": "cs.lost-update",
+        "type": "solves",
+        "description": "With locks, or with first-updater-wins as in PostgreSQL. MySQL's loses the update silently."
+      },
+      {
+        "source": "db.repeatable-read",
+        "target": "db.read-skew",
+        "type": "solves"
+      },
+      {
+        "source": "db.snapshot-isolation",
+        "target": "db.read-skew",
+        "type": "solves",
+        "description": "Every read comes from one moment."
+      },
+      {
+        "source": "db.snapshot-isolation",
+        "target": "db.phantom-read",
+        "type": "solves",
+        "description": "New rows are newer than the snapshot, so reads do not see them."
+      },
+      {
+        "source": "db.snapshot-isolation",
+        "target": "db.write-skew",
+        "type": "related-to",
+        "description": "It allows write skew: the two transactions write different rows."
+      },
+      {
+        "source": "db.ssi",
+        "target": "db.write-skew",
+        "type": "solves"
+      },
+      {
+        "source": "db.two-phase-locking",
+        "target": "db.concurrency-control",
+        "type": "specializes",
+        "description": "Wait first: lock before touching a row."
+      },
+      {
+        "source": "db.occ",
+        "target": "db.concurrency-control",
+        "type": "specializes",
+        "description": "Run first, check at commit."
+      },
+      {
+        "source": "db.mvcc",
+        "target": "db.concurrency-control",
+        "type": "specializes",
+        "description": "Keep old versions, so readers never wait."
+      },
+      {
+        "source": "db.single-writer",
+        "target": "db.concurrency-control",
+        "type": "specializes",
+        "description": "One write lock for the whole database."
+      },
+      {
+        "source": "db.two-phase-locking",
+        "target": "db.shared-lock",
+        "type": "uses"
+      },
+      {
+        "source": "db.two-phase-locking",
+        "target": "db.exclusive-lock",
+        "type": "uses"
+      },
+      {
+        "source": "db.two-phase-locking",
+        "target": "db.predicate-lock",
+        "type": "uses",
+        "description": "Needed to stop phantoms."
+      },
+      {
+        "source": "db.two-phase-locking",
+        "target": "db.serializability",
+        "type": "maintains"
+      },
+      {
+        "source": "db.two-phase-locking",
+        "target": "cs.deadlock",
+        "type": "related-to",
+        "description": "The price of waiting while holding locks."
+      },
+      {
+        "source": "db.predicate-lock",
+        "target": "db.phantom-read",
+        "type": "solves",
+        "description": "It locks the condition, so also the rows that do not exist yet."
+      },
+      {
+        "source": "db.mvcc",
+        "target": "db.row-version",
+        "type": "uses"
+      },
+      {
+        "source": "db.snapshot-isolation",
+        "target": "db.mvcc",
+        "type": "uses"
+      },
+      {
+        "source": "db.snapshot-isolation",
+        "target": "db.first-updater-wins",
+        "type": "uses"
+      },
+      {
+        "source": "db.first-updater-wins",
+        "target": "cs.lost-update",
+        "type": "solves",
+        "description": "The second writer is aborted instead of overwriting."
+      },
+      {
+        "source": "db.ssi",
+        "target": "db.snapshot-isolation",
+        "type": "specializes",
+        "description": "Adds a check for dependency cycles."
+      },
+      {
+        "source": "db.ssi",
+        "target": "db.conflict-graph",
+        "type": "uses",
+        "description": "It aborts a transaction that would close a cycle."
+      },
+      {
+        "source": "db.ssi",
+        "target": "db.serializability",
+        "type": "maintains"
+      },
+      {
+        "source": "db.occ",
+        "target": "sysd.retry",
+        "type": "uses",
+        "description": "A transaction that fails its check is run again."
+      },
+      {
+        "source": "db.first-updater-wins",
+        "target": "sysd.retry",
+        "type": "uses"
+      },
+      {
+        "source": "db.occ",
+        "target": "cs.lock-contention",
+        "type": "related-to",
+        "description": "No waiting, but on a busy row most of the work is thrown away."
+      },
+      {
+        "source": "db.for-update",
+        "target": "db.exclusive-lock",
+        "type": "uses",
+        "description": "Takes the write lock at the read."
+      },
+      {
+        "source": "db.for-update",
+        "target": "cs.lost-update",
+        "type": "solves"
+      },
+      {
+        "source": "db.for-update",
+        "target": "db.write-skew",
+        "type": "solves",
+        "description": "Only when the rows of the rule already exist."
+      },
+      {
+        "source": "db.atomic-update",
+        "target": "cs.lost-update",
+        "type": "solves",
+        "description": "The database reads and writes in one statement, so no value goes stale."
+      },
+      {
+        "source": "db.compare-and-set",
+        "target": "cs.lost-update",
+        "type": "solves",
+        "description": "The write applies only if the row is unchanged."
+      },
+      {
+        "source": "db.compare-and-set",
+        "target": "db.occ",
+        "type": "related-to",
+        "description": "The same idea, for one row and written in the query."
+      },
+      {
+        "source": "db.parent-row-lock",
+        "target": "db.for-update",
+        "type": "uses"
+      },
+      {
+        "source": "db.parent-row-lock",
+        "target": "db.phantom-read",
+        "type": "solves",
+        "description": "Both lock a row that does exist, so the insert waits."
+      }
+    ]
   },
   "codeFiles": [
     {
