@@ -50,11 +50,15 @@ const PAIR_TONE = { 'deadlock, one aborted': 'warn', 'update lost': 'bad', 'one 
 const LOCKS = {
     'two-transactions': {
         title: 'How it ends when T1 and T2 meet', layout: 'column', gap: 'lg', align: 'center',
-        items: [table('ends', 'two transactions, one row', ['level', 'read, then write', 'write + write', 'both read, then write'], PAIR_LEVELS.map((name, level) => {
-            const cells = ['shared-exclusive', 'exclusive-exclusive', 'lock-upgrade'].map(id => pairOutcome(id, level));
-            return row('l' + level, [name, ...cells], PAIR_TONE[cells[2]]);
+        items: [table('ends', 'two transactions, one row', ['level', 'T1 read, T2 writes', 'T1 wrote, T2 reads', 'both write', 'both read, then write'], PAIR_LEVELS.map((name, level) => {
+            const cells = ['shared-exclusive', 'exclusive-shared', 'exclusive-exclusive', 'lock-upgrade'].map(id => pairOutcome(id, level));
+            return row('l' + level, [name, ...cells], PAIR_TONE[cells.at(-1)]);
         }))],
-        caption: 'Two writers always queue. What happens to two who both read first depends on the level: an update is lost, or one of them is aborted.',
+        // Where the first two levels part: the same read, dirty at one and kept waiting at the other.
+        highlights: [{ targets: ['ends.l0.2'], tone: 'bad', style: 'outline' }, { targets: ['ends.l1.2'], tone: 'good', style: 'outline' }],
+        legend: ['T1 is first, and has not committed when T2 comes', 'dirty read: T2 reads what T1 has not committed', 'Snapshot: T2 does not wait, and reads the last committed value',
+            'Repeatable Read and Serializable: the same on one row; they differ when new rows appear'],
+        caption: 'Read Uncommitted and Read Committed differ in one place: reading what T1 has just written. One reads it, the other waits. Both can lose an update.',
     },
     'lock-cases': {
         title: 'Who waits? Every case, and its result',

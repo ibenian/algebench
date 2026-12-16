@@ -1076,7 +1076,7 @@
     /**
      * What two transactions on one row do together, as a state per tick (row.pairPath: the way it went this tick; row.pairInfo:
      * who is who in it). none: no lock. s, ss: one or both read. x: one writes. sw, xw: the other waits for that reader or writer.
-     * ssw: both read and one wants to write. dead: so do both: one is aborted at once, and the other goes on (turn). turn: the waiter goes on. aborted, released: how it ends;
+     * ssw: both read and one wants to write. dead: so do both: one is aborted at once, and the other goes on (turn). turn: the waiter has its turn, and reads or writes. aborted, released: how it ends;
      * lost: the commit that released the row also erased the other's update.
      */
     function pairUp(rows) {
@@ -1109,7 +1109,10 @@
             if (held === 'sw' || held === 'xw' || held === 'ssw') info[held] = `${w[0]} waits for ${other(w[0])}`;
             if (held === 'dead') info.dead = gone ? 'both wait for ever' : `${w[0]} is left`;
             if (held === 'dead' && gone) info.aborted = `${gone.split(' ')[0]}, the victim`;
-            if (held === 'turn') info.turn = w.length ? `${w[0]} is next` : `${x[0] || s[0]} has its ${x.length ? 'X' : 'S'}`;
+            // The waiter's turn: what it waited to do, and does now (under snapshots it only tries: the row changed).
+            const act = (r, t) => r.ops.map(String).map(o => o.split(':')).find(([who, op]) => (!t || who === t) && (op === 'read' || op === 'write'));
+            if (held === 'turn' && w.length) info.turn = `${w[0]} is next: ${act(rows.slice(i + 1).find(r => act(r, w[0])) || row, w[0])?.[1] || 'its turn'}`;
+            else if (path.includes('turn') && act(row)) info.turn = gone ? `${act(row)[0]} tries to write` : `${act(row)[0]} ${act(row)[1]}s${x.length ? ', holds X' : s.length ? ', holds S' : ''}`;
             if (held === 'aborted' && gone) info.aborted = `${gone.split(' ')[0]}: the row changed`;
             row.pairPath = path.filter((p, at) => p !== path[at - 1]); row.pairInfo = info;
         });

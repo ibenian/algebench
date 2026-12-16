@@ -21,7 +21,7 @@ const BLOCKS = [
     ['dead', 'DEADLOCK', 'dead', [0, 4], 'worker', 'both wait for ever', ABORTED],
     ['aborted', 'ABORTED', 'aborted', [0, 5], 'store', 'must start again', ABORTED],
     ['lost', 'UPDATE LOST', 'lost', [0, 5], 'store', 'one write is erased', ABORTED],
-    ['turn', 'THE WAITER GOES ON', 'turn', [1.5, 4], 'processor', 'it gets its lock'],
+    ['turn', 'WAITER’S TURN', 'turn', [1.5, 4], 'processor', 'it gets its lock'],
     ['released', 'RELEASED', 'released', [1.5, 5], 'store', 'nobody waits', GRANTED],
 ];
 // The ports and words of each arrow.
@@ -36,29 +36,36 @@ const ARROWS = {
 const PORTS = [['w-up', 'left', 0.45], ['w-down', 'left', -0.45], ['e-down', 'right', -0.45], ['s-left', 'bottom', -0.657], ['s-right', 'bottom', 0.877], ['s-far', 'bottom', -0.877], ['n-left', 'top', -0.548], ['n-near', 'top', -0.329], ['n-right', 'top', 0.657]]
     .map(([id, side, offset]) => ({ id, side, offset }));
 
-const movesAt = new Map();
+const movesAt = new Map(), turnsAt = new Map();
 /** Every change the engine makes at one level, each 'from>to', in the order of ARROWS. */
 export function pairMoves(level) {
     if (movesAt.has(level)) return movesAt.get(level);
-    const seen = new Set();
+    const seen = new Set(), turns = new Set();
     for (const id of CASES) for (let mask = 0; mask < 1 << SLOTS; mask++) {
         const order = Array.from({ length: LAB.limits.ORDER_SLOTS }, (_, i) => (i < SLOTS ? 1 + (mask >> i & 1) : 0));
-        for (const { pairPath: path } of DB.dbGuardTrace(SCENARIO[id], guardOf(level), order)) for (let i = 1; i < path.length; i++) seen.add(`${path[i - 1]}>${path[i]}`);
+        for (const { pairPath: path, pairInfo } of DB.dbGuardTrace(SCENARIO[id], guardOf(level), order)) {
+            for (let i = 1; i < path.length; i++) seen.add(`${path[i - 1]}>${path[i]}`);
+            const did = /^T\d (reads|writes|tries to write)/.exec(pairInfo.turn ?? '');
+            if (did) turns.add(did[1]);
+        }
     }
     const stray = [...seen].filter(move => !ARROWS[move]);
     if (stray.length) throw new Error(`no arrow drawn for [${stray}]`);
+    turnsAt.set(level, ['reads', 'writes', 'tries to write'].filter(t => turns.has(t)).join(' or '));
     movesAt.set(level, Object.keys(ARROWS).filter(move => seen.has(move)));
     return movesAt.get(level);
 }
+/** What the one who waited does when its turn comes, at one level: 'writes', 'reads or writes', 'tries to write'. */
+export const waiterDoes = level => (pairMoves(level), turnsAt.get(level));
 /** The words on an arrow at one level: a short S lock ends with the read, not with the transaction. */
 export const pairWords = (move, level) => (move === 's>released' && level === READ_COMMITTED ? 'row read' : ARROWS[move][2]);
 function pairTree(level) {
     const moves = pairMoves(level), used = new Set(moves.flatMap(m => m.split('>')));
-    return { ports: PORTS, blocks: BLOCKS.filter(([id]) => used.has(id)),
+    return { ports: PORTS, blocks: BLOCKS.filter(([id]) => used.has(id)).map(b => (b[0] === 'turn' ? [...b.slice(0, 5), `it ${waiterDoes(level)}`] : b)),
         edges: moves.map(move => { const [from, to] = move.split('>'), [out, into] = ARROWS[move]; return [from, out, to, into, pairWords(move, level)]; }) };
 }
 
-const PROMPT = 'Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.';
+const PROMPT = 'Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter’s turn (its box says what it does then: read, write, or only try to write). It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.';
 const shownAt = level => `guard == ${guardOf(level)}`;
 /** The five diagrams, all in one place, the level's own shown. */
 export const pairStates = () => PAIR_LEVELS.flatMap((name, level) => [
@@ -70,7 +77,7 @@ export const PAIR_CAMERA = { position: [0, -3.6, 22.5], target: [0, -3.6, 0] };
 // ── The same diagrams in the Illustration tab ────────────────────────────────
 const NODES = [['none', 'no lock', [1.7, 0]], ['s', 'one reads', [0.8, 1]], ['x', 'one writes', [2.6, 1]], ['ss', 'both read', [0, 2]], ['sw', 'writer waits', [1.7, 2], 'warn'],
     ['xw', 'other waits', [3.2, 2], 'warn'], ['ssw', 'upgrade waits', [0, 3], 'warn'], ['dead', 'deadlock', [0, 4], 'bad'], ['aborted', 'one aborted', [0, 5], 'bad'],
-    ['lost', 'update lost', [0, 5], 'bad'], ['turn', 'waiter goes on', [1.7, 4]], ['released', 'released', [1.7, 5], 'good']];
+    ['lost', 'update lost', [0, 5], 'bad'], ['turn', 'waiter’s turn', [1.7, 4]], ['released', 'released', [1.7, 5], 'good']];
 const NOTES = [
     'A read takes no lock, so only two writers meet. The second waits, then overwrites: if both read before, one update is lost.',
     'S ends with the read. A reader waits for a writer, never a writer for a reader. Two who read and then write can still lose an update.',
@@ -90,7 +97,7 @@ const pairDiagram = level => {
     return {
         type: 'state', title: `${PAIR_LEVELS[level]}: T1 and T2 on one row`,
         items: [{ kind: 'graph', id: 'pair', directed: true, layout: 'grid',
-            nodes: NODES.filter(([id]) => used.has(id)).map(([id, label, at, t]) => ({ id, label, at, ...(t ? { tone: t } : {}) })),
+            nodes: NODES.filter(([id]) => used.has(id)).map(([id, label, at, t]) => ({ id, label: id === 'turn' ? `waiter ${waiterDoes(level)}` : label, at, ...(t ? { tone: t } : {}) })),
             edges: moves.map(move => { const [from, to] = move.split('>'); return { from, to, label: pairWords(move, level), ...tone(to) }; }) }],
         legend: pairLegend(used, moves), caption: NOTES[level],
     };
@@ -102,6 +109,7 @@ export function pairOutcome(id, level) {
     const end = DB.dbGuardTrace(SCENARIO[id], guardOf(level), DB.dbOrder(SCENARIO[id])).at(-1);
     if (end.m_deadlocks) return 'deadlock, one aborted';
     if (end.m_aborts) return 'one aborted';
-    if (end.anomalies.length) return 'update lost';
+    if (end.anomalies.includes('lost-update')) return 'update lost';
+    if (end.anomalies.length) return end.anomalies[0].replace('-', ' ');
     return end.m_waits ? 'waits' : 'no waiting';
 }

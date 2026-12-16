@@ -37187,7 +37187,7 @@
                 },
                 {
                   "id": "turn",
-                  "label": "THE WAITER GOES ON",
+                  "label": "WAITER’S TURN",
                   "kind": "processor",
                   "position": [
                     10.5,
@@ -37211,7 +37211,7 @@
                       "offset": 0
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it writes')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
                 },
                 {
@@ -37330,7 +37330,7 @@
                   "label": "commit"
                 }
               ],
-              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter’s turn (its box says what it does then: read, write, or only try to write). It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
               "visibleExpr": "guard == 1"
             },
             {
@@ -37505,7 +37505,7 @@
                 },
                 {
                   "id": "turn",
-                  "label": "THE WAITER GOES ON",
+                  "label": "WAITER’S TURN",
                   "kind": "processor",
                   "position": [
                     10.5,
@@ -37529,7 +37529,7 @@
                       "offset": 0
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it reads or writes')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
                 },
                 {
@@ -37679,7 +37679,7 @@
                   "label": "commit"
                 }
               ],
-              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter’s turn (its box says what it does then: read, write, or only try to write). It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
               "visibleExpr": "guard == 2"
             },
             {
@@ -38008,7 +38008,7 @@
                 },
                 {
                   "id": "turn",
-                  "label": "THE WAITER GOES ON",
+                  "label": "WAITER’S TURN",
                   "kind": "processor",
                   "position": [
                     10.5,
@@ -38042,7 +38042,7 @@
                       "offset": -0.548
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it reads or writes')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
                 },
                 {
@@ -38291,7 +38291,7 @@
                   "label": "commit"
                 }
               ],
-              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter’s turn (its box says what it does then: read, write, or only try to write). It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
               "visibleExpr": "guard == 3"
             },
             {
@@ -38442,7 +38442,7 @@
                 },
                 {
                   "id": "turn",
-                  "label": "THE WAITER GOES ON",
+                  "label": "WAITER’S TURN",
                   "kind": "processor",
                   "position": [
                     10.5,
@@ -38466,7 +38466,7 @@
                       "offset": 0
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it tries to write')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
                 },
                 {
@@ -38575,7 +38575,7 @@
                   "label": "commit"
                 }
               ],
-              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter’s turn (its box says what it does then: read, write, or only try to write). It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
               "visibleExpr": "guard == 4"
             },
             {
@@ -38904,7 +38904,7 @@
                 },
                 {
                   "id": "turn",
-                  "label": "THE WAITER GOES ON",
+                  "label": "WAITER’S TURN",
                   "kind": "processor",
                   "position": [
                     10.5,
@@ -38938,7 +38938,7 @@
                       "offset": -0.548
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it reads or writes')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
                 },
                 {
@@ -39187,7 +39187,7 @@
                   "label": "commit"
                 }
               ],
-              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter’s turn (its box says what it does then: read, write, or only try to write). It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
               "visibleExpr": "guard == 5"
             }
           ],
@@ -39211,8 +39211,9 @@
                 "label": "two transactions, one row",
                 "columns": [
                   "level",
-                  "read, then write",
-                  "write + write",
+                  "T1 read, T2 writes",
+                  "T1 wrote, T2 reads",
+                  "both write",
                   "both read, then write"
                 ],
                 "rows": [
@@ -39221,6 +39222,7 @@
                     "cells": [
                       "Read Uncommitted",
                       "no waiting",
+                      "dirty read",
                       "waits",
                       "update lost"
                     ],
@@ -39232,6 +39234,7 @@
                       "Read Committed",
                       "no waiting",
                       "waits",
+                      "waits",
                       "update lost"
                     ],
                     "tone": "bad"
@@ -39242,6 +39245,7 @@
                       "Repeatable Read",
                       "waits",
                       "waits",
+                      "waits",
                       "deadlock, one aborted"
                     ],
                     "tone": "warn"
@@ -39250,6 +39254,7 @@
                     "id": "l3",
                     "cells": [
                       "Snapshot",
+                      "no waiting",
                       "no waiting",
                       "one aborted",
                       "one aborted"
@@ -39262,6 +39267,7 @@
                       "Serializable",
                       "waits",
                       "waits",
+                      "waits",
                       "deadlock, one aborted"
                     ],
                     "tone": "warn"
@@ -39269,7 +39275,29 @@
                 ]
               }
             ],
-            "caption": "Two writers always queue. What happens to two who both read first depends on the level: an update is lost, or one of them is aborted."
+            "highlights": [
+              {
+                "targets": [
+                  "ends.l0.2"
+                ],
+                "tone": "bad",
+                "style": "outline"
+              },
+              {
+                "targets": [
+                  "ends.l1.2"
+                ],
+                "tone": "good",
+                "style": "outline"
+              }
+            ],
+            "legend": [
+              "T1 is first, and has not committed when T2 comes",
+              "dirty read: T2 reads what T1 has not committed",
+              "Snapshot: T2 does not wait, and reads the last committed value",
+              "Repeatable Read and Serializable: the same on one row; they differ when new rows appear"
+            ],
+            "caption": "Read Uncommitted and Read Committed differ in one place: reading what T1 has just written. One reads it, the other waits. Both can lose an update."
           },
           "illustrations": [
             {
@@ -39318,7 +39346,7 @@
                     },
                     {
                       "id": "turn",
-                      "label": "waiter goes on",
+                      "label": "waiter writes",
                       "at": [
                         1.7,
                         4
@@ -39432,7 +39460,7 @@
                     },
                     {
                       "id": "turn",
-                      "label": "waiter goes on",
+                      "label": "waiter reads or writes",
                       "at": [
                         1.7,
                         4
@@ -39592,7 +39620,7 @@
                     },
                     {
                       "id": "turn",
-                      "label": "waiter goes on",
+                      "label": "waiter reads or writes",
                       "at": [
                         1.7,
                         4
@@ -39753,7 +39781,7 @@
                     },
                     {
                       "id": "turn",
-                      "label": "waiter goes on",
+                      "label": "waiter tries to write",
                       "at": [
                         1.7,
                         4
@@ -39903,7 +39931,7 @@
                     },
                     {
                       "id": "turn",
-                      "label": "waiter goes on",
+                      "label": "waiter reads or writes",
                       "at": [
                         1.7,
                         4

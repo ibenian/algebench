@@ -230,6 +230,23 @@ test('two transactions meeting have a state diagram per level: the same one in t
     assert.deepEqual(has('none>s'), [false, true, true, false, true]);
     assert.ok(has('x>xw').every(Boolean));
     assert.ok(step.illustrations.every(d => d.type === 'state' && d.legend.length >= 3));
+    // What the waiter does when its turn comes is written on its state, the same in both.
+    const does = ['writes', 'reads or writes', 'reads or writes', 'tries to write', 'reads or writes'];
+    type Named = { id: string; label: string };
+    assert.deepEqual(step.illustrations.map(d => (d.items[0] as unknown as { nodes: Named[] }).nodes.find(n => n.id === 'turn')!.label), does.map(d => `waiter ${d}`));
+    assert.deepEqual(dags.map(d => /'(it [^']+)'\)$/.exec((d as unknown as { blocks: (Named & { textExpr: string })[] }).blocks.find(b => b.id === 'turn')!.textExpr)?.[1]), does.map(d => `it ${d}`));
+});
+
+test('the table of endings tells every two levels apart that one row can tell apart', () => {
+    type Ends = { items: { rows: { cells: string[] }[] }[] };
+    const step = lesson.scenes.flatMap(s => s.steps).find(s => s.id === 'two-transactions') as unknown as { structure?: Ends };
+    const file = (lesson as unknown as { codeFiles: { structure?: Ends & { title?: string } }[] }).codeFiles.find(f => f.structure?.title === 'How it ends when T1 and T2 meet');
+    const rows = (step.structure ?? file!.structure!).items[0]!.rows.map(r => r.cells);
+    assert.deepEqual(rows.map(r => r[2]), ['dirty read', 'waits', 'waits', 'no waiting', 'waits']);
+    // Only Repeatable Read and Serializable end alike: one row has no new rows to tell them by.
+    const ends = rows.map(r => r.slice(1).join());
+    assert.equal(ends[2], ends[4]);
+    assert.equal(new Set(ends).size, 4);
 });
 
 test('every SQL file has its own picture, and typing a session draws that session alone', () => {

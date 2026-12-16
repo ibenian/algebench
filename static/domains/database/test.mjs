@@ -361,6 +361,13 @@ test('two transactions on one row: the state of the pair, and how it ends, at ea
     assert.deepEqual(way('lock-upgrade', SI), ['none>x', 'x>xw', 'xw>turn', 'turn>aborted']);
     assert.deepEqual(way('shared-exclusive', RR), ['none>s', 's>sw', 'sw>turn', 'turn>released']);
     assert.deepEqual(way('shared-shared', RR), ['none>s', 's>ss', 'ss>s', 's>released']);
+    // The waiter's turn says what it does: it writes, it reads, or (its row changed under a snapshot) it only tries to.
+    const turns = (id, guard) => [...api.dbGuardTrace(at(id), guard, api.dbOrder(at(id)))].map(r => r.pairInfo.turn).filter(Boolean);
+    assert.deepEqual(turns('lock-upgrade', RR), ['T1 writes, holds X']);
+    assert.deepEqual(turns('shared-exclusive', RR), ['T2 is next: write', 'T2 writes, holds X']);
+    assert.deepEqual(turns('exclusive-shared', RR), ['T2 is next: read', 'T2 reads, holds S']);
+    assert.deepEqual(turns('exclusive-shared', RC), ['T2 is next: read', 'T2 reads']);
+    assert.deepEqual(turns('lock-upgrade', SI), ['T2 is next: write', 'T2 tries to write']);
     // Nothing is locked without isolation, so an update is simply lost; and somebody waits exactly when the state says so.
     for (const id of ['shared-shared', 'shared-exclusive', 'exclusive-shared', 'exclusive-exclusive', 'lock-upgrade']) {
         assert.deepEqual(way(id, 0), id === 'lock-upgrade' ? ['none>lost'] : []);
