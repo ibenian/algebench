@@ -59227,7 +59227,7 @@ function singleFlightSender(isBusy, sendTurn) {
 			typed: next.typed
 		}).then(next.resolve, () => next.resolve(false));
 	}
-	function send(text, { silent = false, noTools = false, display, typed, asked, teachNext } = {}) {
+	function send(text, { silent = false, noTools = false, display, typed, asked, teachNext, presents } = {}) {
 		if (isBusy()) {
 			if (silent) return Promise.resolve(false);
 			if (active && active.text === text && active.noTools === noTools) return active.done;
@@ -59262,7 +59262,8 @@ function singleFlightSender(isBusy, sendTurn) {
 			...display !== void 0 ? { display } : {},
 			...typed ? { typed } : {},
 			...asked ? { asked } : {},
-			...teachNext ? { teachNext } : {}
+			...teachNext ? { teachNext } : {},
+			...presents ? { presents } : {}
 		}).then(() => {
 			settle();
 			return true;
@@ -62309,7 +62310,7 @@ async function _sendTurn(text, opts) {
 	return _runTurn(text, opts, true);
 }
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment }, shown) {
+async function _runTurn(text, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents }, shown) {
 	if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
 	setChatSending(true);
 	let modesAt = replay ? -1 : chatModeVersion;
@@ -62332,7 +62333,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 	let lessonOpening = Promise.resolve();
 	const diagramsAfter = [];
 	const context = buildChatContext();
-	if (silent && !asked && context.runtime) delete context.runtime.presenter;
+	if (silent && !asked && !presents && context.runtime) delete context.runtime.presenter;
 	const lessonNow = (typeof lessonSpec !== "undefined" ? lessonSpec?.title : "") ?? "";
 	const earlier = (silent ? chatHistory : chatHistory.slice(0, -1)).some((h) => h.text);
 	if (context.runtime && earlier && turnLesson && lessonNow && turnLesson !== lessonNow) context.runtime.movedFromLesson = turnLesson;
@@ -74202,6 +74203,7 @@ function setGuide(on) {
 	render();
 }
 function stopSpeaking() {
+	stopPresenting();
 	try {
 		if (typeof window.algebenchStopTTS !== "function") return;
 		if (typeof window.algebenchTTSActive === "function" && !window.algebenchTTSActive()) return;
@@ -74248,7 +74250,7 @@ function guidePrompt(root, step) {
 		lines.push(`This step is a sub-plan${sub ? ` with ${sub.steps.length} steps` : ""}: something to understand first.`);
 		lines.push("Say briefly what it covers and why it matters here, and suggest I enter it.");
 	} else lines.push("Explain what I'm looking at now and how it moves me toward my goal.");
-	lines.push("Talk to me like a tutor sitting next to me: 2–4 short, conversational sentences. Don't list the plan back to me.");
+	lines.push(step.kind !== "subplan" && presenterOn() ? "Present it on the view as a short walk-through: point at the parts that matter and move the run to where the idea shows. Talk like a tutor sitting next to me, and don't list the plan back to me." : "Talk to me like a tutor sitting next to me: 2–4 short, conversational sentences. Don't list the plan back to me.");
 	return lines.join("\n");
 }
 /**
@@ -74294,7 +74296,10 @@ function maybeGuide(delay = 1200) {
 		const question = guidePrompt(r, s);
 		const back = ui.returnedFrom;
 		ui.returnedFrom = null;
-		window.sendChatMessage(question, { silent: true }).then((accepted) => {
+		window.sendChatMessage(question, {
+			silent: true,
+			presents: true
+		}).then((accepted) => {
 			if (accepted === false) {
 				if (ui.guidedKey === key) {
 					ui.guidedKey = "";

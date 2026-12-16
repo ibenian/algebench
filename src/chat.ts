@@ -1279,8 +1279,9 @@ let autoTurnAbort: AbortController | null = null;
 let turnAbort: AbortController | null = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 
-/** `replay`: an earlier question asked again (see _sendTurn), whose reply mustn't change the app's modes. */
-type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; replay?: boolean; teachNext?: boolean };
+/** `replay`: an earlier question asked again (see _sendTurn), whose reply mustn't change the app's modes.
+ *  `presents`: an automatic turn that may be a walk-through (the learning plan's guide), unlike a welcome or a narration. */
+type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; replay?: boolean; teachNext?: boolean; presents?: boolean };
 // The walk-through answering the last turn, while it plays.
 let walkthroughPlaying: Promise<void> | null = null;
 // Questions given a second turn of their own already: one left unanswered again is not asked a third time.
@@ -1312,7 +1313,7 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
 }
 
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment }: TurnOptions, shown: boolean): Promise<void> {
+async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents }: TurnOptions, shown: boolean): Promise<void> {
     // A turn of the learner's own (not narration, not Teach Mode's own next segment): what Teach Mode had pending waits.
     if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
     setChatSending(true);
@@ -1347,7 +1348,8 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
     const context = buildChatContext();
     // The presenter answers the learner's own questions: an automatic turn (a welcome, a narration) is never
     // turned into a walk-through. A silent Ask-AI the learner clicked (the code panel's prompts) is their own question.
-    if (silent && !asked && context.runtime) delete (context.runtime as Record<string, unknown>).presenter;
+    // So is the learning plan's guide (`presents`): the learner moved to the step to be shown it.
+    if (silent && !asked && !presents && context.runtime) delete (context.runtime as Record<string, unknown>).presenter;
 
     // The lesson the conversation's earlier turns were in, when the learner has opened another since: a request that
     // doesn't name its topic ("explain it", "animate this") is about the lesson on screen now, not the earlier one.

@@ -149,3 +149,11 @@ test('Teach Mode\'s next-segment request keeps its teachNext mark through to the
     void r.send('next segment', { silent: true, asked: true, teachNext: true });
     assert.deepEqual(r.opts[0], { silent: true, noTools: false, asked: true, teachNext: true });
 });
+
+test('the plan guide\'s ask reaches the turn as one that may be presented', async () => {
+    const r = rig();
+    const p = r.send('now on step 4', { silent: true, presents: true });
+    assert.deepEqual(r.opts, [{ silent: true, noTools: false, presents: true }]);
+    await r.finish();
+    assert.equal(await p, true);
+});

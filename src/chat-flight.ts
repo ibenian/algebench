@@ -10,14 +10,15 @@
 // Each call resolves `true` once its turn — queued or not — has finished.
 
 /** `noTools`: a text-only turn — the server offers no tools and treats the
- *  message as nothing but a question (the learning plan's guide). */
+ *  message as nothing but a question. */
 /** `display`: what the chat shows as the learner's message, when the text sent (and kept in the history the
  *  tutor reads on later turns) is a long instruction, e.g. a mode's rules behind a "🎤 Interview me" bubble. */
 /** `typed`: the learner typed the message in the chat box, so the tutor echoes a question before answering it. */
 /** `asked`: a silent ask the learner made (an Ask-AI button), not an automatic turn: it may still be answered by presenting. */
 /** `teachNext`: Teach Mode's automatic request for the next segment (teach-continuation.ts), not the learner's turn. */
-export interface SendOptions { silent?: boolean; noTools?: boolean; display?: string; typed?: boolean; asked?: boolean; teachNext?: boolean }
-export type SendTurn = (text: string, opts: { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; teachNext?: boolean }) => Promise<void>;
+/** `presents`: an automatic turn that may be answered by presenting (the learning plan's guide), unlike a welcome or a narration. */
+export interface SendOptions { silent?: boolean; noTools?: boolean; display?: string; typed?: boolean; asked?: boolean; teachNext?: boolean; presents?: boolean }
+export type SendTurn = (text: string, opts: { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; teachNext?: boolean; presents?: boolean }) => Promise<void>;
 export type ChatSender = (text: string, opts?: SendOptions) => Promise<boolean>;
 
 export function singleFlightSender(isBusy: () => boolean, sendTurn: SendTurn): ChatSender {
@@ -32,7 +33,7 @@ export function singleFlightSender(isBusy: () => boolean, sendTurn: SendTurn): C
         if (next) void send(next.text, { noTools: next.noTools, display: next.display, typed: next.typed }).then(next.resolve, () => next.resolve(false));
     }
 
-    function send(text: string, { silent = false, noTools = false, display, typed, asked, teachNext }: SendOptions = {}): Promise<boolean> {
+    function send(text: string, { silent = false, noTools = false, display, typed, asked, teachNext, presents }: SendOptions = {}): Promise<boolean> {
         if (isBusy()) {
             if (silent) return Promise.resolve(false);
             if (active && active.text === text && active.noTools === noTools) return active.done;
@@ -45,7 +46,7 @@ export function singleFlightSender(isBusy: () => boolean, sendTurn: SendTurn): C
         }
         const turn = { text, noTools, done: Promise.resolve(false) };
         const settle = () => { if (active === turn) active = null; sendNext(); };
-        turn.done = sendTurn(text, { silent, noTools, ...(display !== undefined ? { display } : {}), ...(typed ? { typed } : {}), ...(asked ? { asked } : {}), ...(teachNext ? { teachNext } : {}) }).then(
+        turn.done = sendTurn(text, { silent, noTools, ...(display !== undefined ? { display } : {}), ...(typed ? { typed } : {}), ...(asked ? { asked } : {}), ...(teachNext ? { teachNext } : {}), ...(presents ? { presents } : {}) }).then(
             () => { settle(); return true; },
             (err: unknown) => { settle(); throw err; },
         );

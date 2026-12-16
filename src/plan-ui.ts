@@ -18,6 +18,7 @@ import { state } from '/state.js';
 import { applyViewState, captureViewState } from '/view-state-bridge.js';
 import { pushView } from '/nav-history.js';
 import { suppressChatWelcome } from '/chat.js';
+import { presenterOn, stopPresenting } from '/presenter.js';
 import { createDockablePanel } from '/dockable-panel.js';
 import type { DockablePanel } from '/dockable-panel.js';
 import { makeAiAskButton, openChatPanel, renderMarkdown } from '/labels.js';
@@ -1252,6 +1253,7 @@ function setGuide(on: boolean): void {
 }
 
 function stopSpeaking(): void {
+    stopPresenting();   // the guide's walk-through of the step before
     // Only when this browser is actually speaking: algebenchStopTTS also asks the
     // server to kill every TTS stream, which an idle step change has no reason to do.
     try {
@@ -1314,7 +1316,11 @@ function guidePrompt(root: LearningPlan, step: PlanStep): string {
     } else {
         lines.push('Explain what I\'m looking at now and how it moves me toward my goal.');
     }
-    lines.push('Talk to me like a tutor sitting next to me: 2–4 short, conversational sentences. Don\'t list the plan back to me.');
+    // With the presenter on, a step is shown, not only told: the walk-through points at the view and moves its run.
+    lines.push(step.kind !== 'subplan' && presenterOn()
+        ? 'Present it on the view as a short walk-through: point at the parts that matter and move the run to where the idea shows. '
+            + 'Talk like a tutor sitting next to me, and don\'t list the plan back to me.'
+        : 'Talk to me like a tutor sitting next to me: 2–4 short, conversational sentences. Don\'t list the plan back to me.');
     return lines.join('\n');
 }
 
@@ -1361,7 +1367,7 @@ function maybeGuide(delay = 1200): boolean {
         const back = ui.returnedFrom;   // kept for a retry of this same ask
         ui.returnedFrom = null;
         // Like any other Ask AI, tools included; only the question isn't posted.
-        void window.sendChatMessage(question, { silent: true })
+        void window.sendChatMessage(question, { silent: true, presents: true })
             .then((accepted) => {
                 // Turned away (another turn was in flight): this step hasn't
                 // been spoken about yet, so ask again once the chat is free.
