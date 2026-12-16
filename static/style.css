@@ -7196,6 +7196,18 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 /* Folded panes sink to the bottom, as Chat's do: with nothing open to fill the tab, the space goes under the
    Doc's header, and every pane below it shows just its header at the foot of the tab. */
 #tab-doc.doc-folded .doc-head { margin-bottom: auto; }
+/* Unless the learning plan is open under the tab: the tab shrinks to its headers and the plan takes the room (as under a
+   folded Chat). What counts as open: the graph, Type along's code, its review. */
+#tab-doc.active.doc-folded:not(:has(
+    #lesson-kg-section:not(.hidden) > #lesson-kg-slot:not(.hidden),
+    .code-practice.open:not([hidden]):not(.cp-code-folded),
+    .code-practice.open:not([hidden]):is(:not(.coach-off), .cp-alt-comparing) > .cp-body > .cp-report:not([hidden])
+)):has(~ .plan-docked:not(.plan-dock-collapsed)) { flex: 0 0 auto; }
+#tab-doc.active.doc-folded:not(:has(
+    #lesson-kg-section:not(.hidden) > #lesson-kg-slot:not(.hidden),
+    .code-practice.open:not([hidden]):not(.cp-code-folded),
+    .code-practice.open:not([hidden]):is(:not(.coach-off), .cp-alt-comparing) > .cp-body > .cp-report:not([hidden])
+)) ~ .plan-docked.plan-panel:not(.plan-dock-collapsed) { flex: 1 1 auto; height: auto !important; max-height: none; }
 /* Type along with its code and its review both folded is folded too: down to its headers, with no edge to drag. */
 #explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden])) { flex: 0 0 auto !important; max-height: none !important; min-height: 0 !important; }
 #explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden])) .cp-resize { display: none !important; }
