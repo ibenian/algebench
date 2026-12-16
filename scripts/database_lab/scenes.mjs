@@ -4,6 +4,7 @@ import { DB, LAB, SCENARIO, T, slider } from './util.mjs';
 import { board, matrix } from './board.mjs';
 import { algorithmDag, lockTreeDag } from './algorithms.mjs';
 import { escalationScene } from './escalation.mjs';
+import { pairStates, PAIR_CAMERA } from './pairs.mjs';
 import { anomalyPairs, CONDITIONS_TABLE, LEVELS_TABLE, QUERY_TABLE } from './anomalies.mjs';
 
 const { FRAMES, ORDER_SLOTS } = LAB.limits;
@@ -57,6 +58,7 @@ function txScene({ id, title, description, markdown, prompt, trace, sliders, ste
             id: step.id, title: step.title, description: step.guide,
             descriptionExpr: `dbCaption(frame, dataTable('db'), dataTable('guides', ${i}, 'text')${tickFirst ? ', 1' : ''})`,
             prompt: step.prompt ?? step.guide,
+            ...(step.camera ? { camera: step.camera } : {}),
             ...(opening && i < 2 ? { camera: i ? { position: allViews[0].position, target: allViews[0].target } : openingCamera } : {}),
             ...(i === 0 ? { sliders, add: opening ?? [...board(), ...extras, ...(step.add ?? [])] } : {
                 ...(step.sliders ? { sliders: step.sliders } : {}),
@@ -111,7 +113,9 @@ The exclusive lock is **always** kept until the transaction ends. The shared loc
 
 **The decision tree** (first step) has every case: follow the questions down to the result. The lit path is the latest request's.
 
-**The board** (the other steps). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.
+**The state diagrams** (last step) show both transactions together, one diagram per isolation level: who reads, who writes, who waits, and how it ends.
+
+**The board** (the steps between). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.
 
 > Next scene: the other kinds of lock, and what happens when one statement locks thousands of rows.`;
 
@@ -138,6 +142,9 @@ const lockSteps = [
     { id: 'lock-upgrade', title: 'Shared to exclusive: the upgrade deadlock', guard: RR,
         guide: 'Both read A, so both hold a **shared lock**. Now each wants the **exclusive** one, and waits for the other to let go. Neither can: a **deadlock**. The database aborts T2, and T1 goes on.',
         prompt: 'Explain the lock upgrade: a transaction that read a row and now writes it turns S into X, which needs every other S on the row gone. Two upgrades wait for each other. Ask how to avoid it, then reveal SELECT … FOR UPDATE: take the exclusive lock at the read, so the second transaction waits before it has read anything.' },
+    { id: 'two-transactions', title: 'When two transactions meet, at each isolation level', scenario: 'lock-upgrade', guard: RR, fromLevel: 1, camera: PAIR_CAMERA,
+        guide: 'Now **both transactions together**: each box is what the two of them do on one row, and the lit box is where they are now. Here, at **Repeatable Read**, both read and then both want to write: **deadlock**. Press ▶, then move **Isolation**. At *Read Committed* there is no way to a deadlock, but one update is lost. At *Snapshot* the second writer is **aborted** instead. Move **Access** to take another way through the diagram.',
+        prompt: 'This is the summary of the scene: the joint state of two transactions on one row, with one state diagram per isolation level, chosen by the Isolation slider. Have the learner play "both read, then both write" at every level and name the ending: a lost update at Read Uncommitted and Read Committed, a deadlock at Repeatable Read and Serializable, an abort at Snapshot. Ask which states exist at one level and not at another, and why (how long S is held decides it). The Access and Schedule sliders take other ways through the same diagram.' },
 ].map(st => ({ scenario: st.id, ...st }));
 
 // ── Scene 4 · Concurrency anomalies ──────────────────────────────────────────
@@ -352,7 +359,9 @@ export const SCENES = [
         trace: 'dbGuardTrace(scenario, guard, order)',
         sliders: [...load(PICK.locks, 'shared-exclusive'), S.guard(RR)],
         opening: [lockTreeDag([-10.5, 6, 0])], openingCamera: { position: [0, -4.7, 18.5], target: [0, -4.7, 0] },
-        steps: lockSteps.map(st => ({ ...st, sliders: [...load(PICK.locks, st.scenario), S.guard(st.guard)] })),
+        // The last step shows the state diagrams in the board's place. They start at the first level: without isolation nothing is locked.
+        steps: lockSteps.map(st => ({ ...st, sliders: [...load(PICK.locks, st.scenario), { ...S.guard(st.guard), min: st.fromLevel ?? 0 }],
+            ...(st.id === 'two-transactions' ? { add: pairStates(), remove: board().map(el => el.id) } : {}) })),
         views: [{ name: 'Lock table', position: [-9, -5, 22], target: [-9, -5, 0] }],
     }),
     escalationScene,

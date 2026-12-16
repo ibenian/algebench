@@ -1073,6 +1073,40 @@
         if (recent.length > 8) recent.pop();
         return rows;
     }
+    /**
+     * What two transactions on one row do together, as a state per tick (row.pairPath: the way it went this tick; row.pairInfo:
+     * who is who in it). none: no lock. s, ss: one or both read. x: one writes. sw, xw: the other waits for that reader or writer.
+     * ssw: both read and one wants to write. dead: so do both. turn: the waiter goes on. aborted, released: how it ends.
+     */
+    function pairUp(rows) {
+        let held = 'none';
+        rows.forEach((row, i) => {
+            const [x, s, w] = row.lockGrid[0].map(c => String(c).split(',').filter(t => /^T\d/.test(t)).sort());
+            const prev = i ? rows[i - 1] : row, from = held, info = {};
+            const gone = row.m_aborts > prev.m_aborts ? row.laneRows.map(String).find((l, t) => / abort/.test(l) && !/ abort/.test(String(prev.laneRows[t]))) : '';
+            const other = t => (t === 'T1' ? 'T2' : 'T1'), reader = row.ops.map(String).find(o => /:read$/.test(o));
+            let path;
+            if (row.m_deadlocks > prev.m_deadlocks) path = [from, 'dead'];
+            else if (gone) path = [from === 'released' ? 'none' : from, 'aborted'];
+            else if (w.length) path = [from, x.length ? 'xw' : s.length === 2 ? 'ssw' : !s.length ? 'turn' : s[0] === w[0] ? 'dead' : 'sw'];
+            else if (x.length || s.length) path = [from, from === 'turn' || from === 'dead' ? 'turn' : x.length ? 'x' : s.length === 2 ? 'ss' : 's'];
+            // A short S lock: taken for this read (it had to ask who holds the row) and already gone.
+            else if (reader && row.lockPath.length > 1 && from !== 'turn') path = ['none', 's', 'released'];
+            else path = [from, from === 'none' || from === 'aborted' ? from : 'released'];
+            if (path[0] === 'released' && path[1] !== 'released') path[0] = 'none';
+            held = path[path.length - 1];
+            const me = reader ? reader.split(':')[0] : '';
+            if (reader && held === 'none') info.none = `${me} reads, no lock`;
+            if (path.includes('s')) info.s = s.length ? `${s[0]} holds S` : `${me}, for this read only`;
+            if (held === 'ss') info.ss = 'T1 and T2 hold S';
+            if (held === 'x') info.x = `${x[0]} holds X`;
+            if (held === 'sw' || held === 'xw' || held === 'ssw') info[held] = `${w[0]} waits for ${other(w[0])}`;
+            if (held === 'dead') info.dead = gone ? `${gone.split(' ')[0]} is aborted` : `${w[0]} is left`;
+            if (held === 'turn') info.turn = w.length ? `${w[0]} is next` : `${x[0] || s[0]} has its ${x.length ? 'X' : 'S'}`;
+            if (held === 'aborted' && gone) info.aborted = `${gone.split(' ')[0]}: the row changed`;
+            row.pairPath = path.filter((p, at) => p !== path[at - 1]); row.pairInfo = info;
+        });
+    }
     function runUncached(scenario, engineId, order, opts) {
         const sc = scenarioOf(scenario);
         const o = Object.assign({ retry: 0, errors: 'textbook', frames: FRAMES }, opts || {});
@@ -1090,6 +1124,7 @@
             for (const tx of s.txs) if (tx.status === 'waiting') s.m.waits++;
             rows.push(snapshot(s, ctx));
         }
+        if (sc.tx.length === 2 && rows[0].keys.length === 1) pairUp(rows);
         const late = lateNote(sc, order, s.slotsUsed || 0);
         if (late) for (const row of rows) row.scheduleNote = [row.scheduleNote, late].filter(Boolean).join('\n\n');
         if (traceCache.size >= 96) traceCache.delete(traceCache.keys().next().value);

@@ -36,6 +36,7 @@ const CLAIMS: Record<string, string[]> = {
     'exclusive-exclusive': ['T1 writes A = 70', 'T2 needs an exclusive (X) lock on A', 'T2 waits', 'T1 commits', 'T2 writes A = 80', 'Serializable'],
     'lock-duration': ['T1 reads A = 100', 'T2 writes A = 70', 'T1 commits', 'T2 commits', 'Serializable'],
     'lock-upgrade': ['T1 waits', 'T2 waits', 'Deadlock', 'aborting T2', 'T1 writes A = 70', 'T1 commits', 'Serializable'],
+    'two-transactions': ['T2 reads A = 100', 'T1 waits', 'Deadlock', 'aborting T2', 'T1 writes A = 70', 'T1 commits'],
     'which-lock': ['5,000 row locks: the limit', 'Escalation.', 'T2 waits'],
     'read-lock': ['T1 takes IS on the table', 'T1 locks row 1 with S', 'T2 takes IS on the table', 'T2 locks row 1 with S, next to T1', 'T2 commits', 'T1 commits'],
     'intent-lock': ['T1 takes IX on the table', 'T1 locks row 1 with X', 'T2 wants S on the whole table', 'T2 waits', 'T1 commits', 'T2 takes S on the whole table'],
@@ -208,6 +209,23 @@ test('each isolation level has its own state diagram of the lock changes, escala
     assert.deepEqual(legends.map(l => l.includes('S')), [false, true, true, false, true]);
     assert.ok(legends.every(l => l.includes('U') && l.includes('X')));
     for (const d of drawn) for (const e of d.items[0]!.edges) assert.ok(e.label, `${d.title}: ${e.from}>${e.to}`);
+});
+
+test('two transactions meeting have a state diagram per level: the same one in the 3D scene and the Illustration tab', () => {
+    type Drawn = { type: string; legend: string[]; items: { edges: { from: string; to: string; label: string }[] }[] };
+    type Dag = { visibleExpr?: string; connections?: { from: { block: string }; to: { block: string } }[] };
+    const step = lesson.scenes.flatMap(s => s.steps).find(s => s.id === 'two-transactions') as unknown as { illustrations: Drawn[]; add: Dag[] };
+    const flat = step.illustrations.map(d => d.items[0]!.edges.map(e => `${e.from}>${e.to}`).toSorted()), dags = step.add.filter(e => e.connections);
+    assert.deepEqual(dags.map(d => d.connections!.map(c => `${c.from.block}>${c.to.block}`).toSorted()), flat);
+    assert.deepEqual(dags.map(d => d.visibleExpr), [1, 2, 3, 4, 5].map(g => `guard == ${g}`));
+    // Read Uncommitted, Read Committed, Repeatable Read, Snapshot, Serializable.
+    const has = (move: string) => flat.map(m => m.includes(move));
+    assert.deepEqual(has('ssw>dead'), [false, false, true, false, true]);
+    assert.deepEqual(has('turn>aborted'), [false, false, false, true, false]);
+    assert.deepEqual(has('s>sw'), [false, false, true, false, true]);
+    assert.deepEqual(has('none>s'), [false, true, true, false, true]);
+    assert.ok(has('x>xw').every(Boolean));
+    assert.ok(step.illustrations.every(d => d.type === 'state' && d.legend.length >= 3));
 });
 
 test('the prediction is not given away by its illustration, and no two steps share one', () => {

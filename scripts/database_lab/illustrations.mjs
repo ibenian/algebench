@@ -6,6 +6,7 @@
 // read from it here.
 import { DB } from './util.mjs';
 import { LEVELS, lockMoves } from './escalation.mjs';
+import { PAIR_LEVELS, pairIllustrations, pairOutcome } from './pairs.mjs';
 
 const box = (id, title, text, tone, extra = {}) => ({ kind: 'box', id, title, ...(text ? { text } : {}), ...(tone ? { tone } : {}), ...extra });
 const group = (id, title, items, extra = {}) => ({ kind: 'group', id, title, frame: true, layout: 'column', gap: 'sm', align: 'center', items, ...extra });
@@ -45,7 +46,16 @@ const lockPicture = ({ title, held, asks, label, cell, tone, caption }) => {
     };
 };
 const leaf = (choose, why, tone) => ({ choose, why, tone });
+const PAIR_TONE = { deadlock: 'warn', 'update lost': 'bad', 'one aborted': 'warn' };
 const LOCKS = {
+    'two-transactions': {
+        title: 'How it ends when T1 and T2 meet', layout: 'column', gap: 'lg', align: 'center',
+        items: [table('ends', 'two transactions, one row', ['level', 'read, then write', 'write + write', 'both read, then write'], PAIR_LEVELS.map((name, level) => {
+            const cells = ['shared-exclusive', 'exclusive-exclusive', 'lock-upgrade'].map(id => pairOutcome(id, level));
+            return row('l' + level, [name, ...cells], PAIR_TONE[cells[2]]);
+        }))],
+        caption: 'Two writers always queue. What happens to two who both read first depends on the level: an update is lost, or one of them is aborted.',
+    },
     'lock-cases': {
         title: 'Who waits? Every case, and its result',
         items: [{ kind: 'decision', id: 'cases', root: { question: 'Is the row locked?', branches: [
@@ -195,7 +205,7 @@ const lockStateDiagram = level => {
     };
 };
 /** Further illustrations of a step (its `illustrations`), drawn under its first one. */
-const MORE = { 'lock-states': LEVELS.map((_, level) => lockStateDiagram(level)) };
+const MORE = { 'lock-states': LEVELS.map((_, level) => lockStateDiagram(level)), 'two-transactions': pairIllustrations() };
 
 const ANOMALIES = {
     predict: {

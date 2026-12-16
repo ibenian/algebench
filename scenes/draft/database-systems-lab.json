@@ -26523,6 +26523,30 @@
           "scene": "locks",
           "step": "lock-upgrade",
           "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · COMMIT;"
         }
       ]
     },
@@ -26711,6 +26735,30 @@
           "line": 12,
           "scene": "locks",
           "step": "lock-upgrade",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "two-transactions",
           "label": "T2 · COMMIT;"
         }
       ]
@@ -26901,6 +26949,30 @@
           "scene": "locks",
           "step": "lock-upgrade",
           "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · COMMIT;"
         }
       ]
     },
@@ -27089,6 +27161,30 @@
           "line": 12,
           "scene": "locks",
           "step": "lock-upgrade",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 11,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · UPDATE accounts SET v = :v WHERE id = 'A';"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "two-transactions",
           "label": "T2 · COMMIT;"
         }
       ]
@@ -27362,6 +27458,42 @@
           "line": 14,
           "scene": "locks",
           "step": "lock-upgrade",
+          "label": "T2 · COMMIT;"
+        },
+        {
+          "line": 6,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 7,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 8,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T1 · COMMIT;"
+        },
+        {
+          "line": 12,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · SELECT v FROM accounts WHERE id = 'A';"
+        },
+        {
+          "line": 13,
+          "scene": "locks",
+          "step": "two-transactions",
+          "label": "T2 · UPDATE accounts SET v = :new_a WHERE id = 'A';"
+        },
+        {
+          "line": 14,
+          "scene": "locks",
+          "step": "two-transactions",
           "label": "T2 · COMMIT;"
         }
       ]
@@ -29385,7 +29517,7 @@
       "id": "locks",
       "title": "Shared and Exclusive Locks",
       "description": "The two locks everything else builds on: who may read or write a row while someone else is using it, and for how long.",
-      "markdown": "### Shared and exclusive locks\n\nWhen two transactions use the same row at the same time, the database can make one of them **wait**. It does this with a **lock**: a note that says who is using the row, and how.\n\n| Lock | Taken to | What it says |\n|---|---|---|\n| **Shared (S)**, or read lock | read a row | others may read it too, nobody may change it |\n| **Exclusive (X)**, or write lock | write a row | nobody else may lock it |\n\n**The one rule.** A lock is granted only if it is compatible with the locks other transactions already hold on that row:\n\n| T2 asks for ↓ · T1 holds → | nothing | S | X |\n|---|---|---|---|\n| **S** (to read) | ✅ granted | ✅ granted | ⏳ waits |\n| **X** (to write) | ✅ granted | ⏳ waits | ⏳ waits |\n\nOnly **S with S** go together. Locks on **different rows** never conflict here.\n\n**How long is a lock held?** This is what the isolation levels change:\n\n| Level (with locks) | Shared lock | Exclusive lock |\n|---|---|---|\n| **Read Uncommitted** | not taken | until commit |\n| **Read Committed** | only while the statement reads | until commit |\n| **Repeatable Read** | until commit | until commit |\n| **Serializable** | until commit, and also on the *condition* | until commit |\n\nThe exclusive lock is **always** kept until the transaction ends. The shared lock is the part that varies.\n\n**Which statement takes which lock?**\n\n| Statement | Lock |\n|---|---|\n| `SELECT` | shared, in a database that reads with locks |\n| `SELECT … FOR SHARE` | shared, until commit |\n| `SELECT … FOR UPDATE` | **exclusive**, although it only reads |\n| `INSERT`, `UPDATE`, `DELETE` | exclusive |\n\n**In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain `SELECT` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.\n\n**The decision tree** (first step) has every case: follow the questions down to the result. The lit path is the latest request's.\n\n**The board** (the other steps). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.\n\n> Next scene: the other kinds of lock, and what happens when one statement locks thousands of rows.",
+      "markdown": "### Shared and exclusive locks\n\nWhen two transactions use the same row at the same time, the database can make one of them **wait**. It does this with a **lock**: a note that says who is using the row, and how.\n\n| Lock | Taken to | What it says |\n|---|---|---|\n| **Shared (S)**, or read lock | read a row | others may read it too, nobody may change it |\n| **Exclusive (X)**, or write lock | write a row | nobody else may lock it |\n\n**The one rule.** A lock is granted only if it is compatible with the locks other transactions already hold on that row:\n\n| T2 asks for ↓ · T1 holds → | nothing | S | X |\n|---|---|---|---|\n| **S** (to read) | ✅ granted | ✅ granted | ⏳ waits |\n| **X** (to write) | ✅ granted | ⏳ waits | ⏳ waits |\n\nOnly **S with S** go together. Locks on **different rows** never conflict here.\n\n**How long is a lock held?** This is what the isolation levels change:\n\n| Level (with locks) | Shared lock | Exclusive lock |\n|---|---|---|\n| **Read Uncommitted** | not taken | until commit |\n| **Read Committed** | only while the statement reads | until commit |\n| **Repeatable Read** | until commit | until commit |\n| **Serializable** | until commit, and also on the *condition* | until commit |\n\nThe exclusive lock is **always** kept until the transaction ends. The shared lock is the part that varies.\n\n**Which statement takes which lock?**\n\n| Statement | Lock |\n|---|---|\n| `SELECT` | shared, in a database that reads with locks |\n| `SELECT … FOR SHARE` | shared, until commit |\n| `SELECT … FOR UPDATE` | **exclusive**, although it only reads |\n| `INSERT`, `UPDATE`, `DELETE` | exclusive |\n\n**In practice.** PostgreSQL and MySQL/InnoDB normally serve a plain `SELECT` from a **snapshot**, without a row lock, so readers and writers do not wait for each other. SQL Server reads with shared locks by default (Azure SQL does not). In all three, **two writers of the same row** still meet at an exclusive lock. Real engines also have more kinds of lock than these two.\n\n**The decision tree** (first step) has every case: follow the questions down to the result. The lit path is the latest request's.\n\n**The state diagrams** (last step) show both transactions together, one diagram per isolation level: who reads, who writes, who waits, and how it ends.\n\n**The board** (the steps between). The *lock table* (lower left) has one line per row: who holds **X**, who holds **S**, and who **waits**. An amber statement is waiting.\n\n> Next scene: the other kinds of lock, and what happens when one statement locks thousands of rows.",
       "prompt": "You are a patient database-systems mentor, and this is the learner's first scene: assume no knowledge of locks or isolation levels. Teach the shared lock, the exclusive lock, the compatibility rule (only shared with shared), how long each is held, and the upgrade deadlock. Use the live lock table as the evidence. Ask whether the second transaction will wait before revealing it. Say that PostgreSQL and InnoDB serve plain reads from a snapshot without a row lock.",
       "codeRef": {
         "fileExpr": "concat('sql-', dbScenarioId(scenario))",
@@ -29480,6 +29612,10 @@
           {
             "id": "lock-upgrade",
             "text": "Both read A, so both hold a **shared lock**. Now each wants the **exclusive** one, and waits for the other to let go. Neither can: a **deadlock**. The database aborts T2, and T1 goes on."
+          },
+          {
+            "id": "two-transactions",
+            "text": "Now **both transactions together**: each box is what the two of them do on one row, and the lit box is where they are now. Here, at **Repeatable Read**, both read and then both want to write: **deadlock**. Press ▶, then move **Isolation**. At *Read Committed* there is no way to a deadlock, but one update is lost. At *Snapshot* the second writer is **aborted** instead. Move **Access** to take another way through the diagram."
           }
         ]
       },
@@ -31442,6 +31578,2819 @@
             ],
             "caption": "X needs every other S lock gone, and neither lets go. The database aborts T2, then T1 writes 70. Reading with FOR UPDATE takes X at once and avoids this."
           }
+        },
+        {
+          "id": "two-transactions",
+          "title": "When two transactions meet, at each isolation level",
+          "description": "Now **both transactions together**: each box is what the two of them do on one row, and the lit box is where they are now. Here, at **Repeatable Read**, both read and then both want to write: **deadlock**. Press ▶, then move **Isolation**. At *Read Committed* there is no way to a deadlock, but one update is lost. At *Snapshot* the second writer is **aborted** instead. Move **Access** to take another way through the diagram.",
+          "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 7, 'text'))",
+          "prompt": "This is the summary of the scene: the joint state of two transactions on one row, with one state diagram per isolation level, chosen by the Isolation slider. Have the learner play \"both read, then both write\" at every level and name the ending: a lost update at Read Uncommitted and Read Committed, a deadlock at Repeatable Read and Serializable, an abort at Snapshot. Ask which states exist at one level and not at another, and why (how long S is held decides it). The Access and Schedule sliders take other ways through the same diagram.",
+          "camera": {
+            "position": [
+              0,
+              -3.6,
+              22.5
+            ],
+            "target": [
+              0,
+              -3.6,
+              0
+            ]
+          },
+          "sliders": [
+            {
+              "id": "frame",
+              "label": "Tick",
+              "min": 0,
+              "max": 36,
+              "step": 1,
+              "default": 0,
+              "reset": true
+            },
+            {
+              "id": "scenario",
+              "label": "Access",
+              "min": 16,
+              "max": 20,
+              "step": 1,
+              "default": 20,
+              "reset": true,
+              "valueExpr": "dbScenario(scenario)"
+            },
+            {
+              "id": "order",
+              "kind": "tensor",
+              "shape": [
+                12
+              ],
+              "label": "Schedule: which transaction runs in each slot (0 = skip)",
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "default": [
+                1,
+                2,
+                1,
+                2,
+                1,
+                2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "reset": true
+            },
+            {
+              "id": "guard",
+              "label": "Isolation",
+              "min": 1,
+              "max": 5,
+              "step": 1,
+              "default": 3,
+              "reset": true,
+              "valueExpr": "dbGuard(guard)"
+            }
+          ],
+          "add": [
+            {
+              "type": "text",
+              "id": "pair-title-0",
+              "text": "Read Uncommitted",
+              "position": [
+                0,
+                8.1,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "guard == 1"
+            },
+            {
+              "type": "system_dag",
+              "id": "pair-states-0",
+              "label": "Read Uncommitted: two transactions, one row",
+              "pipeRadius": 0.035,
+              "origin": [
+                -10.5,
+                6,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'none', 'nobody uses the row')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'none')"
+                },
+                {
+                  "id": "x",
+                  "label": "ONE WRITES",
+                  "kind": "processor",
+                  "position": [
+                    16.94,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.657
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.877
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'x', 'X lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'x')"
+                },
+                {
+                  "id": "xw",
+                  "label": "THE OTHER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    15.330000000000002,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'xw', 'for the writer')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'xw')"
+                },
+                {
+                  "id": "turn",
+                  "label": "THE WAITER GOES ON",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-x-0",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "x-xw-1",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "xw",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'xw')",
+                  "label": "other comes"
+                },
+                {
+                  "id": "xw-turn-2",
+                  "from": {
+                    "block": "xw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'xw', 'turn')",
+                  "label": "commit"
+                },
+                {
+                  "id": "turn-released-3",
+                  "from": {
+                    "block": "turn",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'turn', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "x-released-4",
+                  "from": {
+                    "block": "x",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "visibleExpr": "guard == 1"
+            },
+            {
+              "type": "text",
+              "id": "pair-title-1",
+              "text": "Read Committed",
+              "position": [
+                0,
+                8.1,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "guard == 2"
+            },
+            {
+              "type": "system_dag",
+              "id": "pair-states-1",
+              "label": "Read Committed: two transactions, one row",
+              "pipeRadius": 0.035,
+              "origin": [
+                -10.5,
+                6,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'none', 'nobody uses the row')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'none')"
+                },
+                {
+                  "id": "s",
+                  "label": "ONE READS",
+                  "kind": "processor",
+                  "position": [
+                    6.206666666666667,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 's', 'S lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 's')"
+                },
+                {
+                  "id": "x",
+                  "label": "ONE WRITES",
+                  "kind": "processor",
+                  "position": [
+                    16.94,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.657
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.877
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'x', 'X lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'x')"
+                },
+                {
+                  "id": "xw",
+                  "label": "THE OTHER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    15.330000000000002,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'xw', 'for the writer')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'xw')"
+                },
+                {
+                  "id": "turn",
+                  "label": "THE WAITER GOES ON",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-s-0",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 's')",
+                  "label": "read"
+                },
+                {
+                  "id": "none-x-1",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "x-xw-2",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "xw",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'xw')",
+                  "label": "other comes"
+                },
+                {
+                  "id": "xw-turn-3",
+                  "from": {
+                    "block": "xw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'xw', 'turn')",
+                  "label": "commit"
+                },
+                {
+                  "id": "turn-released-4",
+                  "from": {
+                    "block": "turn",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'turn', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "s-released-5",
+                  "from": {
+                    "block": "s",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'released')",
+                  "label": "row read"
+                },
+                {
+                  "id": "x-released-6",
+                  "from": {
+                    "block": "x",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "visibleExpr": "guard == 2"
+            },
+            {
+              "type": "text",
+              "id": "pair-title-2",
+              "text": "Repeatable Read",
+              "position": [
+                0,
+                8.1,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "guard == 3"
+            },
+            {
+              "type": "system_dag",
+              "id": "pair-states-2",
+              "label": "Repeatable Read: two transactions, one row",
+              "pipeRadius": 0.035,
+              "origin": [
+                -10.5,
+                6,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'none', 'nobody uses the row')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'none')"
+                },
+                {
+                  "id": "s",
+                  "label": "ONE READS",
+                  "kind": "processor",
+                  "position": [
+                    6.206666666666667,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.877
+                    },
+                    {
+                      "id": "s-far",
+                      "side": "bottom",
+                      "offset": -0.877
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 's', 'S lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 's')"
+                },
+                {
+                  "id": "x",
+                  "label": "ONE WRITES",
+                  "kind": "processor",
+                  "position": [
+                    16.94,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.657
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.877
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'x', 'X lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'x')"
+                },
+                {
+                  "id": "ss",
+                  "label": "BOTH READ",
+                  "kind": "processor",
+                  "position": [
+                    2.45,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "n-right",
+                      "side": "top",
+                      "offset": 0.657
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'ss', 'S and S together')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'ss')"
+                },
+                {
+                  "id": "sw",
+                  "label": "WRITER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    9.158333333333335,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "n-near",
+                      "side": "top",
+                      "offset": -0.329
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'sw', 'for the reader')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'sw')"
+                },
+                {
+                  "id": "xw",
+                  "label": "THE OTHER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    15.330000000000002,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'xw', 'for the writer')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'xw')"
+                },
+                {
+                  "id": "ssw",
+                  "label": "UPGRADE WAITS",
+                  "kind": "worker",
+                  "position": [
+                    2.45,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'ssw', 'S to X, other has S')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'ssw')"
+                },
+                {
+                  "id": "dead",
+                  "label": "DEADLOCK",
+                  "kind": "worker",
+                  "position": [
+                    2.45,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'dead', 'one is aborted')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'dead')"
+                },
+                {
+                  "id": "turn",
+                  "label": "THE WAITER GOES ON",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    },
+                    {
+                      "id": "n-left",
+                      "side": "top",
+                      "offset": -0.548
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-s-0",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 's')",
+                  "label": "read"
+                },
+                {
+                  "id": "none-x-1",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "s-ss-2",
+                  "from": {
+                    "block": "s",
+                    "port": "s-far"
+                  },
+                  "to": {
+                    "block": "ss",
+                    "port": "n-right"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'ss')",
+                  "label": "other reads"
+                },
+                {
+                  "id": "ss-s-3",
+                  "from": {
+                    "block": "ss",
+                    "port": "n"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'ss', 's')",
+                  "label": "commit"
+                },
+                {
+                  "id": "s-sw-4",
+                  "from": {
+                    "block": "s",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "sw",
+                    "port": "n-near"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'sw')",
+                  "label": "other writes"
+                },
+                {
+                  "id": "s-x-5",
+                  "from": {
+                    "block": "s",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'x')",
+                  "label": "write: upgrade"
+                },
+                {
+                  "id": "x-xw-6",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "xw",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'xw')",
+                  "label": "other comes"
+                },
+                {
+                  "id": "ss-ssw-7",
+                  "from": {
+                    "block": "ss",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "ssw",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'ss', 'ssw')",
+                  "label": "one writes"
+                },
+                {
+                  "id": "ssw-dead-8",
+                  "from": {
+                    "block": "ssw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "dead",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'ssw', 'dead')",
+                  "label": "both write"
+                },
+                {
+                  "id": "dead-turn-9",
+                  "from": {
+                    "block": "dead",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'dead', 'turn')",
+                  "label": "victim out"
+                },
+                {
+                  "id": "sw-turn-10",
+                  "from": {
+                    "block": "sw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "n-left"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'sw', 'turn')",
+                  "label": "commit"
+                },
+                {
+                  "id": "xw-turn-11",
+                  "from": {
+                    "block": "xw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'xw', 'turn')",
+                  "label": "commit"
+                },
+                {
+                  "id": "turn-released-12",
+                  "from": {
+                    "block": "turn",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'turn', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "s-released-13",
+                  "from": {
+                    "block": "s",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "x-released-14",
+                  "from": {
+                    "block": "x",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "visibleExpr": "guard == 3"
+            },
+            {
+              "type": "text",
+              "id": "pair-title-3",
+              "text": "Snapshot",
+              "position": [
+                0,
+                8.1,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "guard == 4"
+            },
+            {
+              "type": "system_dag",
+              "id": "pair-states-3",
+              "label": "Snapshot: two transactions, one row",
+              "pipeRadius": 0.035,
+              "origin": [
+                -10.5,
+                6,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'none', 'nobody uses the row')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'none')"
+                },
+                {
+                  "id": "x",
+                  "label": "ONE WRITES",
+                  "kind": "processor",
+                  "position": [
+                    16.94,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.657
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.877
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'x', 'X lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'x')"
+                },
+                {
+                  "id": "xw",
+                  "label": "THE OTHER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    15.330000000000002,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'xw', 'for the writer')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'xw')"
+                },
+                {
+                  "id": "aborted",
+                  "label": "ABORTED",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'aborted', 'the row has changed')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'aborted')"
+                },
+                {
+                  "id": "turn",
+                  "label": "THE WAITER GOES ON",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-x-0",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "none-aborted-1",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "aborted",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 'aborted')",
+                  "label": "conflict"
+                },
+                {
+                  "id": "x-xw-2",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "xw",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'xw')",
+                  "label": "other comes"
+                },
+                {
+                  "id": "xw-turn-3",
+                  "from": {
+                    "block": "xw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'xw', 'turn')",
+                  "label": "commit"
+                },
+                {
+                  "id": "turn-aborted-4",
+                  "from": {
+                    "block": "turn",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "aborted",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'turn', 'aborted')",
+                  "label": "conflict"
+                },
+                {
+                  "id": "x-released-5",
+                  "from": {
+                    "block": "x",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "visibleExpr": "guard == 4"
+            },
+            {
+              "type": "text",
+              "id": "pair-title-4",
+              "text": "Serializable",
+              "position": [
+                0,
+                8.1,
+                0.1
+              ],
+              "color": "#ffd166",
+              "visibleExpr": "guard == 5"
+            },
+            {
+              "type": "system_dag",
+              "id": "pair-states-4",
+              "label": "Serializable: two transactions, one row",
+              "pipeRadius": 0.035,
+              "origin": [
+                -10.5,
+                6,
+                0
+              ],
+              "blocks": [
+                {
+                  "id": "none",
+                  "label": "NO LOCK",
+                  "kind": "client",
+                  "position": [
+                    10.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'none', 'nobody uses the row')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'none')"
+                },
+                {
+                  "id": "s",
+                  "label": "ONE READS",
+                  "kind": "processor",
+                  "position": [
+                    6.206666666666667,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.877
+                    },
+                    {
+                      "id": "s-far",
+                      "side": "bottom",
+                      "offset": -0.877
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 's', 'S lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 's')"
+                },
+                {
+                  "id": "x",
+                  "label": "ONE WRITES",
+                  "kind": "processor",
+                  "position": [
+                    16.94,
+                    -2.9,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s-left",
+                      "side": "bottom",
+                      "offset": -0.657
+                    },
+                    {
+                      "id": "s-right",
+                      "side": "bottom",
+                      "offset": 0.877
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'x', 'X lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'x')"
+                },
+                {
+                  "id": "ss",
+                  "label": "BOTH READ",
+                  "kind": "processor",
+                  "position": [
+                    2.45,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "n-right",
+                      "side": "top",
+                      "offset": 0.657
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'ss', 'S and S together')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'ss')"
+                },
+                {
+                  "id": "sw",
+                  "label": "WRITER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    9.158333333333335,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "n-near",
+                      "side": "top",
+                      "offset": -0.329
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'sw', 'for the reader')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'sw')"
+                },
+                {
+                  "id": "xw",
+                  "label": "THE OTHER WAITS",
+                  "kind": "worker",
+                  "position": [
+                    15.330000000000002,
+                    -5.8,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'xw', 'for the writer')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'xw')"
+                },
+                {
+                  "id": "ssw",
+                  "label": "UPGRADE WAITS",
+                  "kind": "worker",
+                  "position": [
+                    2.45,
+                    -8.7,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e7be63",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'ssw', 'S to X, other has S')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'ssw')"
+                },
+                {
+                  "id": "dead",
+                  "label": "DEADLOCK",
+                  "kind": "worker",
+                  "position": [
+                    2.45,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'dead', 'one is aborted')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'dead')"
+                },
+                {
+                  "id": "turn",
+                  "label": "THE WAITER GOES ON",
+                  "kind": "processor",
+                  "position": [
+                    10.5,
+                    -11.6,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "ports": [
+                    {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    },
+                    {
+                      "id": "n-left",
+                      "side": "top",
+                      "offset": -0.548
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'turn', 'it gets its lock')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'turn')"
+                },
+                {
+                  "id": "released",
+                  "label": "RELEASED",
+                  "kind": "store",
+                  "position": [
+                    10.5,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#6fbf8b",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    },
+                    {
+                      "id": "e",
+                      "side": "right",
+                      "offset": 0
+                    },
+                    {
+                      "id": "w",
+                      "side": "left",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'released')"
+                }
+              ],
+              "connections": [
+                {
+                  "id": "none-s-0",
+                  "from": {
+                    "block": "none",
+                    "port": "w"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 's')",
+                  "label": "read"
+                },
+                {
+                  "id": "none-x-1",
+                  "from": {
+                    "block": "none",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'none', 'x')",
+                  "label": "write"
+                },
+                {
+                  "id": "s-ss-2",
+                  "from": {
+                    "block": "s",
+                    "port": "s-far"
+                  },
+                  "to": {
+                    "block": "ss",
+                    "port": "n-right"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'ss')",
+                  "label": "other reads"
+                },
+                {
+                  "id": "ss-s-3",
+                  "from": {
+                    "block": "ss",
+                    "port": "n"
+                  },
+                  "to": {
+                    "block": "s",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'ss', 's')",
+                  "label": "commit"
+                },
+                {
+                  "id": "s-sw-4",
+                  "from": {
+                    "block": "s",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "sw",
+                    "port": "n-near"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'sw')",
+                  "label": "other writes"
+                },
+                {
+                  "id": "s-x-5",
+                  "from": {
+                    "block": "s",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "x",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'x')",
+                  "label": "write: upgrade"
+                },
+                {
+                  "id": "x-xw-6",
+                  "from": {
+                    "block": "x",
+                    "port": "s-left"
+                  },
+                  "to": {
+                    "block": "xw",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'xw')",
+                  "label": "other comes"
+                },
+                {
+                  "id": "ss-ssw-7",
+                  "from": {
+                    "block": "ss",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "ssw",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'ss', 'ssw')",
+                  "label": "one writes"
+                },
+                {
+                  "id": "ssw-dead-8",
+                  "from": {
+                    "block": "ssw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "dead",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'ssw', 'dead')",
+                  "label": "both write"
+                },
+                {
+                  "id": "dead-turn-9",
+                  "from": {
+                    "block": "dead",
+                    "port": "e"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'dead', 'turn')",
+                  "label": "victim out"
+                },
+                {
+                  "id": "sw-turn-10",
+                  "from": {
+                    "block": "sw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "n-left"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'sw', 'turn')",
+                  "label": "commit"
+                },
+                {
+                  "id": "xw-turn-11",
+                  "from": {
+                    "block": "xw",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "turn",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'xw', 'turn')",
+                  "label": "commit"
+                },
+                {
+                  "id": "turn-released-12",
+                  "from": {
+                    "block": "turn",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'turn', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "s-released-13",
+                  "from": {
+                    "block": "s",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "w"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'released')",
+                  "label": "commit"
+                },
+                {
+                  "id": "x-released-14",
+                  "from": {
+                    "block": "x",
+                    "port": "s-right"
+                  },
+                  "to": {
+                    "block": "released",
+                    "port": "e"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'x', 'released')",
+                  "label": "commit"
+                }
+              ],
+              "prompt": "Explain this state diagram of two transactions using the same row. A state is what both do together, not one lock: nobody, one reads, both read, one writes, somebody waits, deadlock, the waiter goes on. It holds only what can happen at this isolation level. Say which state they are in now, who holds the lock and who waits, and which arrows leave it. Ask for the next state before showing it.",
+              "visibleExpr": "guard == 5"
+            }
+          ],
+          "remove": [
+            {
+              "id": "db"
+            },
+            {
+              "id": "metrics"
+            }
+          ],
+          "structure": {
+            "title": "How it ends when T1 and T2 meet",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "table",
+                "id": "ends",
+                "label": "two transactions, one row",
+                "columns": [
+                  "level",
+                  "read, then write",
+                  "write + write",
+                  "both read, then write"
+                ],
+                "rows": [
+                  {
+                    "id": "l0",
+                    "cells": [
+                      "Read Uncommitted",
+                      "no waiting",
+                      "waits",
+                      "update lost"
+                    ],
+                    "tone": "bad"
+                  },
+                  {
+                    "id": "l1",
+                    "cells": [
+                      "Read Committed",
+                      "no waiting",
+                      "waits",
+                      "update lost"
+                    ],
+                    "tone": "bad"
+                  },
+                  {
+                    "id": "l2",
+                    "cells": [
+                      "Repeatable Read",
+                      "waits",
+                      "waits",
+                      "deadlock"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "l3",
+                    "cells": [
+                      "Snapshot",
+                      "no waiting",
+                      "one aborted",
+                      "one aborted"
+                    ],
+                    "tone": "warn"
+                  },
+                  {
+                    "id": "l4",
+                    "cells": [
+                      "Serializable",
+                      "waits",
+                      "waits",
+                      "deadlock"
+                    ],
+                    "tone": "warn"
+                  }
+                ]
+              }
+            ],
+            "caption": "Two writers always queue. What happens to two who both read first depends on the level: an update is lost, or one of them is aborted."
+          },
+          "illustrations": [
+            {
+              "type": "state",
+              "title": "Read Uncommitted: T1 and T2 on one row",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "pair",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.7,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "one writes",
+                      "at": [
+                        2.6,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "xw",
+                      "label": "other waits",
+                      "at": [
+                        3.2,
+                        2
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "turn",
+                      "label": "waiter goes on",
+                      "at": [
+                        1.7,
+                        4
+                      ]
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.7,
+                        5
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "x",
+                      "to": "xw",
+                      "label": "other comes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "xw",
+                      "to": "turn",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "turn",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "one writes: holds an X lock on the row",
+                "yellow: one waits for the other",
+                "commit: a transaction ends and lets its locks go"
+              ],
+              "caption": "A read takes no lock, so only two writers meet. The second waits, then overwrites: if both read before, one update is lost."
+            },
+            {
+              "type": "state",
+              "title": "Read Committed: T1 and T2 on one row",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "pair",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.7,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "s",
+                      "label": "one reads",
+                      "at": [
+                        0.8,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "one writes",
+                      "at": [
+                        2.6,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "xw",
+                      "label": "other waits",
+                      "at": [
+                        3.2,
+                        2
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "turn",
+                      "label": "waiter goes on",
+                      "at": [
+                        1.7,
+                        4
+                      ]
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.7,
+                        5
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "s",
+                      "label": "read"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "x",
+                      "to": "xw",
+                      "label": "other comes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "xw",
+                      "to": "turn",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "turn",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "s",
+                      "to": "released",
+                      "label": "row read"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "one reads: holds an S lock on the row",
+                "one writes: holds an X lock on the row",
+                "yellow: one waits for the other",
+                "commit: a transaction ends and lets its locks go"
+              ],
+              "caption": "S ends with the read. A reader waits for a writer, never a writer for a reader. Two who read and then write can still lose an update."
+            },
+            {
+              "type": "state",
+              "title": "Repeatable Read: T1 and T2 on one row",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "pair",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.7,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "s",
+                      "label": "one reads",
+                      "at": [
+                        0.8,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "one writes",
+                      "at": [
+                        2.6,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "ss",
+                      "label": "both read",
+                      "at": [
+                        0,
+                        2
+                      ]
+                    },
+                    {
+                      "id": "sw",
+                      "label": "writer waits",
+                      "at": [
+                        1.7,
+                        2
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "xw",
+                      "label": "other waits",
+                      "at": [
+                        3.2,
+                        2
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "ssw",
+                      "label": "upgrade waits",
+                      "at": [
+                        0,
+                        3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "dead",
+                      "label": "deadlock",
+                      "at": [
+                        0,
+                        4
+                      ],
+                      "tone": "bad"
+                    },
+                    {
+                      "id": "turn",
+                      "label": "waiter goes on",
+                      "at": [
+                        1.7,
+                        4
+                      ]
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.7,
+                        5
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "s",
+                      "label": "read"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "s",
+                      "to": "ss",
+                      "label": "other reads"
+                    },
+                    {
+                      "from": "ss",
+                      "to": "s",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "s",
+                      "to": "sw",
+                      "label": "other writes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "s",
+                      "to": "x",
+                      "label": "write: upgrade"
+                    },
+                    {
+                      "from": "x",
+                      "to": "xw",
+                      "label": "other comes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "ss",
+                      "to": "ssw",
+                      "label": "one writes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "ssw",
+                      "to": "dead",
+                      "label": "both write",
+                      "tone": "bad"
+                    },
+                    {
+                      "from": "dead",
+                      "to": "turn",
+                      "label": "victim out"
+                    },
+                    {
+                      "from": "sw",
+                      "to": "turn",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "xw",
+                      "to": "turn",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "turn",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "s",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "one reads: holds an S lock on the row",
+                "one writes: holds an X lock on the row",
+                "yellow: one waits for the other",
+                "upgrade: a reader that now wants to write",
+                "victim out: the database aborts one of the two",
+                "commit: a transaction ends and lets its locks go"
+              ],
+              "caption": "S stays until commit, so a writer waits for a reader, and two readers who both want to write deadlock. No update is lost."
+            },
+            {
+              "type": "state",
+              "title": "Snapshot: T1 and T2 on one row",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "pair",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.7,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "one writes",
+                      "at": [
+                        2.6,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "xw",
+                      "label": "other waits",
+                      "at": [
+                        3.2,
+                        2
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "aborted",
+                      "label": "one aborted",
+                      "at": [
+                        0.4,
+                        4
+                      ],
+                      "tone": "bad"
+                    },
+                    {
+                      "id": "turn",
+                      "label": "waiter goes on",
+                      "at": [
+                        1.7,
+                        4
+                      ]
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.7,
+                        5
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "none",
+                      "to": "aborted",
+                      "label": "conflict",
+                      "tone": "bad"
+                    },
+                    {
+                      "from": "x",
+                      "to": "xw",
+                      "label": "other comes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "xw",
+                      "to": "turn",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "turn",
+                      "to": "aborted",
+                      "label": "conflict",
+                      "tone": "bad"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "one writes: holds an X lock on the row",
+                "yellow: one waits for the other",
+                "conflict: the row changed after the snapshot",
+                "commit: a transaction ends and lets its locks go"
+              ],
+              "caption": "Readers take no lock. The second writer waits, and is aborted if the first one commits. So it never overwrites what it did not see."
+            },
+            {
+              "type": "state",
+              "title": "Serializable: T1 and T2 on one row",
+              "items": [
+                {
+                  "kind": "graph",
+                  "id": "pair",
+                  "directed": true,
+                  "layout": "grid",
+                  "nodes": [
+                    {
+                      "id": "none",
+                      "label": "no lock",
+                      "at": [
+                        1.7,
+                        0
+                      ]
+                    },
+                    {
+                      "id": "s",
+                      "label": "one reads",
+                      "at": [
+                        0.8,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "x",
+                      "label": "one writes",
+                      "at": [
+                        2.6,
+                        1
+                      ]
+                    },
+                    {
+                      "id": "ss",
+                      "label": "both read",
+                      "at": [
+                        0,
+                        2
+                      ]
+                    },
+                    {
+                      "id": "sw",
+                      "label": "writer waits",
+                      "at": [
+                        1.7,
+                        2
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "xw",
+                      "label": "other waits",
+                      "at": [
+                        3.2,
+                        2
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "ssw",
+                      "label": "upgrade waits",
+                      "at": [
+                        0,
+                        3
+                      ],
+                      "tone": "warn"
+                    },
+                    {
+                      "id": "dead",
+                      "label": "deadlock",
+                      "at": [
+                        0,
+                        4
+                      ],
+                      "tone": "bad"
+                    },
+                    {
+                      "id": "turn",
+                      "label": "waiter goes on",
+                      "at": [
+                        1.7,
+                        4
+                      ]
+                    },
+                    {
+                      "id": "released",
+                      "label": "released",
+                      "at": [
+                        1.7,
+                        5
+                      ],
+                      "tone": "good"
+                    }
+                  ],
+                  "edges": [
+                    {
+                      "from": "none",
+                      "to": "s",
+                      "label": "read"
+                    },
+                    {
+                      "from": "none",
+                      "to": "x",
+                      "label": "write"
+                    },
+                    {
+                      "from": "s",
+                      "to": "ss",
+                      "label": "other reads"
+                    },
+                    {
+                      "from": "ss",
+                      "to": "s",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "s",
+                      "to": "sw",
+                      "label": "other writes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "s",
+                      "to": "x",
+                      "label": "write: upgrade"
+                    },
+                    {
+                      "from": "x",
+                      "to": "xw",
+                      "label": "other comes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "ss",
+                      "to": "ssw",
+                      "label": "one writes",
+                      "tone": "warn"
+                    },
+                    {
+                      "from": "ssw",
+                      "to": "dead",
+                      "label": "both write",
+                      "tone": "bad"
+                    },
+                    {
+                      "from": "dead",
+                      "to": "turn",
+                      "label": "victim out"
+                    },
+                    {
+                      "from": "sw",
+                      "to": "turn",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "xw",
+                      "to": "turn",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "turn",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "s",
+                      "to": "released",
+                      "label": "commit"
+                    },
+                    {
+                      "from": "x",
+                      "to": "released",
+                      "label": "commit"
+                    }
+                  ]
+                }
+              ],
+              "legend": [
+                "one reads: holds an S lock on the row",
+                "one writes: holds an X lock on the row",
+                "yellow: one waits for the other",
+                "upgrade: a reader that now wants to write",
+                "victim out: the database aborts one of the two",
+                "commit: a transaction ends and lets its locks go"
+              ],
+              "caption": "The same states as Repeatable Read on one row. It also locks the condition, so no new row can appear."
+            }
+          ]
         }
       ]
     },

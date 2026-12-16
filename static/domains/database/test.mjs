@@ -348,6 +348,25 @@ test('the isolation level decides whether a read locks and when S is released; X
     }
 });
 
+test('two transactions on one row: the state of the pair, and how it ends, at each level', () => {
+    const at = id => lab.SCENARIOS.findIndex(s => s.id === id);
+    const way = (id, guard) => [...api.dbGuardTrace(at(id), guard, api.dbOrder(at(id)))].map(r => r.pairPath.join('>')).filter(p => p.includes('>'));
+    const [RU, RC, RR, SI, SER] = [1, 2, 3, 4, 5], queue = ['none>x', 'x>xw', 'xw>turn', 'turn>released'];
+    assert.deepEqual(way('lock-upgrade', RR), ['none>s', 's>ss', 'ss>ssw', 'ssw>dead', 'dead>turn', 'turn>released']);
+    assert.deepEqual(way('lock-upgrade', SER), way('lock-upgrade', RR));
+    assert.deepEqual(way('lock-upgrade', RU), queue);
+    assert.deepEqual(way('lock-upgrade', RC), ['none>s>released', 'none>s>released', ...queue]);
+    assert.deepEqual(way('lock-upgrade', SI), ['none>x', 'x>xw', 'xw>turn', 'turn>aborted']);
+    assert.deepEqual(way('shared-exclusive', RR), ['none>s', 's>sw', 'sw>turn', 'turn>released']);
+    assert.deepEqual(way('shared-shared', RR), ['none>s', 's>ss', 'ss>s', 's>released']);
+    // Nothing is locked without isolation, and somebody waits exactly when the state says so.
+    for (const id of ['shared-shared', 'shared-exclusive', 'exclusive-shared', 'exclusive-exclusive', 'lock-upgrade']) {
+        assert.deepEqual(way(id, 0), []);
+        for (const g of [RU, RC, RR, SI, SER]) for (const r of api.dbGuardTrace(at(id), g, api.dbOrder(at(id))))
+            assert.equal(['sw', 'xw', 'ssw'].includes(r.pairPath.at(-1)), r.flow_wait === 1 && !/T\d commits/.test(r.text) && !/Deadlock/.test(r.text), `${id} ${g} t${r.tick}`);
+    }
+});
+
 test('a slider that changes nothing in a case is explained in the caption, once it is moved', () => {
     const caption = (...args) => api.dbEscCaption(0, api.dbEscTrace(...args), '');
     for (const c of lab.ESC_CASES) assert.equal(caption(c.id, 0, 0, 2), '');
