@@ -42,6 +42,7 @@ import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
 import { elementIds, normalizeDiagram } from '/structure/model.js';
 import { scopeDiagram } from '/structure/scope.js';
+import { dividedBlocks } from '/code-panel-model.js';
 import { animationPlaceNow, bringAnimationIntoView, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 import { enableStructureAsk, structureRect } from '/structure/ask.js';
@@ -1357,9 +1358,11 @@ export function setupCodePractice(): void {
     function layer(had: Layer | null, source: unknown, host: HTMLElement): Layer | null {
         if (!source || !current) return null;
         // A diagram of several functions: only the parts for the one being typed (and those that name none).
-        const fn = blockFunction() || null;
+        // Entire file draws them all.
+        const whole = current.from === 1 && current.to >= lastLine(current.file.source);
+        const fn = whole ? WHOLE_FILE : blockFunction() || blockTitle() || null;
         if (had?.source === source && had.fn === fn) return had;
-        const json = scopeDiagram(source, fn), n = normalizeDiagram(json);
+        const json = whole ? source : scopeDiagram(source, fn), n = normalizeDiagram(json);
         host.replaceChildren();
         return {source, fn, json, ids: new Set(elementIds(n)), given: n.diagram?.given ?? [], rendered: null};
     }
@@ -1671,6 +1674,11 @@ export function setupCodePractice(): void {
         derivation.showMenu(derivationsHere(), endName({file: current.file.id, function: blockFunction()}), derivationsInto());
         paintNextTool();
     });
+    /** The titled part of a SQL script being typed ("Session T1"): a diagram's part may name it as it would a function. */
+    function blockTitle(): string {
+        const at = current?.from ?? 0;
+        return current ? dividedBlocks(current.file.source).find(b => at >= b.from && at <= b.to)?.name ?? '' : '';
+    }
     /** The function the block in hand is, by name (the block is one top-level function in Type along). */
     function blockFunction(): string {
         return current?.file.source.split('\n')[current.from - 1]?.match(/^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/)?.[1] ?? '';

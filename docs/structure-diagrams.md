@@ -76,7 +76,8 @@ Every shape has a `kind` and an `id`. Optional fields on any shape:
 - `note`: shown small, below the shape.
 - `function`: the function in the code this part draws (`"two_sum"`), for a file whose diagram draws several. Type
   along's Visual Cue draws only the parts for the function being typed, plus those that name none (`src/structure/scope.ts`).
-  The Structure tab draws them all.
+  The Structure tab draws them all. In a SQL script of several sessions, it is the title of the session's divider
+  comment (`"Session T1"` for `-- ── Session T1 ────`).
 - `tone`: see Emphasis.
 - `at: [col, row]` and `span: [cols, rows]`: its place inside a grid.
 

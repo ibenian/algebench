@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { normalizeDiagram } from '/structure/model.js';
+import { elementIds, normalizeDiagram } from '/structure/model.js';
+import { scopeDiagram } from '/structure/scope.js';
+import { dividedBlocks } from '/code-panel-model.js';
 
 type Row = Record<string, unknown> & { text: string; done: number };
 type Step = { id: string; structure?: Record<string, unknown>; illustrations?: Record<string, unknown>[]; sliders?: { id: string; default: unknown }[] };
@@ -228,6 +230,24 @@ test('two transactions meeting have a state diagram per level: the same one in t
     assert.deepEqual(has('none>s'), [false, true, true, false, true]);
     assert.ok(has('x>xw').every(Boolean));
     assert.ok(step.illustrations.every(d => d.type === 'state' && d.legend.length >= 3));
+});
+
+test('every SQL file has its own picture, and typing a session draws that session alone', () => {
+    const files = (lesson as unknown as { codeFiles: { id: string; language: string; source: string; structure?: Record<string, unknown> }[] }).codeFiles.filter(f => f.language === 'sql');
+    assert.ok(files.length > 20);
+    for (const f of files) {
+        const whole = normalizeDiagram(f.structure);
+        assert.deepEqual(whole.problems, [], f.id);
+        const sessions = dividedBlocks(f.source);
+        for (const s of sessions) {
+            const ids = elementIds(normalizeDiagram(scopeDiagram(f.structure, s.name))), mine = s.name.replace('Session ', '');
+            // One box per statement (a comment is not one), each a cue of its own, and the table they use.
+            const statements = f.source.split('\n').slice(s.from - 1, s.to).filter(l => l.trim() && !l.startsWith('--'));
+            assert.equal(ids.filter(id => new RegExp(`^${mine}-[a-z0-9]+$`).test(id)).length, statements.length, `${f.id} ${s.name}`);
+            assert.ok(ids.includes('rows'));
+            assert.ok(!ids.some(id => sessions.some(o => o !== s && id.startsWith(o.name.replace('Session ', '')))), `${f.id} ${s.name}: another session`);
+        }
+    }
 });
 
 test('the prediction is not given away by its illustration, and no two steps share one', () => {

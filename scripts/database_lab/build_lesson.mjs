@@ -14,6 +14,7 @@ import { PICK, SCENES } from './scenes.mjs';
 import { GLOSSARY } from './glossary.mjs';
 import { ALGORITHMS, algorithmCodeFile } from './algorithms.mjs';
 import { escalationCodeFiles } from './escalation.mjs';
+import { scenarioPicture } from './sqlpictures.mjs';
 import { withIllustrations } from './illustrations.mjs';
 
 const OUT = join(ROOT, 'scenes', 'draft', 'database-systems-lab.json');
@@ -41,7 +42,7 @@ function codeFiles(scenes) {
         const inLocks = i >= PICK.locks.min && i <= PICK.locks.max;
         const begins = inLocks || i <= Math.max(PICK.anomalies.max, PICK.isolation.max) ? text.flatMap((t, k) => (t.startsWith('BEGIN;') ? [k + 1] : [])) : [];
         return {
-            id: 'sql-' + sc.id, path: `database_lab/sql/${sc.id}.sql`, language: 'sql', source,
+            id: 'sql-' + sc.id, path: `database_lab/sql/${sc.id}.sql`, language: 'sql', source, structure: scenarioPicture(i),
             ...(begins.length ? { lineTexts: begins.flatMap(line => [
                 ...(inLocks ? [{ line, scene: 'locks', textExpr: 'guard > 0 ? dbBegin(0, guard - 1) : 0' }] : []),
                 ...(i <= PICK.anomalies.max ? [{ line, scene: 'anomalies', textExpr: 'guard > 0 ? dbBegin(0, guard - 1) : 0' }] : []),

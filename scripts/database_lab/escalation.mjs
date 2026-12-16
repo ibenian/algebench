@@ -2,6 +2,7 @@
 // one lock on the table. Its own small model (dbEscTrace in the domain) and board: one table of 10,000 rows.
 import { DB, LAB, T, slider, codeColorMap } from './util.mjs';
 import { decisionDag, GRANTED, WAITS } from './algorithms.mjs';
+import { escalationPicture } from './sqlpictures.mjs';
 
 const { FRAMES, ESC_LOADS, ESC_COLS } = LAB.limits;
 const CASE = Object.fromEntries(LAB.ESC_CASES.map((c, i) => [c.id, i]));
@@ -278,7 +279,7 @@ export function escalationCodeFiles(scene) {
     return LAB.ESC_CASES.map((c, i) => {
         const { source, lines, postgres, levels } = LAB.renderEscSql(c.id), text = source.split('\n');
         return {
-            id: 'esc-' + c.id, path: `database_lab/sql/escalation/${c.id}.sql`, language: 'sql', source,
+            id: 'esc-' + c.id, path: `database_lab/sql/escalation/${c.id}.sql`, language: 'sql', source, structure: escalationPicture(c),
             lineTexts: Object.entries(postgres).map(([line, sql]) => ({ line: Number(line), scene: scene.id,
                 textExpr: `dbms == 1 ? ${JSON.stringify(sql)} : ${(levels[line] ?? []).map((text, at) => `level == ${at} ? ${JSON.stringify(text)} : `).join('')}0` })),
             activeLineExpr: `[dbEscLine(${i}, lockcase, ${T('opref')})]`,

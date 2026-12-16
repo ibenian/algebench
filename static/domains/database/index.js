@@ -1590,6 +1590,6 @@
         dbCaption, dbContext, dbSqlLine, dbBegin, dbFamily, dbOp, dbHit, dbHop, dbInfo,
         dbEscTrace, dbEscCase, dbEscCaseId, dbEscRows, dbEscDb, dbEscLine, dbEscCaption, dbEscContext };
     if (typeof window !== 'undefined' && window.AlgeBenchDomains) window.AlgeBenchDomains.register('database', api);
-    if (typeof globalThis !== 'undefined') globalThis.__databaseLab = { SCENARIOS, ENGINES, PROFILES, MECHANISMS, LEVELS, renderSql, run, serialRun, ESC_CASES, renderEscSql,
+    if (typeof globalThis !== 'undefined') globalThis.__databaseLab = { SCENARIOS, ENGINES, PROFILES, MECHANISMS, LEVELS, parseOp, renderSql, run, serialRun, ESC_CASES, renderEscSql,
         COLORS: { lane: LANE_COLORS, version: VERSION_COLORS, edge: EDGE_COLORS }, limits: { MAX_TX, MAX_OPS, MAX_KEYS, VERSION_SLOTS, ORDER_SLOTS, FRAMES, ESC_LOADS, ESC_COLS } };
 })();

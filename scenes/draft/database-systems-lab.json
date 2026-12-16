@@ -152,6 +152,142 @@
       "path": "database_lab/sql/lost-update.sql",
       "language": "sql",
       "source": "-- Lost update: Two withdrawals read the balance, subtract in the application, and write it back.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Lost update: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write A",
+                "text": "A = A − 30, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write A",
+                "text": "A = A − 20, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -1947,6 +2083,151 @@
       "path": "database_lab/sql/dirty-write.sql",
       "language": "sql",
       "source": "-- Dirty write: Alice (T1, buyer 1) and Bob (T2, buyer 2) buy the same car: each writes the buyer into the listing and the invoice.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE cars SET v = :v WHERE id = 'listing';  -- listing = 1, computed in the app\nUPDATE cars SET v = :v WHERE id = 'invoice';  -- invoice = 1, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE cars SET v = :v WHERE id = 'listing';  -- listing = 2, computed in the app\nUPDATE cars SET v = :v WHERE id = 'invoice';  -- invoice = 2, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Dirty write: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "write listing",
+                "text": "listing = 1, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write invoice",
+                "text": "invoice = 1, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "cars",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "listing",
+                "cells": [
+                  "listing",
+                  "0"
+                ]
+              },
+              {
+                "id": "invoice",
+                "cells": [
+                  "invoice",
+                  "0"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "write listing",
+                "text": "listing = 2, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write invoice",
+                "text": "invoice = 2, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.listing",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.invoice",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.listing",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.invoice",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -3742,6 +4023,149 @@
       "path": "database_lab/sql/dirty-read.sql",
       "language": "sql",
       "source": "-- Dirty read: T1 debits A, then rolls back. T2 copies A into a report row B in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 60, computed in the app\nROLLBACK;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :v WHERE id = 'B';  -- B = A, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Dirty read: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write A",
+                "text": "A = A − 60, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-3",
+                "title": "roll back",
+                "text": "undoes the changes",
+                "tone": "bad"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              },
+              {
+                "id": "B",
+                "cells": [
+                  "B",
+                  "0"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write B",
+                "text": "B = A, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.B",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -5537,6 +5961,141 @@
       "path": "database_lab/sql/non-repeatable-read.sql",
       "language": "sql",
       "source": "-- Non-repeatable read: T1 reads A twice. T2 changes A and commits in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Non-repeatable read: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write A",
+                "text": "A = A − 30, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -7332,6 +7891,173 @@
       "path": "database_lab/sql/read-skew.sql",
       "language": "sql",
       "source": "-- Read skew: An auditor (T1) sums two accounts while a transfer (T2) moves 20 from A to B.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B + 20, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Read skew: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "read B",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "50"
+                ]
+              },
+              {
+                "id": "B",
+                "cells": [
+                  "B",
+                  "50"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "read B",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-3",
+                "title": "write A",
+                "text": "A = A − 20, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-4",
+                "title": "write B",
+                "text": "B = B + 20, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.B",
+            "label": "reads"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.B",
+            "label": "reads"
+          },
+          {
+            "id": "T2-3-row",
+            "from": "T2-3",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-4-row",
+            "from": "T2-4",
+            "to": "rows.B",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -9715,6 +10441,136 @@
       "path": "database_lab/sql/phantom.sql",
       "language": "sql",
       "source": "-- Phantom read: T1 totals the orders twice. T2 inserts a new order in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nINSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Phantom read: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "add up the rows",
+                "text": "every row tagged order"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "add up the rows",
+                "text": "every row tagged order"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "o1",
+                "cells": [
+                  "o1",
+                  "40"
+                ]
+              },
+              {
+                "id": "o2",
+                "cells": [
+                  "o2",
+                  "60"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "insert o3",
+                "text": "a new row, v = 30"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows",
+            "label": "reads all"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows",
+            "label": "reads all"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows",
+            "label": "adds a row",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -11216,6 +12072,149 @@
       "path": "database_lab/sql/write-skew.sql",
       "language": "sql",
       "source": "-- Write skew: Alice and Bob each check that two doctors are on call, then take themselves off call.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM doctors WHERE tag = 'oncall';\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'alice';  -- alice = 0, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM doctors WHERE tag = 'oncall';\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'bob';  -- bob = 0, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Write skew: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "add up the rows",
+                "text": "every row tagged oncall"
+              },
+              {
+                "kind": "box",
+                "id": "T1-3",
+                "title": "write alice",
+                "text": "alice = 0, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "doctors",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "alice",
+                "cells": [
+                  "alice",
+                  "1"
+                ]
+              },
+              {
+                "id": "bob",
+                "cells": [
+                  "bob",
+                  "1"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "add up the rows",
+                "text": "every row tagged oncall"
+              },
+              {
+                "kind": "box",
+                "id": "T2-3",
+                "title": "write bob",
+                "text": "bob = 0, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows",
+            "label": "reads all"
+          },
+          {
+            "id": "T1-3-row",
+            "from": "T1-3",
+            "to": "rows.alice",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows",
+            "label": "reads all"
+          },
+          {
+            "id": "T2-3-row",
+            "from": "T2-3",
+            "to": "rows.bob",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -13599,6 +14598,144 @@
       "path": "database_lab/sql/for-update.sql",
       "language": "sql",
       "source": "-- Lost update fixed with FOR UPDATE: The same withdrawals, but each reads with SELECT … FOR UPDATE.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Lost update fixed with FOR UPDATE: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "and lock it for writing"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write A",
+                "text": "A = A − 30, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "and lock it for writing"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write A",
+                "text": "A = A − 20, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -15394,6 +16531,118 @@
       "path": "database_lab/sql/atomic-update.sql",
       "language": "sql",
       "source": "-- Lost update fixed with an atomic UPDATE: The same withdrawals as one statement each: UPDATE accounts SET v = v - 30.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = v - 30 WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = v - 20 WHERE id = 'A';\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Lost update fixed with an atomic UPDATE: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "change A",
+                "text": "v − 30, in the database"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "change A",
+                "text": "v − 20, in the database"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads, writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads, writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -16601,6 +17850,142 @@
       "path": "database_lab/sql/compare-and-set.sql",
       "language": "sql",
       "source": "-- Lost update fixed with compare-and-set: The same withdrawals, but each UPDATE applies only if A still holds the value that was read.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A' AND v = :a;  -- A = A - 30; 0 rows changed? ROLLBACK and retry\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A' AND v = :a;  -- A = A - 20; 0 rows changed? ROLLBACK and retry\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Lost update fixed with compare-and-set: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write A",
+                "text": "A − 30, if unchanged"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write A",
+                "text": "A − 20, if unchanged"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "checks, writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.A",
+            "label": "checks, writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -18098,6 +19483,143 @@
       "path": "database_lab/sql/locking-reads.sql",
       "language": "sql",
       "source": "-- Non-repeatable read fixed with FOR UPDATE: T1 reads A twice again, but locks the row with its first read.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Non-repeatable read fixed with FOR UPDATE: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "and lock it for writing"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "read A",
+                "text": "and lock it for writing"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write A",
+                "text": "A = A − 30, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -19595,6 +21117,161 @@
       "path": "database_lab/sql/one-query.sql",
       "language": "sql",
       "source": "-- Read skew fixed with one query: The auditor (T1) adds both accounts in one SELECT, issued in the middle of the transfer (T2).\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM accounts WHERE tag = 'acct';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B + 20, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Read skew fixed with one query: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "add up the rows",
+                "text": "every row tagged acct"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "50"
+                ]
+              },
+              {
+                "id": "B",
+                "cells": [
+                  "B",
+                  "50"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "read B",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-3",
+                "title": "write A",
+                "text": "A = A − 20, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-4",
+                "title": "write B",
+                "text": "B = B + 20, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows",
+            "label": "reads all"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.B",
+            "label": "reads"
+          },
+          {
+            "id": "T2-3-row",
+            "from": "T2-3",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-4-row",
+            "from": "T2-4",
+            "to": "rows.B",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -21338,6 +23015,169 @@
       "path": "database_lab/sql/parent-lock.sql",
       "language": "sql",
       "source": "-- Phantom read fixed with a parent lock: The same totals and insert, but both transactions first lock one header row, day, that stands for all its orders.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM orders WHERE id = 'day' FOR UPDATE;\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM orders WHERE id = 'day' FOR UPDATE;\nINSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Phantom read fixed with a parent lock: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read day",
+                "text": "and lock it for writing"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "add up the rows",
+                "text": "every row tagged order"
+              },
+              {
+                "kind": "box",
+                "id": "T1-3",
+                "title": "add up the rows",
+                "text": "every row tagged order"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "day",
+                "cells": [
+                  "day",
+                  "0"
+                ]
+              },
+              {
+                "id": "o1",
+                "cells": [
+                  "o1",
+                  "40"
+                ]
+              },
+              {
+                "id": "o2",
+                "cells": [
+                  "o2",
+                  "60"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read day",
+                "text": "and lock it for writing"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "insert o3",
+                "text": "a new row, v = 30"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.day",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows",
+            "label": "reads all"
+          },
+          {
+            "id": "T1-3-row",
+            "from": "T1-3",
+            "to": "rows",
+            "label": "reads all"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.day",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows",
+            "label": "adds a row",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -23081,6 +24921,151 @@
       "path": "database_lab/sql/write-skew-for-update.sql",
       "language": "sql",
       "source": "-- Write skew fixed with FOR UPDATE: Alice and Bob make the same check, but lock every row they check.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT id, v FROM doctors WHERE tag = 'oncall' FOR UPDATE;  -- the app adds up v\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'alice';  -- alice = 0, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT id, v FROM doctors WHERE tag = 'oncall' FOR UPDATE;  -- the app adds up v\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'bob';  -- bob = 0, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Write skew fixed with FOR UPDATE: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "add up the rows",
+                "text": "locks them, adds in the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-3",
+                "title": "write alice",
+                "text": "alice = 0, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "doctors",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "alice",
+                "cells": [
+                  "alice",
+                  "1"
+                ]
+              },
+              {
+                "id": "bob",
+                "cells": [
+                  "bob",
+                  "1"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "add up the rows",
+                "text": "locks them, adds in the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-3",
+                "title": "write bob",
+                "text": "bob = 0, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T1-3-row",
+            "from": "T1-3",
+            "to": "rows.alice",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows",
+            "label": "reads, locks",
+            "tone": "warn"
+          },
+          {
+            "id": "T2-3-row",
+            "from": "T2-3",
+            "to": "rows.bob",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -25070,6 +27055,199 @@
       "path": "database_lab/sql/deadlock.sql",
       "language": "sql",
       "source": "-- Opposite-order transfers: T1 moves 10 from A to B while T2 moves 10 from B to A: they touch the same rows in opposite order.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 10, computed in the app\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B + 10, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B - 10, computed in the app\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A + 10, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Opposite-order transfers: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write A",
+                "text": "A = A − 10, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-3",
+                "title": "read B",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-4",
+                "title": "write B",
+                "text": "B = B + 10, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              },
+              {
+                "id": "B",
+                "cells": [
+                  "B",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read B",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write B",
+                "text": "B = B − 10, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-3",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-4",
+                "title": "write A",
+                "text": "A = A + 10, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T1-3-row",
+            "from": "T1-3",
+            "to": "rows.B",
+            "label": "reads"
+          },
+          {
+            "id": "T1-4-row",
+            "from": "T1-4",
+            "to": "rows.B",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.B",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.B",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-3-row",
+            "from": "T2-3",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-4-row",
+            "from": "T2-4",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "activeLineExpr": "[dbSqlLine(14, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -25739,6 +27917,192 @@
       "path": "database_lab/sql/hot-counter.sql",
       "language": "sql",
       "source": "-- Hot counter: Three sessions increment one hot row at the same moment.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM counters WHERE id = 'hits';\nUPDATE counters SET v = :new_hits WHERE id = 'hits';  -- hits = hits + 10, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM counters WHERE id = 'hits';\nUPDATE counters SET v = :new_hits WHERE id = 'hits';  -- hits = hits + 10, computed in the app\nCOMMIT;\n\n-- ── Session T3 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM counters WHERE id = 'hits';\nUPDATE counters SET v = :new_hits WHERE id = 'hits';  -- hits = hits + 10, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Hot counter: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read hits",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write hits",
+                "text": "hits = hits + 10, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "counters",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "hits",
+                "cells": [
+                  "hits",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read hits",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write hits",
+                "text": "hits = hits + 10, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T3",
+            "function": "Session T3",
+            "title": "Session T3",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T3-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T3-1",
+                "title": "read hits",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T3-2",
+                "title": "write hits",
+                "text": "hits = hits + 10, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T3-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.hits",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.hits",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.hits",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.hits",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T3-1-row",
+            "from": "T3-1",
+            "to": "rows.hits",
+            "label": "reads"
+          },
+          {
+            "id": "T3-2-row",
+            "from": "T3-2",
+            "to": "rows.hits",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "activeLineExpr": "[dbSqlLine(15, scenario, dataTable('db', frame, 'opref'))]",
       "locations": [
         {
@@ -26342,6 +28706,116 @@
       "path": "database_lab/sql/shared-shared.sql",
       "language": "sql",
       "source": "-- Read, then read: Two transactions read the same row.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Read, then read: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -26555,6 +29029,117 @@
       "path": "database_lab/sql/shared-exclusive.sql",
       "language": "sql",
       "source": "-- Read, then write: T1 reads a row, and T2 wants to write it before T1 has finished.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 70, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Read, then write: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "write A",
+                "text": "A = 70, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -26768,6 +29353,117 @@
       "path": "database_lab/sql/exclusive-shared.sql",
       "language": "sql",
       "source": "-- Write, then read: T1 writes a row, and T2 wants to read it before T1 has finished.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 70, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Write, then read: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "write A",
+                "text": "A = 70, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -26981,6 +29677,118 @@
       "path": "database_lab/sql/exclusive-exclusive.sql",
       "language": "sql",
       "source": "-- Write, then write: T1 writes a row, and T2 wants to write it before T1 has finished.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 70, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 80, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Write, then write: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "write A",
+                "text": "A = 70, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "write A",
+                "text": "A = 80, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -27194,6 +30002,142 @@
       "path": "database_lab/sql/lock-upgrade.sql",
       "language": "sql",
       "source": "-- Both read, then both write: Both transactions read a row and then write it: each turns its shared lock into an exclusive one.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Both read, then both write: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T1-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-2",
+                "title": "write A",
+                "text": "A = A − 30, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "accounts",
+            "columns": [
+              "id",
+              "v"
+            ],
+            "rows": [
+              {
+                "id": "A",
+                "cells": [
+                  "A",
+                  "100"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "at the chosen level"
+              },
+              {
+                "kind": "box",
+                "id": "T2-1",
+                "title": "read A",
+                "text": "one row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-2",
+                "title": "write A",
+                "text": "A = A − 20, from the app"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-1-row",
+            "from": "T1-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T1-2-row",
+            "from": "T1-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-1-row",
+            "from": "T2-1",
+            "to": "rows.A",
+            "label": "reads"
+          },
+          {
+            "id": "T2-2-row",
+            "from": "T2-2",
+            "to": "rows.A",
+            "label": "writes",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "arrow: the statement uses that row",
+          "app: computed by the program, not by the database"
+        ]
+      },
       "lineTexts": [
         {
           "line": 5,
@@ -27644,6 +30588,131 @@
       "path": "database_lab/sql/escalation/read-rows.sql",
       "language": "sql",
       "source": "-- T1 reads, T2 reads too: T1 reads rows, and T2 reads row 1 as well. The isolation level decides how long their shared locks stay.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;  -- keeps S until commit\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "T1 reads, T2 reads too: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T1-read",
+                "title": "read rows 1 to n",
+                "text": "S on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "locked with"
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": [
+                  "1",
+                  ""
+                ]
+              },
+              {
+                "id": "more",
+                "cells": [
+                  "…",
+                  ""
+                ]
+              },
+              {
+                "id": "r9999",
+                "cells": [
+                  "9999",
+                  ""
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T2-read",
+                "title": "read row 1",
+                "text": "S on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-read-row",
+            "from": "T1-read",
+            "to": "rows",
+            "label": "S"
+          },
+          {
+            "id": "T2-read-row",
+            "from": "T2-read",
+            "to": "rows.r1",
+            "label": "S"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "S: shared, to read",
+          "U: update, to read and then write",
+          "X: exclusive, to write"
+        ]
+      },
       "lineTexts": [
         {
           "line": 6,
@@ -27905,6 +30974,133 @@
       "path": "database_lab/sql/escalation/write-rows.sql",
       "language": "sql",
       "source": "-- T1 writes, T2 reads the whole table: T1 writes rows. T2 then wants a shared lock on the whole table.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);  -- S on the whole table\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "T1 writes, T2 reads the whole table: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T1-write",
+                "title": "write rows 1 to n",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "locked with"
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": [
+                  "1",
+                  ""
+                ]
+              },
+              {
+                "id": "more",
+                "cells": [
+                  "…",
+                  ""
+                ]
+              },
+              {
+                "id": "r9999",
+                "cells": [
+                  "9999",
+                  ""
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T2-read",
+                "title": "add up all rows",
+                "text": "one lock on the table"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-write-row",
+            "from": "T1-write",
+            "to": "rows",
+            "label": "X",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-read-row",
+            "from": "T2-read",
+            "to": "rows",
+            "label": "S",
+            "tone": "warn"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "S: shared, to read",
+          "U: update, to read and then write",
+          "X: exclusive, to write"
+        ]
+      },
       "lineTexts": [
         {
           "line": 11,
@@ -28161,6 +31357,159 @@
       "path": "database_lab/sql/escalation/read-to-write.sql",
       "language": "sql",
       "source": "-- Both read a row to write it: T1 and T2 each read row 1 in order to write it, and say so when they read.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;  -- U: read now, write later\nUPDATE orders SET total = :total WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;  -- U: read now, write later\nUPDATE orders SET total = :total WHERE id = 1;\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "Both read a row to write it: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T1-read",
+                "title": "read rows 1 to n",
+                "text": "U: will write them"
+              },
+              {
+                "kind": "box",
+                "id": "T1-write",
+                "title": "write rows 1 to n",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "locked with"
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": [
+                  "1",
+                  ""
+                ]
+              },
+              {
+                "id": "more",
+                "cells": [
+                  "…",
+                  ""
+                ]
+              },
+              {
+                "id": "r9999",
+                "cells": [
+                  "9999",
+                  ""
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T2-read",
+                "title": "read row 1",
+                "text": "U: will write them"
+              },
+              {
+                "kind": "box",
+                "id": "T2-write",
+                "title": "write row 1",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-read-row",
+            "from": "T1-read",
+            "to": "rows",
+            "label": "U",
+            "tone": "warn"
+          },
+          {
+            "id": "T1-write-row",
+            "from": "T1-write",
+            "to": "rows",
+            "label": "X",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-read-row",
+            "from": "T2-read",
+            "to": "rows.r1",
+            "label": "U",
+            "tone": "warn"
+          },
+          {
+            "id": "T2-write-row",
+            "from": "T2-write",
+            "to": "rows.r1",
+            "label": "X",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "S: shared, to read",
+          "U: update, to read and then write",
+          "X: exclusive, to write"
+        ]
+      },
       "lineTexts": [
         {
           "line": 6,
@@ -28542,6 +31891,133 @@
       "path": "database_lab/sql/escalation/bulk-update.sql",
       "language": "sql",
       "source": "-- T1 updates many rows, T2 one other: T1 updates many rows in one transaction. T2 then updates row 9,999.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "T1 updates many rows, T2 one other: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T1-write",
+                "title": "write rows 1 to n",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "locked with"
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": [
+                  "1",
+                  ""
+                ]
+              },
+              {
+                "id": "more",
+                "cells": [
+                  "…",
+                  ""
+                ]
+              },
+              {
+                "id": "r9999",
+                "cells": [
+                  "9999",
+                  ""
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T2-write",
+                "title": "write row 9,999",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-write-row",
+            "from": "T1-write",
+            "to": "rows",
+            "label": "X",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-write-row",
+            "from": "T2-write",
+            "to": "rows.r9999",
+            "label": "X",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "S: shared, to read",
+          "U: update, to read and then write",
+          "X: exclusive, to write"
+        ]
+      },
       "lineTexts": [],
       "activeLineExpr": "[dbEscLine(3, lockcase, dataTable('db', frame, 'opref'))]",
       "locations": [
@@ -28792,6 +32268,133 @@
       "path": "database_lab/sql/escalation/busy-table.sql",
       "language": "sql",
       "source": "-- T2 is already writing a row: T2 has updated row 9,999 and not committed yet. T1 then updates many rows.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "T2 is already writing a row: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T1-write",
+                "title": "write rows 1 to n",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "locked with"
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": [
+                  "1",
+                  ""
+                ]
+              },
+              {
+                "id": "more",
+                "cells": [
+                  "…",
+                  ""
+                ]
+              },
+              {
+                "id": "r9999",
+                "cells": [
+                  "9999",
+                  ""
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T2-write",
+                "title": "write row 9,999",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-write-row",
+            "from": "T1-write",
+            "to": "rows",
+            "label": "X",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-write-row",
+            "from": "T2-write",
+            "to": "rows.r9999",
+            "label": "X",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "S: shared, to read",
+          "U: update, to read and then write",
+          "X: exclusive, to write"
+        ]
+      },
       "lineTexts": [],
       "activeLineExpr": "[dbEscLine(4, lockcase, dataTable('db', frame, 'opref'))]",
       "locations": [
@@ -29042,6 +32645,133 @@
       "path": "database_lab/sql/escalation/batches.sql",
       "language": "sql",
       "source": "-- T1 updates in batches of 2,500: T1 updates many rows, committing after every 2,500. T2 updates row 9,999.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;\nCOMMIT;  -- then the next 2,500 rows, until none are left\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "T1 updates in batches of 2,500: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T1-write",
+                "title": "write 2,500 rows",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "locked with"
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": [
+                  "1",
+                  ""
+                ]
+              },
+              {
+                "id": "more",
+                "cells": [
+                  "…",
+                  ""
+                ]
+              },
+              {
+                "id": "r9999",
+                "cells": [
+                  "9999",
+                  ""
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "T2",
+            "function": "Session T2",
+            "title": "Session T2",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T2-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T2-write",
+                "title": "write row 9,999",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T2-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-write-row",
+            "from": "T1-write",
+            "to": "rows",
+            "label": "X",
+            "tone": "bad"
+          },
+          {
+            "id": "T2-write-row",
+            "from": "T2-write",
+            "to": "rows.r9999",
+            "label": "X",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "S: shared, to read",
+          "U: update, to read and then write",
+          "X: exclusive, to write"
+        ]
+      },
       "lineTexts": [],
       "activeLineExpr": "[dbEscLine(5, lockcase, dataTable('db', frame, 'opref'))]",
       "locations": [
@@ -29292,6 +33022,107 @@
       "path": "database_lab/sql/escalation/one-row.sql",
       "language": "sql",
       "source": "-- T1 alone: reads a row, then writes it: T1 reads row 1, writes it and commits. Nobody else is there: watch how its lock on the row changes.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\nUPDATE orders SET total = :total WHERE id = 1;\nCOMMIT;\n",
+      "structure": {
+        "type": "sql",
+        "title": "T1 alone: reads a row, then writes it: what each session does",
+        "layout": "row",
+        "gap": "xl",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "T1",
+            "function": "Session T1",
+            "title": "Session T1",
+            "frame": true,
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "items": [
+              {
+                "kind": "box",
+                "id": "T1-begin",
+                "title": "begin",
+                "text": "a transaction"
+              },
+              {
+                "kind": "box",
+                "id": "T1-read",
+                "title": "read row 1",
+                "text": "S on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-write",
+                "title": "write row 1",
+                "text": "X on each row"
+              },
+              {
+                "kind": "box",
+                "id": "T1-commit",
+                "title": "commit",
+                "text": "keeps the changes, frees the locks",
+                "tone": "good"
+              }
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rows",
+            "label": "orders",
+            "columns": [
+              "id",
+              "locked with"
+            ],
+            "rows": [
+              {
+                "id": "r1",
+                "cells": [
+                  "1",
+                  ""
+                ]
+              },
+              {
+                "id": "more",
+                "cells": [
+                  "…",
+                  ""
+                ]
+              },
+              {
+                "id": "r9999",
+                "cells": [
+                  "9999",
+                  ""
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "T1-read-row",
+            "from": "T1-read",
+            "to": "rows.r1",
+            "label": "S"
+          },
+          {
+            "id": "T1-write-row",
+            "from": "T1-write",
+            "to": "rows.r1",
+            "label": "X",
+            "tone": "bad"
+          }
+        ],
+        "given": [
+          "rows"
+        ],
+        "legend": [
+          "S: shared, to read",
+          "U: update, to read and then write",
+          "X: exclusive, to write"
+        ]
+      },
       "lineTexts": [
         {
           "line": 6,

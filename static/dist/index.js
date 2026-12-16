@@ -66313,9 +66313,10 @@ function setupCodePractice() {
 	/** One of the two drawings Visual Cue reveals, for the code being typed: built once per file and function. */
 	function layer(had, source, host) {
 		if (!source || !current) return null;
-		const fn = blockFunction() || null;
+		const whole = current.from === 1 && current.to >= lastLine(current.file.source);
+		const fn = whole ? WHOLE_FILE : blockFunction() || blockTitle() || null;
 		if (had?.source === source && had.fn === fn) return had;
-		const json = scopeDiagram(source, fn), n = normalizeDiagram(json);
+		const json = whole ? source : scopeDiagram(source, fn), n = normalizeDiagram(json);
 		host.replaceChildren();
 		return {
 			source,
@@ -66827,6 +66828,11 @@ function setupCodePractice() {
 		}), derivationsInto());
 		paintNextTool();
 	});
+	/** The titled part of a SQL script being typed ("Session T1"): a diagram's part may name it as it would a function. */
+	function blockTitle() {
+		const at = current?.from ?? 0;
+		return current ? dividedBlocks(current.file.source).find((b) => at >= b.from && at <= b.to)?.name ?? "" : "";
+	}
 	/** The function the block in hand is, by name (the block is one top-level function in Type along). */
 	function blockFunction() {
 		return current?.file.source.split("\n")[current.from - 1]?.match(/^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/)?.[1] ?? "";
