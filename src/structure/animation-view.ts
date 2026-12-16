@@ -12,6 +12,7 @@ import {type Normalized, normalizeDiagram} from './model.js';
 import {type Layout, type Prim, layoutDiagram, ownerOf, type Measure} from './layout.js';
 import {draw, legendElement, pageMeasure} from './view.js';
 import {elementOf} from './ask-message.js';
+import {releaseLaser, takeLaser} from '../laser.js';
 import {type Fx, type Plan, type Work, isGap, isPadding} from './animation.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -191,6 +192,8 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
     };
 
     let laserAt: {x: number; y: number} | null = null, laserAnim: Animation | null = null;
+    /** Off at once: stopped, or another laser is shown (the presenter's, another card's). */
+    const dropLaser = () => { laserAnim?.cancel();laserAnim = null; };
     /** The laser to the middle of `els` (where they end up, not where a move starts them), then gone. */
     const point = (targets: Element[], ms: number) => {
         if (!targets.length) return;
@@ -214,6 +217,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         // without fading out and in between.
         const showing = laserAnim?.playState === 'running' ? Number(getComputedStyle(laser).opacity) : 0;
         laserAnim?.cancel();
+        takeLaser(dropLaser);
         const at = (p: {x: number; y: number}) => `translate(${p.x}px, ${p.y}px)`;
         laserAnim = laser.animate([
             {transform: at(from), opacity: showing},
@@ -222,6 +226,8 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             {transform: at(to), opacity: 1, offset: .75},
             {transform: at(to), opacity: 0},
         ], {duration: Math.max(1100, ms * 1.6), easing: 'ease-in-out'});
+        const mine = laserAnim;
+        mine.finished.then(() => { if (laserAnim === mine) releaseLaser(dropLaser); }, () => undefined);
     };
     /** A soft glow in the accent colour on what changed: up quickly, held a moment, faded out. */
     const shine = (e: Element, ms: number) => {
@@ -369,7 +375,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         },
         show(step) { stopAll();put(step < 0 ? 0 : plan.steps[step]?.to ?? 0); },
         // Stopped mid-change (a pause): the frame it had reached, drawn whole, not two pictures half faded or ghosts.
-        stop() { stopAll();laserAnim?.cancel();if (!settled) put(shown); },
+        stop() { stopAll();dropLaser();releaseLaser(dropLaser);if (!settled) put(shown); },
         frame: () => Math.max(0, shown),
         rendered() { const l = laid[shown];return l && svg ? {normalized: l.normalized, layout: l.layout, drawn: els} : null; },
     };

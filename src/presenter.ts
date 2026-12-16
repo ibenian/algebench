@@ -36,6 +36,8 @@ import { markGeometry, ringRadii } from '/ink-marks.js';
 import { codeForPresenter, codeView, illustrationsForPresenter, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
 import { structureRect, structureTargets } from '/structure/ask.js';
 import { onScreen, seenWithin, visibleRect } from '/on-screen.js';
+import { strokeMotion } from '/hand-motion.js';
+import { cardPointing, createHand, takeLaser } from '/laser.js';
 import { ANIM_CODE_EVENT, animationPlaceNow, openAnimationOverlay, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay, type AnimCodeDetail } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 export { presentCodeSetting };
@@ -471,6 +473,31 @@ async function glide(x: number, y: number, r: number, ms?: number) {
     }
 }
 
+/** The next frame; a hidden tab has none, so not longer than a moment. */
+const nextFrame = () => new Promise<void>(res => { requestAnimationFrame(() => res());window.setTimeout(res, 60); });
+/**
+ * Draw a stroke as a hand does: in from wherever the pointer is and along it in one motion (hand-motion.ts). `at` is
+ * the stroke's point on the page at k (0 to 1), read afresh as it may move; `reveal` shows it up to k, and is first
+ * called as the pointer gets there: until then the stroke stays hidden, as its round cap would show as a dot at its
+ * start (style.css, `.tracing`). False when `live` ended it early.
+ */
+async function followStroke(at: (k: number) => Point | null, length: number, ms: number, reveal: (k: number) => void, r: number, live: () => boolean = () => true): Promise<boolean> {
+    const start = at(0), ahead = at(Math.min(1, 6 / Math.max(6, length)));
+    if (!start || !ahead) return true;
+    showPointer();
+    const m = strokeMotion({...pos}, start, ahead, length, ms), t0 = performance.now();
+    for (;;) {
+        alive(r);
+        if (!live()) return false;
+        const t = performance.now() - t0, k = m.drawn(Math.min(1, Math.max(0, t - m.approachMs) / ms));
+        const p = t < m.approachMs ? m.approach(t / m.approachMs) : at(k);
+        if (t >= m.approachMs) reveal(k);
+        if (p) { pos.x = p.x;pos.y = p.y;paintPointer(); }
+        if (t >= m.approachMs + ms) return true;
+        await nextFrame();
+    }
+}
+
 let ringShape: MarkShape = 'circle';
 /** Which mark is up: a new one (drawRing) ends the following of the one before. */
 let ringRun = 0;
@@ -678,19 +705,9 @@ function markRects(ref: string, part: string, shape = ''): MarkRect[] {
 async function traceMark(r: number) {
     if (!ring) return;
     for (const el of [ring, ...moreRings, ...markLinks]) for (const path of [...el.querySelectorAll('path')]) {
-        const box = el.getBoundingClientRect(), total = path.getTotalLength(), start = path.getPointAtLength(0);
-        await glide(box.left + start.x, box.top + start.y, r, 200);
-        path.classList.add('tracing');
-        const dur = Math.min(800, 220 + total * 1.6), t0 = performance.now();
-        for (;;) {
-            alive(r);
-            const t = Math.min(1, (performance.now() - t0) / dur), k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-            path.style.setProperty('stroke-dashoffset', String(1 - k));
-            const b = el.getBoundingClientRect(), p = path.getPointAtLength(total * k);
-            pos.x = b.left + p.x;pos.y = b.top + p.y;paintPointer();
-            if (t >= 1) break;
-            await new Promise(res => requestAnimationFrame(res));
-        }
+        const total = path.getTotalLength();
+        await followStroke(k => { const b = el.getBoundingClientRect(), p = path.getPointAtLength(total * k);return {x: b.left + p.x, y: b.top + p.y}; },
+            total, Math.min(800, 220 + total * 1.6), k => { path.classList.add('tracing');path.style.setProperty('stroke-dashoffset', String(1 - k)); }, r);
     }
     for (const el of [ring, ...moreRings, ...markLinks]) el.classList.add('drawn');
 }
@@ -703,22 +720,14 @@ export async function pointerTrace(path: SVGPathElement, live: () => boolean) {
     if (!svg) return;
     // Drawn where the user can't see it (another tab, a closed panel): the stroke is drawn whole, and the hand stays away.
     if (!onScreen(svg)) { path.style.strokeDashoffset = '0';return; }
-    const frame = () => new Promise<unknown>(res => { requestAnimationFrame(res);window.setTimeout(res, 60); });   // a hidden tab has no frames
+    const show = () => { path.classList.add('tracing');path.style.visibility = ''; };
+    path.style.visibility = 'hidden';   // until the pointer gets to it
     try {
-        const box = svg.getBoundingClientRect(), total = path.getTotalLength(), start = path.getPointAtLength(0);
-        await glide(box.left + start.x, box.top + start.y, run, 200);
-        const dur = Math.min(800, 220 + total * 1.6), t0 = performance.now();
-        for (;;) {
-            if (!live() || !path.isConnected || !onScreen(svg)) break;
-            const t = Math.min(1, (performance.now() - t0) / dur), k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-            path.style.strokeDashoffset = String(1 - k);
-            const b = svg.getBoundingClientRect(), p = path.getPointAtLength(total * k);
-            pos.x = b.left + p.x;pos.y = b.top + p.y;paintPointer();
-            if (t >= 1) break;
-            await frame();
-        }
+        const total = path.getTotalLength();
+        await followStroke(k => { const b = svg.getBoundingClientRect(), p = path.getPointAtLength(total * k);return {x: b.left + p.x, y: b.top + p.y}; },
+            total, Math.min(800, 220 + total * 1.6), k => { show();path.style.strokeDashoffset = String(1 - k); }, run, () => live() && path.isConnected && onScreen(svg));
     } catch (e) { if (!(e instanceof Stopped)) throw e; }
-    path.style.strokeDashoffset = '0';
+    show();path.style.strokeDashoffset = '0';
 }
 /** The pointer to (x, y) on the page, as the hand moves to where it will write: on `el`, only while the user sees it. */
 export async function pointerTo(x: number, y: number, el?: Element) {
@@ -753,7 +762,18 @@ export async function pointerMark(rect: () => DOMRect | null, shape: MarkShape =
 export function pointerDone() { restPointer(); }
 
 /** The pointer shows while it moves and shows something; resting on what it showed, it goes after a moment. */
-function showPointer() { ensurePointer().classList.add('on'); }
+function showPointer() {
+    // An animation card is playing: it points with its own.
+    if (cardPointing()) return;
+    const el = ensurePointer();
+    takeLaser(dropPointer);
+    el.classList.remove('ai-dropped');el.classList.add('on');
+}
+/** Another laser is shown (an animation card's): this one goes at once, without its fade, so two never show. */
+function dropPointer() {
+    pointer?.classList.add('ai-dropped');pointer?.classList.remove('on', 'pressed');
+    unhover();
+}
 function restPointer() {
     if (!pointer?.classList.contains('on')) return;
     pointer.classList.remove('on');
@@ -763,58 +783,78 @@ function restPointer() {
 const REST_MS = 1000;
 // Who has the pointer: a beat holding it on its target, and an arrow drawing (which takes it from the hold).
 let holding = false, drawingArrow = false;
+/** One thing moves the pointer at a time: the mark on a beat's target, then the arrow or drawing made beside it. */
+const takeHand = createHand();
 
 /**
  * Show a target (or the `part` of a note) while `until` runs: the pointer goes to it and, if asked, draws a mark on
  * it (a circle round it, a line under it, a tick by it, a cross over it), rests there a second and goes; the mark
  * stays, following the target as the view moves, until the next beat.
  */
-async function holdOn(ref: string, mark: Beat['mark'], r: number, until: Promise<void>, color = '', part = '') {
+async function holdOn(ref: string, mark: Beat['mark'], r: number, until: Promise<void>, color = '', part = '', arrowShows = false) {
     let done = false;void until.then(() => { done = true; });
     holding = true;
-    try { await holdPointer(ref, mark, r, () => done, color, part); } finally { holding = false;hoverOn = null; }
+    try { await holdPointer(ref, mark, r, () => done, color, part, arrowShows); } finally { holding = false;hoverOn = null; }
 }
-async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () => boolean, color: string, part: string) {
-    showPointer();hoverOn = null;
-    const at = resolveTarget(ref, part);
-    if (at) await glide(at.left + at.width / 2, at.top + at.height / 2, r);
-    // Not in sight (and not a note or a drawing still to appear): no pointer until it is.
-    else if (!/^(note|draw):/.test(ref)) restPointer();
-    let drawn = mark === 'point', since = 0;
-    const t0 = performance.now();
-    while (!done()) {
+async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () => boolean, color: string, part: string, arrowShows: boolean) {
+    let letGo: (() => void) | null = await takeHand();
+    const freeHand = () => { letGo?.();letGo = null; };
+    try {
         alive(r);
-        // An arrow being drawn has the pointer (it runs along it); it comes back here after, for its moment.
-        if (drawingArrow) { since = 0;await new Promise(res => requestAnimationFrame(res));continue; }
-        const now = resolveTarget(ref, part);
-        if (now) {
-            if (mark !== 'point') hoverOn = {x: now.left + now.width / 2, y: now.top + now.height / 2};
-            // A note written this beat appears while the pointer waits for it: its mark is drawn once it's there.
-            if (!drawn) {
-                drawRings(markRects(ref, part, mark), color, mark as MarkShape);
-                // A mark on the code goes while the panel shows another file (see watchCodeFile).
-                if (ref.split('\n').some(x => isCode(x))) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onCodeFile(el);
-                // So does one on the structure diagram while its tab isn't showing.
-                if (ref.split('\n').some(isStruct)) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onStructure(el);
-                await traceMark(r);drawn = true;since = 0;
-                followRings(ref, part, mark);
-                continue;
-            }
-            if (mark !== 'point' && ring?.classList.contains('on')) fitRings(markRects(ref, part, mark));
-            since ||= performance.now();
-            if (pointer?.classList.contains('on')) {
-                // Held where it finished: the centre, or the end of the mark it drew.
-                if (mark === 'point') {
-                    const cx = now.left + now.width / 2, cy = now.top + now.height / 2;
-                    pos.x += (cx - pos.x) * .35;pos.y += (cy - pos.y) * .35;paintPointer();
+        hoverOn = null;
+        const at = resolveTarget(ref, part);
+        // With a mark to draw it goes straight to where the stroke starts (traceMark), not to the middle and back out.
+        if (at) { if (mark === 'point' && !arrowShows) await glide(at.left + at.width / 2, at.top + at.height / 2, r); }
+        // Not in sight (and not a note or a drawing still to appear): no pointer until it is.
+        else if (!/^(note|draw):/.test(ref)) restPointer();
+        let drawn = mark === 'point', since = 0, left = arrowShows, there = !!at;
+        // Kept until its mark is drawn; with none to draw (or nothing in sight to draw it on) others may have it now.
+        if (drawn || !at) freeHand();
+        const t0 = performance.now();
+        while (!done()) {
+            alive(r);
+            // An arrow being drawn has the pointer (it runs along it); it rests where that ends, not back here.
+            if (drawingArrow) { since = 0;left = true;await new Promise(res => requestAnimationFrame(res));continue; }
+            const now = resolveTarget(ref, part);
+            if (now) {
+                if (mark !== 'point') hoverOn = {x: now.left + now.width / 2, y: now.top + now.height / 2};
+                // A note written this beat appears while the pointer waits for it: its mark is drawn once it's there.
+                if (!drawn) {
+                    if (!letGo) { letGo = await takeHand();continue; }   // looked for again: it may have moved meanwhile
+                    drawRings(markRects(ref, part, mark), color, mark as MarkShape);
+                    // A mark on the code goes while the panel shows another file (see watchCodeFile).
+                    if (ref.split('\n').some(x => isCode(x))) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onCodeFile(el);
+                    // So does one on the structure diagram while its tab isn't showing.
+                    if (ref.split('\n').some(isStruct)) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onStructure(el);
+                    await traceMark(r);drawn = true;since = 0;freeHand();
+                    followRings(ref, part, mark);
+                    continue;
                 }
-                if (performance.now() - since > REST_MS) restPointer();
+                if (mark !== 'point' && ring?.classList.contains('on')) fitRings(markRects(ref, part, mark));
+                // Pointed at once it appears (a note written this beat): the hand goes to it now.
+                if (mark === 'point' && !there && !left) {
+                    letGo = await takeHand();
+                    await glide(now.left + now.width / 2, now.top + now.height / 2, r);
+                    freeHand();there = true;
+                }
+                since ||= performance.now();
+                if (pointer?.classList.contains('on')) {
+                    // Held where it finished: the centre, or the end of the mark it drew.
+                    if (mark === 'point' && !left) {
+                        const cx = now.left + now.width / 2, cy = now.top + now.height / 2;
+                        pos.x += (cx - pos.x) * .35;pos.y += (cy - pos.y) * .35;paintPointer();
+                    }
+                    if (performance.now() - since > REST_MS) restPointer();
+                }
+            // Gone from sight after it showed (folded, another tab, a panel opened over it): the pointer goes now. Never
+            // shown: nothing to show after all, once a note it waits for has had time to appear.
+            } else {
+                freeHand();
+                if (drawn || performance.now() - t0 > 4000) restPointer();
             }
-        // Gone from sight after it showed (folded, another tab, a panel opened over it): the pointer goes now. Never
-        // shown: nothing to show after all, once a note it waits for has had time to appear.
-        } else if (drawn || performance.now() - t0 > 4000) restPointer();
-        await new Promise(res => requestAnimationFrame(res));
-    }
+            await new Promise(res => requestAnimationFrame(res));
+        }
+    } finally { freeHand(); }
 }
 
 /** Move the run to frame `f` as a person would: onto the slider's thumb, press, drag along the track, release. */
@@ -1164,29 +1204,16 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
     };
     requestAnimationFrame(follow);
     // The pointer draws it: onto its start, then along the stroke as it appears; then the beat has it back.
+    const letGo = await takeHand();
     drawingArrow = true;
     try {
-        const start = shaft()?.getPointAtLength(0);
-        if (start) await glide(start.x, start.y, r, 260);
-        svg.classList.add('tracing');
-        const dur = Math.min(900, 350 + len * .6), t0 = performance.now();
-        for (;;) {
-            alive(r);
-            const t = Math.min(1, (performance.now() - t0) / dur);
-            drawnSoFar = 1 - Math.pow(1 - t, 2);
-            const path = shaft();
-            if (path) {
-                path.style.setProperty('stroke-dashoffset', String(1 - drawnSoFar));
-                const p = path.getPointAtLength(path.getTotalLength() * drawnSoFar);
-                pos.x = p.x;pos.y = p.y;paintPointer();
-            }
-            if (t >= 1) break;
-            await new Promise(res => requestAnimationFrame(res));
-        }
+        alive(r);
+        await followStroke(k => { const path = shaft();return path ? path.getPointAtLength(path.getTotalLength() * k) : null; }, len, Math.min(900, 350 + len * .6),
+            k => { svg.classList.add('tracing');drawnSoFar = k;shaft()?.style.setProperty('stroke-dashoffset', String(1 - k)); }, r);
         svg.classList.add('drawn');
         if (kind !== 'line') { svg.classList.add('headed');await sleep(220); }
     } finally {
-        drawingArrow = false;
+        drawingArrow = false;letGo();
     }
     // With no target to go back to, the pointer rests at the arrow's end a moment and goes.
     if (!holding) window.setTimeout(() => { if (!holding && !drawingArrow) restPointer(); }, REST_MS);
@@ -1523,19 +1550,9 @@ function linkEnd(name: string): {type: string; cx: number; cy: number; w: number
 async function traceStroke(path: SVGPathElement, r: number, speed = 1) {
     const b = sketch;
     if (!b) return;
-    const total = path.getTotalLength(), s0 = path.getPointAtLength(0), p0 = toScreen(b, s0.x, s0.y);
-    await glide(p0.x, p0.y, r, 220);
-    path.classList.add('tracing');
-    const dur = Math.min(900, 200 + total * b.view.s * 1.3) / speed, t0 = performance.now();
-    for (;;) {
-        alive(r);
-        const t = Math.min(1, (performance.now() - t0) / dur), k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        path.style.setProperty('stroke-dashoffset', String(1 - k));
-        const p = path.getPointAtLength(total * k), at = toScreen(b, p.x, p.y);
-        pos.x = at.x;pos.y = at.y;paintPointer();
-        if (t >= 1) break;
-        await new Promise(res => requestAnimationFrame(res));
-    }
+    const total = path.getTotalLength();
+    await followStroke(k => { const p = path.getPointAtLength(total * k);return toScreen(b, p.x, p.y); },
+        total * b.view.s, Math.min(900, 200 + total * b.view.s * 1.3) / speed, k => { path.classList.add('tracing');path.style.setProperty('stroke-dashoffset', String(1 - k)); }, r);
     path.classList.add('drawn');
 }
 /** Write a label key by key, quicker than a note, the pointer moving along with the words. */
@@ -1577,8 +1594,10 @@ async function drawSketch(d: Drawing, color: string, r: number) {
         b.items.set(g.id, item);b.all.push(item);
     }
     layoutBoard(b);
+    const letGo = await takeHand();
     drawingArrow = true;
     try {
+        alive(r);
         for (const spec of fresh) {
             alive(r);
             const ink = spec.color || color;
@@ -1713,7 +1732,7 @@ async function drawSketch(d: Drawing, color: string, r: number) {
             }
         }
     } finally {
-        drawingArrow = false;
+        drawingArrow = false;letGo();
     }
     if (!holding) window.setTimeout(() => { if (!holding && !drawingArrow) restPointer(); }, REST_MS);
 }
@@ -1735,8 +1754,10 @@ async function eraseSketch(ids: string[], r: number) {
     const inGone = (e: DrawSpec) => !!e.group && gone.has(e.group);
     const joined = (item: Drawn) => [item.spec.start, item.spec.end, item.spec.near].some(e => e && gone.has(e));
     const going = b.all.filter(item => (item.spec.id && gone.has(item.spec.id)) || joined(item) || inGone(item.spec));
+    const letGo = await takeHand();
     drawingArrow = true;
     try {
+        alive(r);
         for (const item of going) {
             alive(r);
             const l = item.local();
@@ -1762,7 +1783,7 @@ async function eraseSketch(ids: string[], r: number) {
             b.hits.get(item.spec)?.remove();b.hits.delete(item.spec);
         }
     } finally {
-        drawingArrow = false;
+        drawingArrow = false;letGo();
     }
     b.all = b.all.filter(item => !going.includes(item));
     b.specs = b.specs.filter(spec => !going.some(item => item.spec === spec));
@@ -2069,6 +2090,7 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
 /** A walk-through's start: a new run, the pointer's mode on, the lesson's own playback paused (unless it narrates it). */
 function begin(pause = true): number {
     const r = ++run;
+    for (const o of animations) o.player.stop();   // one left playing by the walk-through before
     playing = true;document.body.classList.add('ai-presenting');
     if (pause) window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
     return r;
@@ -2085,7 +2107,7 @@ function end(r: number) {
 async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (said: string[]) => void, cast: readonly Participant[] = []): Promise<string[]> {
     const viewport = state.renderer?.domElement.getBoundingClientRect();
     if (viewport && pos.x < 0) { pos.x = viewport.left + viewport.width / 2;pos.y = viewport.top + viewport.height * .4;paintPointer(); }
-    ensurePointer().classList.add('on');
+    ensurePointer();   // shown as it first moves, not resting in the middle of the view before
     const said: string[] = [];
     // The first beat's voice is fetched while its slider and code are set up.
     // Who says a beat, and in what voice: the presenter (null), or an invited participant as it was configured.
@@ -2171,7 +2193,9 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             for (let t0 = performance.now(); sketch?.glide && performance.now() - t0 < GLIDE_MS + 100;) await new Promise(res => requestAnimationFrame(res));
         }
         const marked = beat.together?.length ? [beat.target, ...beat.together].join('\n') : beat.target;
-        if (beat.target) await holdOn(marked, markFor(beat), r, both, beat.color, beat.together?.length ? '' : beat.part);
+        // Its arrow, drawn now, starts or ends at the target: that shows it, without pointing at its middle first.
+        const arrowShows = !beat.write && !!beat.arrow_to && [beat.arrow_from || beat.target, beat.arrow_to].includes(beat.target) && !!resolveTarget(beat.arrow_to);
+        if (beat.target) await holdOn(marked, markFor(beat), r, both, beat.color, beat.together?.length ? '' : beat.part, arrowShows);
         else await both;
         alive(r);
         // An animation at this beat: played over the view, its steps said here as beats are, once the beat's own words are.

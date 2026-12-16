@@ -7340,6 +7340,7 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .presenter-toggle-btn.active { color: #fff; background: color-mix(in srgb, #ff5a4e 70%, transparent); border-color: #ff5a4e; }
 .ai-pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 9000; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .ai-pointer.on { opacity: 1; }
+.ai-pointer.ai-dropped { transition: none; }   /* another laser is shown (laser.ts): gone at once, never two */
 .ai-pointer-dot, .ai-pointer-trail { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; }
 .ai-pointer-dot { background: radial-gradient(circle, #fff 0 18%, #ff3b30 35%, rgba(255, 59, 48, .55) 60%, transparent 72%);
   box-shadow: 0 0 14px 5px rgba(255, 59, 48, .55); transition: transform .15s; }

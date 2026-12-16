@@ -12,6 +12,7 @@ import {type AnimationStage, createAnimationStage} from './animation-view.js';
 import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, pinIdOf, whereOf} from './animation-store.js';
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
+import {cardPlays, cardStops} from '/laser.js';
 import {contributeToNotebook, NOTEBOOK_ICON} from '/notebook/contribute.js';
 import {enableStructureAsk} from './ask.js';
 import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON, PREV_ICON, NEXT_ICON, DOCK_LEFT_ICON, UNDOCK_ICON} from '/icons.js';
@@ -376,7 +377,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const close = (force = false) => {
         // Pinned or docked: kept by the learner, so only its × closes it.
         if (closed || (!force && (el.classList.contains('pinned') || el.classList.contains('docked')))) return;
-        closed = true;watch.disconnect();stage.stop();unask();openCards.delete(shownCard);window.removeEventListener(DOCK_EVENT, paintDock);
+        closed = true;cardStops(el);watch.disconnect();stage.stop();unask();openCards.delete(shownCard);window.removeEventListener(DOCK_EVENT, paintDock);
         void followCode(plan, -1, el);
         if (undocked(card)) dockHost?.hide();el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
     };
@@ -427,13 +428,13 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         get at() { return at; },
         start() {
             if (playingCard && playingCard !== player) playingCard.stop();
-            playingCard = player;playing = true;paintPlay();return ++run;
+            playingCard = player;playing = true;cardPlays(el);paintPlay();return ++run;
         },
-        stop() { if (playing) { run++;playing = false;stage.stop();hush();paintPlay(); } },
+        stop() { if (playing) { run++;playing = false;cardStops(el);stage.stop();hush();paintPlay(); } },
         live: r => r === run && !closed,
         reached(r, i) { if (r === run) at = i; },
         // At the end it goes back to the start: ▶ plays it again from the first step.
-        finish(r) { if (r === run) { playing = false;at = 0;paintPlay(); } if (playingCard === player && !playing) playingCard = null; },
+        finish(r) { if (r === run) { playing = false;cardStops(el);at = 0;paintPlay(); } if (playingCard === player && !playing) playingCard = null; },
         speaking: false,
     };
     const hush = () => { if (player.speaking) { player.speaking = false;window.algebenchStopTTS?.(); } };
@@ -640,10 +641,12 @@ export async function playAnimation(o: AnimationOverlay, say: (text: string, spe
     const cap = o.el.querySelector<HTMLElement>('.sv-anim-caption');
     for (const [i, s] of steps.entries()) {
         // ⏸ on the card (or ×) takes it from the presentation, which goes on without it.
-        if (!c.live(r) || !alive()) return;
+        if (!c.live(r)) return;
+        if (!alive()) { c.stop();return; }   // the presentation ended: the card stops where it is
         c.reached(r, i);
         await followCode(o.stage.plan, i, o.el);
-        if (!c.live(r) || !alive()) return;
+        if (!c.live(r)) return;
+        if (!alive()) { c.stop();return; }   // the presentation ended: the card stops where it is
         // With the card's 🔊 off, its words are shown on it instead of said.
         if (!c.voice) setCaption(cap, s.say);
         const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say)
