@@ -56,3 +56,12 @@ def test_well_formed_structures_validate(structure):
 ])
 def test_structures_outside_the_language_are_rejected(structure):
     assert list(_validator("structureDiagram").iter_errors(structure))
+
+
+def test_a_step_and_a_file_take_any_number_of_typed_illustrations():
+    one = {"type": "state", "title": "t", "items": [{"kind": "text", "id": "a", "text": "x"}]}
+    for defn, base in (("step", {"id": "s", "title": "s"}), ("codeFile", {"id": "f", "path": "f.py", "language": "python", "source": "x"})):
+        check = _validator(defn)
+        assert not list(check.iter_errors({**base, "structure": one, "illustrations": [one] * 7}))
+        assert list(check.iter_errors({**base, "illustrations": one}))
+        assert list(check.iter_errors({**base, "illustrations": [{**one, "type": "Not A Word"}]}))

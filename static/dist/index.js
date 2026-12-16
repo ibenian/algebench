@@ -6017,13 +6017,14 @@ function pseudoPair(file, files, prefer) {
 */
 function withPairedVisuals(files) {
 	return files.map((file) => {
-		if (!isPseudoPath(file.path) || file.structure && file.recipe) return file;
+		if (!isPseudoPath(file.path) || file.structure && file.recipe && file.illustrations) return file;
 		const code = pseudoPair(file, files);
-		if (!code || !code.structure && !code.recipe) return file;
+		if (!code || !code.structure && !code.recipe && !code.illustrations) return file;
 		return {
 			...file,
 			...!file.structure && code.structure ? { structure: code.structure } : {},
-			...!file.recipe && code.recipe ? { recipe: code.recipe } : {}
+			...!file.recipe && code.recipe ? { recipe: code.recipe } : {},
+			...!file.illustrations && code.illustrations ? { illustrations: code.illustrations } : {}
 		};
 	});
 }
@@ -30241,12 +30242,27 @@ function stepIllustration(spec, sceneIdx, stepIdx) {
 	const d = spec?.scenes?.[sceneIdx]?.steps?.[stepIdx]?.structure;
 	return d && typeof d === "object" && !Array.isArray(d) ? d : null;
 }
-/** What a step's row previews of one kind: its own illustration, else its code file's, on the one step that carries it. */
+/** The further illustrations a step or a code file lists beside its `structure`, in order; [] without any. */
+function moreIllustrations(of) {
+	const list = of?.illustrations;
+	return Array.isArray(list) ? list.filter((d) => !!d && typeof d === "object" && !Array.isArray(d)) : [];
+}
+/** Every illustration a step carries itself: its `structure`, then its `illustrations`. */
+function stepIllustrations(spec, sceneIdx, stepIdx) {
+	const own = stepIllustration(spec, sceneIdx, stepIdx);
+	return [...own ? [own] : [], ...moreIllustrations(spec?.scenes?.[sceneIdx]?.steps?.[stepIdx])];
+}
+/** Every visualization of one kind a code file has: its recipe, or its `structure`, then its `illustrations`. */
+function fileVisuals(file, kind) {
+	const first = file?.[kind];
+	return [...first ? [first] : [], ...kind === "structure" ? moreIllustrations(file) : []];
+}
+/** What a step's row previews of one kind (the first of them): its own illustration, else its code file's, on the one step that carries it. */
 function previewDiagram(spec, sceneIdx, stepIdx, kind) {
-	const own = kind === "structure" ? stepIllustration(spec, sceneIdx, stepIdx) : null;
+	const own = kind === "structure" ? stepIllustrations(spec, sceneIdx, stepIdx)[0] : null;
 	if (own) return own;
 	const file = stepCodeFile(spec, sceneIdx, stepIdx);
-	return file && previewStep(spec, sceneIdx, file) === stepIdx ? file[kind] ?? null : null;
+	return file && previewStep(spec, sceneIdx, file) === stepIdx ? fileVisuals(file, kind)[0] ?? null : null;
 }
 /** A scene's visualizations of one kind, in lesson order (the scene's own code file, then each step's), each once:
 *  a file several steps show, or one drawn twice under two names, counts once, from the step previewStep names. A step's
@@ -30254,26 +30270,22 @@ function previewDiagram(spec, sceneIdx, stepIdx, kind) {
 function sceneVisuals(spec, sceneIdx, kind) {
 	const steps = spec.scenes?.[sceneIdx]?.steps?.length ?? 0, seen = /* @__PURE__ */ new Set(), out = [];
 	for (let j = -1; j < steps; j++) {
-		const own = kind === "structure" ? stepIllustration(spec, sceneIdx, j) : null, ownKey = own ? JSON.stringify(own) : "";
-		if (own && !seen.has(ownKey)) {
-			seen.add(ownKey);
-			out.push({
-				diagram: own,
-				path: "",
-				step: j
-			});
-		}
-		const file = stepCodeFile(spec, sceneIdx, j), diagram = file?.[kind];
-		if (!file || !diagram) continue;
-		const key = JSON.stringify(diagram);
-		if (seen.has(key)) continue;
+		const add = (diagram, path, step) => {
+			const key = JSON.stringify(diagram);
+			if (!seen.has(key)) {
+				seen.add(key);
+				out.push({
+					diagram,
+					path,
+					step
+				});
+			}
+		};
+		if (kind === "structure") for (const d of stepIllustrations(spec, sceneIdx, j)) add(d, "", j);
+		const file = stepCodeFile(spec, sceneIdx, j);
+		if (!file) continue;
 		const owner = previewStep(spec, sceneIdx, file), step = owner >= 0 ? owner : j;
-		seen.add(key);
-		out.push({
-			diagram,
-			path: file.path,
-			step
-		});
+		for (const d of fileVisuals(file, kind)) add(d, file.path, step);
 	}
 	return out;
 }
@@ -30451,7 +30463,14 @@ function structureContext() {
 			s = null;
 		}
 		if (!s) continue;
-		if (s.visible) visible.push(s);
+		const { more, ...one } = s;
+		if (s.visible) visible.push(one, ...(more ?? []).map((d) => ({
+			where: s.where,
+			path: s.path,
+			title: String(d?.title ?? ""),
+			visible: true,
+			diagram: d
+		})));
 		else available.push({
 			where: s.where,
 			path: s.path,
@@ -36102,10 +36121,13 @@ function setupCodePanel() {
 	let recipeUnask = null;
 	let drawnRecipeIll = null;
 	const stepDiagram = () => stepIllustration(state.lessonSpec, state.currentSceneIndex, state.currentStepIndex);
+	/** All the step's own illustrations, its `structure` first. */
+	const stepDiagrams = () => stepIllustrations(state.lessonSpec, state.currentSceneIndex, state.currentStepIndex);
 	const stepName = () => `step "${(state.lessonSpec?.scenes?.[state.currentSceneIndex])?.steps?.[state.currentStepIndex]?.title ?? ""}"`;
 	/** The diagram an animation here is made from: the step's own illustration, else the open file's (with a file open: its code). */
-	const animatable = () => selected ? stepDiagram() ?? selected.structure ?? null : null;
-	let stepUnask = null, drawnStep = null, drawnStepIll = null;
+	const animatable = () => selected ? stepDiagrams()[0] ?? selected.structure ?? moreIllustrations(selected)[0] ?? null : null;
+	let drawnStep = "", drawnMore = null;
+	let stepIlls = [], fileIlls = [];
 	let drawnStructure = null, drawnRecipe = null, drawnDiagram = null, drawnAdded = "";
 	let drawnIllustrations = [];
 	const stream = /* @__PURE__ */ new Map();
@@ -36152,7 +36174,7 @@ function setupCodePanel() {
 			behavior: "smooth"
 		});
 	});
-	const STRUCTURE_PLACE = "the Code panel's Illustration tab (the Structure tab)";
+	const STRUCTURE_PLACE = "the Code panel's Illustration tab (the Structure tab)", STEP_PLACE = `${STRUCTURE_PLACE}, the step's own`;
 	enableStructureAsk(structPane, () => selected && drawnDiagram ? {
 		rendered: drawnDiagram,
 		place: {
@@ -36161,7 +36183,7 @@ function setupCodePanel() {
 		}
 	} : null);
 	registerStructureSurface("code-panel", () => {
-		const diagram = selected?.structure ?? drawnIllustrations[0]?.diagram ?? null;
+		const diagram = selected?.structure ?? (fileIlls.length ? null : drawnIllustrations[0]?.diagram) ?? null;
 		if (!selected || !diagram) return null;
 		const box = structPane.getBoundingClientRect();
 		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
@@ -36178,16 +36200,31 @@ function setupCodePanel() {
 		};
 	});
 	registerStructureSurface("code-panel-step", () => {
-		const diagram = stepDiagram();
+		const [diagram, ...more] = stepDiagrams();
 		if (!diagram) return null;
 		const box = structPane.getBoundingClientRect();
 		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
 		return {
-			where: `${STRUCTURE_PLACE}, drawn first`,
+			where: STEP_PLACE,
 			path: stepName(),
 			title: String(diagram.title ?? ""),
 			visible,
-			diagram
+			diagram,
+			...more.length ? { more } : {}
+		};
+	});
+	registerStructureSurface("code-panel-more", () => {
+		const [diagram, ...more] = moreIllustrations(selected);
+		if (!selected || !diagram || veiled) return null;
+		const box = structPane.getBoundingClientRect();
+		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
+		return {
+			where: STRUCTURE_PLACE,
+			path: selected.path,
+			title: String(diagram.title ?? ""),
+			visible,
+			diagram,
+			...more.length ? { more } : {}
 		};
 	});
 	registerStructureSurface("code-panel-recipe", () => {
@@ -36215,11 +36252,12 @@ function setupCodePanel() {
 	veilNote.className = "code-structure-veil";
 	veilNote.textContent = "Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.";
 	function paintStructureVeil() {
-		if (!selected || !drawnDiagram && !drawnRecipeIll) return;
+		if (!selected || !drawnDiagram && !drawnRecipeIll && !fileIlls.length) return;
 		const shown = veiled ? structureRevealed(selected.path, false) ?? [] : "all", recipeShown = veiled ? structureRevealed(selected.path, true) ?? [] : "all";
 		if (drawnDiagram) discloseStructure(drawnDiagram, shown, shown !== "all", { animate: settings.animateReveals });
 		if (drawnRecipeIll) discloseStructure(drawnRecipeIll.rendered, recipeShown, recipeShown !== "all", { animate: settings.animateReveals });
-		if (drawnDiagram && shown !== "all" || drawnRecipeIll && recipeShown !== "all") structPane.prepend(veilNote);
+		for (const ill of fileIlls) discloseStructure(ill.rendered, veiled ? [] : "all", veiled, { animate: settings.animateReveals });
+		if (fileIlls.length && veiled || drawnDiagram && shown !== "all" || drawnRecipeIll && recipeShown !== "all") structPane.prepend(veilNote);
 		else veilNote.remove();
 	}
 	window.addEventListener("algebench:structurereveal", () => paintStructureVeil());
@@ -36534,11 +36572,12 @@ function setupCodePanel() {
 			} : null;
 		},
 		illustrations() {
-			if (!selected && !stepDiagram()) return [];
+			if (!selected && !stepDiagrams().length) return [];
 			renderStructurePane();
 			return [
-				...drawnStepIll ? [drawnStepIll] : [],
+				...stepIlls,
 				...drawnRecipeIll ? [drawnRecipeIll] : [],
+				...veiled ? [] : fileIlls,
 				...drawnIllustrations.map(({ id, title, rendered, host }) => ({
 					id,
 					title,
@@ -36559,7 +36598,7 @@ function setupCodePanel() {
 		fullscreen: () => topView === "structure",
 		shown() {
 			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
-			return topView === "structure" && !showingJson && !structPane.hidden && !!panel?.classList.contains("open") && !!tab?.classList.contains("active") && selected && (selected.structure || drawnIllustrations.length || drawnStepIll) ? selected.path : "";
+			return topView === "structure" && !showingJson && !structPane.hidden && !!panel?.classList.contains("open") && !!tab?.classList.contains("active") && selected && (selected.structure || drawnIllustrations.length || stepIlls.length || fileIlls.length) ? selected.path : "";
 		}
 	};
 	codeViewHooks = {
@@ -36602,7 +36641,7 @@ function setupCodePanel() {
 			openCodePanel("structure");
 			if (showingJson) structJsonBtn.click();
 			renderStructurePane();
-			const target = structPane.querySelector(kind === "step" ? ":scope > .code-step-diagram" : kind === "recipe" ? ":scope > .code-recipe" : ":scope > .sv-figure");
+			const target = structPane.querySelector(kind === "step" ? ":scope > .code-step-diagram, :scope > .code-step-more" : kind === "recipe" ? ":scope > .code-recipe" : ":scope > .sv-figure, :scope > .code-more-diagram:not(.code-step-more)");
 			if (!target) return;
 			target.scrollIntoView({
 				block: "start",
@@ -36619,21 +36658,23 @@ function setupCodePanel() {
 	};
 	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
 	function renderStructurePane() {
-		const diagram = selected?.structure, recipe = selected?.recipe, added = addedFor(selected?.path), addedNow = JSON.stringify(added), own = stepDiagram();
-		if (diagram === drawnStructure && recipe === drawnRecipe && own === drawnStep && addedNow === drawnAdded && structPane.childElementCount) return;
-		drawnStep = own;
+		const diagram = selected?.structure, recipe = selected?.recipe, added = addedFor(selected?.path), addedNow = JSON.stringify(added), own = stepDiagrams(), more = moreIllustrations(selected);
+		const ownNow = `${state.currentSceneIndex}/${state.currentStepIndex}/${JSON.stringify(own)}`, moreNow = JSON.stringify(more);
+		if (diagram === drawnStructure && recipe === drawnRecipe && ownNow === drawnStep && moreNow === drawnMore && addedNow === drawnAdded && structPane.childElementCount) return;
+		drawnStep = ownNow;
+		drawnMore = moreNow;
 		drawnStructure = diagram;
 		drawnRecipe = recipe;
 		drawnAdded = addedNow;
 		pinnedIllustrations.refresh();
 		for (const ill of drawnIllustrations) ill.unask();
 		drawnIllustrations = [];
-		stepUnask?.();
-		stepUnask = null;
-		drawnStepIll = null;
+		for (const ill of [...stepIlls, ...fileIlls]) ill.unask();
+		stepIlls = [];
+		fileIlls = [];
 		if (!diagram) {
 			drawnDiagram = null;
-			if (!added.length && !recipe && !own) {
+			if (!added.length && !recipe && !own.length && !more.length) {
 				const empty = document.createElement("div");
 				empty.className = "code-structure-empty";
 				empty.textContent = selected ? `No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").` : files.length ? "Open a code file to see its structure." : "This lesson has no code files, so nothing to illustrate yet.";
@@ -36644,7 +36685,7 @@ function setupCodePanel() {
 		} else {
 			drawnDiagram = renderStructure(structPane, diagram);
 			paintStructureVeil();
-			illustrationTools(structPane, diagram, null);
+			illustrationTools(structPane, diagram, null, { standard: "structure" });
 		}
 		recipeUnask?.();
 		recipeUnask = null;
@@ -36654,7 +36695,7 @@ function setupCodePanel() {
 			box.className = "code-recipe";
 			structPane.prepend(box);
 			const rendered = renderStructure(box, recipe);
-			illustrationTools(box, recipe, null);
+			illustrationTools(box, recipe, null, { standard: "recipe" });
 			drawnRecipeIll = {
 				id: "recipe",
 				title: `Algorithm Recipe: ${String(recipe.title ?? selected?.path ?? "")}`,
@@ -36672,27 +36713,13 @@ function setupCodePanel() {
 				}
 			} : null);
 		}
-		if (own) {
-			const box = document.createElement("section");
-			box.className = "code-step-diagram";
-			structPane.prepend(box);
-			const rendered = renderStructure(box, own), title = String(own.title ?? ""), place = {
-				where: `${STRUCTURE_PLACE}, drawn first`,
-				path: stepName(),
-				...title ? { title } : {}
-			};
-			illustrationTools(box, own, null, true);
-			drawnStepIll = {
-				id: "step",
-				title,
-				rendered,
-				host: box
-			};
-			stepUnask = enableStructureAsk(box, () => ({
-				rendered,
-				place
-			}));
-		}
+		const first = stepDiagram() ? 1 : 0;
+		stepIlls = [...drawLessonIllustrations(own.slice(0, first), "code-step-diagram", "step", STEP_PLACE, stepName(), true), ...drawLessonIllustrations(own.slice(first), "code-more-diagram code-step-more", "step-more", STEP_PLACE, stepName(), true)];
+		structPane.prepend(...stepIlls.slice(0, first).map((ill) => ill.host));
+		structPane.append(...stepIlls.slice(first).map((ill) => ill.host));
+		fileIlls = drawLessonIllustrations(more, "code-more-diagram", "more", STRUCTURE_PLACE, selected?.path ?? "", false);
+		structPane.append(...fileIlls.map((ill) => ill.host));
+		if (fileIlls.length) paintStructureVeil();
 		added.forEach((d, k) => {
 			const box = document.createElement("section");
 			box.className = "code-added-diagram";
@@ -36729,12 +36756,39 @@ function setupCodePanel() {
 		});
 		paintIllustrationPins();
 	}
+	/** The lesson's illustrations of one owner (the step, or the open file), each in its own box with its tools, its type as
+	*  a tag and its Ask AI. Ids for a walk-through: `step`, `more`, `more-2`, …. The caller places the boxes. */
+	function drawLessonIllustrations(list, cls, idBase, where, path, ofStep) {
+		return list.map((d, k) => {
+			const box = document.createElement("section");
+			box.className = cls;
+			const rendered = renderStructure(box, d), title = String(d.title ?? ""), place = {
+				where,
+				path,
+				...title ? { title } : {}
+			};
+			illustrationTools(box, d, null, {
+				ofStep,
+				standard: cls === "code-step-diagram" ? "structure" : ""
+			});
+			return {
+				id: k ? `${idBase}-${k + 1}` : idBase,
+				title,
+				rendered,
+				host: box,
+				unask: enableStructureAsk(box, () => ofStep || !veiled ? {
+					rendered,
+					place
+				} : null)
+			};
+		});
+	}
 	/**
 	* An illustration's own tools on its title row, right-aligned (as its ✦ Ask-AI is): copy as JSON, show as JSON (in
 	* place of the drawing), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
 	* is kept) and × (off the tab; a kept one stays kept).
 	*/
-	function illustrationTools(host, d, own, ofStep = false) {
+	function illustrationTools(host, d, own, { ofStep = false, standard = "" } = {}) {
 		const figure = host.querySelector(":scope > .sv-figure");
 		if (!figure) return;
 		let row = figure.querySelector(":scope > .sv-title");
@@ -36744,6 +36798,13 @@ function setupCodePanel() {
 			figure.prepend(row);
 		}
 		row.classList.add("sv-title-row");
+		const type = typeof d.type === "string" && d.type ? d.type : standard;
+		if (type) {
+			const tag = document.createElement("span");
+			tag.className = "sv-type-tag";
+			tag.textContent = type.replace(/-/g, " ");
+			row.append(tag);
+		}
 		const tools = document.createElement("span");
 		tools.className = "sv-title-tools";
 		const json = () => JSON.stringify(d, null, 2);
@@ -40112,7 +40173,7 @@ function stepPreviewIcons(spec, sceneIdx, stepIdx, navigate) {
 		b.innerHTML = k.icon;
 		b.setAttribute("aria-label", `Preview the ${k.name}`);
 		b.dataset.tip = k.name;
-		const own = k.kind === "structure" && !!stepIllustration(spec, sceneIdx, stepIdx);
+		const own = k.kind === "structure" && stepIllustrations(spec, sceneIdx, stepIdx).length > 0;
 		const go = () => {
 			navigate();
 			if (own) focusIllustration("step", "", {

@@ -39,6 +39,9 @@ test('the chat\'s context: a diagram on screen whole, one off screen only by whe
     assert.deepEqual(structureContext()?.visible.map(s => s.path), ['two_sum.py']);
     visible = false;
     assert.deepEqual(structureContext(), {visible: [], available: [place]});
+    registerStructureSurface('test', () => ({...place, visible: true, diagram: {items: []}, more: [{title: 'second', items: []}]}));
+    const both = structureContext()!.visible;
+    assert.deepEqual([both.length, both[1]!.title, both[1]!.path, 'more' in both[0]!], [2, 'second', place.path, false]);
     registerStructureSurface('test', () => null);
     assert.equal(structureContext(), null);
 });

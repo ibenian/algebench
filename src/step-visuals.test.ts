@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { previewDiagram, previewStep, sceneVisuals } from '/step-visuals.js';
+import { previewDiagram, previewStep, sceneVisuals, stepIllustrations } from '/step-visuals.js';
 
 const R = (t: string) => ({title: t, items: []});
 const spec = {
@@ -49,4 +49,13 @@ test("a step's own illustration is the one its row previews, and its file's stil
     assert.deepEqual([0, 1, 2].map(k => previewDiagram(spec, 4, k, 'structure')?.title ?? null), ['own a', 'own b', null]);
     assert.equal(previewDiagram(spec, 4, 1, 'recipe')?.title, 'v1');
     assert.deepEqual(sceneVisuals(spec, 4, 'structure').map(v => [v.diagram.title, v.path, v.step]), [['own a', '', 0], ['own b', '', 1], ['v1 ill', 'v1.py', 1]]);
+});
+
+test('a step and a code file list further illustrations beside their structure: all of them, in order', () => {
+    const many = {codeFiles: [{id: 'f', path: 'f.py', structure: R('file'), illustrations: [R('file 2'), R('file 3')]}],
+        scenes: [{steps: [{structure: R('own'), illustrations: [R('own 2'), null, R('own 3')]}, {illustrations: [R('only')], codeRef: {file: 'f'}}, {codeRef: {file: 'f'}}]}]};
+    assert.deepEqual([0, 1].map(k => stepIllustrations(many, 0, k).map(d => d.title)), [['own', 'own 2', 'own 3'], ['only']]);
+    assert.deepEqual([0, 1].map(k => previewDiagram(many, 0, k, 'structure')?.title), ['own', 'only']);
+    assert.deepEqual(sceneVisuals(many, 0, 'structure').map(v => v.diagram.title), ['own', 'own 2', 'own 3', 'only', 'file', 'file 2', 'file 3']);
+    assert.equal(sceneVisuals(many, 0, 'recipe').length, 0);
 });

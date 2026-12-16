@@ -143,6 +143,8 @@ export interface StructureSurface extends StructurePlace {
     /** On screen now: the chat is told the diagram itself only then. */
     visible: boolean;
     diagram: unknown;
+    /** Others drawn with it, from the same step or file: sent as diagrams of their own. */
+    more?: unknown[];
     /** Visual Cue: what is revealed so far and how much shows (`full` shows all). */
     revealed?: string[];
     mode?: string;
@@ -173,7 +175,8 @@ export function structureContext(): {visible: StructureSurface[]; available: Str
         let s: StructureSurface | null = null;
         try {s = get();} catch {s = null;}
         if (!s) continue;
-        if (s.visible) visible.push(s);
+        const {more, ...one} = s;
+        if (s.visible) visible.push(one, ...(more ?? []).map(d => ({where: s.where, path: s.path, title: String((d as {title?: unknown})?.title ?? ''), visible: true, diagram: d})));
         else available.push({where: s.where, path: s.path, ...(s.title ? {title: s.title} : {})});
     }
     return visible.length || available.length ? {visible, available} : null;

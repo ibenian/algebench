@@ -15,7 +15,7 @@ import { drawExecTree, execTreeModeButtons } from '/exec-tree-view.js';
 import { isThreadTrace, localFrame, threadLine, threadDetail, stateWord, runningAt, isParallel, type ThreadTrace } from '/thread-trace.js';
 import { threadTimeline, type ThreadTimeline } from '/thread-timeline.js';
 import { threadTraceOf } from '/thread-context.js';
-import { stepIllustration, type Diagram } from '/step-visuals.js';
+import { moreIllustrations, stepIllustration, stepIllustrations, type Diagram } from '/step-visuals.js';
 import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
@@ -162,6 +162,8 @@ let animationMark: (lines: {path: string; from: number; to: number} | null) => v
 export const markAnimationLines = (lines: {path: string; from: number; to: number} | null): void => animationMark(lines);
 /** What the presenter may point at in the Structure tab: the open file's drawn diagram, and the pane it is in. */
 export interface PresenterStructure { path: string; rendered: DrawnDiagram; host: HTMLElement }
+/** One of the lesson's illustrations as drawn on the Illustration tab, with what ends its Ask AI. */
+type LessonIllustration = PresenterIllustration & {unask: () => void};
 let structureHooks: { get(): PresenterStructure | null; illustrations(): PresenterIllustration[]; reveal(): boolean; fullscreen(): boolean; shown(): string } | null = null;
 /** A generated illustration on the Illustration tab (made now, or a kept one brought back): its id, title and drawing. */
 export interface PresenterIllustration { id: string; title: string; rendered: DrawnDiagram; host: HTMLElement }
@@ -298,10 +300,14 @@ export function setupCodePanel(): void {
     // The illustration the step itself carries (step.structure), drawn first on the tab, whichever file is open: the id
     // `step` for a walk-through.
     const stepDiagram=():Diagram|null=>stepIllustration(state.lessonSpec as Parameters<typeof stepIllustration>[0],state.currentSceneIndex,state.currentStepIndex);
+    /** All the step's own illustrations, its `structure` first. */
+    const stepDiagrams=():Diagram[]=>stepIllustrations(state.lessonSpec as Parameters<typeof stepIllustrations>[0],state.currentSceneIndex,state.currentStepIndex);
     const stepName=()=>`step "${(state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined)?.steps?.[state.currentStepIndex]?.title??''}"`;
     /** The diagram an animation here is made from: the step's own illustration, else the open file's (with a file open: its code). */
-    const animatable=():Diagram|null=>selected?stepDiagram()??(selected.structure as unknown as Diagram|undefined)??null:null;
-    let stepUnask:(()=>void)|null=null,drawnStep:unknown=null,drawnStepIll:PresenterIllustration|null=null;
+    const animatable=():Diagram|null=>selected?stepDiagrams()[0]??(selected.structure as unknown as Diagram|undefined)??moreIllustrations(selected)[0]??null:null;
+    let drawnStep='',drawnMore:unknown=null;
+    // The lesson's illustrations drawn beside the file's own diagram and recipe: the step's, and the file's `illustrations`.
+    let stepIlls:LessonIllustration[]=[],fileIlls:LessonIllustration[]=[];
     let drawnStructure:unknown=null,drawnRecipe:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
     // The generated illustrations as drawn now: for a walk-through to point at (presenter.ts) and for their asks.
     let drawnIllustrations:{id:string;title:string;diagram:Record<string,unknown>;rendered:DrawnDiagram;host:HTMLElement;unask:()=>void}[]=[];
@@ -335,11 +341,11 @@ export function setupCodePanel(): void {
     });
     // Ask AI about a hovered element; and the chat's context: the diagram itself while this tab shows it, else only
     // that there is one for the open file.
-    const STRUCTURE_PLACE='the Code panel\'s Illustration tab (the Structure tab)';
+    const STRUCTURE_PLACE='the Code panel\'s Illustration tab (the Structure tab)',STEP_PLACE=`${STRUCTURE_PLACE}, the step's own`;
     enableStructureAsk(structPane,()=>selected&&drawnDiagram?{rendered:drawnDiagram,place:{where:STRUCTURE_PLACE,path:selected.path}}:null);
     registerStructureSurface('code-panel',()=>{
         // The lesson's own diagram; without one, the first generated illustration on the tab (so the chat knows of it).
-        const diagram=selected?.structure??drawnIllustrations[0]?.diagram??null;
+        const diagram=selected?.structure??(fileIlls.length?null:drawnIllustrations[0]?.diagram)??null;
         if(!selected||!diagram)return null;
         const box=structPane.getBoundingClientRect();
         const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
@@ -349,11 +355,19 @@ export function setupCodePanel(): void {
     });
     // The step's own illustration, in the chat's context too. Never veiled: it is the lesson's picture, not the code's solution.
     registerStructureSurface('code-panel-step',()=>{
-        const diagram=stepDiagram();
+        const [diagram,...more]=stepDiagrams();
         if(!diagram)return null;
         const box=structPane.getBoundingClientRect();
         const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
-        return {where:`${STRUCTURE_PLACE}, drawn first`,path:stepName(),title:String(diagram.title??''),visible,diagram};
+        return {where:STEP_PLACE,path:stepName(),title:String(diagram.title??''),visible,diagram,...(more.length?{more}:{})};
+    });
+    // The file's further illustrations, in the chat's context too; hidden with the code, as they may show the solution.
+    registerStructureSurface('code-panel-more',()=>{
+        const [diagram,...more]=moreIllustrations(selected);
+        if(!selected||!diagram||veiled)return null;
+        const box=structPane.getBoundingClientRect();
+        const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
+        return {where:STRUCTURE_PLACE,path:selected.path,title:String(diagram.title??''),visible,diagram,...(more.length?{more}:{})};
     });
     // The recipe drawn above the illustration, in the chat's context too: whole while the tab shows it.
     registerStructureSurface('code-panel-recipe',()=>{
@@ -369,12 +383,14 @@ export function setupCodePanel(): void {
     const veilNote=document.createElement('div');veilNote.className='code-structure-veil';
     veilNote.textContent='Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.';
     function paintStructureVeil(){
-        if(!selected||(!drawnDiagram&&!drawnRecipeIll))return;
+        if(!selected||(!drawnDiagram&&!drawnRecipeIll&&!fileIlls.length))return;
         // The structure and its recipe alike: each as far as Type along has revealed it.
         const shown=veiled?structureRevealed(selected.path,false)??[]:'all',recipeShown=veiled?structureRevealed(selected.path,true)??[]:'all';
         if(drawnDiagram)discloseStructure(drawnDiagram,shown,shown!=='all',{animate:settings.animateReveals});
         if(drawnRecipeIll)discloseStructure(drawnRecipeIll.rendered,recipeShown,recipeShown!=='all',{animate:settings.animateReveals});
-        if((drawnDiagram&&shown!=='all')||(drawnRecipeIll&&recipeShown!=='all'))structPane.prepend(veilNote);else veilNote.remove();
+        // Type along reveals only the file's own diagram: its others stay outlines until the code shows.
+        for(const ill of fileIlls)discloseStructure(ill.rendered,veiled?[]:'all',veiled,{animate:settings.animateReveals});
+        if((fileIlls.length&&veiled)||(drawnDiagram&&shown!=='all')||(drawnRecipeIll&&recipeShown!=='all'))structPane.prepend(veilNote);else veilNote.remove();
     }
     window.addEventListener('algebench:structurereveal',()=>paintStructureVeil());
     // The animations pinned for this step (structure/animation-store.ts): listed under the Animation tab's ⋯; one
@@ -542,10 +558,10 @@ export function setupCodePanel(): void {
             return drawnDiagram?{path:selected.path,rendered:drawnDiagram,host:structPane}:null;
         },
         illustrations(){
-            if(!selected&&!stepDiagram())return [];
+            if(!selected&&!stepDiagrams().length)return [];
             renderStructurePane();
             // The recipe first (it is drawn first), so a walk-through of it points at it, not at the illustration.
-            return [...(drawnStepIll?[drawnStepIll]:[]),...(drawnRecipeIll?[drawnRecipeIll]:[]),...drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}))];
+            return [...stepIlls,...(drawnRecipeIll?[drawnRecipeIll]:[]),...(veiled?[]:fileIlls),...drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}))];
         },
         reveal(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
@@ -557,7 +573,7 @@ export function setupCodePanel(): void {
         shown(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
             const on=topView==='structure'&&!showingJson&&!structPane.hidden&&!!panel?.classList.contains('open')&&!!tab?.classList.contains('active');
-            return on&&selected&&(selected.structure||drawnIllustrations.length||drawnStepIll)?selected.path:'';
+            return on&&selected&&(selected.structure||drawnIllustrations.length||stepIlls.length||fileIlls.length)?selected.path:'';
         },
     };
     codeViewHooks={
@@ -580,7 +596,7 @@ export function setupCodePanel(): void {
             openCodePanel('structure');
             if(showingJson)structJsonBtn.click();
             renderStructurePane();
-            const target=structPane.querySelector<HTMLElement>(kind==='step'?':scope > .code-step-diagram':kind==='recipe'?':scope > .code-recipe':':scope > .sv-figure');
+            const target=structPane.querySelector<HTMLElement>(kind==='step'?':scope > .code-step-diagram, :scope > .code-step-more':kind==='recipe'?':scope > .code-recipe':':scope > .sv-figure, :scope > .code-more-diagram:not(.code-step-more)');
             if(!target)return;
             target.scrollIntoView({block:'start',behavior:'smooth'});
             target.tabIndex=-1;target.focus({preventScroll:true});
@@ -591,18 +607,20 @@ export function setupCodePanel(): void {
     };
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
-        const diagram=selected?.structure,recipe=selected?.recipe,added=addedFor(selected?.path),addedNow=JSON.stringify(added),own=stepDiagram();
-        if(diagram===drawnStructure&&recipe===drawnRecipe&&own===drawnStep&&addedNow===drawnAdded&&structPane.childElementCount)return;
-        drawnStep=own;drawnStructure=diagram;drawnRecipe=recipe;drawnAdded=addedNow;
+        const diagram=selected?.structure,recipe=selected?.recipe,added=addedFor(selected?.path),addedNow=JSON.stringify(added),own=stepDiagrams(),more=moreIllustrations(selected);
+        const ownNow=`${state.currentSceneIndex}/${state.currentStepIndex}/${JSON.stringify(own)}`,moreNow=JSON.stringify(more);
+        if(diagram===drawnStructure&&recipe===drawnRecipe&&ownNow===drawnStep&&moreNow===drawnMore&&addedNow===drawnAdded&&structPane.childElementCount)return;
+        drawnStep=ownNow;drawnMore=moreNow;drawnStructure=diagram;drawnRecipe=recipe;drawnAdded=addedNow;
         // The kept list follows the file shown.
         pinnedIllustrations.refresh();
         // The generated ones drawn before go (their hover Ask-AI with them).
         for(const ill of drawnIllustrations)ill.unask();
         drawnIllustrations=[];
-        stepUnask?.();stepUnask=null;drawnStepIll=null;
+        for(const ill of [...stepIlls,...fileIlls])ill.unask();
+        stepIlls=[];fileIlls=[];
         if(!diagram){
             drawnDiagram=null;
-            if(!added.length&&!recipe&&!own){
+            if(!added.length&&!recipe&&!own.length&&!more.length){
                 const empty=document.createElement('div');empty.className='code-structure-empty';
                 empty.textContent=selected?`No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").`
                     :files.length?'Open a code file to see its structure.':'This lesson has no code files, so nothing to illustrate yet.';
@@ -613,7 +631,7 @@ export function setupCodePanel(): void {
             drawnDiagram=drawDiagram(structPane,diagram);
             paintStructureVeil();
             // The lesson's own: copy, JSON and notebook on its title row (it is not kept or taken off).
-            illustrationTools(structPane,diagram as unknown as Record<string,unknown>,null);
+            illustrationTools(structPane,diagram as unknown as Record<string,unknown>,null,{standard:'structure'});
         }
         // The file's Algorithm Recipe first, over its illustration: the steps as a short cheat sheet to rebuild the code
         // from memory, drawn by the same renderer (a structure diagram in the file's `recipe`).
@@ -623,21 +641,23 @@ export function setupCodePanel(): void {
             const box=document.createElement('section');box.className='code-recipe';
             structPane.prepend(box);
             const rendered=drawDiagram(box,recipe);
-            illustrationTools(box,recipe as unknown as Record<string,unknown>,null);
+            illustrationTools(box,recipe as unknown as Record<string,unknown>,null,{standard:'recipe'});
             const title=`Algorithm Recipe: ${String(recipe.title??selected?.path??'')}`;
             drawnRecipeIll={id:'recipe',title,rendered,host:box};
             paintStructureVeil();
             recipeUnask=enableStructureAsk(box,()=>selected?{rendered,place:{where:`${STRUCTURE_PLACE}, drawn first, above the illustration`,path:selected.path,title:String(recipe.title??''),recipe:true}}:null);
         }
         // The step's own illustration over both: it is about where the learner is now.
-        if(own){
-            const box=document.createElement('section');box.className='code-step-diagram';
-            structPane.prepend(box);
-            const rendered=drawDiagram(box,own),title=String(own.title??''),place={where:`${STRUCTURE_PLACE}, drawn first`,path:stepName(),...(title?{title}:{})};
-            illustrationTools(box,own,null,true);
-            drawnStepIll={id:'step',title,rendered,host:box};
-            stepUnask=enableStructureAsk(box,()=>({rendered,place}));
-        }
+        const first=stepDiagram()?1:0;
+        stepIlls=[...drawLessonIllustrations(own.slice(0,first),'code-step-diagram','step',STEP_PLACE,stepName(),true),
+            ...drawLessonIllustrations(own.slice(first),'code-more-diagram code-step-more','step-more',STEP_PLACE,stepName(),true)];
+        structPane.prepend(...stepIlls.slice(0,first).map(ill=>ill.host));
+        // The further ones (`illustrations`) after the standard ones, the structure and the recipe: the step's, then the
+        // file's, over what was made here.
+        structPane.append(...stepIlls.slice(first).map(ill=>ill.host));
+        fileIlls=drawLessonIllustrations(more,'code-more-diagram','more',STRUCTURE_PLACE,selected?.path??'',false);
+        structPane.append(...fileIlls.map(ill=>ill.host));
+        if(fileIlls.length)paintStructureVeil();
         added.forEach((d,k)=>{
             const box=document.createElement('section');box.className='code-added-diagram';
             const id=illustrationIdOf(d);box.dataset.ill=id;
@@ -652,17 +672,32 @@ export function setupCodePanel(): void {
         });
         void paintIllustrationPins();
     }
+    /** The lesson's illustrations of one owner (the step, or the open file), each in its own box with its tools, its type as
+     *  a tag and its Ask AI. Ids for a walk-through: `step`, `more`, `more-2`, …. The caller places the boxes. */
+    function drawLessonIllustrations(list:Diagram[],cls:string,idBase:string,where:string,path:string,ofStep:boolean):LessonIllustration[]{
+        return list.map((d,k)=>{
+            const box=document.createElement('section');box.className=cls;
+            const rendered=drawDiagram(box,d),title=String(d.title??''),place={where,path,...(title?{title}:{})};
+            illustrationTools(box,d,null,{ofStep,standard:cls==='code-step-diagram'?'structure':''});
+            return {id:k?`${idBase}-${k+1}`:idBase,title,rendered,host:box,unask:enableStructureAsk(box,()=>ofStep||!veiled?{rendered,place}:null)};
+        });
+    }
     /**
      * An illustration's own tools on its title row, right-aligned (as its ✦ Ask-AI is): copy as JSON, show as JSON (in
      * place of the drawing), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
      * is kept) and × (off the tab; a kept one stays kept).
      */
-    function illustrationTools(host:HTMLElement,d:Record<string,unknown>,own:{id:string;takeOff:()=>void}|null,ofStep=false){
+    function illustrationTools(host:HTMLElement,d:Record<string,unknown>,own:{id:string;takeOff:()=>void}|null,{ofStep=false,standard=''}:{ofStep?:boolean;standard?:'structure'|'recipe'|''}={}){
         const figure=host.querySelector<HTMLElement>(':scope > .sv-figure');
         if(!figure)return;
         let row=figure.querySelector<HTMLElement>(':scope > .sv-title');
         if(!row){row=document.createElement('figcaption');row.className='sv-title';figure.prepend(row);}
         row.classList.add('sv-title-row');
+        // What it is, as a tag: its own type, else which of the standard ones it is (structure, recipe).
+        const type=typeof d.type==='string'&&d.type?d.type:standard;
+        if(type){
+            const tag=document.createElement('span');tag.className='sv-type-tag';tag.textContent=type.replace(/-/g,' ');row.append(tag);
+        }
         const tools=document.createElement('span');tools.className='sv-title-tools';
         const json=()=>JSON.stringify(d,null,2);
         const copy=copyButton('code-added-copy','Copy this illustration as JSON',json);

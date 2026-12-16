@@ -399,6 +399,13 @@
           "$ref": "#/$defs/structureDiagram",
           "description": "The step's own illustration, for a step with no code file of its own or one whose picture differs from its file's: drawn first on the Code panel's Illustration tab while the step is shown, and previewed on its row in the scene tree."
         },
+        "illustrations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/structureDiagram"
+          },
+          "description": "More illustrations of the step, as many as it needs, each a structure diagram like `structure` with its own title and caption, and optionally a type (state, sequence, flow). Drawn on the Illustration tab after the standard ones (the structure and the recipe), in this order."
+        },
         "codeRef": {
           "$ref": "#/$defs/codeRef",
           "description": "Overrides the scene codeRef while this step is shown, e.g. a step that plays its own data table: the Code panel follows this file and line instead."
@@ -3741,6 +3748,13 @@
           "$ref": "#/$defs/structureDiagram",
           "description": "A diagram of the data structures this file works on, shown in the Code tab's Structure view."
         },
+        "illustrations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/structureDiagram"
+          },
+          "description": "More illustrations of this file, as many as it needs, each a structure diagram like `structure` with its own title and caption, and optionally a type (state, sequence, flow). Drawn on the Illustration tab after the standard ones (the structure and the recipe) and the step's own `illustrations`, in this order."
+        },
         "recipe": {
           "$ref": "#/$defs/structureDiagram",
           "description": "The file's Algorithm Recipe: its procedure as a minimal ordered list of action steps (initialize, loop, update, return) a learner can glance at and rebuild the algorithm from memory, without its code or an example. A structure diagram, usually a column of boxes joined by arrows (a loop or branch only where essential), with a one-sentence mnemonic as its caption. Shown first on the Code tab's Illustration tab, above the illustration."
@@ -6631,6 +6645,11 @@
       "type": "object",
       "description": "A declarative diagram of the data structures a piece of code works on (docs/structure-diagrams.md). Authors say what to draw and how it relates; the engine decides geometry, routing and styling.",
       "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn."
+        },
         "title": {
           "type": "string"
         },

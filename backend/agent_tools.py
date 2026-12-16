@@ -1368,6 +1368,9 @@ def pseudocode_active_section(path, scope, section, of):
 
 
 STRUCTURE_MAX_CHARS = 12_000
+# A step or a file may carry any number of illustrations: this many on screen go in, within one budget.
+STRUCTURE_MAX_SHOWN = 12
+STRUCTURE_TOTAL_CHARS = 48_000
 
 
 def structure_section(structure):
@@ -1380,10 +1383,14 @@ def structure_section(structure):
     if not isinstance(structure, dict):
         return None
     state, blocks = [], []
-    # Up to four: the Code panel's illustration and the recipe drawn above it, and Type along's (Visual Cue and its recipe).
-    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:4]:
+    # The Code panel's illustrations (the step's, the file's, its recipe) and Type along's (Visual Cue and its recipe).
+    left = STRUCTURE_TOTAL_CHARS
+    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:STRUCTURE_MAX_SHOWN]:
         path, where = str(s.get('path') or '')[:200], str(s.get('where') or 'the Code panel')[:120]
-        diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
+        diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:min(STRUCTURE_MAX_CHARS, left)]
+        left -= len(diagram)
+        name = str(s.get('title') or '')[:120]
+        named = f'"{name}" of ' if name else ''
         if s.get('recipe'):
             # The file's Algorithm Recipe: its steps as a cheat sheet, drawn first, above its illustration.
             state.append(f"- **Algorithm Recipe on screen:** `{path}`, in {where}: the code's steps as a short cheat sheet "
@@ -1391,7 +1398,7 @@ def structure_section(structure):
             blocks.append(f"\n## Algorithm Recipe\n`{path}` as drawn in {where} (a diagram JSON: its steps as boxes, "
                           f"loops as framed groups, arrows between steps; the caption is its mnemonic).\n```json\n{diagram}\n```")
             continue
-        state.append(f"- **Structure diagram on screen:** `{path}`, in {where} (the user may call it an illustration). It is under Structure Diagram below.")
+        state.append(f"- **Structure diagram on screen:** {named}`{path}`, in {where} (the user may call it an illustration). It is under Structure Diagram below.")
         note = ''
         mode = s.get('mode')
         if mode in ('hidden', 'partial'):
@@ -1402,7 +1409,7 @@ def structure_section(structure):
                        "; the rest is hidden") + ". Answer about what they see. Never describe, name or quote a part "
                     "they can't see yet: it is theirs to build. If they ask what comes next, point them to the Hint "
                     "button or the Full view rather than telling them.")
-        blocks.append(f"\n## Structure Diagram\n`{path}` as drawn in {where} (the lesson's diagram JSON: shapes, their "
+        blocks.append(f"\n## Structure Diagram\n{named}`{path}` as drawn in {where} (the lesson's diagram JSON: shapes, their "
                       f"element addresses, links, pointers, ranges).{note}\n```json\n{diagram}\n```")
     shown = {str(x.get('path')) for x in (structure.get('visible') or []) if isinstance(x, dict)}
     for a in [x for x in (structure.get('available') or []) if isinstance(x, dict)][:4]:

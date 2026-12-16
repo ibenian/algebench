@@ -138,9 +138,10 @@ export function pseudoPair(file: CodeFile, files: readonly CodeFile[], prefer?: 
  */
 export function withPairedVisuals(files: readonly CodeFile[]): CodeFile[] {
     return files.map(file => {
-        if (!isPseudoPath(file.path) || (file.structure && file.recipe)) return file;
+        if (!isPseudoPath(file.path) || (file.structure && file.recipe && file.illustrations)) return file;
         const code = pseudoPair(file, files);
-        if (!code || (!code.structure && !code.recipe)) return file;
-        return {...file, ...(!file.structure && code.structure ? {structure: code.structure} : {}), ...(!file.recipe && code.recipe ? {recipe: code.recipe} : {})};
+        if (!code || (!code.structure && !code.recipe && !code.illustrations)) return file;
+        return {...file, ...(!file.structure && code.structure ? {structure: code.structure} : {}), ...(!file.recipe && code.recipe ? {recipe: code.recipe} : {}),
+            ...(!file.illustrations && code.illustrations ? {illustrations: code.illustrations} : {})};
     });
 }

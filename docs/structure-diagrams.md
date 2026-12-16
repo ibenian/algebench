@@ -40,6 +40,18 @@ code file of its own, or one whose picture differs from the file's (the same SQL
 Illustration tab draws it first, above the open file's recipe and illustration, and the step's row in the scene tree
 previews it. `scripts/database_lab/illustrations.mjs` draws one for every step of the Database Systems Laboratory.
 
+**More than one.** A step or a code file may also carry `illustrations`, a list beside its `structure`: as many further
+diagrams as it needs, each exactly like a `structure`, with its own title and caption. They are drawn after the standard
+ones, the structure and the recipe, in order (the step's, then the file's), each with its own tools and Ask AI. Any diagram may say what it is with `type` (`state`, `sequence`, `flow`, …: any
+lowercase word), shown as a tag beside its title; it does not change the drawing. The standard ones are tagged
+`structure` and `recipe` unless they name a type. The database lab's *How a lock changes,
+at each isolation level* step has a table as its `structure` and five state diagrams as its `illustrations`.
+
+```json
+{"id": "lock-states", "structure": {"title": "…", "items": []},
+ "illustrations": [{"type": "state", "title": "Read Committed", "items": []}, {"type": "sequence", "title": "…", "items": []}]}
+```
+
 ## The diagram
 
 | field | what it is |
@@ -51,6 +63,7 @@ previews it. `scripts/database_lab/illustrations.mjs` draws one for every step o
 | `ranges` | a span of elements: a bracket, a dashed box or a shade |
 | `highlights` | emphasis on elements: `fill` (tint) or `outline` (a ring) |
 | `title`, `caption` | text over and under the drawing |
+| `type` | what kind of picture it is, a tag beside the title (`state`, `sequence`, …) |
 | `legend` | what the symbols stand for: `["n: the words in the list", "L: the length of a word"]` (or `{"n": "…"}`), a short key under the caption, shown in every Visual Cue mode. Animations carry one too (the expert's `legend`, kept on the scene) and show it under the stage |
 | `given` | Visual Cue: the elements shown from the start, before the learner's code reveals any (the problem's inputs) |
 

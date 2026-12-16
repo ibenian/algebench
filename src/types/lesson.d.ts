@@ -2853,6 +2853,10 @@ export interface Step {
    */
   descriptionExpr?: string;
   structure?: StructureDiagram;
+  /**
+   * More illustrations of the step, as many as it needs, each a structure diagram like `structure` with its own title and caption, and optionally a type (state, sequence, flow). Drawn on the Illustration tab after the standard ones (the structure and the recipe), in this order.
+   */
+  illustrations?: StructureDiagram1[];
   codeRef?: CodeRef3;
 }
 /**
@@ -2994,6 +2998,10 @@ export interface VirtualTime {
  * The step's own illustration, for a step with no code file of its own or one whose picture differs from its file's: drawn first on the Code panel's Illustration tab while the step is shown, and previewed on its row in the scene tree.
  */
 export interface StructureDiagram {
+  /**
+   * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
+   */
+  type?: string;
   title?: string;
   caption?: string;
   /**
@@ -5736,6 +5744,68 @@ export interface StructureHighlight {
   style?: 'fill' | 'outline';
 }
 /**
+ * A declarative diagram of the data structures a piece of code works on (docs/structure-diagrams.md). Authors say what to draw and how it relates; the engine decides geometry, routing and styling.
+ */
+export interface StructureDiagram1 {
+  /**
+   * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
+   */
+  type?: string;
+  title?: string;
+  caption?: string;
+  /**
+   * What the symbols in the figure stand for, a short key under the caption: ["n: the words in the list"], or {"n": "the words in the list"}.
+   */
+  legend?:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string, string]
+    | {
+        [k: string]: string;
+      };
+  /**
+   * How the top-level items are arranged (default column).
+   */
+  layout?: 'row' | 'column' | 'grid';
+  gap?: 'sm' | 'md' | 'lg';
+  align?: 'start' | 'center' | 'end';
+  columns?: number;
+  /**
+   * @minItems 1
+   */
+  items: [StructureShape, ...StructureShape[]];
+  /**
+   * Visual Cue: the elements shown from the start, before the learner's code reveals any (the inputs the problem gives). Everything else appears as the coach reveals it.
+   */
+  given?: string[];
+  /**
+   * Relationships drawn as routed arrows between any two addressed elements; from/to may list several (one-to-many).
+   */
+  links?: StructureLink[];
+  /**
+   * Named pointers (i, lo, mid, head) pointing at an element from a side.
+   */
+  pointers?: StructurePointer[];
+  /**
+   * A span of elements from one to another: a bracket under it (default), a dashed box around it, or a shade behind it.
+   */
+  ranges?: StructureRange[];
+  /**
+   * Emphasis on elements: fill (tint the element) or outline (a ring around it).
+   */
+  highlights?: StructureHighlight[];
+}
+/**
  * Overrides the scene codeRef while this step is shown, e.g. a step that plays its own data table: the Code panel follows this file and line instead.
  */
 export interface CodeRef3 {
@@ -5985,17 +6055,25 @@ export interface CodeFile {
       }[]
     ];
   }[];
-  structure?: StructureDiagram1;
-  recipe?: StructureDiagram2;
+  structure?: StructureDiagram2;
+  /**
+   * More illustrations of this file, as many as it needs, each a structure diagram like `structure` with its own title and caption, and optionally a type (state, sequence, flow). Drawn on the Illustration tab after the standard ones (the structure and the recipe) and the step's own `illustrations`, in this order.
+   */
+  illustrations?: StructureDiagram1[];
+  recipe?: StructureDiagram3;
   /**
    * Hyper-comments the Code tab shows on hover, under a symbol's value as documentation. An entry with a name documents that variable, function, class or expression key (as the code writes it, without spaces) wherever it appears; with line/endLine too it documents it only on those lines, overriding the file-wide entry (a local name hiding an outer one). An entry without a name documents a region: lines line–endLine (a block), or columns col–endCol of that line (an expression); pointing at it shows a faint dotted underline and the text. The reader can turn them off in the Code tab's view settings.
    */
   annotations?: CodeAnnotation[];
 }
 /**
- * A diagram of the data structures this file works on, shown in the Code tab's Structure view.
+ * A declarative diagram of the data structures a piece of code works on (docs/structure-diagrams.md). Authors say what to draw and how it relates; the engine decides geometry, routing and styling.
  */
-export interface StructureDiagram1 {
+export interface StructureDiagram2 {
+  /**
+   * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
+   */
+  type?: string;
   title?: string;
   caption?: string;
   /**
@@ -6051,9 +6129,13 @@ export interface StructureDiagram1 {
   highlights?: StructureHighlight[];
 }
 /**
- * The file's Algorithm Recipe: its procedure as a minimal ordered list of action steps (initialize, loop, update, return) a learner can glance at and rebuild the algorithm from memory, without its code or an example. A structure diagram, usually a column of boxes joined by arrows (a loop or branch only where essential), with a one-sentence mnemonic as its caption. Shown first on the Code tab's Illustration tab, above the illustration.
+ * A declarative diagram of the data structures a piece of code works on (docs/structure-diagrams.md). Authors say what to draw and how it relates; the engine decides geometry, routing and styling.
  */
-export interface StructureDiagram2 {
+export interface StructureDiagram3 {
+  /**
+   * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
+   */
+  type?: string;
   title?: string;
   caption?: string;
   /**

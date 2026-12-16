@@ -7,7 +7,7 @@
 import { RECIPE_ICON, ILLUSTRATION_ICON } from '/icons.js';
 import { renderStructure } from '/structure/view.js';
 import { focusIllustration } from '/code-panel.js';
-import { previewDiagram, stepCodeFile, stepIllustration, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
+import { previewDiagram, stepCodeFile, stepIllustrations, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
 
 const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
     { kind: 'recipe', icon: RECIPE_ICON, name: 'Algorithm Recipe' },
@@ -114,7 +114,7 @@ export function stepPreviewIcons(spec: PreviewSpec, sceneIdx: number, stepIdx: n
     for (const k of KINDS.filter(x => kinds.includes(x.kind))) {
         const b = document.createElement('button');b.type = 'button';b.className = `tree-step-preview tree-step-preview-${k.kind}`;
         b.innerHTML = k.icon;b.setAttribute('aria-label', `Preview the ${k.name}`);b.dataset.tip = k.name;
-        const own = k.kind === 'structure' && !!stepIllustration(spec, sceneIdx, stepIdx);
+        const own = k.kind === 'structure' && stepIllustrations(spec, sceneIdx, stepIdx).length > 0;
         const go = () => {
             navigate();
             if (own) focusIllustration('step', '', {scene: sceneIdx, step: stepIdx});
