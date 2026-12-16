@@ -46,7 +46,7 @@ const lockPicture = ({ title, held, asks, label, cell, tone, caption }) => {
     };
 };
 const leaf = (choose, why, tone) => ({ choose, why, tone });
-const PAIR_TONE = { deadlock: 'warn', 'update lost': 'bad', 'one aborted': 'warn' };
+const PAIR_TONE = { 'deadlock, one aborted': 'warn', 'update lost': 'bad', 'one aborted': 'warn' };
 const LOCKS = {
     'two-transactions': {
         title: 'How it ends when T1 and T2 meet', layout: 'column', gap: 'lg', align: 'center',

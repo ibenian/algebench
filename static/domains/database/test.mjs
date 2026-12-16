@@ -351,17 +351,19 @@ test('the isolation level decides whether a read locks and when S is released; X
 test('two transactions on one row: the state of the pair, and how it ends, at each level', () => {
     const at = id => lab.SCENARIOS.findIndex(s => s.id === id);
     const way = (id, guard) => [...api.dbGuardTrace(at(id), guard, api.dbOrder(at(id)))].map(r => r.pairPath.join('>')).filter(p => p.includes('>'));
-    const [RU, RC, RR, SI, SER] = [1, 2, 3, 4, 5], queue = ['none>x', 'x>xw', 'xw>turn', 'turn>released'];
-    assert.deepEqual(way('lock-upgrade', RR), ['none>s', 's>ss', 'ss>ssw', 'ssw>dead', 'dead>turn', 'turn>released']);
+    const [RU, RC, RR, SI, SER] = [1, 2, 3, 4, 5], queue = ['none>x', 'x>xw', 'xw>turn'], lost = 'turn>released>lost';
+    assert.deepEqual(way('lock-upgrade', RR), ['none>s', 's>ss', 'ss>ssw', 'ssw>dead>aborted', 'dead>turn', 'turn>released']);
     assert.deepEqual(way('lock-upgrade', SER), way('lock-upgrade', RR));
-    assert.deepEqual(way('lock-upgrade', RU), queue);
-    assert.deepEqual(way('lock-upgrade', RC), ['none>s>released', 'none>s>released', ...queue]);
+    assert.deepEqual(way('lock-upgrade', RU), [...queue, lost]);
+    assert.deepEqual(way('lock-upgrade', RC), ['none>s>released', 'none>s>released', ...queue, lost]);
+    // Two who only write lose nothing: the second never read the first one's row.
+    for (const g of [RU, RC, RR]) assert.deepEqual(way('exclusive-exclusive', g), [...queue, 'turn>released']);
     assert.deepEqual(way('lock-upgrade', SI), ['none>x', 'x>xw', 'xw>turn', 'turn>aborted']);
     assert.deepEqual(way('shared-exclusive', RR), ['none>s', 's>sw', 'sw>turn', 'turn>released']);
     assert.deepEqual(way('shared-shared', RR), ['none>s', 's>ss', 'ss>s', 's>released']);
-    // Nothing is locked without isolation, and somebody waits exactly when the state says so.
+    // Nothing is locked without isolation, so an update is simply lost; and somebody waits exactly when the state says so.
     for (const id of ['shared-shared', 'shared-exclusive', 'exclusive-shared', 'exclusive-exclusive', 'lock-upgrade']) {
-        assert.deepEqual(way(id, 0), []);
+        assert.deepEqual(way(id, 0), id === 'lock-upgrade' ? ['none>lost'] : []);
         for (const g of [RU, RC, RR, SI, SER]) for (const r of api.dbGuardTrace(at(id), g, api.dbOrder(at(id))))
             assert.equal(['sw', 'xw', 'ssw'].includes(r.pairPath.at(-1)), r.flow_wait === 1 && !/T\d commits/.test(r.text) && !/Deadlock/.test(r.text), `${id} ${g} t${r.tick}`);
     }

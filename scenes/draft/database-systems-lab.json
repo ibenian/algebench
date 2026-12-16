@@ -29615,7 +29615,7 @@
           },
           {
             "id": "two-transactions",
-            "text": "Now **both transactions together**: each box is what the two of them do on one row, and the lit box is where they are now. Here, at **Repeatable Read**, both read and then both want to write: **deadlock**. Press ▶, then move **Isolation**. At *Read Committed* there is no way to a deadlock, but one update is lost. At *Snapshot* the second writer is **aborted** instead. Move **Access** to take another way through the diagram."
+            "text": "Now **both transactions together**: each box is what the two of them do on one row, and the lit box is where they are now. Here, at **Repeatable Read**, both read and then both want to write: **deadlock**, so the database **aborts one** and the other goes on. Press ▶, then move **Isolation**. At *Read Committed* there is no way to a deadlock, but one update is lost. At *Snapshot* the second writer is **aborted** too, but without a deadlock: the row has changed. Move **Access** to take another way through the diagram."
           }
         ]
       },
@@ -31582,9 +31582,9 @@
         {
           "id": "two-transactions",
           "title": "When two transactions meet, at each isolation level",
-          "description": "Now **both transactions together**: each box is what the two of them do on one row, and the lit box is where they are now. Here, at **Repeatable Read**, both read and then both want to write: **deadlock**. Press ▶, then move **Isolation**. At *Read Committed* there is no way to a deadlock, but one update is lost. At *Snapshot* the second writer is **aborted** instead. Move **Access** to take another way through the diagram.",
+          "description": "Now **both transactions together**: each box is what the two of them do on one row, and the lit box is where they are now. Here, at **Repeatable Read**, both read and then both want to write: **deadlock**, so the database **aborts one** and the other goes on. Press ▶, then move **Isolation**. At *Read Committed* there is no way to a deadlock, but one update is lost. At *Snapshot* the second writer is **aborted** too, but without a deadlock: the row has changed. Move **Access** to take another way through the diagram.",
           "descriptionExpr": "dbCaption(frame, dataTable('db'), dataTable('guides', 7, 'text'))",
-          "prompt": "This is the summary of the scene: the joint state of two transactions on one row, with one state diagram per isolation level, chosen by the Isolation slider. Have the learner play \"both read, then both write\" at every level and name the ending: a lost update at Read Uncommitted and Read Committed, a deadlock at Repeatable Read and Serializable, an abort at Snapshot. Ask which states exist at one level and not at another, and why (how long S is held decides it). The Access and Schedule sliders take other ways through the same diagram.",
+          "prompt": "This is the summary of the scene: the joint state of two transactions on one row, with one state diagram per isolation level, chosen by the Isolation slider. Have the learner play \"both read, then both write\" at every level and name the ending: a lost update at Read Uncommitted and Read Committed, a deadlock that ends with one of them aborted at Repeatable Read and Serializable, an abort without a deadlock at Snapshot. Keep cause and result apart: the deadlock is why, the abort is how the database ends it. Ask which states exist at one level and not at another, and why (how long S is held decides it). The Access and Schedule sliders take other ways through the same diagram.",
           "camera": {
             "position": [
               0,
@@ -31767,6 +31767,31 @@
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'xw')"
                 },
                 {
+                  "id": "lost",
+                  "label": "UPDATE LOST",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "e-down",
+                      "side": "right",
+                      "offset": -0.45
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'lost', 'one write is erased')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'lost')"
+                },
+                {
                   "id": "turn",
                   "label": "THE WAITER GOES ON",
                   "kind": "processor",
@@ -31820,6 +31845,11 @@
                       "id": "e",
                       "side": "right",
                       "offset": 0
+                    },
+                    {
+                      "id": "w-down",
+                      "side": "left",
+                      "offset": -0.45
                     }
                   ],
                   "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
@@ -31880,7 +31910,20 @@
                   "label": "commit"
                 },
                 {
-                  "id": "x-released-4",
+                  "id": "released-lost-4",
+                  "from": {
+                    "block": "released",
+                    "port": "w-down"
+                  },
+                  "to": {
+                    "block": "lost",
+                    "port": "e-down"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'released', 'lost')",
+                  "label": "old value used"
+                },
+                {
+                  "id": "x-released-5",
                   "from": {
                     "block": "x",
                     "port": "s-right"
@@ -32042,6 +32085,31 @@
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'xw')"
                 },
                 {
+                  "id": "lost",
+                  "label": "UPDATE LOST",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "e-down",
+                      "side": "right",
+                      "offset": -0.45
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'lost', 'one write is erased')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'lost')"
+                },
+                {
                   "id": "turn",
                   "label": "THE WAITER GOES ON",
                   "kind": "processor",
@@ -32097,9 +32165,14 @@
                       "offset": 0
                     },
                     {
-                      "id": "w",
+                      "id": "w-up",
                       "side": "left",
-                      "offset": 0
+                      "offset": 0.45
+                    },
+                    {
+                      "id": "w-down",
+                      "side": "left",
+                      "offset": -0.45
                     }
                   ],
                   "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
@@ -32180,13 +32253,26 @@
                   },
                   "to": {
                     "block": "released",
-                    "port": "w"
+                    "port": "w-up"
                   },
                   "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'released')",
                   "label": "row read"
                 },
                 {
-                  "id": "x-released-6",
+                  "id": "released-lost-6",
+                  "from": {
+                    "block": "released",
+                    "port": "w-down"
+                  },
+                  "to": {
+                    "block": "lost",
+                    "port": "e-down"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'released', 'lost')",
+                  "label": "old value used"
+                },
+                {
+                  "id": "x-released-7",
                   "from": {
                     "block": "x",
                     "port": "s-right"
@@ -32488,13 +32574,43 @@
                       "offset": 0
                     },
                     {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
                       "id": "e",
                       "side": "right",
                       "offset": 0
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'dead', 'one is aborted')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'dead', 'both wait for ever')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'dead')"
+                },
+                {
+                  "id": "aborted",
+                  "label": "ABORTED",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'aborted', 'must start again')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'aborted')"
                 },
                 {
                   "id": "turn",
@@ -32562,9 +32678,9 @@
                       "offset": 0
                     },
                     {
-                      "id": "w",
+                      "id": "w-up",
                       "side": "left",
-                      "offset": 0
+                      "offset": 0.45
                     }
                   ],
                   "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
@@ -32690,7 +32806,20 @@
                   "label": "both write"
                 },
                 {
-                  "id": "dead-turn-9",
+                  "id": "dead-aborted-9",
+                  "from": {
+                    "block": "dead",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "aborted",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'dead', 'aborted')",
+                  "label": "the victim"
+                },
+                {
+                  "id": "dead-turn-10",
                   "from": {
                     "block": "dead",
                     "port": "e"
@@ -32700,10 +32829,10 @@
                     "port": "w"
                   },
                   "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'dead', 'turn')",
-                  "label": "victim out"
+                  "label": "the other"
                 },
                 {
-                  "id": "sw-turn-10",
+                  "id": "sw-turn-11",
                   "from": {
                     "block": "sw",
                     "port": "s"
@@ -32716,7 +32845,7 @@
                   "label": "commit"
                 },
                 {
-                  "id": "xw-turn-11",
+                  "id": "xw-turn-12",
                   "from": {
                     "block": "xw",
                     "port": "s"
@@ -32729,7 +32858,7 @@
                   "label": "commit"
                 },
                 {
-                  "id": "turn-released-12",
+                  "id": "turn-released-13",
                   "from": {
                     "block": "turn",
                     "port": "s"
@@ -32742,20 +32871,20 @@
                   "label": "commit"
                 },
                 {
-                  "id": "s-released-13",
+                  "id": "s-released-14",
                   "from": {
                     "block": "s",
                     "port": "s"
                   },
                   "to": {
                     "block": "released",
-                    "port": "w"
+                    "port": "w-up"
                   },
                   "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'released')",
                   "label": "commit"
                 },
                 {
-                  "id": "x-released-14",
+                  "id": "x-released-15",
                   "from": {
                     "block": "x",
                     "port": "s-right"
@@ -32893,7 +33022,7 @@
                   "kind": "store",
                   "position": [
                     2.45,
-                    -11.6,
+                    -14.5,
                     0
                   ],
                   "size": [
@@ -32914,7 +33043,7 @@
                       "offset": 0
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'aborted', 'the row has changed')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'aborted', 'must start again')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'aborted')"
                 },
                 {
@@ -33341,13 +33470,43 @@
                       "offset": 0
                     },
                     {
+                      "id": "s",
+                      "side": "bottom",
+                      "offset": 0
+                    },
+                    {
                       "id": "e",
                       "side": "right",
                       "offset": 0
                     }
                   ],
-                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'dead', 'one is aborted')",
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'dead', 'both wait for ever')",
                   "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'dead')"
+                },
+                {
+                  "id": "aborted",
+                  "label": "ABORTED",
+                  "kind": "store",
+                  "position": [
+                    2.45,
+                    -14.5,
+                    0
+                  ],
+                  "size": [
+                    4.9,
+                    1.7,
+                    0.16
+                  ],
+                  "color": "#e0675a",
+                  "ports": [
+                    {
+                      "id": "n",
+                      "side": "top",
+                      "offset": 0
+                    }
+                  ],
+                  "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'aborted', 'must start again')",
+                  "highlightExpr": "dbHit(dataTable('db', frame, 'pairPath'), 'aborted')"
                 },
                 {
                   "id": "turn",
@@ -33415,9 +33574,9 @@
                       "offset": 0
                     },
                     {
-                      "id": "w",
+                      "id": "w-up",
                       "side": "left",
-                      "offset": 0
+                      "offset": 0.45
                     }
                   ],
                   "textExpr": "dbInfo(dataTable('db', frame, 'pairInfo'), 'released', 'nobody waits')",
@@ -33543,7 +33702,20 @@
                   "label": "both write"
                 },
                 {
-                  "id": "dead-turn-9",
+                  "id": "dead-aborted-9",
+                  "from": {
+                    "block": "dead",
+                    "port": "s"
+                  },
+                  "to": {
+                    "block": "aborted",
+                    "port": "n"
+                  },
+                  "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'dead', 'aborted')",
+                  "label": "the victim"
+                },
+                {
+                  "id": "dead-turn-10",
                   "from": {
                     "block": "dead",
                     "port": "e"
@@ -33553,10 +33725,10 @@
                     "port": "w"
                   },
                   "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 'dead', 'turn')",
-                  "label": "victim out"
+                  "label": "the other"
                 },
                 {
-                  "id": "sw-turn-10",
+                  "id": "sw-turn-11",
                   "from": {
                     "block": "sw",
                     "port": "s"
@@ -33569,7 +33741,7 @@
                   "label": "commit"
                 },
                 {
-                  "id": "xw-turn-11",
+                  "id": "xw-turn-12",
                   "from": {
                     "block": "xw",
                     "port": "s"
@@ -33582,7 +33754,7 @@
                   "label": "commit"
                 },
                 {
-                  "id": "turn-released-12",
+                  "id": "turn-released-13",
                   "from": {
                     "block": "turn",
                     "port": "s"
@@ -33595,20 +33767,20 @@
                   "label": "commit"
                 },
                 {
-                  "id": "s-released-13",
+                  "id": "s-released-14",
                   "from": {
                     "block": "s",
                     "port": "s"
                   },
                   "to": {
                     "block": "released",
-                    "port": "w"
+                    "port": "w-up"
                   },
                   "activeExpr": "dbHop(dataTable('db', frame, 'pairPath'), 's', 'released')",
                   "label": "commit"
                 },
                 {
-                  "id": "x-released-14",
+                  "id": "x-released-15",
                   "from": {
                     "block": "x",
                     "port": "s-right"
@@ -33676,7 +33848,7 @@
                       "Repeatable Read",
                       "waits",
                       "waits",
-                      "deadlock"
+                      "deadlock, one aborted"
                     ],
                     "tone": "warn"
                   },
@@ -33696,7 +33868,7 @@
                       "Serializable",
                       "waits",
                       "waits",
-                      "deadlock"
+                      "deadlock, one aborted"
                     ],
                     "tone": "warn"
                   }
@@ -33742,6 +33914,15 @@
                       "tone": "warn"
                     },
                     {
+                      "id": "lost",
+                      "label": "update lost",
+                      "at": [
+                        0,
+                        5
+                      ],
+                      "tone": "bad"
+                    },
+                    {
                       "id": "turn",
                       "label": "waiter goes on",
                       "at": [
@@ -33782,6 +33963,12 @@
                       "label": "commit"
                     },
                     {
+                      "from": "released",
+                      "to": "lost",
+                      "label": "old value used",
+                      "tone": "bad"
+                    },
+                    {
                       "from": "x",
                       "to": "released",
                       "label": "commit"
@@ -33792,6 +33979,7 @@
               "legend": [
                 "one writes: holds an X lock on the row",
                 "yellow: one waits for the other",
+                "old value used: it wrote what it had computed before the other committed",
                 "commit: a transaction ends and lets its locks go"
               ],
               "caption": "A read takes no lock, so only two writers meet. The second waits, then overwrites: if both read before, one update is lost."
@@ -33838,6 +34026,15 @@
                         2
                       ],
                       "tone": "warn"
+                    },
+                    {
+                      "id": "lost",
+                      "label": "update lost",
+                      "at": [
+                        0,
+                        5
+                      ],
+                      "tone": "bad"
                     },
                     {
                       "id": "turn",
@@ -33890,6 +34087,12 @@
                       "label": "row read"
                     },
                     {
+                      "from": "released",
+                      "to": "lost",
+                      "label": "old value used",
+                      "tone": "bad"
+                    },
+                    {
                       "from": "x",
                       "to": "released",
                       "label": "commit"
@@ -33901,6 +34104,7 @@
                 "one reads: holds an S lock on the row",
                 "one writes: holds an X lock on the row",
                 "yellow: one waits for the other",
+                "old value used: it wrote what it had computed before the other committed",
                 "commit: a transaction ends and lets its locks go"
               ],
               "caption": "S ends with the read. A reader waits for a writer, never a writer for a reader. Two who read and then write can still lose an update."
@@ -33984,6 +34188,15 @@
                       "tone": "bad"
                     },
                     {
+                      "id": "aborted",
+                      "label": "one aborted",
+                      "at": [
+                        0,
+                        5
+                      ],
+                      "tone": "bad"
+                    },
+                    {
                       "id": "turn",
                       "label": "waiter goes on",
                       "at": [
@@ -34053,8 +34266,14 @@
                     },
                     {
                       "from": "dead",
+                      "to": "aborted",
+                      "label": "the victim",
+                      "tone": "bad"
+                    },
+                    {
+                      "from": "dead",
                       "to": "turn",
-                      "label": "victim out"
+                      "label": "the other"
                     },
                     {
                       "from": "sw",
@@ -34089,7 +34308,7 @@
                 "one writes: holds an X lock on the row",
                 "yellow: one waits for the other",
                 "upgrade: a reader that now wants to write",
-                "victim out: the database aborts one of the two",
+                "the victim: the one the database aborts, so that the other goes on",
                 "commit: a transaction ends and lets its locks go"
               ],
               "caption": "S stays until commit, so a writer waits for a reader, and two readers who both want to write deadlock. No update is lost."
@@ -34133,8 +34352,8 @@
                       "id": "aborted",
                       "label": "one aborted",
                       "at": [
-                        0.4,
-                        4
+                        0,
+                        5
                       ],
                       "tone": "bad"
                     },
@@ -34280,6 +34499,15 @@
                       "tone": "bad"
                     },
                     {
+                      "id": "aborted",
+                      "label": "one aborted",
+                      "at": [
+                        0,
+                        5
+                      ],
+                      "tone": "bad"
+                    },
+                    {
                       "id": "turn",
                       "label": "waiter goes on",
                       "at": [
@@ -34349,8 +34577,14 @@
                     },
                     {
                       "from": "dead",
+                      "to": "aborted",
+                      "label": "the victim",
+                      "tone": "bad"
+                    },
+                    {
+                      "from": "dead",
                       "to": "turn",
-                      "label": "victim out"
+                      "label": "the other"
                     },
                     {
                       "from": "sw",
@@ -34385,7 +34619,7 @@
                 "one writes: holds an X lock on the row",
                 "yellow: one waits for the other",
                 "upgrade: a reader that now wants to write",
-                "victim out: the database aborts one of the two",
+                "the victim: the one the database aborts, so that the other goes on",
                 "commit: a transaction ends and lets its locks go"
               ],
               "caption": "The same states as Repeatable Read on one row. It also locks the condition, so no new row can appear."

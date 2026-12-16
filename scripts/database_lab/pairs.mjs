@@ -18,8 +18,9 @@ const BLOCKS = [
     ['sw', 'WRITER WAITS', 'sw', [1.25, 2], 'worker', 'for the reader', WAITS],
     ['xw', 'THE OTHER WAITS', 'xw', [2.4, 2], 'worker', 'for the writer', WAITS],
     ['ssw', 'UPGRADE WAITS', 'ssw', [0, 3], 'worker', 'S to X, other has S', WAITS],
-    ['dead', 'DEADLOCK', 'dead', [0, 4], 'worker', 'one is aborted', ABORTED],
-    ['aborted', 'ABORTED', 'aborted', [0, 4], 'store', 'the row has changed', ABORTED],
+    ['dead', 'DEADLOCK', 'dead', [0, 4], 'worker', 'both wait for ever', ABORTED],
+    ['aborted', 'ABORTED', 'aborted', [0, 5], 'store', 'must start again', ABORTED],
+    ['lost', 'UPDATE LOST', 'lost', [0, 5], 'store', 'one write is erased', ABORTED],
     ['turn', 'THE WAITER GOES ON', 'turn', [1.5, 4], 'processor', 'it gets its lock'],
     ['released', 'RELEASED', 'released', [1.5, 5], 'store', 'nobody waits', GRANTED],
 ];
@@ -28,11 +29,11 @@ const ARROWS = {
     'none>s': ['w', 'n', 'read'], 'none>x': ['e', 'n', 'write'], 'none>aborted': ['w', 'n', 'conflict'],
     's>ss': ['s-far', 'n-right', 'other reads'], 'ss>s': ['n', 'w', 'commit'], 's>sw': ['s-right', 'n-near', 'other writes'], 's>x': ['e', 'w', 'write: upgrade'],
     'x>xw': ['s-left', 'n', 'other comes'], 'ss>ssw': ['s', 'n', 'one writes'], 'ssw>dead': ['s', 'n', 'both write'],
-    'dead>turn': ['e', 'w', 'victim out'], 'sw>turn': ['s', 'n-left', 'commit'], 'xw>turn': ['s', 'e', 'commit'],
+    'dead>aborted': ['s', 'n', 'the victim'], 'dead>turn': ['e', 'w', 'the other'], 'sw>turn': ['s', 'n-left', 'commit'], 'xw>turn': ['s', 'e', 'commit'],
     'turn>aborted': ['w', 'e', 'conflict'], 'turn>released': ['s', 'n', 'commit'],
-    's>released': ['s', 'w', 'commit'], 'x>released': ['s-right', 'e', 'commit'],
+    's>released': ['s', 'w-up', 'commit'], 'released>lost': ['w-down', 'e-down', 'old value used'], 'x>released': ['s-right', 'e', 'commit'],
 };
-const PORTS = [['s-left', 'bottom', -0.657], ['s-right', 'bottom', 0.877], ['s-far', 'bottom', -0.877], ['n-left', 'top', -0.548], ['n-near', 'top', -0.329], ['n-right', 'top', 0.657]]
+const PORTS = [['w-up', 'left', 0.45], ['w-down', 'left', -0.45], ['e-down', 'right', -0.45], ['s-left', 'bottom', -0.657], ['s-right', 'bottom', 0.877], ['s-far', 'bottom', -0.877], ['n-left', 'top', -0.548], ['n-near', 'top', -0.329], ['n-right', 'top', 0.657]]
     .map(([id, side, offset]) => ({ id, side, offset }));
 
 const movesAt = new Map();
@@ -68,8 +69,8 @@ export const PAIR_CAMERA = { position: [0, -3.6, 22.5], target: [0, -3.6, 0] };
 
 // ── The same diagrams in the Illustration tab ────────────────────────────────
 const NODES = [['none', 'no lock', [1.7, 0]], ['s', 'one reads', [0.8, 1]], ['x', 'one writes', [2.6, 1]], ['ss', 'both read', [0, 2]], ['sw', 'writer waits', [1.7, 2], 'warn'],
-    ['xw', 'other waits', [3.2, 2], 'warn'], ['ssw', 'upgrade waits', [0, 3], 'warn'], ['dead', 'deadlock', [0, 4], 'bad'], ['aborted', 'one aborted', [0.4, 4], 'bad'],
-    ['turn', 'waiter goes on', [1.7, 4]], ['released', 'released', [1.7, 5], 'good']];
+    ['xw', 'other waits', [3.2, 2], 'warn'], ['ssw', 'upgrade waits', [0, 3], 'warn'], ['dead', 'deadlock', [0, 4], 'bad'], ['aborted', 'one aborted', [0, 5], 'bad'],
+    ['lost', 'update lost', [0, 5], 'bad'], ['turn', 'waiter goes on', [1.7, 4]], ['released', 'released', [1.7, 5], 'good']];
 const NOTES = [
     'A read takes no lock, so only two writers meet. The second waits, then overwrites: if both read before, one update is lost.',
     'S ends with the read. A reader waits for a writer, never a writer for a reader. Two who read and then write can still lose an update.',
@@ -77,20 +78,21 @@ const NOTES = [
     'Readers take no lock. The second writer waits, and is aborted if the first one commits. So it never overwrites what it did not see.',
     'The same states as Repeatable Read on one row. It also locks the condition, so no new row can appear.',
 ];
-const pairLegend = used => [
+const pairLegend = (used, moves) => [
     ...(used.has('s') ? ['one reads: holds an S lock on the row'] : []), 'one writes: holds an X lock on the row', 'yellow: one waits for the other',
-    ...(used.has('ssw') ? ['upgrade: a reader that now wants to write'] : []), ...(used.has('dead') ? ['victim out: the database aborts one of the two'] : []),
-    ...(used.has('aborted') ? ['conflict: the row changed after the snapshot'] : []), 'commit: a transaction ends and lets its locks go',
+    ...(used.has('ssw') ? ['upgrade: a reader that now wants to write'] : []), ...(used.has('dead') ? ['the victim: the one the database aborts, so that the other goes on'] : []),
+    ...(used.has('lost') ? ['old value used: it wrote what it had computed before the other committed'] : []),
+    ...(moves.includes('turn>aborted') ? ['conflict: the row changed after the snapshot'] : []), 'commit: a transaction ends and lets its locks go',
 ];
 const pairDiagram = level => {
     const moves = pairMoves(level), used = new Set(moves.flatMap(m => m.split('>')));
-    const tone = to => (['dead', 'aborted'].includes(to) ? { tone: 'bad' } : ['sw', 'xw', 'ssw'].includes(to) ? { tone: 'warn' } : {});
+    const tone = to => (['dead', 'aborted', 'lost'].includes(to) ? { tone: 'bad' } : ['sw', 'xw', 'ssw'].includes(to) ? { tone: 'warn' } : {});
     return {
         type: 'state', title: `${PAIR_LEVELS[level]}: T1 and T2 on one row`,
         items: [{ kind: 'graph', id: 'pair', directed: true, layout: 'grid',
             nodes: NODES.filter(([id]) => used.has(id)).map(([id, label, at, t]) => ({ id, label, at, ...(t ? { tone: t } : {}) })),
             edges: moves.map(move => { const [from, to] = move.split('>'); return { from, to, label: pairWords(move, level), ...tone(to) }; }) }],
-        legend: pairLegend(used), caption: NOTES[level],
+        legend: pairLegend(used, moves), caption: NOTES[level],
     };
 };
 export const pairIllustrations = () => PAIR_LEVELS.map((_, level) => pairDiagram(level));
@@ -98,7 +100,7 @@ export const pairIllustrations = () => PAIR_LEVELS.map((_, level) => pairDiagram
 /** How a case ends at a level on its own schedule, as the engine played it. */
 export function pairOutcome(id, level) {
     const end = DB.dbGuardTrace(SCENARIO[id], guardOf(level), DB.dbOrder(SCENARIO[id])).at(-1);
-    if (end.m_deadlocks) return 'deadlock';
+    if (end.m_deadlocks) return 'deadlock, one aborted';
     if (end.m_aborts) return 'one aborted';
     if (end.anomalies.length) return 'update lost';
     return end.m_waits ? 'waits' : 'no waiting';

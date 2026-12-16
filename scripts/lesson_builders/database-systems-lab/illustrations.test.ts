@@ -221,6 +221,8 @@ test('two transactions meeting have a state diagram per level: the same one in t
     // Read Uncommitted, Read Committed, Repeatable Read, Snapshot, Serializable.
     const has = (move: string) => flat.map(m => m.includes(move));
     assert.deepEqual(has('ssw>dead'), [false, false, true, false, true]);
+    assert.deepEqual(has('dead>aborted'), has('ssw>dead'));
+    assert.deepEqual(has('released>lost'), [true, true, false, false, false]);
     assert.deepEqual(has('turn>aborted'), [false, false, false, true, false]);
     assert.deepEqual(has('s>sw'), [false, false, true, false, true]);
     assert.deepEqual(has('none>s'), [false, true, true, false, true]);
