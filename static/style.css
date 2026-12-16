@@ -5409,49 +5409,15 @@ body.tslider-scrubbing, body.tslider-scrubbing * { cursor: ew-resize !important;
 .plan-dock-btn svg { width: 12px; height: 10px; }
 .plan-close svg { width: 12px; height: 12px; }
 .plan-header-btns { display: inline-flex; align-items: center; gap: 2px; }
-/* The AI-guide toggle: the tour coach's 🔊/🔇 on the shared header button. */
-.plan-guide-btn { font-size: 13px; }
-.plan-guide-btn.plan-guide-off { opacity: 0.5; }
-/* Guide on: a strong backlight that goes from off to full and back. The
-   button itself glows (tinted background, wide outer glow, halo on the icon)
-   and a large blurred light sits behind it; all fade in and out together. Reduced motion
-   gets the same light held steady instead (below). */
-.plan-guide-btn:not(.plan-guide-off) {
-    position: relative; isolation: isolate;
-    animation: plan-guide-glow 2.2s ease-in-out infinite;
-}
-.plan-guide-btn:not(.plan-guide-off)::before {
-    content: ''; position: absolute; inset: -5px; z-index: -1; border-radius: 50%; pointer-events: none;
-    background: radial-gradient(circle, color-mix(in srgb, var(--accent-color) 70%, transparent) 0%,
-        color-mix(in srgb, var(--accent-color) 30%, transparent) 45%, transparent 72%);
-    filter: blur(3px);
-    animation: plan-guide-backlight 2.2s ease-in-out infinite;
-}
-/* From no light at all to full light and back. */
-@keyframes plan-guide-glow {
-    0%, 100% {
-        background: transparent;
-        box-shadow: 0 0 0 0 transparent;
-        text-shadow: 0 0 0 transparent;
-    }
-    50% {
-        background: color-mix(in srgb, var(--accent-color) 29%, transparent);
-        box-shadow: 0 0 8px 2px color-mix(in srgb, var(--accent-color) 65%, transparent);
-        text-shadow: 0 0 6px color-mix(in srgb, var(--accent-color) 91%, transparent);
-    }
-}
+/* The AI-guide toggle: the notebook's read-aloud button, muted when off, in the accent colour with a border when on. */
+.plan-guide-btn { border: 1px solid transparent; }
+.plan-guide-btn:not(.plan-guide-off) { color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 55%, transparent); }
+.plan-guide-btn:disabled { opacity: 0.5; cursor: default; }
 @keyframes plan-guide-backlight {
     0%, 100% { opacity: 0; }
     50%      { opacity: 0.91; }
 }
 @media (prefers-reduced-motion: reduce) {
-    /* No continuous animation: a steady highlight still says the guide is on. */
-    .plan-guide-btn:not(.plan-guide-off) {
-        animation: none;
-        background: color-mix(in srgb, var(--accent-color) 22%, transparent);
-        box-shadow: 0 0 6px 1px color-mix(in srgb, var(--accent-color) 50%, transparent);
-    }
-    .plan-guide-btn:not(.plan-guide-off)::before { animation: none; opacity: 0.6; }
     .plan-guide-status::before { animation: none; opacity: 0.8; }
 }
 
@@ -5545,9 +5511,16 @@ body.tslider-scrubbing, body.tslider-scrubbing * { cursor: ew-resize !important;
 body.plan-dock-resizing { cursor: ns-resize; user-select: none; }
 body.plan-dock-resizing iframe, body.plan-dock-resizing canvas { pointer-events: none; }
 
-/* Docked, the list scrolls between the step card and the tools; it keeps a
-   few rows even when the plan is dragged small (then the whole body scrolls). */
-.plan-docked .plan-steps { max-height: none; min-height: 84px; }
+/* Walking a plan: the step card takes the room that is left and scrolls in it,
+   so the navigator, the steps and the tools stay at the bottom whatever the
+   step says. The card gives way before the list does (its shrink factor), and
+   both keep a little even in a small panel (then the whole body scrolls). */
+.plan-panel .dockable-panel-body:has(> .plan-walk) { display: flex; flex-direction: column; overflow: hidden; }
+.plan-walk { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.plan-walk > * { flex: none; }
+.plan-walk > .plan-top { flex: 1 1000 auto; min-height: 110px; overflow: hidden auto; display: flex; flex-direction: column; gap: 14px; }
+.plan-top > * { flex: none; }
+.plan-walk > .plan-steps { flex: 0 1 auto; max-height: 45%; min-height: 84px; }
 .plan-switch { display: flex; justify-content: flex-start; min-width: 0; }
 .plan-back-btn { max-width: 100%; margin-left: -7px; }
 .plan-back-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5671,6 +5644,50 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 /* Editing the plan: quiet, below everything else. */
 .plan-foot { gap: 2px; padding-top: 8px; margin-top: 2px; border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent); }
 .plan-foot .plan-btn-ghost { font-size: 11.5px; }
+
+/* ----- objectives, assessments, proposed changes ----- */
+.plan-lesson-chip {
+    flex: none; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 600; line-height: 1.5;
+    padding: 0 6px; border-radius: var(--radius-full, 999px); color: var(--accent-color);
+    background: color-mix(in srgb, var(--accent-color) 14%, transparent);
+}
+.plan-elsewhere { font-size: 11.5px; font-weight: 600; color: var(--accent-color); }
+.plan-outcome {
+    flex: none; font-size: 10.5px; font-weight: 600; white-space: nowrap; padding: 1px 7px; border-radius: var(--radius-full, 999px);
+    color: var(--muted-color); background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.plan-outcome-passed { color: var(--plan-done); }
+.plan-outcome-partial { color: var(--plan-partly, #e0a83c); }
+.plan-outcome-failed { color: var(--plan-notyet, #e8806f); }
+html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #b23c2a; }
+.plan-assess { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
+.plan-assess-criterion { font-size: 12.5px; line-height: 1.5; }
+.plan-assess-label { color: var(--muted-color); }
+.plan-assess-result { display: flex; align-items: center; gap: 8px; }
+.plan-objectives > summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; margin-bottom: 0; list-style: none; }
+.plan-objectives > summary::-webkit-details-marker { display: none; }
+.plan-objectives > summary::before { content: '▸'; font-size: 9px; transition: transform .12s; }
+.plan-objectives[open] > summary::before { transform: rotate(90deg); }
+.plan-objectives > summary:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; border-radius: 4px; }
+.plan-objectives-count { margin-left: auto; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.plan-objective-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.45; }
+.plan-objective-row { display: flex; align-items: baseline; gap: 8px; }
+.plan-objective-text { flex: 1; min-width: 0; }
+.plan-objective .plan-muted { font-size: 11.5px; }
+.plan-proposal {
+    display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md, 8px);
+    border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent);
+}
+.plan-ops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
+.plan-op { display: flex; align-items: baseline; gap: 8px; }
+.plan-op-label { flex: none; width: 4.6em; font-size: 10.5px; font-weight: 600; color: var(--accent-color); }
+.plan-op-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.plan-op-remove .plan-op-label { color: var(--plan-notyet, #e8806f); }
+.plan-op-body > .plan-muted, .plan-op-body > .plan-current-why { font-size: 11.5px; }
+.plan-op-step, .plan-op-both { display: flex; flex-direction: column; gap: 4px; }
+.plan-panel-body code { font-family: ui-monospace, monospace; font-size: 0.92em; }
+.plan-op del { color: var(--muted-color); }
+.plan-preview-steps .plan-preview-steps, .plan-op-step .plan-preview-steps { margin-top: 6px; font-size: 12px; }
 
 /* ----- every plan ----- */
 .plan-btn-small { font-size: 11.5px; padding: 3px 9px; display: inline-flex; align-items: center; gap: 5px; }

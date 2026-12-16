@@ -219,3 +219,6 @@ export const ILLUSTRATION_ICON =
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<rect x="8.5" y="2.5" width="7" height="5.5" rx="1"/><rect x="2.5" y="16" width="7" height="5.5" rx="1"/>' +
   '<rect x="14.5" y="16" width="7" height="5.5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>';
+
+/** Reading aloud: the notebook's speakers, the Learning Plan's AI guide and the tour's narration. */
+export const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>';

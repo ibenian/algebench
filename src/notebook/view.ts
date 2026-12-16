@@ -5,6 +5,7 @@
  * code (highlightCode). One ⋯ menu a cell. Cells are redrawn only when they change, so a playing animation or a
  * half-written answer survives other changes.
  */
+import { SPEAKER_SVG } from '/icons.js';
 import { renderMarkdown, makeAiAskButton, sendAiPrompt } from '/labels.js';
 import { renderStructure } from '/structure/view.js';
 import { planAnimation } from '/structure/animation.js';
@@ -237,7 +238,6 @@ function scopeConcepts(pop: HTMLElement, s: ScopeInfo, why: string): void {
 // The chat's speech path (algebenchSpeakText), as its own speaker `notebook`: one voice at a time, whoever speaks last
 // has the page. A run reads cells one after another; another voice taking over, or a stop, ends it.
 
-const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>';
 /** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */
 const say = saidLines('nb', SPEECH_LINES);
 const READ_KEY = 'algebench.notebookRead';

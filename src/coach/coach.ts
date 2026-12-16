@@ -16,6 +16,7 @@
 import { coach, type CoachContext, type CoachStep } from './registry.js';
 import './steps/index.js';            // side-effect: registers all steps
 import { loadBuiltinScene } from '/ui.js';
+import { SPEAKER_SVG } from '/icons.js';
 
 /** What `coachStatus()` reports — also the chat tool's `control_coach` payload. */
 export interface CoachStatus {
@@ -191,8 +192,9 @@ function stopTTS() {
 }
 function updateTTSIcon() {
     if (!els.ttsToggle) return;
-    els.ttsToggle.textContent = S.ttsOn ? '\u{1F50A}' : '\u{1F507}';   // 🔊 / 🔇
     els.ttsToggle.title = S.ttsOn ? 'Narration on — click to mute' : 'Narration off — click to enable';
+    els.ttsToggle.setAttribute('aria-label', els.ttsToggle.title);
+    els.ttsToggle.setAttribute('aria-pressed', String(S.ttsOn));
     els.ttsToggle.classList.toggle('coach-tts-off', !S.ttsOn);
 }
 function toggleTTS() {
@@ -459,7 +461,7 @@ function buildLayer() {
         <div class="coach-card-head">
             <div class="coach-card-title"></div>
             <span class="coach-card-counter"></span>
-            <button class="coach-icon-btn coach-tts-toggle" title="Narration on — click to mute">\u{1F50A}</button>
+            <button class="coach-icon-btn coach-tts-toggle" title="Narration on — click to mute">${SPEAKER_SVG}</button>
             <button class="coach-icon-btn coach-close" title="Dismiss">✕</button>
         </div>
         <div class="coach-card-body"></div>

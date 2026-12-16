@@ -298,12 +298,14 @@ export function explorationScope(max = 40): {ids: string[]; text: string} {
         for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[all[i], all[j]] = [all[j]!, all[i]!]; }
         ids = all.slice(0, max);
     }
-    const text = fitLines(ids.map(id => {
-        const d = knowledgeStore.getNode(id)?.data;
-        return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
-    }), 7500, 'first', 260);
-    return {ids, text};
+    return {ids, text: scopeText(ids)};
 }
+
+/** The concepts an expert is to work on, a line each. */
+const scopeText = (ids: string[]): string => fitLines(ids.map(id => {
+    const d = knowledgeStore.getNode(id)?.data;
+    return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
+}), 7500, 'first', 260);
 
 let progressQueue: Promise<unknown> = Promise.resolve();
 /** Apply `f` to the records of `concepts`, in turn with every other update. */
@@ -329,10 +331,29 @@ export async function recordOutside(source: OutsideSource, concepts: string[], s
     await updateProgress([...new Set(concepts)], p => applyOutside(p, ev));
 }
 
-/** A quiz answer the tutor judged in chat: its concepts by label as the tutor named them, else those taught here. */
-export async function recordChatQuiz(score: number, labels: string[]): Promise<void> {
+/** An answer was judged, here or in a chat quiz, and its concepts' progress is saved: for whoever asked the question to
+ *  learn something (a Learning Plan's assessment). `detail` is a `JudgedAnswer`. */
+export const JUDGED_EVENT = 'algebench:judged';
+export interface JudgedAnswer {
+    source: 'notebook' | 'chat';
+    /** One per answer. */
+    id: string;
+    /** The notebook question's cell. */
+    cell?: string;
+    question: string;
+    feedback: string;
+    score: number;
+    concepts: {id: string; score: number}[];
+}
+const tellJudged = (detail: JudgedAnswer): void => { window.dispatchEvent(new CustomEvent(JUDGED_EVENT, {detail})); };
+
+/** A quiz answer the tutor judged in chat: its concepts by label as the tutor named them, else those taught here.
+ *  `asked` and `said`: the exchange it judged, for whoever follows the quiz. */
+export async function recordChatQuiz(score: number, labels: string[], asked = '', said = ''): Promise<void> {
     const named = labels.map(l => conceptByLabel(knowledgeStore, l)).filter((id): id is string => !!id);
-    await recordOutside('chat-quiz', named.length ? named : conceptsTaughtHere(), score);
+    const ids = named.length ? named : conceptsTaughtHere();
+    await recordOutside('chat-quiz', ids, score);
+    tellJudged({source: 'chat', id: newId('q'), question: asked, feedback: said ? `They answered: ${said}` : '', score, concepts: ids.map(id => ({id, score}))});
 }
 
 /** The progress records the next question is written from. */
@@ -374,23 +395,25 @@ const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: A
 
 interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string; why?: string; score?: number}[]; rubric?: Solution[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']}; shapes?: OwnedShape[] }
 
-/** Generate Next Question: one request; the question is appended and becomes the working cell. */
-export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string} = {}): Promise<Cell | null> {
+/** Generate Next Question: one request; the question is appended and becomes the working cell. `concepts` and
+ *  `objective` replace the student's chosen scope and objective for this one question (an assessment asks for its own). */
+export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string; concepts?: string[]; objective?: string} = {}): Promise<Cell | null> {
     return run('question', 'Writing the next question…', async () => {
         const nb = await ensureNotebook();
-        if (scopeChoice === 'global') await loadGlobalKnowledge().catch(() => undefined);
-        const scope = explorationScope();
+        const own = opts.concepts;
+        if (own || scopeChoice === 'global') await loadGlobalKnowledge().catch(() => undefined);
+        const scope = own ? {ids: own, text: scopeText(own)} : explorationScope();
         const seen = [...new Set(nb.cells.flatMap(c => c.type === 'question' ? c.question.concepts : []))];
         const ids = scope.ids.length ? scope.ids : seen;
         const idx = await store.progress(ids).catch(() => new Map<string, ConceptProgress>());
         // The app decides what to assess (the objective, then one of its patterns, from what was asked before); the
         // expert decides how.
         const asked: AskedPattern[] = nb.cells.flatMap(c => c.type === 'question' ? [{objective: c.question.objective, pattern: c.question.pattern}] : []);
-        const objective = chooseObjective(objectiveChoice, asked);
+        const objective = chooseObjective(opts.objective ?? objectiveChoice, asked);
         const pattern = choosePattern(objective, asked, Math.random, patternChoice);
         const r = await call<QuestionReply>('notebook_question', {
             objective: patternBrief(objective, pattern, pattern.id === patternChoice),
-            scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: scopeMaterialText(nb),
+            scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: own ? '' : scopeMaterialText(nb),
             history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
             direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind: opts.kind ?? 'any',
         });
@@ -401,7 +424,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
                 ...(q.rubric?.length ? {rubric: q.rubric} : {}), ...(q.options.some(o => typeof o.score === 'number') ? {credit: Object.fromEntries(q.options.filter(o => typeof o.score === 'number').map(o => [o.id, o.score!]))} : {})}};
         if (!question.visual) delete question.visual;
         // Written on cells in scope: it links to them, and goes back to their code (the first one with code lines).
-        const basedOn = (nb.scopeCells ?? []).filter(id => nb.cells.some(c => c.id === id));
+        const basedOn = own ? [] : (nb.scopeCells ?? []).filter(id => nb.cells.some(c => c.id === id));
         const coded = basedOn.map(id => nb.cells.find(c => c.id === id)!).find(c => c.source?.code);
         return addCell({type: 'question', question, source: coded?.source ?? currentSource(), ...(basedOn.length ? {basedOn} : {})}, {working: true});
     });
@@ -474,7 +497,9 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
             ...(r.correctness ? {correctness: r.correctness} : {}), ...(r.efficiency ? {efficiency: r.efficiency} : {}),
             ...(visualOf(r.shapes, 'feedback', animation) ? {visual: visualOf(r.shapes, 'feedback', animation)} : {})};
         await mutate(nbId, nb => updateCell(nb, cellId, c => c.type === 'question' ? {...c, evaluation} : c));
-        for (const s of conceptScores(q.concepts, evaluation.concepts, evaluation.score)) await updateProgress([s.id], p => applyEvaluation(p, evaluation.id, s.score, evaluation.at));
+        const scores = conceptScores(q.concepts, evaluation.concepts, evaluation.score);
+        for (const s of scores) await updateProgress([s.id], p => applyEvaluation(p, evaluation.id, s.score, evaluation.at));
+        tellJudged({source: 'notebook', id: evaluation.id, cell: cellId, question: q.prompt, feedback: evaluation.feedback, score: evaluation.score, concepts: scores});
         return evaluation;
     });
 }

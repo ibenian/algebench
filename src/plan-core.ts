@@ -12,6 +12,11 @@
 // learner left to enter it. Return pops a frame and lands on its `cameFrom`
 // without completing anything.
 //
+// Walking a plan and learning from it are kept apart. `state` and `progress()`
+// say how far the learner has walked. What they have SHOWN is in the attempts
+// of the plan's assessment steps, read against its objectives
+// (plan-assess.ts); reaching the last step shows nothing by itself.
+//
 // A sub-plan is either NESTED (lives inside its step, stored in the parent's
 // record) or REFERENCED (`planId` of another saved plan, whose progress is
 // shared by every plan that links it).
@@ -46,11 +51,17 @@ interface StepBase {
     why: string;
     state: StepState;
     source: 'ai' | 'learner';
+    /** Knowledge Graph concept ids the step is about (an assessment: what it tests). Optional: a step needs no concept. */
+    concepts?: string[];
+    /** Ids of the objectives it serves: the plan's own, or those of the plan its sub-plan sits in. */
+    objectives?: string[];
 }
 
 export interface ContentStep extends StepBase {
     kind: ContentKind;
     ref: ContentRef;
+    /** The lesson's title, shown when the step is in another lesson than the plan's. */
+    lessonTitle?: string;
     view: ViewState;
     /** Where the learner last was while on this step; resuming lands here (AI steps only: see resumeView). */
     lastView?: ViewState;
@@ -61,7 +72,85 @@ export interface SubplanStep extends StepBase {
     sub: { nested: LearningPlan } | { planId: string };
 }
 
-export type PlanStep = ContentStep | SubplanStep;
+/** One judged answer, and how it did on each concept it was about. */
+export interface AssessedAnswer {
+    /** The notebook cell or chat answer it came from: one answer counts once. */
+    key: string;
+    question: string;
+    feedback: string;
+    score: number;
+    concepts: { id: string; score: number }[];
+}
+
+export type AssessmentOutcome = 'passed' | 'partial' | 'failed';
+
+/** An assessment done from start to end. Kept as the record of what the learner showed; never rewritten. */
+export interface AssessmentAttempt {
+    id: string;
+    at: number;
+    score: number;
+    outcome: AssessmentOutcome;
+    answers: AssessedAnswer[];
+    /** Why no change of plan was proposed, when the planner was asked and said so. */
+    note?: string;
+}
+
+/** An assessment under way: the questions asked so far and the answers judged. */
+export interface AssessmentRun {
+    startedAt: number;
+    /** Notebook cells holding its questions. */
+    cells: string[];
+    answers: AssessedAnswer[];
+}
+
+/** A check of the learner's understanding: questions in the notebook, or a quiz in the chat. It has no place in a lesson. */
+export interface AssessmentStep extends StepBase {
+    kind: 'assessment';
+    mode: 'notebook' | 'chat';
+    /** How many questions make one attempt. */
+    questions: number;
+    /** What the answers must show. */
+    criterion: string;
+    attempts: AssessmentAttempt[];
+    run?: AssessmentRun;
+}
+
+export type PlanStep = ContentStep | SubplanStep | AssessmentStep;
+
+/** What the learner will be able to do, and how it would show. */
+export interface PlanObjective {
+    id: string;
+    text: string;
+    kind: string;
+    criterion: string;
+    concepts: string[];
+}
+
+/** One change a revision makes. `title` names the step it is about, so it reads without the plan at hand. */
+export type RevisionOp = { why: string; title: string } & (
+    | { op: 'insert'; after: string; new?: PlanStep }
+    | { op: 'replace'; step: string; new?: PlanStep }
+    | { op: 'remove'; step: string }
+    | { op: 'move'; step: string; after: string });
+
+/** Changes proposed after an assessment. Nothing happens until the learner accepts; a decided one stays as history
+ *  (its new steps are then in the plan, or nowhere, so `new` is dropped). */
+export interface PlanRevision {
+    id: string;
+    at: number;
+    /** The assessment step, and its attempt. */
+    checkpoint: string;
+    attempt: string;
+    rationale: string;
+    ops: RevisionOp[];
+    status: 'proposed' | 'accepted' | 'rejected';
+    decidedAt?: number;
+}
+
+/** A step that opens somewhere in a lesson (a glossary term only names a lesson). */
+export function hasPlace(step: PlanStep): step is ContentStep {
+    return step.kind !== 'subplan' && step.kind !== 'assessment' && step.kind !== 'glossary';
+}
 
 export interface NavFrame {
     planId: string;
@@ -75,7 +164,9 @@ export interface LearningPlan {
     id: string;
     title: string;
     target: { text: string; origin: ViewState };
+    objectives?: PlanObjective[];
     steps: PlanStep[];
+    revisions?: PlanRevision[];
     status: 'active' | 'complete';
     nav?: { frames: NavFrame[] };
     createdAt: number;
@@ -214,8 +305,8 @@ function showsRef(view: ViewState, ref: ContentRef): boolean {
 
 /**
  * Whether `view` shows the plan's current step — the on-screen match alone,
- * nothing recorded or moved (after a reload, say). A sub-plan or glossary
- * step has no location of its own, so it counts as shown.
+ * nothing recorded or moved (after a reload, say). A sub-plan, assessment or
+ * glossary step has no location of its own, so it counts as shown.
  */
 export function viewShowsCurrentStep(plan: LearningPlan, lookup: PlanLookup, view: ViewState): boolean {
     const s = new Session(plan, lookup);
@@ -224,7 +315,7 @@ export function viewShowsCurrentStep(plan: LearningPlan, lookup: PlanLookup, vie
     if (!chain) return false;
     const step = stepById(chain[chain.length - 1]!, s.frames[s.frames.length - 1]!.stepId);
     if (!step) return false;
-    if (step.kind === 'subplan' || step.kind === 'glossary') return true;
+    if (!hasPlace(step)) return true;
     return showsRef(view, step.ref);
 }
 
@@ -235,7 +326,7 @@ export function viewShowsCurrentStep(plan: LearningPlan, lookup: PlanLookup, vie
  * camera turned afterwards (to set up the next view, say) doesn't move it.
  */
 export function resumeView(step: PlanStep): ViewState | null {
-    if (step.kind === 'subplan') return null;
+    if (step.kind === 'subplan' || step.kind === 'assessment') return null;
     const v = navigableView(step.source === 'learner' ? step.view : step.lastView ?? step.view);
     // A proof step's promise is its proof on screen: outside the Math page that
     // means the proof panel open in the Chat tab, whatever the stored view says
@@ -415,7 +506,9 @@ export function forward(plan: LearningPlan, lookup: PlanLookup, now: number): Na
     const frame = s.frames[depth]!;
     const i = stepIndex(cur, frame.stepId);
     const step = cur.steps[i];
-    if (step && step.state !== 'skipped') step.state = 'done';
+    // Passing an assessment by is not doing it: it shows as skipped, and can be come back to.
+    if (step?.kind === 'assessment' && !step.attempts.length) step.state = 'skipped';
+    else if (step && step.state !== 'skipped') step.state = 'done';
     s.touch(cur, now);
 
     const next = cur.steps[i + 1];
@@ -533,7 +626,7 @@ function refSpecificity(ref: ContentRef): number {
  * - Anywhere else (wandering off): nothing changes.
  *
  * Glossary steps never match — their ref names only a lesson, so they would
- * claim every view in it. A sub-plan the learner hasn't entered isn't entered
+ * claim every view in it — and an assessment has no place at all. A sub-plan the learner hasn't entered isn't entered
  * for them. `onStep` says whether the view is on (now) the current step;
  * `moved` whether the plan's position changed to follow the learner.
  */
@@ -552,7 +645,7 @@ export function recordView(plan: LearningPlan, lookup: PlanLookup, view: ViewSta
         const at = stepIndex(p, s.frames[d]!.stepId);
         let best: { step: ContentStep; score: number; dist: number } | null = null;
         p.steps.forEach((step, i) => {
-            if (step.kind === 'subplan' || step.kind === 'glossary' || !showsRef(view, step.ref)) return;
+            if (!hasPlace(step) || !showsRef(view, step.ref)) return;
             const score = refSpecificity(step.ref);
             // The current step first among equals (-1), then steps after it
             // (1, 2 …), then those before it. It is ranked with the rest, so a
@@ -679,8 +772,8 @@ export function markComplete(plan: LearningPlan, now: number): LearningPlan {
 
 /**
  * Restart: the plan's progress back to the beginning — every step not
- * started, resume points forgotten, nested sub-plans reset too, the walk
- * ended. Linked plans are left alone: they're separate plans, and their
+ * started, assessments open again, resume points forgotten, nested sub-plans
+ * reset too, the walk ended. Linked plans are left alone: they're separate plans, and their
  * progress is shared with whatever else links them.
  */
 export function restartPlan(plan: LearningPlan, now: number): LearningPlan {
@@ -689,9 +782,13 @@ export function restartPlan(plan: LearningPlan, now: number): LearningPlan {
         delete p.completedAt;
         delete p.nav;
         p.updatedAt = now;
+        // What the learner decided stays decided; a proposal about the walk being wiped goes with it.
+        if (p.revisions) p.revisions = p.revisions.filter((r) => r.status !== 'proposed');
         for (const s of p.steps) {
             s.state = 'todo';
             if (s.kind === 'subplan') { if ('nested' in s.sub) reset(s.sub.nested); }
+            // The answers also count in the Concept Progress Index, which a restart never touches.
+            else if (s.kind === 'assessment') { s.attempts = []; delete s.run; }
             else delete s.lastView;
         }
     };
@@ -755,47 +852,10 @@ export function validatePlan(plan: unknown, path = 'plan', planIds: Set<string> 
     if (!Number.isFinite(p.createdAt) || !Number.isFinite(p.updatedAt)) errs.push(`${path}: createdAt and updatedAt must be numbers`);
     if (p.completedAt !== undefined && !Number.isFinite(p.completedAt)) errs.push(`${path}: bad completedAt`);
     if (!Array.isArray(p.steps)) return [...errs, `${path}: steps is not a list`];
-    const ids = new Set<string>();
-    // Array.from: forEach skips a sparse array's holes; a hole must be reported.
-    Array.from(p.steps).forEach((step, i) => {
-        const at = `${path}.steps[${i}]`;
-        if (!step || typeof step.id !== 'string' || !step.id) { errs.push(`${at}: missing id`); return; }
-        if (ids.has(step.id)) errs.push(`${at}: duplicate id "${step.id}"`);
-        ids.add(step.id);
-        if (!STATES.has(step.state)) errs.push(`${at}: bad state`);
-        if (typeof step.title !== 'string' || typeof step.why !== 'string') errs.push(`${at}: needs a title and a why`);
-        if (step.source !== 'ai' && step.source !== 'learner') errs.push(`${at}: bad source`);
-        if (step.kind === 'subplan') {
-            const sub = (step as SubplanStep).sub as unknown;
-            // Exactly one of the two: every consumer checks `nested` first and would ignore the link.
-            if (isObject(sub) && 'nested' in (sub as object) && 'planId' in (sub as object)) errs.push(`${at}: sub-plan has both a nested plan and a planId`);
-            else if (isObject(sub) && 'nested' in (sub as object)) errs.push(...validatePlan((sub as { nested: unknown }).nested, `${at}.sub.nested`, planIds, ancestors));
-            else if (!isObject(sub) || !nonEmpty((sub as { planId?: unknown }).planId)) errs.push(`${at}: sub-plan has neither nested plan nor planId`);
-        } else if (CONTENT_KINDS.has(step.kind)) {
-            const ref = (step as ContentStep).ref;
-            const refOk = isObject(ref) && typeof ref.lesson === 'string' && LESSON_ID.test(ref.lesson);
-            if (!refOk) errs.push(`${at}: missing ref.lesson`);
-            else {
-                const missing = KIND_IDS[step.kind]!.filter((k) => typeof ref[k] !== 'string' || !ref[k]);
-                if (missing.length) errs.push(`${at}: a ${step.kind} ref needs ${missing.join(' and ')}`);
-                // Location ids must survive navigableView, or the step would
-                // validate but open somewhere else (a glossary key is text, not a location).
-                const bad = (['sc', 'st', 'pf', 'ps'] as const)
-                    .filter((k) => ref[k] !== undefined && (typeof ref[k] !== 'string' || !TOKEN.test(ref[k]!)));
-                if (bad.length) errs.push(`${at}: ref ${bad.join(', ')} not a plain id`);
-            }
-            // The ref is the source of truth; a stored view must land on it
-            // (resumeView opens lastView before view).
-            const view = (step as ContentStep).view;
-            if (!isObject(view)) errs.push(`${at}: missing view`);
-            else if (refOk && !viewMatchesRef(view, ref)) errs.push(`${at}: view is not at its ref`);
-            const last = (step as ContentStep).lastView;
-            if (last !== undefined && !isObject(last)) errs.push(`${at}: bad lastView`);
-            else if (last !== undefined && refOk && !viewMatchesRef(last, ref)) errs.push(`${at}: lastView is not at its ref`);
-        } else {
-            errs.push(`${at}: unknown kind "${String((step as { kind?: unknown }).kind)}"`);
-        }
-    });
+    errs.push(...validateSteps(p.steps, `${path}.steps`, planIds, ancestors));
+    const ids = new Set(Array.from(p.steps).map((x) => (x as PlanStep | undefined)?.id));
+    if (p.objectives !== undefined && !objectivesOk(p.objectives)) errs.push(`${path}: bad objectives`);
+    if (p.revisions !== undefined && !revisionsOk(p.revisions)) errs.push(`${path}: bad revisions`);
     // Where the learner is. Only the outermost frame can be checked here —
     // deeper ones name nested or linked plans; the navigator refuses a
     // position that doesn't resolve (see Session.tryChain).
@@ -835,6 +895,92 @@ export function validatePlan(plan: unknown, path = 'plan', planIds: Set<string> 
     return errs;
 }
 
+/** Structural problems with a list of steps, each named `path[i]`. */
+function validateSteps(steps: unknown[], path: string, planIds: Set<string>, ancestors: Set<object>): string[] {
+    const errs: string[] = [];
+    const ids = new Set<string>();
+    // Array.from: forEach skips a sparse array's holes; a hole must be reported.
+    Array.from(steps as PlanStep[]).forEach((step, i) => {
+        const at = `${path}[${i}]`;
+        if (!step || typeof step.id !== 'string' || !step.id) { errs.push(`${at}: missing id`); return; }
+        if (ids.has(step.id)) errs.push(`${at}: duplicate id "${step.id}"`);
+        ids.add(step.id);
+        if (!STATES.has(step.state)) errs.push(`${at}: bad state`);
+        if (typeof step.title !== 'string' || typeof step.why !== 'string') errs.push(`${at}: needs a title and a why`);
+        if (step.source !== 'ai' && step.source !== 'learner') errs.push(`${at}: bad source`);
+        if (!strings(step.concepts) || !strings(step.objectives)) errs.push(`${at}: concepts and objectives are lists of ids`);
+        if (step.kind === 'assessment') errs.push(...assessmentErrors(step as Partial<AssessmentStep>, at));
+        else if (step.kind === 'subplan') {
+            const sub = (step as SubplanStep).sub as unknown;
+            // Exactly one of the two: every consumer checks `nested` first and would ignore the link.
+            if (isObject(sub) && 'nested' in (sub as object) && 'planId' in (sub as object)) errs.push(`${at}: sub-plan has both a nested plan and a planId`);
+            else if (isObject(sub) && 'nested' in (sub as object)) errs.push(...validatePlan((sub as { nested: unknown }).nested, `${at}.sub.nested`, planIds, ancestors));
+            else if (!isObject(sub) || !nonEmpty((sub as { planId?: unknown }).planId)) errs.push(`${at}: sub-plan has neither nested plan nor planId`);
+        } else if (CONTENT_KINDS.has(step.kind)) {
+            const ref = (step as ContentStep).ref;
+            const title = (step as ContentStep).lessonTitle;
+            if (title !== undefined && typeof title !== 'string') errs.push(`${at}: bad lessonTitle`);
+            const refOk = isObject(ref) && typeof ref.lesson === 'string' && LESSON_ID.test(ref.lesson);
+            if (!refOk) errs.push(`${at}: missing ref.lesson`);
+            else {
+                const missing = KIND_IDS[step.kind]!.filter((k) => typeof ref[k] !== 'string' || !ref[k]);
+                if (missing.length) errs.push(`${at}: a ${step.kind} ref needs ${missing.join(' and ')}`);
+                // Location ids must survive navigableView, or the step would
+                // validate but open somewhere else (a glossary key is text, not a location).
+                const bad = (['sc', 'st', 'pf', 'ps'] as const)
+                    .filter((k) => ref[k] !== undefined && (typeof ref[k] !== 'string' || !TOKEN.test(ref[k]!)));
+                if (bad.length) errs.push(`${at}: ref ${bad.join(', ')} not a plain id`);
+            }
+            // The ref is the source of truth; a stored view must land on it
+            // (resumeView opens lastView before view).
+            const view = (step as ContentStep).view;
+            if (!isObject(view)) errs.push(`${at}: missing view`);
+            else if (refOk && !viewMatchesRef(view, ref)) errs.push(`${at}: view is not at its ref`);
+            const last = (step as ContentStep).lastView;
+            if (last !== undefined && !isObject(last)) errs.push(`${at}: bad lastView`);
+            else if (last !== undefined && refOk && !viewMatchesRef(last, ref)) errs.push(`${at}: lastView is not at its ref`);
+        } else {
+            errs.push(`${at}: unknown kind "${String((step as { kind?: unknown }).kind)}"`);
+        }
+    });
+    return errs;
+}
+
+const unit = (v: unknown): boolean => Number.isFinite(v) && (v as number) >= 0 && (v as number) <= 1;
+const strings = (v: unknown): boolean => v === undefined || (Array.isArray(v) && Array.from(v).every((x) => typeof x === 'string'));
+const listOf = (v: unknown, ok: (o: Record<string, unknown>) => boolean): boolean =>
+    Array.isArray(v) && Array.from(v).every((x) => isObject(x) && ok(x as Record<string, unknown>));
+
+const answersOk = (v: unknown): boolean => listOf(v, (a) => nonEmpty(a.key) && typeof a.question === 'string'
+    && typeof a.feedback === 'string' && unit(a.score) && listOf(a.concepts, (c) => nonEmpty(c.id) && unit(c.score)));
+
+/** Problems with the parts of an assessment step that are its own. */
+function assessmentErrors(step: Partial<AssessmentStep>, at: string): string[] {
+    const errs: string[] = [];
+    if (step.mode !== 'notebook' && step.mode !== 'chat') errs.push(`${at}: bad mode`);
+    if (!Number.isInteger(step.questions) || step.questions! < 1 || step.questions! > 20) errs.push(`${at}: questions must be 1 to 20`);
+    if (typeof step.criterion !== 'string') errs.push(`${at}: missing criterion`);
+    if (!listOf(step.attempts, (a) => nonEmpty(a.id) && Number.isFinite(a.at) && unit(a.score)
+        && ['passed', 'partial', 'failed'].includes(a.outcome as string) && answersOk(a.answers)
+        && (a.note === undefined || typeof a.note === 'string'))) errs.push(`${at}: bad attempts`);
+    const run = step.run as Partial<AssessmentRun> | undefined;
+    if (run !== undefined && !(isObject(run) && Number.isFinite(run.startedAt) && Array.isArray(run.cells) && strings(run.cells) && answersOk(run.answers))) {
+        errs.push(`${at}: bad run`);
+    }
+    return errs;
+}
+
+const objectivesOk = (v: unknown): boolean => listOf(v, (o) => nonEmpty(o.id) && typeof o.text === 'string'
+    && typeof o.kind === 'string' && typeof o.criterion === 'string' && Array.isArray(o.concepts) && strings(o.concepts));
+
+const revisionsOk = (v: unknown): boolean => listOf(v, (r) => nonEmpty(r.id) && Number.isFinite(r.at) && nonEmpty(r.checkpoint)
+    && nonEmpty(r.attempt) && typeof r.rationale === 'string' && ['proposed', 'accepted', 'rejected'].includes(r.status as string)
+    && listOf(r.ops, (o) => typeof o.why === 'string' && typeof o.title === 'string'
+        && ['insert', 'replace', 'remove', 'move'].includes(o.op as string)
+        && (o.op === 'insert' || nonEmpty(o.step)) && ((o.op !== 'insert' && o.op !== 'move') || nonEmpty(o.after))
+        // A proposal's new step must be one the plan could hold, or accepting it would corrupt the plan.
+        && (o.new === undefined || !validateSteps([o.new], 'new', new Set(), new Set()).length)));
+
 function nonEmpty(v: unknown): boolean {
     return typeof v === 'string' && v.length > 0;
 }
@@ -872,7 +1018,12 @@ export function exportPlans(plans: LearningPlan[], lookup: PlanLookup, now: numb
     // Where the learner was is not portable — nested plans included.
     const dropWalk = (p: LearningPlan): void => {
         delete p.nav;
-        for (const s of p.steps) if (s.kind === 'subplan' && 'nested' in s.sub) dropWalk(s.sub.nested);
+        // Nor is a proposal waiting for an answer, or an assessment part-way (its questions are in this browser's notebook).
+        if (p.revisions) p.revisions = p.revisions.filter((r) => r.status !== 'proposed');
+        for (const s of p.steps) {
+            if (s.kind === 'assessment') delete s.run;
+            if (s.kind === 'subplan' && 'nested' in s.sub) dropWalk(s.sub.nested);
+        }
     };
     const add = (p: LearningPlan): void => {
         const c = clone(p);
@@ -889,8 +1040,11 @@ function withNavigableViews(plan: LearningPlan): LearningPlan {
     const p = clone(plan);
     const walk = (q: LearningPlan): void => {
         q.target.origin = navigableView(q.target.origin);
+        // A hand-made file could still carry a proposal; its new steps would bring views of their own.
+        if (q.revisions) q.revisions = q.revisions.filter((r) => r.status !== 'proposed');
         for (const f of q.nav?.frames ?? []) f.cameFrom = navigableView(f.cameFrom);
         for (const st of q.steps) {
+            if (st.kind === 'assessment') continue;
             if (st.kind === 'subplan') { if ('nested' in st.sub) walk(st.sub.nested); continue; }
             st.view = navigableView(st.view);
             if (st.lastView) st.lastView = navigableView(st.lastView);

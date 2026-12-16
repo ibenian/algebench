@@ -12,10 +12,14 @@ an id or link the model makes up never reaches the client.
 """
 from __future__ import annotations
 
+from typing import Optional
+
 from backend.experts.handlers.build_scene.format import _clip, _line
 
+from backend.experts.learning_context import LearningContext
+
 from .catalog import Entry, LessonCatalog
-from .models import Clarification, LearningPlanRequest
+from .models import AssessmentResult, Clarification, LearningPlanRequest, ObjectiveSnapshot, StepSnapshot
 
 MAX_TITLE = 120
 MAX_DETAIL = 120
@@ -24,7 +28,7 @@ MAX_ENTRIES = 360
 MAX_KNOWN = 30
 
 _KIND_LABEL = {"scene": "scene", "step": "step", "proof": "proof",
-               "proofStep": "proof step", "glossary": "term"}
+               "proofStep": "proof step", "glossary": "term", "assessment": "assess", "subplan": "subplan"}
 
 
 def _flat(text: str, limit: int) -> str:
@@ -127,15 +131,91 @@ def format_refused(problems: list[str]) -> str:
     return _clip("; ".join(problems), 600)
 
 
-def render_inputs(req: LearningPlanRequest, cats: list[LessonCatalog]) -> tuple[dict, dict[str, Entry]]:
+def taught_at(shown: dict[str, Entry], limit: int = 4):
+    """``concept -> "L1.S2.T3, …"``: the catalog handles of the places that teach it."""
+    by_place = {(e.ref["lesson"], *e.at): h for h, e in shown.items() if e.at}
+
+    def at(concept) -> str:
+        found = dict.fromkeys(h for p in concept.places if (h := by_place.get((p.lesson, p.scene, p.step))))
+        return ", ".join(list(found)[:limit])
+
+    return at
+
+
+def render_inputs(req: LearningPlanRequest, cats: list[LessonCatalog],
+                  ctx: Optional[LearningContext] = None) -> tuple[dict, dict[str, Entry]]:
     """Every input field of the signature, plus the handles the catalog showed."""
     catalog, shown, omitted = format_catalog(cats)
+    ctx = ctx or LearningContext()
     return {
         "target": _flat(req.target, 500),
         "where": format_where(req, cats),
         "known": format_known(req.known),
         "clarifications": format_clarifications(req.clarifications),
         "catalog": catalog,
+        "concepts": ctx.concepts_text(taught_at(shown)),
+        "relations": ctx.relations_text(),
         "omitted": omitted,
+        "refused": "",
+    }, shown
+
+
+# ---- the revision's inputs ----
+
+def step_handles(steps: list[StepSnapshot]) -> dict[str, StepSnapshot]:
+    return {f"P{i}": s for i, s in enumerate(steps, 1)}
+
+
+def pending_handles(steps: list[StepSnapshot], checkpoint: str) -> list[str]:
+    """The steps a revision may change: after the assessment, and not started."""
+    at = next((i for i, s in enumerate(steps) if s.id == checkpoint), len(steps))
+    return [f"P{i + 1}" for i, s in enumerate(steps) if i > at and s.state == "todo"]
+
+
+def format_plan_steps(steps: list[StepSnapshot], checkpoint: str) -> str:
+    pending = set(pending_handles(steps, checkpoint))
+    lines = []
+    for h, s in step_handles(steps).items():
+        mark = "THE ASSESSMENT JUST DONE" if s.id == checkpoint else "PENDING" if h in pending else s.state
+        inside = f" (contains: {'; '.join(_flat(t, 80) for t in s.contains)})" if s.contains else ""
+        lines.append(_line(f"{h} [{_KIND_LABEL.get(s.kind, s.kind)}] {mark}: {_flat(s.title, MAX_TITLE)}{inside}"
+                           + (f" — {_flat(s.why, 200)}" if s.why else ""), 900))
+    return "\n".join(lines)
+
+
+def format_objectives(objectives: list[ObjectiveSnapshot], ctx: LearningContext) -> str:
+    out = []
+    for i, o in enumerate(objectives, 1):
+        about = ", ".join(h for c in o.concepts if (h := ctx.handle(c)))
+        out.append(f"O{i} {_flat(o.text, 300)}" + (f" | shown by: {_flat(o.criterion, 300)}" if o.criterion else "")
+                   + (f" | concepts: {about}" if about else ""))
+    return "\n".join(out)
+
+
+def format_assessment(a: AssessmentResult, ctx: LearningContext) -> str:
+    lines = [f"Outcome: {a.outcome} ({round(a.score * 100)}%)"]
+    if a.criterion:
+        lines.append(f"Criterion: {_flat(a.criterion, 400)}")
+    for i, it in enumerate(a.items, 1):
+        about = ", ".join(h for c in it.concepts if (h := ctx.handle(c)))
+        lines.append(f"Question {i} ({round(it.score * 100)}%{f', on {about}' if about else ''}): "
+                     f"{_flat(it.question, 500) or '(asked in chat)'}"
+                     + (f" | Feedback: {_flat(it.feedback, 600)}" if it.feedback else ""))
+    return "\n".join(lines)
+
+
+def render_revision(req: LearningPlanRequest, cats: list[LessonCatalog],
+                    ctx: LearningContext) -> tuple[dict, dict[str, Entry]]:
+    plan = req.plan
+    catalog, shown, _ = format_catalog(cats)
+    return {
+        "target": _flat(req.target, 500),
+        "plan": format_plan_steps(plan.steps, plan.checkpoint) + "".join(
+            f"\n(after this sub-plan, already planned: {_flat(s.title, MAX_TITLE)})" for s in plan.later),
+        "objectives": format_objectives(plan.objectives, ctx),
+        "assessment": format_assessment(plan.assessment, ctx),
+        "concepts": ctx.concepts_text(taught_at(shown)),
+        "relations": ctx.relations_text(),
+        "catalog": catalog,
         "refused": "",
     }, shown

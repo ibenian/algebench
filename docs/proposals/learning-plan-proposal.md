@@ -1,5 +1,7 @@
 # Learning Plan — Proposal
 
+> How it works now, including objectives, assessments and revisions: [../learning-plan.md](../learning-plan.md).
+
 > A navigation layer that builds a path from wherever the learner is to a concept they don't understand yet, using AlgeBench's existing content.
 
 **Issue:** [#683](https://github.com/ibenian/algebench/issues/683) · **Depends on:** stable lesson ids ([#684](https://github.com/ibenian/algebench/pull/684), merged)

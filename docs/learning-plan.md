@@ -1,0 +1,94 @@
+# Learning plans
+
+A learning plan is a path to something the learner wants to be able to do. It is built from what the lessons already
+have (steps, proofs, terms), with checks of understanding on the way, and it can change after one of those checks, if
+the learner agrees. The first design is in [proposals/learning-plan-proposal.md](proposals/learning-plan-proposal.md);
+this page describes how it works now.
+
+## Two things kept apart
+
+| | What it says | Where it is |
+|---|---|---|
+| Walking | which steps were opened, done or skipped | `step.state`, `progress()` in `src/plan-core.ts` |
+| Mastery | what the learner has shown | assessment `attempts` in the plan (`src/plan-assess.ts`), and the Concept Progress Index (`src/notebook/progress.ts`) |
+
+Doing every step completes the walk and nothing else. An objective counts as shown only when the latest assessment
+that serves it was passed.
+
+## How a plan is made
+
+```
+browser                                             server
+  target + place  ── POST learning_context ──▶  1. a model writes graph lookups (data, not a query language)
+                                                2. code runs them: bounded search and traversal
+  concept ids     ◀── criteria + concept ids ──
+  3. progress of exactly those ids (IndexedDB)
+  criteria + standings ── POST learning_plan ─▶ 4. code runs the same lookups again, joins the standings
+                                                5. the planner answers with handles; code turns them into steps
+  preview         ◀── objectives + steps ──────
+```
+
+It is a fixed sequence, never an agent loop. There are two requests because the learner's progress lives in their
+browser, and the server keeps nothing between them. If the first one fails, the plan is made from the target's words,
+with the learner's standing unknown.
+
+| Part | File |
+|---|---|
+| Graph search, neighbours, traversal, subgraphs | `backend/knowledge_graph.py` |
+| Lookups, retrieval, joining progress (for any expert) | `backend/experts/learning_context.py`, `modules/graph_lookup/`, `handlers/learning_context/` |
+| Reading progress for an expert (browser side) | `src/learning-context.ts` |
+| Generate Plan, Revise Plan | `backend/experts/handlers/learning_plan/`, `modules/learning_plan/` |
+| Request, reply, model | `src/plan-request.ts`, `src/plan-core.ts`, `src/plan-assess.ts` |
+| Panel | `src/plan-ui.ts`, `src/plan-assess-ui.ts`, `src/plan-dom.ts` |
+
+Limits: a traversal is at most 4 hops and 120 concepts; a prompt gets at most 30 concepts and 60 relations; a plan has at
+most 12 steps on its main path and 30 in all.
+
+### The learner's standing
+
+Taken from the bands of `src/graph-explorer/mastery.ts`, so there is one set of thresholds: *mastered*, *partly
+understood*, *needs reinforcement*, *seen but not assessed yet*, *no evidence yet*. Having opened a concept is never
+evidence of knowing it.
+
+### What the model may decide
+
+It picks objectives, steps, sub-plans and assessments. It names things by handles (`L1.S2.T3`, `C4`, `O1`, `P5`), and
+code maps them to real ids; anything that isn't one is dropped. It never writes lesson content, links or ids.
+
+## The plan's parts
+
+All additions are optional fields, so older plans and export files stay valid (`schemaVersion` is still 1).
+
+- `plan.objectives`: what the learner will be able to do, and how it would show.
+- `step.concepts`, `step.objectives`: what the step is about. Both may be missing.
+- Sub-plans from the planner are the same nested plans a learner makes with *+ Sub-plan…*.
+- A step in another lesson than the plan's carries `lessonTitle`, shown as a chip. Walking to it opens that lesson.
+- `kind: 'assessment'`: mode (`notebook` or `chat`), number of questions, criterion, `attempts`, and `run` while it is
+  under way. It has no place in a lesson.
+- `plan.revisions`: proposals, and what the learner decided.
+
+## Assessments
+
+`notebook` asks with `nextQuestion()` over the step's own concepts and grades as the notebook always does. `chat`
+hands the questions to the tutor's Quiz Mode. Both already update the Concept Progress Index; each judged answer is
+also announced as `algebench:judged` (`JUDGED_EVENT`), which the plan listens for. A notebook question counts by its
+first answer.
+
+The outcome is the mean score: passed from 70%, partly there from 40%. It is not passed while any tested concept is
+below 40%.
+
+## Changing the plan after an assessment
+
+Passed: nothing is asked, the plan goes on. Otherwise the planner is asked (`operation: "revise"`) and answers with
+either "no change needed" and why, or a few changes: insert, replace, remove, move, at most 8. They are shown as a
+proposal. **Nothing changes until the learner applies it.**
+
+Only steps after the assessment that haven't been started can be changed. This is checked on the server
+(`handlers/learning_plan/revision.py`), and again in the browser when the proposal is accepted (`acceptRevision`), since
+the plan may have moved on meanwhile. A proposal that no longer fits is refused whole. Done steps, attempts and step ids
+stay as they are.
+
+## Export, import, restart
+
+An export holds objectives, attempts and decided revisions. It leaves out the walk, an assessment under way and an
+undecided proposal. Restart clears states and attempts; the Concept Progress Index is never touched by it.

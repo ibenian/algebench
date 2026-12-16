@@ -88,7 +88,13 @@
     transition: all .15s;
 }
 .coach-icon-btn:hover { color: var(--text-color); background: color-mix(in srgb, var(--accent-color) 20%, transparent); }
-.coach-tts-toggle.coach-tts-off { opacity: 0.5; }
+/* The notebook's read-aloud button: in the accent colour with a border when on, muted when off. */
+.coach-tts-toggle {
+    display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0;
+    border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent);
+}
+.coach-tts-toggle.coach-tts-off:not(:hover) { color: var(--muted-color); }
+.coach-tts-toggle.coach-tts-off { border-color: transparent; }
 
 .coach-card-body { padding: 0 14px 12px 14px; color: var(--text-color); }
 

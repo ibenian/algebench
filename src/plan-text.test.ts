@@ -43,6 +43,12 @@ test('hostile markup stays text; math goes through KaTeX', () => {
     assert.deepEqual(rendered, [{ tex: 'x^2 < y', display: false }, { tex: '\\frac{a}{b}', display: true }]);
 });
 
+test('a code span is an element holding only its text', () => {
+    const out = fill('use `SELECT … <b>` or `$x$`');
+    const els = out.children.filter((n): n is El => n.kind === 'el');
+    assert.deepEqual(els.map((e) => [e.tag, e.textContent]), [['code', 'SELECT … <b>'], ['code', '$x$']]);
+});
+
 test('a KaTeX failure falls back to the source as text', () => {
     const g2 = globalThis as unknown as { katex: { render: unknown } };
     const real = g2.katex.render;

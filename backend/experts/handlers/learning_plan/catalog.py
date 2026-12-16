@@ -48,6 +48,9 @@ class Entry:
     ref: dict
     #: Nesting under its scene or proof, for rendering only.
     depth: int = 0
+    #: A scene's or step's position in the lesson file, ``(scene, step)`` (step -1: the scene): how the
+    #: Knowledge Graph names places.
+    at: Optional[tuple[int, int]] = None
 
 
 @dataclass(frozen=True)
@@ -167,6 +170,14 @@ def _domain_glossary(name) -> dict:
     return docs.get("glossary") if isinstance(docs, dict) and isinstance(docs.get("glossary"), dict) else {}
 
 
+_PLACE = re.compile(r"scenes\[(\d+)\](?:\.steps\[(\d+)\])?")
+
+
+def _position(path: str) -> Optional[tuple[int, int]]:
+    m = _PLACE.fullmatch(path)
+    return (int(m[1]), int(m[2]) if m[2] else -1) if m else None
+
+
 def build_catalog(lesson: str, spec: dict) -> LessonCatalog:
     """The catalog of one lesson, from its raw JSON."""
     entries: list[Entry] = []
@@ -177,11 +188,11 @@ def build_catalog(lesson: str, spec: dict) -> LessonCatalog:
         if t.kind == "scene":
             scene_id, step_id = t.ident, None
             entries.append(Entry("scene", _text(o.get("title")) or t.ident,
-                                 _text(o.get("description")), {"lesson": lesson, "sc": t.ident}))
+                                 _text(o.get("description")), {"lesson": lesson, "sc": t.ident}, at=_position(t.path)))
         elif t.kind == "step":
             step_id = t.ident   # its own proofs follow it in the walk
             entries.append(Entry("step", _text(o.get("title")) or t.ident, _text(o.get("description")),
-                                 {"lesson": lesson, "sc": scene_id, "st": t.ident}, depth=1))
+                                 {"lesson": lesson, "sc": scene_id, "st": t.ident}, depth=1, at=_position(t.path)))
         elif t.kind == "proof":
             # A root-level proof sits outside any scene. A scene's proof carries
             # its scene, so the jump loads it, but no step: the proof's own step
@@ -336,3 +347,29 @@ def preselect(target: str, current: Optional[str] = None,
     floor = max(2, -ranked[0][0] // 3) if ranked else 0
     picked += [cat for s, _, cat in ranked if -s >= floor][: max(0, limit - len(picked))]
     return picked
+
+
+#: Lessons added to a plan's catalog because a retrieved concept is taught there.
+MAX_PLACE_LESSONS = 4
+
+
+def with_places(cats: list[LessonCatalog], places: list[tuple[str, int, int]]) -> list[LessonCatalog]:
+    """``cats`` plus, for each other lesson that teaches one of ``places`` (``(lesson, scene, step)``, most wanted
+    first), just those scenes and steps: the planner can send the learner there without reading the whole lesson."""
+    have = {c.lesson for c in cats}
+    wanted: dict[str, set[tuple[int, int]]] = {}
+    for lesson, scene, step in places:
+        if lesson not in have:
+            wanted.setdefault(lesson, set()).add((scene, step))
+    files = all_lessons()
+    out = list(cats)
+    for lesson, spots in sorted(wanted.items(), key=lambda kv: -len(kv[1])):   # stable: most wanted first among equals
+        if len(out) - len(cats) == MAX_PLACE_LESSONS:
+            break
+        if not teaches(lesson, files) or not (cat := catalog_for(lesson, files)):
+            continue
+        scenes = {s for s, _ in spots}
+        entries = tuple(e for e in cat.entries if e.at and (e.at in spots or (e.at[1] == -1 and e.at[0] in scenes)))
+        if entries:
+            out.append(LessonCatalog(cat.lesson, cat.title, entries))
+    return out

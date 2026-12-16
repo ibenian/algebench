@@ -303,6 +303,14 @@ function endChatMode(tell = false): void {
     }
 }
 
+/** The question the tutor asked last and the learner's answer to it, for whoever follows the quiz. */
+function quizExchange(): [string, string] {
+    const back = [...chatHistory].reverse();
+    const at = back.findIndex(h => h.role === 'user');
+    const asked = at < 0 ? undefined : back.slice(at).find(h => h.role === 'assistant' && !!h.text);
+    return [(asked?.text ?? '').slice(-1200), (back[at]?.text ?? '').slice(0, 600)];
+}
+
 /** The mode's prompt no longer in the history (trimmed off): the tutor no longer knows of it, so it is over. */
 function checkChatMode(): void {
     // A Learning Mode is the app's state, not the history's: it ends only by the pill's ×, another prompt or set_learning_mode.
@@ -1647,7 +1655,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                 } else if (tc.name === 'record_quiz_answer') {
                     // The tutor judged an answer to its question: it counts toward the mastery of the concepts it tested.
                     const labels = Array.isArray(tc.args?.concepts) ? tc.args.concepts.filter((c: unknown): c is string => typeof c === 'string') : [];
-                    if (isQuizVerdict(tc.args?.verdict)) void recordChatQuiz(VERDICT_SCORES[tc.args.verdict], labels);
+                    if (isQuizVerdict(tc.args?.verdict)) void recordChatQuiz(VERDICT_SCORES[tc.args.verdict], labels, ...quizExchange());
                 } else if (tc.name === 'open_lesson') {
                     // The tutor goes to another lesson, where it shows the concept being taught (1-based scene; step 0 = base).
                     const scene = Math.max(1, Math.round(Number(tc.args?.scene) || 1));

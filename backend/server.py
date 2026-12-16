@@ -54,6 +54,7 @@ from backend.model.semantic_graph import SemanticGraph, SemanticGraphNode
 from backend.semantic_graph import SemanticGraphService
 from backend.util.model_errors import model_error_message
 from backend.util import reply_language
+from backend import knowledge_graph
 from backend.experts.participants import voice_style
 
 #: Every spoken text's last instruction, for the model that voices it (perform mode rewrites it in character; the
@@ -844,6 +845,10 @@ def list_lesson_knowledge_graphs() -> dict:
         for s in summaries if s.get("_knowledge")
     ]
     return {"lessonCount": len(summaries), "lessons": lessons}
+
+
+# The experts query the same blocks on the server (backend/knowledge_graph.py).
+knowledge_graph.set_source(lambda: list_lesson_knowledge_graphs()["lessons"])
 
 
 def _confined_lesson(f: Path) -> Optional[Path]:
