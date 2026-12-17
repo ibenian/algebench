@@ -134,7 +134,8 @@ function proofStepIds(proof: Proof | null | undefined): string[] {
     return buildIds((proof && proof.steps) || [], 'label');
 }
 
-function currentBuiltin(): string | null {
+/** The built-in lesson that is loaded, whatever the URL says (a lesson that failed to load leaves the last one). */
+export function currentBuiltin(): string | null {
     const p = bridgeState.currentSceneSourcePath || '';
     const m = /^\/scenes\/(.+)$/.exec(p);
     // Group 1 is unconditional in the pattern, so a match always has it.

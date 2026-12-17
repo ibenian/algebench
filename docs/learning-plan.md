@@ -44,6 +44,11 @@ with the learner's standing unknown.
 Limits: a traversal is at most 4 hops and 120 concepts; a prompt gets at most 30 concepts and 60 relations; a plan has at
 most 12 steps on its main path and 30 in all.
 
+Concepts the caller demands (`seeds` in the request, `required_ids` in the result) are always kept, even when they alone
+are more than the limit. They are not the concepts the search started from (`seed_ids`). The result also says which
+relations the search followed to reach a new concept (`traversed_relation_keys`) and how many hops away each concept was
+(`depth`); the prompt lists the followed relations first, then the others between the same concepts.
+
 ### The learner's standing
 
 Taken from the bands of `src/graph-explorer/mastery.ts`, so there is one set of thresholds: *mastered*, *partly
@@ -62,7 +67,10 @@ All additions are optional fields, so older plans and export files stay valid (`
 - `plan.objectives`: what the learner will be able to do, and how it would show.
 - `step.concepts`, `step.objectives`: what the step is about. Both may be missing.
 - Sub-plans from the planner are the same nested plans a learner makes with *+ Sub-plan…*.
-- A step in another lesson than the plan's carries `lessonTitle`, shown as a chip. Walking to it opens that lesson.
+- A step in another lesson than the plan's carries `lessonTitle`, shown as a chip. Clicking its row only selects it; its
+  ↗ arrow opens the lesson. Forward names the other lesson it is about to open, and the AI guide is told of the change.
+- A step that can't be opened (its lesson or the step itself is gone) can be skipped. It shows as skipped, and as done
+  once the learner comes back and it opens.
 - `kind: 'assessment'`: mode (`notebook` or `chat`), number of questions, criterion, `attempts`, and `run` while it is
   under way. It has no place in a lesson.
 - `plan.revisions`: proposals, and what the learner decided.

@@ -6,7 +6,7 @@ import {
 } from './plan-assess.js';
 import { planFromReply, readPlanReply, readRevisionReply, reviseRequest, newRevision } from './plan-request.js';
 import {
-    currentStep, exportPlans, forward, jumpTo, mergeImport, parsePlanFile, progress, recordView, refToView, restartPlan, resumeView, startPlan, validatePlan, viewShowsCurrentStep,
+    currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, mergeImport, parsePlanFile, progress, recordView, refToView, restartPlan, resumeView, startPlan, validatePlan, viewShowsCurrentStep,
 } from './plan-core.js';
 import type { AssessedAnswer, AssessmentAttempt, AssessmentStep, ContentStep, LearningPlan, PlanRevision, PlanStep, RevisionOp } from './plan-core.js';
 
@@ -111,6 +111,54 @@ test('steps in another lesson are walked like any other', () => {
     assert.equal(r.go, null);                        // the assessment leaves the view alone
     p = forward(r.changed[0]!, none, 4).changed[0]!;
     assert.equal(currentStep(p, none)!.id, 's2');
+});
+
+test('Forward says which other lesson it opens, and moves nothing to find out', () => {
+    const inner = plan([content('i1', 'todo', 'far')], { id: 'sub' });
+    let p = startPlan(plan([content('s1'), content('s2'), content('f1', 'todo', 'far'), check('c1'),
+        { id: 'k', kind: 'subplan', title: '', why: '', state: 'todo', source: 'ai', sub: { nested: inner } }, content('s3')]), none, 1).changed[0]!;
+    const before = JSON.stringify(p), step = (opts = {}): void => { p = forward(p, none, 2, opts).changed[0]!; };
+    assert.equal(forwardLesson(p, none, 'les'), null);
+    assert.equal(JSON.stringify(p), before);
+    step();
+    assert.equal(forwardLesson(p, none, 'les'), 'far');
+    step();
+    assert.equal(forwardLesson(p, none, 'far'), null);      // an assessment opens nothing
+    step(); step();
+    assert.equal(forwardLesson(p, none, 'far'), 'les');     // past the sub-plan, back home
+    p = enter(p, none, { builtin: 'les' }, 3).changed[0]!;
+    assert.equal(forwardLesson(p, none, 'far'), 'les');     // Finish goes back where it was entered
+});
+
+test('a step that cannot be opened is skipped, and done once it was', () => {
+    const state = (): string => p.steps.map((s) => s.state).join();
+    let p = startPlan(plan([content('s1', 'todo', 'gone'), content('s2')]), none, 1).changed[0]!;
+    p = forward(p, none, 2, { skip: true }).changed[0]!;
+    assert.equal(state(), 'skipped,visited');
+    p = jumpTo(p, none, 's1', 3).changed[0]!;
+    p = forward(p, none, 4).changed[0]!;                    // it opened this time
+    assert.equal(state(), 'done,visited');
+    p = jumpTo(p, none, 's1', 5).changed[0]!;
+    p = forward(p, none, 6, { skip: true }).changed[0]!;    // done before it went missing: still done
+    assert.equal(state(), 'done,visited');
+});
+
+test('a step can be selected without opening it', () => {
+    const p = startPlan(plan([content('s1'), content('far', 'todo', 'other')]), none, 1).changed[0]!;
+    const r = jumpTo(p, none, 'far', 2, { open: false });
+    assert.equal(r.go, null);
+    assert.equal(currentStep(r.changed[0]!, none)!.id, 'far');
+    assert.equal(r.changed[0]!.steps[1]!.state, 'todo');    // not visited: nothing was shown
+});
+
+test('a sub-plan is entered from its row, whatever the current step', () => {
+    const inner = plan([content('i1')], { id: 'sub' });
+    const p = startPlan(plan([content('s1'), { id: 'k', kind: 'subplan', title: '', why: '', state: 'todo', source: 'ai', sub: { nested: inner } }]), none, 1).changed[0]!;
+    assert.ok(enter(p, none, { builtin: 'les' }, 2).error);
+    assert.ok(enter(p, none, { builtin: 'les' }, 2, 's1').error);
+    const q = enter(p, none, { builtin: 'les' }, 2, 'k').changed[0]!;
+    assert.deepEqual(q.nav!.frames.map((f) => f.stepId), ['k', 'i1']);
+    assert.deepEqual(q.steps.map((s) => s.state), ['visited', 'visited']);   // the step left isn't marked done
 });
 
 // ----- revisions -----

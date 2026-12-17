@@ -5432,6 +5432,13 @@ body.tslider-scrubbing, body.tslider-scrubbing * { cursor: ew-resize !important;
 .plan-step:hover .plan-step-move:not(:disabled), .plan-step-move:focus-visible { opacity: 1; }
 .plan-step-move:hover { color: var(--text-color); }
 .plan-step-move:disabled { cursor: default; }
+/* Out of the list, into a sub-plan or another lesson: always there, unlike the tools for editing it. */
+.plan-step-go {
+    flex: none; width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    border: none; border-radius: var(--radius-sm, 6px); background: none; color: var(--accent-color);
+}
+.plan-step-go:hover { background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
+.plan-step-go:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
 .plan-step-remove:hover { color: #d9534f; }
 /* Docked: pinned to the bottom of the right-hand panel (#explanation-panel is
    a flex column; the active tab takes the rest and scrolls on its own). */
@@ -5580,7 +5587,9 @@ body.plan-dock-resizing iframe, body.plan-dock-resizing canvas { pointer-events:
 /* Back · Forward · Leave: one wide main action between two square ones. */
 .plan-nav { display: flex; gap: 6px; }
 .plan-nav .plan-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; min-height: 30px; }
-.plan-nav .plan-nav-main { flex: 1; }
+.plan-nav .plan-nav-main { flex: 1; min-width: 0; }
+/* The other lesson Forward opens: on the button's one line, cut short rather than making it taller. */
+.plan-nav-lesson { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; opacity: 0.85; }
 .plan-nav .plan-btn:not(.plan-btn-square):not(.plan-nav-main) { flex: 1 0 auto; }
 .plan-nav .plan-btn svg { flex: none; display: block; }
 .plan-btn-armed { border-color: #d9534f; color: #d9534f; }

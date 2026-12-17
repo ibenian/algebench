@@ -15,8 +15,9 @@
 // ============================================================
 
 import { state } from '/state.js';
-import { applyViewState, captureViewState } from '/view-state-bridge.js';
-import { pushView } from '/nav-history.js';
+import { applyViewState, captureViewState, currentBuiltin } from '/view-state-bridge.js';
+import { builtinLessonTitle } from '/ui.js';
+import { pushView, replaceView } from '/nav-history.js';
 import { suppressChatWelcome } from '/chat.js';
 import { presenterOn, stopPresenting } from '/presenter.js';
 import { createDockablePanel } from '/dockable-panel.js';
@@ -28,7 +29,7 @@ import { assessmentCard, objectivesSection, objectivesSummary, proposalCard, set
 import { fetchLearningContext } from '/learning-context.js';
 import { DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } from '/icons.js';
 import {
-    back, breadcrumb, currentStep, enter, exportPlans, forward, jumpTo, markComplete,
+    back, breadcrumb, currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, markComplete,
     hasPlace, leaveDeletedPlan, MAX_PLAN_DEPTH, mergeImport, parsePlanFile, viewShowsCurrentStep, PLAN_SCHEMA_VERSION, restartPlan, progress, recordView, refToView, reopen, returnUp,
     resumeView, startPlan, stepById, viewMatchesRef,
 } from '/plan-core.js';
@@ -49,6 +50,7 @@ const svg = (d: string): string =>
 const ICON_BACK = svg('M15 18l-6-6 6-6');
 const ICON_FORWARD = svg('M9 18l6-6-6-6');
 const ICON_ENTER = svg('M7 7l10 10M17 9v8H9');
+const ICON_OPEN = svg('M7 17L17 7M8 7h9v9');
 const ICON_FINISH = svg('M5 12.5l4.5 4.5L19 7.5');
 const ICON_CLOSE = svg('M6 6l12 12M18 6L6 18');
 const ICON_RESTART = svg('M3 12a9 9 0 1 0 3-6.7M3 4v5h5');
@@ -85,6 +87,10 @@ const ui = {
     mode: 'list' as 'walk' | 'list',
     /** False once the learner has wandered off the current step. */
     onStep: true,
+    /** The step the plan could not take the learner to, and what was missing: they may skip it. */
+    unreached: null as null | { step: string; missing: 'lesson' | 'step' },
+    /** The lesson the plan took the learner out of since the guide last spoke, so it can say they moved. */
+    movedFrom: null as string | null,
     /** Set by Forward on the last step: offer "mark plan complete". */
     finished: false,
     notice: '' as string,
@@ -159,6 +165,8 @@ function setActive(id: string | null): void {
     setActivePlanId(id);
     ui.finished = false;
     ui.onStep = true;
+    ui.unreached = null;
+    ui.movedFrom = null;
 }
 
 // ----- driving the app -----
@@ -201,6 +209,7 @@ function go(view: ViewState | null, expect?: ContentRef): Promise<void> {
 async function navigate(view: ViewState, expect: ContentRef | undefined, seq: number): Promise<void> {
     ui.driving = true;
     let ok = true;
+    const from = currentBuiltin(), step = active() ? currentStep(active()!, lookup)?.id : undefined;
     // The guide explains the step it lands on; don't let the Chat tab's
     // welcome (fired when a proof step opens Chat) talk over it.
     if (ui.guide) suppressChatWelcome();
@@ -217,10 +226,14 @@ async function navigate(view: ViewState, expect: ContentRef | undefined, seq: nu
         // with its proof hidden behind Doc (proof steps resume with Chat set).
         if (view.pp && view.panel === 'chat' && view.view !== 'math') openChatPanel();
         await applyViewState(view);   // exactly as recorded, like opening its share link
-        if (expect && !viewMatchesRef(seenView(), expect)) {
-            ui.notice = 'That step could not be found — the lesson may have changed.';
-            ok = false;
-        }
+        const here = currentBuiltin();
+        const noLesson = !!view.builtin && here !== view.builtin;
+        // The lesson before is still open: the address must say so, or a view added from here would name the wrong one.
+        if (noLesson && here && seq === navSeq) replaceView({ ...captureViewState(), builtin: here });
+        ok = !noLesson && (!expect || viewMatchesRef(seenView(), expect));
+        if (seq === navSeq) ui.unreached = ok || !expect || !step ? null : { step, missing: noLesson ? 'lesson' : 'step' };
+        if (!ok && !expect) ui.notice = noLesson ? 'That lesson could not be opened.' : '';
+        if (ok && from && here && from !== here) ui.movedFrom ??= from;
     } catch (e) {
         ui.notice = `Could not open that step (${(e as Error).message}).`;
         ok = false;
@@ -261,6 +274,14 @@ function apply(r: NavResult): void {
     void go(r.go, r.go && root ? refOfCurrent(root) : undefined).then(() => {
         if (!r.go || (navLanded.seq === navSeq && navLanded.ok)) maybeGuide();
     });
+}
+
+/** Make a step of another lesson the current one without opening it: that replaces the whole lesson on screen, so the learner asks for it. */
+function select(root: LearningPlan, stepId: string): void {
+    const r = jumpTo(root, lookup, stepId, now(), { open: false });
+    ui.notice = r.error ?? '';
+    if (!r.error) { ui.finished = false; ui.onStep = false; persist(r.changed); }
+    render();
 }
 
 function refOfCurrent(p: LearningPlan): ContentRef | undefined {
@@ -640,15 +661,53 @@ function homeLesson(p: LearningPlan): string {
 /** Which other lesson a step is in, or null for one in the plan's own. */
 function otherLesson(s: PlanStep, home: string): string | null {
     if (!('ref' in s) || s.ref.lesson === home) return null;
-    return s.lessonTitle || s.ref.lesson.split('/').pop()!.replace(/[-_]+/g, ' ');   // `!` — split always gives one
+    return lessonName(s.ref.lesson, s.lessonTitle);
+}
+
+/** A lesson's title as it is now, else the one saved with a step, else its id in words (it may be gone). */
+function lessonName(id: string, saved?: string): string {
+    return builtinLessonTitle(id) || saved || id.split('/').pop()!.replace(/[-_]+/g, ' ');   // `!` — split always gives one
+}
+
+/** The title some step of these saved for a lesson. */
+function savedLessonTitle(steps: PlanStep[], id: string): string | undefined {
+    for (const s of steps) {
+        const hit = 'ref' in s ? (s.ref.lesson === id ? s.lessonTitle : undefined)
+            : s.kind === 'subplan' && 'nested' in s.sub ? savedLessonTitle(s.sub.nested.steps, id) : undefined;
+        if (hit) return hit;
+    }
+    return undefined;
+}
+
+/** The plan is at a step it could not open. */
+function unreachedNow(cur: PlanStep | null): typeof ui.unreached {
+    return cur && !ui.onStep && ui.unreached?.step === cur.id ? ui.unreached : null;
+}
+
+/** The other lesson Forward will open, by id; null when it stays in this one. */
+function lessonAhead(root: LearningPlan): string | null {
+    const cur = currentStep(root, lookup);
+    // On a step, its own lesson, even while that is still loading; else whatever is open.
+    const here = cur && 'ref' in cur && !unreachedNow(cur) ? cur.ref.lesson : currentBuiltin() ?? undefined;
+    return forwardLesson(root, lookup, here);
 }
 
 function lessonChip(s: PlanStep, home: string): HTMLElement | null {
     const lesson = otherLesson(s, home);
     if (!lesson) return null;
     const chip = el('span', 'plan-lesson-chip', lesson);
-    chip.title = `This step is in another lesson: ${lesson}. Going to it opens that lesson.`;
+    chip.title = `This step is in another lesson: ${lesson}. Its arrow opens that lesson.`;
     return chip;
+}
+
+/** The arrow on a step's row that leads out of this list: ↘ into a sub-plan, ↗ to another lesson. */
+function rowArrow(icon: string, title: string, s: PlanStep, onClick: () => void): HTMLElement {
+    const b = elHtml('button', 'plan-step-go', icon);
+    b.type = 'button';
+    b.title = title;
+    b.setAttribute('aria-label', `${title}: ${s.title}`);
+    b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+    return b;
 }
 
 /** Click twice: the first click arms the button for a few seconds. */
@@ -838,6 +897,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     head.appendChild(progressBar(root));
     top.appendChild(head);
 
+    const elsewhere = cur && otherLesson(cur, home);
     if (cur) {
         const card = el('div', 'plan-current');
         const last = crumbs[crumbs.length - 1]!;
@@ -845,7 +905,6 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         const kind = cur.kind === 'step' ? '' : ` · ${KIND_LABEL[cur.kind]}`;
         card.appendChild(el('div', 'plan-current-meta', `Step ${last.stepNumber} of ${last.stepCount}${kind}`));
         card.appendChild(elMath('div', 'plan-current-title', cur.title || '(untitled)'));
-        const elsewhere = otherLesson(cur, home);
         if (elsewhere) card.appendChild(el('div', 'plan-elsewhere', `In another lesson: ${elsewhere}`));
         // Built as DOM (elMath): `why` may come from an imported plan.
         if (cur.why) card.appendChild(elMath('div', 'plan-current-why', cur.why));
@@ -882,8 +941,20 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     const goals = objectivesSection(root, { open: ui.showObjectives, onToggle: (open) => { ui.showObjectives = open; } });
     if (goals) top.appendChild(goals);
 
-    // Only a step with a place in a lesson can be wandered off.
-    if (!ui.onStep && cur && hasPlace(cur)) {
+    const unreached = unreachedNow(cur);
+    if (unreached && cur && 'ref' in cur) {
+        const off = el('div', 'plan-offstep', unreached.missing === 'lesson'
+            ? `The lesson “${lessonName(cur.ref.lesson, cur.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.`
+            : 'This step couldn’t be found. The lesson may have changed.');
+        off.appendChild(button('Try again', () => apply({ changed: [], go: resumeView(cur) }), { cls: 'plan-btn-link', title: 'Try to open this step again' }));
+        body.appendChild(off);
+    } else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.ref.lesson !== currentBuiltin()) {
+        const off = el('div', 'plan-offstep', 'This step isn’t open yet.');
+        off.appendChild(button('Open lesson', () => apply(jumpTo(root, lookup, cur.id, now())),
+            { cls: 'plan-btn-primary plan-btn-icon', icon: ICON_OPEN, iconAfter: true, title: `Open this step in the lesson ${elsewhere}` }));
+        body.appendChild(off);
+    } else if (!ui.onStep && cur && hasPlace(cur)) {
+        // Only a step with a place in a lesson can be wandered off.
         const off = el('div', 'plan-offstep', 'You’re exploring off the plan.');
         off.appendChild(button('Back to step', () => apply({ changed: [], go: resumeView(cur) }), { cls: 'plan-btn-link', title: 'Go back to where you were on the current plan step' }));
         body.appendChild(off);
@@ -907,24 +978,31 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     const last = crumbs[crumbs.length - 1];
     const atEnd = !!last && last.stepNumber === last.stepCount;
     const undone = cur?.kind === 'assessment' && !cur.attempts.length;
-    const fwdLabel = atEnd ? 'Finish' : undone ? 'Skip' : 'Forward';
-    const fwdTitle = undone ? 'Go on without doing this assessment: it shows as skipped, and you can come back to it'
+    const fwdLabel = atEnd ? 'Finish' : undone || unreached ? 'Skip' : 'Forward';
+    const fwdTitle = unreached ? 'Go on without this step: it shows as skipped, and you can come back to it'
+        : undone ? 'Go on without doing this assessment: it shows as skipped, and you can come back to it'
         : !atEnd ? 'Mark this step done and go to the next'
         : depth > 1 ? `Mark this step done and finish “${last.title}”, back to where you entered it`
         : 'Mark this step done — then you can mark the whole plan complete';
     // Forward marks the step done, so it waits until the learner is on it:
     // off the step (wandered away, or its predecessor removed) it's "Back to
-    // step" first. Other kinds have no location to be on.
-    const offStep = !ui.onStep && !!cur && hasPlace(cur);
-    nav.appendChild(button(fwdLabel, () => {
+    // step" first. Other kinds have no location to be on, and one that can't
+    // be opened can be skipped.
+    const offStep = !ui.onStep && !!cur && hasPlace(cur) && !unreached;
+    const ahead = lessonAhead(root);
+    const aheadName = ahead ? lessonName(ahead, savedLessonTitle(root.steps, ahead)) : '';
+    const aheadNote = ahead ? `. This opens another lesson: ${aheadName}` : '';
+    const fwd = button(fwdLabel, () => {
         // Finishing a sub-plan's last step takes the learner back out of it.
         if (atEnd && depth > 1) ui.returnedFrom = { title: last.title, finished: true };
-        apply(forward(root, lookup, now()));
+        apply(forward(root, lookup, now(), { skip: !!unreached }));
     },
         { cls: `plan-nav-main${cur?.kind === 'subplan' || undone || proposal ? '' : ' plan-btn-primary'}`,
-          title: offStep ? 'Go back to this step first (Back to step), then mark it done' : fwdTitle,
+          title: offStep ? 'Open this step first, then mark it done' : fwdTitle + aheadNote,
           disabled: offStep || (atEnd && depth <= 1 && ui.finished),
-          icon: atEnd ? ICON_FINISH : ICON_FORWARD, iconAfter: true }));
+          icon: atEnd ? ICON_FINISH : ICON_FORWARD, iconAfter: true });
+    if (ahead) fwd.querySelector('span')!.after(el('span', 'plan-nav-lesson', `${atEnd ? 'back ' : ''}to ${aheadName}`));
+    nav.appendChild(fwd);
     nav.appendChild(iconButton(depth > 1 ? 'Return' : 'Leave', ICON_RETURN, () => {
         if (depth > 1) ui.returnedFrom = { title: crumbs[crumbs.length - 1]!.title, finished: false };
         const r = returnUp(root, lookup, now());
@@ -968,8 +1046,15 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
             if (chip) jump.appendChild(chip);
             jump.title = s.why || s.title;
             jump.setAttribute('aria-label', `${s.title} — ${STATE_LABEL[shown] ?? shown}, ${KIND_LABEL[s.kind] ?? s.kind}${chip ? `, in the lesson ${chip.textContent}` : ''}`);
-            jump.addEventListener('click', () => apply(jumpTo(root, lookup, s.id, now())));
+            const open = (): void => apply(jumpTo(root, lookup, s.id, now()));
+            // Another lesson is opened by its arrow; the row only selects the step, unless that lesson is already open.
+            jump.addEventListener('click', () => (chip && 'ref' in s && s.ref.lesson !== currentBuiltin() ? select(root, s.id) : open()));
             li.appendChild(jump);
+            if (chip) li.appendChild(rowArrow(ICON_OPEN, `Open this step in the lesson ${chip.textContent}`, s, open));
+            if (s.kind === 'subplan' && ('nested' in s.sub || plans.has(s.sub.planId))) {
+                li.appendChild(rowArrow(ICON_ENTER, 'Enter: go into this sub-plan', s,
+                    () => apply(enter(root, lookup, captureViewState({ includeCamera: true }), now(), s.id))));
+            }
             if (inner.steps.length > 1) {
                 // Reorder: one place up or down (the step keeps its id, so the
                 // plan stays on it if it's the current one).
@@ -1212,7 +1297,7 @@ function planRow(p: LearningPlan): HTMLElement {
 function walkShown(root: LearningPlan): string {
     const crumbs = breadcrumb(root, lookup);
     const inner = findInner(root, crumbs[crumbs.length - 1]?.planId) ?? root;
-    return JSON.stringify([crumbs.map((c) => [c.planId, c.stepNumber]), inner.steps.map(shownState), root.status]);
+    return JSON.stringify([crumbs.map((c) => [c.planId, c.stepNumber]), inner.steps.map(shownState), root.status, root.nav ? lessonAhead(root) : null]);
 }
 /** walkShown() at the last render, so follow() knows whether anything visible changed. */
 let lastWalkShown = '';
@@ -1308,7 +1393,7 @@ function stopSpeaking(): void {
 }
 
 /** The question the guide asks about the current step. */
-function guidePrompt(root: LearningPlan, step: PlanStep): string {
+function guidePrompt(root: LearningPlan, step: PlanStep, movedFrom: string | null): string {
     const crumbs = breadcrumb(root, lookup);
     const last = crumbs[crumbs.length - 1]!;   // `!` — only called while walking
     const path = crumbs.map((c) => quoted(c.title)).join(' → ');
@@ -1317,6 +1402,12 @@ function guidePrompt(root: LearningPlan, step: PlanStep): string {
         `I'm following my learning plan ${path}, aiming to: ${quoted(root.target.text)}.`,
         `Now on step ${last.stepNumber} of ${last.stepCount}: ${quoted(step.title)}.`,
     ];
+    const open = currentBuiltin();
+    if (movedFrom && open && movedFrom !== open) {
+        lines.push(`The plan has just taken me out of the lesson ${quoted(lessonName(movedFrom, savedLessonTitle(root.steps, movedFrom)))} ` +
+            `and into another one, ${quoted(lessonName(open, savedLessonTitle(root.steps, open)))}. ` +
+            'Start by saying so in a few words, and connect it to what I was looking at before.');
+    }
     const back = ui.returnedFrom;
     if (back) {
         const inner = crumbs.length ? findInner(root, last.planId) : undefined;
@@ -1374,7 +1465,7 @@ function chatReady(): boolean {
 let guidePending = false;
 
 function maybeGuide(delay = 1200): boolean {
-    if (!ui.guide) { ui.returnedFrom = null; return false; }
+    if (!ui.guide) { ui.returnedFrom = null; ui.movedFrom = null; return false; }
     // Without AI chat the guide would only ever speak the "not available" error.
     // Availability may not be known yet (chat asks the server at startup), so
     // remember the ask; it runs if and when chat reports AI is available.
@@ -1397,9 +1488,10 @@ function maybeGuide(delay = 1200): boolean {
         ui.guideThinking = true;
         suppressChatWelcome();
         render();
-        const question = guidePrompt(r, s);
-        const back = ui.returnedFrom;   // kept for a retry of this same ask
+        const back = ui.returnedFrom, moved = ui.movedFrom;   // kept for a retry of this same ask
+        const question = guidePrompt(r, s, moved);
         ui.returnedFrom = null;
+        ui.movedFrom = null;
         // Like any other Ask AI, tools included; only the question isn't posted.
         void window.sendChatMessage(question, { silent: true, presents: true })
             .then((accepted) => {
@@ -1411,6 +1503,7 @@ function maybeGuide(delay = 1200): boolean {
                         // Still the same step: the retry re-orients after the
                         // sub-plan, as this ask would have.
                         if (back && !ui.returnedFrom) ui.returnedFrom = back;
+                        ui.movedFrom = moved ?? ui.movedFrom;
                     }
                     retryGuideWhenChatFree();
                     return;
@@ -1907,6 +2000,8 @@ export async function setupPlanUi(): Promise<void> {
     for (const ev of FOLLOW_EVENTS) {
         window.addEventListener(ev, follow);
     }
+    // Lessons are named by their titles, which arrive after the first render.
+    window.addEventListener('algebench:lessons', () => { if (ui.mode === 'walk' && !ui.asking) render(); });
     // "Learn this" anywhere in the app (a glossary tip, say): plan a path to it.
     window.addEventListener(PLAN_REQUEST_EVENT, (e) => {
         const target = (e as CustomEvent<{ target?: unknown }>).detail?.target;

@@ -83,6 +83,12 @@ function currentBuiltinId(): string | null {
 // The startup load and a refresh can be in flight together; only the newest
 // response is applied, so a slow older one cannot overwrite a newer list.
 let lessonsRequest = 0;
+let lessonTitles = new Map<string, string>();
+
+/** A lesson's title by its built-in id, or '' when it isn't listed (or the list hasn't loaded). */
+export function builtinLessonTitle(id: string): string {
+    return lessonTitles.get(id) ?? '';
+}
 
 /** Fetch the lesson list; `refresh` has the server rebuild its lesson index from disk. */
 export async function loadBuiltinScenesList(refresh = false): Promise<void> {
@@ -93,6 +99,8 @@ export async function loadBuiltinScenesList(refresh = false): Promise<void> {
         const data = await resp.json() as ScenesListResponse;
         if (seq !== lessonsRequest) return;
         lessonPicker?.setLessons(data.lessons || []);
+        lessonTitles = new Map((data.lessons || []).map((l) => [l.id, l.title]));
+        window.dispatchEvent(new CustomEvent('algebench:lessons'));
     } catch (e) {
         console.error('Failed to load lessons list:', e);
         if (seq !== lessonsRequest) return;

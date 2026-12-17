@@ -495,8 +495,12 @@ export function startPlan(plan: LearningPlan, lookup: PlanLookup, now: number, f
     return s.result(resumeView(first));
 }
 
-/** Forward ›: finish the current step and move to the next one. */
-export function forward(plan: LearningPlan, lookup: PlanLookup, now: number): NavResult {
+/**
+ * Forward ›: finish the current step and move to the next one. With `skip`,
+ * the step is passed by instead (it could not be opened): it shows as skipped
+ * until the learner comes back and does it.
+ */
+export function forward(plan: LearningPlan, lookup: PlanLookup, now: number, { skip = false }: { skip?: boolean } = {}): NavResult {
     const s = new Session(plan, lookup);
     if (!s.frames.length) return refused('this plan is not being walked');
     const chain = s.tryChain();
@@ -508,7 +512,8 @@ export function forward(plan: LearningPlan, lookup: PlanLookup, now: number): Na
     const step = cur.steps[i];
     // Passing an assessment by is not doing it: it shows as skipped, and can be come back to.
     if (step?.kind === 'assessment' && !step.attempts.length) step.state = 'skipped';
-    else if (step && step.state !== 'skipped') step.state = 'done';
+    else if (step && skip) { if (step.state !== 'done') step.state = 'skipped'; }
+    else if (step && (step.state !== 'skipped' || 'ref' in step)) step.state = 'done';
     s.touch(cur, now);
 
     const next = cur.steps[i + 1];
@@ -532,6 +537,12 @@ export function forward(plan: LearningPlan, lookup: PlanLookup, now: number): Na
     return s.result(frame.cameFrom);
 }
 
+/** The lesson Forward would open, when it isn't `here` (the one open now); null when it stays in it. */
+export function forwardLesson(plan: LearningPlan, lookup: PlanLookup, here: string | undefined): string | null {
+    const to = forward(plan, lookup, 0).go?.builtin;   // works on copies: nothing moves
+    return to && to !== here ? to : null;
+}
+
 /** ‹ Back: the previous step of the current plan. Changes no step state. */
 export function back(plan: LearningPlan, lookup: PlanLookup, now: number): NavResult {
     const s = new Session(plan, lookup);
@@ -548,8 +559,12 @@ export function back(plan: LearningPlan, lookup: PlanLookup, now: number): NavRe
     return s.result(resumeView(prev));
 }
 
-/** Jump to a step of the current plan (a click in the step list). */
-export function jumpTo(plan: LearningPlan, lookup: PlanLookup, stepId: string, now: number): NavResult {
+/**
+ * Jump to a step of the current plan (a click in the step list). Without
+ * `open` it only becomes the current step: the view stays where it is, and
+ * the step isn't counted as visited.
+ */
+export function jumpTo(plan: LearningPlan, lookup: PlanLookup, stepId: string, now: number, { open = true }: { open?: boolean } = {}): NavResult {
     const s = new Session(plan, lookup);
     if (!s.frames.length) return refused('this plan is not being walked');
     const chain = s.tryChain();
@@ -558,22 +573,25 @@ export function jumpTo(plan: LearningPlan, lookup: PlanLookup, stepId: string, n
     const step = stepById(cur, stepId);
     if (!step) return refused(`no step ${stepId} in "${cur.title}"`);
     s.frames[s.frames.length - 1]!.stepId = stepId;
-    markVisited(step);
+    if (open) markVisited(step);
     s.touch(cur, now);
-    return s.result(resumeView(step));
+    return s.result(open ? resumeView(step) : null);
 }
 
 /**
- * Enter ↘: go into the current step's sub-plan. `from` is where the learner
- * is now; Return from the sub-plan lands back there.
+ * Enter ↘: go into the current step's sub-plan, or that of `stepId` in the
+ * same plan, which becomes the current step. `from` is where the learner is
+ * now; Return from the sub-plan lands back there.
  */
-export function enter(plan: LearningPlan, lookup: PlanLookup, from: ViewState, now: number): NavResult {
+export function enter(plan: LearningPlan, lookup: PlanLookup, from: ViewState, now: number, stepId?: string): NavResult {
     const s = new Session(plan, lookup);
     if (!s.frames.length) return refused('this plan is not being walked');
     const chain = s.tryChain();
     if (!chain) return refused(STALE);
     const cur = chain[chain.length - 1]!;
-    const step = stepById(cur, s.frames[s.frames.length - 1]!.stepId);
+    const frame = s.frames[s.frames.length - 1]!;
+    if (stepId && stepById(cur, stepId)) frame.stepId = stepId;
+    const step = stepById(cur, frame.stepId);
     if (!step || step.kind !== 'subplan') return refused('the current step is not a sub-plan');
     if (s.frames.length >= MAX_PLAN_DEPTH) return refused(`sub-plans can nest at most ${MAX_PLAN_DEPTH} deep`);
     const sub = s.subOf(step, cur);
