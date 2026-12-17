@@ -87,15 +87,19 @@ A scene without the required geometry keeps its usual Scientific view.
 Omit `import-visual` or use an empty list to skip visual packages. Only registered
 names pass validation. The runtime ignores unknown names from unvalidated sources.
 
-- [Core](src/visuals/core) loads each import once per lesson and rebinds it on scene changes.
+- The [AlgeBench viewer](src/visuals/core/viewer.ts) owns one toolbar, renderer, shared light, mode transition and flight camera per active view. Fit frames all visible bounding spheres in world space. The first visible sky supplies the background.
+- [Adapters](src/visuals/adapters) bind lesson roles to model inputs and expose availability, local bounds and optional flight cameras, sky and X-Ray hints. They never create controls.
+- [Flight cameras](src/visuals/core/flight.ts) are independent of lesson views. Each object can supply a named set with a home camera and optional additional cameras. Each camera samples a local point, up and forward at a distance in model units. Initial yaw and pitch are radians. The viewer applies the object transform and temporarily replaces the visible camera list. Reset returns to the entry camera and its initial offset and orientation. Exit restores the lesson panel.
 - [Shared assets](src/visuals/shared) provide instanced geometry, cleanup and cached procedural materials.
-- [Habitats](src/visuals/packages/habitats/docs.json) defines the drum bindings and controls. It imports [Space](src/visuals/packages/space/docs.json) for the sky and shared lighting.
+- [Habitats](src/visuals/packages/habitats/docs.json) generates geometry and samples the curved promenade. [Space](src/visuals/packages/space/docs.json) generates the orbital sky. Keep UI, camera control, lesson IDs and application state outside asset packages.
 
-To add a template, export its factory from the package's `index.ts`,
-document the required elements in `docs.json`, and add a literal lazy import
+To add a template, export a procedural factory from the package's `index.ts`,
+document its inputs in `docs.json`, and register a lazy adapter
 in [the registry](src/visuals/core/registry.ts). Add its name to the
 `visualTemplate` enum in `schemas/lesson.schema.json` and run `npm run types:generate`.
-The factory returns a template. Its `mount` method returns cleanup for scene UI and listeners. Its `dispose` method releases cached lesson assets. The drum reuses the renderer, sky and textures and retains up to three radius variants to bound GPU memory.
+An adapter returns a scene object from `mount` only for compatible scenes.
+The registry detaches objects on navigation and releases cached assets on lesson change.
+The drum retains up to three radius variants to bound GPU memory.
 
 **Glossary (hoverable term definitions):**
 

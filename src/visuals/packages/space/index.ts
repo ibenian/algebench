@@ -1,15 +1,10 @@
 import { release } from "/visuals/shared/parts.js";
 
-// Directions live in the lesson's world frame. Only the drum spins.
-// In a separate render scene a light needs its own Object3D parent. This
-// proxy mirrors the shared light without reparenting it or storing settings.
-export function orbitalLighting(world: import("three").Scene) {
-  const sunlight = new THREE.DirectionalLight();
-  world.add(sunlight);
-  const target = new THREE.Vector3();
+// Distant directions live in the fixed world frame.
+export function orbitalSky() {
   const background = new THREE.Scene();
   const backdrop = new THREE.WebGLRenderTarget(1, 1);
-  world.background = backdrop.texture;
+
   const direction = new THREE.Vector3();
   const radiance = new THREE.Color();
   const rotation = new THREE.Matrix4();
@@ -90,6 +85,7 @@ export function orbitalLighting(world: import("three").Scene) {
   sky.frustumCulled = false;
   background.add(sky);
   return {
+    texture: backdrop.texture,
     update(
       renderer: import("three").WebGLRenderer,
       camera: import("three").Camera,
@@ -97,12 +93,8 @@ export function orbitalLighting(world: import("three").Scene) {
       width: number,
       height: number,
     ) {
-      light.getWorldPosition(sunlight.position);
-      sunlight.position.sub(light.target.getWorldPosition(target)).normalize();
-      sunlight.color.copy(light.color);
-      sunlight.intensity = light.visible ? light.intensity : 0;
       const color = uniforms.sunlightColor.value;
-      const power = sunlight.intensity;
+      const power = light.intensity;
       nextRotation.extractRotation(camera.matrixWorld);
       // No translation parallax at astronomical distances. Reuse the texture
       // while only the habitat or the camera's distance changes.
@@ -111,13 +103,13 @@ export function orbitalLighting(world: import("three").Scene) {
         backdrop.height === height &&
         rotation.equals(nextRotation) &&
         projection.equals(camera.projectionMatrix) &&
-        direction.equals(sunlight.position) &&
+        direction.equals(light.position) &&
         color.r === light.color.r * power &&
         color.g === light.color.g * power &&
         color.b === light.color.b * power
       )
         return;
-      direction.copy(sunlight.position);
+      direction.copy(light.position);
       radiance.copy(light.color).multiplyScalar(power);
       rotation.copy(nextRotation);
       projection.copy(camera.projectionMatrix);
@@ -139,8 +131,6 @@ export function orbitalLighting(world: import("three").Scene) {
       }
     },
     dispose() {
-      world.remove(sunlight);
-      world.background = null;
       release(background);
       backdrop.dispose();
     },

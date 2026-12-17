@@ -3,7 +3,7 @@
   "description": "Procedural visual templates for rotating habitats.",
   "templates": {
     "habitats/rotating-drum": {
-      "description": "Offer Scientific, Realistic, continuous X-Ray and a flight along the interior promenade. Scientific opens first.",
+      "description": "Generate the drum, walker and interior. Sample the promenade in metres for a position, inward normal and forward tangent.",
       "example": "scenes/rotating-habitat.json",
       "coordinates": "Metres, origin at the hub, spin about Z with isotropic scaling. Floor R from 20 to 1000 m, shell R + 10 m, end faces at z = ±25 m.",
       "required": {
@@ -11,9 +11,12 @@
         "strut_e_top": "Visible animated axial strut at radius R. Its centre in the XY plane determines radius and rotation."
       },
       "observer": "Use the first active position among person_walk, gravity_vec origin and person_stat. Before those steps, preview the authored person_walk trajectory. The deck is centred at z = 12.5 m.",
-      "materials": ["paintedMetal", "warmGlass", "lightStrip"],
-      "dependencies": ["space/orbitalLighting"],
-      "controls": "Fit frames the station. Fly-through follows the observer. Use W/S or scroll to travel, drag or A/D to turn, and Esc to exit."
+      "materials": [
+        "paintedMetal",
+        "warmGlass",
+        "lightStrip"
+      ],
+      "adapter": "src/visuals/adapters/habitats.ts"
     }
   }
 }

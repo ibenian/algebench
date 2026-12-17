@@ -1,1 +1,1 @@
-export { rotatingDrum } from "/visuals/packages/habitats/rotating-drum.js";
+export { rotatingDrum, promenade } from "/visuals/packages/habitats/rotating-drum.js";

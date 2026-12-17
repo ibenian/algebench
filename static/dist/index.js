@@ -8202,6 +8202,457 @@ function setupStepPlayer() {
 	refresh();
 }
 //#endregion
+//#region src/visuals/shared/materials.ts
+function surfaceLibrary() {
+	const textures = /* @__PURE__ */ new Map();
+	function map(name, paint) {
+		const existing = textures.get(name);
+		if (existing) return existing;
+		const canvas = document.createElement("canvas");
+		canvas.width = canvas.height = 128;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return null;
+		paint(ctx);
+		const texture = new THREE.CanvasTexture(canvas);
+		textures.set(name, texture);
+		return texture;
+	}
+	return {
+		paintedMetal: () => new THREE.MeshPhongMaterial({
+			shininess: 36,
+			specular: 8879218,
+			side: THREE.DoubleSide,
+			map: map("painted-metal", (ctx) => {
+				ctx.fillStyle = "#eeeef1";
+				ctx.fillRect(0, 0, 128, 128);
+				ctx.strokeStyle = "#747882";
+				ctx.lineWidth = 2;
+				ctx.strokeRect(1, 1, 126, 126);
+				ctx.fillStyle = "#636873";
+				for (const x of [6, 120]) for (const y of [6, 120]) ctx.fillRect(x, y, 2, 2);
+			})
+		}),
+		warmGlass: () => new THREE.MeshBasicMaterial({
+			transparent: true,
+			opacity: .92,
+			map: map("warm-glass", (ctx) => {
+				const g = ctx.createLinearGradient(0, 0, 0, 128);
+				g.addColorStop(0, "#735444");
+				g.addColorStop(.5, "#ffffef");
+				g.addColorStop(1, "#ffaca1");
+				ctx.fillStyle = g;
+				ctx.fillRect(0, 0, 128, 128);
+				ctx.fillStyle = "#373942";
+				ctx.fillRect(62, 0, 4, 128);
+			})
+		}),
+		lightStrip: () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+		dispose() {
+			textures.forEach((t) => t.dispose());
+			textures.clear();
+		}
+	};
+}
+//#endregion
+//#region src/visuals/core/flight.ts
+function cameraChoices(visible) {
+	const owners = visible.filter((o) => o.flight);
+	return owners.flatMap((owner) => {
+		const set = owner.flight;
+		if (!set) return [];
+		return [set.home, ...set.others ?? []].map((camera) => ({
+			owner,
+			camera,
+			label: owners.length > 1 ? set.name + " · " + camera.name : camera.name
+		}));
+	});
+}
+function flightPanel(panel, select) {
+	const group = document.createElement("div");
+	group.className = "flight-cameras";
+	group.setAttribute("role", "group");
+	group.setAttribute("aria-label", "Flight cameras");
+	let active;
+	let home;
+	function show(objects) {
+		const choices = cameraChoices(objects);
+		const first = choices[0];
+		if (!first) return;
+		const initial = choices.find((c) => c.camera === home) ?? first;
+		home = initial.camera;
+		const buttons = /* @__PURE__ */ new Map();
+		function choose(item) {
+			active = item.camera;
+			buttons.forEach((button, camera) => button.setAttribute("aria-pressed", String(camera === active)));
+			select(item.owner, item.camera);
+		}
+		group.replaceChildren();
+		for (const choice of choices) {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.textContent = choice.label;
+			button.onclick = () => choose(choice);
+			group.append(button);
+			buttons.set(choice.camera, button);
+		}
+		const reset = document.createElement("button");
+		reset.type = "button";
+		reset.textContent = "Reset";
+		reset.title = "Return to flight start";
+		reset.onclick = () => choose(initial);
+		group.append(reset);
+		panel.append(group);
+		if (choices.find((c) => c.camera === active)) buttons.forEach((button, camera) => button.setAttribute("aria-pressed", String(camera === active)));
+		else choose(initial);
+	}
+	return {
+		show,
+		hide() {
+			group.remove();
+			active = home = void 0;
+		}
+	};
+}
+function fitDistance(radius, verticalFov, aspect) {
+	const halfAngle = Math.atan(Math.tan(verticalFov * Math.PI / 360) * Math.min(1, aspect));
+	return radius * 1.1 / Math.sin(halfAngle);
+}
+//#endregion
+//#region src/visuals/core/viewer.ts
+function createViewer() {
+	const world = new THREE.Scene();
+	const light = new THREE.DirectionalLight();
+	const target = new THREE.Vector3();
+	world.add(light);
+	let renderer;
+	const skies = /* @__PURE__ */ new Map();
+	return {
+		world,
+		renderer() {
+			return renderer ??= new THREE.WebGLRenderer({ antialias: true });
+		},
+		illuminate(sky, renderer, source, main, w, h) {
+			light.intensity = main?.visible ? main.intensity : 0;
+			if (main) {
+				main.getWorldPosition(light.position);
+				light.position.sub(main.target.getWorldPosition(target)).normalize();
+				light.color.copy(main.color);
+			}
+			world.background = null;
+			if (!sky) return;
+			const background = skies.get(sky) ?? sky();
+			skies.set(sky, background);
+			background.update(renderer, source, light, w, h);
+			world.background = background.texture;
+		},
+		dispose() {
+			skies.forEach((sky) => sky.dispose());
+			renderer?.dispose();
+		}
+	};
+}
+function mountViewer({ state, unit }, objects, assets) {
+	const host = document.getElementById("mathbox-wrapper"), scene = state.three?.scene;
+	const projection = document.getElementById("projection-toggle");
+	const toolbar = projection?.parentElement;
+	const panel = document.getElementById("camera-buttons");
+	if (!panel || !host || !scene || !projection || !toolbar) return;
+	const modes = document.createElement("div");
+	modes.id = "visual-modes";
+	modes.hidden = true;
+	let rendererFailed = false;
+	modes.setAttribute("role", "group");
+	modes.setAttribute("aria-label", "Rendering mode");
+	projection.after(modes);
+	function modeButton(label, pressed) {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "visual-mode-btn";
+		button.textContent = label;
+		button.setAttribute("aria-pressed", String(pressed));
+		modes.append(button);
+		return button;
+	}
+	const science = modeButton("Scientific", true);
+	const real = modeButton("Realistic", false);
+	let realistic = false;
+	const labels = document.getElementById("labels-container");
+	const fadeMs = 900;
+	let phase = 0, exitProgress = 0;
+	const bar = document.createElement("div");
+	bar.id = "visual-tools";
+	bar.innerHTML = `<label>X-Ray <input type="range" min="0" max="100" value="0"></label><button type="button">Fit</button><button type="button">Fly-through</button>`;
+	bar.hidden = true;
+	modes.after(bar);
+	const layout = new ResizeObserver(() => {
+		host.style.setProperty("--visual-controls-bottom", toolbar.offsetTop + toolbar.offsetHeight + 8 + "px");
+	});
+	layout.observe(toolbar);
+	const [fit, fly] = Array.from(bar.querySelectorAll("button"));
+	const slider = bar.querySelector("input");
+	let preferredXRay = slider.valueAsNumber;
+	slider.oninput = () => {
+		preferredXRay = slider.valueAsNumber;
+		phase = 1;
+	};
+	const hint = document.createElement("small");
+	host.append(hint);
+	hint.id = "visual-hint";
+	const { world } = assets;
+	const models = new THREE.Group();
+	models.scale.setScalar(unit);
+	world.add(models);
+	for (const object of objects) models.add(object.root);
+	let renderer;
+	let candidates = [];
+	let route;
+	let preset;
+	let flight = false, progress = 0, last = 0, offset = 0, yaw = 0, pitch = 0;
+	const camera = new THREE.PerspectiveCamera(), saved = new THREE.Camera();
+	const keys = /* @__PURE__ */ new Set();
+	const cameras = flightPanel(panel, (owner, view) => {
+		route = owner;
+		preset = view;
+		keys.clear();
+		offset = view.distance ?? 0;
+		yaw = view.yaw ?? 0;
+		pitch = view.pitch ?? 0;
+	});
+	function key(e) {
+		if (!flight || e.target instanceof HTMLInputElement && e.target.type !== "range" || e.metaKey || e.ctrlKey) return;
+		if (e.key === "Escape") {
+			fly.click();
+			return;
+		}
+		const k = e.key.toLowerCase();
+		if (![
+			"w",
+			"s",
+			"a",
+			"d"
+		].includes(k)) return;
+		if (e.type === "keydown") keys.add(k);
+		else keys.delete(k);
+	}
+	function blur() {
+		keys.clear();
+	}
+	window.addEventListener("keydown", key);
+	window.addEventListener("keyup", key);
+	window.addEventListener("blur", blur);
+	function mode(active) {
+		if (active === realistic) return;
+		if (active && !renderer) {
+			try {
+				renderer = assets.renderer();
+			} catch (error) {
+				console.warn("Realistic view unavailable", error);
+				rendererFailed = true;
+				modes.hidden = true;
+				return;
+			}
+			const canvas = renderer.domElement;
+			canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;touch-action:none;z-index:39";
+			host?.append(canvas);
+			canvas.tabIndex = 0;
+			let lastX = 0, lastY = 0;
+			canvas.onpointerdown = (e) => {
+				if (!e.isPrimary) return;
+				canvas.focus();
+				canvas.setPointerCapture(e.pointerId);
+				lastX = e.clientX;
+				lastY = e.clientY;
+			};
+			canvas.onpointermove = (e) => {
+				if (!canvas.hasPointerCapture(e.pointerId)) return;
+				yaw += (e.clientX - lastX) * .006;
+				pitch = THREE.MathUtils.clamp(pitch + (lastY - e.clientY) * .006, -1.5, 1.5);
+				lastX = e.clientX;
+				lastY = e.clientY;
+			};
+			canvas.onwheel = (e) => {
+				e.preventDefault();
+				offset -= e.deltaY * .035;
+			};
+		}
+		cameras.hide();
+		flight = false;
+		last = performance.now();
+		exitProgress = phase > 0 ? progress / THREE.MathUtils.smoothstep(phase, 0, 1) : 0;
+		keys.clear();
+		fly.textContent = "Fly-through";
+		realistic = active;
+		bar.inert = !active;
+		real.setAttribute("aria-pressed", String(active));
+		science.setAttribute("aria-pressed", String(!active));
+		if (renderer) renderer.domElement.style.pointerEvents = "none";
+		hint.textContent = "";
+	}
+	science.onclick = () => mode(false);
+	real.onclick = () => mode(true);
+	fly.onclick = () => {
+		if (!flight && !candidates.length) return;
+		flight = !flight;
+		keys.clear();
+		if (flight) cameras.show(candidates);
+		else cameras.hide();
+		fly.textContent = flight ? "Exit flight" : "Fly-through";
+		if (renderer) renderer.domElement.style.pointerEvents = flight ? "auto" : "none";
+	};
+	fit.onclick = () => {
+		const cam = state.camera;
+		if (!cam || flight) return;
+		models.updateMatrixWorld(true);
+		const spheres = objects.filter((o) => o.root.visible).map((o) => o.bounds().clone().applyMatrix4(o.root.matrixWorld));
+		if (!spheres.length) return;
+		const box = new THREE.Box3();
+		for (const sphere of spheres) box.union(sphere.getBoundingBox(new THREE.Box3()));
+		const center = box.getCenter(new THREE.Vector3());
+		const radius = Math.max(...spheres.map((s) => center.distanceTo(s.center) + s.radius));
+		if (!(radius > 0 && Number.isFinite(radius))) return;
+		let distance = radius * 2;
+		if (cam instanceof THREE.OrthographicCamera) {
+			cam.zoom = Math.min(cam.right - cam.left, cam.top - cam.bottom) / (2.2 * radius);
+			cam.updateProjectionMatrix();
+		} else if (cam instanceof THREE.PerspectiveCamera) distance = fitDistance(radius, cam.getEffectiveFOV(), cam.aspect);
+		const direction = cam.getWorldDirection(new THREE.Vector3());
+		cam.position.copy(center).addScaledVector(direction, -distance);
+		state.controls?.target.copy(center);
+		cam.lookAt(center);
+	};
+	const before = scene.onBeforeRender, after = scene.onAfterRender;
+	let changed = false;
+	scene.onBeforeRender = function(...args) {
+		before.apply(this, args);
+		state.visualCamera = null;
+		for (const object of objects) object.root.visible = object.available();
+		const visible = objects.filter((o) => o.root.visible);
+		const next = visible.filter((o) => o.flight);
+		if (next.length !== candidates.length || next.some((o, i) => o !== candidates[i])) {
+			candidates = next;
+			if (flight && candidates.length) cameras.show(candidates);
+			if (route && !candidates.includes(route)) {
+				if (flight) fly.click();
+				progress = exitProgress = 0;
+				route = preset = void 0;
+			}
+		}
+		fly.hidden = !candidates.length;
+		const ready = visible.length > 0 && !rendererFailed && !renderer?.getContext().isContextLost();
+		modes.hidden = !ready;
+		if (!ready && realistic) mode(false);
+		hint.hidden = !realistic || !ready;
+		if (!ready) {
+			phase = 0;
+			progress = 0;
+		}
+		if (!renderer || !ready || !realistic && phase === 0) {
+			bar.hidden = true;
+			if (renderer) renderer.domElement.hidden = true;
+			labels?.style.removeProperty("--visual-label-opacity");
+			return;
+		}
+		const canvas = renderer.domElement;
+		const now = performance.now(), dt = Math.min(.1, (now - last) / 1e3);
+		last = now;
+		phase = THREE.MathUtils.clamp(phase + (realistic ? 1 : -1) * dt * 1e3 / fadeMs, 0, 1);
+		const blend = THREE.MathUtils.smoothstep(phase, 0, 1);
+		const opacity = blend * (1 - preferredXRay / 100);
+		bar.style.opacity = String(blend);
+		bar.hidden = !realistic && phase === 0;
+		slider.valueAsNumber = bar.hidden ? preferredXRay : Math.round(100 * (1 - opacity));
+		canvas.style.opacity = String(opacity);
+		labels?.style.setProperty("--visual-label-opacity", String(1 - opacity ** 4));
+		if (!realistic && phase === 0) {
+			canvas.hidden = true;
+			progress = 0;
+			return;
+		}
+		canvas.hidden = false;
+		const source = args[2];
+		const w = state.renderer?.domElement.width ?? host.clientWidth, h = state.renderer?.domElement.height ?? host.clientHeight;
+		if (!w || !h) return;
+		if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+		progress = !realistic ? exitProgress * blend : THREE.MathUtils.clamp(progress + dt * (flight ? 1 : -1) * .55, 0, 1);
+		for (const object of visible) object.update(object === route ? progress : 0);
+		fit.disabled = progress > 0;
+		const message = flight ? "W/S or scroll · Drag to look · Esc to exit" : preferredXRay ? visible.find((o) => o.xrayHint)?.xrayHint ?? "" : "";
+		if (hint.textContent !== message) hint.textContent = message;
+		if (progress > 0 && route && preset) {
+			offset += (Number(keys.has("w")) - Number(keys.has("s"))) * dt * 6;
+			yaw += (Number(keys.has("d")) - Number(keys.has("a"))) * dt;
+			const frame = preset.path(offset);
+			route.root.updateWorldMatrix(true, false);
+			const matrix = route.root.matrixWorld;
+			const point = frame.point.clone().applyMatrix4(matrix);
+			const up = frame.up.clone().transformDirection(matrix);
+			const forward = frame.forward.clone().transformDirection(matrix);
+			camera.up.copy(up);
+			const right = new THREE.Vector3().crossVectors(forward, up);
+			const dir = forward.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(right, Math.sin(yaw)).multiplyScalar(Math.cos(pitch)).addScaledVector(up, Math.sin(pitch));
+			camera.position.copy(point);
+			camera.lookAt(camera.position.clone().add(dir));
+			const u = progress * progress * (3 - 2 * progress);
+			camera.position.lerp(source.position, 1 - u);
+			camera.quaternion.slerp(source.quaternion, 1 - u);
+			camera.aspect = w / h;
+			camera.fov = 72;
+			camera.near = .035 * unit;
+			camera.far = 5e3 * unit;
+			camera.updateProjectionMatrix();
+			camera.projectionMatrix.elements.forEach((v, i) => camera.projectionMatrix.elements[i] = v * u + (source.projectionMatrix.elements[i] ?? 0) * (1 - u));
+			camera.updateMatrixWorld();
+			state.visualCamera = camera;
+			saved.copy(source, false);
+			changed = true;
+			source.matrixWorld.copy(camera.matrixWorld);
+			source.matrixWorldInverse.copy(camera.matrixWorldInverse);
+			source.projectionMatrix.copy(camera.projectionMatrix);
+		}
+		camera.matrixAutoUpdate = false;
+		camera.matrix.copy(source.matrixWorld);
+		camera.matrixWorldNeedsUpdate = true;
+		camera.projectionMatrix.copy(source.projectionMatrix);
+		assets.illuminate(visible.find((o) => o.sky)?.sky, renderer, source, state.mainDirLight ?? void 0, w, h);
+		renderer.render(world, camera);
+		camera.matrixAutoUpdate = true;
+	};
+	scene.onAfterRender = function(...args) {
+		if (changed) {
+			const source = args[2];
+			source.matrixWorld.copy(saved.matrixWorld);
+			source.matrixWorldInverse.copy(saved.matrixWorldInverse);
+			source.projectionMatrix.copy(saved.projectionMatrix);
+			changed = false;
+		}
+		after.apply(this, args);
+	};
+	return () => {
+		window.removeEventListener("keydown", key);
+		window.removeEventListener("keyup", key);
+		window.removeEventListener("blur", blur);
+		scene.onBeforeRender = before;
+		scene.onAfterRender = after;
+		labels?.style.removeProperty("--visual-label-opacity");
+		layout.disconnect();
+		host.style.removeProperty("--visual-controls-bottom");
+		cameras.hide();
+		models.removeFromParent();
+		modes.remove();
+		bar.remove();
+		hint.remove();
+		for (const object of objects) object.root.removeFromParent();
+		state.visualCamera = null;
+		if (renderer) {
+			const canvas = renderer.domElement;
+			canvas.onpointerdown = null;
+			canvas.onpointermove = null;
+			canvas.onwheel = null;
+			canvas.remove();
+		}
+	};
+}
+//#endregion
 //#region \0vite/preload-helper.js
 var scriptRel = /* @__PURE__ */ (function detectScriptRel() {
 	const relList = typeof document !== "undefined" && document.createElement("link").relList;
@@ -8275,7 +8726,9 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 //#region src/visuals/core/registry.ts
 /** The declarations belong to the lesson. Only the bindings and mounts
 * live for one scene. Dynamic imports reuse the loaded package modules. */
-function visualRegistry(library) {
+function visualRegistry(library, createSession = viewerSession) {
+	let session;
+	let surfaces;
 	const disposers = [];
 	let generation = 0;
 	let currentImports;
@@ -8290,9 +8743,14 @@ function visualRegistry(library) {
 		if (names !== currentImports) {
 			for (const entry of loaded.values()) entry.then((template) => template.dispose?.(), () => {}).catch((error) => console.warn("Visual disposal failed", error));
 			loaded.clear();
+			session?.dispose();
+			session = void 0;
+			surfaces?.dispose();
+			surfaces = void 0;
 			currentImports = names;
 		}
 		if (!Array.isArray(names)) return;
+		const objects = [];
 		let scene;
 		for (const name of new Set(names)) {
 			const load = typeof name === "string" && library.get(name);
@@ -8309,21 +8767,37 @@ function visualRegistry(library) {
 				const template = await pending;
 				if (token !== generation) return;
 				scene ??= bindings();
-				const dispose = template.mount(scene);
-				if (dispose) disposers.push(dispose);
+				const object = template.mount(scene, surfaces ??= surfaceLibrary());
+				if (object) {
+					objects.push(object);
+					disposers.push(() => object.dispose());
+				}
 			} catch (error) {
 				console.warn("Optional visual unavailable", name, error);
 				if (token !== generation) return;
 			}
 		}
+		if (scene && objects.length && token === generation) try {
+			const detach = (session ??= createSession()).mount(scene, objects);
+			if (detach) disposers.push(detach);
+		} catch (error) {
+			console.warn("Optional viewer unavailable", error);
+		}
+	};
+}
+function viewerSession() {
+	const viewer = createViewer();
+	return {
+		mount: (scene, objects) => mountViewer(scene, objects, viewer),
+		dispose: viewer.dispose
 	};
 }
 var activateVisual = visualRegistry(new Map(Object.entries({ "habitats/rotating-drum": async () => {
-	const { rotatingDrum } = await __vitePreload(async () => {
-		const { rotatingDrum } = await import("./habitats.js");
-		return { rotatingDrum };
+	const { drumTemplate } = await __vitePreload(async () => {
+		const { drumTemplate } = await import("./habitats.js");
+		return { drumTemplate };
 	}, []);
-	return rotatingDrum();
+	return drumTemplate();
 } })));
 //#endregion
 //#region src/visuals/core/bindings.ts

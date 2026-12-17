@@ -1,8 +1,15 @@
+import {
+  cameraChoices,
+  fitDistance,
+  type FlightSet,
+} from "/visuals/core/flight.js";
 import { variantCache } from "/visuals/core/cache.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activateVisual, visualRegistry } from "/visuals/core/registry.js";
 import type { VisualBindings } from "/visuals/core/bindings.js";
+import type { VisualObject } from "/visuals/core/viewer.js";
+const testViewer = () => ({ mount: () => undefined, dispose: () => {} });
 test("visuals dispose on navigation and never mount a stale import or unsupported scene", async () => {
   const events: string[] = [];
   const bindings = () => ({}) as VisualBindings;
@@ -13,13 +20,16 @@ test("visuals dispose on navigation and never mount a stale import or unsupporte
         async () => ({
           mount: () => {
             events.push("mounted");
-            return () => {
-              events.push("disposed");
-            };
+            return {
+              dispose: () => {
+                events.push("disposed");
+              },
+            } as VisualObject;
           },
         }),
       ],
     ]),
+    testViewer,
   );
   await activate(["fixture"], bindings);
   const pending = activate(["fixture"], bindings);
@@ -61,20 +71,38 @@ test("lesson references share each scene's bindings and unwind once in reverse o
         mount(scene: VisualBindings) {
           const event = name + scene.unit;
           events.push(event);
-          return () => {
-            events.push("-" + event);
-          };
+          return {
+            dispose: () => {
+              events.push("-" + event);
+            },
+          } as VisualObject;
         },
       }),
     ]),
   );
-  const activate = visualRegistry(library);
+  const batches: number[] = [];
+  let sessions = 0;
+  const activate = visualRegistry(library, () => {
+    sessions++;
+    return {
+      mount(_scene, objects) {
+        batches.push(objects.length);
+        return () => batches.push(0);
+      },
+      dispose() {
+        sessions--;
+      },
+    };
+  });
   const imports = ["one", "two", "one"];
   let calls = 0;
   const bindings = () => ({ unit: ++calls }) as VisualBindings;
   await activate(imports, bindings);
   await activate(imports, bindings);
+  assert.equal(sessions, 1);
   await activate([], bindings);
+  assert.equal(sessions, 0);
+  assert.deepEqual(batches, [2, 0, 2, 0]);
   assert.deepEqual(events, [
     "one1",
     "two1",
@@ -134,4 +162,38 @@ test("radius variants are reused and evicted in least recently used order", () =
   assert.deepEqual(freed, [20]);
   cache.dispose();
   assert.deepEqual(freed, [20, 100, 1000]);
+});
+
+test("flight cameras belong to visible objects and require no lesson views", () => {
+  const path = () => {
+    throw Error("listing cameras must not sample paths");
+  };
+  const ship = {
+    flight: {
+      name: "Ship",
+      home: { name: "Bridge", path },
+      others: [{ name: "Deck", path }],
+    },
+  };
+  const station = { flight: { name: "Station", home: { name: "Deck", path } } };
+  const scenery: { flight?: FlightSet } = {};
+  assert.deepEqual(cameraChoices([scenery]), []);
+  assert.deepEqual(
+    cameraChoices([ship, scenery]).map((c) => c.label),
+    ["Bridge", "Deck"],
+  );
+  const both = cameraChoices([ship, station, scenery]);
+  assert.deepEqual(
+    both.map((c) => c.label),
+    ["Ship · Bridge", "Ship · Deck", "Station · Deck"],
+  );
+  assert.equal(both[2]?.owner, station);
+  assert.equal(both[0]?.camera, ship.flight.home);
+});
+
+test("Fit respects the narrower field of view and model scale", () => {
+  const wide = fitDistance(10, 90, 2);
+  assert.ok(Math.abs(wide - 11 * Math.SQRT2) < 1e-9);
+  assert.ok(fitDistance(10, 90, 0.5) > wide);
+  assert.equal(fitDistance(20, 90, 2), wide * 2);
 });
