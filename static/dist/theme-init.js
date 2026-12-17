@@ -1,4 +1,4 @@
-//#region src/theme-init.ts
+// src/theme-init.ts
 (function() {
 	var t = null, p = null;
 	try {
@@ -36,6 +36,5 @@
 	}
 	if (PALETTES.indexOf(p) !== -1) document.documentElement.dataset.palette = p;
 })();
-//#endregion
 
 //# sourceMappingURL=theme-init.js.map
