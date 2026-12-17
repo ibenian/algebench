@@ -15,6 +15,7 @@ import {lessonId} from '/lesson-id.js';
 import {cardPlays, cardStops} from '/laser.js';
 import {contributeToNotebook, NOTEBOOK_ICON} from '/notebook/contribute.js';
 import {enableStructureAsk} from './ask.js';
+import {showJson} from '/json-browser.js';
 import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON, PREV_ICON, NEXT_ICON, DOCK_LEFT_ICON, UNDOCK_ICON} from '/icons.js';
 
 export interface AnimationAsk {
@@ -187,12 +188,12 @@ const barButton = (cls: string, icon: string, label: string) => {
     const b = document.createElement('button');b.type = 'button';b.className = `sv-anim-btn ${cls}`;b.innerHTML = icon;
     b.title = label;b.setAttribute('aria-label', label);return b;
 };
-const sourceJson = (plan: Plan) => JSON.stringify(plan.source ?? {title: plan.title, steps: plan.steps}, null, 2);
+const source = (plan: Plan) => plan.source ?? {title: plan.title, steps: plan.steps};
 
 /**
  * Open `plan` in a box inside `container`, as small as its scene: `place` puts it (and is called again when the
  * container resizes), so it sits where the surface wants it (beside the code it explains, scrolling with it; a
- * corner of the view) and never wider than the room there. Its title bar: copy its JSON, show its JSON ({}), pin it
+ * corner of the view) and never wider than the room there. Its title bar: copy its JSON, show its JSON ({}, in the app's viewer), pin it
  * (it stays, and is saved for where it was shown), close it.
  */
 export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: (el: HTMLElement) => void, opts: OverlayOptions = {}): AnimationOverlay {
@@ -206,7 +207,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     tag.title = 'An example to explain the idea, not your code running';
     const tools = document.createElement('span');tools.className = 'sv-anim-tools';
     const copy = barButton('sv-anim-copy', COPY_ICON, 'Copy the animation as JSON');
-    const json = barButton('sv-anim-json', BRACES_ICON, 'Show the animation as JSON');json.setAttribute('aria-pressed', 'false');
+    const json = barButton('sv-anim-json', BRACES_ICON, 'Show the animation as JSON');
     const pin = barButton('sv-anim-pin', PIN_ICON, '');
     const x = document.createElement('button');x.type = 'button';x.className = 'sv-anim-close';x.textContent = '×';x.title = 'Close the animation';x.setAttribute('aria-label', x.title);
     // Its own player: ▶/⏸, and 🔊 for its words (as the state player's Narrate toggle: lit when on).
@@ -268,7 +269,6 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, keep, pin, dockBtn, x);
     bar.append(title, tag, tools);
     const body = document.createElement('div');body.className = 'sv-anim-body';
-    const code = document.createElement('pre');code.className = 'sv-anim-json-view';code.hidden = true;
     const caption = document.createElement('div');caption.className = 'sv-anim-caption';caption.hidden = true;
     // Room for the longest words: every step's words laid unseen in the caption's one cell, so it is as tall as the
     // tallest of them and the drawing above keeps its size (no rescale, no flicker) as the words change.
@@ -278,7 +278,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         sizer.textContent = st.say;caption.append(sizer);
     }
     const captionText = document.createElement('div');captionText.className = 'sv-anim-caption-text';caption.append(captionText);
-    el.append(bar, body, code, caption);
+    el.append(bar, body, caption);
     container.append(el);
     const stage = createAnimationStage(body, plan);
     place(el);
@@ -292,17 +292,12 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
 
     let copyReset: number | undefined;
     copy.addEventListener('click', () => {
-        void navigator.clipboard.writeText(sourceJson(plan)).then(() => {
+        void navigator.clipboard.writeText(JSON.stringify(source(plan), null, 2)).then(() => {
             copy.innerHTML = COPIED_ICON;copy.classList.add('copied');
             clearTimeout(copyReset);copyReset = window.setTimeout(() => { copy.innerHTML = COPY_ICON;copy.classList.remove('copied'); }, 1200);
         }, () => { copy.title = 'Copy failed: the browser blocked the clipboard'; });
     });
-    json.addEventListener('click', () => {
-        const on = !el.classList.contains('sv-anim-showing-json');
-        if (on) code.textContent = sourceJson(plan);
-        code.hidden = !on;body.hidden = on;json.setAttribute('aria-pressed', String(on));el.classList.toggle('sv-anim-showing-json', on);
-        json.title = on ? 'Show the animation' : 'Show the animation as JSON';
-    });
+    json.addEventListener('click', () => showJson(source(plan), plan.title ? `Animation JSON: ${plan.title}` : 'Animation JSON'));
 
     // Pinned: it stays when the presentation ends, and is saved for where it was shown, to be listed there again.
     let record: PinnedAnimation | null = opts.pinned ?? null;

@@ -33821,6 +33821,1421 @@ function lessonTitle() {
 	return String(state.lessonSpec?.title ?? "");
 }
 //#endregion
+//#region src/json-browser.ts
+var browserState = state;
+function _computeSceneSummary(spec) {
+	if (!spec) return null;
+	const isLesson = Array.isArray(spec.scenes) && spec.scenes.length > 0;
+	const scenes = isLesson ? spec.scenes : [spec];
+	let totalSteps = 0, totalSliders = 0, totalAnimated = 0, totalStatic = 0, totalFunctions = 0, totalExpressions = 0, totalPrompts = 0;
+	const ANIMATED_TYPES = /* @__PURE__ */ new Set([
+		"animated_vector",
+		"animated_point",
+		"animated_line",
+		"animated_cylinder",
+		"animated_polygon"
+	]);
+	function countExpressions(el) {
+		let n = 0;
+		for (const f of [
+			"expr",
+			"fromExpr",
+			"toExpr",
+			"radiusExpr",
+			"x",
+			"y",
+			"z",
+			"fx",
+			"fy",
+			"fz"
+		]) if (typeof el[f] === "string") n++;
+		else if (Array.isArray(el[f])) n += el[f].filter((v) => typeof v === "string").length;
+		if (Array.isArray(el.points)) n += el.points.filter((v) => typeof v === "string").length;
+		if (Array.isArray(el.vertices)) n += el.vertices.filter((v) => typeof v === "string").length;
+		return n;
+	}
+	for (const scene of scenes) {
+		if (scene.prompt && scene.prompt.trim().length > 0) totalPrompts++;
+		totalSteps += (scene.steps || []).length;
+		const allElements = [...scene.elements || []];
+		for (const step of scene.steps || []) {
+			allElements.push(...step.add || []);
+			for (const sl of step.sliders || []) if (sl.id) totalSliders++;
+		}
+		for (const el of allElements) {
+			if (!el || !el.type) continue;
+			if (ANIMATED_TYPES.has(el.type)) {
+				totalAnimated++;
+				totalExpressions += countExpressions(el);
+			} else totalStatic++;
+		}
+		totalFunctions += Object.keys(scene.functions || {}).length;
+		for (const step of scene.steps || []) if (step.prompt && step.prompt.trim().length > 0) totalPrompts++;
+	}
+	const imports = Array.isArray(spec.import) ? spec.import.length : 0;
+	const raw = totalSliders * 10 + totalAnimated * 6 + totalSteps * 4 + totalExpressions * 1 + totalFunctions * 6 + imports * 12;
+	const score = Math.floor(100 * (1 - Math.exp(-raw / 80)));
+	const scoreLabel = score >= 80 ? "Highly Interactive" : score >= 60 ? "Rich" : score >= 40 ? "Interactive" : score >= 20 ? "Basic" : "Static";
+	const scoreColor = score >= 80 ? "#7cfc7c" : score >= 60 ? "#a0d4ff" : score >= 40 ? "#ffd070" : score >= 20 ? "#ff9966" : "#aaa";
+	return {
+		isLesson,
+		sceneCount: scenes.length,
+		description: spec.description || (isLesson ? "" : spec.title) || "",
+		totalSteps,
+		totalSliders,
+		totalAnimated,
+		totalStatic,
+		totalFunctions,
+		totalExpressions,
+		totalPrompts,
+		imports,
+		score,
+		scoreLabel,
+		scoreColor
+	};
+}
+function _computeAgenticScore(spec) {
+	if (!spec) return null;
+	const scenes = Array.isArray(spec.scenes) && spec.scenes.length > 0 ? spec.scenes : [spec];
+	let raw = 0;
+	if (spec.description && spec.description.trim().length > 0) raw += 4;
+	for (const scene of scenes) {
+		if (scene.markdown && scene.markdown.trim().length > 0) {
+			raw += 12;
+			raw += Math.min(scene.markdown.length / 80, 20);
+		}
+		if (scene.prompt && scene.prompt.trim().length > 10) {
+			raw += 15;
+			raw += Math.min(scene.prompt.length / 120, 10);
+		}
+		if (scene.description && scene.description.trim().length > 0) raw += 3;
+		for (const step of scene.steps || []) {
+			if (step.caption && step.caption.trim().length > 0) raw += 3;
+			if (step.title && step.title.trim().length > 0) raw += 1;
+		}
+		for (const step of scene.steps || []) for (const sl of step.sliders || []) if (sl.label && sl.label.trim() !== (sl.id || "").trim()) raw += 2;
+		const elements = [...scene.elements || []];
+		for (const step of scene.steps || []) elements.push(...step.add || []);
+		for (const el of elements) {
+			if (!el) continue;
+			if (el.id) raw += 1;
+			if (el.label) raw += 2;
+		}
+		if (scene.unsafe && scene.unsafeExplanation) raw += 4;
+	}
+	const imports = Array.isArray(spec.import) ? spec.import : [];
+	raw += imports.length * 10;
+	if (spec.unsafe && spec.unsafeExplanation) raw += 4;
+	const score = Math.floor(100 * (1 - Math.exp(-raw / 80)));
+	return {
+		score,
+		label: score >= 80 ? "Well Documented" : score >= 60 ? "Good" : score >= 40 ? "Moderate" : score >= 20 ? "Sparse" : "Minimal",
+		color: score >= 80 ? "#ffd700" : score >= 60 ? "#a0d4ff" : score >= 40 ? "#ffaa55" : score >= 20 ? "#ff9966" : "#aaa"
+	};
+}
+function _toggleJsIssuesPanel(panel) {
+	if (!panel) return;
+	if (!panel.classList.contains("hidden")) {
+		panel.classList.add("hidden");
+		return;
+	}
+	const trusted = browserState._sceneJsTrustState === "trusted";
+	const stateLabel = trusted ? "⚡ JS Trusted — expressions are running natively" : "⚠ JS Disabled — expressions are no-ops (returning 0 / \"?\")";
+	const stateClass = trusted ? "js-issues-state-trusted" : "js-issues-state-untrusted";
+	const explanationBlock = browserState._sceneUnsafeExplanation ? `<div class="ji-explanation"><span class="ji-explanation-label">Scene-declared explanation:</span> ${_escHtml$1(browserState._sceneUnsafeExplanation)}</div>` : "";
+	const unsafeBanner = browserState._sceneIsUnsafe ? `<div class="ji-unsafe-banner">⚠ This scene sets <code>unsafe: true</code> — all expressions execute as native JavaScript regardless of pattern matching.</div>` : "";
+	const rows = browserState._sceneJsIssues.map(({ path, expr, type }) => {
+		const truncExpr = expr.length > 60 ? expr.slice(0, 57) + "…" : expr;
+		const typeLabel = type === "template" ? "{{…}} template" : "expr field";
+		const action = trusted ? "✅ Running" : "🚫 Disabled";
+		return `<tr>
+            <td class="ji-path" title="${_escHtml$1(path)}">${_escHtml$1(path)}</td>
+            <td class="ji-expr" title="${_escHtml$1(expr)}"><code>${_escHtml$1(truncExpr)}</code></td>
+            <td class="ji-type">${typeLabel}</td>
+            <td class="ji-action ${trusted ? "ji-running" : "ji-disabled"}">${action}</td>
+        </tr>`;
+	}).join("");
+	const noRows = browserState._sceneJsIssues.length === 0 ? `<tr><td colspan="4" class="ji-empty">No specific JS patterns detected — scene uses <code>unsafe: true</code> to opt in globally.</td></tr>` : "";
+	panel.innerHTML = `<div class="ji-header ${stateClass}">${stateLabel}</div>` + explanationBlock + unsafeBanner + `<div class="ji-scroll"><table class="ji-table"><thead><tr><th>JSON Path</th><th>Expression</th><th>Type</th><th>Action</th></tr></thead><tbody>${rows || noRows}</tbody></table></div>`;
+	panel.classList.remove("hidden");
+}
+function _escHtml$1(str) {
+	return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+var _JT_TYPE_ICONS = {
+	stack: {
+		icon: "▤",
+		cls: "jti-grid"
+	},
+	point: {
+		icon: "●",
+		cls: "jti-point"
+	},
+	animated_point: {
+		icon: "◉",
+		cls: "jti-anim"
+	},
+	vector: {
+		icon: "↗",
+		cls: "jti-vector"
+	},
+	animated_vector: {
+		icon: "⇗",
+		cls: "jti-anim"
+	},
+	line: {
+		icon: "─",
+		cls: "jti-line"
+	},
+	animated_line: {
+		icon: "≈",
+		cls: "jti-anim"
+	},
+	axis: {
+		icon: "↔",
+		cls: "jti-axis"
+	},
+	grid: {
+		icon: "⊞",
+		cls: "jti-grid"
+	},
+	sphere: {
+		icon: "◎",
+		cls: "jti-sphere"
+	},
+	surface: {
+		icon: "▦",
+		cls: "jti-surface"
+	},
+	parametric_surface: {
+		icon: "▦",
+		cls: "jti-surface"
+	},
+	parametric_curve: {
+		icon: "∿",
+		cls: "jti-curve"
+	},
+	animated_curve: {
+		icon: "≋",
+		cls: "jti-anim"
+	},
+	polygon: {
+		icon: "⬡",
+		cls: "jti-polygon"
+	},
+	animated_polygon: {
+		icon: "⬡",
+		cls: "jti-anim"
+	},
+	cylinder: {
+		icon: "⌭",
+		cls: "jti-sphere"
+	},
+	animated_cylinder: {
+		icon: "⌭",
+		cls: "jti-anim"
+	},
+	text: {
+		icon: "Ａ",
+		cls: "jti-text"
+	},
+	slider: {
+		icon: "⊝",
+		cls: "jti-slider"
+	},
+	skybox: {
+		icon: "◌",
+		cls: "jti-skybox"
+	}
+};
+var _JT_KEY_ICONS = {
+	title: {
+		icon: "◆",
+		cls: "jti-title"
+	},
+	description: {
+		icon: "¶",
+		cls: "jti-desc"
+	},
+	markdown: {
+		icon: "¶",
+		cls: "jti-desc"
+	},
+	prompt: {
+		icon: "◈",
+		cls: "jti-prompt"
+	},
+	elements: {
+		icon: "◻",
+		cls: "jti-elements"
+	},
+	steps: {
+		icon: "⋮",
+		cls: "jti-steps"
+	},
+	sliders: {
+		icon: "⊝",
+		cls: "jti-slider"
+	},
+	functions: {
+		icon: "λ",
+		cls: "jti-fn"
+	},
+	import: {
+		icon: "⬆",
+		cls: "jti-import"
+	},
+	scenes: {
+		icon: "▣",
+		cls: "jti-scenes"
+	},
+	show: {
+		icon: "◑",
+		cls: "jti-show"
+	},
+	hide: {
+		icon: "◐",
+		cls: "jti-hide"
+	},
+	remove: {
+		icon: "✕",
+		cls: "jti-remove"
+	},
+	caption: {
+		icon: "✶",
+		cls: "jti-caption"
+	},
+	color: {
+		icon: "◔",
+		cls: "jti-color"
+	},
+	label: {
+		icon: "◎",
+		cls: "jti-label"
+	},
+	type: {
+		icon: "▸",
+		cls: "jti-type-key"
+	},
+	axis: {
+		icon: "↔",
+		cls: "jti-axis"
+	},
+	camera: {
+		icon: "⌖",
+		cls: "jti-camera"
+	},
+	range: {
+		icon: "⇔",
+		cls: "jti-range"
+	},
+	info: {
+		icon: "ℹ",
+		cls: "jti-info"
+	}
+};
+function _getTreeIcon(key, value) {
+	const rec = value;
+	if (value !== null && typeof value === "object" && !Array.isArray(value) && typeof rec.type === "string") {
+		const ti = _JT_TYPE_ICONS[rec.type];
+		if (ti) return ti;
+	}
+	if (key === "type" && typeof value === "string") {
+		const ti = _JT_TYPE_ICONS[value];
+		if (ti) return ti;
+	}
+	if (key.startsWith("unsafe")) return {
+		icon: "⚠",
+		cls: "jti-unsafe"
+	};
+	return _JT_KEY_ICONS[key] || null;
+}
+function _buildJsonWithLineMap(obj) {
+	const lines = [""];
+	function append(str) {
+		lines[lines.length - 1] += str;
+	}
+	function newline(indent) {
+		lines.push("  ".repeat(indent));
+	}
+	const pathLineMap = {};
+	function serialize(val, path, indent) {
+		if (val === null) {
+			append("null");
+			return;
+		}
+		if (typeof val === "string") {
+			append(JSON.stringify(val));
+			return;
+		}
+		if (typeof val === "number" || typeof val === "boolean") {
+			append(String(val));
+			return;
+		}
+		pathLineMap[path] = lines.length - 1;
+		if (Array.isArray(val)) {
+			if (val.length === 0) {
+				append("[]");
+				return;
+			}
+			append("[");
+			val.forEach((item, i) => {
+				newline(indent + 1);
+				const cp = path ? `${path}[${i}]` : `[${i}]`;
+				pathLineMap[cp] = lines.length - 1;
+				serialize(item, cp, indent + 1);
+				if (i < val.length - 1) append(",");
+			});
+			newline(indent);
+			append("]");
+		} else {
+			const rec = val;
+			const keys = Object.keys(rec);
+			if (keys.length === 0) {
+				append("{}");
+				return;
+			}
+			append("{");
+			keys.forEach((key, i) => {
+				newline(indent + 1);
+				const cp = path ? `${path}.${key}` : key;
+				pathLineMap[cp] = lines.length - 1;
+				append(JSON.stringify(key) + ": ");
+				serialize(rec[key], cp, indent + 1);
+				if (i < keys.length - 1) append(",");
+			});
+			newline(indent);
+			append("}");
+		}
+	}
+	serialize(obj, "", 0);
+	return {
+		text: lines.join("\n"),
+		pathLineMap
+	};
+}
+function _jsonTreeSummary(val) {
+	if (Array.isArray(val)) return `[${val.length}]`;
+	if (val && typeof val === "object") {
+		const rec = val;
+		const keys = Object.keys(rec);
+		return `{ ${keys.slice(0, 3).map((k) => {
+			const v = rec[k];
+			if (typeof v === "string") return `${k}: "${v.length > 12 ? v.slice(0, 12) + "…" : v}"`;
+			if (typeof v === "number" || typeof v === "boolean") return `${k}: ${v}`;
+			return k;
+		}).join(", ")}${keys.length > 3 ? ", …" : ""} }`;
+	}
+	return "";
+}
+function _buildTreeNodes(ul, val, path, depth) {
+	const isArray = Array.isArray(val);
+	const entries = isArray ? val.map((v, i) => [i, v]) : Object.entries(val);
+	for (const [key, value] of entries) {
+		const childPath = path ? isArray ? `${path}[${key}]` : `${path}.${key}` : String(key);
+		const li = document.createElement("li");
+		li.className = "jt-item";
+		li.dataset.path = childPath;
+		const row = document.createElement("div");
+		row.className = "jt-row";
+		const isPrimitive = value === null || typeof value !== "object";
+		const iconInfo = _getTreeIcon(String(key), value);
+		function makeIcon(info) {
+			const ic = document.createElement("span");
+			ic.className = "jt-icon " + info.cls;
+			ic.textContent = info.icon;
+			return ic;
+		}
+		if (!isPrimitive) {
+			const toggle = document.createElement("span");
+			toggle.className = "jt-toggle";
+			const collapsed = depth >= 1;
+			toggle.textContent = collapsed ? "▶" : "▼";
+			const keyEl = document.createElement("span");
+			keyEl.className = "jt-key";
+			keyEl.textContent = isArray ? `[${key}]` : String(key);
+			const summary = document.createElement("span");
+			summary.className = "jt-summary";
+			summary.textContent = " " + _jsonTreeSummary(value);
+			row.appendChild(toggle);
+			if (iconInfo) row.appendChild(makeIcon(iconInfo));
+			row.appendChild(keyEl);
+			row.appendChild(summary);
+			const children = document.createElement("ul");
+			children.className = "jt-children" + (collapsed ? " jt-collapsed" : "");
+			_buildTreeNodes(children, value, childPath, depth + 1);
+			toggle.addEventListener("click", (e) => {
+				e.stopPropagation();
+				const nowCollapsed = children.classList.toggle("jt-collapsed");
+				toggle.textContent = nowCollapsed ? "▶" : "▼";
+			});
+			li.appendChild(row);
+			li.appendChild(children);
+		} else {
+			const indent = document.createElement("span");
+			indent.className = "jt-indent";
+			const keyEl = document.createElement("span");
+			keyEl.className = "jt-key";
+			keyEl.textContent = isArray ? `[${key}]` : String(key);
+			const colon = document.createElement("span");
+			colon.className = "jt-colon";
+			colon.textContent = ": ";
+			const valEl = document.createElement("span");
+			valEl.className = "jt-val jt-val-" + (value === null ? "null" : typeof value);
+			valEl.textContent = JSON.stringify(value);
+			row.appendChild(indent);
+			if (iconInfo) row.appendChild(makeIcon(iconInfo));
+			row.appendChild(keyEl);
+			row.appendChild(colon);
+			row.appendChild(valEl);
+			li.appendChild(row);
+		}
+		ul.appendChild(li);
+	}
+}
+function _renderJsonTree(treePanel, obj) {
+	treePanel.innerHTML = "";
+	if (!obj || typeof obj !== "object") {
+		treePanel.innerHTML = "<div class=\"jt-empty\">No scene loaded</div>";
+		return;
+	}
+	const ul = document.createElement("ul");
+	ul.className = "jt-root";
+	_buildTreeNodes(ul, obj, "", 0);
+	treePanel.appendChild(ul);
+}
+function _getParentPath(path) {
+	if (!path) return null;
+	const dot = path.lastIndexOf(".");
+	if (dot > 0) return path.substring(0, dot);
+	const bracket = path.lastIndexOf("[");
+	if (bracket > 0) return path.substring(0, bracket);
+	return null;
+}
+function _findPathAtLine(line, pathLineMap) {
+	let bestPath = "";
+	let bestLine = -1;
+	for (const [p, ln] of Object.entries(pathLineMap)) if (ln <= line && ln > bestLine) {
+		bestLine = ln;
+		bestPath = p;
+	}
+	return bestPath;
+}
+/** Show any JSON value in the viewer, under its own title. Set up with the viewer. */
+var showJson = () => {};
+function setupJsonViewer() {
+	const btn = document.getElementById("btn-show-json");
+	const overlay = document.getElementById("json-viewer-overlay");
+	const content = document.getElementById("json-viewer-content");
+	const treePanel = document.getElementById("json-tree-panel");
+	const importsBar = document.getElementById("json-viewer-imports");
+	const summaryBar = document.getElementById("json-viewer-summary");
+	const closeBtn = document.getElementById("json-viewer-close");
+	const copyBtn = document.getElementById("json-viewer-copy");
+	const issuesPanel = document.getElementById("json-viewer-issues");
+	if (!btn || !overlay) return;
+	btn.innerHTML = BRACES_ICON;
+	btn.classList.add("icon-only");
+	btn.setAttribute("aria-label", "Show current scene JSON");
+	let _pathLineMap = {};
+	let _jsonScrollAnimFrame = null;
+	let _jsonScrollProgrammatic = false;
+	let _jsonLineHeight = 0;
+	function getLineHeight() {
+		if (!_jsonLineHeight) _jsonLineHeight = parseFloat(window.getComputedStyle(content).lineHeight) || 20;
+		return _jsonLineHeight;
+	}
+	function animateJsonScrollTo(targetTop, duration = 160) {
+		if (_jsonScrollAnimFrame != null) {
+			cancelAnimationFrame(_jsonScrollAnimFrame);
+			_jsonScrollAnimFrame = null;
+		}
+		const startTop = content.scrollTop;
+		const delta = targetTop - startTop;
+		if (Math.abs(delta) < 2) {
+			content.scrollTop = targetTop;
+			return;
+		}
+		const startTime = performance.now();
+		_jsonScrollProgrammatic = true;
+		function step(now) {
+			const t = Math.min(1, (now - startTime) / duration);
+			const eased = 1 - Math.pow(1 - t, 3);
+			content.scrollTop = startTop + delta * eased;
+			if (t < 1) _jsonScrollAnimFrame = requestAnimationFrame(step);
+			else {
+				_jsonScrollAnimFrame = null;
+				content.scrollTop = targetTop;
+				setTimeout(() => {
+					_jsonScrollProgrammatic = false;
+				}, 60);
+			}
+		}
+		_jsonScrollAnimFrame = requestAnimationFrame(step);
+	}
+	let _treeScrollAnimFrame = null;
+	function scrollTreeIntoView(el, duration = 160) {
+		if (!treePanel || !el) return;
+		const elRect = el.getBoundingClientRect();
+		const ctRect = treePanel.getBoundingClientRect();
+		const elTop = treePanel.scrollTop + (elRect.top - ctRect.top);
+		const elBottom = elTop + elRect.height;
+		const ctTop = treePanel.scrollTop;
+		const ctBottom = ctTop + treePanel.clientHeight;
+		let target = ctTop;
+		if (elTop < ctTop + 8) target = elTop - 8;
+		else if (elBottom > ctBottom - 8) target = elBottom - treePanel.clientHeight + 8;
+		if (target === ctTop) return;
+		if (_treeScrollAnimFrame != null) {
+			cancelAnimationFrame(_treeScrollAnimFrame);
+			_treeScrollAnimFrame = null;
+		}
+		const startTop = treePanel.scrollTop;
+		const delta = target - startTop;
+		if (Math.abs(delta) < 2) {
+			treePanel.scrollTop = target;
+			return;
+		}
+		const startTime = performance.now();
+		function step(now) {
+			const t = Math.min(1, (now - startTime) / duration);
+			const eased = 1 - Math.pow(1 - t, 3);
+			treePanel.scrollTop = startTop + delta * eased;
+			if (t < 1) _treeScrollAnimFrame = requestAnimationFrame(step);
+			else {
+				_treeScrollAnimFrame = null;
+				treePanel.scrollTop = target;
+			}
+		}
+		_treeScrollAnimFrame = requestAnimationFrame(step);
+	}
+	function setActiveTreeItem(path) {
+		if (!treePanel) return;
+		treePanel.querySelectorAll(".jt-active").forEach((el) => el.classList.remove("jt-active"));
+		let target = path;
+		let el = null;
+		while (target !== null) {
+			const found = [...treePanel.querySelectorAll(".jt-item")].find((e) => e.dataset.path === target);
+			if (found) {
+				el = found;
+				break;
+			}
+			target = _getParentPath(target);
+		}
+		if (!el) return;
+		let parent = el.parentElement;
+		while (parent && parent !== treePanel) {
+			if (parent.classList.contains("jt-children") && parent.classList.contains("jt-collapsed")) {
+				parent.classList.remove("jt-collapsed");
+				const row = parent.previousElementSibling;
+				if (row) {
+					const t = row.querySelector(".jt-toggle");
+					if (t) t.textContent = "▼";
+				}
+			}
+			parent = parent.parentElement;
+		}
+		el.classList.add("jt-active");
+		scrollTreeIntoView(el);
+	}
+	function getContentPaddingTop() {
+		return parseFloat(window.getComputedStyle(content).paddingTop) || 0;
+	}
+	let _lineOffsets = [];
+	function buildLineOffsets(text) {
+		_lineOffsets = [0];
+		for (let i = 0; i < text.length; i++) if (text[i] === "\n") _lineOffsets.push(i + 1);
+	}
+	function lineToScrollTop(lineNum) {
+		const textNode = content.firstChild;
+		if (!textNode || textNode.nodeType !== Node.TEXT_NODE || !_lineOffsets.length) return getContentPaddingTop() + lineNum * getLineHeight();
+		const charOffset = _lineOffsets[lineNum] || 0;
+		const range = document.createRange();
+		range.setStart(textNode, charOffset);
+		range.setEnd(textNode, charOffset);
+		const charRect = range.getBoundingClientRect();
+		const containerRect = content.getBoundingClientRect();
+		return content.scrollTop + (charRect.top - containerRect.top);
+	}
+	function syncTreeFromJsonScroll() {
+		if (_jsonScrollProgrammatic) return;
+		const pt = getContentPaddingTop();
+		const lh = getLineHeight();
+		setActiveTreeItem(_findPathAtLine(Math.floor(Math.max(0, content.scrollTop - pt + lh * .5) / lh), _pathLineMap));
+	}
+	function selectJsonLine(lineNum) {
+		const textNode = content.firstChild;
+		if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+		const lines = textNode.textContent.split("\n");
+		let offset = 0;
+		for (let i = 0; i < lineNum; i++) offset += lines[i].length + 1;
+		const lineText = (lines[lineNum] || "").trimStart();
+		const start = offset + (lines[lineNum] || "").length - lineText.length;
+		const end = offset + (lines[lineNum] || "").length;
+		if (start >= end) return;
+		const range = document.createRange();
+		range.setStart(textNode, start);
+		range.setEnd(textNode, end);
+		const sel = window.getSelection();
+		sel.removeAllRanges();
+		sel.addRange(range);
+	}
+	function syncJsonFromTreeClick(path, { select = true } = {}) {
+		const line = _pathLineMap[path];
+		if (line === void 0) return;
+		const lh = getLineHeight();
+		animateJsonScrollTo(Math.max(0, lineToScrollTop(line) - lh * 1.5));
+		setActiveTreeItem(path);
+		if (select) selectJsonLine(line);
+	}
+	window.algebenchOpenJsonBrowserAtPath = function(path) {
+		btn.click();
+		if (_pathLineMap[path] === void 0) return false;
+		syncJsonFromTreeClick(path, { select: true });
+		return true;
+	};
+	if (treePanel) {
+		treePanel.addEventListener("click", (e) => {
+			const item = e.target.closest(".jt-item");
+			if (!item || e.target.classList.contains("jt-toggle")) return;
+			syncJsonFromTreeClick(item.dataset.path);
+		});
+		const savedWidth = localStorage.getItem("jsonTreePanelWidth");
+		if (savedWidth) treePanel.style.width = savedWidth + "px";
+		const resizeHandle = document.getElementById("json-tree-resize-handle");
+		if (resizeHandle) {
+			let startX = 0;
+			let startWidth = 0;
+			resizeHandle.addEventListener("mousedown", (e) => {
+				e.preventDefault();
+				startX = e.clientX;
+				startWidth = treePanel.offsetWidth;
+				resizeHandle.classList.add("dragging");
+				document.body.style.cursor = "col-resize";
+				document.body.style.userSelect = "none";
+				function onMove(e) {
+					const newWidth = Math.min(520, Math.max(120, startWidth + (e.clientX - startX)));
+					treePanel.style.width = newWidth + "px";
+				}
+				function onUp() {
+					resizeHandle.classList.remove("dragging");
+					document.body.style.cursor = "";
+					document.body.style.userSelect = "";
+					localStorage.setItem("jsonTreePanelWidth", String(treePanel.offsetWidth));
+					document.removeEventListener("mousemove", onMove);
+					document.removeEventListener("mouseup", onUp);
+				}
+				document.addEventListener("mousemove", onMove);
+				document.addEventListener("mouseup", onUp);
+			});
+		}
+	}
+	content.addEventListener("scroll", syncTreeFromJsonScroll);
+	document.addEventListener("selectionchange", () => {
+		if (overlay.classList.contains("hidden")) return;
+		const sel = window.getSelection();
+		if (!sel.rangeCount) return;
+		const range = sel.getRangeAt(0);
+		if (!content.contains(range.startContainer)) return;
+		const textNode = content.firstChild;
+		if (!textNode) return;
+		const offset = range.startContainer === textNode ? range.startOffset : 0;
+		setActiveTreeItem(_findPathAtLine(content.textContent.substring(0, offset).split("\n").length - 1, _pathLineMap));
+	});
+	const titleEl = document.querySelector("#json-viewer-header > span");
+	const fill = (json, title) => {
+		if (titleEl) titleEl.textContent = title;
+		_jsonLineHeight = 0;
+		const { text, pathLineMap } = _buildJsonWithLineMap(json);
+		content.textContent = text;
+		buildLineOffsets(text);
+		_pathLineMap = pathLineMap;
+		if (treePanel) _renderJsonTree(treePanel, json);
+		resetTreeSearch();
+	};
+	showJson = (json, title) => {
+		for (const bar of [
+			issuesPanel,
+			importsBar,
+			summaryBar
+		]) bar?.classList.add("hidden");
+		fill(json, title);
+		overlay.classList.remove("hidden");
+	};
+	btn.addEventListener("click", () => {
+		if (issuesPanel) issuesPanel.classList.add("hidden");
+		let json;
+		if (browserState.lessonSpec) json = browserState.lessonSpec;
+		else if (browserState.currentSpec) json = browserState.currentSpec;
+		if (json) fill(json, "Scene JSON");
+		else {
+			if (titleEl) titleEl.textContent = "Scene JSON";
+			content.textContent = "// No scene loaded";
+			buildLineOffsets("// No scene loaded");
+			_pathLineMap = {};
+			if (treePanel) treePanel.innerHTML = "<div class=\"jt-empty\">No scene loaded</div>";
+		}
+		const imports = json && Array.isArray(json.import) ? json.import : [];
+		if (imports.length > 0 && importsBar) {
+			importsBar.innerHTML = "<span class=\"imports-label\">Imports</span>" + imports.map((name) => `<a href="/api/domains/${encodeURIComponent(String(name))}" target="_blank" rel="noopener">${_escHtml$1(name)} ↗</a>`).join("");
+			importsBar.classList.remove("hidden");
+		} else if (importsBar) importsBar.classList.add("hidden");
+		const s = _computeSceneSummary(json);
+		const ag = _computeAgenticScore(json);
+		if (s && summaryBar) {
+			const stats = [];
+			if (s.isLesson) stats.push({
+				label: "Scenes",
+				value: s.sceneCount,
+				tip: "Number of scenes in this lesson"
+			});
+			stats.push({
+				label: "Steps",
+				value: s.totalSteps,
+				tip: "Total progressive reveal steps across all scenes"
+			});
+			stats.push({
+				label: "Sliders",
+				value: s.totalSliders,
+				tip: "Total interactive sliders defined across all steps"
+			});
+			stats.push({
+				label: "Animated",
+				value: s.totalAnimated,
+				tip: "Elements re-evaluated every frame — respond to sliders and animation time"
+			});
+			stats.push({
+				label: "Static",
+				value: s.totalStatic,
+				tip: "Elements built once at load — fixed geometry, zero per-frame cost"
+			});
+			if (s.totalExpressions > 0) stats.push({
+				label: "Expressions",
+				value: s.totalExpressions,
+				tip: "Individual math expression strings driving animated elements"
+			});
+			if (s.totalFunctions > 0) stats.push({
+				label: "Functions",
+				value: s.totalFunctions,
+				tip: "Scene-level reusable expression helper functions (scene.functions)"
+			});
+			if (s.totalPrompts > 0) stats.push({
+				label: "Prompts",
+				value: s.totalPrompts,
+				tip: "Scenes/steps with a prompt field — agent-specific teaching instructions injected into the AI system prompt"
+			});
+			if (s.imports > 0) stats.push({
+				label: "Domains",
+				value: s.imports,
+				tip: "Built-in domain libraries imported (e.g. astrodynamics)"
+			});
+			summaryBar.innerHTML = `<span class="summary-score" title="Interactiveness Score (0–99)
+
+raw = Sliders × 10 + Animated × 6 + Steps × 4
+    + Expressions × 1 + Functions × 6 + Domains × 12
+
+score = floor(100 × (1 − e^(−raw / 80)))
+
+Approaches 100 asymptotically — floor() ensures 100 is never displayed.
+raw ≈ 40 → score 39
+raw ≈ 80 → score 63
+raw ≈ 160 → score 86
+raw ≈ 280 → score 97" style="--score-color:${s.scoreColor}"><span class="summary-score-value">${s.score}</span><span class="summary-score-label">${s.scoreLabel}</span></span>` + (ag ? `<span class="summary-score summary-score-agentic" title="Agentic Score (0–99) — how AI-agent-friendly this scene is
+
+Markdown presence + length (up to 32)
+Prompt field per scene (up to 25 each)
+Step captions + titles (3 + 1 each)
+Slider labels — descriptive vs bare id (2 each)
+Element ids + labels (1 + 2 each)
+Scene/lesson description (3–4)
+Domain imports with docs (10 each)
+
+score = floor(100 × (1 − e^(−raw / 80)))" style="--score-color:${ag.color}"><span class="summary-score-value">${ag.score}</span><span class="summary-score-label">${ag.label}</span></span>` : "") + `<span class="summary-divider"></span>` + stats.map((st) => `<span class="summary-stat" title="${st.tip}"><span class="summary-stat-value">${st.value}</span><span class="summary-stat-label">${st.label}</span></span>`).join("");
+			if (s.description) {
+				const desc = document.createElement("span");
+				desc.className = "summary-description";
+				desc.textContent = s.description;
+				summaryBar.appendChild(desc);
+			}
+			const existingBadge = summaryBar.querySelector(".summary-stat-js-issues");
+			if (existingBadge) existingBadge.remove();
+			if (browserState._sceneIsUnsafe || browserState._sceneJsIssues.length > 0) {
+				const trusted = browserState._sceneJsTrustState === "trusted";
+				const count = browserState._sceneIsUnsafe && browserState._sceneJsIssues.length === 0 ? "!" : browserState._sceneJsIssues.length;
+				const badge = document.createElement("span");
+				badge.className = "summary-stat summary-stat-js-issues" + (trusted ? " js-trusted" : " js-untrusted");
+				badge.title = "Click to view detected JavaScript expressions and trust status";
+				badge.innerHTML = `<span class="summary-stat-value">${count}</span><span class="summary-stat-label">JS ${trusted ? "⚡" : "⚠"}</span>`;
+				summaryBar.appendChild(badge);
+				badge.addEventListener("click", () => _toggleJsIssuesPanel(issuesPanel));
+			} else if (issuesPanel) issuesPanel.classList.add("hidden");
+			summaryBar.classList.remove("hidden");
+		} else if (summaryBar) summaryBar.classList.add("hidden");
+		overlay.classList.remove("hidden");
+	});
+	const closeViewer = () => {
+		overlay.classList.add("hidden");
+		content.textContent = "";
+		buildLineOffsets("");
+		_pathLineMap = {};
+		treePanel?.replaceChildren();
+		resetTreeSearch();
+	};
+	closeBtn.addEventListener("click", closeViewer);
+	overlay.addEventListener("click", (e) => {
+		if (e.target === overlay) closeViewer();
+	});
+	copyBtn.addEventListener("click", () => {
+		navigator.clipboard.writeText(content.textContent).then(() => {
+			copyBtn.textContent = "Copied!";
+			setTimeout(() => {
+				copyBtn.textContent = "Copy";
+			}, 1500);
+		});
+	});
+	document.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape" || overlay.classList.contains("hidden")) return;
+		e.preventDefault();
+		e.stopPropagation();
+		closeViewer();
+	}, true);
+	const keyInput = document.getElementById("json-search-key");
+	const valInput = document.getElementById("json-search-val");
+	const keyCount = document.getElementById("json-search-key-count");
+	const valCount = document.getElementById("json-search-val-count");
+	const prevBtn = document.getElementById("json-search-prev");
+	const nextBtn = document.getElementById("json-search-next");
+	if (!keyInput || !valInput) return;
+	let _matchItems = [];
+	let _matchIndex = -1;
+	let _searchIndex = null;
+	let _marked = [];
+	function resetTreeSearch() {
+		_searchIndex = null;
+		_marked = [];
+		_matchItems = [];
+		_matchIndex = -1;
+		treePanel?.classList.remove("jt-searching");
+	}
+	function searchIndex() {
+		if (!_searchIndex) _searchIndex = [...treePanel.querySelectorAll(".jt-item")].map((el) => {
+			const row = el.querySelector(":scope > .jt-row");
+			return {
+				el,
+				key: row?.querySelector(".jt-key")?.textContent?.toLowerCase() ?? "",
+				val: row?.querySelector(".jt-val")?.textContent?.toLowerCase() ?? ""
+			};
+		});
+		return _searchIndex;
+	}
+	function applyTreeSearch() {
+		if (!treePanel) return;
+		const focused = document.activeElement;
+		const keyTerm = keyInput.value.trim().toLowerCase();
+		const valTerm = valInput.value.trim().toLowerCase();
+		for (const el of _marked) el.classList.remove("jt-match", "jt-path");
+		_marked = [];
+		[keyInput, valInput].forEach((inp) => inp.classList.remove("jsb-has-results", "jsb-no-results"));
+		if (keyCount) keyCount.textContent = "";
+		if (valCount) valCount.textContent = "";
+		_matchItems = [];
+		_matchIndex = -1;
+		if (!keyTerm && !valTerm) {
+			treePanel.classList.remove("jt-searching");
+			return;
+		}
+		treePanel.classList.add("jt-searching");
+		_matchItems = searchIndex().filter((item) => (!keyTerm || item.key.includes(keyTerm)) && (!valTerm || item.val.includes(valTerm))).map((item) => item.el);
+		for (const matchEl of _matchItems) {
+			matchEl.classList.add("jt-match");
+			_marked.push(matchEl);
+			let ancestor = matchEl.parentElement;
+			while (ancestor && ancestor !== treePanel) {
+				if (ancestor.classList.contains("jt-item")) {
+					if (ancestor.classList.contains("jt-path") || ancestor.classList.contains("jt-match")) break;
+					ancestor.classList.add("jt-path");
+					_marked.push(ancestor);
+				}
+				if (ancestor.classList.contains("jt-children") && ancestor.classList.contains("jt-collapsed")) {
+					ancestor.classList.remove("jt-collapsed");
+					const row = ancestor.previousElementSibling;
+					if (row) {
+						const t = row.querySelector(".jt-toggle");
+						if (t) t.textContent = "▼";
+					}
+				}
+				ancestor = ancestor.parentElement;
+			}
+		}
+		const n = _matchItems.length;
+		if (keyTerm) {
+			keyInput.classList.toggle("jsb-has-results", n > 0);
+			keyInput.classList.toggle("jsb-no-results", n === 0);
+		}
+		if (valTerm) {
+			valInput.classList.toggle("jsb-has-results", n > 0);
+			valInput.classList.toggle("jsb-no-results", n === 0);
+		}
+		if (keyCount) keyCount.textContent = n ? String(n) : keyTerm ? "none" : "";
+		if (valCount) valCount.textContent = n ? `1/${n}` : valTerm ? "none" : "";
+		if (n > 0) {
+			_matchIndex = 0;
+			navigateMatch(0);
+		}
+		if (focused === keyInput || focused === valInput) setTimeout(() => focused.focus(), 0);
+	}
+	function navigateMatch(delta) {
+		if (!_matchItems.length) return;
+		const focused = document.activeElement;
+		_matchIndex = ((_matchIndex + delta) % _matchItems.length + _matchItems.length) % _matchItems.length;
+		const el = _matchItems[_matchIndex];
+		scrollTreeIntoView(el);
+		syncJsonFromTreeClick(el.dataset.path, { select: false });
+		if (focused === keyInput || focused === valInput) setTimeout(() => focused.focus(), 0);
+		const label = `${_matchIndex + 1}/${_matchItems.length}`;
+		if (valCount) valCount.textContent = label;
+		if (keyCount) keyCount.textContent = label;
+	}
+	let searchTimer = null;
+	const scheduleSearch = () => {
+		if (searchTimer) clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => {
+			searchTimer = null;
+			applyTreeSearch();
+		}, 150);
+	};
+	const flushSearch = () => {
+		if (searchTimer) {
+			clearTimeout(searchTimer);
+			searchTimer = null;
+			applyTreeSearch();
+		}
+	};
+	keyInput.addEventListener("input", scheduleSearch);
+	valInput.addEventListener("input", scheduleSearch);
+	[keyInput, valInput].forEach((inp) => {
+		inp.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				if (searchTimer) {
+					flushSearch();
+					return;
+				}
+				navigateMatch(e.shiftKey ? -1 : 1);
+			}
+		});
+	});
+	nextBtn.addEventListener("click", () => navigateMatch(1));
+	prevBtn.addEventListener("click", () => navigateMatch(-1));
+	const clearBtn = document.getElementById("json-search-clear");
+	if (clearBtn) clearBtn.addEventListener("click", () => {
+		keyInput.value = "";
+		valInput.value = "";
+		applyTreeSearch();
+	});
+}
+function setupContextStatusPopup() {
+	const pill = document.getElementById("context-status");
+	const popup = document.getElementById("context-popup");
+	const meta = document.getElementById("context-popup-meta");
+	const nav = document.getElementById("context-popup-nav");
+	const body = document.getElementById("context-popup-body");
+	const closeBtn = document.getElementById("context-popup-close");
+	const copyBtn = document.getElementById("context-popup-copy");
+	const toggleBtn = document.getElementById("context-popup-toggle");
+	const topResizeHandle = document.getElementById("context-popup-top-resize");
+	const rightResizeHandle = document.getElementById("context-popup-right-resize");
+	if (!pill || !popup || !meta || !nav || !body || !closeBtn || !copyBtn || !toggleBtn || !topResizeHandle || !rightResizeHandle) return;
+	if (document.body.dataset.debugMode !== "true") {
+		pill.classList.add("hidden");
+		popup.classList.add("hidden");
+		return;
+	}
+	let currentPromptText = "";
+	let sectionEls = [];
+	let navButtons = [];
+	let programmaticScrollIndex = -1;
+	let programmaticScrollTimer = null;
+	let contextScrollAnimFrame = null;
+	let contextRefreshTimer = null;
+	let contextCollapsed = true;
+	let popupResizeCleanup = null;
+	const CONTEXT_POPUP_SIZE_KEY = "algebench-context-popup-size";
+	const CONTEXT_POPUP_STATE_KEY = "algebench-context-popup-state";
+	function readStoredContextPopupState() {
+		try {
+			const raw = localStorage.getItem(CONTEXT_POPUP_STATE_KEY);
+			if (!raw) return {};
+			const parsed = JSON.parse(raw);
+			return { collapsed: typeof parsed?.collapsed === "boolean" ? parsed.collapsed : null };
+		} catch (_err) {
+			return {};
+		}
+	}
+	function storeContextPopupState({ collapsed }) {
+		const current = readStoredContextPopupState();
+		const next = { collapsed: typeof collapsed === "boolean" ? collapsed : current.collapsed };
+		try {
+			localStorage.setItem(CONTEXT_POPUP_STATE_KEY, JSON.stringify(next));
+		} catch (_err) {}
+	}
+	function readStoredContextPopupSize() {
+		try {
+			const raw = localStorage.getItem(CONTEXT_POPUP_SIZE_KEY);
+			if (!raw) return {};
+			const parsed = JSON.parse(raw);
+			return {
+				width: Number.isFinite(parsed?.width) ? parsed.width : null,
+				height: Number.isFinite(parsed?.height) ? parsed.height : null
+			};
+		} catch (_err) {
+			return {};
+		}
+	}
+	function storeContextPopupSize({ width, height }) {
+		const current = readStoredContextPopupSize();
+		const next = {
+			width: Number.isFinite(width) ? Math.round(width) : current.width,
+			height: Number.isFinite(height) ? Math.round(height) : current.height
+		};
+		try {
+			localStorage.setItem(CONTEXT_POPUP_SIZE_KEY, JSON.stringify(next));
+		} catch (_err) {}
+	}
+	function getContextPopupSizeCaps() {
+		const sideGap = window.innerWidth <= 900 ? 8 : 12;
+		return {
+			maxWidth: Math.max(272, window.innerWidth - sideGap * 2),
+			maxHeight: Math.max(220, window.innerHeight - 48)
+		};
+	}
+	function applyStoredContextPopupSize() {
+		const stored = readStoredContextPopupSize();
+		const caps = getContextPopupSizeCaps();
+		const width = Number.isFinite(stored.width) ? Math.min(stored.width, caps.maxWidth) : null;
+		const height = Number.isFinite(stored.height) ? Math.min(stored.height, caps.maxHeight) : null;
+		if (contextCollapsed) {
+			popup.style.right = "";
+			popup.style.width = "";
+		} else if (width != null) {
+			popup.style.right = window.innerWidth <= 900 ? "8px" : "12px";
+			popup.style.width = `${Math.round(width)}px`;
+		} else {
+			popup.style.right = "";
+			popup.style.width = "";
+		}
+		if (height != null) popup.style.height = `${Math.round(height)}px`;
+		else popup.style.height = "";
+	}
+	function updateContextPopupMode() {
+		popup.classList.toggle("collapsed", contextCollapsed);
+		toggleBtn.textContent = contextCollapsed ? "☰" : "☰";
+		toggleBtn.title = contextCollapsed ? "Expand text pane" : "Collapse text pane";
+		storeContextPopupState({ collapsed: contextCollapsed });
+		applyStoredContextPopupSize();
+	}
+	function clearPopupResizeHandlers() {
+		if (popupResizeCleanup) {
+			popupResizeCleanup();
+			popupResizeCleanup = null;
+		}
+	}
+	function beginContextHeightResize(startEvent) {
+		startEvent.preventDefault();
+		startEvent.stopPropagation();
+		clearPopupResizeHandlers();
+		const startY = startEvent.clientY;
+		const startHeight = popup.getBoundingClientRect().height;
+		const { maxHeight } = getContextPopupSizeCaps();
+		const minHeight = 220;
+		popup.style.height = `${Math.round(startHeight)}px`;
+		const onMove = (moveEvt) => {
+			const dy = moveEvt.clientY - startY;
+			const nextHeight = Math.max(minHeight, Math.min(maxHeight, startHeight - dy));
+			popup.style.height = `${Math.round(nextHeight)}px`;
+			storeContextPopupSize({ height: nextHeight });
+		};
+		const onUp = () => {
+			clearPopupResizeHandlers();
+		};
+		window.addEventListener("mousemove", onMove);
+		window.addEventListener("mouseup", onUp, { once: true });
+		popupResizeCleanup = () => {
+			window.removeEventListener("mousemove", onMove);
+		};
+	}
+	function beginContextWidthResize(startEvent) {
+		if (contextCollapsed) return;
+		startEvent.preventDefault();
+		startEvent.stopPropagation();
+		clearPopupResizeHandlers();
+		const startX = startEvent.clientX;
+		const startWidth = popup.getBoundingClientRect().width;
+		const { maxWidth } = getContextPopupSizeCaps();
+		const minWidth = 320;
+		popup.style.right = window.innerWidth <= 900 ? "8px" : "12px";
+		popup.style.width = `${Math.round(startWidth)}px`;
+		const onMove = (moveEvt) => {
+			const dx = moveEvt.clientX - startX;
+			const nextWidth = Math.max(minWidth, Math.min(maxWidth, startWidth + dx));
+			popup.style.width = `${Math.round(nextWidth)}px`;
+			storeContextPopupSize({ width: nextWidth });
+		};
+		const onUp = () => {
+			clearPopupResizeHandlers();
+		};
+		window.addEventListener("mousemove", onMove);
+		window.addEventListener("mouseup", onUp, { once: true });
+		popupResizeCleanup = () => {
+			window.removeEventListener("mousemove", onMove);
+		};
+	}
+	function parsePromptSections(text) {
+		const lines = String(text || "").split("\n");
+		const sections = [];
+		let current = {
+			title: "Prelude",
+			body: []
+		};
+		function flushCurrent() {
+			const content = current.body.join("\n").trim();
+			if (!content) return;
+			sections.push({
+				title: current.title,
+				content
+			});
+		}
+		for (const line of lines) {
+			const match = line.match(/^##\s+(.*)$/);
+			if (match) {
+				flushCurrent();
+				current = {
+					title: match[1].trim(),
+					body: []
+				};
+			} else current.body.push(line);
+		}
+		flushCurrent();
+		if (!sections.length) return [{
+			title: "Prompt",
+			content: String(text || "").trim() || "(empty prompt)"
+		}];
+		return sections;
+	}
+	function setActiveSection(index) {
+		navButtons.forEach((btn, i) => btn.classList.toggle("active", i === index));
+	}
+	function getContextScrollLeadRows(rowCount = 3) {
+		const lineHeight = parseFloat(window.getComputedStyle(body).lineHeight);
+		return Math.round((Number.isFinite(lineHeight) ? lineHeight : 20) * rowCount);
+	}
+	function clearProgrammaticScroll() {
+		programmaticScrollIndex = -1;
+		if (contextScrollAnimFrame != null) {
+			cancelAnimationFrame(contextScrollAnimFrame);
+			contextScrollAnimFrame = null;
+		}
+		if (programmaticScrollTimer) {
+			clearTimeout(programmaticScrollTimer);
+			programmaticScrollTimer = null;
+		}
+	}
+	function scheduleContextRefresh(_reason = "context-change") {
+		if (popup.classList.contains("hidden")) return;
+		if (contextRefreshTimer) clearTimeout(contextRefreshTimer);
+		contextRefreshTimer = setTimeout(async () => {
+			contextRefreshTimer = null;
+			meta.textContent = "Refreshing live prompt context…";
+			try {
+				await loadPromptContext();
+				console.log(`%c📋 Prompt context refreshed%c (${currentPromptText.length} chars)`, "color: #aa88ff; font-weight: bold", "color: #ccc");
+			} catch (err) {
+				body.innerHTML = "";
+				const empty = document.createElement("div");
+				empty.className = "context-popup-empty";
+				empty.textContent = `Unable to build prompt context: ${err.message || err}`;
+				body.appendChild(empty);
+				meta.textContent = "Prompt context unavailable";
+			}
+		}, 120);
+	}
+	function scheduleProgrammaticScrollRelease() {
+		if (programmaticScrollTimer) clearTimeout(programmaticScrollTimer);
+		programmaticScrollTimer = setTimeout(() => {
+			if (programmaticScrollIndex >= 0) setActiveSection(programmaticScrollIndex);
+			clearProgrammaticScroll();
+		}, 140);
+	}
+	function animateContextScrollTo(targetTop, duration = 160) {
+		if (contextScrollAnimFrame != null) {
+			cancelAnimationFrame(contextScrollAnimFrame);
+			contextScrollAnimFrame = null;
+		}
+		const startTop = body.scrollTop;
+		const delta = targetTop - startTop;
+		if (Math.abs(delta) < 1) {
+			body.scrollTop = targetTop;
+			return;
+		}
+		const startTime = performance.now();
+		function step(now) {
+			const t = Math.min(1, (now - startTime) / duration);
+			const eased = 1 - Math.pow(1 - t, 3);
+			body.scrollTop = startTop + delta * eased;
+			if (t < 1) contextScrollAnimFrame = requestAnimationFrame(step);
+			else {
+				contextScrollAnimFrame = null;
+				body.scrollTop = targetTop;
+			}
+		}
+		contextScrollAnimFrame = requestAnimationFrame(step);
+	}
+	function syncActiveSectionFromScroll() {
+		if (!sectionEls.length) return;
+		if (contextCollapsed) return;
+		if (programmaticScrollIndex >= 0) {
+			scheduleProgrammaticScrollRelease();
+			return;
+		}
+		const scrollTop = body.scrollTop + 108;
+		let activeIndex = 0;
+		for (let i = 0; i < sectionEls.length; i++) if (sectionEls[i].offsetTop <= scrollTop) activeIndex = i;
+		else break;
+		setActiveSection(activeIndex);
+	}
+	function renderPrompt(text) {
+		const sections = parsePromptSections(text);
+		sectionEls = [];
+		navButtons = [];
+		nav.innerHTML = "";
+		body.innerHTML = "";
+		sections.forEach((section, index) => {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "context-nav-btn";
+			btn.textContent = section.title;
+			btn.addEventListener("click", () => {
+				const target = sectionEls[index];
+				if (!target) return;
+				if (contextCollapsed) {
+					contextCollapsed = false;
+					updateContextPopupMode();
+				}
+				const targetTop = Math.max(0, target.offsetTop - getContextScrollLeadRows(5));
+				programmaticScrollIndex = index;
+				scheduleProgrammaticScrollRelease();
+				animateContextScrollTo(targetTop);
+				setActiveSection(index);
+			});
+			nav.appendChild(btn);
+			navButtons.push(btn);
+			const sec = document.createElement("section");
+			sec.className = "context-section";
+			const heading = document.createElement("div");
+			heading.className = "context-section-heading";
+			heading.textContent = section.title;
+			sec.appendChild(heading);
+			const pre = document.createElement("pre");
+			pre.className = "context-section-pre";
+			pre.textContent = section.content;
+			sec.appendChild(pre);
+			body.appendChild(sec);
+			sectionEls.push(sec);
+		});
+		meta.textContent = `${text.length} chars • ${sections.length} sections • built from live client context`;
+		clearProgrammaticScroll();
+		setActiveSection(0);
+		body.scrollTop = 0;
+	}
+	async function loadPromptContext() {
+		const contextBuilder = window.algebenchBuildChatContext;
+		if (typeof contextBuilder !== "function") throw new Error("Chat context builder is not available yet.");
+		const res = await fetch("/api/debug/system_prompt", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ context: contextBuilder() })
+		});
+		if (!res.ok) {
+			let message = `HTTP ${res.status}`;
+			try {
+				const data = await res.json();
+				if (data && data.error) message = data.error;
+			} catch (_err) {}
+			throw new Error(message);
+		}
+		currentPromptText = (await res.json()).systemPrompt || "";
+		renderPrompt(currentPromptText);
+	}
+	body.addEventListener("scroll", syncActiveSectionFromScroll);
+	window.algebenchRefreshPromptContext = (reason = "manual") => {
+		scheduleContextRefresh(reason);
+	};
+	const refreshBtn = document.getElementById("context-popup-refresh");
+	if (refreshBtn) refreshBtn.addEventListener("click", () => scheduleContextRefresh("manual"));
+	pill.classList.remove("hidden");
+	{
+		const storedState = readStoredContextPopupState();
+		if (typeof storedState.collapsed === "boolean") contextCollapsed = storedState.collapsed;
+	}
+	updateContextPopupMode();
+	pill.addEventListener("click", async () => {
+		if (!popup.classList.contains("hidden")) {
+			popup.classList.add("hidden");
+			return;
+		}
+		popup.classList.remove("hidden");
+		currentPromptText = "";
+		clearProgrammaticScroll();
+		applyStoredContextPopupSize();
+		nav.innerHTML = "";
+		body.innerHTML = "<div class=\"context-popup-empty\">Building current system prompt…</div>";
+		meta.textContent = "Fetching live prompt context…";
+		try {
+			await loadPromptContext();
+			console.log(`%c📋 Prompt context loaded%c (${currentPromptText.length} chars)`, "color: #aa88ff; font-weight: bold", "color: #ccc");
+		} catch (err) {
+			body.innerHTML = "";
+			const empty = document.createElement("div");
+			empty.className = "context-popup-empty";
+			empty.textContent = `Unable to build prompt context: ${err.message || err}`;
+			body.appendChild(empty);
+			meta.textContent = "Prompt context unavailable";
+		}
+	});
+	toggleBtn.addEventListener("click", () => {
+		contextCollapsed = !contextCollapsed;
+		updateContextPopupMode();
+	});
+	closeBtn.addEventListener("click", () => {
+		clearProgrammaticScroll();
+		clearPopupResizeHandlers();
+		popup.classList.add("hidden");
+	});
+	copyBtn.addEventListener("click", async () => {
+		if (!currentPromptText) return;
+		try {
+			await navigator.clipboard.writeText(currentPromptText);
+			const prev = copyBtn.textContent;
+			copyBtn.textContent = "Copied";
+			setTimeout(() => {
+				copyBtn.textContent = prev;
+			}, 900);
+		} catch (_err) {}
+	});
+	topResizeHandle.addEventListener("mousedown", beginContextHeightResize);
+	rightResizeHandle.addEventListener("mousedown", beginContextWidthResize);
+	window.addEventListener("resize", () => {
+		applyStoredContextPopupSize();
+	});
+	document.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !popup.classList.contains("hidden")) {
+			clearProgrammaticScroll();
+			clearPopupResizeHandlers();
+			popup.classList.add("hidden");
+		}
+	});
+}
+//#endregion
 //#region src/structure/animation-present.ts
 /**
 * Animation Presentation, as both presentation surfaces play it: the chat's walk-through (presenter.ts, over the
@@ -33984,14 +35399,14 @@ var barButton = (cls, icon, label) => {
 	b.setAttribute("aria-label", label);
 	return b;
 };
-var sourceJson = (plan) => JSON.stringify(plan.source ?? {
+var source = (plan) => plan.source ?? {
 	title: plan.title,
 	steps: plan.steps
-}, null, 2);
+};
 /**
 * Open `plan` in a box inside `container`, as small as its scene: `place` puts it (and is called again when the
 * container resizes), so it sits where the surface wants it (beside the code it explains, scrolling with it; a
-* corner of the view) and never wider than the room there. Its title bar: copy its JSON, show its JSON ({}), pin it
+* corner of the view) and never wider than the room there. Its title bar: copy its JSON, show its JSON ({}, in the app's viewer), pin it
 * (it stays, and is saved for where it was shown), close it.
 */
 function openAnimationOverlay(container, plan, place, opts = {}) {
@@ -34013,7 +35428,6 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	tools.className = "sv-anim-tools";
 	const copy = barButton("sv-anim-copy", COPY_ICON, "Copy the animation as JSON");
 	const json = barButton("sv-anim-json", BRACES_ICON, "Show the animation as JSON");
-	json.setAttribute("aria-pressed", "false");
 	const pin = barButton("sv-anim-pin", PIN_ICON, "");
 	const x = document.createElement("button");
 	x.type = "button";
@@ -34111,9 +35525,6 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	bar.append(title, tag, tools);
 	const body = document.createElement("div");
 	body.className = "sv-anim-body";
-	const code = document.createElement("pre");
-	code.className = "sv-anim-json-view";
-	code.hidden = true;
 	const caption = document.createElement("div");
 	caption.className = "sv-anim-caption";
 	caption.hidden = true;
@@ -34128,7 +35539,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	const captionText = document.createElement("div");
 	captionText.className = "sv-anim-caption-text";
 	caption.append(captionText);
-	el.append(bar, body, code, caption);
+	el.append(bar, body, caption);
 	container.append(el);
 	const stage = createAnimationStage(body, plan);
 	place(el);
@@ -34159,7 +35570,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	openCards.add(shownCard);
 	let copyReset;
 	copy.addEventListener("click", () => {
-		navigator.clipboard.writeText(sourceJson(plan)).then(() => {
+		navigator.clipboard.writeText(JSON.stringify(source(plan), null, 2)).then(() => {
 			copy.innerHTML = COPIED_ICON;
 			copy.classList.add("copied");
 			clearTimeout(copyReset);
@@ -34171,15 +35582,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 			copy.title = "Copy failed: the browser blocked the clipboard";
 		});
 	});
-	json.addEventListener("click", () => {
-		const on = !el.classList.contains("sv-anim-showing-json");
-		if (on) code.textContent = sourceJson(plan);
-		code.hidden = !on;
-		body.hidden = on;
-		json.setAttribute("aria-pressed", String(on));
-		el.classList.toggle("sv-anim-showing-json", on);
-		json.title = on ? "Show the animation" : "Show the animation as JSON";
-	});
+	json.addEventListener("click", () => showJson(source(plan), plan.title ? `Animation JSON: ${plan.title}` : "Animation JSON"));
 	let record = opts.pinned ?? null;
 	const paintPin = () => {
 		const on = !!record || el.classList.contains("pinned");
@@ -36442,12 +37845,9 @@ function setupCodePanel() {
 		return b;
 	});
 	topSwitch.append(...topTabs);
-	const structJson = document.createElement("pre");
-	structJson.className = "code-structure-json";
-	structJson.hidden = true;
 	const topTools = document.createElement("div");
 	topTools.className = "code-top-tools";
-	top.append(topSwitch, topTools, tree, execPane, structPane, structJson, animPane);
+	top.append(topSwitch, topTools, tree, execPane, structPane, animPane);
 	const animTools = document.createElement("span");
 	animTools.className = "code-animation-tools";
 	topTools.append(animTools);
@@ -36471,27 +37871,17 @@ function setupCodePanel() {
 		animTools.hidden = topView !== "animation" || !!promptRow;
 		structTools.hidden = topView !== "structure" || !selected || !!promptRow;
 		topTools.hidden = animTools.hidden && structTools.hidden && !promptRow;
-		for (const b of [
-			structCopy,
-			structJsonBtn,
-			structKeep
-		]) b.hidden = !selected?.structure;
 		for (const b of [animateBtn, animSuggest]) b.hidden = !animatable();
 		if (dockedAnimation() || animPending.isConnected) animEmpty.remove();
 		else if (!animEmpty.isConnected) animPane.append(animEmpty);
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
 		tree.hidden = topView !== "files";
 		execPane.hidden = topView !== "tree";
-		structPane.hidden = topView !== "structure" || showingJson;
+		structPane.hidden = topView !== "structure";
 		animPane.hidden = topView !== "animation";
 		if (topView === "tree") renderExecTree();
 		if (topView === "structure") renderStructurePane();
-		const json = topView === "structure" && showingJson && !!selected?.structure;
-		structJson.hidden = !json;
-		if (json) structJson.textContent = diagramJson();
 	}
-	let showingJson = false;
-	const diagramJson = () => selected?.structure ? JSON.stringify(selected.structure, null, 2) : "";
 	let recipeUnask = null;
 	let drawnRecipeIll = null;
 	const stepDiagram = () => stepIllustration(state.lessonSpec, state.currentSceneIndex, state.currentStepIndex);
@@ -36650,38 +38040,6 @@ function setupCodePanel() {
 	const ANIMATE_TITLE = "Animate this diagram: an animation of the code at work on it, made now and docked in the Animation tab";
 	animateBtn.textContent = "🎬 Animate";
 	animateBtn.title = ANIMATE_TITLE;
-	const structCopy = copyButton("code-structure-copy", "Copy the diagram as JSON", diagramJson);
-	const structJsonBtn = document.createElement("button");
-	structJsonBtn.type = "button";
-	structJsonBtn.className = "code-copy-btn code-structure-json-btn";
-	structJsonBtn.innerHTML = BRACES_ICON;
-	structJsonBtn.setAttribute("aria-pressed", "false");
-	const paintJsonBtn = () => {
-		const t = showingJson ? "Show the diagram" : "Show the diagram as JSON";
-		structJsonBtn.title = t;
-		structJsonBtn.setAttribute("aria-label", t);
-		structJsonBtn.setAttribute("aria-pressed", String(showingJson));
-	};
-	paintJsonBtn();
-	structJsonBtn.addEventListener("click", () => {
-		showingJson = !showingJson;
-		paintJsonBtn();
-		paintTop();
-	});
-	const structKeep = document.createElement("button");
-	structKeep.type = "button";
-	structKeep.className = "code-copy-btn code-structure-notebook";
-	structKeep.innerHTML = NOTEBOOK_ICON;
-	structKeep.title = "Add the diagram to your notebook";
-	structKeep.setAttribute("aria-label", structKeep.title);
-	structKeep.addEventListener("click", () => {
-		if (selected?.structure) contributeToNotebook({
-			type: "diagram",
-			title: selected.path,
-			diagram: structuredClone(selected.structure),
-			source: { code: { path: selected.path } }
-		});
-	});
 	const illustrateBtn = document.createElement("button");
 	illustrateBtn.type = "button";
 	illustrateBtn.className = "code-animate-btn code-illustrate-btn";
@@ -36962,17 +38320,14 @@ function setupCodePanel() {
 		},
 		reveal() {
 			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
-			const changed = topView !== "structure" || !panel?.classList.contains("open") || !tab?.classList.contains("active") || showingJson;
-			if (changed) {
-				if (showingJson) structJsonBtn.click();
-				openCodePanel("structure");
-			}
+			const changed = topView !== "structure" || !panel?.classList.contains("open") || !tab?.classList.contains("active");
+			if (changed) openCodePanel("structure");
 			return changed;
 		},
 		fullscreen: () => topView === "structure",
 		shown() {
 			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
-			return topView === "structure" && !showingJson && !structPane.hidden && !!panel?.classList.contains("open") && !!tab?.classList.contains("active") && selected && (selected.structure || drawnIllustrations.length || stepIlls.length || fileIlls.length) ? selected.path : "";
+			return topView === "structure" && !structPane.hidden && !!panel?.classList.contains("open") && !!tab?.classList.contains("active") && selected && (selected.structure || drawnIllustrations.length || stepIlls.length || fileIlls.length) ? selected.path : "";
 		}
 	};
 	codeViewHooks = {
@@ -37013,7 +38368,6 @@ function setupCodePanel() {
 				return;
 			}
 			openCodePanel("structure");
-			if (showingJson) structJsonBtn.click();
 			renderStructurePane();
 			const target = structPane.querySelector(kind === "step" ? ":scope > .code-step-diagram, :scope > .code-step-more" : kind === "recipe" ? ":scope > .code-recipe" : ":scope > .sv-figure, :scope > .code-more-diagram:not(.code-step-more)");
 			if (!target) return;
@@ -37159,7 +38513,7 @@ function setupCodePanel() {
 	}
 	/**
 	* An illustration's own tools on its title row, right-aligned (as its ✦ Ask-AI is): copy as JSON, show as JSON (in
-	* place of the drawing), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
+	* the app's JSON viewer), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
 	* is kept) and × (off the tab; a kept one stays kept).
 	*/
 	function illustrationTools(host, d, own, { ofStep = false, standard = "" } = {}) {
@@ -37187,65 +38541,15 @@ function setupCodePanel() {
 		asJson.type = "button";
 		asJson.className = "code-copy-btn";
 		asJson.innerHTML = BRACES_ICON;
-		const pre = document.createElement("pre");
-		pre.className = "code-structure-json sv-json";
-		pre.hidden = true;
-		const asked = typeof d["prompt"] === "string" ? d[ILLUSTRATION_PROMPT_KEY] : "";
-		const prompt = document.createElement("details");
-		prompt.className = "sv-json sv-json-prompt";
-		prompt.hidden = true;
-		if (asked) {
-			const head = document.createElement("summary");
-			head.className = "sv-json-prompt-head";
-			const name = document.createElement("span");
-			name.className = "sv-json-prompt-name";
-			name.textContent = "Prompt";
-			const gist = document.createElement("span");
-			gist.className = "sv-json-prompt-gist";
-			gist.textContent = asked;
-			head.append(name, gist);
-			head.title = "Show the whole prompt";
-			prompt.addEventListener("toggle", () => {
-				head.title = prompt.open ? "Fold the prompt" : "Show the whole prompt";
-			});
-			const text = document.createElement("div");
-			text.className = "sv-json-prompt-text";
-			text.textContent = asked;
-			prompt.append(head, text);
-			figure.append(prompt);
-		}
-		figure.append(pre);
-		const shownJson = () => {
-			const { [ILLUSTRATION_PROMPT_KEY]: _, ...rest } = d;
-			return JSON.stringify(rest, null, 2);
-		};
-		const paintJson = () => {
-			const on = !pre.hidden, t = on ? "Show the illustration" : "Show this illustration as JSON";
-			asJson.title = t;
-			asJson.setAttribute("aria-label", t);
-			asJson.setAttribute("aria-pressed", String(on));
-		};
-		const onEsc = (e) => {
-			if (e.key !== "Escape") return;
-			if (!figure.isConnected) {
-				document.removeEventListener("keydown", onEsc, true);
-				return;
-			}
-			e.preventDefault();
-			e.stopPropagation();
-			setJson(false);
-		};
-		const setJson = (on) => {
-			pre.hidden = !on;
-			prompt.hidden = !on || !asked;
-			if (on) pre.textContent = shownJson();
-			figure.classList.toggle("sv-as-json", on);
-			paintJson();
-			if (on) document.addEventListener("keydown", onEsc, true);
-			else document.removeEventListener("keydown", onEsc, true);
-		};
-		asJson.addEventListener("click", () => setJson(!figure.classList.contains("sv-as-json")));
-		paintJson();
+		asJson.title = "Show this illustration as JSON";
+		asJson.setAttribute("aria-label", asJson.title);
+		asJson.addEventListener("click", () => {
+			const { [ILLUSTRATION_PROMPT_KEY]: prompt, ...rest } = d;
+			showJson(prompt ? {
+				[ILLUSTRATION_PROMPT_KEY]: prompt,
+				...rest
+			} : rest, typeof d.title === "string" && d.title ? `Illustration JSON: ${d.title}` : "Illustration JSON");
+		});
 		const keep = document.createElement("button");
 		keep.type = "button";
 		keep.className = "code-copy-btn";
@@ -61791,7 +63095,7 @@ var selectedTtsCharacter = DEFAULT_TTS_CHARACTER;
 var selectedTtsVoice = DEFAULT_TTS_VOICE;
 var selectedTtsMode = "read";
 var CHAT_HISTORY_MAX = Infinity;
-function _escHtml$1(s) {
+function _escHtml(s) {
 	const d = document.createElement("div");
 	d.textContent = s;
 	return d.innerHTML;
@@ -63396,7 +64700,7 @@ function renderToolCallChip(tc) {
 	const chip = document.createElement("div");
 	chip.className = "chat-tool-call";
 	const rawArgs = tc.rawArgs || tc.args;
-	const e = _escHtml$1;
+	const e = _escHtml;
 	let friendlyText = e(tc.name);
 	if (tc.name === "navigate_to") {
 		const reason = tc.args.reason || "";
@@ -64036,7 +65340,7 @@ async function drawDiagramInChat(topic, aboutCode) {
 		text: `[Drew a diagram: ${String(made.diagram.title ?? topic)}. ${made.takeaway}]`
 	});
 }
-window._escHtml = _escHtml$1;
+window._escHtml = _escHtml;
 window._classifyFocusTarget = _classifyFocusTarget;
 window.setPresetPrompts = setPresetPrompts$1;
 window.shouldSkipWelcome = shouldSkipWelcome;
@@ -71913,1418 +73217,6 @@ function setupTensorCellPop() {
 	window.addEventListener("algebench:navchange", hideNow);
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && _el && _el.style.display !== "none") hideNow();
-	});
-}
-//#endregion
-//#region src/json-browser.ts
-var browserState = state;
-function _computeSceneSummary(spec) {
-	if (!spec) return null;
-	const isLesson = Array.isArray(spec.scenes) && spec.scenes.length > 0;
-	const scenes = isLesson ? spec.scenes : [spec];
-	let totalSteps = 0, totalSliders = 0, totalAnimated = 0, totalStatic = 0, totalFunctions = 0, totalExpressions = 0, totalPrompts = 0;
-	const ANIMATED_TYPES = /* @__PURE__ */ new Set([
-		"animated_vector",
-		"animated_point",
-		"animated_line",
-		"animated_cylinder",
-		"animated_polygon"
-	]);
-	function countExpressions(el) {
-		let n = 0;
-		for (const f of [
-			"expr",
-			"fromExpr",
-			"toExpr",
-			"radiusExpr",
-			"x",
-			"y",
-			"z",
-			"fx",
-			"fy",
-			"fz"
-		]) if (typeof el[f] === "string") n++;
-		else if (Array.isArray(el[f])) n += el[f].filter((v) => typeof v === "string").length;
-		if (Array.isArray(el.points)) n += el.points.filter((v) => typeof v === "string").length;
-		if (Array.isArray(el.vertices)) n += el.vertices.filter((v) => typeof v === "string").length;
-		return n;
-	}
-	for (const scene of scenes) {
-		if (scene.prompt && scene.prompt.trim().length > 0) totalPrompts++;
-		totalSteps += (scene.steps || []).length;
-		const allElements = [...scene.elements || []];
-		for (const step of scene.steps || []) {
-			allElements.push(...step.add || []);
-			for (const sl of step.sliders || []) if (sl.id) totalSliders++;
-		}
-		for (const el of allElements) {
-			if (!el || !el.type) continue;
-			if (ANIMATED_TYPES.has(el.type)) {
-				totalAnimated++;
-				totalExpressions += countExpressions(el);
-			} else totalStatic++;
-		}
-		totalFunctions += Object.keys(scene.functions || {}).length;
-		for (const step of scene.steps || []) if (step.prompt && step.prompt.trim().length > 0) totalPrompts++;
-	}
-	const imports = Array.isArray(spec.import) ? spec.import.length : 0;
-	const raw = totalSliders * 10 + totalAnimated * 6 + totalSteps * 4 + totalExpressions * 1 + totalFunctions * 6 + imports * 12;
-	const score = Math.floor(100 * (1 - Math.exp(-raw / 80)));
-	const scoreLabel = score >= 80 ? "Highly Interactive" : score >= 60 ? "Rich" : score >= 40 ? "Interactive" : score >= 20 ? "Basic" : "Static";
-	const scoreColor = score >= 80 ? "#7cfc7c" : score >= 60 ? "#a0d4ff" : score >= 40 ? "#ffd070" : score >= 20 ? "#ff9966" : "#aaa";
-	return {
-		isLesson,
-		sceneCount: scenes.length,
-		description: spec.description || (isLesson ? "" : spec.title) || "",
-		totalSteps,
-		totalSliders,
-		totalAnimated,
-		totalStatic,
-		totalFunctions,
-		totalExpressions,
-		totalPrompts,
-		imports,
-		score,
-		scoreLabel,
-		scoreColor
-	};
-}
-function _computeAgenticScore(spec) {
-	if (!spec) return null;
-	const scenes = Array.isArray(spec.scenes) && spec.scenes.length > 0 ? spec.scenes : [spec];
-	let raw = 0;
-	if (spec.description && spec.description.trim().length > 0) raw += 4;
-	for (const scene of scenes) {
-		if (scene.markdown && scene.markdown.trim().length > 0) {
-			raw += 12;
-			raw += Math.min(scene.markdown.length / 80, 20);
-		}
-		if (scene.prompt && scene.prompt.trim().length > 10) {
-			raw += 15;
-			raw += Math.min(scene.prompt.length / 120, 10);
-		}
-		if (scene.description && scene.description.trim().length > 0) raw += 3;
-		for (const step of scene.steps || []) {
-			if (step.caption && step.caption.trim().length > 0) raw += 3;
-			if (step.title && step.title.trim().length > 0) raw += 1;
-		}
-		for (const step of scene.steps || []) for (const sl of step.sliders || []) if (sl.label && sl.label.trim() !== (sl.id || "").trim()) raw += 2;
-		const elements = [...scene.elements || []];
-		for (const step of scene.steps || []) elements.push(...step.add || []);
-		for (const el of elements) {
-			if (!el) continue;
-			if (el.id) raw += 1;
-			if (el.label) raw += 2;
-		}
-		if (scene.unsafe && scene.unsafeExplanation) raw += 4;
-	}
-	const imports = Array.isArray(spec.import) ? spec.import : [];
-	raw += imports.length * 10;
-	if (spec.unsafe && spec.unsafeExplanation) raw += 4;
-	const score = Math.floor(100 * (1 - Math.exp(-raw / 80)));
-	return {
-		score,
-		label: score >= 80 ? "Well Documented" : score >= 60 ? "Good" : score >= 40 ? "Moderate" : score >= 20 ? "Sparse" : "Minimal",
-		color: score >= 80 ? "#ffd700" : score >= 60 ? "#a0d4ff" : score >= 40 ? "#ffaa55" : score >= 20 ? "#ff9966" : "#aaa"
-	};
-}
-function _toggleJsIssuesPanel(panel) {
-	if (!panel) return;
-	if (!panel.classList.contains("hidden")) {
-		panel.classList.add("hidden");
-		return;
-	}
-	const trusted = browserState._sceneJsTrustState === "trusted";
-	const stateLabel = trusted ? "⚡ JS Trusted — expressions are running natively" : "⚠ JS Disabled — expressions are no-ops (returning 0 / \"?\")";
-	const stateClass = trusted ? "js-issues-state-trusted" : "js-issues-state-untrusted";
-	const explanationBlock = browserState._sceneUnsafeExplanation ? `<div class="ji-explanation"><span class="ji-explanation-label">Scene-declared explanation:</span> ${_escHtml(browserState._sceneUnsafeExplanation)}</div>` : "";
-	const unsafeBanner = browserState._sceneIsUnsafe ? `<div class="ji-unsafe-banner">⚠ This scene sets <code>unsafe: true</code> — all expressions execute as native JavaScript regardless of pattern matching.</div>` : "";
-	const rows = browserState._sceneJsIssues.map(({ path, expr, type }) => {
-		const truncExpr = expr.length > 60 ? expr.slice(0, 57) + "…" : expr;
-		const typeLabel = type === "template" ? "{{…}} template" : "expr field";
-		const action = trusted ? "✅ Running" : "🚫 Disabled";
-		return `<tr>
-            <td class="ji-path" title="${_escHtml(path)}">${_escHtml(path)}</td>
-            <td class="ji-expr" title="${_escHtml(expr)}"><code>${_escHtml(truncExpr)}</code></td>
-            <td class="ji-type">${typeLabel}</td>
-            <td class="ji-action ${trusted ? "ji-running" : "ji-disabled"}">${action}</td>
-        </tr>`;
-	}).join("");
-	const noRows = browserState._sceneJsIssues.length === 0 ? `<tr><td colspan="4" class="ji-empty">No specific JS patterns detected — scene uses <code>unsafe: true</code> to opt in globally.</td></tr>` : "";
-	panel.innerHTML = `<div class="ji-header ${stateClass}">${stateLabel}</div>` + explanationBlock + unsafeBanner + `<div class="ji-scroll"><table class="ji-table"><thead><tr><th>JSON Path</th><th>Expression</th><th>Type</th><th>Action</th></tr></thead><tbody>${rows || noRows}</tbody></table></div>`;
-	panel.classList.remove("hidden");
-}
-function _escHtml(str) {
-	return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-var _JT_TYPE_ICONS = {
-	stack: {
-		icon: "▤",
-		cls: "jti-grid"
-	},
-	point: {
-		icon: "●",
-		cls: "jti-point"
-	},
-	animated_point: {
-		icon: "◉",
-		cls: "jti-anim"
-	},
-	vector: {
-		icon: "↗",
-		cls: "jti-vector"
-	},
-	animated_vector: {
-		icon: "⇗",
-		cls: "jti-anim"
-	},
-	line: {
-		icon: "─",
-		cls: "jti-line"
-	},
-	animated_line: {
-		icon: "≈",
-		cls: "jti-anim"
-	},
-	axis: {
-		icon: "↔",
-		cls: "jti-axis"
-	},
-	grid: {
-		icon: "⊞",
-		cls: "jti-grid"
-	},
-	sphere: {
-		icon: "◎",
-		cls: "jti-sphere"
-	},
-	surface: {
-		icon: "▦",
-		cls: "jti-surface"
-	},
-	parametric_surface: {
-		icon: "▦",
-		cls: "jti-surface"
-	},
-	parametric_curve: {
-		icon: "∿",
-		cls: "jti-curve"
-	},
-	animated_curve: {
-		icon: "≋",
-		cls: "jti-anim"
-	},
-	polygon: {
-		icon: "⬡",
-		cls: "jti-polygon"
-	},
-	animated_polygon: {
-		icon: "⬡",
-		cls: "jti-anim"
-	},
-	cylinder: {
-		icon: "⌭",
-		cls: "jti-sphere"
-	},
-	animated_cylinder: {
-		icon: "⌭",
-		cls: "jti-anim"
-	},
-	text: {
-		icon: "Ａ",
-		cls: "jti-text"
-	},
-	slider: {
-		icon: "⊝",
-		cls: "jti-slider"
-	},
-	skybox: {
-		icon: "◌",
-		cls: "jti-skybox"
-	}
-};
-var _JT_KEY_ICONS = {
-	title: {
-		icon: "◆",
-		cls: "jti-title"
-	},
-	description: {
-		icon: "¶",
-		cls: "jti-desc"
-	},
-	markdown: {
-		icon: "¶",
-		cls: "jti-desc"
-	},
-	prompt: {
-		icon: "◈",
-		cls: "jti-prompt"
-	},
-	elements: {
-		icon: "◻",
-		cls: "jti-elements"
-	},
-	steps: {
-		icon: "⋮",
-		cls: "jti-steps"
-	},
-	sliders: {
-		icon: "⊝",
-		cls: "jti-slider"
-	},
-	functions: {
-		icon: "λ",
-		cls: "jti-fn"
-	},
-	import: {
-		icon: "⬆",
-		cls: "jti-import"
-	},
-	scenes: {
-		icon: "▣",
-		cls: "jti-scenes"
-	},
-	show: {
-		icon: "◑",
-		cls: "jti-show"
-	},
-	hide: {
-		icon: "◐",
-		cls: "jti-hide"
-	},
-	remove: {
-		icon: "✕",
-		cls: "jti-remove"
-	},
-	caption: {
-		icon: "✶",
-		cls: "jti-caption"
-	},
-	color: {
-		icon: "◔",
-		cls: "jti-color"
-	},
-	label: {
-		icon: "◎",
-		cls: "jti-label"
-	},
-	type: {
-		icon: "▸",
-		cls: "jti-type-key"
-	},
-	axis: {
-		icon: "↔",
-		cls: "jti-axis"
-	},
-	camera: {
-		icon: "⌖",
-		cls: "jti-camera"
-	},
-	range: {
-		icon: "⇔",
-		cls: "jti-range"
-	},
-	info: {
-		icon: "ℹ",
-		cls: "jti-info"
-	}
-};
-function _getTreeIcon(key, value) {
-	const rec = value;
-	if (value !== null && typeof value === "object" && !Array.isArray(value) && typeof rec.type === "string") {
-		const ti = _JT_TYPE_ICONS[rec.type];
-		if (ti) return ti;
-	}
-	if (key === "type" && typeof value === "string") {
-		const ti = _JT_TYPE_ICONS[value];
-		if (ti) return ti;
-	}
-	if (key.startsWith("unsafe")) return {
-		icon: "⚠",
-		cls: "jti-unsafe"
-	};
-	return _JT_KEY_ICONS[key] || null;
-}
-function _buildJsonWithLineMap(obj) {
-	const lines = [""];
-	function append(str) {
-		lines[lines.length - 1] += str;
-	}
-	function newline(indent) {
-		lines.push("  ".repeat(indent));
-	}
-	const pathLineMap = {};
-	function serialize(val, path, indent) {
-		if (val === null) {
-			append("null");
-			return;
-		}
-		if (typeof val === "string") {
-			append(JSON.stringify(val));
-			return;
-		}
-		if (typeof val === "number" || typeof val === "boolean") {
-			append(String(val));
-			return;
-		}
-		pathLineMap[path] = lines.length - 1;
-		if (Array.isArray(val)) {
-			if (val.length === 0) {
-				append("[]");
-				return;
-			}
-			append("[");
-			val.forEach((item, i) => {
-				newline(indent + 1);
-				const cp = path ? `${path}[${i}]` : `[${i}]`;
-				pathLineMap[cp] = lines.length - 1;
-				serialize(item, cp, indent + 1);
-				if (i < val.length - 1) append(",");
-			});
-			newline(indent);
-			append("]");
-		} else {
-			const rec = val;
-			const keys = Object.keys(rec);
-			if (keys.length === 0) {
-				append("{}");
-				return;
-			}
-			append("{");
-			keys.forEach((key, i) => {
-				newline(indent + 1);
-				const cp = path ? `${path}.${key}` : key;
-				pathLineMap[cp] = lines.length - 1;
-				append(JSON.stringify(key) + ": ");
-				serialize(rec[key], cp, indent + 1);
-				if (i < keys.length - 1) append(",");
-			});
-			newline(indent);
-			append("}");
-		}
-	}
-	serialize(obj, "", 0);
-	return {
-		text: lines.join("\n"),
-		pathLineMap
-	};
-}
-function _jsonTreeSummary(val) {
-	if (Array.isArray(val)) return `[${val.length}]`;
-	if (val && typeof val === "object") {
-		const rec = val;
-		const keys = Object.keys(rec);
-		return `{ ${keys.slice(0, 3).map((k) => {
-			const v = rec[k];
-			if (typeof v === "string") return `${k}: "${v.length > 12 ? v.slice(0, 12) + "…" : v}"`;
-			if (typeof v === "number" || typeof v === "boolean") return `${k}: ${v}`;
-			return k;
-		}).join(", ")}${keys.length > 3 ? ", …" : ""} }`;
-	}
-	return "";
-}
-function _buildTreeNodes(ul, val, path, depth) {
-	const isArray = Array.isArray(val);
-	const entries = isArray ? val.map((v, i) => [i, v]) : Object.entries(val);
-	for (const [key, value] of entries) {
-		const childPath = path ? isArray ? `${path}[${key}]` : `${path}.${key}` : String(key);
-		const li = document.createElement("li");
-		li.className = "jt-item";
-		li.dataset.path = childPath;
-		const row = document.createElement("div");
-		row.className = "jt-row";
-		const isPrimitive = value === null || typeof value !== "object";
-		const iconInfo = _getTreeIcon(String(key), value);
-		function makeIcon(info) {
-			const ic = document.createElement("span");
-			ic.className = "jt-icon " + info.cls;
-			ic.textContent = info.icon;
-			return ic;
-		}
-		if (!isPrimitive) {
-			const toggle = document.createElement("span");
-			toggle.className = "jt-toggle";
-			const collapsed = depth >= 1;
-			toggle.textContent = collapsed ? "▶" : "▼";
-			const keyEl = document.createElement("span");
-			keyEl.className = "jt-key";
-			keyEl.textContent = isArray ? `[${key}]` : String(key);
-			const summary = document.createElement("span");
-			summary.className = "jt-summary";
-			summary.textContent = " " + _jsonTreeSummary(value);
-			row.appendChild(toggle);
-			if (iconInfo) row.appendChild(makeIcon(iconInfo));
-			row.appendChild(keyEl);
-			row.appendChild(summary);
-			const children = document.createElement("ul");
-			children.className = "jt-children" + (collapsed ? " jt-collapsed" : "");
-			_buildTreeNodes(children, value, childPath, depth + 1);
-			toggle.addEventListener("click", (e) => {
-				e.stopPropagation();
-				const nowCollapsed = children.classList.toggle("jt-collapsed");
-				toggle.textContent = nowCollapsed ? "▶" : "▼";
-			});
-			li.appendChild(row);
-			li.appendChild(children);
-		} else {
-			const indent = document.createElement("span");
-			indent.className = "jt-indent";
-			const keyEl = document.createElement("span");
-			keyEl.className = "jt-key";
-			keyEl.textContent = isArray ? `[${key}]` : String(key);
-			const colon = document.createElement("span");
-			colon.className = "jt-colon";
-			colon.textContent = ": ";
-			const valEl = document.createElement("span");
-			valEl.className = "jt-val jt-val-" + (value === null ? "null" : typeof value);
-			valEl.textContent = JSON.stringify(value);
-			row.appendChild(indent);
-			if (iconInfo) row.appendChild(makeIcon(iconInfo));
-			row.appendChild(keyEl);
-			row.appendChild(colon);
-			row.appendChild(valEl);
-			li.appendChild(row);
-		}
-		ul.appendChild(li);
-	}
-}
-function _renderJsonTree(treePanel, obj) {
-	treePanel.innerHTML = "";
-	if (!obj || typeof obj !== "object") {
-		treePanel.innerHTML = "<div class=\"jt-empty\">No scene loaded</div>";
-		return;
-	}
-	const ul = document.createElement("ul");
-	ul.className = "jt-root";
-	_buildTreeNodes(ul, obj, "", 0);
-	treePanel.appendChild(ul);
-}
-function _getParentPath(path) {
-	if (!path) return null;
-	const dot = path.lastIndexOf(".");
-	if (dot > 0) return path.substring(0, dot);
-	const bracket = path.lastIndexOf("[");
-	if (bracket > 0) return path.substring(0, bracket);
-	return null;
-}
-function _findPathAtLine(line, pathLineMap) {
-	let bestPath = "";
-	let bestLine = -1;
-	for (const [p, ln] of Object.entries(pathLineMap)) if (ln <= line && ln > bestLine) {
-		bestLine = ln;
-		bestPath = p;
-	}
-	return bestPath;
-}
-/** Show any JSON value in the viewer, under its own title. Set up with the viewer. */
-var showJson = () => {};
-function setupJsonViewer() {
-	const btn = document.getElementById("btn-show-json");
-	const overlay = document.getElementById("json-viewer-overlay");
-	const content = document.getElementById("json-viewer-content");
-	const treePanel = document.getElementById("json-tree-panel");
-	const importsBar = document.getElementById("json-viewer-imports");
-	const summaryBar = document.getElementById("json-viewer-summary");
-	const closeBtn = document.getElementById("json-viewer-close");
-	const copyBtn = document.getElementById("json-viewer-copy");
-	const issuesPanel = document.getElementById("json-viewer-issues");
-	if (!btn || !overlay) return;
-	btn.innerHTML = BRACES_ICON;
-	btn.classList.add("icon-only");
-	btn.setAttribute("aria-label", "Show current scene JSON");
-	let _pathLineMap = {};
-	let _jsonScrollAnimFrame = null;
-	let _jsonScrollProgrammatic = false;
-	let _jsonLineHeight = 0;
-	function getLineHeight() {
-		if (!_jsonLineHeight) _jsonLineHeight = parseFloat(window.getComputedStyle(content).lineHeight) || 20;
-		return _jsonLineHeight;
-	}
-	function animateJsonScrollTo(targetTop, duration = 160) {
-		if (_jsonScrollAnimFrame != null) {
-			cancelAnimationFrame(_jsonScrollAnimFrame);
-			_jsonScrollAnimFrame = null;
-		}
-		const startTop = content.scrollTop;
-		const delta = targetTop - startTop;
-		if (Math.abs(delta) < 2) {
-			content.scrollTop = targetTop;
-			return;
-		}
-		const startTime = performance.now();
-		_jsonScrollProgrammatic = true;
-		function step(now) {
-			const t = Math.min(1, (now - startTime) / duration);
-			const eased = 1 - Math.pow(1 - t, 3);
-			content.scrollTop = startTop + delta * eased;
-			if (t < 1) _jsonScrollAnimFrame = requestAnimationFrame(step);
-			else {
-				_jsonScrollAnimFrame = null;
-				content.scrollTop = targetTop;
-				setTimeout(() => {
-					_jsonScrollProgrammatic = false;
-				}, 60);
-			}
-		}
-		_jsonScrollAnimFrame = requestAnimationFrame(step);
-	}
-	let _treeScrollAnimFrame = null;
-	function scrollTreeIntoView(el, duration = 160) {
-		if (!treePanel || !el) return;
-		const elRect = el.getBoundingClientRect();
-		const ctRect = treePanel.getBoundingClientRect();
-		const elTop = treePanel.scrollTop + (elRect.top - ctRect.top);
-		const elBottom = elTop + elRect.height;
-		const ctTop = treePanel.scrollTop;
-		const ctBottom = ctTop + treePanel.clientHeight;
-		let target = ctTop;
-		if (elTop < ctTop + 8) target = elTop - 8;
-		else if (elBottom > ctBottom - 8) target = elBottom - treePanel.clientHeight + 8;
-		if (target === ctTop) return;
-		if (_treeScrollAnimFrame != null) {
-			cancelAnimationFrame(_treeScrollAnimFrame);
-			_treeScrollAnimFrame = null;
-		}
-		const startTop = treePanel.scrollTop;
-		const delta = target - startTop;
-		if (Math.abs(delta) < 2) {
-			treePanel.scrollTop = target;
-			return;
-		}
-		const startTime = performance.now();
-		function step(now) {
-			const t = Math.min(1, (now - startTime) / duration);
-			const eased = 1 - Math.pow(1 - t, 3);
-			treePanel.scrollTop = startTop + delta * eased;
-			if (t < 1) _treeScrollAnimFrame = requestAnimationFrame(step);
-			else {
-				_treeScrollAnimFrame = null;
-				treePanel.scrollTop = target;
-			}
-		}
-		_treeScrollAnimFrame = requestAnimationFrame(step);
-	}
-	function setActiveTreeItem(path) {
-		if (!treePanel) return;
-		treePanel.querySelectorAll(".jt-active").forEach((el) => el.classList.remove("jt-active"));
-		let target = path;
-		let el = null;
-		while (target !== null) {
-			const found = [...treePanel.querySelectorAll(".jt-item")].find((e) => e.dataset.path === target);
-			if (found) {
-				el = found;
-				break;
-			}
-			target = _getParentPath(target);
-		}
-		if (!el) return;
-		let parent = el.parentElement;
-		while (parent && parent !== treePanel) {
-			if (parent.classList.contains("jt-children") && parent.classList.contains("jt-collapsed")) {
-				parent.classList.remove("jt-collapsed");
-				const row = parent.previousElementSibling;
-				if (row) {
-					const t = row.querySelector(".jt-toggle");
-					if (t) t.textContent = "▼";
-				}
-			}
-			parent = parent.parentElement;
-		}
-		el.classList.add("jt-active");
-		scrollTreeIntoView(el);
-	}
-	function getContentPaddingTop() {
-		return parseFloat(window.getComputedStyle(content).paddingTop) || 0;
-	}
-	let _lineOffsets = [];
-	function buildLineOffsets(text) {
-		_lineOffsets = [0];
-		for (let i = 0; i < text.length; i++) if (text[i] === "\n") _lineOffsets.push(i + 1);
-	}
-	function lineToScrollTop(lineNum) {
-		const textNode = content.firstChild;
-		if (!textNode || textNode.nodeType !== Node.TEXT_NODE || !_lineOffsets.length) return getContentPaddingTop() + lineNum * getLineHeight();
-		const charOffset = _lineOffsets[lineNum] || 0;
-		const range = document.createRange();
-		range.setStart(textNode, charOffset);
-		range.setEnd(textNode, charOffset);
-		const charRect = range.getBoundingClientRect();
-		const containerRect = content.getBoundingClientRect();
-		return content.scrollTop + (charRect.top - containerRect.top);
-	}
-	function syncTreeFromJsonScroll() {
-		if (_jsonScrollProgrammatic) return;
-		const pt = getContentPaddingTop();
-		const lh = getLineHeight();
-		setActiveTreeItem(_findPathAtLine(Math.floor(Math.max(0, content.scrollTop - pt + lh * .5) / lh), _pathLineMap));
-	}
-	function selectJsonLine(lineNum) {
-		const textNode = content.firstChild;
-		if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
-		const lines = textNode.textContent.split("\n");
-		let offset = 0;
-		for (let i = 0; i < lineNum; i++) offset += lines[i].length + 1;
-		const lineText = (lines[lineNum] || "").trimStart();
-		const start = offset + (lines[lineNum] || "").length - lineText.length;
-		const end = offset + (lines[lineNum] || "").length;
-		if (start >= end) return;
-		const range = document.createRange();
-		range.setStart(textNode, start);
-		range.setEnd(textNode, end);
-		const sel = window.getSelection();
-		sel.removeAllRanges();
-		sel.addRange(range);
-	}
-	function syncJsonFromTreeClick(path, { select = true } = {}) {
-		const line = _pathLineMap[path];
-		if (line === void 0) return;
-		const lh = getLineHeight();
-		animateJsonScrollTo(Math.max(0, lineToScrollTop(line) - lh * 1.5));
-		setActiveTreeItem(path);
-		if (select) selectJsonLine(line);
-	}
-	window.algebenchOpenJsonBrowserAtPath = function(path) {
-		btn.click();
-		if (_pathLineMap[path] === void 0) return false;
-		syncJsonFromTreeClick(path, { select: true });
-		return true;
-	};
-	if (treePanel) {
-		treePanel.addEventListener("click", (e) => {
-			const item = e.target.closest(".jt-item");
-			if (!item || e.target.classList.contains("jt-toggle")) return;
-			syncJsonFromTreeClick(item.dataset.path);
-		});
-		const savedWidth = localStorage.getItem("jsonTreePanelWidth");
-		if (savedWidth) treePanel.style.width = savedWidth + "px";
-		const resizeHandle = document.getElementById("json-tree-resize-handle");
-		if (resizeHandle) {
-			let startX = 0;
-			let startWidth = 0;
-			resizeHandle.addEventListener("mousedown", (e) => {
-				e.preventDefault();
-				startX = e.clientX;
-				startWidth = treePanel.offsetWidth;
-				resizeHandle.classList.add("dragging");
-				document.body.style.cursor = "col-resize";
-				document.body.style.userSelect = "none";
-				function onMove(e) {
-					const newWidth = Math.min(520, Math.max(120, startWidth + (e.clientX - startX)));
-					treePanel.style.width = newWidth + "px";
-				}
-				function onUp() {
-					resizeHandle.classList.remove("dragging");
-					document.body.style.cursor = "";
-					document.body.style.userSelect = "";
-					localStorage.setItem("jsonTreePanelWidth", String(treePanel.offsetWidth));
-					document.removeEventListener("mousemove", onMove);
-					document.removeEventListener("mouseup", onUp);
-				}
-				document.addEventListener("mousemove", onMove);
-				document.addEventListener("mouseup", onUp);
-			});
-		}
-	}
-	content.addEventListener("scroll", syncTreeFromJsonScroll);
-	document.addEventListener("selectionchange", () => {
-		if (overlay.classList.contains("hidden")) return;
-		const sel = window.getSelection();
-		if (!sel.rangeCount) return;
-		const range = sel.getRangeAt(0);
-		if (!content.contains(range.startContainer)) return;
-		const textNode = content.firstChild;
-		if (!textNode) return;
-		const offset = range.startContainer === textNode ? range.startOffset : 0;
-		setActiveTreeItem(_findPathAtLine(content.textContent.substring(0, offset).split("\n").length - 1, _pathLineMap));
-	});
-	const titleEl = document.querySelector("#json-viewer-header > span");
-	const fill = (json, title) => {
-		if (titleEl) titleEl.textContent = title;
-		_jsonLineHeight = 0;
-		const { text, pathLineMap } = _buildJsonWithLineMap(json);
-		content.textContent = text;
-		buildLineOffsets(text);
-		_pathLineMap = pathLineMap;
-		if (treePanel) _renderJsonTree(treePanel, json);
-		resetTreeSearch();
-	};
-	showJson = (json, title) => {
-		for (const bar of [
-			issuesPanel,
-			importsBar,
-			summaryBar
-		]) bar?.classList.add("hidden");
-		fill(json, title);
-		overlay.classList.remove("hidden");
-	};
-	btn.addEventListener("click", () => {
-		if (issuesPanel) issuesPanel.classList.add("hidden");
-		let json;
-		if (browserState.lessonSpec) json = browserState.lessonSpec;
-		else if (browserState.currentSpec) json = browserState.currentSpec;
-		if (json) fill(json, "Scene JSON");
-		else {
-			if (titleEl) titleEl.textContent = "Scene JSON";
-			content.textContent = "// No scene loaded";
-			buildLineOffsets("// No scene loaded");
-			_pathLineMap = {};
-			if (treePanel) treePanel.innerHTML = "<div class=\"jt-empty\">No scene loaded</div>";
-		}
-		const imports = json && Array.isArray(json.import) ? json.import : [];
-		if (imports.length > 0 && importsBar) {
-			importsBar.innerHTML = "<span class=\"imports-label\">Imports</span>" + imports.map((name) => `<a href="/api/domains/${encodeURIComponent(String(name))}" target="_blank" rel="noopener">${_escHtml(name)} ↗</a>`).join("");
-			importsBar.classList.remove("hidden");
-		} else if (importsBar) importsBar.classList.add("hidden");
-		const s = _computeSceneSummary(json);
-		const ag = _computeAgenticScore(json);
-		if (s && summaryBar) {
-			const stats = [];
-			if (s.isLesson) stats.push({
-				label: "Scenes",
-				value: s.sceneCount,
-				tip: "Number of scenes in this lesson"
-			});
-			stats.push({
-				label: "Steps",
-				value: s.totalSteps,
-				tip: "Total progressive reveal steps across all scenes"
-			});
-			stats.push({
-				label: "Sliders",
-				value: s.totalSliders,
-				tip: "Total interactive sliders defined across all steps"
-			});
-			stats.push({
-				label: "Animated",
-				value: s.totalAnimated,
-				tip: "Elements re-evaluated every frame — respond to sliders and animation time"
-			});
-			stats.push({
-				label: "Static",
-				value: s.totalStatic,
-				tip: "Elements built once at load — fixed geometry, zero per-frame cost"
-			});
-			if (s.totalExpressions > 0) stats.push({
-				label: "Expressions",
-				value: s.totalExpressions,
-				tip: "Individual math expression strings driving animated elements"
-			});
-			if (s.totalFunctions > 0) stats.push({
-				label: "Functions",
-				value: s.totalFunctions,
-				tip: "Scene-level reusable expression helper functions (scene.functions)"
-			});
-			if (s.totalPrompts > 0) stats.push({
-				label: "Prompts",
-				value: s.totalPrompts,
-				tip: "Scenes/steps with a prompt field — agent-specific teaching instructions injected into the AI system prompt"
-			});
-			if (s.imports > 0) stats.push({
-				label: "Domains",
-				value: s.imports,
-				tip: "Built-in domain libraries imported (e.g. astrodynamics)"
-			});
-			summaryBar.innerHTML = `<span class="summary-score" title="Interactiveness Score (0–99)
-
-raw = Sliders × 10 + Animated × 6 + Steps × 4
-    + Expressions × 1 + Functions × 6 + Domains × 12
-
-score = floor(100 × (1 − e^(−raw / 80)))
-
-Approaches 100 asymptotically — floor() ensures 100 is never displayed.
-raw ≈ 40 → score 39
-raw ≈ 80 → score 63
-raw ≈ 160 → score 86
-raw ≈ 280 → score 97" style="--score-color:${s.scoreColor}"><span class="summary-score-value">${s.score}</span><span class="summary-score-label">${s.scoreLabel}</span></span>` + (ag ? `<span class="summary-score summary-score-agentic" title="Agentic Score (0–99) — how AI-agent-friendly this scene is
-
-Markdown presence + length (up to 32)
-Prompt field per scene (up to 25 each)
-Step captions + titles (3 + 1 each)
-Slider labels — descriptive vs bare id (2 each)
-Element ids + labels (1 + 2 each)
-Scene/lesson description (3–4)
-Domain imports with docs (10 each)
-
-score = floor(100 × (1 − e^(−raw / 80)))" style="--score-color:${ag.color}"><span class="summary-score-value">${ag.score}</span><span class="summary-score-label">${ag.label}</span></span>` : "") + `<span class="summary-divider"></span>` + stats.map((st) => `<span class="summary-stat" title="${st.tip}"><span class="summary-stat-value">${st.value}</span><span class="summary-stat-label">${st.label}</span></span>`).join("");
-			if (s.description) {
-				const desc = document.createElement("span");
-				desc.className = "summary-description";
-				desc.textContent = s.description;
-				summaryBar.appendChild(desc);
-			}
-			const existingBadge = summaryBar.querySelector(".summary-stat-js-issues");
-			if (existingBadge) existingBadge.remove();
-			if (browserState._sceneIsUnsafe || browserState._sceneJsIssues.length > 0) {
-				const trusted = browserState._sceneJsTrustState === "trusted";
-				const count = browserState._sceneIsUnsafe && browserState._sceneJsIssues.length === 0 ? "!" : browserState._sceneJsIssues.length;
-				const badge = document.createElement("span");
-				badge.className = "summary-stat summary-stat-js-issues" + (trusted ? " js-trusted" : " js-untrusted");
-				badge.title = "Click to view detected JavaScript expressions and trust status";
-				badge.innerHTML = `<span class="summary-stat-value">${count}</span><span class="summary-stat-label">JS ${trusted ? "⚡" : "⚠"}</span>`;
-				summaryBar.appendChild(badge);
-				badge.addEventListener("click", () => _toggleJsIssuesPanel(issuesPanel));
-			} else if (issuesPanel) issuesPanel.classList.add("hidden");
-			summaryBar.classList.remove("hidden");
-		} else if (summaryBar) summaryBar.classList.add("hidden");
-		overlay.classList.remove("hidden");
-	});
-	const closeViewer = () => {
-		overlay.classList.add("hidden");
-		content.textContent = "";
-		buildLineOffsets("");
-		_pathLineMap = {};
-		treePanel?.replaceChildren();
-		resetTreeSearch();
-	};
-	closeBtn.addEventListener("click", closeViewer);
-	overlay.addEventListener("click", (e) => {
-		if (e.target === overlay) closeViewer();
-	});
-	copyBtn.addEventListener("click", () => {
-		navigator.clipboard.writeText(content.textContent).then(() => {
-			copyBtn.textContent = "Copied!";
-			setTimeout(() => {
-				copyBtn.textContent = "Copy";
-			}, 1500);
-		});
-	});
-	document.addEventListener("keydown", (e) => {
-		if (e.key === "Escape" && !overlay.classList.contains("hidden")) closeViewer();
-	});
-	const keyInput = document.getElementById("json-search-key");
-	const valInput = document.getElementById("json-search-val");
-	const keyCount = document.getElementById("json-search-key-count");
-	const valCount = document.getElementById("json-search-val-count");
-	const prevBtn = document.getElementById("json-search-prev");
-	const nextBtn = document.getElementById("json-search-next");
-	if (!keyInput || !valInput) return;
-	let _matchItems = [];
-	let _matchIndex = -1;
-	let _searchIndex = null;
-	let _marked = [];
-	function resetTreeSearch() {
-		_searchIndex = null;
-		_marked = [];
-		_matchItems = [];
-		_matchIndex = -1;
-		treePanel?.classList.remove("jt-searching");
-	}
-	function searchIndex() {
-		if (!_searchIndex) _searchIndex = [...treePanel.querySelectorAll(".jt-item")].map((el) => {
-			const row = el.querySelector(":scope > .jt-row");
-			return {
-				el,
-				key: row?.querySelector(".jt-key")?.textContent?.toLowerCase() ?? "",
-				val: row?.querySelector(".jt-val")?.textContent?.toLowerCase() ?? ""
-			};
-		});
-		return _searchIndex;
-	}
-	function applyTreeSearch() {
-		if (!treePanel) return;
-		const focused = document.activeElement;
-		const keyTerm = keyInput.value.trim().toLowerCase();
-		const valTerm = valInput.value.trim().toLowerCase();
-		for (const el of _marked) el.classList.remove("jt-match", "jt-path");
-		_marked = [];
-		[keyInput, valInput].forEach((inp) => inp.classList.remove("jsb-has-results", "jsb-no-results"));
-		if (keyCount) keyCount.textContent = "";
-		if (valCount) valCount.textContent = "";
-		_matchItems = [];
-		_matchIndex = -1;
-		if (!keyTerm && !valTerm) {
-			treePanel.classList.remove("jt-searching");
-			return;
-		}
-		treePanel.classList.add("jt-searching");
-		_matchItems = searchIndex().filter((item) => (!keyTerm || item.key.includes(keyTerm)) && (!valTerm || item.val.includes(valTerm))).map((item) => item.el);
-		for (const matchEl of _matchItems) {
-			matchEl.classList.add("jt-match");
-			_marked.push(matchEl);
-			let ancestor = matchEl.parentElement;
-			while (ancestor && ancestor !== treePanel) {
-				if (ancestor.classList.contains("jt-item")) {
-					if (ancestor.classList.contains("jt-path") || ancestor.classList.contains("jt-match")) break;
-					ancestor.classList.add("jt-path");
-					_marked.push(ancestor);
-				}
-				if (ancestor.classList.contains("jt-children") && ancestor.classList.contains("jt-collapsed")) {
-					ancestor.classList.remove("jt-collapsed");
-					const row = ancestor.previousElementSibling;
-					if (row) {
-						const t = row.querySelector(".jt-toggle");
-						if (t) t.textContent = "▼";
-					}
-				}
-				ancestor = ancestor.parentElement;
-			}
-		}
-		const n = _matchItems.length;
-		if (keyTerm) {
-			keyInput.classList.toggle("jsb-has-results", n > 0);
-			keyInput.classList.toggle("jsb-no-results", n === 0);
-		}
-		if (valTerm) {
-			valInput.classList.toggle("jsb-has-results", n > 0);
-			valInput.classList.toggle("jsb-no-results", n === 0);
-		}
-		if (keyCount) keyCount.textContent = n ? String(n) : keyTerm ? "none" : "";
-		if (valCount) valCount.textContent = n ? `1/${n}` : valTerm ? "none" : "";
-		if (n > 0) {
-			_matchIndex = 0;
-			navigateMatch(0);
-		}
-		if (focused === keyInput || focused === valInput) setTimeout(() => focused.focus(), 0);
-	}
-	function navigateMatch(delta) {
-		if (!_matchItems.length) return;
-		const focused = document.activeElement;
-		_matchIndex = ((_matchIndex + delta) % _matchItems.length + _matchItems.length) % _matchItems.length;
-		const el = _matchItems[_matchIndex];
-		scrollTreeIntoView(el);
-		syncJsonFromTreeClick(el.dataset.path, { select: false });
-		if (focused === keyInput || focused === valInput) setTimeout(() => focused.focus(), 0);
-		const label = `${_matchIndex + 1}/${_matchItems.length}`;
-		if (valCount) valCount.textContent = label;
-		if (keyCount) keyCount.textContent = label;
-	}
-	let searchTimer = null;
-	const scheduleSearch = () => {
-		if (searchTimer) clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => {
-			searchTimer = null;
-			applyTreeSearch();
-		}, 150);
-	};
-	const flushSearch = () => {
-		if (searchTimer) {
-			clearTimeout(searchTimer);
-			searchTimer = null;
-			applyTreeSearch();
-		}
-	};
-	keyInput.addEventListener("input", scheduleSearch);
-	valInput.addEventListener("input", scheduleSearch);
-	[keyInput, valInput].forEach((inp) => {
-		inp.addEventListener("keydown", (e) => {
-			if (e.key === "Enter") {
-				e.preventDefault();
-				if (searchTimer) {
-					flushSearch();
-					return;
-				}
-				navigateMatch(e.shiftKey ? -1 : 1);
-			}
-		});
-	});
-	nextBtn.addEventListener("click", () => navigateMatch(1));
-	prevBtn.addEventListener("click", () => navigateMatch(-1));
-	const clearBtn = document.getElementById("json-search-clear");
-	if (clearBtn) clearBtn.addEventListener("click", () => {
-		keyInput.value = "";
-		valInput.value = "";
-		applyTreeSearch();
-	});
-}
-function setupContextStatusPopup() {
-	const pill = document.getElementById("context-status");
-	const popup = document.getElementById("context-popup");
-	const meta = document.getElementById("context-popup-meta");
-	const nav = document.getElementById("context-popup-nav");
-	const body = document.getElementById("context-popup-body");
-	const closeBtn = document.getElementById("context-popup-close");
-	const copyBtn = document.getElementById("context-popup-copy");
-	const toggleBtn = document.getElementById("context-popup-toggle");
-	const topResizeHandle = document.getElementById("context-popup-top-resize");
-	const rightResizeHandle = document.getElementById("context-popup-right-resize");
-	if (!pill || !popup || !meta || !nav || !body || !closeBtn || !copyBtn || !toggleBtn || !topResizeHandle || !rightResizeHandle) return;
-	if (document.body.dataset.debugMode !== "true") {
-		pill.classList.add("hidden");
-		popup.classList.add("hidden");
-		return;
-	}
-	let currentPromptText = "";
-	let sectionEls = [];
-	let navButtons = [];
-	let programmaticScrollIndex = -1;
-	let programmaticScrollTimer = null;
-	let contextScrollAnimFrame = null;
-	let contextRefreshTimer = null;
-	let contextCollapsed = true;
-	let popupResizeCleanup = null;
-	const CONTEXT_POPUP_SIZE_KEY = "algebench-context-popup-size";
-	const CONTEXT_POPUP_STATE_KEY = "algebench-context-popup-state";
-	function readStoredContextPopupState() {
-		try {
-			const raw = localStorage.getItem(CONTEXT_POPUP_STATE_KEY);
-			if (!raw) return {};
-			const parsed = JSON.parse(raw);
-			return { collapsed: typeof parsed?.collapsed === "boolean" ? parsed.collapsed : null };
-		} catch (_err) {
-			return {};
-		}
-	}
-	function storeContextPopupState({ collapsed }) {
-		const current = readStoredContextPopupState();
-		const next = { collapsed: typeof collapsed === "boolean" ? collapsed : current.collapsed };
-		try {
-			localStorage.setItem(CONTEXT_POPUP_STATE_KEY, JSON.stringify(next));
-		} catch (_err) {}
-	}
-	function readStoredContextPopupSize() {
-		try {
-			const raw = localStorage.getItem(CONTEXT_POPUP_SIZE_KEY);
-			if (!raw) return {};
-			const parsed = JSON.parse(raw);
-			return {
-				width: Number.isFinite(parsed?.width) ? parsed.width : null,
-				height: Number.isFinite(parsed?.height) ? parsed.height : null
-			};
-		} catch (_err) {
-			return {};
-		}
-	}
-	function storeContextPopupSize({ width, height }) {
-		const current = readStoredContextPopupSize();
-		const next = {
-			width: Number.isFinite(width) ? Math.round(width) : current.width,
-			height: Number.isFinite(height) ? Math.round(height) : current.height
-		};
-		try {
-			localStorage.setItem(CONTEXT_POPUP_SIZE_KEY, JSON.stringify(next));
-		} catch (_err) {}
-	}
-	function getContextPopupSizeCaps() {
-		const sideGap = window.innerWidth <= 900 ? 8 : 12;
-		return {
-			maxWidth: Math.max(272, window.innerWidth - sideGap * 2),
-			maxHeight: Math.max(220, window.innerHeight - 48)
-		};
-	}
-	function applyStoredContextPopupSize() {
-		const stored = readStoredContextPopupSize();
-		const caps = getContextPopupSizeCaps();
-		const width = Number.isFinite(stored.width) ? Math.min(stored.width, caps.maxWidth) : null;
-		const height = Number.isFinite(stored.height) ? Math.min(stored.height, caps.maxHeight) : null;
-		if (contextCollapsed) {
-			popup.style.right = "";
-			popup.style.width = "";
-		} else if (width != null) {
-			popup.style.right = window.innerWidth <= 900 ? "8px" : "12px";
-			popup.style.width = `${Math.round(width)}px`;
-		} else {
-			popup.style.right = "";
-			popup.style.width = "";
-		}
-		if (height != null) popup.style.height = `${Math.round(height)}px`;
-		else popup.style.height = "";
-	}
-	function updateContextPopupMode() {
-		popup.classList.toggle("collapsed", contextCollapsed);
-		toggleBtn.textContent = contextCollapsed ? "☰" : "☰";
-		toggleBtn.title = contextCollapsed ? "Expand text pane" : "Collapse text pane";
-		storeContextPopupState({ collapsed: contextCollapsed });
-		applyStoredContextPopupSize();
-	}
-	function clearPopupResizeHandlers() {
-		if (popupResizeCleanup) {
-			popupResizeCleanup();
-			popupResizeCleanup = null;
-		}
-	}
-	function beginContextHeightResize(startEvent) {
-		startEvent.preventDefault();
-		startEvent.stopPropagation();
-		clearPopupResizeHandlers();
-		const startY = startEvent.clientY;
-		const startHeight = popup.getBoundingClientRect().height;
-		const { maxHeight } = getContextPopupSizeCaps();
-		const minHeight = 220;
-		popup.style.height = `${Math.round(startHeight)}px`;
-		const onMove = (moveEvt) => {
-			const dy = moveEvt.clientY - startY;
-			const nextHeight = Math.max(minHeight, Math.min(maxHeight, startHeight - dy));
-			popup.style.height = `${Math.round(nextHeight)}px`;
-			storeContextPopupSize({ height: nextHeight });
-		};
-		const onUp = () => {
-			clearPopupResizeHandlers();
-		};
-		window.addEventListener("mousemove", onMove);
-		window.addEventListener("mouseup", onUp, { once: true });
-		popupResizeCleanup = () => {
-			window.removeEventListener("mousemove", onMove);
-		};
-	}
-	function beginContextWidthResize(startEvent) {
-		if (contextCollapsed) return;
-		startEvent.preventDefault();
-		startEvent.stopPropagation();
-		clearPopupResizeHandlers();
-		const startX = startEvent.clientX;
-		const startWidth = popup.getBoundingClientRect().width;
-		const { maxWidth } = getContextPopupSizeCaps();
-		const minWidth = 320;
-		popup.style.right = window.innerWidth <= 900 ? "8px" : "12px";
-		popup.style.width = `${Math.round(startWidth)}px`;
-		const onMove = (moveEvt) => {
-			const dx = moveEvt.clientX - startX;
-			const nextWidth = Math.max(minWidth, Math.min(maxWidth, startWidth + dx));
-			popup.style.width = `${Math.round(nextWidth)}px`;
-			storeContextPopupSize({ width: nextWidth });
-		};
-		const onUp = () => {
-			clearPopupResizeHandlers();
-		};
-		window.addEventListener("mousemove", onMove);
-		window.addEventListener("mouseup", onUp, { once: true });
-		popupResizeCleanup = () => {
-			window.removeEventListener("mousemove", onMove);
-		};
-	}
-	function parsePromptSections(text) {
-		const lines = String(text || "").split("\n");
-		const sections = [];
-		let current = {
-			title: "Prelude",
-			body: []
-		};
-		function flushCurrent() {
-			const content = current.body.join("\n").trim();
-			if (!content) return;
-			sections.push({
-				title: current.title,
-				content
-			});
-		}
-		for (const line of lines) {
-			const match = line.match(/^##\s+(.*)$/);
-			if (match) {
-				flushCurrent();
-				current = {
-					title: match[1].trim(),
-					body: []
-				};
-			} else current.body.push(line);
-		}
-		flushCurrent();
-		if (!sections.length) return [{
-			title: "Prompt",
-			content: String(text || "").trim() || "(empty prompt)"
-		}];
-		return sections;
-	}
-	function setActiveSection(index) {
-		navButtons.forEach((btn, i) => btn.classList.toggle("active", i === index));
-	}
-	function getContextScrollLeadRows(rowCount = 3) {
-		const lineHeight = parseFloat(window.getComputedStyle(body).lineHeight);
-		return Math.round((Number.isFinite(lineHeight) ? lineHeight : 20) * rowCount);
-	}
-	function clearProgrammaticScroll() {
-		programmaticScrollIndex = -1;
-		if (contextScrollAnimFrame != null) {
-			cancelAnimationFrame(contextScrollAnimFrame);
-			contextScrollAnimFrame = null;
-		}
-		if (programmaticScrollTimer) {
-			clearTimeout(programmaticScrollTimer);
-			programmaticScrollTimer = null;
-		}
-	}
-	function scheduleContextRefresh(_reason = "context-change") {
-		if (popup.classList.contains("hidden")) return;
-		if (contextRefreshTimer) clearTimeout(contextRefreshTimer);
-		contextRefreshTimer = setTimeout(async () => {
-			contextRefreshTimer = null;
-			meta.textContent = "Refreshing live prompt context…";
-			try {
-				await loadPromptContext();
-				console.log(`%c📋 Prompt context refreshed%c (${currentPromptText.length} chars)`, "color: #aa88ff; font-weight: bold", "color: #ccc");
-			} catch (err) {
-				body.innerHTML = "";
-				const empty = document.createElement("div");
-				empty.className = "context-popup-empty";
-				empty.textContent = `Unable to build prompt context: ${err.message || err}`;
-				body.appendChild(empty);
-				meta.textContent = "Prompt context unavailable";
-			}
-		}, 120);
-	}
-	function scheduleProgrammaticScrollRelease() {
-		if (programmaticScrollTimer) clearTimeout(programmaticScrollTimer);
-		programmaticScrollTimer = setTimeout(() => {
-			if (programmaticScrollIndex >= 0) setActiveSection(programmaticScrollIndex);
-			clearProgrammaticScroll();
-		}, 140);
-	}
-	function animateContextScrollTo(targetTop, duration = 160) {
-		if (contextScrollAnimFrame != null) {
-			cancelAnimationFrame(contextScrollAnimFrame);
-			contextScrollAnimFrame = null;
-		}
-		const startTop = body.scrollTop;
-		const delta = targetTop - startTop;
-		if (Math.abs(delta) < 1) {
-			body.scrollTop = targetTop;
-			return;
-		}
-		const startTime = performance.now();
-		function step(now) {
-			const t = Math.min(1, (now - startTime) / duration);
-			const eased = 1 - Math.pow(1 - t, 3);
-			body.scrollTop = startTop + delta * eased;
-			if (t < 1) contextScrollAnimFrame = requestAnimationFrame(step);
-			else {
-				contextScrollAnimFrame = null;
-				body.scrollTop = targetTop;
-			}
-		}
-		contextScrollAnimFrame = requestAnimationFrame(step);
-	}
-	function syncActiveSectionFromScroll() {
-		if (!sectionEls.length) return;
-		if (contextCollapsed) return;
-		if (programmaticScrollIndex >= 0) {
-			scheduleProgrammaticScrollRelease();
-			return;
-		}
-		const scrollTop = body.scrollTop + 108;
-		let activeIndex = 0;
-		for (let i = 0; i < sectionEls.length; i++) if (sectionEls[i].offsetTop <= scrollTop) activeIndex = i;
-		else break;
-		setActiveSection(activeIndex);
-	}
-	function renderPrompt(text) {
-		const sections = parsePromptSections(text);
-		sectionEls = [];
-		navButtons = [];
-		nav.innerHTML = "";
-		body.innerHTML = "";
-		sections.forEach((section, index) => {
-			const btn = document.createElement("button");
-			btn.type = "button";
-			btn.className = "context-nav-btn";
-			btn.textContent = section.title;
-			btn.addEventListener("click", () => {
-				const target = sectionEls[index];
-				if (!target) return;
-				if (contextCollapsed) {
-					contextCollapsed = false;
-					updateContextPopupMode();
-				}
-				const targetTop = Math.max(0, target.offsetTop - getContextScrollLeadRows(5));
-				programmaticScrollIndex = index;
-				scheduleProgrammaticScrollRelease();
-				animateContextScrollTo(targetTop);
-				setActiveSection(index);
-			});
-			nav.appendChild(btn);
-			navButtons.push(btn);
-			const sec = document.createElement("section");
-			sec.className = "context-section";
-			const heading = document.createElement("div");
-			heading.className = "context-section-heading";
-			heading.textContent = section.title;
-			sec.appendChild(heading);
-			const pre = document.createElement("pre");
-			pre.className = "context-section-pre";
-			pre.textContent = section.content;
-			sec.appendChild(pre);
-			body.appendChild(sec);
-			sectionEls.push(sec);
-		});
-		meta.textContent = `${text.length} chars • ${sections.length} sections • built from live client context`;
-		clearProgrammaticScroll();
-		setActiveSection(0);
-		body.scrollTop = 0;
-	}
-	async function loadPromptContext() {
-		const contextBuilder = window.algebenchBuildChatContext;
-		if (typeof contextBuilder !== "function") throw new Error("Chat context builder is not available yet.");
-		const res = await fetch("/api/debug/system_prompt", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ context: contextBuilder() })
-		});
-		if (!res.ok) {
-			let message = `HTTP ${res.status}`;
-			try {
-				const data = await res.json();
-				if (data && data.error) message = data.error;
-			} catch (_err) {}
-			throw new Error(message);
-		}
-		currentPromptText = (await res.json()).systemPrompt || "";
-		renderPrompt(currentPromptText);
-	}
-	body.addEventListener("scroll", syncActiveSectionFromScroll);
-	window.algebenchRefreshPromptContext = (reason = "manual") => {
-		scheduleContextRefresh(reason);
-	};
-	const refreshBtn = document.getElementById("context-popup-refresh");
-	if (refreshBtn) refreshBtn.addEventListener("click", () => scheduleContextRefresh("manual"));
-	pill.classList.remove("hidden");
-	{
-		const storedState = readStoredContextPopupState();
-		if (typeof storedState.collapsed === "boolean") contextCollapsed = storedState.collapsed;
-	}
-	updateContextPopupMode();
-	pill.addEventListener("click", async () => {
-		if (!popup.classList.contains("hidden")) {
-			popup.classList.add("hidden");
-			return;
-		}
-		popup.classList.remove("hidden");
-		currentPromptText = "";
-		clearProgrammaticScroll();
-		applyStoredContextPopupSize();
-		nav.innerHTML = "";
-		body.innerHTML = "<div class=\"context-popup-empty\">Building current system prompt…</div>";
-		meta.textContent = "Fetching live prompt context…";
-		try {
-			await loadPromptContext();
-			console.log(`%c📋 Prompt context loaded%c (${currentPromptText.length} chars)`, "color: #aa88ff; font-weight: bold", "color: #ccc");
-		} catch (err) {
-			body.innerHTML = "";
-			const empty = document.createElement("div");
-			empty.className = "context-popup-empty";
-			empty.textContent = `Unable to build prompt context: ${err.message || err}`;
-			body.appendChild(empty);
-			meta.textContent = "Prompt context unavailable";
-		}
-	});
-	toggleBtn.addEventListener("click", () => {
-		contextCollapsed = !contextCollapsed;
-		updateContextPopupMode();
-	});
-	closeBtn.addEventListener("click", () => {
-		clearProgrammaticScroll();
-		clearPopupResizeHandlers();
-		popup.classList.add("hidden");
-	});
-	copyBtn.addEventListener("click", async () => {
-		if (!currentPromptText) return;
-		try {
-			await navigator.clipboard.writeText(currentPromptText);
-			const prev = copyBtn.textContent;
-			copyBtn.textContent = "Copied";
-			setTimeout(() => {
-				copyBtn.textContent = prev;
-			}, 900);
-		} catch (_err) {}
-	});
-	topResizeHandle.addEventListener("mousedown", beginContextHeightResize);
-	rightResizeHandle.addEventListener("mousedown", beginContextWidthResize);
-	window.addEventListener("resize", () => {
-		applyStoredContextPopupSize();
-	});
-	document.addEventListener("keydown", (e) => {
-		if (e.key === "Escape" && !popup.classList.contains("hidden")) {
-			clearProgrammaticScroll();
-			clearPopupResizeHandlers();
-			popup.classList.add("hidden");
-		}
 	});
 }
 //#endregion

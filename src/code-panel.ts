@@ -30,6 +30,7 @@ const NODE_SNIPPET_LINES=10;
 import { analyzeCode, codeLanguage, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
+import { showJson } from '/json-browser.js';
 import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON, BRACES_ICON, PIN_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
@@ -255,11 +256,10 @@ export function setupCodePanel(): void {
         b.addEventListener('click',()=>{topView=view;try{localStorage.setItem(TOP_KEY,view);}catch{/* not kept */}paintTop();});
         return b;
     });
-    topSwitch.append(...topTabs);// The open file's diagram as JSON, shown in place of the drawing while {} is on.
-    const structJson=document.createElement('pre');structJson.className='code-structure-json';structJson.hidden=true;
+    topSwitch.append(...topTabs);
     // The tab's tools (Illustration's, Animation's) on a line of their own under the tabs, so neither moves the other.
     const topTools=document.createElement('div');topTools.className='code-top-tools';
-    top.append(topSwitch,topTools,tree,execPane,structPane,structJson,animPane);
+    top.append(topSwitch,topTools,tree,execPane,structPane,animPane);
     // The Animation tab's tools (🎬 Animate, and ⋯: the animations pinned for this step) on the tools line while it is open.
     const animTools=document.createElement('span');animTools.className='code-animation-tools';
     topTools.append(animTools);
@@ -280,20 +280,14 @@ export function setupCodePanel(): void {
         structTools.hidden=topView!=='structure'||!selected||!!promptRow;
         // Its line only while the tab has tools to show.
         topTools.hidden=animTools.hidden&&structTools.hidden&&!promptRow;
-        for(const b of [structCopy,structJsonBtn,structKeep])b.hidden=!selected?.structure;
         for(const b of [animateBtn,animSuggest])b.hidden=!animatable();
         // While an animation is being made, its placeholder (the chat's thinking dots) shows in place of the empty note.
         if(dockedAnimation()||animPending.isConnected)animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
-        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure'||showingJson;animPane.hidden=topView!=='animation';
+        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';animPane.hidden=topView!=='animation';
         if(topView==='tree')renderExecTree();
         if(topView==='structure')renderStructurePane();
-        const json=topView==='structure'&&showingJson&&!!selected?.structure;
-        structJson.hidden=!json;
-        if(json)structJson.textContent=diagramJson();
     }
-    let showingJson=false;
-    const diagramJson=()=>selected?.structure?JSON.stringify(selected.structure,null,2):'';
     let recipeUnask:(()=>void)|null=null;
     // The recipe as drawn, for a walk-through to point at (presenter.ts): an illustration with the id `recipe`.
     let drawnRecipeIll:PresenterIllustration|null=null;
@@ -406,19 +400,6 @@ export function setupCodePanel(): void {
     const animateBtn=document.createElement('button');animateBtn.type='button';animateBtn.className='code-animate-btn';
     const ANIMATE_TITLE='Animate this diagram: an animation of the code at work on it, made now and docked in the Animation tab';
     animateBtn.textContent='🎬 Animate';animateBtn.title=ANIMATE_TITLE;
-    // Copy the diagram as JSON; {} shows it as JSON in place of the drawing (again to show the drawing).
-    const structCopy=copyButton('code-structure-copy','Copy the diagram as JSON',diagramJson);
-    const structJsonBtn=document.createElement('button');structJsonBtn.type='button';structJsonBtn.className='code-copy-btn code-structure-json-btn';
-    structJsonBtn.innerHTML=BRACES_ICON;structJsonBtn.setAttribute('aria-pressed','false');
-    const paintJsonBtn=()=>{const t=showingJson?'Show the diagram':'Show the diagram as JSON';structJsonBtn.title=t;structJsonBtn.setAttribute('aria-label',t);structJsonBtn.setAttribute('aria-pressed',String(showingJson));};
-    paintJsonBtn();
-    structJsonBtn.addEventListener('click',()=>{showingJson=!showingJson;paintJsonBtn();paintTop();});
-    // Kept in the notebook: the diagram as it is now (a snapshot), with the file it belongs to.
-    const structKeep=document.createElement('button');structKeep.type='button';structKeep.className='code-copy-btn code-structure-notebook';
-    structKeep.innerHTML=NOTEBOOK_ICON;structKeep.title='Add the diagram to your notebook';structKeep.setAttribute('aria-label',structKeep.title);
-    structKeep.addEventListener('click',()=>{
-        if(selected?.structure)contributeToNotebook({type:'diagram',title:selected.path,diagram:structuredClone(selected.structure) as unknown as Record<string,unknown>,source:{code:{path:selected.path}}});
-    });
     // ✦ Illustrate: a new illustration of this file made now (the structure_diagram expert, from the code and the lesson's
     // diagram), drawn under the others in this tab; the chat makes them on request too ("draw a diagram of …").
     const illustrateBtn=document.createElement('button');illustrateBtn.type='button';illustrateBtn.className='code-animate-btn code-illustrate-btn';
@@ -565,14 +546,14 @@ export function setupCodePanel(): void {
         },
         reveal(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
-            const changed=topView!=='structure'||!panel?.classList.contains('open')||!tab?.classList.contains('active')||showingJson;
-            if(changed){if(showingJson)structJsonBtn.click();openCodePanel('structure');}
+            const changed=topView!=='structure'||!panel?.classList.contains('open')||!tab?.classList.contains('active');
+            if(changed)openCodePanel('structure');
             return changed;
         },
         fullscreen:()=>topView==='structure',
         shown(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
-            const on=topView==='structure'&&!showingJson&&!structPane.hidden&&!!panel?.classList.contains('open')&&!!tab?.classList.contains('active');
+            const on=topView==='structure'&&!structPane.hidden&&!!panel?.classList.contains('open')&&!!tab?.classList.contains('active');
             return on&&selected&&(selected.structure||drawnIllustrations.length||stepIlls.length||fileIlls.length)?selected.path:'';
         },
     };
@@ -594,7 +575,6 @@ export function setupCodePanel(): void {
             if(path&&selected?.path!==path&&tries++<60){requestAnimationFrame(go);return;}
             if(at&&(state.currentSceneIndex!==at.scene||state.currentStepIndex!==at.step)&&tries++<60){requestAnimationFrame(go);return;}
             openCodePanel('structure');
-            if(showingJson)structJsonBtn.click();
             renderStructurePane();
             const target=structPane.querySelector<HTMLElement>(kind==='step'?':scope > .code-step-diagram, :scope > .code-step-more':kind==='recipe'?':scope > .code-recipe':':scope > .sv-figure, :scope > .code-more-diagram:not(.code-step-more)');
             if(!target)return;
@@ -684,7 +664,7 @@ export function setupCodePanel(): void {
     }
     /**
      * An illustration's own tools on its title row, right-aligned (as its ✦ Ask-AI is): copy as JSON, show as JSON (in
-     * place of the drawing), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
+     * the app's JSON viewer), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
      * is kept) and × (off the tab; a kept one stays kept).
      */
     function illustrationTools(host:HTMLElement,d:Record<string,unknown>,own:{id:string;takeOff:()=>void}|null,{ofStep=false,standard=''}:{ofStep?:boolean;standard?:'structure'|'recipe'|''}={}){
@@ -702,35 +682,12 @@ export function setupCodePanel(): void {
         const json=()=>JSON.stringify(d,null,2);
         const copy=copyButton('code-added-copy','Copy this illustration as JSON',json);
         const asJson=document.createElement('button');asJson.type='button';asJson.className='code-copy-btn';asJson.innerHTML=BRACES_ICON;
-        const pre=document.createElement('pre');pre.className='code-structure-json sv-json';pre.hidden=true;
-        // An illustration made here: the prompt it was drawn from, over its JSON (the JSON without it).
-        const asked=typeof d[ILLUSTRATION_PROMPT_KEY]==='string'?d[ILLUSTRATION_PROMPT_KEY] as string:'';
-        // Folded to its first lines; its summary opens it whole.
-        const prompt=document.createElement('details');prompt.className='sv-json sv-json-prompt';prompt.hidden=true;
-        if(asked){
-            const head=document.createElement('summary');head.className='sv-json-prompt-head';
-            const name=document.createElement('span');name.className='sv-json-prompt-name';name.textContent='Prompt';
-            const gist=document.createElement('span');gist.className='sv-json-prompt-gist';gist.textContent=asked;
-            head.append(name,gist);head.title='Show the whole prompt';
-            prompt.addEventListener('toggle',()=>{head.title=prompt.open?'Fold the prompt':'Show the whole prompt';});
-            const text=document.createElement('div');text.className='sv-json-prompt-text';text.textContent=asked;
-            prompt.append(head,text);figure.append(prompt);
-        }
-        figure.append(pre);
-        const shownJson=()=>{const {[ILLUSTRATION_PROMPT_KEY]:_,...rest}=d;return JSON.stringify(rest,null,2);};
-        const paintJson=()=>{const on=!pre.hidden,t=on?'Show the illustration':'Show this illustration as JSON';asJson.title=t;asJson.setAttribute('aria-label',t);asJson.setAttribute('aria-pressed',String(on));};
-        // Esc goes back to the drawing, before any other Esc (leaving fullscreen, closing a panel) sees the key.
-        const onEsc=(e:KeyboardEvent)=>{
-            if(e.key!=='Escape')return;
-            if(!figure.isConnected){document.removeEventListener('keydown',onEsc,true);return;}
-            e.preventDefault();e.stopPropagation();setJson(false);
-        };
-        const setJson=(on:boolean)=>{
-            pre.hidden=!on;prompt.hidden=!on||!asked;if(on)pre.textContent=shownJson();figure.classList.toggle('sv-as-json',on);paintJson();
-            if(on)document.addEventListener('keydown',onEsc,true);else document.removeEventListener('keydown',onEsc,true);
-        };
-        asJson.addEventListener('click',()=>setJson(!figure.classList.contains('sv-as-json')));
-        paintJson();
+        asJson.title='Show this illustration as JSON';asJson.setAttribute('aria-label',asJson.title);
+        // One made here: the prompt it was drawn from comes first.
+        asJson.addEventListener('click',()=>{
+            const {[ILLUSTRATION_PROMPT_KEY]:prompt,...rest}=d;
+            showJson(prompt?{[ILLUSTRATION_PROMPT_KEY]:prompt,...rest}:rest,typeof d.title==='string'&&d.title?`Illustration JSON: ${d.title}`:'Illustration JSON');
+        });
         const keep=document.createElement('button');keep.type='button';keep.className='code-copy-btn';keep.innerHTML=NOTEBOOK_ICON;
         keep.title='Add this illustration to your notebook';keep.setAttribute('aria-label',keep.title);
         keep.addEventListener('click',()=>{

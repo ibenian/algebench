@@ -913,8 +913,12 @@ export function setupJsonViewer(): void {
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !overlay.classList.contains('hidden')) closeViewer();
-    });
+        if (e.key !== 'Escape' || overlay.classList.contains('hidden')) return;
+        // Only the viewer closes: what it was opened from (a full view, a card) stays.
+        e.preventDefault();
+        e.stopPropagation();
+        closeViewer();
+    }, true);
 
     // ── Search ──────────────────────────────────────────────────────────────
 
