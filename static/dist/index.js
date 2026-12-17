@@ -1,6 +1,6 @@
 import { C as PREV_ICON, D as USER_ICON, E as UNDOCK_ICON, S as PLAY_ICON, T as TRASH_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as PAUSE_ICON, c as AI_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as LAST_ICON, w as SHARE_VIEW_ICON, x as PLAN_ICON, y as NEXT_ICON } from "./theme.js";
 import { n as ExpertError, r as invokeExpert, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-//#region \0rolldown/runtime.js
+// \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
 	let target = {};
@@ -11,8 +11,7 @@ var __exportAll = (all, no_symbols) => {
 	if (!no_symbols) __defProp(target, Symbol.toStringTag, { value: "Module" });
 	return target;
 };
-//#endregion
-//#region src/state.ts
+// src/state.ts
 var state = {
 	mathbox: null,
 	three: null,
@@ -148,8 +147,7 @@ var state = {
 		startBottom: 0
 	}
 };
-//#endregion
-//#region src/data-table.ts
+// src/data-table.ts
 /** Read scene table rows or a cell without changing the underlying data. */
 function readDataTable(data, table, rowIndex, column) {
 	const rows = data?.[String(table)];
@@ -195,8 +193,7 @@ function createBoundTableReader(epoch) {
 		return readDataTable(data, table, rowIndex, column);
 	};
 }
-//#endregion
-//#region src/array-operations.ts
+// src/array-operations.ts
 function primitiveArray(input) {
 	const values = input && typeof input === "object" && "toArray" in input && typeof input.toArray === "function" ? input.toArray() : input;
 	if (!Array.isArray(values) || values.length > 256) throw new Error("Expected a one-dimensional array of at most 256 cells.");
@@ -318,8 +315,7 @@ function arrayAt(input, at) {
 	const values = primitiveArray(input);
 	return values[index(at, values.length)];
 }
-//#endregion
-//#region src/expr.ts
+// src/expr.ts
 var tableInputs = 0;
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
 	const bump = () => {
@@ -729,8 +725,7 @@ function evalSurfaceExpr(compiled, u, v) {
 		exprState._activeExprEvalFrame = prevFrame;
 	}
 }
-//#endregion
-//#region src/annotation-layout.ts
+// src/annotation-layout.ts
 /** Presentation-only grouping. No renderer reads another renderer's state. */
 /** Keep a dragged badge reachable, even when the pointer leaves the viewport. */
 function annotationDragPosition(x, y, width, height, viewportWidth, viewportHeight) {
@@ -816,8 +811,7 @@ function annotationContainerTitle(rows) {
 		return parts.length > 1 && parts.every((part) => part.trim().length > 0);
 	}) ? "Vars" : "Labels";
 }
-//#endregion
-//#region src/coords.ts
+// src/coords.ts
 var range = () => state.currentRange;
 var scale = () => state.currentScale;
 var declaredScale = () => state.declaredScale;
@@ -1006,8 +1000,7 @@ function closestOnSegmentToRay(o, v, A, B) {
 	if (dot(sub(P, o), v) >= 0) return P;
 	return Math.hypot(...sub(A, o)) <= Math.hypot(...sub(B, o)) ? A.slice() : B.slice();
 }
-//#endregion
-//#region src/object-anchor.ts
+// src/object-anchor.ts
 /** Presentation anchors resolved through the scene registry, without control coupling. */
 var boundsVersions = /* @__PURE__ */ new WeakMap();
 function worldBounds(tracker) {
@@ -1086,8 +1079,7 @@ function objectWorldAnchor(name) {
 	const label = tracker.labels?.[0];
 	return label ? new THREE.Vector3(...dataToWorld(label.dataPos)) : null;
 }
-//#endregion
-//#region src/label-wire-path.ts
+// src/label-wire-path.ts
 function wireBend(start, end, departure, approach) {
 	const distance = Math.hypot(end.x - start.x, end.y - start.y);
 	let bend = Math.min(120, distance * .45, Math.max(12, distance * .32));
@@ -1268,8 +1260,7 @@ function projectedCellEdge(start, centre, corners, gap = 4, avoidIndex = false) 
 		y: centre.y + ray.y * (nearest + gap / length)
 	} : centre;
 }
-//#endregion
-//#region src/cell-attachment.ts
+// src/cell-attachment.ts
 /** Shared screen-space anchor for a cell's index tag and connection endpoint. */
 function cellEdgeAnchor(corners, edge, gap = 0) {
 	const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
@@ -1278,8 +1269,7 @@ function cellEdgeAnchor(corners, edge, gap = 0) {
 		y: edge === "top" ? Math.min(...ys) - gap : Math.max(...ys) + gap
 	};
 }
-//#endregion
-//#region src/label-wire.ts
+// src/label-wire.ts
 /** Hover wires are presentation only. Target expressions are evaluated by bindings. */
 var wires = /* @__PURE__ */ new Map();
 function wireRowHover(row, label) {
@@ -1496,8 +1486,7 @@ function paintWire(record) {
 		record.previous = d;
 	}
 }
-//#endregion
-//#region src/glossary-core.ts
+// src/glossary-core.ts
 /** `{{glossary:KEY}}` or `{{glossary:KEY|shown text}}`. */
 var GLOSSARY_MARKER_RE = /\{\{glossary:([^{}|]+?)(?:\|([^{}]+?))?\}\}/g;
 /** Keep only well-formed entries: an object per key, with string `term`,
@@ -1755,8 +1744,7 @@ function extractActiveGlossaryTerms(src) {
 	}
 	return extractGlossaryTerms(src, active$1.glossary, active$1.matcher);
 }
-//#endregion
-//#region src/labels.ts
+// src/labels.ts
 var AI_SPARKLE_SVG = "<svg viewBox=\"0 0 16 16\" fill=\"currentColor\" width=\"11\" height=\"11\"><path d=\"M8 1c0 4-3 6.5-7 7 4 .5 7 3 7 7 0-4 3-6.5 7-7-4-.5-7-3-7-7z\"/></svg>";
 /** Escape text for use in HTML (element content or a quoted attribute).
 *  A plain string replace rather than a DOM round-trip: same result, no
@@ -1859,7 +1847,7 @@ function _renderKaTeX(text, displayMode) {
 		const rows = bodyBlock.trim().split("\n").map((r) => parseRow(r));
 		const tableStyle = "border-collapse:collapse;margin:6px 0;font-size:0.9em";
 		const cellStyle = "padding:3px 8px;border:1px solid rgba(255,255,255,0.15)";
-		const thStyle = "padding:3px 8px;border:1px solid rgba(255,255,255,0.15);font-weight:bold;background:rgba(255,255,255,0.06)";
+		const thStyle = cellStyle + ";font-weight:bold;background:rgba(255,255,255,0.06)";
 		let html = `<table style="${tableStyle}"><thead><tr>`;
 		html += headers.map((h) => `<th style="${thStyle}">${_renderKaTeX(h, false)}</th>`).join("");
 		html += "</tr></thead><tbody>";
@@ -2739,8 +2727,7 @@ function injectAskButtons(contentEl) {
 		el.appendChild(btn);
 	});
 }
-//#endregion
-//#region src/sliders.ts
+// src/sliders.ts
 var sliderState = state;
 /** Flatten a tensor slider's `default` (nested or flat) to `shape` numbers,
 *  clamped to [min, max]; a missing or malformed table reads as all zeros
@@ -3603,8 +3590,7 @@ function animateSlider$1(id, target, duration) {
 		requestAnimationFrame(tick);
 	});
 }
-//#endregion
-//#region src/code-panel-model.ts
+// src/code-panel-model.ts
 function fileTree(files) {
 	const root = {
 		folders: /* @__PURE__ */ new Map(),
@@ -3704,8 +3690,7 @@ function lineActionsFor(file, first, last, scene, hasSlider) {
 		return true;
 	});
 }
-//#endregion
-//#region src/step-code-links.ts
+// src/step-code-links.ts
 /** Step captions link into the same authored locations used by the code browser. */
 var compiledByLesson = /* @__PURE__ */ new WeakMap();
 function compiledActive(lesson, expression) {
@@ -3760,8 +3745,7 @@ function makeStepCodeLinks() {
 	}
 	return links;
 }
-//#endregion
-//#region src/follow-cam.ts
+// src/follow-cam.ts
 var followState = state;
 function findElementSpecById(id) {
 	if (!followState.currentSpec) return null;
@@ -4126,15 +4110,13 @@ function _normalizeUpVector(up) {
 	if (v.lengthSq() < 1e-12) return new THREE.Vector3(0, 1, 0);
 	return v.normalize();
 }
-//#endregion
-//#region src/cam-buttons.ts
+// src/cam-buttons.ts
 /** The `.cam-btn` whose `data-view` is exactly `view`, or null. */
 function findCamButton(view, root = document) {
 	for (const btn of root.querySelectorAll(".cam-btn")) if (btn.dataset.view === view) return btn;
 	return null;
 }
-//#endregion
-//#region src/smoothing.ts
+// src/smoothing.ts
 var SMOOTHING_MODES = [
 	"instant",
 	"lowpass",
@@ -4343,8 +4325,7 @@ var VectorSmoother = class {
 		for (const a of this.axes) a.reset();
 	}
 };
-//#endregion
-//#region src/camera.ts
+// src/camera.ts
 var cameraState = state;
 var ABSTRACT_LINE_THICKNESS_FACTOR = 1 / 20;
 var ARROW_HEAD_MIN_FACTOR = .004;
@@ -6298,8 +6279,7 @@ function buildCameraButtons(spec) {
 	container.appendChild(resetBtn);
 	updateFollowAngleLockButtonState();
 }
-//#endregion
-//#region src/dockable-panel.ts
+// src/dockable-panel.ts
 var CORNERS = [
 	"top-left",
 	"top-right",
@@ -6573,8 +6553,7 @@ function createDockablePanel(opts) {
 		}
 	};
 }
-//#endregion
-//#region src/overlay.ts
+// src/overlay.ts
 var overlayState = state;
 function updateExplanationPanel(spec) {
 	const panel = document.getElementById("explanation-panel");
@@ -8038,8 +8017,7 @@ function setupAboutPopup() {
 		setPinned(false, true);
 	});
 }
-//#endregion
-//#region src/step-player.ts
+// src/step-player.ts
 /** Generic discrete state playback. It writes a slider; views bind to its data. */
 /** The player shows the slider's own value over its maximum ("0 / 36"), so the counter
 *  agrees with captions and views that read the slider (Tick 0 is "0 / 36", not "1 / 37"). */
@@ -8197,8 +8175,7 @@ function setupStepPlayer() {
 	pause();
 	refresh();
 }
-//#endregion
-//#region src/objects/composite-parts.ts
+// src/objects/composite-parts.ts
 function registerCompositePart(id, parentId, view, meshes, labels, label, prompt, type = "system_dag", codeRef) {
 	let hidden = false;
 	const entry = {
@@ -8227,8 +8204,7 @@ function registerCompositePart(id, parentId, view, meshes, labels, label, prompt
 	for (const mesh of meshes) mesh.userData.askObjectId = id;
 	return entry;
 }
-//#endregion
-//#region src/latex-raster.ts
+// src/latex-raster.ts
 /**
 * Real KaTeX on a canvas.
 *
@@ -8481,8 +8457,7 @@ function drawLatex(ctx, src, x, y, o) {
 	ctx.drawImage(r.canvas, dx, dy, r.w, r.h);
 	ctx.restore();
 }
-//#endregion
-//#region src/colormaps.ts
+// src/colormaps.ts
 /**
 * Colormaps — turn a scalar in [0,1] into an RGB triple.
 *
@@ -8628,8 +8603,7 @@ function normalizeColorValue(raw, domain) {
 	const u = (v - lo) / (hi - lo);
 	return u < 0 ? 0 : u > 1 ? 1 : u;
 }
-//#endregion
-//#region src/objects/tensor.ts
+// src/objects/tensor.ts
 /**
 * `tensor` — N-dimensional logical data, and a spatial view of it.
 *
@@ -9667,8 +9641,7 @@ function renderTensor(el, _view) {
 		_animExprEntry: entry
 	};
 }
-//#endregion
-//#region src/objects/array-plane-text.ts
+// src/objects/array-plane-text.ts
 /** Text attached to an array's XY face, using the tensor's plain-text fitter. */
 /** Keep the accessibility mirror out of every visual pass, including step fades. */
 function clipArrayPlaneMirror(element) {
@@ -9811,8 +9784,7 @@ function createArrayPlaneText(width, height, color) {
 		}
 	};
 }
-//#endregion
-//#region src/objects/system-dag-flow.ts
+// src/objects/system-dag-flow.ts
 /** Arc-length progress keeps a flow cue continuous through routed pipe bends. */
 function pipeFlowPath(points) {
 	const offsets = [0];
@@ -9826,8 +9798,7 @@ function pipeFlowPhase(nowMs) {
 	if (!Number.isFinite(nowMs)) return 0;
 	return (nowMs / 1e3 % 1 + 1) % 1;
 }
-//#endregion
-//#region src/objects/system-dag-layout.ts
+// src/objects/system-dag-layout.ts
 var NORMALS = {
 	left: [
 		-1,
@@ -10200,8 +10171,7 @@ function routeOrthogonal(a, b, an, bn, nodes, radius) {
 		]
 	]);
 }
-//#endregion
-//#region src/code-focus.ts
+// src/code-focus.ts
 var current = null;
 function codeFocus() {
 	return current;
@@ -10216,8 +10186,7 @@ function focusMatches(refs, focus) {
 	if (!focus) return false;
 	return refs.some((ref) => !!ref && ref.fileId === focus.fileId && ref.line >= focus.first && ref.line <= focus.last);
 }
-//#endregion
-//#region src/objects/system-dag.ts
+// src/objects/system-dag.ts
 /** Reusable system blocks and directed cylindrical pipes; no simulation rules. */
 var FOCUS_COLOR = "#62e6ff";
 var PALETTE$1 = {
@@ -10738,8 +10707,7 @@ function renderSystemDAG(el, _view) {
 		type: el.type
 	};
 }
-//#endregion
-//#region src/objects/label-drag.ts
+// src/objects/label-drag.ts
 /** Independent screen placement for expression labels, including merged rows. */
 function labelDragHandler(label, animState) {
 	return (event, members) => {
@@ -10806,8 +10774,7 @@ function labelDragHandler(label, animState) {
 		window.addEventListener("algebench:navchange", end, { signal: controller.signal });
 	};
 }
-//#endregion
-//#region src/objects/step-marker.ts
+// src/objects/step-marker.ts
 /** State-bound annotations. Projection/grouping belongs to the common label layer. */
 function renderStepMarker(el, _view, owner) {
 	const marker = el.type === "step_marker";
@@ -10930,8 +10897,7 @@ function renderStepMarker(el, _view, owner) {
 		type: el.type
 	};
 }
-//#endregion
-//#region src/objects/array-data.ts
+// src/objects/array-data.ts
 function arrayCell(value, type = "mixed") {
 	const kind = type === "mixed" ? value === null ? "empty" : typeof value === "string" ? "string" : typeof value === "boolean" ? "boolean" : "number" : type;
 	if (kind === "empty" && value === null) return {
@@ -11023,8 +10989,7 @@ function wrappedArrayCell(index, length, origin, pitch, columns, height) {
 function cellColor(value) {
 	return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : null;
 }
-//#endregion
-//#region src/objects/array-stack-hover.ts
+// src/objects/array-stack-hover.ts
 function stackCellOpacities(depths, selected) {
 	if (selected === null || !Number.isInteger(selected) || selected < 0 || selected >= depths.length) return depths.map(() => 1);
 	const depth = depths[selected];
@@ -11097,8 +11062,7 @@ function registerStackHover(canvas, camera, entry) {
 		if (!owner.entries.size) owner.dispose();
 	};
 }
-//#endregion
-//#region src/objects/array-changes.ts
+// src/objects/array-changes.ts
 var ArrayChangeTracker = class {
 	constructor() {
 		this.previous = null;
@@ -11129,8 +11093,7 @@ var ArrayChangeTracker = class {
 		return changes;
 	}
 };
-//#endregion
-//#region src/objects/array.ts
+// src/objects/array.ts
 /** A typed one-dimensional array. One merged box mesh; expressions run on state changes. */
 var arrayMarkerGroup = 0;
 var PALETTE = {
@@ -11601,8 +11564,7 @@ function renderArray(el, _view, decorate) {
 		type: el.type
 	};
 }
-//#endregion
-//#region src/objects/stack-layout.ts
+// src/objects/stack-layout.ts
 /** A fixed base and an open container that grows with its bottom-to-top cells. */
 function stackBounds(length, origin, pitch) {
 	const [x, y, z] = origin;
@@ -11615,8 +11577,7 @@ function stackBounds(length, origin, pitch) {
 		front: z + .7
 	};
 }
-//#endregion
-//#region src/objects/stack.ts
+// src/objects/stack.ts
 /** One state-bound stack owner; its cells reuse the array renderer. */
 function renderStack(el, view) {
 	if (el.shape && el.shape.length !== 1) throw new Error("A stack needs a one-dimensional shape.");
@@ -11760,8 +11721,7 @@ function renderStack(el, view) {
 		return { resize };
 	});
 }
-//#endregion
-//#region src/algorithm/state.ts
+// src/algorithm/state.ts
 function equal(a, b) {
 	if (a === b) return true;
 	if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
@@ -11890,8 +11850,7 @@ function heapInsertionSnapshots(values, key, array = "heap") {
 	record(i === 0 ? "Done · root reached" : "Done · parent is already ≤ the new value", i, i > 0 ? Math.floor((i - 1) / 2) : null);
 	return snapshots;
 }
-//#endregion
-//#region src/objects/algorithm-structure.ts
+// src/objects/algorithm-structure.ts
 /** Two spatial projections of one semantic state. No execution rules live here. */
 var COLORS = [
 	5748968,
@@ -12274,8 +12233,7 @@ function renderAlgorithmStructure(el, _view) {
 		type: "algorithm_structure"
 	};
 }
-//#endregion
-//#region src/objects/skybox.ts
+// src/objects/skybox.ts
 var skyboxState = state;
 function clearWorldStarfield() {
 	if (skyboxState._starfieldAnimId) {
@@ -12475,8 +12433,7 @@ function renderSkybox(el) {
 		style: "fallback-solid"
 	};
 }
-//#endregion
-//#region src/objects/axis.ts
+// src/objects/axis.ts
 var axisState = state;
 function renderAxis(el, view) {
 	const axis = el.axis || "x";
@@ -12555,8 +12512,7 @@ function renderAxis(el, view) {
 	}
 	if (label) addLabel3D(label, dir.map((d) => d * (range[1] + .3)), color, "label-3d label-axis");
 }
-//#endregion
-//#region src/objects/grid.ts
+// src/objects/grid.ts
 /**
 * For each grid plane: which scene-range axes it spans (indices into
 * `[[xMin,xMax],[yMin,yMax],[zMin,zMax]]`) and the MathBox axis ids that
@@ -12676,8 +12632,7 @@ function renderGrid(el, view) {
 		zBias: -1
 	});
 }
-//#endregion
-//#region src/objects/vector.ts
+// src/objects/vector.ts
 var vectorState = state;
 function makeArrowMesh(from, to, color, sizeScale, shaftBaseScale, baseOpacity = 1) {
 	sizeScale = resolveArrowSizeScale(sizeScale);
@@ -12791,8 +12746,7 @@ function renderVector(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/vectors.ts
+// src/objects/vectors.ts
 var vectorsState = state;
 function renderVectors(el, view) {
 	const tos = el.tos || [];
@@ -12819,8 +12773,7 @@ function renderVectors(el, view) {
 		color
 	};
 }
-//#endregion
-//#region src/objects/point.ts
+// src/objects/point.ts
 var pointState = state;
 function renderPoint(el, view) {
 	const pos = el.position || el.at || [
@@ -12857,8 +12810,7 @@ function renderPoint(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/line.ts
+// src/objects/line.ts
 var lineState = state;
 function renderLine(el, view) {
 	const sources = el.points || el.data || (el.from && el.to ? [el.from, el.to] : null) || [[
@@ -12941,8 +12893,7 @@ function renderLine(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/surface.ts
+// src/objects/surface.ts
 var surfaceState = state;
 function renderSurface(el, view) {
 	const color = parseColor(el.color || "#4488ff");
@@ -12992,8 +12943,7 @@ function renderSurface(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/curve-range.ts
+// src/objects/curve-range.ts
 /** The interval a parametric curve is sampled over: `rangeExpr`, else `range`,
 *  else `[0, 2π]`. Each end may be a number or a math.js string.
 *
@@ -13026,8 +12976,7 @@ function resolveCurveRange(el, evaluate) {
 	};
 	return [end(spec[0], 0), end(spec[1], 2 * Math.PI)];
 }
-//#endregion
-//#region src/objects/parametric-curve.ts
+// src/objects/parametric-curve.ts
 var parametricCurveState = state;
 function renderParametricCurve(el, view) {
 	const color = parseColor(el.color || "#ff88aa");
@@ -13158,8 +13107,7 @@ function renderParametricCurve(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/parametric-surface.ts
+// src/objects/parametric-surface.ts
 var parametricSurfaceState = state;
 function renderParametricSurface(el, view) {
 	const color = parseColor(el.color || "#66aaff");
@@ -13268,8 +13216,7 @@ function renderParametricSurface(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/sphere.ts
+// src/objects/sphere.ts
 var sphereState = state;
 function _makeSurfaceMaterial(el, color, opacity, defaults = {}) {
 	const matType = el.shader && el.shader.type === "basic" ? THREE.MeshBasicMaterial : THREE.MeshPhongMaterial;
@@ -13378,8 +13325,7 @@ function renderSphere(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/ellipsoid.ts
+// src/objects/ellipsoid.ts
 var ellipsoidState = state;
 function renderEllipsoid(el, view) {
 	const color = parseColor(el.color || "#66aaff");
@@ -13457,8 +13403,7 @@ function renderEllipsoid(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/vector-field.ts
+// src/objects/vector-field.ts
 var vectorFieldState = state;
 function renderVectorField(el, view) {
 	const color = parseColor(el.color || "#88ccff");
@@ -13543,8 +13488,7 @@ function renderVectorField(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/plane.ts
+// src/objects/plane.ts
 function renderPlane(el, view) {
 	const color = parseColor(el.color || "#4466aa");
 	const opacity = el.opacity !== void 0 ? el.opacity : .5;
@@ -13634,8 +13578,7 @@ function renderPlane(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/text.ts
+// src/objects/text.ts
 var textState = state;
 function renderText(el, view) {
 	const text = el.text || el.value || "";
@@ -13719,8 +13662,7 @@ function renderText(el, view) {
 		label: text
 	};
 }
-//#endregion
-//#region src/objects/animated-vector.ts
+// src/objects/animated-vector.ts
 var animatedVectorState = state;
 function renderAnimatedVector(el, view) {
 	const ownerToken = {};
@@ -14224,8 +14166,7 @@ function renderAnimatedVector(el, view) {
 		_arrowOwner: ownerToken
 	};
 }
-//#endregion
-//#region src/objects/polygon.ts
+// src/objects/polygon.ts
 var polygonState = state;
 var _noiseTexture$1 = null;
 function _getNoiseTexture$1() {
@@ -14531,8 +14472,7 @@ function renderPolygon(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/animated-line.ts
+// src/objects/animated-line.ts
 var animatedLineState = state;
 function renderAnimatedLine(el, view) {
 	const color = parseColor(el.color || "#88aaff");
@@ -14645,8 +14585,7 @@ function renderAnimatedLine(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/animated-point.ts
+// src/objects/animated-point.ts
 var animatedPointState = state;
 var _haloTexture = null;
 function getHaloTexture() {
@@ -14874,8 +14813,7 @@ function renderAnimatedPoint(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/cylinder.ts
+// src/objects/cylinder.ts
 var cylinderState = state;
 function _axisToDataDir(axis) {
 	if (axis === "x") return [
@@ -14993,8 +14931,7 @@ function renderCylinder(el, view) {
 		label
 	};
 }
-//#endregion
-//#region src/objects/animated-cylinder.ts
+// src/objects/animated-cylinder.ts
 var animatedCylinderState = state;
 function renderAnimatedCylinder(el, view) {
 	const color = parseColor(el.color || "#88aaff");
@@ -15127,8 +15064,7 @@ function renderAnimatedCylinder(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/animated-polygon.ts
+// src/objects/animated-polygon.ts
 var animatedPolygonState = state;
 var _noiseTexture = null;
 function _getNoiseTexture() {
@@ -15453,8 +15389,7 @@ function renderAnimatedPolygon(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/animated-curve.ts
+// src/objects/animated-curve.ts
 var animatedCurveState = state;
 function renderAnimatedCurve(el, view) {
 	const color = parseColor(el.color || "#ff8844");
@@ -15860,8 +15795,7 @@ function renderAnimatedCurve(el, view) {
 		_animExprEntry: animExprEntry
 	};
 }
-//#endregion
-//#region src/objects/chart.ts
+// src/objects/chart.ts
 /**
 * `chart` — a 2D plot that lives in the 3D scene as a planar object.
 *
@@ -17015,8 +16949,7 @@ function renderChart(el, view) {
 		_animExprEntry: entry
 	};
 }
-//#endregion
-//#region src/objects/index.ts
+// src/objects/index.ts
 var objects_exports = /* @__PURE__ */ __exportAll({ renderElement: () => renderElement });
 /**
 * Dispatch one scene element to its renderer.
@@ -17063,8 +16996,7 @@ function renderElement(el, view) {
 			return null;
 	}
 }
-//#endregion
-//#region src/trust.ts
+// src/trust.ts
 var trustState = state;
 var _issuesPanelToggleFn = null;
 function scanSpecForUnsafeJs(spec) {
@@ -18065,8 +17997,7 @@ function parsePlanFile(text) {
 		errors
 	};
 }
-//#endregion
-//#region src/plan-request.ts
+// src/plan-request.ts
 var PLAN_EXPERT = "learning_plan";
 /** Window event, `detail: { target }`: plan a path to `target` (glossary.ts fires it; plan-ui.ts listens). */
 var PLAN_REQUEST_EVENT = "algebench:plan-request";
@@ -18211,8 +18142,7 @@ function planFromReply(reply, target, origin, at, newId) {
 	if (errs.length) throw new Error(errs[0]);
 	return plan;
 }
-//#endregion
-//#region src/glossary.ts
+// src/glossary.ts
 var _domainGlossaries = /* @__PURE__ */ new Map();
 function _fetchDomainGlossary(name) {
 	let p = _domainGlossaries.get(name);
@@ -18574,8 +18504,7 @@ function installGlossaryTooltip() {
 		if (_depth) hideGlossaryTip();
 	});
 }
-//#endregion
-//#region src/context-browser.ts
+// src/context-browser.ts
 var contextState = state;
 var _navigateFn = null;
 function setNavigateFn(fn) {
@@ -18644,8 +18573,7 @@ function updateTreeHighlight$1() {
 		el.classList.toggle("visited", contextState.visitedSteps.has(si + ":" + sti) && !(si === contextState.currentSceneIndex && sti === contextState.currentStepIndex));
 	});
 }
-//#endregion
-//#region src/side-sections.ts
+// src/side-sections.ts
 var svg$1 = (d) => `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 var ICON_FOLD$1 = svg$1("M6 9l6 6 6-6");
 var ICON_UNFOLD$1 = svg$1("M6 15l6-6 6 6");
@@ -18786,12 +18714,10 @@ function setupSideSections() {
 	keepOneOpen();
 	watchUnread();
 }
-//#endregion
-//#region src/proof-animation/dock-seq.ts
+// src/proof-animation/dock-seq.ts
 var _seq = 0;
 var nextDockSeq = () => ++_seq;
-//#endregion
-//#region src/proof-animation/sg-proof.ts
+// src/proof-animation/sg-proof.ts
 var _DERIVE_CACHE = /* @__PURE__ */ new Map();
 var _cacheKey$1 = (p) => JSON.stringify({
 	t: p.target_latex || "",
@@ -19541,8 +19467,7 @@ var SgProofManager = class {
 		for (const boxId of Array.from(this.boxes.keys())) this.closeBox(boxId);
 	}
 };
-//#endregion
-//#region src/proof-animation/derive-payload.ts
+// src/proof-animation/derive-payload.ts
 var derivePayloadState = state;
 function buildEnrichContext(step) {
 	const lesson = derivePayloadState.lessonSpec || null;
@@ -19662,8 +19587,7 @@ function buildProofStepDerivePayload(proof, index, opts = {}) {
 	if (intent) payload.intent = intent;
 	return payload;
 }
-//#endregion
-//#region src/proof-sync.ts
+// src/proof-sync.ts
 function matchesSceneStep(entry, target, sceneIndex, stepIndex) {
 	if (target == null) return false;
 	if (typeof target === "string" && target.includes(":")) {
@@ -19714,8 +19638,7 @@ function findProofSceneStepMatch(entries, activeProofIndex, sceneIndex, stepInde
 	};
 	return null;
 }
-//#endregion
-//#region src/proof.ts
+// src/proof.ts
 var proofState = state;
 var proofTechniques = {
 	direct: "Direct Proof",
@@ -20658,8 +20581,7 @@ function getProofContext$1() {
 	}));
 	return ctx;
 }
-//#endregion
-//#region \0vite/preload-helper.js
+// \0vite/preload-helper.js
 var scriptRel = /* @__PURE__ */ (function detectScriptRel() {
 	const relList = typeof document !== "undefined" && document.createElement("link").relList;
 	return relList && relList.supports && relList.supports("modulepreload") ? "modulepreload" : "preload";
@@ -20728,8 +20650,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 		return baseModule().catch(handlePreloadError);
 	});
 };
-//#endregion
-//#region src/scene-loader.ts
+// src/scene-loader.ts
 var sceneState = state;
 var AUTO_PLAY_DEFAULT_DURATION = 3e3;
 setNavigateFn((si, sti) => navigateTo$1(si, sti));
@@ -21863,8 +21784,7 @@ function setupSceneDock() {
 		} else if (e.key === "t" && !e.ctrlKey && !e.metaKey && !e.altKey) toggle.click();
 	});
 }
-//#endregion
-//#region src/code-highlight.ts
+// src/code-highlight.ts
 var cache = /* @__PURE__ */ new Map();
 /** The file's coloured ranges, fetched once per language and source; none when unavailable (offline, unknown language). */
 function highlightCode(file) {
@@ -21923,8 +21843,7 @@ function paintTokens(code, tokens) {
 		return span;
 	});
 }
-//#endregion
-//#region src/code-panel.ts
+// src/code-panel.ts
 function setupCodePanel() {
 	const host = document.getElementById("dock-tab-code");
 	if (!host) return;
@@ -22167,8 +22086,7 @@ function setupCodePanel() {
 	window.addEventListener("algebench:sliderchange", refreshBinding);
 	refresh();
 }
-//#endregion
-//#region src/view-state.ts
+// src/view-state.ts
 var CAM_DECIMALS = 4;
 var DEFAULT_UP = [
 	0,
@@ -22353,8 +22271,7 @@ function parseViewState(search) {
 	if (cam) vs.cam = cam;
 	return vs;
 }
-//#endregion
-//#region src/lesson-picker.ts
+// src/lesson-picker.ts
 var RECENTS_KEY = "algebenchLessonRecents";
 var SHOW_DRAFTS_KEY = "algebenchLessonShowDrafts";
 var MAX_RECENTS = 5;
@@ -22741,8 +22658,7 @@ var LessonPicker = class {
 		});
 	}
 };
-//#endregion
-//#region src/ui.ts
+// src/ui.ts
 var _sceneLoadingCount = 0;
 function showSceneLoading() {
 	_sceneLoadingCount++;
@@ -23143,8 +23059,7 @@ function setupVideoExportControls() {
 		menu.classList.remove("open");
 	});
 }
-//#endregion
-//#region src/tensor-slider-pop.ts
+// src/tensor-slider-pop.ts
 var popState = state;
 var HIDE_DELAY_MS = 450;
 var OVERLAP_PX = 2;
@@ -23360,8 +23275,7 @@ function setupTensorCellPop() {
 		if (e.key === "Escape" && _el && _el.style.display !== "none") hideNow();
 	});
 }
-//#endregion
-//#region src/json-browser.ts
+// src/json-browser.ts
 var browserState = state;
 function _computeSceneSummary(spec) {
 	if (!spec) return null;
@@ -24791,8 +24705,7 @@ var NavStack = class {
 		return this.entries.length;
 	}
 };
-//#endregion
-//#region src/nav-history.ts
+// src/nav-history.ts
 var stack = new NavStack(100);
 var _applyingFromHistory = false;
 /** True while a popstate-driven apply is in flight (guards push loops). */
@@ -24845,8 +24758,7 @@ function setupPopstateListener(applyFn) {
 		});
 	});
 }
-//#endregion
-//#region src/view-state-bridge.ts
+// src/view-state-bridge.ts
 var bridgeState = state;
 var _applying = false;
 var _autoAskFired = false;
@@ -25248,8 +25160,7 @@ function setupShareButton() {
 		} else flashToast("Couldn’t copy automatically — the shareable link is in your address bar");
 	});
 }
-//#endregion
-//#region src/lesson-placement.ts
+// src/lesson-placement.ts
 /** Thrown when an op cannot be applied. Callers discard and clear history. */
 var PlacementError = class extends Error {};
 /**
@@ -25493,8 +25404,7 @@ function applyEach(lesson, ops, inverse) {
 	}
 	return inverse.reverse();
 }
-//#endregion
-//#region src/chat-flight.ts
+// src/chat-flight.ts
 function singleFlightSender(isBusy, sendTurn) {
 	const queued = [];
 	let active = null;
@@ -25626,8 +25536,7 @@ function assembleBuildSceneRequest(opts) {
 		}))
 	};
 }
-//#endregion
-//#region src/build-scene-tool.ts
+// src/build-scene-tool.ts
 /**
 * Translate the agent's 1-based scene number into a 0-based index.
 *
@@ -25703,8 +25612,7 @@ function interpretBuildSceneReply(reply) {
 		focus
 	};
 }
-//#endregion
-//#region src/build-progress.ts
+// src/build-progress.ts
 /** Ids are minted here so `at.id` can verify the slot is still ours. */
 var seq = 0;
 /**
@@ -25881,8 +25789,7 @@ function showBuildPill(text = "Building scene…") {
 		}
 	};
 }
-//#endregion
-//#region src/chat.ts
+// src/chat.ts
 /**
 * How long to wait for a scene build.
 *
@@ -27294,8 +27201,7 @@ window.startContextPolling = startContextPolling;
 window.sendWelcomeMessage = sendWelcomeMessage;
 window.renderMemoryPopup = renderMemoryPopup;
 window.updateMemoryStatus = updateMemoryStatus;
-//#endregion
-//#region src/plan-text.ts
+// src/plan-text.ts
 /** Fill `e` with `text`: math through KaTeX, the rest as text nodes. Returns `e`. */
 function planTextInto(e, text) {
 	const src = stripGlossaryMarkers(String(text ?? ""));
@@ -27318,8 +27224,7 @@ function planTextInto(e, text) {
 	}
 	return e;
 }
-//#endregion
-//#region src/plan-store.ts
+// src/plan-store.ts
 var DB_NAME = "algebench-plans";
 var DB_VERSION = 1;
 var STORE = "plans";
@@ -27414,8 +27319,7 @@ function setActivePlanId(id) {
 		else localStorage.removeItem(ACTIVE_KEY);
 	} catch {}
 }
-//#endregion
-//#region src/plan-ui.ts
+// src/plan-ui.ts
 /** Navigator icons: one stroke family, so every arrow sits on the same line. */
 var svg = (d) => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 var ICON_BACK = svg("M15 18l-6-6 6-6");
@@ -29238,8 +29142,7 @@ async function setupPlanUi() {
 	window.algebenchPlanAvailable = true;
 	if (ui.activeId) openPanel();
 }
-//#endregion
-//#region src/object-picker.ts
+// src/object-picker.ts
 var PICK_PX = 20;
 var HIDE_DELAY = 600;
 var BTN_PX = 19;
@@ -30033,14 +29936,12 @@ function setupObjectPicker() {
 	}, { passive: true });
 	_canvas.addEventListener("pointerdown", () => hideBtnNow(), { passive: true });
 }
-//#endregion
-//#region src/graph-explorer/graph-type.ts
+// src/graph-explorer/graph-type.ts
 /** A class token Cytoscape (and CSS) can take: lowercase, kebab, bounded. */
 function classToken(s) {
 	return s.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "x";
 }
-//#endregion
-//#region src/graph-explorer/cy-elements.ts
+// src/graph-explorer/cy-elements.ts
 function toCyNode(node, adapter, position) {
 	const label = adapter.nodeLabel(node);
 	const def = {
@@ -30107,8 +30008,7 @@ function ringPlacement(anchor, count, occupied, opts = {}) {
 	});
 	return out;
 }
-//#endregion
-//#region src/graph-explorer/cy-view.ts
+// src/graph-explorer/cy-view.ts
 /** Fit never zooms in past this, so a handful of nodes isn't drawn huge. */
 var FIT_MAX_ZOOM = 1.5;
 var cytoscapePromise = null;
@@ -30930,8 +30830,7 @@ var CytoscapeGraphView = class {
 		}
 	}
 };
-//#endregion
-//#region src/graph-explorer/explorer.ts
+// src/graph-explorer/explorer.ts
 var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 var ICON = {
 	back: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 18l-6-6 6-6\"/></svg>",
@@ -31455,8 +31354,7 @@ var GraphExplorer = class {
 		this.canvas.focus();
 	}
 };
-//#endregion
-//#region src/graph-explorer/emitter.ts
+// src/graph-explorer/emitter.ts
 var Emitter = class {
 	constructor() {
 		this.handlers = /* @__PURE__ */ new Map();
@@ -31488,8 +31386,7 @@ var Emitter = class {
 		this.handlers.clear();
 	}
 };
-//#endregion
-//#region src/graph-explorer/view-model.ts
+// src/graph-explorer/view-model.ts
 var HISTORY_MAX = 50;
 var GraphViewModel = class {
 	constructor(engine, opts) {
@@ -31868,8 +31765,7 @@ var GraphViewModel = class {
 		if (stateChanged || p.nodesUpdated.length || p.edgesUpdated.length) this.emitState("data");
 	}
 };
-//#endregion
-//#region src/graph-explorer/graph-engine.ts
+// src/graph-explorer/graph-engine.ts
 var GraphValidationError = class extends Error {};
 var ID_MAX = 256;
 /** A stable id: non-empty, trimmed, bounded, no control characters. */
@@ -32166,8 +32062,7 @@ var GraphEngine = class {
 		p[kind].add(id);
 	}
 };
-//#endregion
-//#region src/graph-explorer/knowledge-model.ts
+// src/graph-explorer/knowledge-model.ts
 function createKnowledgeGraph() {
 	return new GraphEngine();
 }
@@ -32538,8 +32433,7 @@ function mergeIntoGraph(kg, parsed) {
 function conceptSearchText(id, c) {
 	return `${c.label} ${id} ${c.category ?? ""}`.toLowerCase();
 }
-//#endregion
-//#region src/graph-explorer/knowledge-adapter.ts
+// src/graph-explorer/knowledge-adapter.ts
 function escapeHtml$1(s) {
 	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
@@ -32764,8 +32658,7 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date()) {
 		at: now.toISOString()
 	};
 }
-//#endregion
-//#region src/graph-explorer/knowledge-app.ts
+// src/graph-explorer/knowledge-app.ts
 /** The single, app-wide knowledge store. Every explorer reads it; lessons and
 *  runtime integrations write it. */
 var knowledgeStore = createKnowledgeGraph();
@@ -33574,8 +33467,7 @@ function setupKnowledgeGraph() {
 		})
 	};
 }
-//#endregion
-//#region src/main.ts
+// src/main.ts
 window.algebenchIcons = {
 	ai: AI_ICON,
 	user: USER_ICON
@@ -33744,8 +33636,7 @@ Object.defineProperties(window, {
 		configurable: true
 	}
 });
-//#endregion
-//#region src/graph-panel/term-resolve.ts
+// src/graph-panel/term-resolve.ts
 var NOISE_COMMANDS = /* @__PURE__ */ new Set([
 	"left",
 	"right",
@@ -33878,8 +33769,7 @@ function resolveTermId(graph, termId, termText) {
 	}
 	return null;
 }
-//#endregion
-//#region src/graph-panel/d3-semantic-graph.ts
+// src/graph-panel/d3-semantic-graph.ts
 /**
 * D3SemanticGraphRenderer — renders a semantic graph model directly with D3.
 *
@@ -33919,10 +33809,10 @@ var _d3LoadPromise = null;
 function loadD3() {
 	if (_d3) return Promise.resolve(_d3);
 	if (_d3LoadPromise) return _d3LoadPromise;
-	_d3LoadPromise = __vitePreload(() => import(D3_CDN_URL).then((mod) => {
+	_d3LoadPromise = import(D3_CDN_URL).then((mod) => {
 		_d3 = mod;
 		return mod;
-	}), []);
+	});
 	_d3LoadPromise.catch(() => {
 		_d3LoadPromise = null;
 	});
@@ -35493,8 +35383,7 @@ var D3SemanticGraphRenderer = class {
 		return visited;
 	}
 };
-//#endregion
-//#region src/graph-panel/graph-panel.ts
+// src/graph-panel/graph-panel.ts
 /**
 * SemanticGraphPanel — reusable info panel + highlight + tooltip for semantic graph
 * Mermaid diagrams.
@@ -35958,8 +35847,7 @@ var SemanticGraphPanel = class SemanticGraphPanel {
 		return out;
 	}
 };
-//#endregion
-//#region src/graph-panel/sg-chart-script.ts
+// src/graph-panel/sg-chart-script.ts
 var SgChartScript = class {
 	/**
 	* @param {Object} graph - Semantic graph JSON ({ nodes, edges })
@@ -36039,8 +35927,7 @@ var SgChartScript = class {
 		}
 	}
 };
-//#endregion
-//#region src/graph-panel/sg-chart.ts
+// src/graph-panel/sg-chart.ts
 /**
 * SgChartManager — interactive Chart.js plots for semantic graph nodes.
 *
@@ -37154,8 +37041,7 @@ var SgChartManager = class {
 		if (this._legendPanel) this._legendPanel.remove();
 	}
 };
-//#endregion
-//#region src/graph-panel/fa-page.ts
+// src/graph-panel/fa-page.ts
 /**
 * The quiz's pre-answer hint ladder: what each successive hint may do. The
 * key step is always left to the learner — see `_renderProbe`.
@@ -39204,8 +39090,7 @@ var FunctionAnalysisManager = class {
 		this._restoreGraphChrome();
 	}
 };
-//#endregion
-//#region src/graph-view.ts
+// src/graph-view.ts
 var _currentGraphPanel = null;
 var _currentSemanticKey = null;
 var _activeStepForPanel = null;
@@ -41433,8 +41318,7 @@ function _buildGraphNodePayload(graph, nodeId) {
 	};
 }
 window.algebenchGetGraphPanelState = getGraphPanelState;
-//#endregion
-//#region src/coach/registry.ts
+// src/coach/registry.ts
 var coach = window.AlgeBenchCoach = window.AlgeBenchCoach || {
 	_steps: [],
 	register(s) {
@@ -41445,8 +41329,7 @@ var coach = window.AlgeBenchCoach = window.AlgeBenchCoach || {
 		return this._steps.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 	}
 };
-//#endregion
-//#region src/coach/steps/core.ts
+// src/coach/steps/core.ts
 coach.register([
 	{
 		id: "scenes-nav",
@@ -41723,8 +41606,7 @@ coach.register([
 		}
 	}
 ]);
-//#endregion
-//#region src/coach/coach.ts
+// src/coach/coach.ts
 var STEP_VERSION = 1;
 var LS = {
 	version: "algebench.coach.version",
@@ -42733,6 +42615,5 @@ window.AlgeBenchCoach.engine = {
 		log("reset tour progress");
 	}
 };
-//#endregion
 
 //# sourceMappingURL=index.js.map
