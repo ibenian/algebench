@@ -2,6 +2,8 @@
 // from the lesson as the Code panel reads them. No DOM: the scene tree's previews (step-preview.ts) and the scene's
 // actions (scene-actions.ts) both read through here.
 
+import { withoutIdentity } from '/visual-identity.js';
+
 export type PreviewKind = 'recipe' | 'structure';
 
 /** The slice of the lesson a preview reads: the step's code file, as the Code panel resolves it. */
@@ -72,7 +74,7 @@ export function sceneVisuals(spec: PreviewSpec, sceneIdx: number, kind: PreviewK
     const steps = spec.scenes?.[sceneIdx]?.steps?.length ?? 0, seen = new Set<string>(), out: {diagram: Diagram; path: string; step: number}[] = [];
     for (let j = -1; j < steps; j++) {
         const add = (diagram: Diagram, path: string, step: number) => {
-            const key = JSON.stringify(diagram);
+            const key = JSON.stringify(withoutIdentity(diagram));
             if (!seen.has(key)) {seen.add(key);out.push({diagram, path, step});}
         };
         if (kind === 'structure') for (const d of stepIllustrations(spec, sceneIdx, j)) add(d, '', j);

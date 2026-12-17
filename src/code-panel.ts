@@ -46,6 +46,7 @@ import type { CodePrompt } from '/code-prompts.js';
 import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES, sectionMap, mapRegion } from '/code-sections.js';
 import type { CodeSection, StructureMode, SectionMap } from '/code-sections.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
+import { rememberVisual } from '/visual-identity.js';
 import { ILLUSTRATION_PROMPTS, ILLUSTRATION_KINDS, ILLUSTRATION_PROMPT_KEY, illustrationPresetTopic, illustrationTopic, type IllustrationPrompt } from '/illustration-prompts.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
@@ -449,7 +450,8 @@ export function setupCodePanel(): void {
             if('reason' in made){label.textContent=`No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;dots.remove();return;}
             pending.remove();
             // The request it was drawn from goes with it (kept, pinned, in the notebook): its JSON view shows it.
-            const diagram={...made.diagram,[ILLUSTRATION_PROMPT_KEY]:`${topic}\n\n${context}`};
+            const diagram:typeof made.diagram={...made.diagram,[ILLUSTRATION_PROMPT_KEY]:`${topic}\n\n${context}`};
+            rememberVisual('illustration',diagram);
             window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:file.path,diagram}}));
         }finally{illustrating=false;illustrateBtn.disabled=false;}
     })();

@@ -7,6 +7,7 @@
       "language": "python",
       "source": "def kadane(nums):\n    current = nums[0]\n    best = nums[0]\n    for x in nums[1:]:\n        current = max(x, current + x)\n        best = max(best, current)\n    return best",
       "structure": {
+        "id": "illustration-8edd67054029e5379ffd7ed92c6ab5a3",
         "title": "Maximum subarray (Kadane)",
         "layout": "grid",
         "gap": "md",
@@ -99,6 +100,7 @@
       "language": "python",
       "source": "def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i",
       "structure": {
+        "id": "illustration-834c2709fff73136656814828af9894e",
         "title": "Two Sum — one pass with a hash map",
         "layout": "grid",
         "gap": "lg",
@@ -167,6 +169,7 @@
       "language": "python",
       "source": "class LRUCache:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.map = {}             # key -> node\n        self.head = Node()        # most recent after head\n        self.tail = Node()        # least recent before tail\n        self.head.next, self.tail.prev = self.tail, self.head\n\n    def get(self, key):\n        node = self.map.get(key)\n        if node is None:\n            return -1\n        self._move_to_front(node)\n        return node.val",
       "structure": {
+        "id": "illustration-14d924e229f71d541263b2783300f0be",
         "title": "LRU cache — hash map + doubly linked list",
         "gap": "lg",
         "items": [
@@ -238,6 +241,7 @@
       "language": "python",
       "source": "def binary_search(nums, target):\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1",
       "structure": {
+        "id": "illustration-ae339601cb9f80e9adbc0ed2e57af817",
         "title": "Binary search — halving the candidates",
         "layout": "row",
         "gap": "lg",
@@ -283,6 +287,7 @@
       "language": "python",
       "source": "from collections import deque\n\ndef bfs(graph, start):\n    visited = {start}\n    queue = deque([start])\n    order = []\n    while queue:\n        v = queue.popleft()\n        order.append(v)\n        for w in graph[v]:\n            if w not in visited:\n                visited.add(w)\n                queue.append(w)\n    return order",
       "structure": {
+        "id": "illustration-20d576bd500fb62e509bfc3599ea1504",
         "title": "Breadth-first search",
         "layout": "row",
         "gap": "lg",
@@ -351,6 +356,7 @@
       "language": "python",
       "source": "import heapq\n\nh = []\nfor x in [5, 9, 7, 12, 10, 8]:\n    heapq.heappush(h, x)\nsmallest = h[0]          # the root\n# children of h[i] are h[2*i + 1] and h[2*i + 2]",
       "structure": {
+        "id": "illustration-26c8d5ca85fc1efe5e2264448010df7f",
         "title": "A min-heap is an array read as a tree",
         "gap": "lg",
         "items": [
@@ -398,6 +404,7 @@
       "language": "python",
       "source": "# Linear structures: arrays, strings, stacks, queues, deques, sets, maps, matrices.",
       "structure": {
+        "id": "illustration-f5dda793f2cae96fff047a835c1f02f6",
         "title": "Linear structures",
         "layout": "grid",
         "columns": 2,
@@ -525,6 +532,7 @@
       "language": "python",
       "source": "# Linked and hierarchical structures: linked lists, trees, tries, heaps, graphs.",
       "structure": {
+        "id": "illustration-e97deecb6427f5d9123de8eb0d87d376",
         "title": "Linked and hierarchical structures",
         "layout": "grid",
         "columns": 2,
@@ -639,6 +647,7 @@
       "language": "python",
       "source": "# Free-form primitives: boxes, records, text and expressions, groups, and every connection style.",
       "structure": {
+        "id": "illustration-0473045dc59c366cbad61e0f4e16b13f",
         "title": "Primitives and connections",
         "gap": "lg",
         "items": [
@@ -749,6 +758,7 @@
       "language": "python",
       "source": "def prefix_indices(nums):\n    n = len(nums)\n    prefix = [0] * (n + 1)  # one more entry than nums\n    for m in range(1, n + 1):  # m: how many numbers are summed\n        last = m - 1  # the last index that prefix[m] covers\n        prefix[m] = prefix[m - 1] + nums[last]\n    return prefix",
       "structure": {
+        "id": "illustration-3b3b64483be5eed9834ff131f174bd34",
         "title": "nums, and prefix below it: what prefix[3] covers",
         "gap": "lg",
         "items": [
@@ -785,6 +795,7 @@
       "language": "python",
       "source": "def range_sum_wrong(prefix, i, j):\n    return prefix[j] - prefix[i]  # wrong: stops before nums[j]\n\n\ndef range_sum_fixed(prefix, i, j):\n    return prefix[j + 1] - prefix[i]  # fixed: through nums[j]",
       "structure": {
+        "id": "illustration-a30b6ff3d395d4c9579981f1a01f07c5",
         "title": "range_sum(prefix, 2, 5): one index off, then fixed",
         "gap": "lg",
         "items": [
@@ -832,6 +843,7 @@
       "language": "python",
       "source": "def dict_lookup(nums):\n    seen = {}\n    for i, num in enumerate(nums):\n        seen[num] = i  # key: the number; value: its index\n    num = nums[1]\n    stored = num in seen  # \"in\" asks about keys: was this number stored?\n    index = seen[num]  # the value under that key: where the number sits\n    wrong_way = index in seen  # an index is not a key: False here\n    return index",
       "structure": {
+        "id": "illustration-267509b2da5bb96918a1adcbbc70abf8",
         "title": "seen: number → index",
         "gap": "lg",
         "items": [
@@ -881,6 +893,7 @@
       "language": "python",
       "source": "def two_sum_too_early(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        seen[num] = i  # wrong: recorded before the lookup\n        other = target - num\n        if other in seen:\n            return [seen[other], i]\n    return []",
       "structure": {
+        "id": "illustration-fdeca15759fdc64228dc4a0cd62b3c00",
         "title": "two_sum_too_early(nums, 22): recorded before the lookup",
         "gap": "lg",
         "items": [
@@ -931,6 +944,7 @@
       "language": "python",
       "source": "def build_prefix(nums):\n    prefix = [0]\n    for k, x in enumerate(nums):\n        prefix.append(prefix[-1] + x)\n    return prefix\n\ndef range_sum(prefix, i, j):\n    return prefix[j + 1] - prefix[i]",
       "structure": {
+        "id": "illustration-727f8ec06132c614e8244ec08f663d72",
         "title": "Running totals: range_sum(prefix, 2, 5)",
         "gap": "lg",
         "items": [
@@ -970,6 +984,7 @@
       "language": "python",
       "source": "def two_sum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        other = target - num\n        if other in seen:\n            return [seen[other], i]\n        seen[num] = i\n    return []\n\ndef subarray_sum(nums, target):\n    count = {0: 1}  # Pretend we've seen sum = 0 once before starting.\n    running_sum = subarray_count = 0\n    for num in nums:\n        running_sum += num\n        subarray_count += count.get(running_sum - target, 0)\n        count[running_sum] = count.get(running_sum, 0) + 1\n    return subarray_count",
       "structure": {
+        "id": "illustration-f376c423b80d9337a68e36cfad94a38b",
         "title": "Remember what you have seen",
         "gap": "lg",
         "items": [

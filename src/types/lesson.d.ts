@@ -2999,6 +2999,10 @@ export interface VirtualTime {
  */
 export interface StructureDiagram {
   /**
+   * Names this illustration, unique across every lesson, whatever its place or content becomes (docs/visual-identity.md). Written by scripts/stamp_visual_ids.py or the lesson's builder, never by hand.
+   */
+  id?: string;
+  /**
    * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
    */
   type?: string;
@@ -5748,6 +5752,10 @@ export interface StructureHighlight {
  */
 export interface StructureDiagram1 {
   /**
+   * Names this illustration, unique across every lesson, whatever its place or content becomes (docs/visual-identity.md). Written by scripts/stamp_visual_ids.py or the lesson's builder, never by hand.
+   */
+  id?: string;
+  /**
    * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
    */
   type?: string;
@@ -6071,6 +6079,10 @@ export interface CodeFile {
  */
 export interface StructureDiagram2 {
   /**
+   * Names this illustration, unique across every lesson, whatever its place or content becomes (docs/visual-identity.md). Written by scripts/stamp_visual_ids.py or the lesson's builder, never by hand.
+   */
+  id?: string;
+  /**
    * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
    */
   type?: string;
@@ -6132,6 +6144,10 @@ export interface StructureDiagram2 {
  * A declarative diagram of the data structures a piece of code works on (docs/structure-diagrams.md). Authors say what to draw and how it relates; the engine decides geometry, routing and styling.
  */
 export interface StructureDiagram3 {
+  /**
+   * Names this illustration, unique across every lesson, whatever its place or content becomes (docs/visual-identity.md). Written by scripts/stamp_visual_ids.py or the lesson's builder, never by hand.
+   */
+  id?: string;
   /**
    * What kind of picture it is, in a word: state, sequence, flow, decision, comparison, timeline… Any name; shown as a tag beside the title. It does not change how the diagram is drawn.
    */

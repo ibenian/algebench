@@ -1,5 +1,6 @@
 // The thread scenarios: each shows what it claims (the problem happens, the fix prevents it), together they cover the
 // concurrency concepts, the scheduler is deterministic, and the committed lesson is what the generator makes.
+import { stampLesson } from '../../../src/visual-identity.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -115,7 +116,9 @@ test('the scheduler is deterministic and refuses a schedule that runs a blocked 
 
 test('the committed lesson is what the generator makes', () => {
     const committed = JSON.parse(readFileSync(new URL('../../../scenes/draft/test-threads.json', import.meta.url), 'utf8'));
-    assert.deepEqual(committed, JSON.parse(JSON.stringify(lesson())));
+    const made = JSON.parse(JSON.stringify(lesson()));
+    stampLesson(made, 'test-threads');   // build.py names its illustrations as it writes it
+    assert.deepEqual(committed, made);
 });
 
 test('thread-safe LRU: one lock guards map and list; T2 waits while T1 holds it, and the cache ends consistent', () => {

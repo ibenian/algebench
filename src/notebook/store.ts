@@ -6,6 +6,7 @@
  */
 import type { Notebook } from './model.js';
 import type { ConceptProgress } from './progress.js';
+import { stampNotebook } from '/visual-identity.js';
 
 const DB_NAME = 'algebench-notebook';
 const DB_VERSION = 1;
@@ -49,6 +50,8 @@ const usableNotebook = (r: unknown): r is Notebook => {
     const o = r as Notebook | null;
     return !!o && typeof o.id === 'string' && typeof o.name === 'string' && Array.isArray(o.cells);
 };
+/** A notebook as read: its illustrations and animations kept before they had ids get their own now. */
+const named = (nb: Notebook): Notebook => { stampNotebook(nb);return nb; };
 const usableProgress = (r: unknown): r is ConceptProgress => {
     const o = r as ConceptProgress | null;
     return !!o && typeof o.concept === 'string' && Array.isArray(o.applied);
@@ -85,11 +88,11 @@ export function createNotebookStore(factory: IDBFactory | undefined = globalThis
     return {
         async list() {
             const all = await read(NOTEBOOKS, s => s.getAll() as IDBRequest<unknown[]>);
-            return all.filter(usableNotebook).sort((a, b) => b.updatedAt - a.updatedAt);
+            return all.filter(usableNotebook).map(named).sort((a, b) => b.updatedAt - a.updatedAt);
         },
         async get(id) {
             const r = await read(NOTEBOOKS, s => s.get(id) as IDBRequest<unknown>);
-            return usableNotebook(r) ? r : null;
+            return usableNotebook(r) ? named(r) : null;
         },
         save: nb => write(NOTEBOOKS, s => { s.put(nb); }),
         delete: id => write(NOTEBOOKS, s => { s.delete(id); }),

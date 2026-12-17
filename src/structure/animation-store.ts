@@ -11,6 +11,7 @@
  * refuses IndexedDB makes every call reject (pinning then only keeps it on screen).
  */
 import type { Animation } from './animation.js';
+import { stampPin, withoutIdentity, type VisualContent } from '/visual-identity.js';
 
 const DB_NAME = 'algebench-animations';
 const DB_VERSION = 2;
@@ -40,6 +41,8 @@ export interface AnimationStore {
     list(at: AnimationPlace): Promise<PinnedAnimation[]>;
     /** Everything pinned anywhere in `lesson`, newest first. */
     listLesson(lesson: string): Promise<PinnedAnimation[]>;
+    /** Every pin, in every lesson. */
+    all(): Promise<PinnedAnimation[]>;
     /** The pin with this id, if it is kept. */
     get(id: string): Promise<PinnedAnimation | null>;
     save(rec: PinnedAnimation): Promise<void>;
@@ -51,11 +54,11 @@ export interface AnimationStore {
 
 export const whereOf = (at: AnimationPlace): string => `${at.lesson}|${at.place}`;
 
-/** A pin's id from the animation itself (FNV-1a over its JSON): the same animation, pinned again from wherever it is
+/** A pin's key from the animation itself (FNV-1a over its JSON, without its own id): the same animation, pinned again from wherever it is
  *  drawn (a notebook cell drawn anew), is the same pin, found again and never kept twice. */
 export function pinIdOf(animation: unknown): string {
     let h = 0x811c9dc5;
-    for (const ch of JSON.stringify(animation ?? null)) { h ^= ch.charCodeAt(0);h = Math.imul(h, 0x01000193) >>> 0; }
+    for (const ch of JSON.stringify(withoutIdentity(animation) ?? null)) { h ^= ch.charCodeAt(0);h = Math.imul(h, 0x01000193) >>> 0; }
     return `anim-c${h.toString(36)}`;
 }
 
@@ -73,6 +76,9 @@ const usable = (r: unknown): r is PinnedAnimation => {
     const o = r as PinnedAnimation | null;
     return !!o && typeof o.id === 'string' && typeof o.where === 'string' && !!o.animation && Array.isArray(o.animation.steps);
 };
+
+/** A record as read: what was pinned before animations had ids gets its own now. */
+const named = (r: PinnedAnimation): PinnedAnimation => { stampPin('animation', r, r.animation as unknown as VisualContent);return r; };
 
 export function createAnimationStore(factory: IDBFactory | undefined = globalThis.indexedDB): AnimationStore {
     let db: Promise<IDBDatabase> | null = null;
@@ -97,17 +103,21 @@ export function createAnimationStore(factory: IDBFactory | undefined = globalThi
         async list(at) {
             const tx = (await conn()).transaction(STORE, 'readonly');
             const all = await promised(tx.objectStore(STORE).index('where').getAll(whereOf(at)) as IDBRequest<unknown[]>);
-            return all.filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+            return all.filter(usable).map(named).sort((a, b) => b.savedAt - a.savedAt);
+        },
+        async all() {
+            const tx = (await conn()).transaction(STORE, 'readonly');
+            return (await promised(tx.objectStore(STORE).getAll() as IDBRequest<unknown[]>)).filter(usable).map(named);
         },
         async listLesson(lesson) {
             const tx = (await conn()).transaction(STORE, 'readonly');
             const all = await promised(tx.objectStore(STORE).getAll() as IDBRequest<unknown[]>);
-            return all.filter(usable).filter(r => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
+            return all.filter(usable).filter(r => r.lesson === lesson).map(named).sort((a, b) => b.savedAt - a.savedAt);
         },
         async get(id) {
             const tx = (await conn()).transaction(STORE, 'readonly');
             const r = await promised(tx.objectStore(STORE).get(id) as IDBRequest<unknown>);
-            return usable(r) ? r : null;
+            return usable(r) ? named(r) : null;
         },
         async save(rec) {
             const tx = (await conn()).transaction(STORE, 'readwrite');

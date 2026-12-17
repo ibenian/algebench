@@ -69,7 +69,7 @@ export type CodeMark = 'underline' | 'circle' | 'point';
 export interface CodeLines { from: number; to: number; mark?: CodeMark }
 export interface AnimStep { say: string; speaker?: string; actions: Action[]; save?: string; go?: string; line?: CodeLines }
 /** `code`: the file its steps' lines are in (the code panel follows them as it plays). */
-export interface Animation { title?: string; scene: Raw; steps: AnimStep[]; code?: {path: string} }
+export interface Animation { /** What names it (visual-identity.ts). */ id?: string; title?: string; scene: Raw; steps: AnimStep[]; code?: {path: string} }
 
 /** A planned animation: its frames (the first is the scene as it starts), and each step's span of them. */
 export interface Plan {

@@ -891,6 +891,7 @@
         {"line": 4, "col": 16, "endCol": 42, "text": "`i + 1, …, farthest`: one landing per jump length. Empty when `farthest` is `i`."}
       ],
       "structure": {
+        "id": "illustration-32e967c9d0170def178f9e036d3c3a02",
         "title": "landings: from 0, one jump lands on 1..3; from 3, nowhere",
         "layout": "column",
         "gap": "md",
@@ -924,6 +925,7 @@
         "caption": "nums[i] is the LONGEST jump, so every index after i up to i + nums[i] can be landed on. A 0 lands nowhere: a trap."
       },
       "recipe": {
+        "id": "illustration-ef2ce66bd22629ed791e7fe2dcee9d54",
         "title": "landings: where one jump from i can land",
         "layout": "column",
         "gap": "md",
@@ -977,6 +979,7 @@
         {"line": 7, "col": 11, "endCol": 29, "text": "A whole new chain of calls, even when the same `k` was asked about before."}
       ],
       "structure": {
+        "id": "illustration-ba1b748a136285839fce2d16ef5d7e68",
         "title": "can_reach: every jump tried, and each landing asked again; amber ones were asked before",
         "layout": "column",
         "gap": "md",
@@ -1053,6 +1056,7 @@
         "caption": "Each call asks again about every landing, and nothing is remembered, so the same index is asked about over and over: the counts double."
       },
       "recipe": {
+        "id": "illustration-81cbefbc7e81ea4eddf32c845efaf502",
         "title": "can_reach: try every jump, ask again from each landing",
         "layout": "column",
         "gap": "md",
@@ -1162,6 +1166,7 @@
         {"line": 8, "col": 15, "endCol": 22, "text": "Where the recursion made the call `can_reach(nums, k)`, this reads the stored answer."}
       ],
       "structure": {
+        "id": "illustration-3f15ebaa5eaf593ce233418b81f819ce",
         "title": "can_jump_table: good[4] from the entries of its landings, to its right",
         "layout": "column",
         "gap": "md",
@@ -1210,6 +1215,7 @@
         "caption": "Only 8 questions exist, one per index, and each needs only entries to its right. Each is stored once; a call becomes a lookup. O(n²)."
       },
       "recipe": {
+        "id": "illustration-77066d4904cc3d82c1baa06ca5dcbb0e",
         "title": "can_jump_table: good[i], filled from the right",
         "layout": "column",
         "gap": "md",
@@ -1310,6 +1316,7 @@
         {"line": 5, "col": 11, "endCol": 30, "text": "The longest jump from `i` reaches goal, so a jump lands exactly on it. If not, every good index is out of reach too."}
       ],
       "structure": {
+        "id": "illustration-a2278aef3500dc22b6f4b9993b7db37c",
         "title": "can_jump_goal: goal = 4, the leftmost index the end can be reached from",
         "layout": "column",
         "gap": "md",
@@ -1355,6 +1362,7 @@
         "caption": "If i cannot land on the nearest good index, it lands on no good index at all. So keep that one number, goal, and walk from the right."
       },
       "recipe": {
+        "id": "illustration-c91a0dd62a30eb187f36968769be92df",
         "title": "can_jump_goal: keep the leftmost good index",
         "layout": "column",
         "gap": "md",
@@ -1430,6 +1438,7 @@
         {"line": 7, "col": 16, "endCol": 39, "text": "`i` is reachable, so its longest jump stretches the run, if it goes farther."}
       ],
       "structure": {
+        "id": "illustration-0212221e7ce62b4eea29bd4978360b15",
         "title": "can_jump_reach: the indices reachable from 0 are the run 0..3",
         "layout": "column",
         "gap": "md",
@@ -1461,6 +1470,7 @@
         "caption": "A shorter last jump lands on any index before i, so the reachable indices never have a gap. One number, reach, is the whole set."
       },
       "recipe": {
+        "id": "illustration-a96d01e066f9c62263f00d9d35cdb128",
         "title": "can_jump_reach: carry the end of the reachable run",
         "layout": "column",
         "gap": "md",
@@ -1536,6 +1546,7 @@
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too; 0 allows none."}
       ],
       "structure": {
+        "id": "illustration-03c4212b1d51687c5df30d6b56a61ebf",
         "title": "False: the run stops at 3, short of 7",
         "layout": "row",
         "gap": "lg",
@@ -1566,6 +1577,7 @@
         "caption": "Every version gives this answer: by trying every jump, by a table, by the nearest good index, and by the farthest reach."
       },
       "recipe": {
+        "id": "illustration-e47de3b473761c9f34dd601e111b9817",
         "title": "can_jump_reach: carry the end of the reachable run",
         "layout": "column",
         "gap": "md",
@@ -1636,6 +1648,7 @@
         {"line": 3, "col": 11, "endCol": 23, "text": "Every index after `j` up to `far`: the longest jump, and every shorter one."}
       ],
       "structure": {
+        "id": "illustration-ff7d04f9f0c41891814beaef03c129b2",
         "title": "can_land: from index 1, a jump lands on 2..4",
         "layout": "column",
         "gap": "md",
@@ -1668,6 +1681,7 @@
         "caption": "nums[j] is the LONGEST jump from j, so every index after j up to j + nums[j] can be landed on. j < i <= far is the whole test."
       },
       "recipe": {
+        "id": "illustration-cf50fb24d552522c363404734a619c94",
         "title": "can_land: can a jump from j land on i?",
         "layout": "column",
         "gap": "md",
@@ -1722,6 +1736,7 @@
         {"line": 7, "col": 29, "endCol": 48, "text": "The fewest jumps to `j`, worked out by a whole new chain of calls even when it was worked out before, plus the one jump from `j` to `i`."}
       ],
       "structure": {
+        "id": "illustration-7ee57ef3e733499c03cde356f0b590c4",
         "title": "fewest: the questions behind \"the fewest jumps to 4\"; amber ones were asked before",
         "layout": "column",
         "gap": "md",
@@ -1809,6 +1824,7 @@
         "caption": "Each question asks again about every earlier index that can jump to it, and nothing is remembered, so the same questions come back over and over."
       },
       "recipe": {
+        "id": "illustration-92f199a24e23c23ad7960bd1316f0f01",
         "title": "fewest: ask every j that can jump to i",
         "layout": "column",
         "gap": "md",
@@ -1988,6 +2004,7 @@
         {"line": 5, "col": 15, "endCol": 16, "text": "No answer needs `n` jumps (n − 1 is the most), so the first real candidate replaces it."}
       ],
       "structure": {
+        "id": "illustration-49f15aa36ba0ad3a5a55cef25be93e84",
         "title": "min_jumps_table: dp[4] from the earlier entries that can land on 4",
         "layout": "column",
         "gap": "md",
@@ -2032,6 +2049,7 @@
         "caption": "Only 7 different questions exist, one per index: each answer is stored once and every later ask is a lookup. O(n²): every i still checks every j before it."
       },
       "recipe": {
+        "id": "illustration-9558d530438d3d9577f4c40f6d179f2c",
         "title": "min_jumps_table: answers in a table, left to right",
         "layout": "column",
         "gap": "md",
@@ -2197,6 +2215,7 @@
         {"line": 11, "col": 15, "endCol": 28, "text": "Only the FIRST arrival counts: the queue hands out indices nearest first, so a later arrival is never shorter."}
       ],
       "structure": {
+        "id": "illustration-6b78360ddbc1a89fdb8d9dd30707179f",
         "title": "min_jumps_bfs: indices by distance from 0, each under the index that first reached it",
         "layout": "column",
         "gap": "md",
@@ -2246,6 +2265,7 @@
         "caption": "Jumps are moves of equal cost, so the fewest jumps is a shortest path. Look at the rows: each layer is a run of neighbouring indices."
       },
       "recipe": {
+        "id": "illustration-d64c1024f3218ddcf58968ab0257cc74",
         "title": "min_jumps_bfs: breadth-first from index 0",
         "layout": "column",
         "gap": "md",
@@ -2377,6 +2397,7 @@
         {"line": 9, "col": 21, "endCol": 33, "text": "The next layer: every index past this one that some index of it can land on. An unbroken run, because any index up to `far` can be landed on."}
       ],
       "structure": {
+        "id": "illustration-6c7ad0195010b2f380fa7384d7bb78d4",
         "title": "min_jumps_layers: each layer is start..end, 3 jumps",
         "layout": "column",
         "gap": "md",
@@ -2406,6 +2427,7 @@
         "caption": "A shorter jump is always allowed, so distance never drops: each layer is an unbroken run. The next one ends at the largest i + nums[i] over this one."
       },
       "recipe": {
+        "id": "illustration-02392233537de2b5954323f9896c6caa",
         "title": "min_jumps_layers: one layer of indices per jump",
         "layout": "column",
         "gap": "md",
@@ -2499,6 +2521,7 @@
         {"line": 9, "col": 20, "endCol": 43, "text": "A running maximum, never reset: landings found in earlier layers are no farther than this layer's."}
       ],
       "structure": {
+        "id": "illustration-6342d84b826d87d26aeeca98aae911d2",
         "title": "min_jumps_frontier: layer 1 is scanned; the next one ends at reach = 4",
         "layout": "column",
         "gap": "md",
@@ -2539,6 +2562,7 @@
         "caption": "i never goes back: it already stands on the next layer's start. One running maximum, reach, is the next layer's end. O(n)."
       },
       "recipe": {
+        "id": "illustration-207ade6a8a61630cbd69d514071f4bd1",
         "title": "min_jumps_frontier: the layers as two numbers",
         "layout": "column",
         "gap": "md",
@@ -2635,6 +2659,7 @@
         {"line": 7, "col": 11, "endCol": 19, "text": "The walk is on the last index of the current layer: every index in it has been scanned, so `reach` is final for it. If the end might be unreachable, check `i > reach` before this and stop."}
       ],
       "structure": {
+        "id": "illustration-9c0cddf1e5465956e3c1370818cab429",
         "title": "min_jumps_one_pass: a jump is counted at i = 0, 2, 4",
         "layout": "column",
         "gap": "md",
@@ -2670,6 +2695,7 @@
         "caption": "When i reaches end, the layer is scanned: count a jump and move end to reach. One loop, two numbers. O(n) time, O(1) space."
       },
       "recipe": {
+        "id": "illustration-1fce80f6ebbfda9f77fee5c267aaab11",
         "title": "min_jumps_one_pass: one loop, two numbers",
         "layout": "column",
         "gap": "md",
@@ -2760,6 +2786,7 @@
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."}
       ],
       "structure": {
+        "id": "illustration-349683032a065321e04407392af0ca0a",
         "title": "3 jumps: 0 → 1 → 4 → 6",
         "layout": "row",
         "gap": "lg",
@@ -2791,6 +2818,7 @@
         "caption": "Every version finds the same answer: by asking again, by a table, by a search, and by layers kept as two numbers."
       },
       "recipe": {
+        "id": "illustration-60c2d113941a0216b2d8c2d212eeb8b1",
         "title": "min_jumps_one_pass: one loop, two numbers",
         "layout": "column",
         "gap": "md",
@@ -2863,6 +2891,7 @@
         {"line": 2, "col": 12, "endCol": 38, "text": "The lower wall: water higher than it would run off over it."}
       ],
       "structure": {
+        "id": "illustration-4df544a2a9abc484af616d043e26de9d",
         "title": "water_at: bar 1 between walls of 3 and 4",
         "layout": "row",
         "gap": "lg",
@@ -2936,6 +2965,7 @@
         "caption": "Water over a bar stands at the LOWER of its two walls (it spills over that one), less the bar. Each wall counts the bar itself."
       },
       "recipe": {
+        "id": "illustration-66b2d00e46fd45318cbca5f27cec09d2",
         "title": "water_at: the water over one bar",
         "layout": "column",
         "gap": "md",
@@ -2992,6 +3022,7 @@
         {"line": 11, "col": 17, "endCol": 45, "text": "The rule from the prep step. Never negative: both walls count bar `i` itself."}
       ],
       "structure": {
+        "id": "illustration-3d5791d0d7e1f81db880975ecc422825",
         "title": "trap_brute: bar 2 scans both ways for its walls, and so does every other bar",
         "layout": "column",
         "gap": "md",
@@ -3119,6 +3150,7 @@
         "caption": "Each row rescans from scratch: bar 3's left scan rereads all of bar 2's, plus one bar. Nothing is kept between rows."
       },
       "recipe": {
+        "id": "illustration-0ca68b90eb3e0f50d0fd7e3f90f43aa5",
         "title": "trap_brute: scan both ways for every bar",
         "layout": "column",
         "gap": "md",
@@ -3301,6 +3333,7 @@
         {"line": 11, "col": 13, "endCol": 33, "text": "From the second-last bar down to 0: each right wall needs the one to its right first."}
       ],
       "structure": {
+        "id": "illustration-47c7f869be1a76aa0e6dbe1f509ba834",
         "title": "trap_prefix: each wall from the one before it",
         "layout": "column",
         "gap": "md",
@@ -3381,6 +3414,7 @@
         "caption": "left[i] = max(left[i − 1], height[i]): one read per entry, not a scan. right[] is the same from the other end. O(n) time, O(n) space."
       },
       "recipe": {
+        "id": "illustration-a5c0ab7227900815a06f977e6a28c286",
         "title": "trap_prefix: both walls from two tables",
         "layout": "column",
         "gap": "md",
@@ -3478,6 +3512,7 @@
         {"line": 12, "col": 15, "endCol": 35, "text": "The same update as `left[i] = max(left[i − 1], height[i])`, kept in one number because only the latest value is ever read."}
       ],
       "structure": {
+        "id": "illustration-2907c9593663f69bfc0dd41cdf879301",
         "title": "trap_one_table: at bar 3, left is one number",
         "layout": "column",
         "gap": "md",
@@ -3528,6 +3563,7 @@
         "caption": "The pass reads left[i] in the order it was written, once each, so one running maximum does: left = max(left, height[i])."
       },
       "recipe": {
+        "id": "illustration-b4efd5a081e0eab26d8c691504060e11",
         "title": "trap_one_table: right walls in a table, left wall carried",
         "layout": "column",
         "gap": "md",
@@ -3630,6 +3666,7 @@
         {"line": 5, "col": 10, "endCol": 22, "text": "The bar where the pointers meet is a tallest bar (the taller side never moves past one), so it holds no water and is not visited."}
       ],
       "structure": {
+        "id": "illustration-5cde6372b9d9c7e3b55d2c0263fdb71a",
         "title": "trap_two_pointers: left_max 3 <= right_max 4, so bar 1 is settled by 3",
         "layout": "column",
         "gap": "md",
@@ -3718,6 +3755,7 @@
         "caption": "Bar 4 on the right is already 4 tall, so bar 1's true right wall is at least 4: only left_max decides it. No table needed."
       },
       "recipe": {
+        "id": "illustration-4d4480305840a353eec5596c110ef9e1",
         "title": "trap_two_pointers: settle the side with the lower wall",
         "layout": "column",
         "gap": "md",
@@ -3841,6 +3879,7 @@
         {"name": "height", "text": "`height[i]`: how tall bar i is. Each bar is one unit wide."}
       ],
       "structure": {
+        "id": "illustration-480c7fd58ae35ff316d37681395d872b",
         "title": "10 units of water",
         "layout": "row",
         "gap": "lg",
@@ -3901,6 +3940,7 @@
         "caption": "Every version finds these same walls: by scanning, by tables, by one table and a running max, and by two pointers that settle the lower side."
       },
       "recipe": {
+        "id": "illustration-27f617641312d51a3dcce671706d5211",
         "title": "trap_two_pointers: settle the side with the lower wall",
         "layout": "column",
         "gap": "md",
@@ -3994,6 +4034,7 @@
         {"line": 3, "col": 13, "endCol": 28, "text": "`i, i + 1, …, j`: `j − i + 1` numbers."}
       ],
       "structure": {
+        "id": "illustration-fcc34584306426be651a2c4acc29d6a0",
         "title": "subarray_sum: the numbers from i = 2 to j = 4, added up",
         "layout": "column",
         "gap": "md",
@@ -4026,6 +4067,7 @@
         "caption": "A subarray is a run of neighbours, at least one number long. Its sum is every number from i to j."
       },
       "recipe": {
+        "id": "illustration-8837fad2f54d0b171dc4dae664412e1b",
         "title": "subarray_sum: add up nums[i..j]",
         "layout": "column",
         "gap": "md",
@@ -4104,6 +4146,7 @@
         {"line": 3, "col": 11, "endCol": 18, "text": "The sum of the subarray `0..0`. Starting at 0 would be wrong when every number is negative."}
       ],
       "structure": {
+        "id": "illustration-8fd8e7f1f2101a71114294ef604c9b18",
         "title": "max_subarray_brute: every (i, j) added up from scratch, the largest kept",
         "layout": "column",
         "gap": "md",
@@ -4212,6 +4255,7 @@
         "caption": "Every cell is one subarray, added up on its own. The largest is 4, at i = 2, j = 4."
       },
       "recipe": {
+        "id": "illustration-32d8cdcce1bd350cc522d12c7e05f20f",
         "title": "max_subarray_brute: sum every subarray from scratch",
         "layout": "column",
         "gap": "md",
@@ -4440,6 +4484,7 @@
         {"line": 7, "col": 12, "endCol": 28, "text": "Where the base solution added `j − i + 1` numbers, this adds ONE: the sum of `i..j − 1` is already in `total`."}
       ],
       "structure": {
+        "id": "illustration-5f9f977e8b40a9426ae0fbae71bf14a5",
         "title": "max_subarray_running: each row of sums is one running total",
         "layout": "column",
         "gap": "md",
@@ -4543,6 +4588,7 @@
         "caption": "The sum of i..j + 1 is the sum of i..j plus nums[j + 1]: walk j along the row, adding one number each time."
       },
       "recipe": {
+        "id": "illustration-07679333eea74339dff28195b9a046bf",
         "title": "max_subarray_running: one running total per start",
         "layout": "column",
         "gap": "md",
@@ -4698,6 +4744,7 @@
         {"line": 9, "col": 17, "endCol": 36, "text": "After the comparison: this prefix may be subtracted only for later ends."}
       ],
       "structure": {
+        "id": "illustration-f75b8768bd5cde7f95e51b990f3a2919",
         "title": "max_subarray_prefix: the best sum ending at j is prefix minus the lowest prefix before it",
         "layout": "column",
         "gap": "md",
@@ -4747,6 +4794,7 @@
         "caption": "sum(i..j) = prefix(j + 1) − prefix(i). For a fixed end j, the largest sum takes the lowest prefix(i) with i ≤ j: carry it as you go."
       },
       "recipe": {
+        "id": "illustration-0627632588a55445bdf5e2546d379e3d",
         "title": "max_subarray_prefix: prefix minus the lowest prefix",
         "layout": "column",
         "gap": "md",
@@ -4849,6 +4897,7 @@
         {"line": 6, "col": 17, "endCol": 47, "text": "`nums[j]` alone, or the best subarray ending at `j − 1` extended by `nums[j]`. The first wins exactly when `ending` was negative."}
       ],
       "structure": {
+        "id": "illustration-c6125ba5a9421107d403e121bcf1bfd7",
         "title": "max_subarray_kadane: the best sum ending at j extends the one before it, or starts again",
         "layout": "column",
         "gap": "md",
@@ -4897,6 +4946,7 @@
         "caption": "ending = max(nums[j], ending + nums[j]). A negative running sum never helps: drop it and start at j. It is prefix − lowest, one number."
       },
       "recipe": {
+        "id": "illustration-5d67fd639b65aa40e1a782afbc000bc5",
         "title": "max_subarray_kadane: extend, or start again",
         "layout": "column",
         "gap": "md",
@@ -4978,6 +5028,7 @@
         {"name": "nums", "text": "`nums`: the list of numbers, negative ones included. A subarray is a run of neighbours in it, at least one long."}
       ],
       "structure": {
+        "id": "illustration-22bc985ab7e5e13c23e0129bba4797dd",
         "title": "4: the largest sum, from 2 to 4",
         "layout": "row",
         "gap": "lg",
@@ -5007,6 +5058,7 @@
         "caption": "Every version finds this run: by adding every subarray, by running totals, by the lowest prefix, and by extending or starting again."
       },
       "recipe": {
+        "id": "illustration-a8bc51d6a0e17763e8e7345ad31abadc",
         "title": "max_subarray_kadane: extend, or start again",
         "layout": "column",
         "gap": "md",
@@ -5079,6 +5131,7 @@
         {"line": 4, "col": 11, "endCol": 23, "text": "Has this character been read before, in this substring? A set answers in O(1)."}
       ],
       "structure": {
+        "id": "illustration-5f2f9c0e3c15c08a36d36e205bb71351",
         "title": "all_distinct: s[1..4] = \"bcdc\" meets c twice",
         "layout": "row",
         "gap": "lg",
@@ -5111,6 +5164,7 @@
         "caption": "Read the substring left to right into a set. A character already in the set is a repeat: False. None met: True."
       },
       "recipe": {
+        "id": "illustration-6062a22cddff6a48b833992adb5712b4",
         "title": "all_distinct: is s[i..j] free of repeats?",
         "layout": "column",
         "gap": "md",
@@ -5212,6 +5266,7 @@
         {"line": 6, "col": 12, "endCol": 24, "text": "A fresh set for every (i, j): the check of `s[i..j]` reads `s[i..j − 1]` again, though the last check just did."}
       ],
       "structure": {
+        "id": "illustration-43c1e46f8950b202b9e099e856e6d56d",
         "title": "longest_brute: every substring s[i..j], each checked from scratch",
         "layout": "column",
         "gap": "md",
@@ -5336,6 +5391,7 @@
         "caption": "Row i holds every substring starting at i. Every cell is its own check from an empty set, × or not."
       },
       "recipe": {
+        "id": "illustration-7591d1e7d379ac27005cdeefe972c62b",
         "title": "longest_brute: check every substring from scratch",
         "layout": "column",
         "gap": "md",
@@ -5451,6 +5507,7 @@
         {"line": 8, "col": 16, "endCol": 21, "text": "A repeat never goes away by adding characters, so nothing longer from `i` can win."}
       ],
       "structure": {
+        "id": "illustration-4699fbe0ab4f0fc5068b46616b98c9b8",
         "title": "longest_grow: each start grows one set, and stops at its first repeat",
         "layout": "column",
         "gap": "md",
@@ -5574,6 +5631,7 @@
         "caption": "Along a row, each cell is the one before it plus one membership test. After the first repeat every cell would hold it too, so the row ends there."
       },
       "recipe": {
+        "id": "illustration-ea7ae4004ed815f1b6599f81c219551e",
         "title": "longest_grow: grow each start until the first repeat",
         "layout": "column",
         "gap": "md",
@@ -5721,6 +5779,7 @@
         {"line": 10, "col": 25, "endCol": 37, "text": "The window's length: the longest distinct substring ending at `j`."}
       ],
       "structure": {
+        "id": "illustration-bd6d7e0ce46ff13c13cd40cb6c08df79",
         "title": "longest_window: at c (index 4) the left edge slides past the earlier copy",
         "layout": "row",
         "gap": "lg",
@@ -5750,6 +5809,7 @@
         "caption": "Neither edge ever moves back: each character goes into the set once and comes out at most once. O(n)."
       },
       "recipe": {
+        "id": "illustration-6360eb175b879dd59dfcbaf40a03d612",
         "title": "longest_window: slide a distinct window",
         "layout": "column",
         "gap": "md",
@@ -5853,6 +5913,7 @@
         {"line": 7, "col": 19, "endCol": 44, "text": "If the earlier copy is in the window, jump just past it. If it is behind `left`, the window has already dropped it: the max keeps `left` where it is, instead of moving it back over a repeat."}
       ],
       "structure": {
+        "id": "illustration-08843203480bf771373cee8361ba5d01",
         "title": "longest_jump: last[c] moves the left edge in one step, and max(left, …) keeps it from going back",
         "layout": "column",
         "gap": "md",
@@ -5898,6 +5959,7 @@
         "caption": "last[a] = 0 is behind left = 3: last[a] + 1 would pull left back over a repeat. The max keeps it at 3."
       },
       "recipe": {
+        "id": "illustration-593b13df4f396ef534ff4c487dea54a9",
         "title": "longest_jump: jump the left edge past the last copy",
         "layout": "column",
         "gap": "md",
@@ -5991,6 +6053,7 @@
         {"name": "s", "text": "`s`: the string. `s[i..j]` is the substring from index i to index j, both included."}
       ],
       "structure": {
+        "id": "illustration-1da2947f7f7a9c37cf7587fcb7f24710",
         "title": "The longest substring without a repeat: \"dcefag\", length 6",
         "layout": "row",
         "gap": "lg",
@@ -6006,6 +6069,7 @@
         "caption": "Every version finds it: by checking every substring, by growing each start, by sliding a window, and by jumping the left edge with a map."
       },
       "recipe": {
+        "id": "illustration-d4d98f9d8700114de820c28d2eecbac9",
         "title": "longest_jump: jump the left edge past the last copy",
         "layout": "column",
         "gap": "md",
@@ -6082,6 +6146,7 @@
         {"line": 3, "col": 21, "endCol": 38, "text": "Strict: in [2, 2] the longest increasing subsequence has one number, not two."}
       ],
       "structure": {
+        "id": "illustration-0cdec0bd6be04427604019fbe4ab972e",
         "title": "can_extend: nums[2] = 8 can follow nums[0] = 3",
         "layout": "column",
         "gap": "md",
@@ -6121,6 +6186,7 @@
         "caption": "A subsequence keeps the order of the list and drops what it likes. nums[i] can follow nums[j] when j comes first and nums[j] < nums[i], strictly."
       },
       "recipe": {
+        "id": "illustration-56ed3c0909f959ce67f7c209b537c556",
         "title": "can_extend: can nums[i] come right after nums[j]?",
         "layout": "column",
         "gap": "md",
@@ -6181,6 +6247,7 @@
         {"line": 5, "col": 29, "endCol": 51, "text": "The longest ending at `j`, worked out by a whole new chain of calls even when it was worked out before, plus `nums[i]` itself."}
       ],
       "structure": {
+        "id": "illustration-5b360aec07ed53a1f6cb9fa5c4078846",
         "title": "ending_at: the questions behind \"the longest ending at 5\"; amber ones were asked before",
         "layout": "column",
         "gap": "md",
@@ -6267,6 +6334,7 @@
         "caption": "Each question asks again about every earlier, smaller number, and nothing is kept, so the same questions come back over and over."
       },
       "recipe": {
+        "id": "illustration-dcbe5b430ed37d019313ec87a5ccc3b8",
         "title": "ending_at: the longest ending at i, asked again and again",
         "layout": "column",
         "gap": "md",
@@ -6556,6 +6624,7 @@
         {"line": 10, "col": 11, "endCol": 29, "text": "The longest of all ends at some index, so it is the largest entry. `default=0` covers an empty list."}
       ],
       "structure": {
+        "id": "illustration-60b1bf32882a2dcd7195762aeef61a3b",
         "title": "lis_table: dp[7] from the earlier, smaller numbers",
         "layout": "column",
         "gap": "md",
@@ -6602,6 +6671,7 @@
         "caption": "Only 8 different questions, one per index: each is answered once, left to right, and then looked up. O(n²): each i still checks every j before it."
       },
       "recipe": {
+        "id": "illustration-f77ad5f42876820442e8e0aeb069a5e7",
         "title": "lis_table: the longest ending at each i, in a table",
         "layout": "column",
         "gap": "md",
@@ -6732,6 +6802,7 @@
         {"line": 11, "col": 23, "endCol": 39, "text": "Keep the smaller end. Only this one length can change: every shorter length already ends below `x`."}
       ],
       "structure": {
+        "id": "illustration-8b9c7c1ebe906adf4ef0c824d5b18586",
         "title": "lis_tails: 5 and 4 both end a subsequence of length 3; keep 4",
         "layout": "column",
         "gap": "md",
@@ -6789,6 +6860,7 @@
         "caption": "Anything that can follow 5 can follow 4, so the end 5 is never needed again. One number per length, not per index."
       },
       "recipe": {
+        "id": "illustration-4efb672b0a250d2195e1034c31e21b6d",
         "title": "lis_tails: the smallest end for each length",
         "layout": "column",
         "gap": "md",
@@ -6920,6 +6992,7 @@
         {"line": 11, "col": 12, "endCol": 14, "text": "Where the scan's `k` ended: just after the last tail below `x`. In Python this whole loop is `bisect_left(tails, x)`."}
       ],
       "structure": {
+        "id": "illustration-40b8691ff890211fb8796e175bcdb8ec",
         "title": "lis_binary_search: in sorted tails, the first tail ≥ 6 is at 3, found in 2 probes",
         "layout": "column",
         "gap": "md",
@@ -6962,6 +7035,7 @@
         "caption": "The tails below x come first, so binary search (bisect_left) finds the first tail ≥ x in O(log L) probes: replace it, or append x. O(n log n)."
       },
       "recipe": {
+        "id": "illustration-ae1b183f417021c031aacbdc69fc9828",
         "title": "lis_binary_search: tails is sorted, so search it",
         "layout": "column",
         "gap": "md",
@@ -7077,6 +7151,7 @@
         {"name": "tails", "text": "`tails[k]`: the smallest end of any increasing subsequence of length k + 1 found so far. Its length is the longest length found."}
       ],
       "structure": {
+        "id": "illustration-ba878aadab3d1cfa6b44380698c08308",
         "title": "The longest increasing subsequence has 4 numbers",
         "layout": "column",
         "gap": "md",
@@ -7125,6 +7200,7 @@
         "caption": "Every version finds 4. tails is only a record of the best ends: after 4 it was [1, 2, 4, 9], not a subsequence."
       },
       "recipe": {
+        "id": "illustration-23ba21b5cd9d888626d186a212240d6a",
         "title": "lis_binary_search: tails is sorted, so search it",
         "layout": "column",
         "gap": "md",
@@ -7217,6 +7293,7 @@
         {"line": 3, "col": 11, "endCol": 22, "text": "The width: bars i to j inclusive, one unit each."}
       ],
       "structure": {
+        "id": "illustration-1de862e3183c68813ea7fcae65fc8c83",
         "title": "area: bars 2..5 hold a rectangle as tall as their lowest bar",
         "layout": "row",
         "gap": "lg",
@@ -7309,6 +7386,7 @@
         "caption": "A rectangle over bars i..j can be no taller than the lowest of them: its area is (j − i + 1) × that bar."
       },
       "recipe": {
+        "id": "illustration-ea6090d4c3001c3028f61a8c9465bd4c",
         "title": "area: the largest rectangle over bars i..j",
         "layout": "column",
         "gap": "md",
@@ -7360,6 +7438,7 @@
         {"line": 7, "col": 21, "endCol": 36, "text": "Every bar from i to j, read again for every j: the scan for j + 1 repeats this one and reads one bar more."}
       ],
       "structure": {
+        "id": "illustration-cdc7b5245a401264a83a188a3b9c1a63",
         "title": "largest_brute: an area for every span i..j, each from its own scan",
         "layout": "column",
         "gap": "md",
@@ -7479,6 +7558,7 @@
         "caption": "Each row grows its span one bar at a time, yet each cell scans from scratch. The largest cell is 15."
       },
       "recipe": {
+        "id": "illustration-8fcd4ac831798fe17f45d0db8065d22d",
         "title": "largest_brute: every span, its lowest bar from scratch",
         "layout": "column",
         "gap": "md",
@@ -7628,6 +7708,7 @@
         {"line": 7, "col": 18, "endCol": 38, "text": "Where the scan read bars i..j again, this reads ONE bar: low already covers i..j − 1."}
       ],
       "structure": {
+        "id": "illustration-f319168693ed59809e1b815cd24ef7e2",
         "title": "largest_running_min: from i = 2, the lowest bar as j moves right",
         "layout": "column",
         "gap": "md",
@@ -7676,6 +7757,7 @@
         "caption": "The lowest bar of i..j + 1 is the lower of the lowest of i..j and bar j + 1: one number carried along, not a scan."
       },
       "recipe": {
+        "id": "illustration-7956cd92a707eaaaafea384cf3f312e0",
         "title": "largest_running_min: carry the lowest bar as j grows",
         "layout": "column",
         "gap": "md",
@@ -7813,6 +7895,7 @@
         {"line": 6, "col": 28, "endCol": 55, "text": "At least as tall: the rectangle can cover it. A lower bar would stick into the rectangle, so the walk stops there."}
       ],
       "structure": {
+        "id": "illustration-1f33ab053d160a0f89bab706e3bcc982",
         "title": "largest_by_bar: bar 4's rectangle reaches out to its nearest lower bars",
         "layout": "column",
         "gap": "md",
@@ -7929,6 +8012,7 @@
         "caption": "The largest rectangle is as tall as its lowest bar (bar 4, 5) and stops only at lower bars. So only 8 rectangles can be the largest."
       },
       "recipe": {
+        "id": "illustration-467f0c6723ea7541677682e07d2c267f",
         "title": "largest_by_bar: each bar as the lowest of its rectangle",
         "layout": "column",
         "gap": "md",
@@ -8068,6 +8152,7 @@
         {"line": 8, "col": 18, "endCol": 44, "text": "What is left on top is lower than k, and every bar between it and k was hidden by a bar at least as tall as k: it is the nearest lower bar."}
       ],
       "structure": {
+        "id": "illustration-5457fb8c98ec9a125cff22722ac6c5ef",
         "title": "largest_two_stacks: bar 6 pops bars 5, 4, 2; what is left on top is its nearest lower bar",
         "layout": "column",
         "gap": "md",
@@ -8155,6 +8240,7 @@
         "caption": "Bars 5, 4, 2 are at least as tall as bar 6, and bar 6 is nearer to everything after it: none of them is anyone's nearest lower bar again. What is left rises."
       },
       "recipe": {
+        "id": "illustration-79a50fde6671112b5154e8c3cb21ecae",
         "title": "largest_two_stacks: nearest lower bars by a rising stack",
         "layout": "column",
         "gap": "md",
@@ -8313,6 +8399,7 @@
         {"line": 5, "col": 24, "endCol": 47, "text": "With equal heights the popped bar's rectangle falls short on the right, but the bar that pops it is as tall, and is measured later with the full width."}
       ],
       "structure": {
+        "id": "illustration-f3c82ab0edc4c37867478db8f82dbd72",
         "title": "largest_one_stack: bar 6 pops bar 4, and its rectangle is measured on the spot",
         "layout": "column",
         "gap": "md",
@@ -8431,6 +8518,7 @@
         "caption": "The bar that pops k is its nearest lower bar on the right; the bar under k on the stack, on the left. Both ends are known at the pop."
       },
       "recipe": {
+        "id": "illustration-a46989c3ec04a1ea1c29bc990220e27d",
         "title": "largest_one_stack: measure each bar when it is popped",
         "layout": "column",
         "gap": "md",
@@ -8548,6 +8636,7 @@
         {"name": "heights", "text": "`heights[i]`: how tall bar i is. Each bar is one unit wide."}
       ],
       "structure": {
+        "id": "illustration-f117fd5f2196c20937f64243d926325c",
         "title": "15: 5 tall over bars 3..5",
         "layout": "row",
         "gap": "lg",
@@ -8628,6 +8717,7 @@
         "caption": "Every version finds this rectangle: by every span, by a running minimum, by each bar's nearest lower bars, and by one stack measuring each bar as it is popped."
       },
       "recipe": {
+        "id": "illustration-b4c7864e2973344bb109a508125dccbe",
         "title": "largest_one_stack: measure each bar when it is popped",
         "layout": "column",
         "gap": "md",
@@ -8717,6 +8807,7 @@
         {"line": 4, "col": 15, "endCol": 43, "text": "The cheapest of the three smaller problems; the one edit is the `1 +`."}
       ],
       "structure": {
+        "id": "illustration-cb10bcb90a61d3f917abebcbab93ffa2",
         "title": "last_edit: \"horse\" into \"ros\" ends with 'e' against 's'",
         "layout": "row",
         "gap": "lg",
@@ -8766,6 +8857,7 @@
         "caption": "The last letters cost nothing when they match; otherwise one edit (delete, insert or replace) plus the cheapest of the three smaller problems."
       },
       "recipe": {
+        "id": "illustration-b88e22fb9c82899ded6f807c4c8e3364",
         "title": "last_edit: what the last letters cost",
         "layout": "column",
         "gap": "md",
@@ -8838,6 +8930,7 @@
         {"line": 10, "col": 27, "endCol": 41, "text": "A whole new chain of calls, even when this pair was worked out before."}
       ],
       "structure": {
+        "id": "illustration-31c1b71f048b43e93b1fa8ce8a5d931b",
         "title": "edit_distance_recursive: three calls per mismatch, and the same pairs asked again (77 calls)",
         "layout": "column",
         "gap": "md",
@@ -8925,6 +9018,7 @@
         "caption": "Nothing is kept, so every repeat (red) is worked out again from scratch, with all its own calls."
       },
       "recipe": {
+        "id": "illustration-7669fa313f97919a1b7e636dbe4796ee",
         "title": "edit_distance_recursive: ask about the last letters, recursively",
         "layout": "column",
         "gap": "md",
@@ -9129,6 +9223,7 @@
         {"line": 4, "col": 11, "endCol": 25, "text": "Safe because dist(i, j) depends on `i` and `j` alone: a kept answer is what a fresh call would return."}
       ],
       "structure": {
+        "id": "illustration-ebdfd39f1805747f441f9a0867ed70f1",
         "title": "edit_distance_memo: each pair worked out once (18 pairs, 28 calls)",
         "layout": "row",
         "gap": "lg",
@@ -9223,6 +9318,7 @@
         "caption": "dist(i, j) depends on i and j alone, so it is kept the first time and read back after that: 28 calls instead of 77."
       },
       "recipe": {
+        "id": "illustration-972096910f913e8afb1961c38c4f37fa",
         "title": "edit_distance_memo: the recursion, each pair worked out once",
         "layout": "column",
         "gap": "md",
@@ -9346,6 +9442,7 @@
         {"line": 12, "col": 37, "endCol": 51, "text": "Up: already filled, because row i − 1 is complete. Where the recursion made a call, this reads a cell."}
       ],
       "structure": {
+        "id": "illustration-58ff00e010b171bb7082e460aa36465d",
         "title": "edit_distance_table: every cell from its up, left and up-left neighbours, row by row",
         "layout": "column",
         "gap": "md",
@@ -9394,6 +9491,7 @@
         "caption": "Cell (3, 3): 'r' != 's', so 1 + min(2, 2, 1) = 2. Green cells are filled before it, so all three are ready."
       },
       "recipe": {
+        "id": "illustration-22320dad070737ecf6468e13d21d4f27",
         "title": "edit_distance_table: fill the table row by row",
         "layout": "column",
         "gap": "md",
@@ -9507,6 +9605,7 @@
         {"line": 13, "col": 8, "endCol": 18, "text": "The only row the next one reads. (No copy is needed: a new `cur` list is made for each row.)"}
       ],
       "structure": {
+        "id": "illustration-4fee391df42a8cef20f75a4c00a0750d",
         "title": "edit_distance_two_rows: filling row 5 needs only row 4",
         "layout": "column",
         "gap": "md",
@@ -9564,6 +9663,7 @@
         "caption": "Rows 0 to 3 (dashed) are never read again. Two rows of 4 numbers are kept, not 6."
       },
       "recipe": {
+        "id": "illustration-6dcaae5bc6b3d9c77e4757eb867149fb",
         "title": "edit_distance_two_rows: the row above and the row being filled",
         "layout": "column",
         "gap": "md",
@@ -9673,6 +9773,7 @@
         {"line": 15, "col": 12, "endCol": 21, "text": "The value just overwritten is the up-left neighbour of the next cell."}
       ],
       "structure": {
+        "id": "illustration-36cc758030bcce4a8c057e85ec16ec87",
         "title": "edit_distance_one_row: row 5 written over row 4, at j = 2",
         "layout": "column",
         "gap": "md",
@@ -9708,6 +9809,7 @@
         "caption": "Up is row[2] (old) and left row[1] (new). The old row[1], the up-left value, was overwritten one step ago: diag kept it."
       },
       "recipe": {
+        "id": "illustration-68d0b70cbaa419a93e16fb97e72288fe",
         "title": "edit_distance_one_row: one row, overwritten in place",
         "layout": "column",
         "gap": "md",
@@ -9835,6 +9937,7 @@
         {"name": "b", "text": "The word to reach."}
       ],
       "structure": {
+        "id": "illustration-55f2f64909903715bb563b691ede4f65",
         "title": "\"horse\" into \"ros\": 3 edits",
         "layout": "row",
         "gap": "lg",
@@ -9865,6 +9968,7 @@
         "caption": "Every version finds this table's last cell: by recursion, by a memo, by filling the table, by two rows, and by one row and a saved number."
       },
       "recipe": {
+        "id": "illustration-b6ef98eb88d5a0b49202b57f72b2b3d0",
         "title": "edit_distance_one_row: one row, overwritten in place",
         "layout": "column",
         "gap": "md",

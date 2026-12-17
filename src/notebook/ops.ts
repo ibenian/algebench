@@ -16,6 +16,7 @@ import { activeKnowledgeView, conceptsTaughtHere, knowledgeStore, loadGlobalKnow
 import { revealCodeLines } from '/code-panel.js';
 import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
+import { copiedVisual, identify, withoutIdentity, type VisualContent } from '/visual-identity.js';
 import {
     appendCell, chatQuestion, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
     scopeMaterialText, toggleScopeCell, updateCell, visualFromShapes, visualSummary, workingContextText,
@@ -155,11 +156,18 @@ async function ensureNotebook(): Promise<Notebook> {
     return createNotebook(state.lessonSpec?.title ? `${String(state.lessonSpec.title)} · ${when}` : `Notebook · ${when}`);
 }
 
+/** A cell's illustration or animation as the notebook keeps it: one copied from the lesson is named as its own. */
+function ownVisuals(cell: NewCell): NewCell {
+    if ((cell.type === 'diagram' || cell.type === 'card') && cell.diagram) return {...cell, diagram: copiedVisual('illustration', cell.diagram, state.lessonSpec)};
+    if (cell.type === 'animation') return {...cell, animation: copiedVisual('animation', cell.animation as unknown as VisualContent, state.lessonSpec) as unknown as Animation};
+    return cell;
+}
+
 /** Append `cell` to the active notebook (made when there is none). Returns the cell as added. */
 export async function addCell(cell: NewCell, opts: {working?: boolean} = {}): Promise<Cell | null> {
-    const nb = await ensureNotebook();
+    const nb = await ensureNotebook(), named = ownVisuals(cell);
     let added: Cell | null = null;
-    await mutate(nb.id, cur => { const r = appendCell(cur, cell, opts);added = r.cell;return r.notebook; });
+    await mutate(nb.id, cur => { const r = appendCell(cur, named, opts);added = r.cell;return r.notebook; });
     if (added) await exposeConcepts(added);
     return added;
 }
@@ -386,10 +394,17 @@ interface AnimReply { title?: string; layout?: string; shapes?: ExpertShape[]; s
 const animationOf = (a: AnimReply | undefined, source?: unknown): Animation | undefined => {
     if (!a?.steps?.length) return undefined;
     const {animation} = animationFromExpert(a, source);
-    return animation.steps.length ? animation : undefined;
+    return animation.steps.length ? identify('animation', animation) : undefined;
 };
-const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: Animation): Visual | undefined => {
+/** The diagram an expert's shapes draw for one owner, named as it is made. */
+const diagramOf = (shapes: OwnedShape[] | undefined, owner: string): VisualContent | undefined => {
     const diagram = visualFromShapes(shapesByOwner(shapes ?? []).get(owner) ?? []).diagram;
+    return diagram && identify('illustration', diagram);
+};
+/** `{visual}` for a cell's part that has one, else nothing. */
+const withVisual = (visual: Visual | undefined): {visual?: Visual} => visual ? {visual} : {};
+const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: Animation): Visual | undefined => {
+    const diagram = diagramOf(shapes, owner);
     return diagram || animation ? {...(diagram ? {diagram} : {}), ...(animation ? {animation} : {})} : undefined;
 };
 
@@ -419,7 +434,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         });
         const q = r.question;
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
-            options: q.options.map(o => ({id: o.id, text: o.text, ...(visualOf(r.shapes, o.id) ? {visual: visualOf(r.shapes, o.id)} : {})})),
+            options: q.options.map(o => ({id: o.id, text: o.text, ...withVisual(visualOf(r.shapes, o.id))})),
             concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {}),
                 ...(q.rubric?.length ? {rubric: q.rubric} : {}), ...(q.options.some(o => typeof o.score === 'number') ? {credit: Object.fromEntries(q.options.filter(o => typeof o.score === 'number').map(o => [o.id, o.score!]))} : {})}};
         if (!question.visual) delete question.visual;
@@ -444,7 +459,7 @@ export function explain(text: string, opts: {form?: 'explanation' | 'card'; reco
         if (scopeChoice === 'global') await loadGlobalKnowledge().catch(() => undefined);
         const scope = explorationScope();
         const r = await call<ExplainReply>('notebook_explain', {question: text.slice(0, 2000), form, focus: (opts.focus ?? '').slice(0, 4000), working_context: workingContextText(nb), material: scopeMaterialText(nb), scope: scope.text, scope_ids: scope.ids});
-        const diagram = visualFromShapes(shapesByOwner(r.shapes ?? []).get('explanation') ?? []).diagram;
+        const diagram = diagramOf(r.shapes, 'explanation');
         const source = currentSource();
         const main = form === 'card'
             ? await addCell({type: 'card', title: r.title || text.slice(0, 60), markdown: r.markdown, ...(diagram ? {diagram} : {}), concepts: r.concepts, source})
@@ -490,12 +505,12 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
             concepts: labels.slice(0, 3900), concept_ids: q.concepts.slice(0, 20),
             response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}`
                 : choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing').concat(text.trim() ? `\nReasoning: ${text.trim()}` : '').slice(0, 3900),
-            ...(q.visual?.diagram ? {structure: q.visual.diagram} : {}),
+            ...(q.visual?.diagram ? {structure: withoutIdentity(q.visual.diagram)} : {}),
         });
         const animation = animationOf(r.animation, q.visual?.diagram);
         const evaluation: Evaluation = {id: newId('ev'), score: r.score, verdict: r.verdict, feedback: r.feedback, concepts: r.concepts, at: Date.now(),
             ...(r.correctness ? {correctness: r.correctness} : {}), ...(r.efficiency ? {efficiency: r.efficiency} : {}),
-            ...(visualOf(r.shapes, 'feedback', animation) ? {visual: visualOf(r.shapes, 'feedback', animation)} : {})};
+            ...withVisual(visualOf(r.shapes, 'feedback', animation))};
         await mutate(nbId, nb => updateCell(nb, cellId, c => c.type === 'question' ? {...c, evaluation} : c));
         const scores = conceptScores(q.concepts, evaluation.concepts, evaluation.score);
         for (const s of scores) await updateProgress([s.id], p => applyEvaluation(p, evaluation.id, s.score, evaluation.at));
@@ -523,7 +538,7 @@ export function animateCell(cellId: string): Promise<Animation | null> {
         } else if (cell.type === 'diagram') {
             topic = `Animate how this diagram's data structures work: ${cell.title ?? ''}`;context = '';structure = cell.diagram;
         } else return null;
-        const r = await call<AnimReply>('structure_animation', {topic: topic.slice(0, 1000), context: context.slice(0, 8000), ...(structure ? {structure} : {})});
+        const r = await call<AnimReply>('structure_animation', {topic: topic.slice(0, 1000), context: context.slice(0, 8000), ...(structure ? {structure: withoutIdentity(structure)} : {})});
         const animation = animationOf(r, structure);
         if (!animation) throw new Error('No animation came back.');
         if (cell.type === 'question' && cell.evaluation) {
@@ -555,7 +570,7 @@ export function animateTopic(topic: string, focus = ''): Promise<Cell | null> {
         const structure = shown?.diagram;
         const r = await call<AnimReply>('structure_animation', {topic: topic.slice(0, 1000),
             context: [focus ? `What the student is looking at: ${focus}` : '', shown?.path ? `The diagram on screen is of ${shown.path}.` : ''].filter(Boolean).join('\n').slice(0, 8000),
-            ...(structure ? {structure} : {})});
+            ...(structure ? {structure: withoutIdentity(structure)} : {})});
         const animation = animationOf(r, structure);
         if (!animation) throw new Error('No animation came back.');
         return addCell({type: 'animation', title: animation.title ?? topic.slice(0, 80), animation, source: currentSource()});

@@ -55,6 +55,7 @@ from backend.semantic_graph import SemanticGraphService
 from backend.util.model_errors import model_error_message
 from backend.util import reply_language
 from backend import knowledge_graph
+from backend.visual_identity import is_visual_id, lesson_ids
 from backend.experts.participants import voice_style
 
 #: Every spoken text's last instruction, for the model that voices it (perform mode rewrites it in character; the
@@ -768,6 +769,8 @@ def _lesson_summary(path: Path, lesson_id: str, draft: bool) -> Optional[dict]:
         "glossary": _glossary_terms(spec.get("glossary")),
         # Private: served by /api/knowledge-graph, stripped from /api/scenes.
         "_knowledge": _lesson_knowledge_graph(spec),
+        # Private: illustration id -> its address in the lesson, for /api/visuals.
+        "_visuals": lesson_ids(spec, lesson_id),
     }
     _lesson_summary_cache[lesson_id] = (mtime, summary)
     return summary
@@ -845,6 +848,18 @@ def list_lesson_knowledge_graphs() -> dict:
         for s in summaries if s.get("_knowledge")
     ]
     return {"lessonCount": len(summaries), "lessons": lessons}
+
+
+def find_visual(visual_id: str) -> Optional[dict]:
+    """The lesson and the address of the illustration with this id, from the lesson index; None when no built-in
+    lesson has it. A lesson that is not a draft answers first."""
+    with _lesson_index_lock:
+        summaries = _scan_builtin_lessons(public=False)
+    for s in summaries:
+        address = s["_visuals"].get(visual_id)
+        if address:
+            return {"lesson": s["id"], "address": address}
+    return None
 
 
 # The experts query the same blocks on the server (backend/knowledge_graph.py).
@@ -2568,6 +2583,12 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
         # The authored knowledgeGraph block of every lesson that has one; the
         # client validates and merges them by explicit concept id.
         return JSONResponse(await asyncio.to_thread(list_lesson_knowledge_graphs))
+
+    @fastapp.get("/api/visuals/{visual_id}")
+    async def get_visual_address(visual_id: str):
+        # Where an illustration is (src/visual-resolver.ts reads it there): never a second copy of it.
+        found = is_visual_id(visual_id) and await asyncio.to_thread(find_visual, visual_id)
+        return JSONResponse(found or {"error": "No lesson has this illustration"}, status_code=200 if found else 404)
 
     @fastapp.get("/api/scene_file")
     async def get_scene_file(request: Request):

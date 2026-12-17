@@ -19,6 +19,11 @@ type-check include `scripts/lesson_builders/**`, so a builder's tests run with t
 | [`test-threads/`](test-threads/) | `scenes/draft/test-threads.json` (thread scenarios: lifecycle, races, locks, deadlock, … each problem and its fix) | `./run.sh scripts/lesson_builders/test-threads/build.py` |
 | [`interview-questions-2026/`](interview-questions-2026/) | `scenes/draft/interview-questions-2026.json` (big-tech interview questions of 2024–2026 worth learning, in study order) | `./run.sh scripts/lesson_builders/interview-questions-2026/build.py` |
 
+## Illustration ids
+
+A builder writes the lesson through `stamped(lesson, OUT.stem)` (`backend/visual_identity.py`), which names each
+illustration by its place in the lesson ([docs/visual-identity.md](../../docs/visual-identity.md)).
+
 ## Recorded runs: what calls returned
 
 When a recorded run makes a call to one of the code's own functions (`h(start)`, `find(x)`, `dfs(nxt)`), record

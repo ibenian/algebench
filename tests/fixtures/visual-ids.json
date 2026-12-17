@@ -1,0 +1,30 @@
+{
+  "about": "Shared by src/visual-identity.test.ts and tests/backend/test_visual_identity.py: both must name this lesson's illustrations the same.",
+  "lessonId": "draft/örnek 🧩",
+  "lesson": {
+    "scenes": [
+      {"id": "a b/c", "steps": [
+        {"id": "s1", "structure": {"title": "one"}, "illustrations": [{"title": "two"}, "not a diagram", {"id": "illustration-00000000000000000000000000000001", "title": "kept"}]},
+        {"structure": {"title": "a step with no id"}}
+      ]},
+      {"id": "twin", "steps": [{"id": "s1", "structure": {"title": "x"}}]},
+      {"id": "twin", "steps": [{"id": "s1", "structure": {"id": "illustration-00000000000000000000000000000001", "title": "a copied id"}}]}
+    ],
+    "codeFiles": [
+      {"id": "ö(1)!'*~", "structure": {"id": "nodes", "title": "not an id"}, "recipe": {"title": "r"}, "illustrations": [{"title": "i"}]},
+      {"path": "no/id.py", "recipe": {"title": "r2"}}
+    ]
+  },
+  "ids": {
+    "scenes/a%20b%2Fc/steps/s1/structure": "illustration-88c5b4e1d6b37b904142293e1e75e7d8",
+    "scenes/a%20b%2Fc/steps/s1/illustrations/0": "illustration-4345cbc1548fbd8b984421e7baf3cb87",
+    "scenes/a%20b%2Fc/steps/s1/illustrations/2": "illustration-00000000000000000000000000000001",
+    "scenes/a%20b%2Fc/steps/1/structure": "illustration-30ab50f1d66a272918a4c4a7434b94ad",
+    "scenes/twin/steps/s1/structure": "illustration-ad5a4807d52a989248537218412b66f9",
+    "scenes/2/steps/s1/structure": "illustration-611bcd7729f24b94cb63cbba354165a3",
+    "codeFiles/%C3%B6(1)!'*~/structure": "illustration-32cf79b419b279b70729dfb32fc59de2",
+    "codeFiles/%C3%B6(1)!'*~/recipe": "illustration-6aed9d8d5cb485105c1a50c6f7897c4e",
+    "codeFiles/%C3%B6(1)!'*~/illustrations/0": "illustration-b8e9c632ca1a1c208522fe5f98ec67b5",
+    "codeFiles/1/recipe": "illustration-5a718b10d08f220eecb5197808fd435a"
+  }
+}

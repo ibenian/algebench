@@ -12,8 +12,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from _json_format import dumps_compact_leaves  # noqa: E402  (the shared formatter lives in scripts/)
+from backend.visual_identity import stamped  # noqa: E402
 
 OUT = ROOT / "scenes" / "draft" / "test-threads.json"
 
@@ -24,7 +25,7 @@ def main():
          "scripts/lesson_builders/test-threads/build.ts"],
         cwd=ROOT, check=True, capture_output=True, text=True,
     ).stdout
-    lesson = json.loads(raw)
+    lesson = stamped(json.loads(raw), OUT.stem)
     text = dumps_compact_leaves(lesson) + "\n"
     assert json.loads(text) == lesson
     OUT.write_text(text, encoding="utf-8")

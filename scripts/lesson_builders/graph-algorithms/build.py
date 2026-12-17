@@ -9,8 +9,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
 from _json_format import dumps_compact_leaves  # noqa: E402
+from backend.visual_identity import stamped  # noqa: E402
 
 GOLD, BLUE, GREY = '#f1c65b', '#9dbde3', '#7f93aa'
 PALE = "'#3b4654'"   # a node peeled off its graph (degree peeling, Kahn's taken nodes), as an expression literal
@@ -8878,5 +8879,5 @@ assert not missing, f'code files without an illustration: {missing}'
 
 lesson = {'title': 'Graph algorithms', 'glossary': GLOSSARY, 'knowledgeGraph': KNOWLEDGE_GRAPH, 'codeFiles': codeFiles, 'scenes': scenes}
 out = ROOT / 'scenes/draft/graph-algorithms.json'
-out.write_text(dumps_compact_leaves(lesson) + '\n')
+out.write_text(dumps_compact_leaves(stamped(lesson, out.stem)) + '\n')
 print('wrote', out, len(scenes), 'scenes')

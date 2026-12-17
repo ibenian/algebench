@@ -372,7 +372,7 @@ var THREAD_COLORS = [
 	"#5ac3c9",
 	"#c9a35a"
 ];
-var isObj$4 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var isObj$5 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 var idOf = (v) => typeof v === "string" && v ? v : typeof v === "number" ? String(v) : null;
 function stepsOf(row, lineColumn, callsColumn) {
 	const out = [];
@@ -387,7 +387,7 @@ function stepsOf(row, lineColumn, callsColumn) {
 		});
 	}
 	if (Array.isArray(row.parallel)) for (const p of row.parallel) {
-		const id = isObj$4(p) ? idOf(p.thread) : null;
+		const id = isObj$5(p) ? idOf(p.thread) : null;
 		if (!id || out.some((s) => s.thread === id)) continue;
 		out.push({
 			thread: id,
@@ -406,8 +406,8 @@ function threadIds(rows) {
 	};
 	for (const row of rows) {
 		add(idOf(row.thread));
-		if (Array.isArray(row.parallel)) row.parallel.forEach((p) => add(isObj$4(p) ? idOf(p.thread) : null));
-		if (isObj$4(row.threads)) Object.keys(row.threads).forEach(add);
+		if (Array.isArray(row.parallel)) row.parallel.forEach((p) => add(isObj$5(p) ? idOf(p.thread) : null));
+		if (isObj$5(row.threads)) Object.keys(row.threads).forEach(add);
 	}
 	return ids;
 }
@@ -428,24 +428,24 @@ function threadTrace(rows, lineColumn = "line", callsColumn) {
 	const states = [];
 	let previous = {};
 	rows.forEach((row, f) => {
-		const given = isObj$4(row.threads) ? row.threads : {};
+		const given = isObj$5(row.threads) ? row.threads : {};
 		const stepping = new Set(steps[f].map((s) => s.thread));
 		const now = {};
 		for (const id of ids) {
 			const g = given[id];
-			if (isObj$4(g) && typeof g.state === "string" && STATE_SET.has(g.state)) {
+			if (isObj$5(g) && typeof g.state === "string" && STATE_SET.has(g.state)) {
 				const info = { state: g.state };
 				if (typeof g.reason === "string") info.reason = g.reason;
 				if (typeof g.on === "string") info.on = g.on;
 				if (typeof g.cpu === "number") info.cpu = g.cpu;
-				if (isObj$4(g.vars)) info.vars = g.vars;
+				if (isObj$5(g.vars)) info.vars = g.vars;
 				now[id] = info;
-			} else if (isObj$4(given) && Object.keys(given).length && previous[id] && !stepping.has(id)) now[id] = { ...previous[id] };
+			} else if (isObj$5(given) && Object.keys(given).length && previous[id] && !stepping.has(id)) now[id] = { ...previous[id] };
 			else {
 				const a = first.get(id), b = last.get(id);
 				now[id] = { state: stepping.has(id) ? "running" : a == null || f < a ? "new" : f > b ? "done" : "runnable" };
 			}
-			if (isObj$4(g)) {
+			if (isObj$5(g)) {
 				if (typeof g.name === "string" && !names.has(id)) names.set(id, g.name);
 				if (typeof g.color === "string" && !colors.has(id)) colors.set(id, g.color);
 			}
@@ -453,7 +453,7 @@ function threadTrace(rows, lineColumn = "line", callsColumn) {
 		states.push(now);
 		previous = now;
 	});
-	const events = rows.map((r) => (Array.isArray(r.event) ? r.event : Array.isArray(r.events) ? r.events : r.event != null ? [r.event] : []).filter(isObj$4).filter((e) => typeof e.kind === "string").map((e) => ({
+	const events = rows.map((r) => (Array.isArray(r.event) ? r.event : Array.isArray(r.events) ? r.events : r.event != null ? [r.event] : []).filter(isObj$5).filter((e) => typeof e.kind === "string").map((e) => ({
 		kind: e.kind,
 		...idOf(e.thread) ? { thread: idOf(e.thread) } : {},
 		...typeof e.object === "string" ? { object: e.object } : {},
@@ -461,8 +461,8 @@ function threadTrace(rows, lineColumn = "line", callsColumn) {
 	})));
 	const sync = rows.map((r) => {
 		const out = {};
-		if (isObj$4(r.sync)) {
-			for (const [k, v] of Object.entries(r.sync)) if (isObj$4(v) && typeof v.kind === "string") out[k] = v;
+		if (isObj$5(r.sync)) {
+			for (const [k, v] of Object.entries(r.sync)) if (isObj$5(v) && typeof v.kind === "string") out[k] = v;
 		}
 		return out;
 	});
@@ -539,7 +539,7 @@ function stateChanges(trace, frame) {
 		...now[id].reason ? { reason: now[id].reason } : {}
 	}));
 }
-function segments(trace, id) {
+function segments$1(trace, id) {
 	const out = [];
 	trace.states.forEach((s, f) => {
 		const info = s[id], prev = out[out.length - 1];
@@ -22945,9 +22945,22 @@ function parseViewState(search) {
 	if (cam) vs.cam = cam;
 	return vs;
 }
+var isSubplan = (s) => !!s?.subplan;
+var isExplain = (s) => s?.activity?.type === "explain";
+var isAssessment = (s) => s?.activity?.type === "assessment";
+/** The plan inside `s`; undefined for an activity, and for a link to another saved plan. */
+var nestedPlan = (s) => s.subplan && "nested" in s.subplan ? s.subplan.nested : void 0;
+/** What `ref` points at, from the ids it names: the most specific of them. */
+function contentKind(ref) {
+	return ref.glossary ? "glossary" : ref.ps ? "proofStep" : ref.pf ? "proof" : ref.st ? "step" : "scene";
+}
+/** What a step is, in one word: its sub-plan, its assessment, or what its content is. For labels and outlines. */
+function stepKind(s) {
+	return isExplain(s) ? contentKind(s.activity.ref) : isAssessment(s) ? "assessment" : "subplan";
+}
 /** A step that opens somewhere in a lesson (a glossary term only names a lesson). */
 function hasPlace(step) {
-	return step.kind !== "subplan" && step.kind !== "assessment" && step.kind !== "glossary";
+	return isExplain(step) && contentKind(step.activity.ref) !== "glossary";
 }
 /**
 * The deep link for a content ref. A proof opens the proof panel, which lives
@@ -23078,7 +23091,7 @@ function viewShowsCurrentStep(plan, lookup, view) {
 	const step = stepById(chain[chain.length - 1], s.frames[s.frames.length - 1].stepId);
 	if (!step) return false;
 	if (!hasPlace(step)) return true;
-	return showsRef(view, step.ref);
+	return showsRef(view, step.activity.ref);
 }
 /**
 * Where resuming a content step lands: where the learner left it, else its
@@ -23087,9 +23100,11 @@ function viewShowsCurrentStep(plan, lookup, view) {
 * camera turned afterwards (to set up the next view, say) doesn't move it.
 */
 function resumeView(step) {
-	if (step.kind === "subplan" || step.kind === "assessment") return null;
-	const v = navigableView(step.source === "learner" ? step.view : step.lastView ?? step.view);
-	if ((step.kind === "proof" || step.kind === "proofStep") && v.view !== "math") {
+	if (!isExplain(step)) return null;
+	const a = step.activity;
+	const v = navigableView(step.source === "learner" ? a.view : a.lastView ?? a.view);
+	const kind = contentKind(a.ref);
+	if ((kind === "proof" || kind === "proofStep") && v.view !== "math") {
 		v.pp = true;
 		v.panel = "chat";
 	}
@@ -23130,11 +23145,11 @@ var Session = class {
 	* part of whatever record holds `parent`), or the referenced copy.
 	*/
 	subOf(step, parent) {
-		if ("nested" in step.sub) {
-			this.recordOf.set(step.sub.nested.id, this.recordOf.get(parent.id) ?? parent.id);
-			return step.sub.nested;
+		if ("nested" in step.subplan) {
+			this.recordOf.set(step.subplan.nested.id, this.recordOf.get(parent.id) ?? parent.id);
+			return step.subplan.nested;
 		}
-		const p = this.ref(step.sub.planId);
+		const p = this.ref(step.subplan.planId);
 		if (p) this.recordOf.set(p.id, p.id);
 		return p;
 	}
@@ -23150,7 +23165,7 @@ var Session = class {
 			if (i > 0) {
 				const parent = out[i - 1];
 				const holder = parent && stepById(parent, this.frames[i - 1].stepId);
-				plan = holder && holder.kind === "subplan" ? this.subOf(holder, parent) : void 0;
+				plan = holder && isSubplan(holder) ? this.subOf(holder, parent) : void 0;
 			}
 			if (!plan || plan.id !== f.planId || !stepById(plan, f.stepId)) throw new Error(`plan frame ${i} does not resolve`);
 			out.push(plan);
@@ -23261,10 +23276,10 @@ function forward(plan, lookup, now, { skip = false } = {}) {
 	const frame = s.frames[depth];
 	const i = stepIndex(cur, frame.stepId);
 	const step = cur.steps[i];
-	if (step?.kind === "assessment" && !step.attempts.length) step.state = "skipped";
+	if (isAssessment(step) && !step.activity.attempts.length) step.state = "skipped";
 	else if (step && skip) {
 		if (step.state !== "done") step.state = "skipped";
-	} else if (step && (step.state !== "skipped" || "ref" in step)) step.state = "done";
+	} else if (step && (step.state !== "skipped" || isExplain(step))) step.state = "done";
 	s.touch(cur, now);
 	const next = cur.steps[i + 1];
 	if (next) {
@@ -23335,7 +23350,7 @@ function enter(plan, lookup, from, now, stepId) {
 	const frame = s.frames[s.frames.length - 1];
 	if (stepId && stepById(cur, stepId)) frame.stepId = stepId;
 	const step = stepById(cur, frame.stepId);
-	if (!step || step.kind !== "subplan") return refused("the current step is not a sub-plan");
+	if (!step || !isSubplan(step)) return refused("the current step is not a sub-plan");
 	if (s.frames.length >= 4) return refused(`sub-plans can nest at most 4 deep`);
 	const sub = s.subOf(step, cur);
 	if (!sub) return refused("the linked plan was deleted");
@@ -23412,8 +23427,8 @@ function recordView(plan, lookup, view, now) {
 		const at = stepIndex(p, s.frames[d].stepId);
 		let best = null;
 		p.steps.forEach((step, i) => {
-			if (!hasPlace(step) || !showsRef(view, step.ref)) return;
-			const score = refSpecificity(step.ref);
+			if (!hasPlace(step) || !showsRef(view, step.activity.ref)) return;
+			const score = refSpecificity(step.activity.ref);
 			const dist = i === at ? -1 : i > at ? i - at : p.steps.length + (at - i);
 			if (!best || score > best.score || score === best.score && dist < best.dist) best = {
 				step,
@@ -23425,7 +23440,7 @@ function recordView(plan, lookup, view, now) {
 		const { step } = best;
 		if (d === depth && step.id === hereId) {
 			markVisited(step);
-			step.lastView = clone$1(view);
+			step.activity.lastView = clone$1(view);
 			s.touch(p, now);
 			return {
 				...s.result(null),
@@ -23436,7 +23451,7 @@ function recordView(plan, lookup, view, now) {
 		s.frames.length = d + 1;
 		s.frames[d].stepId = step.id;
 		markVisited(step);
-		step.lastView = clone$1(view);
+		step.activity.lastView = clone$1(view);
 		s.touch(p, now);
 		return {
 			...s.result(null),
@@ -23472,11 +23487,11 @@ function progress(plan, lookup, seen = /* @__PURE__ */ new Set()) {
 			done += 1;
 			continue;
 		}
-		if (step.kind !== "subplan") {
+		if (!isSubplan(step)) {
 			if (step.state === "done") done += 1;
 			continue;
 		}
-		const sub = "nested" in step.sub ? step.sub.nested : lookup(step.sub.planId);
+		const sub = "nested" in step.subplan ? step.subplan.nested : lookup(step.subplan.planId);
 		if (!sub) continue;
 		if (seen.has(sub.id) || !sub.steps.length) {
 			if (step.state === "done") done += 1;
@@ -23556,12 +23571,12 @@ function restartPlan(plan, now) {
 		if (p.revisions) p.revisions = p.revisions.filter((r) => r.status !== "proposed");
 		for (const s of p.steps) {
 			s.state = "todo";
-			if (s.kind === "subplan") {
-				if ("nested" in s.sub) reset(s.sub.nested);
-			} else if (s.kind === "assessment") {
-				s.attempts = [];
-				delete s.run;
-			} else delete s.lastView;
+			if (isSubplan(s)) {
+				if ("nested" in s.subplan) reset(s.subplan.nested);
+			} else if (isAssessment(s)) {
+				s.activity.attempts = [];
+				delete s.activity.run;
+			} else delete s.activity.lastView;
 		}
 	};
 	const p = clone$1(plan);
@@ -23576,13 +23591,90 @@ function reopen(plan, now) {
 	p.updatedAt = now;
 	return p;
 }
-var CONTENT_KINDS = /* @__PURE__ */ new Set([
+/** The v1 fields of each kind of step that moved into its activity. */
+var V1_EXPLAIN = [
+	"ref",
+	"lessonTitle",
+	"view",
+	"lastView"
+];
+var V1_ASSESSMENT = [
+	"mode",
+	"questions",
+	"criterion",
+	"attempts",
+	"run"
+];
+/** What each v1 content kind could locate with; an id beyond them never said what the step was. */
+var V1_KINDS = /* @__PURE__ */ new Set([
 	"scene",
 	"step",
 	"proof",
 	"proofStep",
 	"glossary"
 ]);
+/**
+* `raw` in the current shape. A plan from schema 1 told its steps apart by a `kind`: a lesson place or a term becomes
+* an `explain` activity, an assessment an `assessment` one, and `sub` is now `subplan`. Nested plans and the steps a
+* waiting proposal would add are brought along; ids, states, attempts and positions stay as they are.
+*
+* Any other value comes back as it is (the same object): a current plan needs nothing, and what isn't a plan is for
+* validatePlan to report. Never edits `raw`.
+*/
+function migratePlan(raw, ancestors = /* @__PURE__ */ new Set()) {
+	if (!isObject(raw) || ancestors.has(raw) || ancestors.size >= MAX_NESTING) return raw;
+	const plan = raw;
+	if (plan.schemaVersion !== 1 || !Array.isArray(plan.steps)) return raw;
+	const within = new Set(ancestors).add(raw);
+	const list = (v, f) => Array.isArray(v) ? Array.from(v, f) : v;
+	const op = (o) => isObject(o) && o.new !== void 0 ? {
+		...o,
+		new: migrateStep(o.new, within)
+	} : o;
+	return {
+		...plan,
+		schemaVersion: 2,
+		steps: list(plan.steps, (s) => migrateStep(s, within)),
+		...plan.revisions === void 0 ? {} : { revisions: list(plan.revisions, (r) => isObject(r) ? {
+			...r,
+			ops: list(r.ops, op)
+		} : r) }
+	};
+}
+function migrateStep(raw, ancestors) {
+	if (!isObject(raw) || !("kind" in raw)) return raw;
+	const { kind, ...step } = raw;
+	const move = (type, fields) => {
+		const activity = { type };
+		for (const f of fields) if (f in step) {
+			activity[f] = step[f];
+			delete step[f];
+		}
+		return {
+			...step,
+			activity
+		};
+	};
+	if (kind === "subplan") {
+		const { sub, ...rest } = step;
+		return {
+			...rest,
+			subplan: isObject(sub) && "nested" in sub ? {
+				...sub,
+				nested: migratePlan(sub.nested, ancestors)
+			} : sub
+		};
+	}
+	if (kind === "assessment") return move("assessment", V1_ASSESSMENT);
+	const at = step.ref;
+	if (!V1_KINDS.has(kind) || !isObject(at) || !KIND_IDS[kind].every((k) => at[k])) return raw;
+	const made = move("explain", V1_EXPLAIN), activity = made.activity;
+	if (kind !== "glossary" && "glossary" in at) {
+		const { glossary: _term, ...ref } = at;
+		activity.ref = ref;
+	}
+	return made;
+}
 /** The ref ids each kind needs to land where it promises. */
 var KIND_IDS = {
 	scene: ["sc"],
@@ -23614,7 +23706,7 @@ function validatePlan(plan, path = "plan", planIds = /* @__PURE__ */ new Set(), 
 		if (planIds.has(p.id)) errs.push(`${path}: plan id "${p.id}" is used twice in this plan`);
 		planIds.add(p.id);
 	}
-	if (p.schemaVersion !== 1) errs.push(`${path}: unsupported schemaVersion ${String(p.schemaVersion)}`);
+	if (p.schemaVersion !== 2) errs.push(`${path}: unsupported schemaVersion ${String(p.schemaVersion)}`);
 	if (typeof p.id !== "string" || !p.id) errs.push(`${path}: missing id`);
 	if (typeof p.title !== "string") errs.push(`${path}: missing title`);
 	if (!p.target || typeof p.target.text !== "string" || !isObject(p.target.origin)) errs.push(`${path}: missing target`);
@@ -23670,21 +23762,30 @@ function validateSteps(steps, path, planIds, ancestors) {
 		if (typeof step.title !== "string" || typeof step.why !== "string") errs.push(`${at}: needs a title and a why`);
 		if (step.source !== "ai" && step.source !== "learner") errs.push(`${at}: bad source`);
 		if (!strings$1(step.concepts) || !strings$1(step.objectives)) errs.push(`${at}: concepts and objectives are lists of ids`);
-		if (step.kind === "assessment") errs.push(...assessmentErrors(step, at));
-		else if (step.kind === "subplan") {
-			const sub = step.sub;
+		const has = {
+			activity: "activity" in step && step.activity !== void 0,
+			subplan: "subplan" in step && step.subplan !== void 0
+		};
+		if (has.activity === has.subplan) {
+			errs.push(`${at}: needs exactly one of activity and subplan`);
+			return;
+		}
+		const activity = step.activity;
+		if (has.subplan) {
+			const sub = step.subplan;
 			if (isObject(sub) && "nested" in sub && "planId" in sub) errs.push(`${at}: sub-plan has both a nested plan and a planId`);
-			else if (isObject(sub) && "nested" in sub) errs.push(...validatePlan(sub.nested, `${at}.sub.nested`, planIds, ancestors));
+			else if (isObject(sub) && "nested" in sub) errs.push(...validatePlan(sub.nested, `${at}.subplan.nested`, planIds, ancestors));
 			else if (!isObject(sub) || !nonEmpty(sub.planId)) errs.push(`${at}: sub-plan has neither nested plan nor planId`);
-		} else if (CONTENT_KINDS.has(step.kind)) {
-			const ref = step.ref;
-			const title = step.lessonTitle;
+		} else if (!isObject(activity)) errs.push(`${at}: activity is not an object`);
+		else if (activity.type === "assessment") errs.push(...assessmentErrors(activity, at));
+		else if (activity.type === "explain") {
+			const { ref, lessonTitle: title, view, lastView: last } = activity;
 			if (title !== void 0 && typeof title !== "string") errs.push(`${at}: bad lessonTitle`);
 			const refOk = isObject(ref) && typeof ref.lesson === "string" && LESSON_ID.test(ref.lesson);
 			if (!refOk) errs.push(`${at}: missing ref.lesson`);
 			else {
-				const missing = KIND_IDS[step.kind].filter((k) => typeof ref[k] !== "string" || !ref[k]);
-				if (missing.length) errs.push(`${at}: a ${step.kind} ref needs ${missing.join(" and ")}`);
+				const kind = contentKind(ref), missing = KIND_IDS[kind].filter((k) => typeof ref[k] !== "string" || !ref[k]);
+				if (missing.length) errs.push(`${at}: a ${kind} ref needs ${missing.join(" and ")}`);
 				const bad = [
 					"sc",
 					"st",
@@ -23693,13 +23794,11 @@ function validateSteps(steps, path, planIds, ancestors) {
 				].filter((k) => ref[k] !== void 0 && (typeof ref[k] !== "string" || !TOKEN$1.test(ref[k])));
 				if (bad.length) errs.push(`${at}: ref ${bad.join(", ")} not a plain id`);
 			}
-			const view = step.view;
 			if (!isObject(view)) errs.push(`${at}: missing view`);
 			else if (refOk && !viewMatchesRef(view, ref)) errs.push(`${at}: view is not at its ref`);
-			const last = step.lastView;
 			if (last !== void 0 && !isObject(last)) errs.push(`${at}: bad lastView`);
 			else if (last !== void 0 && refOk && !viewMatchesRef(last, ref)) errs.push(`${at}: lastView is not at its ref`);
-		} else errs.push(`${at}: unknown kind "${String(step.kind)}"`);
+		} else errs.push(`${at}: unknown activity type "${String(activity.type)}"`);
 	});
 	return errs;
 }
@@ -23707,7 +23806,7 @@ var unit = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
 var strings$1 = (v) => v === void 0 || Array.isArray(v) && Array.from(v).every((x) => typeof x === "string");
 var listOf = (v, ok) => Array.isArray(v) && Array.from(v).every((x) => isObject(x) && ok(x));
 var answersOk = (v) => listOf(v, (a) => nonEmpty(a.key) && typeof a.question === "string" && typeof a.feedback === "string" && unit(a.score) && listOf(a.concepts, (c) => nonEmpty(c.id) && unit(c.score)));
-/** Problems with the parts of an assessment step that are its own. */
+/** Problems with an assessment's own fields. */
 function assessmentErrors(step, at) {
 	const errs = [];
 	if (step.mode !== "notebook" && step.mode !== "chat") errs.push(`${at}: bad mode`);
@@ -23749,12 +23848,12 @@ function exportPlans(plans, lookup, now) {
 	const out = /* @__PURE__ */ new Map();
 	const visit = (p) => {
 		for (const s of p.steps) {
-			if (s.kind !== "subplan") continue;
-			if ("nested" in s.sub) {
-				visit(s.sub.nested);
+			if (!isSubplan(s)) continue;
+			if ("nested" in s.subplan) {
+				visit(s.subplan.nested);
 				continue;
 			}
-			const ref = lookup(s.sub.planId);
+			const ref = lookup(s.subplan.planId);
 			if (ref && !out.has(ref.id)) add(ref);
 		}
 	};
@@ -23762,8 +23861,9 @@ function exportPlans(plans, lookup, now) {
 		delete p.nav;
 		if (p.revisions) p.revisions = p.revisions.filter((r) => r.status !== "proposed");
 		for (const s of p.steps) {
-			if (s.kind === "assessment") delete s.run;
-			if (s.kind === "subplan" && "nested" in s.sub) dropWalk(s.sub.nested);
+			if (isAssessment(s)) delete s.activity.run;
+			const nested = nestedPlan(s);
+			if (nested) dropWalk(nested);
 		}
 	};
 	const add = (p) => {
@@ -23788,13 +23888,11 @@ function withNavigableViews(plan) {
 		if (q.revisions) q.revisions = q.revisions.filter((r) => r.status !== "proposed");
 		for (const f of q.nav?.frames ?? []) f.cameFrom = navigableView(f.cameFrom);
 		for (const st of q.steps) {
-			if (st.kind === "assessment") continue;
-			if (st.kind === "subplan") {
-				if ("nested" in st.sub) walk(st.sub.nested);
-				continue;
-			}
-			st.view = navigableView(st.view);
-			if (st.lastView) st.lastView = navigableView(st.lastView);
+			const nested = nestedPlan(st);
+			if (nested) walk(nested);
+			if (!isExplain(st)) continue;
+			st.activity.view = navigableView(st.activity.view);
+			if (st.activity.lastView) st.activity.lastView = navigableView(st.activity.lastView);
 		}
 	};
 	walk(p);
@@ -23805,7 +23903,10 @@ function planTreeIds(plan) {
 	const ids = /* @__PURE__ */ new Set();
 	const walk = (p) => {
 		ids.add(p.id);
-		for (const s of p.steps) if (s.kind === "subplan" && "nested" in s.sub) walk(s.sub.nested);
+		for (const s of p.steps) {
+			const nested = nestedPlan(s);
+			if (nested) walk(nested);
+		}
 	};
 	walk(plan);
 	return ids;
@@ -23864,7 +23965,8 @@ function parsePlanFile(text) {
 	const plans = [];
 	const errors = [];
 	const ids = /* @__PURE__ */ new Set();
-	file.plans.forEach((p, i) => {
+	file.plans.map((p) => migratePlan(p)).forEach((plan, i) => {
+		const p = plan;
 		const treeIds = /* @__PURE__ */ new Set();
 		const errs = validatePlan(p, `plans[${i}]`, treeIds);
 		if (!errs.length) {
@@ -23906,13 +24008,6 @@ var MAX_OPS = 8;
 var MAX_QUESTIONS = 5;
 /** Sub-plans inside sub-plans read from a reply. */
 var MAX_NESTED = 3;
-var KINDS$3 = /* @__PURE__ */ new Set([
-	"scene",
-	"step",
-	"proof",
-	"proofStep",
-	"glossary"
-]);
 /** Where the learner is, keeping only ids the server's request model accepts. */
 function whereFromView(vs) {
 	const w = {};
@@ -23942,7 +24037,7 @@ function planRequest(target, vs, clarifications = [], context = null) {
 	return body;
 }
 var text$2 = (v, max = MAX_TEXT) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
-function readRef(raw, kind) {
+function readRef(raw) {
 	if (!raw || typeof raw !== "object") return null;
 	const r = raw;
 	if (typeof r.lesson !== "string" || !LESSON_ID.test(r.lesson)) return null;
@@ -23958,7 +24053,7 @@ function readRef(raw, kind) {
 		if (typeof v !== "string" || !TOKEN$1.test(v)) return null;
 		ref[k] = v;
 	}
-	if (kind === "glossary") {
+	if (r.glossary !== void 0) {
 		const g = text$2(r.glossary, 200);
 		if (!g) return null;
 		ref.glossary = g;
@@ -23969,7 +24064,7 @@ function readRef(raw, kind) {
 		proof: ["pf"],
 		proofStep: ["pf", "ps"],
 		glossary: ["glossary"]
-	}[kind].every((k) => ref[k]) ? ref : null;
+	}[contentKind(ref)].every((k) => ref[k]) ? ref : null;
 }
 var CONCEPT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/;
 var ids = (v, ok) => Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && ok(x)))].slice(0, 20) : [];
@@ -23978,7 +24073,8 @@ function readStep(raw, depth = 0) {
 	if (!raw || typeof raw !== "object") return null;
 	const o = raw;
 	const title = text$2(o.title, 200);
-	if (!title || typeof o.kind !== "string") return null;
+	const a = o.activity, sub = o.subplan;
+	if (!title || !a === !sub) return null;
 	const concepts = ids(o.concepts, (c) => CONCEPT.test(c)), objectives = ids(o.objectives, (x) => !!x && x.length <= 200);
 	const base = {
 		title,
@@ -23986,32 +24082,34 @@ function readStep(raw, depth = 0) {
 		...concepts.length ? { concepts } : {},
 		...objectives.length ? { objectives } : {}
 	};
-	if (o.kind === "assessment") {
-		const criterion = text$2(o.criterion);
-		const n = Math.round(Number(o.questions));
-		return {
-			...base,
-			kind: "assessment",
-			mode: o.mode === "chat" ? "chat" : "notebook",
-			criterion,
-			questions: Number.isFinite(n) ? Math.max(1, Math.min(MAX_QUESTIONS, n)) : 2
-		};
-	}
-	if (o.kind === "subplan") {
-		const steps = depth < MAX_NESTED ? readSteps(o.steps, depth + 1) : [];
+	if (sub) {
+		const steps = depth < MAX_NESTED ? readSteps(sub.steps, depth + 1) : [];
 		return steps.length ? {
 			...base,
-			kind: "subplan",
-			steps
+			subplan: { steps }
 		} : null;
 	}
-	if (!KINDS$3.has(o.kind)) return null;
-	const kind = o.kind, ref = readRef(o.ref, kind), lessonTitle = text$2(o.lessonTitle, 200);
+	if (a.type === "assessment") {
+		const n = Math.round(Number(a.questions));
+		return {
+			...base,
+			activity: {
+				type: "assessment",
+				mode: a.mode === "chat" ? "chat" : "notebook",
+				criterion: text$2(a.criterion),
+				questions: Number.isFinite(n) ? Math.max(1, Math.min(MAX_QUESTIONS, n)) : 2
+			}
+		};
+	}
+	if (a.type !== "explain") return null;
+	const ref = readRef(a.ref), lessonTitle = text$2(a.lessonTitle, 200);
 	return ref ? {
 		...base,
-		kind,
-		ref,
-		...lessonTitle ? { lessonTitle } : {}
+		activity: {
+			type: "explain",
+			ref,
+			...lessonTitle ? { lessonTitle } : {}
+		}
 	} : null;
 }
 function readSteps(raw, depth = 0) {
@@ -24079,40 +24177,38 @@ function makeStep(s, origin, at, newId, objective) {
 		...s.concepts ? { concepts: s.concepts } : {},
 		...served.length ? { objectives: served } : {}
 	};
-	if (s.kind === "assessment") return {
-		...base,
-		kind: s.kind,
-		mode: s.mode,
-		questions: s.questions,
-		criterion: s.criterion,
-		attempts: []
-	};
-	if (s.kind === "subplan") {
+	if (s.subplan) {
 		const nested = {
-			schemaVersion: 1,
+			schemaVersion: 2,
 			id: newId(),
 			title: s.title,
 			target: {
 				text: s.title,
 				origin
 			},
-			steps: s.steps.map((c) => makeStep(c, origin, at, newId, objective)),
+			steps: s.subplan.steps.map((c) => makeStep(c, origin, at, newId, objective)),
 			status: "active",
 			createdAt: at,
 			updatedAt: at
 		};
 		return {
 			...base,
-			kind: s.kind,
-			sub: { nested }
+			subplan: { nested }
 		};
 	}
-	return {
+	const a = s.activity;
+	return a.type === "assessment" ? {
 		...base,
-		kind: s.kind,
-		ref: s.ref,
-		view: refToView(s.ref),
-		...s.lessonTitle ? { lessonTitle: s.lessonTitle } : {}
+		activity: {
+			...a,
+			attempts: []
+		}
+	} : {
+		...base,
+		activity: {
+			...a,
+			view: refToView(a.ref)
+		}
 	};
 }
 /** A new plan from the expert's steps. Throws if the result isn't a valid plan. */
@@ -24123,7 +24219,7 @@ function planFromReply(reply, target, origin, at, newId) {
 	}));
 	const steps = reply.steps.map((s) => makeStep(s, origin, at, newId, (key) => objectives.find((o) => o.key === key)?.id));
 	const plan = {
-		schemaVersion: 1,
+		schemaVersion: 2,
 		id: newId(),
 		title: reply.title || target,
 		target: {
@@ -24143,7 +24239,8 @@ function planFromReply(reply, target, origin, at, newId) {
 var clip$3 = (s, max) => s.replace(/\s+/g, " ").trim().slice(0, max);
 /** The plan as the revision expert needs it: its steps in outline, its objectives, and how the assessment went. */
 function reviseRequest(a) {
-	const contains = (s) => s.kind === "subplan" && "nested" in s.sub ? s.sub.nested.steps.map((x) => clip$3(x.title, 200)).slice(0, 30) : [];
+	const contains = (s) => (nestedPlan(s)?.steps ?? []).map((x) => clip$3(x.title, 200)).slice(0, 30);
+	const refOf = (s) => isExplain(s) ? { ref: s.activity.ref } : {};
 	return {
 		operation: "revise",
 		target: clip$3(a.target, MAX_TARGET) || clip$3(a.plan.title, MAX_TARGET),
@@ -24161,21 +24258,22 @@ function reviseRequest(a) {
 			})),
 			steps: aroundCheckpoint(a.plan.steps, a.step.id).map((s) => ({
 				id: s.id,
-				kind: s.kind,
 				title: clip$3(s.title, 600),
 				why: clip$3(s.why, 600),
 				state: s.state,
-				..."ref" in s ? { ref: s.ref } : {},
-				contains: contains(s)
+				...s.activity ? { activity: {
+					type: s.activity.type,
+					...refOf(s)
+				} } : { subplan: { contains: contains(s) } }
 			})),
 			later: (a.later ?? []).slice(0, 40).map((s) => ({
 				title: clip$3(s.title, 600),
-				..."ref" in s ? { ref: s.ref } : {}
+				...refOf(s)
 			})),
 			assessment: {
 				outcome: a.attempt.outcome,
 				score: a.attempt.score,
-				criterion: clip$3(a.step.criterion, 600),
+				criterion: clip$3(a.step.activity.criterion, 600),
 				items: a.attempt.answers.slice(0, 12).map((x) => ({
 					question: clip$3(x.question, 1200),
 					feedback: clip$3(x.feedback, 1200),
@@ -24722,8 +24820,8 @@ var LIMITS = {
 	text: 160,
 	items: 120
 };
-var ID$1 = /^[A-Za-z0-9_][\w-]*$/;
-var isObj$3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var ID$2 = /^[A-Za-z0-9_][\w-]*$/;
+var isObj$4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var pick = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
 var optPick = (v, allowed) => allowed.includes(v) ? v : void 0;
 /** A name made from a value: what an element without an id is called when its value is a usable name. */
@@ -24768,7 +24866,7 @@ var Builder = class {
 	id(v, fallback, where) {
 		if (v === void 0) return fallback;
 		const s = typeof v === "number" ? String(v) : v;
-		if (typeof s === "string" && ID$1.test(s)) return s;
+		if (typeof s === "string" && ID$2.test(s)) return s;
 		this.problems.push(`${where}: id ${JSON.stringify(v)} is not a name (letters, digits, _ and -)`);
 		return fallback;
 	}
@@ -24790,9 +24888,9 @@ var Builder = class {
 				});
 				return;
 			}
-			const o = isObj$3(c) ? c : { name: c };
+			const o = isObj$4(c) ? c : { name: c };
 			const name = this.text(o.name ?? "", cw);
-			let id = ID$1.test(name) && !usedCol.has(name) ? name : String(i);
+			let id = ID$2.test(name) && !usedCol.has(name) ? name : String(i);
 			if (usedCol.has(id)) id = `c${i}`;
 			usedCol.add(id);
 			const col = {
@@ -24809,11 +24907,11 @@ var Builder = class {
 			const rw = `${w}.rows[${i}]`;
 			if (!this.spend(rw)) return [];
 			if (isEllipsis(r)) return [{
-				id: isObj$3(r) && typeof r.id === "string" && ID$1.test(r.id) ? r.id : `more${i}`,
+				id: isObj$4(r) && typeof r.id === "string" && ID$2.test(r.id) ? r.id : `more${i}`,
 				cells: [],
 				more: true
 			}];
-			const o = isObj$3(r) ? r : null;
+			const o = isObj$4(r) ? r : null;
 			let id = this.id(o?.id, String(i), rw);
 			if (usedRow.has(id)) {
 				this.problems.push(`${rw}: "${id}" is used twice`);
@@ -24855,7 +24953,7 @@ var Builder = class {
 		};
 	}
 	content(v, path, depth, where) {
-		if (isObj$3(v)) {
+		if (isObj$4(v)) {
 			if (typeof v.kind === "string") {
 				const shape = this.shape(v, path, depth + 1, where, true);
 				return shape ? { shape } : { text: "" };
@@ -24877,7 +24975,7 @@ var Builder = class {
 		raw.slice(0, LIMITS.items).forEach((r, i) => {
 			const w = `${where}[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$3(r) && typeof r.kind !== "string" ? r : null;
+			const o = isObj$4(r) && typeof r.kind !== "string" ? r : null;
 			let id = this.id(o?.id, String(i), w);
 			if (used.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -24908,9 +25006,9 @@ var Builder = class {
 		return raw.slice(0, 12).flatMap((r, i) => {
 			const w = `${where}.fields[${i}]`;
 			if (!this.spend(w)) return [];
-			const o = isObj$3(r) ? r : { value: r };
+			const o = isObj$4(r) ? r : { value: r };
 			const name = this.optText(o.name, w);
-			const id = this.id(o.id, name && ID$1.test(name) ? name : String(i), w);
+			const id = this.id(o.id, name && ID$2.test(name) ? name : String(i), w);
 			const path = `${base}.${id}`;
 			this.address(path, w);
 			this.alias(`${base}.${i}`, path);
@@ -24928,7 +25026,7 @@ var Builder = class {
 		const used = /* @__PURE__ */ new Set(), values = /* @__PURE__ */ new Map();
 		const countValues = (raw, d) => {
 			if (raw === null || raw === void 0 || d > 64) return;
-			const n = isObj$3(raw) ? raw : { value: raw };
+			const n = isObj$4(raw) ? raw : { value: raw };
 			const v = slug$1(typeof n.value === "string" || typeof n.value === "number" ? String(n.value) : "");
 			if (v) values.set(v, (values.get(v) ?? 0) + 1);
 			const kids = binary && !Array.isArray(n.children) ? [n.left, n.right] : n.children;
@@ -24943,9 +25041,9 @@ var Builder = class {
 				return null;
 			}
 			if (!this.spend(w)) return null;
-			const o = isObj$3(n) ? n : { value: n };
+			const o = isObj$4(n) ? n : { value: n };
 			const v = slug$1(typeof o.value === "string" || typeof o.value === "number" ? String(o.value) : "");
-			let id = this.id(o.id, v && values.get(v) === 1 && ID$1.test(v) ? v : `n${order}`, w);
+			let id = this.id(o.id, v && values.get(v) === 1 && ID$2.test(v) ? v : `n${order}`, w);
 			order++;
 			if (used.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -25031,7 +25129,7 @@ var Builder = class {
 		(Array.isArray(raw.nodes) ? raw.nodes.slice(0, LIMITS.items) : []).forEach((r, i) => {
 			const w = `${where}.nodes[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$3(r) ? r : { id: r };
+			const o = isObj$4(r) ? r : { id: r };
 			const id = this.id(o.id, String(i), w);
 			if (ids.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -25056,7 +25154,7 @@ var Builder = class {
 				from: r[0],
 				to: r[1],
 				weight: r[2]
-			} : isObj$3(r) ? r : {};
+			} : isObj$4(r) ? r : {};
 			const from = String(o.from ?? ""), to = String(o.to ?? "");
 			if (!ids.has(from) || !ids.has(to)) {
 				this.problems.push(`${w}: ${!ids.has(from) ? from : to} is not a node of the graph`);
@@ -25104,7 +25202,7 @@ var Builder = class {
 			l: 0
 		};
 		const walk = (r, depth, w) => {
-			if (!isObj$3(r)) {
+			if (!isObj$4(r)) {
 				this.problems.push(`${w}: expected a question or a leaf`);
 				return null;
 			}
@@ -25115,7 +25213,7 @@ var Builder = class {
 			if (!this.spend(w)) return null;
 			const isLeaf = r.choose !== void 0 || r.leaf !== void 0;
 			const k = isLeaf ? "l" : "q";
-			let id = typeof r.id === "string" && ID$1.test(r.id) && !this.addresses.has(`${base}.${r.id}`) ? r.id : "";
+			let id = typeof r.id === "string" && ID$2.test(r.id) && !this.addresses.has(`${base}.${r.id}`) ? r.id : "";
 			while (!id || this.addresses.has(`${base}.${id}`)) id = `${k}${++counters[k]}`;
 			this.address(`${base}.${id}`, w);
 			const node = {
@@ -25125,7 +25223,7 @@ var Builder = class {
 			const tone = this.tone(r.tone, w);
 			if (tone) node.tone = tone;
 			if (isLeaf) {
-				const o = isObj$3(r.leaf) ? {
+				const o = isObj$4(r.leaf) ? {
 					...r,
 					...r.leaf
 				} : r;
@@ -25144,7 +25242,7 @@ var Builder = class {
 			node.question = this.text(r.question ?? r.label ?? "", w);
 			(Array.isArray(r.branches) ? r.branches.slice(0, 6) : []).forEach((b, i) => {
 				const bw = `${w}.branches[${i}]`;
-				if (!isObj$3(b)) {
+				if (!isObj$4(b)) {
 					this.problems.push(`${bw}: expected {label, then}`);
 					return;
 				}
@@ -25174,7 +25272,7 @@ var Builder = class {
 		(Array.isArray(raw.participants) ? raw.participants.slice(0, 16) : []).forEach((r, i) => {
 			const w = `${where}.participants[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$3(r) ? r : { id: r };
+			const o = isObj$4(r) ? r : { id: r };
 			const id = this.id(o.id, `p${i}`, w);
 			if (ids.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -25200,7 +25298,7 @@ var Builder = class {
 			f: 0
 		};
 		const own = (v, k, w) => {
-			let id = typeof v === "string" && ID$1.test(v) && !this.addresses.has(`${base}.${v}`) ? v : "";
+			let id = typeof v === "string" && ID$2.test(v) && !this.addresses.has(`${base}.${v}`) ? v : "";
 			while (!id || this.addresses.has(`${base}.${id}`)) id = `${k}${++counters[k]}`;
 			this.address(`${base}.${id}`, w);
 			return id;
@@ -25209,7 +25307,7 @@ var Builder = class {
 			const out = [];
 			(Array.isArray(v) ? v : []).forEach((r, i) => {
 				const ww = `${w}[${i}]`;
-				if (!isObj$3(r) || ++steps > LIMITS.items || !this.spend(ww)) return;
+				if (!isObj$4(r) || ++steps > LIMITS.items || !this.spend(ww)) return;
 				const tone = this.tone(r.tone, ww);
 				if (r.fragment !== void 0) {
 					if (depth >= 4) {
@@ -25227,7 +25325,7 @@ var Builder = class {
 					if (label !== void 0) f.label = label;
 					if (tone) f.tone = tone;
 					for (const [k, e] of (Array.isArray(r.else) ? r.else : r.else !== void 0 ? [r.else] : []).slice(0, 6).entries()) {
-						if (!isObj$3(e)) continue;
+						if (!isObj$4(e)) continue;
 						const part = { steps: list(e.messages, `${ww}.else[${k}].messages`, depth + 1) };
 						const l = this.optText(e.label, `${ww}.else[${k}]`);
 						if (l !== void 0) part.label = l;
@@ -25281,7 +25379,7 @@ var Builder = class {
 	* One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
 	*/
 	shape(raw, path, depth, where, nested = false) {
-		if (!isObj$3(raw)) {
+		if (!isObj$4(raw)) {
 			this.problems.push(`${where}: expected a shape object`);
 			return null;
 		}
@@ -25341,7 +25439,7 @@ var Builder = class {
 					fields: this.fields(raw.fields, path, depth, w),
 					dir: pick(raw.dir, ["row", "column"], "row")
 				};
-				if (raw.title !== void 0) box.title = this.content(isObj$3(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
+				if (raw.title !== void 0) box.title = this.content(isObj$4(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
 				const text = this.optText(raw.text, w);
 				if (text !== void 0) box.text = text;
 				return box;
@@ -25360,7 +25458,7 @@ var Builder = class {
 						"row",
 						"column",
 						"grid"
-					], items.some((r) => isObj$3(r) && Array.isArray(r.at)) ? "grid" : "column"),
+					], items.some((r) => isObj$4(r) && Array.isArray(r.at)) ? "grid" : "column"),
 					gap: pick(raw.gap, [
 						"sm",
 						"md",
@@ -25410,7 +25508,7 @@ var Builder = class {
 							const cp = `${path}.${r}.${c}`;
 							this.address(cp, w);
 							this.spend(w);
-							const o = isObj$3(cell) && typeof cell.kind !== "string" ? cell : null;
+							const o = isObj$4(cell) && typeof cell.kind !== "string" ? cell : null;
 							const it = {
 								id: String(c),
 								content: this.content(o ? o.value ?? "" : cell, cp, depth, `${w}.rows[${r}][${c}]`)
@@ -25428,7 +25526,7 @@ var Builder = class {
 			case "table": return this.table(raw, path, depth, w, common);
 			case "map": {
 				const used = /* @__PURE__ */ new Set();
-				const list = Array.isArray(raw.entries) ? raw.entries : isObj$3(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
+				const list = Array.isArray(raw.entries) ? raw.entries : isObj$4(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
 					key,
 					value
 				})) : [];
@@ -25439,9 +25537,9 @@ var Builder = class {
 					entries: list.slice(0, LIMITS.items).flatMap((r, i) => {
 						const ew = `${w}.entries[${i}]`;
 						if (!this.spend(ew)) return [];
-						const o = isObj$3(r) ? r : { key: r };
+						const o = isObj$4(r) ? r : { key: r };
 						const keyText = typeof o.key === "string" || typeof o.key === "number" ? slug$1(String(o.key)) : "";
-						let id = this.id(o.id, keyText && ID$1.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
+						let id = this.id(o.id, keyText && ID$2.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
 						if (used.has(id)) {
 							this.problems.push(`${ew}: "${id}" is used twice`);
 							id = `${i}`;
@@ -25529,7 +25627,7 @@ var Builder = class {
 /** Check and normalize authored structure JSON. Never throws: what is unsound is dropped and listed in `problems`. */
 function normalizeDiagram(raw) {
 	const b = new Builder();
-	if (!isObj$3(raw)) return {
+	if (!isObj$4(raw)) return {
 		diagram: null,
 		addresses: b.addresses,
 		problems: ["the structure is not an object"],
@@ -25569,7 +25667,7 @@ function normalizeDiagram(raw) {
 	const title = b.optText(raw.title, "title"), caption = b.optText(raw.caption, "caption");
 	if (title !== void 0) diagram.title = title;
 	if (caption !== void 0) diagram.caption = caption;
-	const keys = (Array.isArray(raw.legend) ? raw.legend.map((v, i) => b.optText(v, `legend[${i}]`)) : isObj$3(raw.legend) ? Object.entries(raw.legend).map(([k, v]) => {
+	const keys = (Array.isArray(raw.legend) ? raw.legend.map((v, i) => b.optText(v, `legend[${i}]`)) : isObj$4(raw.legend) ? Object.entries(raw.legend).map(([k, v]) => {
 		const m = b.optText(v, `legend.${k}`);
 		return m === void 0 ? void 0 : `${k}: ${m}`;
 	}) : (raw.legend !== void 0 && b.problems.push("legend: expected a list"), [])).filter((v) => !!v && !!v.trim()).slice(0, 12);
@@ -25582,7 +25680,7 @@ function normalizeDiagram(raw) {
 			return [];
 		}
 		if (v.length > 200) b.problems.push(`${k}: only the first 200 are drawn`);
-		return v.slice(0, 200).filter((x, i) => isObj$3(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
+		return v.slice(0, 200).filter((x, i) => isObj$4(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
 	};
 	list("links").forEach((o, i) => {
 		const w = `links[${i}]`;
@@ -26375,7 +26473,7 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 /** Whose a primitive is (see `Prim.own`); '' is the diagram's own, always shown. */
 var ownerOf = (p) => p.own ?? p.id ?? "";
 /** Claims what isn't claimed yet, from `from` on: the primitives just drawn for `own`. */
-function stamp(prims, own, from = 0) {
+function stamp$1(prims, own, from = 0) {
 	for (let i = from; i < prims.length; i++) {
 		const p = prims[i];
 		if (p.own === void 0 && !p.id) p.own = own;
@@ -26599,7 +26697,7 @@ var Engine = class {
 	*  no element of it claimed is the shape's own (its frame, its dividers, its marks). */
 	shape(s) {
 		let l = this.labelled(s);
-		stamp(l.prims, s.id);
+		stamp$1(l.prims, s.id);
 		if (!s.id) return l;
 		l.anchors.set(`${s.id}${BOX}`, {
 			x: 0,
@@ -28203,7 +28301,7 @@ var Engine = class {
 						h: y - top
 					});
 				}
-				stamp(steps, path, from);
+				stamp$1(steps, path, from);
 			}
 		};
 		walk(s.steps, 0);
@@ -30537,7 +30635,7 @@ function threadTimeline(trace, pick) {
 			height: LANE,
 			class: `thread-lane-bg${k % 2 ? " odd" : ""}`
 		}));
-		for (const seg of segments(trace, id)) {
+		for (const seg of segments$1(trace, id)) {
 			const x = seg.from * CW, w = (seg.to - seg.from + 1) * CW, y = laneY(k), mid = y + LANE / 2;
 			const shape = (state) => {
 				switch (state) {
@@ -30712,6 +30810,186 @@ function threadTimeline(trace, pick) {
 	};
 }
 //#endregion
+//#region src/visual-identity.ts
+var ID$1 = /^(illustration|animation)-[0-9a-f]{32}$/;
+var isVisualId = (v) => typeof v === "string" && ID$1.test(v);
+var visualIdOf = (content) => {
+	const id = content?.id;
+	return isVisualId(id) ? id : null;
+};
+/** The content alone, without what names it: for comparing two contents, and for what is sent to a model. Content
+*  without a name is returned as it is. */
+function withoutIdentity(content) {
+	if (!content || typeof content !== "object" || Array.isArray(content) || !("id" in content || "copiedFrom" in content)) return content;
+	const { id: _id, copiedFrom: _from, ...rest } = content;
+	return rest;
+}
+/** 128 bits of `text` (cyrb128 over its UTF-16 units), as 32 hex digits. */
+function hash128(text) {
+	let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+	for (let i = 0; i < text.length; i++) {
+		const k = text.charCodeAt(i);
+		h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+		h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+		h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+		h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+	}
+	h1 = Math.imul(h3 ^ h1 >>> 18, 597399067);
+	h2 = Math.imul(h4 ^ h2 >>> 22, 2869860233);
+	h3 = Math.imul(h1 ^ h3 >>> 17, 951274213);
+	h4 = Math.imul(h2 ^ h4 >>> 19, 2716044179);
+	h1 ^= h2 ^ h3 ^ h4;
+	h2 ^= h1;
+	h3 ^= h1;
+	h4 ^= h1;
+	return [
+		h1,
+		h2,
+		h3,
+		h4
+	].map((h) => (h >>> 0).toString(16).padStart(8, "0")).join("");
+}
+/** The id worked out from an address. */
+var derivedId = (kind, address) => `${kind}-${hash128(address)}`;
+/** A new id, for content made now. */
+function newVisualId(kind) {
+	return `${kind}-${[...globalThis.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+/** What was generated since the page loaded, by id: found there until it is kept somewhere (or the page goes). */
+var made = /* @__PURE__ */ new Map();
+var MADE_MAX = 200;
+/** Generated content with its own new id (a model's own `id` is never taken), remembered for this page. */
+var identify = (kind, content) => rememberVisual(kind, {
+	id: newVisualId(kind),
+	...withoutIdentity(content)
+});
+/** Remember generated content under its id, over what was there (the request it was made from added to it). */
+function rememberVisual(kind, content) {
+	made.set(content.id, {
+		kind,
+		content
+	});
+	for (const old of made.keys()) {
+		if (made.size <= MADE_MAX) break;
+		made.delete(old);
+	}
+	return content;
+}
+var generatedVisual = (id) => made.get(id) ?? null;
+var isObj$3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var objects = (v) => (Array.isArray(v) ? v : []).map((x, i) => [x, i]).filter((e) => isObj$3(e[0]));
+/** A list entry's own segment: its id when that is the first with it, else its position. */
+function segments(list) {
+	const used = /* @__PURE__ */ new Set();
+	return objects(list).map(([entry, i]) => {
+		const own = typeof entry.id === "string" && entry.id && !used.has(entry.id) ? entry.id : "";
+		if (own) used.add(own);
+		return {
+			at: own ? encodeURIComponent(own) : String(i),
+			entry
+		};
+	});
+}
+/** Every illustration in a lesson: `scenes/<scene>/steps/<step>/structure`, `…/illustrations/<i>`,
+*  `codeFiles/<file>/structure`, `…/recipe`, `…/illustrations/<i>`. */
+function lessonVisuals(lesson) {
+	const out = [];
+	const add = (address, content) => {
+		if (isObj$3(content)) out.push({
+			address,
+			kind: "illustration",
+			content
+		});
+	};
+	const own = (at, of, names) => {
+		for (const name of names) add(`${at}/${name}`, of[name]);
+		for (const [d, i] of objects(of.illustrations)) add(`${at}/illustrations/${i}`, d);
+	};
+	const spec = isObj$3(lesson) ? lesson : {};
+	for (const sc of segments(spec.scenes)) for (const st of segments(sc.entry.steps)) own(`scenes/${sc.at}/steps/${st.at}`, st.entry, ["structure"]);
+	for (const f of segments(spec.codeFiles)) own(`codeFiles/${f.at}`, f.entry, ["structure", "recipe"]);
+	return out;
+}
+/** Every visual in a notebook: `cells/<cell>/diagram`, `…/animation`, `…/question/diagram`, `…/options/<o>/…`,
+*  `…/evaluation/…`, `…/attempts/<evaluation>/…`. */
+function notebookVisuals(notebook) {
+	const out = [];
+	const pair = (at, of) => {
+		if (!isObj$3(of)) return;
+		if (isObj$3(of.diagram)) out.push({
+			address: `${at}/diagram`,
+			kind: "illustration",
+			content: of.diagram
+		});
+		if (isObj$3(of.animation)) out.push({
+			address: `${at}/animation`,
+			kind: "animation",
+			content: of.animation
+		});
+	};
+	for (const c of segments(isObj$3(notebook) ? notebook.cells : [])) {
+		const at = `cells/${c.at}`, q = c.entry.question, e = c.entry.evaluation;
+		pair(at, c.entry);
+		if (isObj$3(q)) {
+			pair(`${at}/question`, q.visual);
+			for (const o of segments(q.options)) pair(`${at}/options/${o.at}`, o.entry.visual);
+		}
+		if (isObj$3(e)) pair(`${at}/evaluation`, e.visual);
+		for (const a of segments(objects(c.entry.attempts).map(([x]) => x.evaluation))) pair(`${at}/attempts/${a.at}`, a.entry.visual);
+	}
+	return out;
+}
+/** Name every visual that has no id, or one an earlier one has: from `base` and its address, never an id another
+*  visual holds already (one that was moved keeps its own). In place, so the JSON must not share objects. `id` becomes
+*  the first key. How many were named. */
+function stamp(slots, base) {
+	const used = /* @__PURE__ */ new Set(), bare = [];
+	for (const slot of slots) {
+		const own = visualIdOf(slot.content);
+		if (own && !used.has(own)) used.add(own);
+		else bare.push(slot);
+	}
+	for (const { address, kind, content } of bare) {
+		let id = derivedId(kind, `${base}/${address}`);
+		for (let n = 2; used.has(id); n++) id = derivedId(kind, `${base}/${address}~${n}`);
+		used.add(id);
+		setId(content, id);
+	}
+	return bare.length;
+}
+function setId(content, id) {
+	const { id: _old, ...rest } = content;
+	for (const k of Object.keys(content)) delete content[k];
+	Object.assign(content, { id }, rest);
+}
+/** What a lesson's ids are worked out from: its file's name, the same in scenes/draft/ as published in scenes/. */
+var lessonKey = (lessonId) => lessonId.replace(/^draft\//, "");
+/** Name the illustrations of a lesson that have no id. In place; the ids are the ones stamp_visual_ids.py writes. */
+var stampLesson = (lesson, lessonId) => stamp(lessonVisuals(lesson), `lesson/${lessonKey(lessonId)}`);
+/** Name the illustrations a model just built into the lesson: new content, so new ids. In place. */
+function stampBuilt(lesson) {
+	for (const { kind, content } of lessonVisuals(lesson)) if (!visualIdOf(content)) setId(content, newVisualId(kind));
+}
+/** Name the visuals of a notebook stored before they had ids. In place. */
+var stampNotebook = (notebook) => stamp(notebookVisuals(notebook), `notebooks/${notebook.id}`);
+/** Name what a pin stored before it had an id. In place. */
+function stampPin(kind, pin, content) {
+	if (!visualIdOf(content)) setId(content, derivedId(kind, `pins/${pin.where}/${pin.id}/${JSON.stringify(withoutIdentity(content))}`));
+}
+/**
+* Content going into a notebook. Generated content never changes, so it keeps its id wherever it is kept; a lesson's
+* illustration may be rewritten later, so a copy of one is content of its own: a new id, and `copiedFrom` the lesson's.
+*/
+function copiedVisual(kind, content, lesson) {
+	const id = visualIdOf(content);
+	if (id && !lessonVisuals(lesson).some((s) => s.content.id === id)) return content;
+	return {
+		id: newVisualId(kind),
+		...id ? { copiedFrom: id } : {},
+		...withoutIdentity(content)
+	};
+}
+//#endregion
 //#region src/step-visuals.ts
 /** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). Step -1: the scene's.
 *  A step whose file follows its run (codeRef.fileExpr, no file) shows the first file that has a place in that step. */
@@ -30768,7 +31046,7 @@ function sceneVisuals(spec, sceneIdx, kind) {
 	const steps = spec.scenes?.[sceneIdx]?.steps?.length ?? 0, seen = /* @__PURE__ */ new Set(), out = [];
 	for (let j = -1; j < steps; j++) {
 		const add = (diagram, path, step) => {
-			const key = JSON.stringify(diagram);
+			const key = JSON.stringify(withoutIdentity(diagram));
 			if (!seen.has(key)) {
 				seen.add(key);
 				out.push({
@@ -31230,10 +31508,11 @@ var DB_NAME$6 = "algebench-illustrations";
 var DB_VERSION$6 = 1;
 var STORE$5 = "pinned";
 var illustrationWhere = (at) => `${at.lesson}|${at.path}`;
-/** An illustration's id from the diagram itself (FNV-1a over its JSON): pinned again, it is the same pin. */
+/** A pin's key from what the diagram draws (FNV-1a over its JSON, without its own id): pinned again, it is the same
+*  pin. The key names the record; the diagram's `id` names the illustration wherever it is kept. */
 function illustrationIdOf(diagram) {
 	let h = 2166136261;
-	for (const ch of JSON.stringify(diagram ?? null)) {
+	for (const ch of JSON.stringify(withoutIdentity(diagram) ?? null)) {
 		h ^= ch.charCodeAt(0);
 		h = Math.imul(h, 16777619) >>> 0;
 	}
@@ -31257,6 +31536,11 @@ function done$6(tx) {
 var usable$2 = (r) => {
 	const o = r;
 	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.diagram && typeof o.diagram === "object";
+};
+/** A record as read: what was pinned before illustrations had ids gets its own now. */
+var named$2 = (r) => {
+	stampPin("illustration", r, r.diagram);
+	return r;
 };
 function createIllustrationStore(factory = globalThis.indexedDB) {
 	let db = null;
@@ -31286,11 +31570,14 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).index("where").getAll(illustrationWhere(at)))).filter(usable$2).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).index("where").getAll(illustrationWhere(at)))).filter(usable$2).map(named$2).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async all() {
+			return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).getAll())).filter(usable$2).map(named$2);
 		},
 		async get(id) {
 			const r = await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).get(id));
-			return usable$2(r) ? r : null;
+			return usable$2(r) ? named$2(r) : null;
 		},
 		async save(rec) {
 			const tx = (await conn()).transaction(STORE$5, "readwrite");
@@ -31324,12 +31611,15 @@ async function requestDiagram(ask) {
 			topic: ask.topic.slice(0, 2e3),
 			context: (ask.context ?? "").slice(0, 8e3),
 			...code ? { code } : {},
-			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {},
+			...ask.structure && typeof ask.structure === "object" ? { structure: withoutIdentity(ask.structure) } : {},
 			...ask.kinds?.length ? { kinds: ask.kinds } : {}
 		}, { timeoutMs: 18e4 });
 		if (!out.result?.diagram) return { reason: out.reason ?? "No diagram came back." };
 		if (out.result.problems?.length) console.info("[diagram] problems", out.result.problems);
-		return out.result;
+		return {
+			...out.result,
+			diagram: identify("illustration", out.result.diagram)
+		};
 	} catch (e) {
 		return { reason: e.message };
 	}
@@ -31498,11 +31788,11 @@ var DB_VERSION$5 = 2;
 var STORE$4 = "pinned";
 var SUGGESTIONS = "suggestions";
 var whereOf = (at) => `${at.lesson}|${at.place}`;
-/** A pin's id from the animation itself (FNV-1a over its JSON): the same animation, pinned again from wherever it is
+/** A pin's key from the animation itself (FNV-1a over its JSON, without its own id): the same animation, pinned again from wherever it is
 *  drawn (a notebook cell drawn anew), is the same pin, found again and never kept twice. */
 function pinIdOf(animation) {
 	let h = 2166136261;
-	for (const ch of JSON.stringify(animation ?? null)) {
+	for (const ch of JSON.stringify(withoutIdentity(animation) ?? null)) {
 		h ^= ch.charCodeAt(0);
 		h = Math.imul(h, 16777619) >>> 0;
 	}
@@ -31524,6 +31814,11 @@ function done$5(tx) {
 var usable$1 = (r) => {
 	const o = r;
 	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.animation && Array.isArray(o.animation.steps);
+};
+/** A record as read: what was pinned before animations had ids gets its own now. */
+var named$1 = (r) => {
+	stampPin("animation", r, r.animation);
+	return r;
 };
 function createAnimationStore(factory = globalThis.indexedDB) {
 	let db = null;
@@ -31554,14 +31849,17 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("where").getAll(whereOf(at)))).filter(usable$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("where").getAll(whereOf(at)))).filter(usable$1).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async all() {
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).getAll())).filter(usable$1).map(named$1);
 		},
 		async listLesson(lesson) {
-			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).getAll())).filter(usable$1).filter((r) => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).getAll())).filter(usable$1).filter((r) => r.lesson === lesson).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async get(id) {
 			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
-			return usable$1(r) ? r : null;
+			return usable$1(r) ? named$1(r) : null;
 		},
 		async save(rec) {
 			const tx = (await conn()).transaction(STORE$4, "readwrite");
@@ -35487,7 +35785,7 @@ async function requestAnimation(ask) {
 		const out = await invokeExpert("structure_animation", {
 			topic: ask.topic.slice(0, 1e3),
 			context: (ask.context ?? "").slice(0, 8e3),
-			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {},
+			...ask.structure && typeof ask.structure === "object" ? { structure: withoutIdentity(ask.structure) } : {},
 			...code ? { code: code.text } : {}
 		});
 		if (!out.result) return {
@@ -35495,7 +35793,7 @@ async function requestAnimation(ask) {
 			reason: out.reason ?? "No animation came back."
 		};
 		const { animation, problems } = animationFromExpert(out.result, ask.structure, code ? { path: code.path } : void 0);
-		const plan = planAnimation(animation);
+		const plan = planAnimation(identify("animation", animation));
 		plan.problems.unshift(...problems);
 		if (plan.problems.length) console.info("[animation] problems", plan.problems);
 		return plan.steps.length ? { plan } : {
@@ -38320,6 +38618,7 @@ function setupCodePanel() {
 				...made.diagram,
 				[ILLUSTRATION_PROMPT_KEY]: `${topic}\n\n${context}`
 			};
+			rememberVisual("illustration", diagram);
 			window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT, { detail: {
 				path: file.path,
 				diagram
@@ -45359,6 +45658,7 @@ async function loadLesson(spec) {
 		return;
 	}
 	sceneState.lessonSpec = spec;
+	stampLesson(spec, lessonId());
 	sceneState.currentSceneIndex = -1;
 	sceneState.currentStepIndex = -1;
 	sceneState.visitedSteps = /* @__PURE__ */ new Set();
@@ -50909,7 +51209,7 @@ function workingCellDetail(c) {
 		id: c.id,
 		type: c.type,
 		text: text.length > WORKING_TEXT_MAX ? `${text.slice(0, 5999)}…` : text,
-		...visual ? { visual } : {}
+		...visual ? { visual: withoutIdentity(visual) } : {}
 	};
 }
 /** The question history an expert writes the next question from: every question in the notebook (also outside the
@@ -56213,6 +56513,11 @@ var usableNotebook = (r) => {
 	const o = r;
 	return !!o && typeof o.id === "string" && typeof o.name === "string" && Array.isArray(o.cells);
 };
+/** A notebook as read: its illustrations and animations kept before they had ids get their own now. */
+var named = (nb) => {
+	stampNotebook(nb);
+	return nb;
+};
 var usableProgress = (r) => {
 	const o = r;
 	return !!o && typeof o.concept === "string" && Array.isArray(o.applied);
@@ -56254,11 +56559,11 @@ function createNotebookStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list() {
-			return (await read(NOTEBOOKS, (s) => s.getAll())).filter(usableNotebook).sort((a, b) => b.updatedAt - a.updatedAt);
+			return (await read(NOTEBOOKS, (s) => s.getAll())).filter(usableNotebook).map(named).sort((a, b) => b.updatedAt - a.updatedAt);
 		},
 		async get(id) {
 			const r = await read(NOTEBOOKS, (s) => s.get(id));
-			return usableNotebook(r) ? r : null;
+			return usableNotebook(r) ? named(r) : null;
 		},
 		save: (nb) => write(NOTEBOOKS, (s) => {
 			s.put(nb);
@@ -58433,12 +58738,24 @@ async function ensureNotebook() {
 	});
 	return createNotebook(state.lessonSpec?.title ? `${String(state.lessonSpec.title)} · ${when}` : `Notebook · ${when}`);
 }
+/** A cell's illustration or animation as the notebook keeps it: one copied from the lesson is named as its own. */
+function ownVisuals(cell) {
+	if ((cell.type === "diagram" || cell.type === "card") && cell.diagram) return {
+		...cell,
+		diagram: copiedVisual("illustration", cell.diagram, state.lessonSpec)
+	};
+	if (cell.type === "animation") return {
+		...cell,
+		animation: copiedVisual("animation", cell.animation, state.lessonSpec)
+	};
+	return cell;
+}
 /** Append `cell` to the active notebook (made when there is none). Returns the cell as added. */
 async function addCell(cell, opts = {}) {
-	const nb = await ensureNotebook();
+	const nb = await ensureNotebook(), named = ownVisuals(cell);
 	let added = null;
 	await mutate(nb.id, (cur) => {
-		const r = appendCell(cur, cell, opts);
+		const r = appendCell(cur, named, opts);
 		added = r.cell;
 		return r.notebook;
 	});
@@ -58679,10 +58996,17 @@ async function call(name, body) {
 var animationOf = (a, source) => {
 	if (!a?.steps?.length) return void 0;
 	const { animation } = animationFromExpert(a, source);
-	return animation.steps.length ? animation : void 0;
+	return animation.steps.length ? identify("animation", animation) : void 0;
 };
-var visualOf = (shapes, owner, animation) => {
+/** The diagram an expert's shapes draw for one owner, named as it is made. */
+var diagramOf = (shapes, owner) => {
 	const diagram = visualFromShapes(shapesByOwner(shapes ?? []).get(owner) ?? []).diagram;
+	return diagram && identify("illustration", diagram);
+};
+/** `{visual}` for a cell's part that has one, else nothing. */
+var withVisual = (visual) => visual ? { visual } : {};
+var visualOf = (shapes, owner, animation) => {
+	const diagram = diagramOf(shapes, owner);
 	return diagram || animation ? {
 		...diagram ? { diagram } : {},
 		...animation ? { animation } : {}
@@ -58729,7 +59053,7 @@ function nextQuestion(opts = {}) {
 			options: q.options.map((o) => ({
 				id: o.id,
 				text: o.text,
-				...visualOf(r.shapes, o.id) ? { visual: visualOf(r.shapes, o.id) } : {}
+				...withVisual(visualOf(r.shapes, o.id))
 			})),
 			concepts: q.concepts,
 			...q.difficulty ? { difficulty: q.difficulty } : {},
@@ -58779,7 +59103,7 @@ function explain(text, opts = {}) {
 			scope: scope.text,
 			scope_ids: scope.ids
 		});
-		const diagram = visualFromShapes(shapesByOwner(r.shapes ?? []).get("explanation") ?? []).diagram;
+		const diagram = diagramOf(r.shapes, "explanation");
 		const source = currentSource();
 		const main = form === "card" ? await addCell({
 			type: "card",
@@ -58855,7 +59179,7 @@ function submitAnswer(cellId, choices, text) {
 			concepts: labels.slice(0, 3900),
 			concept_ids: q.concepts.slice(0, 20),
 			response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}` : choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing").concat(text.trim() ? `\nReasoning: ${text.trim()}` : "").slice(0, 3900),
-			...q.visual?.diagram ? { structure: q.visual.diagram } : {}
+			...q.visual?.diagram ? { structure: withoutIdentity(q.visual.diagram) } : {}
 		});
 		const animation = animationOf(r.animation, q.visual?.diagram);
 		const evaluation = {
@@ -58867,7 +59191,7 @@ function submitAnswer(cellId, choices, text) {
 			at: Date.now(),
 			...r.correctness ? { correctness: r.correctness } : {},
 			...r.efficiency ? { efficiency: r.efficiency } : {},
-			...visualOf(r.shapes, "feedback", animation) ? { visual: visualOf(r.shapes, "feedback", animation) } : {}
+			...withVisual(visualOf(r.shapes, "feedback", animation))
 		};
 		await mutate(nbId, (nb) => updateCell(nb, cellId, (c) => c.type === "question" ? {
 			...c,
@@ -58913,7 +59237,7 @@ function animateCell(cellId) {
 		const animation = animationOf(await call("structure_animation", {
 			topic: topic.slice(0, 1e3),
 			context: context.slice(0, 8e3),
-			...structure ? { structure } : {}
+			...structure ? { structure: withoutIdentity(structure) } : {}
 		}), structure);
 		if (!animation) throw new Error("No animation came back.");
 		if (cell.type === "question" && cell.evaluation) await mutate(nbId, (nb) => updateCell(nb, cellId, (c) => c.type === "question" && c.evaluation ? {
@@ -58953,7 +59277,7 @@ function animateTopic(topic, focus = "") {
 		const animation = animationOf(await call("structure_animation", {
 			topic: topic.slice(0, 1e3),
 			context: [focus ? `What the student is looking at: ${focus}` : "", shown?.path ? `The diagram on screen is of ${shown.path}.` : ""].filter(Boolean).join("\n").slice(0, 8e3),
-			...structure ? { structure } : {}
+			...structure ? { structure: withoutIdentity(structure) } : {}
 		}), structure);
 		if (!animation) throw new Error("No animation came back.");
 		return addCell({
@@ -64082,6 +64406,7 @@ function memoryRefs() {
 * step for the placeholder, which has none.
 */
 function showBuiltScene(lesson, index, step) {
+	stampBuilt(lesson);
 	const scene = lesson.scenes[index];
 	const targetStep = step !== void 0 ? step : landingStep(scene);
 	try {
@@ -73358,8 +73683,8 @@ function editPlanIn(record, planId, now, edit) {
 	const copy = clone(record);
 	const find = (p) => {
 		if (p.id === planId) return p;
-		for (const s of p.steps) if (s.kind === "subplan" && "nested" in s.sub) {
-			const hit = find(s.sub.nested);
+		for (const s of p.steps) {
+			const nested = nestedPlan(s), hit = nested && find(nested);
 			if (hit) return hit;
 		}
 		return null;
@@ -73372,18 +73697,22 @@ function editPlanIn(record, planId, now, edit) {
 }
 /** Every assessment step of `plan` and the plans nested in it, with the plan that holds it. */
 function assessments(plan) {
-	return plan.steps.flatMap((step) => step.kind === "assessment" ? [{
-		plan,
-		step
-	}] : step.kind === "subplan" && "nested" in step.sub ? assessments(step.sub.nested) : []);
+	return plan.steps.flatMap((step) => {
+		if (isAssessment(step)) return [{
+			plan,
+			step
+		}];
+		const nested = nestedPlan(step);
+		return nested ? assessments(nested) : [];
+	});
 }
 /** The steps not started yet after `planId`'s place in the plans around it, sub-plans opened up: what comes next anyway. */
 function aheadOutside(record, planId) {
-	const open = (s) => (s.kind === "subplan" && "nested" in s.sub ? s.sub.nested.steps.flatMap(open) : [s]).filter((x) => x.state === "todo");
+	const open = (s) => (nestedPlan(s)?.steps.flatMap(open) ?? [s]).filter((x) => x.state === "todo");
 	const walk = (p) => {
 		if (p.id === planId) return [];
 		for (const [i, s] of p.steps.entries()) {
-			const inside = s.kind === "subplan" && "nested" in s.sub ? walk(s.sub.nested) : null;
+			const nested = nestedPlan(s), inside = nested ? walk(nested) : null;
 			if (inside) return [...inside, ...p.steps.slice(i + 1).flatMap(open)];
 		}
 		return null;
@@ -73407,28 +73736,36 @@ function judge(answers) {
 		weak
 	};
 }
-/** Start the assessment (again): earlier attempts stay. */
-function startRun(step, now) {
+/** `step` with those of its activity's fields changed. */
+function withActivity(step, change) {
+	const copy = clone(step);
 	return {
-		...clone(step),
-		run: {
-			startedAt: now,
-			cells: [],
-			answers: []
+		...copy,
+		activity: {
+			...copy.activity,
+			...change
 		}
 	};
 }
+/** Start the assessment (again): earlier attempts stay. */
+function startRun(step, now) {
+	return withActivity(step, { run: {
+		startedAt: now,
+		cells: [],
+		answers: []
+	} });
+}
 /** One more answer. The last one closes the run into an attempt; an answer already counted (or no run) changes nothing. */
 function addAnswer(step, answer, now, newId) {
-	const run = step.run;
+	const run = step.activity.run;
 	if (!run || run.answers.some((a) => a.key === answer.key)) return {
 		step,
 		attempt: null
 	};
 	const next = clone(step);
 	const answers = [...run.answers, clone(answer)];
-	if (answers.length < step.questions) {
-		next.run = {
+	if (answers.length < step.activity.questions) {
+		next.activity.run = {
 			...run,
 			answers
 		};
@@ -73445,8 +73782,8 @@ function addAnswer(step, answer, now, newId) {
 		outcome,
 		answers
 	};
-	delete next.run;
-	next.attempts = [...next.attempts, attempt];
+	delete next.activity.run;
+	next.activity.attempts = [...next.activity.attempts, attempt];
 	if (next.state === "skipped" || next.state === "todo") next.state = "visited";
 	return {
 		step: next,
@@ -73459,7 +73796,7 @@ function addAnswer(step, answer, now, newId) {
 */
 function objectiveStandings(plan) {
 	const latest = /* @__PURE__ */ new Map();
-	for (const { step } of assessments(plan)) for (const a of step.attempts) for (const id of step.objectives ?? []) {
+	for (const { step } of assessments(plan)) for (const a of step.activity.attempts) for (const id of step.objectives ?? []) {
 		const cur = latest.get(id);
 		if (!cur || a.at >= cur.at) latest.set(id, a);
 	}
@@ -73633,20 +73970,20 @@ var chatReady$1 = () => typeof window.sendChatMessage === "function" && !!window
 function start(stepId) {
 	const f = find(stepId);
 	if (!f) return;
-	if (f.step.mode === "chat" && !chatReady$1()) {
+	if (f.step.activity.mode === "chat" && !chatReady$1()) {
 		host.notice("AI chat is not available here, so this assessment cannot be done. You can skip it.");
 		return;
 	}
 	failed.delete(stepId);
 	saveStep(f, startRun(f.step, Date.now()));
 	host.render();
-	if (f.step.mode === "chat") quizInChat(stepId);
+	if (f.step.activity.mode === "chat") quizInChat(stepId);
 	else ask(stepId);
 }
 /** The next question of a notebook assessment, about its concepts and criterion. */
 async function ask(stepId) {
 	const f = find(stepId);
-	if (!f?.step.run || busy.has(stepId)) return;
+	if (!f?.step.activity.run || busy.has(stepId)) return;
 	if (busyOps().size) {
 		host.notice("The notebook is busy. Try again in a moment.");
 		return;
@@ -73656,27 +73993,24 @@ async function ask(stepId) {
 	busy.set(stepId, "question");
 	host.render();
 	showNotebook();
-	const n = f.step.run.answers.length + 1;
+	const n = f.step.activity.run.answers.length + 1;
 	const cell = await nextQuestion({
 		...concepts.length ? { concepts } : {},
 		...NOTEBOOK_OBJECTIVE[kind] ? { objective: NOTEBOOK_OBJECTIVE[kind] } : {},
 		focus: [
-			`This is question ${n} of ${f.step.questions} of an assessment in the student's learning plan: ${f.step.title}.`,
-			f.step.criterion ? `Their answers must show this: ${f.step.criterion}.` : "",
-			f.step.questions > 1 ? "Each question tests a different part of it." : ""
+			`This is question ${n} of ${f.step.activity.questions} of an assessment in the student's learning plan: ${f.step.title}.`,
+			f.step.activity.criterion ? `Their answers must show this: ${f.step.activity.criterion}.` : "",
+			f.step.activity.questions > 1 ? "Each question tests a different part of it." : ""
 		].filter(Boolean).join("\n")
 	}).catch(() => null);
 	busy.delete(stepId);
 	const now = find(stepId);
 	if (!cell) host.notice("The question could not be written. Try again.");
-	else if (now?.step.run) {
-		saveStep(now, {
-			...now.step,
-			run: {
-				...now.step.run,
-				cells: [...now.step.run.cells, cell.id]
-			}
-		});
+	else if (now?.step.activity.run) {
+		saveStep(now, withActivity(now.step, { run: {
+			...now.step.activity.run,
+			cells: [...now.step.activity.run.cells, cell.id]
+		} }));
 		showNotebook(cell.id);
 	}
 	host.render();
@@ -73684,14 +74018,14 @@ async function ask(stepId) {
 /** Hand the questions to the tutor: Quiz Mode, on what this assessment is about. Its verdicts come back one by one. */
 function quizInChat(stepId) {
 	const f = find(stepId);
-	if (!f?.step.run) return;
-	const left = f.step.questions - f.step.run.answers.length;
+	if (!f?.step.activity.run) return;
+	const left = f.step.activity.questions - f.step.activity.run.answers.length;
 	const many = left === 1 ? "one question" : `${left} questions, one at a time`;
 	const prompt = [
 		QUOTED_NOTE,
 		`This is an assessment in my learning plan: ${quoted(f.step.title)}.`,
 		`Start Quiz Mode and ask me ${many}, each on a different part of what it checks.`,
-		f.step.criterion ? `My answers should show this: ${quoted(f.step.criterion)}.` : "",
+		f.step.activity.criterion ? `My answers should show this: ${quoted(f.step.activity.criterion)}.` : "",
 		"Don't tell me that beforehand, and don't explain the subject first: I want to find out what I know. Wait for my answer to each question, judge it and record it. After the last one, say in a sentence or two how it went, then end Quiz Mode."
 	].filter(Boolean).join("\n");
 	openChatPanel();
@@ -73704,9 +74038,9 @@ function quizInChat(stepId) {
 function onJudged(a) {
 	let hit = null;
 	for (const record of host.plans()) for (const x of assessments(record)) {
-		const run = x.step.run;
-		if (!run || x.step.mode !== a.source || a.source === "notebook" && !(a.cell && run.cells.includes(a.cell))) continue;
-		if (!hit || run.startedAt > hit.step.run.startedAt) hit = {
+		const run = x.step.activity.run;
+		if (!run || x.step.activity.mode !== a.source || a.source === "notebook" && !(a.cell && run.cells.includes(a.cell))) continue;
+		if (!hit || run.startedAt > hit.step.activity.run.startedAt) hit = {
 			record,
 			...x
 		};
@@ -73728,18 +74062,18 @@ function onJudged(a) {
 function stopRun(stepId) {
 	const f = find(stepId);
 	if (!f) return;
-	const step = { ...f.step };
-	delete step.run;
+	const step = withActivity(f.step, {});
+	delete step.activity.run;
 	saveStep(f, step);
 	host.render();
 }
-var lastAttempt = (step) => step.attempts[step.attempts.length - 1];
+var lastAttempt = (step) => step.activity.attempts[step.activity.attempts.length - 1];
 /** Nested plans between the saved record and the plan itself. */
 function depthIn(record, planId) {
 	const walk = (p, d) => {
 		if (p.id === planId) return d;
-		for (const s of p.steps) if (s.kind === "subplan" && "nested" in s.sub) {
-			const hit = walk(s.sub.nested, d + 1);
+		for (const s of p.steps) {
+			const nested = nestedPlan(s), hit = nested ? walk(nested, d + 1) : -1;
 			if (hit >= 0) return hit;
 		}
 		return -1;
@@ -73761,7 +74095,7 @@ async function askForRevision(stepId) {
 			target: target.slice(0, 2e3),
 			where: whereFromView(view),
 			seeds: weak.slice(0, 20),
-			focus: `An assessment was ${attempt.outcome === "partial" ? "partly passed" : "not passed"}. It checked: ${f.step.criterion || f.step.title}. ` + attempt.answers.filter((a) => a.score < .7).map((a) => a.feedback).join(" ").slice(0, 1200)
+			focus: `An assessment was ${attempt.outcome === "partial" ? "partly passed" : "not passed"}. It checked: ${f.step.activity.criterion || f.step.title}. ` + attempt.answers.filter((a) => a.score < .7).map((a) => a.feedback).join(" ").slice(0, 1200)
 		});
 		const raw = await invokeExpert(PLAN_EXPERT, reviseRequest({
 			plan: f.plan,
@@ -73783,13 +74117,10 @@ async function askForRevision(stepId) {
 			else savePlan(now, propose(now.plan, newRevision(reply, stepId, attempt.id, Date.now(), host.newId)));
 		} else if (reply.kind === "none") {
 			const note = reply.why || "The rest of the plan already covers this.";
-			saveStep(now, {
-				...now.step,
-				attempts: now.step.attempts.map((a) => a.id === attempt.id ? {
-					...a,
-					note
-				} : a)
-			});
+			saveStep(now, withActivity(now.step, { attempts: now.step.activity.attempts.map((a) => a.id === attempt.id ? {
+				...a,
+				note
+			} : a) }));
 		} else reason = reply.reason;
 	} catch (e) {
 		reason = e.message || "The planner could not be reached.";
@@ -73826,27 +74157,27 @@ function status(text) {
 /** The current step's card, when the step is an assessment: what it checks, where it stands, and the way on. */
 function assessmentCard(step) {
 	const box = el("div", "plan-assess");
-	const n = step.questions, where = step.mode === "chat" ? "a quiz in the chat" : "in the notebook";
-	if (step.criterion) {
-		const c = elMath("div", "plan-assess-criterion", step.criterion);
+	const n = step.activity.questions, where = step.activity.mode === "chat" ? "a quiz in the chat" : "in the notebook";
+	if (step.activity.criterion) {
+		const c = elMath("div", "plan-assess-criterion", step.activity.criterion);
 		c.prepend(el("span", "plan-assess-label", "What your answers should show: "));
 		box.appendChild(c);
 	}
 	box.appendChild(el("div", "plan-muted", `${n} question${n === 1 ? "" : "s"}, ${where}`));
 	const last = lastAttempt(step), doing = busy.get(step.id), row = el("div", "plan-tools");
-	if (last && !step.run) {
+	if (last && !step.activity.run) {
 		const [label, cls] = OUTCOME[last.outcome];
 		const line = el("div", "plan-assess-result");
 		line.appendChild(el("span", `plan-outcome ${cls}`, label));
-		line.appendChild(el("span", "plan-muted", `${percent(last.score)}${step.attempts.length > 1 ? ` · attempt ${step.attempts.length}` : ""}`));
+		line.appendChild(el("span", "plan-muted", `${percent(last.score)}${step.activity.attempts.length > 1 ? ` · attempt ${step.activity.attempts.length}` : ""}`));
 		box.appendChild(line);
 		if (last.note) box.appendChild(elMath("div", "plan-current-why", last.note));
 	}
-	if (step.run) {
-		const done = step.run.answers.length, open = openCell(step);
+	if (step.activity.run) {
+		const done = step.activity.run.answers.length, open = openCell(step);
 		box.appendChild(status(doing === "question" ? `Writing question ${done + 1} of ${n}…` : `Question ${done + 1} of ${n}`));
 		if (doing !== "question") {
-			if (step.mode === "chat") row.appendChild(button("Ask me in the chat", () => quizInChat(step.id), { title: "Ask the tutor for the remaining questions again" }));
+			if (step.activity.mode === "chat") row.appendChild(button("Ask me in the chat", () => quizInChat(step.id), { title: "Ask the tutor for the remaining questions again" }));
 			else if (open) {
 				row.appendChild(button("Go to the question", () => showNotebook(open), {
 					cls: "plan-btn-primary",
@@ -73869,7 +74200,7 @@ function assessmentCard(step) {
 	else {
 		row.appendChild(button(last ? "Try again" : "Start", () => start(step.id), {
 			cls: last ? "" : "plan-btn-primary",
-			title: step.mode === "chat" ? "The tutor asks you the questions in the chat" : "Write the first question in the notebook"
+			title: step.activity.mode === "chat" ? "The tutor asks you the questions in the chat" : "Write the first question in the notebook"
 		}));
 		if (failed.has(step.id)) box.appendChild(el("div", "plan-muted", failed.get(step.id)));
 		if (last && last.outcome !== "passed" && !last.note && !answered(step, last)) row.appendChild(button("Suggest changes", () => void askForRevision(step.id), { title: "Ask the planner what to add or change after this result. Nothing changes until you apply it." }));
@@ -73879,8 +74210,8 @@ function assessmentCard(step) {
 }
 /** The notebook question of this run still waiting for an answer. */
 function openCell(step) {
-	const id = step.run?.cells[step.run.cells.length - 1];
-	if (!id || step.run.answers.some((a) => a.key === id)) return null;
+	const id = step.activity.run?.cells[step.activity.run.cells.length - 1];
+	if (!id || step.activity.run.answers.some((a) => a.key === id)) return null;
 	const nb = activeNotebook();
 	return !nb || nb.cells.some((c) => c.id === id) ? id : null;
 }
@@ -74029,10 +74360,10 @@ function createPlanStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list() {
-			return (await promised((await conn()).transaction(STORE, "readonly").objectStore(STORE).getAll())).filter((p) => validatePlan(p).length === 0).sort((a, b) => b.updatedAt - a.updatedAt);
+			return (await promised((await conn()).transaction(STORE, "readonly").objectStore(STORE).getAll())).map((p) => migratePlan(p)).filter((p) => validatePlan(p).length === 0).sort((a, b) => b.updatedAt - a.updatedAt);
 		},
 		async get(id) {
-			const p = await promised((await conn()).transaction(STORE, "readonly").objectStore(STORE).get(id));
+			const p = migratePlan(await promised((await conn()).transaction(STORE, "readonly").objectStore(STORE).get(id)));
 			return p && validatePlan(p).length === 0 ? p : void 0;
 		},
 		async save(plans) {
@@ -74316,7 +74647,7 @@ function select(root, stepId) {
 }
 function refOfCurrent(p) {
 	const s = currentStep(p, lookup);
-	return s && "ref" in s ? s.ref : void 0;
+	return isExplain(s) ? s.activity.ref : void 0;
 }
 var now = () => Date.now();
 /** The current view as a content step, or null when it can't be referenced
@@ -74331,14 +74662,15 @@ function stepFromCurrentView() {
 		ref.pf = vs.pf;
 		if (vs.ps) ref.ps = vs.ps;
 	}
-	const kind = ref.ps ? "proofStep" : ref.pf ? "proof" : ref.st ? "step" : "scene";
 	return {
 		id: newId(),
-		kind,
-		title: currentTitle(kind) || vs.builtin,
+		title: currentTitle(contentKind(ref)) || vs.builtin,
 		why: "",
-		ref,
-		view: vs,
+		activity: {
+			type: "explain",
+			ref,
+			view: vs
+		},
 		state: "visited",
 		source: "learner"
 	};
@@ -74361,7 +74693,7 @@ function newId() {
 function newPlan(title, first, origin) {
 	const t = now();
 	return {
-		schemaVersion: 1,
+		schemaVersion: 2,
 		id: newId(),
 		title,
 		target: {
@@ -74384,10 +74716,10 @@ function editInnermost(edit) {
 	let record = copy;
 	for (let i = 1; i < crumbs.length; i++) {
 		const holder = stepById(inner, crumbs[i - 1].stepId);
-		if (!holder || holder.kind !== "subplan") break;
-		if ("nested" in holder.sub) inner = holder.sub.nested;
+		if (!holder || !isSubplan(holder)) break;
+		if ("nested" in holder.subplan) inner = holder.subplan.nested;
 		else {
-			const ref = plans.get(holder.sub.planId);
+			const ref = plans.get(holder.subplan.planId);
 			if (!ref) break;
 			record = JSON.parse(JSON.stringify(ref));
 			inner = record;
@@ -74466,15 +74798,14 @@ function newSubplanHere() {
 		return;
 	}
 	askTitle("What do you need to understand first?", step.title, (title) => {
-		const sub = newPlan(title, step, step.view);
+		const sub = newPlan(title, step, step.activity.view);
 		insertAndEnter({
 			id: newId(),
-			kind: "subplan",
 			title,
 			why: "",
 			state: "todo",
 			source: "learner",
-			sub: { nested: sub }
+			subplan: { nested: sub }
 		});
 	});
 }
@@ -74483,12 +74814,11 @@ function linkPlan(planId) {
 	if (!target) return;
 	insertAndEnter({
 		id: newId(),
-		kind: "subplan",
 		title: target.title,
 		why: "",
 		state: "todo",
 		source: "learner",
-		sub: { planId }
+		subplan: { planId }
 	}, false);
 }
 /** Whether the walk is already as deep as sub-plans go: one more couldn't be entered. */
@@ -74733,7 +75063,8 @@ function previewSteps(steps, home) {
 		const li = el("li", "plan-preview-step");
 		li.appendChild(stepHead(s, home));
 		if (s.why) li.appendChild(elMath("div", "plan-current-why", s.why));
-		if (s.kind === "subplan" && "nested" in s.sub) li.appendChild(previewSteps(s.sub.nested.steps, home));
+		const nested = nestedPlan(s);
+		if (nested) li.appendChild(previewSteps(nested.steps, home));
 		ol.appendChild(li);
 	}
 	return ol;
@@ -74741,20 +75072,21 @@ function previewSteps(steps, home) {
 function stepHead(s, home) {
 	const head = el("div", "plan-preview-step-head");
 	head.appendChild(stepTitle("plan-preview-step-title", s));
-	if (KIND_GLYPH[s.kind]) head.appendChild(el("span", "plan-step-kind", KIND_GLYPH[s.kind]));
+	const glyph = KIND_GLYPH[stepKind(s)];
+	if (glyph) head.appendChild(el("span", "plan-step-kind", glyph));
 	const chip = lessonChip(s, home);
 	if (chip) head.appendChild(chip);
 	return head;
 }
 /** The lesson a plan is at home in: where the learner was when it was made, else its first step's. */
 function homeLesson(p) {
-	const first = p.steps.find((s) => "ref" in s);
-	return p.target.origin.builtin || first?.ref.lesson || "";
+	const first = p.steps.find(isExplain);
+	return p.target.origin.builtin || first?.activity.ref.lesson || "";
 }
 /** Which other lesson a step is in, or null for one in the plan's own. */
 function otherLesson(s, home) {
-	if (!("ref" in s) || s.ref.lesson === home) return null;
-	return lessonName(s.ref.lesson, s.lessonTitle);
+	if (!isExplain(s) || s.activity.ref.lesson === home) return null;
+	return lessonName(s.activity.ref.lesson, s.activity.lessonTitle);
 }
 /** A lesson's title as it is now, else the one saved with a step, else its id in words (it may be gone). */
 function lessonName(id, saved) {
@@ -74763,7 +75095,7 @@ function lessonName(id, saved) {
 /** The title some step of these saved for a lesson. */
 function savedLessonTitle(steps, id) {
 	for (const s of steps) {
-		const hit = "ref" in s ? s.ref.lesson === id ? s.lessonTitle : void 0 : s.kind === "subplan" && "nested" in s.sub ? savedLessonTitle(s.sub.nested.steps, id) : void 0;
+		const hit = isExplain(s) ? s.activity.ref.lesson === id ? s.activity.lessonTitle : void 0 : savedLessonTitle(nestedPlan(s)?.steps ?? [], id);
 		if (hit) return hit;
 	}
 }
@@ -74774,7 +75106,7 @@ function unreachedNow(cur) {
 /** The other lesson Forward will open, by id; null when it stays in this one. */
 function lessonAhead(root) {
 	const cur = currentStep(root, lookup);
-	return forwardLesson(root, lookup, cur && "ref" in cur && !unreachedNow(cur) ? cur.ref.lesson : currentBuiltin() ?? void 0);
+	return forwardLesson(root, lookup, isExplain(cur) && !unreachedNow(cur) ? cur.activity.ref.lesson : currentBuiltin() ?? void 0);
 }
 function lessonChip(s, home) {
 	const lesson = otherLesson(s, home);
@@ -74932,8 +75264,8 @@ var STATE_LABEL = {
 * complete — a linked plan may have been finished elsewhere.
 */
 function shownState(s) {
-	if (s.kind === "subplan" && s.state !== "skipped") {
-		if (("nested" in s.sub ? s.sub.nested : plans.get(s.sub.planId))?.status === "complete") return "done";
+	if (isSubplan(s) && s.state !== "skipped") {
+		if (("nested" in s.subplan ? s.subplan.nested : plans.get(s.subplan.planId))?.status === "complete") return "done";
 	}
 	return s.state;
 }
@@ -74994,17 +75326,17 @@ function renderWalk(root, body) {
 	if (cur) {
 		const card = el("div", "plan-current");
 		const last = crumbs[crumbs.length - 1];
-		const kind = cur.kind === "step" ? "" : ` · ${KIND_LABEL[cur.kind]}`;
+		const what = stepKind(cur), kind = what === "step" ? "" : ` · ${KIND_LABEL[what]}`;
 		card.appendChild(el("div", "plan-current-meta", `Step ${last.stepNumber} of ${last.stepCount}${kind}`));
 		card.appendChild(elMath("div", "plan-current-title", cur.title || "(untitled)"));
 		if (elsewhere) card.appendChild(el("div", "plan-elsewhere", `In another lesson: ${elsewhere}`));
 		if (cur.why) card.appendChild(elMath("div", "plan-current-why", cur.why));
 		if (ui.guide && ui.guideThinking) card.appendChild(el("div", "plan-guide-status", "AI guide is thinking about this step…"));
-		if (cur.kind === "glossary") card.appendChild(glossaryCard(cur));
-		if (cur.kind === "assessment") card.appendChild(assessmentCard(cur));
-		if (cur.kind === "subplan") {
-			const sub = "nested" in cur.sub ? cur.sub.nested : plans.get(cur.sub.planId);
-			card.appendChild(el("div", "plan-current-why", sub ? `${sub.steps.length} step${sub.steps.length === 1 ? "" : "s"}${"planId" in cur.sub ? " · linked plan" : ""}` : "This linked plan was deleted — importing it again brings the link back."));
+		if (isExplain(cur) && stepKind(cur) === "glossary") card.appendChild(glossaryCard(cur));
+		if (isAssessment(cur)) card.appendChild(assessmentCard(cur));
+		if (isSubplan(cur)) {
+			const sub = "nested" in cur.subplan ? cur.subplan.nested : plans.get(cur.subplan.planId);
+			card.appendChild(el("div", "plan-current-why", sub ? `${sub.steps.length} step${sub.steps.length === 1 ? "" : "s"}${"planId" in cur.subplan ? " · linked plan" : ""}` : "This linked plan was deleted — importing it again brings the link back."));
 			if (!sub) {
 				const row = el("div", "plan-tools");
 				const holder = findInner(root, last.planId) ?? root;
@@ -75035,8 +75367,8 @@ function renderWalk(root, body) {
 	});
 	if (goals) top.appendChild(goals);
 	const unreached = unreachedNow(cur);
-	if (unreached && cur && "ref" in cur) {
-		const off = el("div", "plan-offstep", unreached.missing === "lesson" ? `The lesson “${lessonName(cur.ref.lesson, cur.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.` : "This step couldn’t be found. The lesson may have changed.");
+	if (unreached && isExplain(cur)) {
+		const off = el("div", "plan-offstep", unreached.missing === "lesson" ? `The lesson “${lessonName(cur.activity.ref.lesson, cur.activity.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.` : "This step couldn’t be found. The lesson may have changed.");
 		off.appendChild(button("Try again", () => apply({
 			changed: [],
 			go: resumeView(currentStep(live(), lookup) ?? cur)
@@ -75045,7 +75377,7 @@ function renderWalk(root, body) {
 			title: "Try to open this step again"
 		}));
 		body.appendChild(off);
-	} else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.ref.lesson !== currentBuiltin()) {
+	} else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.activity.ref.lesson !== currentBuiltin()) {
 		const off = el("div", "plan-offstep", "This step isn’t open yet.");
 		off.appendChild(button("Open lesson", () => apply(jumpTo(live(), lookup, cur.id, now())), {
 			cls: "plan-btn-primary plan-btn-icon",
@@ -75072,7 +75404,7 @@ function renderWalk(root, body) {
 		title: atStart ? `This is the first step — use ${depth > 1 ? "Return" : "Leave"} to go back to where you came from` : "Previous step",
 		disabled: atStart
 	}));
-	if (cur?.kind === "subplan" && ("nested" in cur.sub || plans.has(cur.sub.planId))) nav.appendChild(button("Enter", () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now())), {
+	if (isSubplan(cur) && ("nested" in cur.subplan || plans.has(cur.subplan.planId))) nav.appendChild(button("Enter", () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now())), {
 		cls: "plan-btn-primary",
 		title: "Go into this sub-plan",
 		icon: ICON_ENTER,
@@ -75080,7 +75412,7 @@ function renderWalk(root, body) {
 	}));
 	const last = crumbs[crumbs.length - 1];
 	const atEnd = !!last && last.stepNumber === last.stepCount;
-	const undone = cur?.kind === "assessment" && !cur.attempts.length;
+	const undone = isAssessment(cur) && !cur.activity.attempts.length;
 	const fwdLabel = atEnd ? "Finish" : undone || unreached ? "Skip" : "Forward";
 	const fwdTitle = unreached ? "Go on without this step: it shows as skipped, and you can come back to it" : undone ? "Go on without doing this assessment: it shows as skipped, and you can come back to it" : !atEnd ? "Mark this step done and go to the next" : depth > 1 ? `Mark this step done and finish “${last.title}”, back to where you entered it` : "Mark this step done — then you can mark the whole plan complete";
 	const offStep = !ui.onStep && !!cur && hasPlace(cur) && !unreached;
@@ -75094,7 +75426,7 @@ function renderWalk(root, body) {
 		};
 		apply(forward(live(), lookup, now(), { skip: !!unreached }));
 	}, {
-		cls: `plan-nav-main${cur?.kind === "subplan" || undone || proposal ? "" : " plan-btn-primary"}`,
+		cls: `plan-nav-main${isSubplan(cur) || undone || proposal ? "" : " plan-btn-primary"}`,
 		title: offStep ? "Open this step first, then mark it done" : fwdTitle + aheadNote,
 		disabled: offStep || atEnd && depth <= 1 && ui.finished,
 		icon: atEnd ? ICON_FINISH : ICON_FORWARD,
@@ -75138,20 +75470,21 @@ function renderWalk(root, body) {
 			markEl.title = STATE_LABEL[shown] ?? shown;
 			jump.appendChild(markEl);
 			jump.appendChild(stepTitle("plan-step-title", s));
-			if (KIND_GLYPH[s.kind]) {
-				const k = el("span", "plan-step-kind", KIND_GLYPH[s.kind]);
-				k.title = KIND_LABEL[s.kind] ?? s.kind;
+			const what = stepKind(s);
+			if (KIND_GLYPH[what]) {
+				const k = el("span", "plan-step-kind", KIND_GLYPH[what]);
+				k.title = KIND_LABEL[what] ?? what;
 				jump.appendChild(k);
 			}
 			const chip = lessonChip(s, home);
 			if (chip) jump.appendChild(chip);
 			jump.title = s.why || s.title;
-			jump.setAttribute("aria-label", `${s.title} — ${STATE_LABEL[shown] ?? shown}, ${KIND_LABEL[s.kind] ?? s.kind}${chip ? `, in the lesson ${chip.textContent}` : ""}`);
+			jump.setAttribute("aria-label", `${s.title} — ${STATE_LABEL[shown] ?? shown}, ${KIND_LABEL[what] ?? what}${chip ? `, in the lesson ${chip.textContent}` : ""}`);
 			const open = () => apply(jumpTo(live(), lookup, s.id, now()));
-			jump.addEventListener("click", () => chip && "ref" in s && s.ref.lesson !== currentBuiltin() ? select(live(), s.id) : open());
+			jump.addEventListener("click", () => chip && isExplain(s) && s.activity.ref.lesson !== currentBuiltin() ? select(live(), s.id) : open());
 			li.appendChild(jump);
 			if (chip) li.appendChild(rowArrow(ICON_OPEN, `Open this step in the lesson ${chip.textContent}`, s, open));
-			if (s.kind === "subplan" && ("nested" in s.sub || plans.has(s.sub.planId))) li.appendChild(rowArrow(ICON_ENTER, "Enter: go into this sub-plan", s, () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now(), s.id))));
+			if (isSubplan(s) && ("nested" in s.subplan || plans.has(s.subplan.planId))) li.appendChild(rowArrow(ICON_ENTER, "Enter: go into this sub-plan", s, () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now(), s.id))));
 			if (inner.steps.length > 1) {
 				const idx = inner.steps.indexOf(s);
 				for (const [delta, glyph, label] of [[
@@ -75176,7 +75509,7 @@ function renderWalk(root, body) {
 				}
 				const rm = el("button", "plan-step-remove", "×");
 				rm.type = "button";
-				rm.title = s.kind === "subplan" && "nested" in s.sub ? "Remove this step (and the sub-plan in it) from the plan" : "Remove this step from the plan";
+				rm.title = nestedPlan(s) ? "Remove this step (and the sub-plan in it) from the plan" : "Remove this step from the plan";
 				rm.setAttribute("aria-label", rm.title);
 				rm.addEventListener("click", (e) => {
 					e.stopPropagation();
@@ -75222,8 +75555,8 @@ function findInner(root, id) {
 		if (seen.has(p.id)) return void 0;
 		seen.add(p.id);
 		for (const s of p.steps) {
-			if (s.kind !== "subplan") continue;
-			const sub = "nested" in s.sub ? s.sub.nested : plans.get(s.sub.planId);
+			if (!isSubplan(s)) continue;
+			const sub = "nested" in s.subplan ? s.subplan.nested : plans.get(s.subplan.planId);
 			const hit = sub && walk(sub);
 			if (hit) return hit;
 		}
@@ -75242,15 +75575,15 @@ function restartButton(p) {
 }
 function glossaryCard(step) {
 	const box = el("div", "plan-glossary");
-	const key = step.ref.glossary ?? "";
-	const onLesson = captureViewState().builtin === step.ref.lesson;
+	const key = step.activity.ref.glossary ?? "";
+	const onLesson = captureViewState().builtin === step.activity.ref.lesson;
 	const g = getActiveGlossary();
 	const resolved = onLesson ? resolveGlossaryKey(g, key) : null;
 	const entry = resolved ? g[resolved] : void 0;
 	const name = entry ? glossaryTermName(resolved, entry) : key;
 	box.appendChild(elMath("div", "plan-glossary-term", name));
 	box.appendChild(entry ? elHtml("div", "plan-glossary-def", renderMarkdown$1(entry.markdown || "")) : el("div", "plan-muted", "Open the lesson to see this definition."));
-	if (!onLesson) box.appendChild(button("Open lesson", () => void go({ builtin: step.ref.lesson }), {
+	if (!onLesson) box.appendChild(button("Open lesson", () => void go({ builtin: step.activity.ref.lesson }), {
 		cls: "plan-btn-link",
 		title: "Open the lesson this term belongs to, to read its definition"
 	}));
@@ -75536,21 +75869,22 @@ function guidePrompt(root, step, movedFrom) {
 		return lines.join("\n");
 	}
 	if (step.why) lines.push(`Why this step is in the plan: ${quoted(step.why)}`);
-	if (step.kind === "glossary") {
+	if (isExplain(step) && stepKind(step) === "glossary") {
 		const g = getActiveGlossary();
-		const key = resolveGlossaryKey(g, step.ref.glossary ?? "");
+		const key = resolveGlossaryKey(g, step.activity.ref.glossary ?? "");
 		const entry = key ? g[key] : void 0;
 		lines.push(`It's the term ${quoted(step.title)}.${entry?.markdown ? ` Its definition: ${entry.markdown}` : ""}`);
 		lines.push("Explain this term simply, in the context of what I'm looking at, and how it helps with my goal.");
-	} else if (step.kind === "subplan") {
-		const sub = "nested" in step.sub ? step.sub.nested : plans.get(step.sub.planId);
+	} else if (isSubplan(step)) {
+		const sub = "nested" in step.subplan ? step.subplan.nested : plans.get(step.subplan.planId);
 		lines.push(`This step is a sub-plan${sub ? ` with ${sub.steps.length} steps` : ""}: something to understand first.`);
 		lines.push("Say briefly what it covers and why it matters here, and suggest I enter it.");
-	} else if (step.kind === "assessment") {
-		lines.push(`This step checks what I understood: ${step.questions} question${step.questions === 1 ? "" : "s"} ${step.mode === "chat" ? "here in the chat" : "in the notebook"}.`);
+	} else if (isAssessment(step)) {
+		const { questions, mode } = step.activity;
+		lines.push(`This step checks what I understood: ${questions} question${questions === 1 ? "" : "s"} ${mode === "chat" ? "here in the chat" : "in the notebook"}.`);
 		lines.push("In one or two sentences, say what it is for and that I start it with the button in the plan. Don't ask the questions yourself now, and give nothing away about the answers.");
 	} else lines.push("Explain what I'm looking at now and how it moves me toward my goal.");
-	lines.push(step.kind !== "subplan" && step.kind !== "assessment" && presenterOn() ? "Present it on the view as a short walk-through: point at the parts that matter and move the run to where the idea shows. Talk like a tutor sitting next to me, and don't list the plan back to me." : "Talk to me like a tutor sitting next to me: 2–4 short, conversational sentences. Don't list the plan back to me.");
+	lines.push(isExplain(step) && presenterOn() ? "Present it on the view as a short walk-through: point at the parts that matter and move the run to where the idea shows. Talk like a tutor sitting next to me, and don't list the plan back to me." : "Talk to me like a tutor sitting next to me: 2–4 short, conversational sentences. Don't list the plan back to me.");
 	return lines.join("\n");
 }
 /**
@@ -76079,7 +76413,8 @@ async function setupPlanUi() {
 			const root = active(), home = root ? homeLesson(root) : "";
 			const box = el("div", "plan-op-step");
 			box.appendChild(stepHead(step, home));
-			if (step.kind === "subplan" && "nested" in step.sub) box.appendChild(previewSteps(step.sub.nested.steps, home));
+			const nested = nestedPlan(step);
+			if (nested) box.appendChild(previewSteps(nested.steps, home));
 			return box;
 		}
 	});
@@ -76905,6 +77240,149 @@ function setupObjectPicker() {
 	_canvas.addEventListener("pointerdown", () => hideBtnNow(), { passive: true });
 }
 //#endregion
+//#region src/visual-resolver.ts
+/**
+* Read an illustration or an animation by reference, wherever it is kept (docs/visual-identity.md). A reference is an
+* id (`illustration-…`, `animation-…`) or an address, and either may go on to an element: `<reference>#buckets.2.n1`.
+*
+*   lesson/<lesson>/scenes/<scene>/steps/<step>/structure        the step's illustration
+*   lesson/<lesson>/scenes/<scene>/steps/<step>/illustrations/0  its further ones
+*   lesson/<lesson>/codeFiles/<file>/recipe | structure | illustrations/0
+*   notebooks/<notebook>/cells/<cell>/diagram | animation | question/… | options/<o>/… | evaluation/… | attempts/<e>/…
+*   pins/illustrations/<pin> · pins/animations/<pin>
+*   made/<id>                                                    made on this page, not kept yet
+*
+* Each segment is URI-encoded; a scene, step, file or cell is named by its id, or by its position. Read-only, and no
+* copy or index of the content is kept: both kinds of reference end at the same stored JSON (for the open lesson, the
+* very object on screen), so what is returned is not to be changed.
+*/
+var enc = encodeURIComponent;
+var dec = (s) => {
+	try {
+		return decodeURIComponent(s);
+	} catch {
+		return s;
+	}
+};
+/** A store that can't be read (a private window) holds nothing. */
+var quiet = (p, none) => p.catch(() => none);
+/** An address with scenes, steps, files and cells named by position turned into the one that names them by id. */
+function byId(root, address) {
+	const seg = address.split("/");
+	let at = root;
+	const name = (list, i) => {
+		const entries = Array.isArray(list) ? list : [], token = dec(seg[i] ?? "");
+		at = entries.find((e) => e?.id === token);
+		if (at || !/^\d+$/.test(token)) return;
+		at = entries[Number(token)];
+		if (typeof at?.id === "string" && at.id && entries.find((e) => e?.id === at.id) === at) seg[i] = enc(at.id);
+	};
+	if (![
+		"scenes",
+		"codeFiles",
+		"cells"
+	].includes(seg[0])) return address;
+	name(at?.[seg[0]], 1);
+	if (seg[0] === "scenes" && seg[2] === "steps") name(at?.steps, 3);
+	return seg.join("/");
+}
+function createVisualResolver(src) {
+	const found = (slot, base) => {
+		const id = visualIdOf(slot?.content);
+		if (!slot || !id) return null;
+		const from = slot.content.copiedFrom;
+		return {
+			id,
+			kind: slot.kind,
+			address: `${base}/${slot.address}`,
+			content: slot.content,
+			...isVisualId(from) ? { copiedFrom: from } : {}
+		};
+	};
+	const illustrationPin = (r) => found(r ? {
+		address: enc(r.id),
+		kind: "illustration",
+		content: r.diagram
+	} : void 0, "pins/illustrations");
+	const animationPin = (r) => found(r ? {
+		address: enc(r.id),
+		kind: "animation",
+		content: r.animation
+	} : void 0, "pins/animations");
+	const generated = (id) => {
+		const g = generatedVisual(id);
+		return found(g ? {
+			address: id,
+			...g
+		} : void 0, "made");
+	};
+	const inLesson = async (id, address) => {
+		const open = src.openLesson(), spec = open?.id === id ? open.spec : await quiet(src.lesson(id), null), at = byId(spec, address);
+		return found(lessonVisuals(spec).find((s) => s.address === at), `lesson/${enc(id)}`);
+	};
+	/** The open lesson first, then what this browser keeps, then the other lessons. */
+	async function byVisualId(id) {
+		const is = (s) => s.content.id === id, open = src.openLesson();
+		const here = open && found(lessonVisuals(open.spec).find(is), `lesson/${enc(open.id)}`);
+		if (here) return here;
+		const pinned = id.startsWith("illustration-") ? illustrationPin((await quiet(src.illustrations.all(), [])).find((r) => r.diagram.id === id)) : animationPin((await quiet(src.animations.all(), [])).find((r) => r.animation.id === id));
+		if (pinned) return pinned;
+		for (const nb of await quiet(src.notebooks.list(), [])) {
+			const kept = found(notebookVisuals(nb).find(is), `notebooks/${enc(nb.id)}`);
+			if (kept) return kept;
+		}
+		const fresh = generated(id);
+		if (fresh) return fresh;
+		const at = id.startsWith("illustration-") ? await quiet(src.locate(id), null) : null;
+		const there = at && await inLesson(at.lesson, at.address);
+		return there?.id === id ? there : null;
+	}
+	async function byAddress(address) {
+		const [place, a = "", b = "", ...rest] = address.split("/"), inner = [b, ...rest].join("/");
+		switch (place) {
+			case "lesson": return inLesson(dec(a), inner);
+			case "notebooks": {
+				const nb = await quiet(src.notebooks.get(dec(a)), null), at = byId(nb, inner);
+				return nb && found(notebookVisuals(nb).find((s) => s.address === at), `notebooks/${enc(nb.id)}`);
+			}
+			case "pins": return rest.length ? null : a === "illustrations" ? illustrationPin(await quiet(src.illustrations.get(dec(b)), null)) : a === "animations" ? animationPin(await quiet(src.animations.get(dec(b)), null)) : null;
+			case "made": return b ? null : generated(a);
+			default: return null;
+		}
+	}
+	return async (reference) => {
+		const cut = reference.indexOf("#"), whole = cut < 0 ? reference : reference.slice(0, cut), element = cut < 0 ? "" : reference.slice(cut + 1);
+		const visual = isVisualId(whole) ? await byVisualId(whole) : await byAddress(whole);
+		if (!visual || !element) return visual;
+		const drawn = normalizeDiagram(visual.kind === "animation" ? visual.content.scene : visual.content);
+		const own = drawn.addresses.get(element) ?? (drawn.connections.has(element) ? element : null);
+		return own ? {
+			...visual,
+			element: own
+		} : null;
+	};
+}
+async function json(url) {
+	const r = await fetch(url);
+	return r.ok ? r.json() : null;
+}
+/** The app's own: the open lesson, the built-in lessons, and this browser's stores. Null when nothing is there. */
+var resolveVisual = createVisualResolver({
+	openLesson: () => state.lessonSpec ? {
+		id: lessonId(),
+		spec: state.lessonSpec
+	} : null,
+	async lesson(id) {
+		const spec = await json(`/scenes/${enc(id)}`);
+		if (spec) stampLesson(spec, id);
+		return spec;
+	},
+	locate: async (id) => await json(`/api/visuals/${enc(id)}`),
+	illustrations: illustrationStore,
+	animations: animationStore,
+	notebooks: notebookStore
+});
+//#endregion
 //#region src/main.ts
 window.algebenchIcons = {
 	ai: AI_ICON,
@@ -76979,6 +77457,7 @@ window.loadLesson = loadLesson;
 window.loadScene = loadScene;
 window.isLessonFormat = isLessonFormat;
 window.updateDockVisibility = updateDockVisibility$1;
+window.resolveVisual = resolveVisual;
 window.animateSlider = animateSlider$1;
 window.dataCameraToWorld = dataCameraToWorld$1;
 window.worldCameraToData = worldCameraToData$1;

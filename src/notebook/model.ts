@@ -7,6 +7,7 @@
  */
 import type { Animation, ExpertShape } from '/structure/animation.js';
 import { animationFromExpert } from '/structure/animation.js';
+import { withoutIdentity } from '/visual-identity.js';
 
 /** Where a cell came from, to go back to it (and, later, to present from it). */
 export interface SourceRef {
@@ -325,7 +326,7 @@ export function workingCellDetail(c: Cell): WorkingCellDetail {
     if (c.concepts?.length && c.type !== 'question') lines.push(`Concepts: ${c.concepts.join(', ')}`);
     if (src) lines.push(`From: ${src}`);
     const text = lines.join('\n');   // as written: code and markdown keep their lines
-    return {id: c.id, type: c.type, text: text.length > WORKING_TEXT_MAX ? `${text.slice(0, WORKING_TEXT_MAX - 1)}…` : text, ...(visual ? {visual} : {})};
+    return {id: c.id, type: c.type, text: text.length > WORKING_TEXT_MAX ? `${text.slice(0, WORKING_TEXT_MAX - 1)}…` : text, ...(visual ? {visual: withoutIdentity(visual)} : {})};
 }
 
 /** The question history an expert writes the next question from: every question in the notebook (also outside the

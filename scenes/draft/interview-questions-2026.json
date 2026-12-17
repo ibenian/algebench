@@ -1842,6 +1842,7 @@
         {"line": 21, "text": "One key too many: evict. It is checked after the new key is stored, so the cache briefly holds capacity + 1."}
       ],
       "structure": {
+        "id": "illustration-a68e8a4f2c482396532d69ffdf06050a",
         "title": "vals (key → value) + order (least recent first)",
         "gap": "lg",
         "items": [
@@ -1876,6 +1877,7 @@
         "caption": "Correct but O(n): every use searches the list for the key, and every eviction shifts it."
       },
       "recipe": {
+        "id": "illustration-4bd0d6eb08ee5961efc2030448719172",
         "title": "LRU cache the slow way: dict + list",
         "layout": "column",
         "gap": "md",
@@ -2021,6 +2023,7 @@
         {"line": 19, "endLine": 20, "text": "Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost."}
       ],
       "structure": {
+        "id": "illustration-72cb92839615daa691041ef7c658ba3e",
         "title": "map (key → node) + doubly linked list: find, move and remove in O(1)",
         "gap": "lg",
         "items": [
@@ -2092,6 +2095,7 @@
         "caption": "All O(1): the map finds the node; unlinking it is two pointer writes, no search, no shift. get moves it after head; put evicts tail.prev."
       },
       "recipe": {
+        "id": "illustration-86b33bcff3958f1ad08dc3fbf8b7cbef",
         "title": "LRU cache in O(1): map + doubly linked list",
         "layout": "column",
         "gap": "md",
@@ -2222,6 +2226,7 @@
         {"name": "super", "text": "Calls the plain cache's `get` / `put`; this class only adds the locking around them."}
       ],
       "structure": {
+        "id": "illustration-c68da4b8ceebaef2ec7db3c3447cfe71",
         "title": "Two threads in _add_front without a lock",
         "gap": "lg",
         "items": [
@@ -2282,6 +2287,7 @@
         "caption": "Both threads read the same head.next; the second write wins and A is lost from the list. One lock around get and put prevents it."
       },
       "recipe": {
+        "id": "illustration-f2f05c608662771805a4ea8ff0ba187f",
         "title": "Thread-safe LRU cache",
         "layout": "column",
         "gap": "md",
@@ -2304,6 +2310,7 @@
       "language": "python",
       "source": "lock = threading.Lock()    # guards the map and the list\ncache = LRUCache(2)        # holds 2 (most recent) and 1\n\ndef get(key):\n    lock.acquire()\n    node = cache.map.get(key)            # reads the map\n    if node is not None:\n        cache.list.move_to_front(node)   # writes the list\n    lock.release()\n    return node.value if node else -1\n\ndef put(key, value):\n    lock.acquire()\n    full = len(cache.map) == cache.capacity   # reads the map\n    if full:\n        lru = cache.list.pop_back()        # evicts the least recent\n        del cache.map[lru.key]\n    node = cache.list.push_front(key, value)\n    cache.map[key] = node\n    lock.release()",
       "structure": {
+        "id": "illustration-3d392e41867c82b05ca1ec0c16380c04",
         "title": "One lock guards the map and the list together",
         "layout": "column",
         "gap": "lg",
@@ -2362,6 +2369,7 @@
         "caption": "Even a get writes (it moves the node to the front), and put changes both structures: one lock keeps them in step."
       },
       "recipe": {
+        "id": "illustration-1a99cdedf3e86819e7eeb59b47012fd7",
         "title": "get / put: the whole operation under one lock",
         "layout": "column",
         "gap": "md",
@@ -2567,6 +2575,7 @@
         {"line": 42, "text": "A new key has count 1, the lowest possible, so min_count is 1 again whatever it was."}
       ],
       "structure": {
+        "id": "illustration-ec94971ce897599b17e9cc94a8a945a3",
         "title": "self.groups = defaultdict(OrderedDict): count → its keys, least recent first",
         "layout": "row",
         "gap": "lg",
@@ -2632,6 +2641,7 @@
         "caption": "A dict by count, an OrderedDict per count: delete, append, pop the front, all O(1). A new count starts as an empty OrderedDict()."
       },
       "recipe": {
+        "id": "illustration-19cdb587afb48d824bb2b28658b98e8b",
         "title": "LFU cache in O(1): a group per use count",
         "layout": "column",
         "gap": "md",
@@ -2768,6 +2778,7 @@
         {"line": 14, "text": "`min(self.groups)` looks at every count in use: $O(\\text{groups})$, up to $O(n)$. With the groups in a linked list ordered by count, the next lowest is the next node: $O(1)$ (LeetCode 432)."}
       ],
       "structure": {
+        "id": "illustration-f8afad27dfd744a28342a7a99f989e58",
         "title": "remove(3): the lowest group empties, and no key moves up",
         "layout": "column",
         "gap": "lg",
@@ -2902,6 +2913,7 @@
         "caption": "get and put move min_count by +1 or back to 1; remove can leave a gap, so it searches, unless the groups are linked in count order."
       },
       "recipe": {
+        "id": "illustration-091c292f72ad75f8a8f5f623b0de958c",
         "title": "remove(key) on the LFU cache",
         "layout": "column",
         "gap": "md",
@@ -2963,6 +2975,7 @@
         {"line": 17, "text": "The last thing `v` waited for has just been taken. It reaches 0 only once, so it joins the queue only once."}
       ],
       "structure": {
+        "id": "illustration-91e55058e73c2cc8514f460899f244c7",
         "title": "adj and indeg for [[1,0],[2,0],[3,1],[3,2],[4,3],[5,2]]",
         "layout": "row",
         "gap": "lg",
@@ -3069,6 +3082,7 @@
         "caption": "Taking a course lowers indeg of each course in its adj list; one that reaches 0 joins the queue."
       },
       "recipe": {
+        "id": "illustration-4edb1b684985a531d2d30a2f540badaa",
         "title": "Kahn's algorithm: Course Schedule in O(V + E)",
         "layout": "column",
         "gap": "md",
@@ -3171,6 +3185,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-9ef24a88b24522da8a2fe7bcd58de680",
         "title": "find_order_brute: try every order, check every arrow",
         "layout": "row",
         "gap": "lg",
@@ -3231,6 +3246,7 @@
         "caption": "6 courses: 720 orders, each checked against all 6 arrows. O(n! · E)."
       },
       "recipe": {
+        "id": "illustration-4e929348fc9f584f508ac4055219bde7",
         "title": "Brute force: every order",
         "layout": "column",
         "gap": "md",
@@ -3268,6 +3284,7 @@
       "language": "python",
       "source": "def find_order_simple(n, prerequisites):\n    waits = {c: set() for c in range(n)}       # course -> what it still waits for\n    for course, pre in prerequisites:\n        waits[course].add(pre)\n    order = []\n    while waits:\n        free = next((c for c in waits if not waits[c]), None)\n        if free is None:\n            return []                          # all left wait on each other: a cycle\n        del waits[free]                        # waits for nothing: take it\n        order.append(free)\n        for left in waits.values():\n            left.discard(free)                 # one thing fewer to wait for\n    return order\n",
       "structure": {
+        "id": "illustration-c4b3142ffc06e91ecc4002568418f045",
         "title": "Take whatever waits for nothing",
         "layout": "row",
         "gap": "lg",
@@ -3374,6 +3391,7 @@
         {"id": "cs-d-run", "title": "Every course, then reverse", "from": 20, "to": 24, "hint": "Reversed finish order puts each course before everything that needs it. O(V + E)."}
       ],
       "structure": {
+        "id": "illustration-7014b7b757314710a8ae94cea500ffdf",
         "title": "find_order_dfs: the finish order, reversed",
         "layout": "row",
         "gap": "lg",
@@ -3423,6 +3441,7 @@
         "caption": "Deepest first: 4 finishes first, 0 last. A GREY course met again is still on the path: a cycle."
       },
       "recipe": {
+        "id": "illustration-06b6c2fcb262f0eb4b5ef90c264d29f6",
         "title": "DFS: finish order, reversed",
         "layout": "column",
         "gap": "md",
@@ -3558,6 +3577,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-250f38d82ad848201c5b760c6a193128",
         "title": "build_levels: each round of zeros builds together",
         "layout": "row",
         "gap": "lg",
@@ -3597,6 +3617,7 @@
         "caption": "4 rounds for 6 courses: the longest chain, 0 → 1 → 3 → 4, sets the count."
       },
       "recipe": {
+        "id": "illustration-6066a82010105ad8092ac85e128f6ac4",
         "title": "Levels: Kahn a round at a time",
         "layout": "column",
         "gap": "md",
@@ -3654,6 +3675,7 @@
         {"line": 16, "text": "The question is what else is affected, so the failed service itself is left out."}
       ],
       "structure": {
+        "id": "illustration-f64057128396b2c05f3dee566e9bc126",
         "title": "affected(failed=2): everything downstream",
         "layout": "row",
         "gap": "lg",
@@ -3692,6 +3714,7 @@
         "caption": "A BFS along the arrows from the failed service. Reverse the arrows to ask what a service needs instead."
       },
       "recipe": {
+        "id": "illustration-4f91687b7c469a4566aaa6b6ff4c943d",
         "title": "What fails downstream",
         "layout": "column",
         "gap": "md",
@@ -3752,6 +3775,7 @@
         {"line": 9, "text": "`>=`, because this request is not counted yet."}
       ],
       "structure": {
+        "id": "illustration-cf6fed4ca69563c4c800399cddead04e",
         "title": "The hole in a fixed window (limit 3 per 10 s)",
         "gap": "lg",
         "items": [
@@ -3789,6 +3813,7 @@
         "caption": "Each window keeps its limit, yet six get through in six seconds across the edge at t = 10."
       },
       "recipe": {
+        "id": "illustration-4c1734a50ee5d026c83941ea362e44d9",
         "title": "Fixed window",
         "layout": "column",
         "gap": "md",
@@ -3911,6 +3936,7 @@
         {"line": 15, "text": "Only requests let through are remembered: someone who keeps hammering is not locked out forever."}
       ],
       "structure": {
+        "id": "illustration-b2bb62a452c5ec0fb2f419eee946b90b",
         "title": "A request at t = 17",
         "gap": "lg",
         "items": [
@@ -3933,6 +3959,7 @@
         "caption": "Old times leave at the front, new ones join at the back. What is left is exactly the last ten seconds."
       },
       "recipe": {
+        "id": "illustration-85bbeb2e80c3e710e83c816f177d7754",
         "title": "Sliding window log",
         "layout": "column",
         "gap": "md",
@@ -4040,6 +4067,7 @@
         {"line": 12, "text": "Saved even when refused, or the tokens gained so far would be counted twice or lost."}
       ],
       "structure": {
+        "id": "illustration-0763f305ee07b3549e5158811f27a52f",
         "title": "One bucket, at t = 8",
         "gap": "md",
         "align": "center",
@@ -4077,6 +4105,7 @@
         "caption": "Two numbers per user. The refill is worked out from the time that passed, never by a timer."
       },
       "recipe": {
+        "id": "illustration-fd1ad316c8e21953ac8b7ea1c64cb818",
         "title": "Token bucket",
         "layout": "column",
         "gap": "md",
@@ -4212,6 +4241,7 @@
         {"line": 11, "text": "Only a request let through moves the schedule on. A refused one changes nothing: no write at all."}
       ],
       "structure": {
+        "id": "illustration-74a6a8e10936bf4f69a1e1330ce6d10d",
         "title": "One number, at t = 11",
         "gap": "md",
         "align": "center",
@@ -4247,6 +4277,7 @@
         "caption": "At t = 10 she was 7 s ahead, past the 6.67 allowed: refused, and nothing saved. A second later she is 6 s ahead."
       },
       "recipe": {
+        "id": "illustration-a3182a270c160b5d8d72514a7b8fcc3c",
         "title": "GCRA",
         "layout": "column",
         "gap": "md",
@@ -4342,6 +4373,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-065a2bbae8aad837c7ec6600f9f1d7ea",
         "title": "A request at t = 12: what is in the last 10 s?",
         "gap": "lg",
         "given": ["s"],
@@ -4373,6 +4405,7 @@
         "caption": "Count window 1 in full, and window 0 by the share still inside. It assumes window 0 was spread evenly."
       },
       "recipe": {
+        "id": "illustration-6a8f84b9100f29263c129938b12a431b",
         "title": "Sliding window counter",
         "layout": "column",
         "gap": "md",
@@ -4498,6 +4531,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-a6dacf223a28729b3b453d0acbeb0709",
         "title": "Read, read, write, write",
         "gap": "md",
         "items": [
@@ -4531,6 +4565,7 @@
         "caption": "T1 decides on a 1 that is already spent. One token, two requests let through."
       },
       "recipe": {
+        "id": "illustration-4e77e7f7855f91ceadc4869347a21cfb",
         "title": "How the race happens",
         "layout": "column",
         "gap": "md",
@@ -4613,6 +4648,7 @@
         {"line": 13, "text": "With threads, `now` can be a little older than `last`. Real code reads the clock inside the lock, so time never goes backwards."}
       ],
       "structure": {
+        "id": "illustration-80abdf97268838d0903f16d3c01d72a3",
         "title": "Two threads, one token",
         "layout": "row",
         "gap": "lg",
@@ -4649,6 +4685,7 @@
         "caption": "T2 gets in only after the write, so it reads 0 and is refused. Without the lock it could read 1 as well."
       },
       "recipe": {
+        "id": "illustration-823e90762316506f1564757b1a9f7716",
         "title": "Thread-safe limiter",
         "layout": "column",
         "gap": "md",
@@ -4723,6 +4760,7 @@
         {"line": 17, "text": "Fail open, so an outage of the limiter is not an outage of the API. For logins or payments, return False: fail closed."}
       ],
       "structure": {
+        "id": "illustration-3872fa9425096696415cb6e5964de4d2",
         "title": "Many servers, one bucket",
         "layout": "row",
         "gap": "lg",
@@ -4766,6 +4804,7 @@
         "caption": "The servers keep nothing. Redis holds the bucket and decides, one script at a time, so no two spend the same token."
       },
       "recipe": {
+        "id": "illustration-dfdba06427e16bb944be0191d0b1c870",
         "title": "Distributed limiter",
         "layout": "column",
         "gap": "md",
@@ -4832,6 +4871,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-1f5920183fef4a324b4763588f6ae39f",
         "title": "Inside Redis: one script at a time",
         "gap": "md",
         "items": [
@@ -4870,6 +4910,7 @@
         "caption": "The same reads and writes as the race, but B's read cannot come between A's read and its write. One token, one request."
       },
       "recipe": {
+        "id": "illustration-0d3797e7ef374c9d3f93c4ec63b78c9a",
         "title": "The script inside Redis",
         "layout": "column",
         "gap": "md",
@@ -4949,6 +4990,7 @@
         {"line": 20, "text": "Checked when queued, not when taken: a word is never in the queue twice. Two words can both lead to it in the same level."}
       ],
       "structure": {
+        "id": "illustration-d12b8d79b379bc8d86487f69d480b5d0",
         "title": "ladder_length: BFS, one change further each level",
         "layout": "row",
         "gap": "lg",
@@ -4995,6 +5037,7 @@
         "caption": "cog is first reached at length 5: the shortest ladder, hit → hot → dot → dog → cog."
       },
       "recipe": {
+        "id": "illustration-d07b613e362405cab953fb934592c4ac",
         "title": "Word Ladder: BFS on the words",
         "layout": "column",
         "gap": "md",
@@ -5091,6 +5134,7 @@
         {"line": 10, "text": "7 words: 21 pairs. 5,000 words of 5 letters: about 12.5 million pairs, 62 million letter checks."}
       ],
       "structure": {
+        "id": "illustration-af19130eab891b7e8a7d55aeba2acbff",
         "title": "ladder_length_brute: compare every pair first",
         "layout": "row",
         "gap": "lg",
@@ -5118,6 +5162,7 @@
         "caption": "Most comparisons find nothing, and the search may never visit most of the graph it paid for."
       },
       "recipe": {
+        "id": "illustration-139c2c8ec77179d682b8c761204e1664",
         "title": "Brute force: build the graph, then search",
         "layout": "column",
         "gap": "md",
@@ -5178,6 +5223,7 @@
         {"line": 19, "text": "`steps` words lead to `word` on one side; `cand` on the other side completes the ladder."}
       ],
       "structure": {
+        "id": "illustration-9192928335f3f9c009615488803416ef",
         "title": "ladder_length_bidir: two searches meet in the middle",
         "layout": "row",
         "gap": "lg",
@@ -5225,6 +5271,7 @@
         "caption": "Each side goes about half the distance. On a big dictionary the frontiers stay far smaller than one search's last level."
       },
       "recipe": {
+        "id": "illustration-138c93ae172a6b56dd39f4c50fbc0cb9",
         "title": "Bidirectional BFS",
         "layout": "column",
         "gap": "md",
@@ -5299,6 +5346,7 @@
         {"line": 18, "text": "On an all-land 300 × 300 grid this can go 90,000 calls deep; Python stops at about 1,000. Use a queue or your own stack there."}
       ],
       "structure": {
+        "id": "illustration-89bdb4840077191775c593b0df2cd43c",
         "title": "num_islands: the scan has just met the second island",
         "layout": "row",
         "gap": "lg",
@@ -5346,6 +5394,7 @@
         "caption": "Sunk cells read 0, so the scan passes over them: every 1 it meets is a new island."
       },
       "recipe": {
+        "id": "illustration-c7518ace3540e8baa44cea68160e53b1",
         "title": "Number of Islands: scan, count, sink",
         "layout": "column",
         "gap": "md",
@@ -5435,6 +5484,7 @@
         {"line": 18, "text": "Tuples compare row first, then column, so `min` is the island's first cell in scan order."}
       ],
       "structure": {
+        "id": "illustration-2edc7e68b6709fbe7e39c95a9472b681",
         "title": "num_islands_brute: how often each cell is visited",
         "layout": "row",
         "gap": "lg",
@@ -5457,6 +5507,7 @@
         "caption": "Every cell of an island starts a search of the whole island: k cells, k² visits."
       },
       "recipe": {
+        "id": "illustration-794d6971e4200e50a7cff40e1d51da0e",
         "title": "Number of Islands the slow way",
         "layout": "column",
         "gap": "md",
@@ -5521,6 +5572,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-ee8c53355969bb9e05e41592f850835b",
         "title": "num_islands_bfs: the first island, from (0, 0)",
         "layout": "row",
         "gap": "lg",
@@ -5563,6 +5615,7 @@
         "caption": "Both neighbours are sunk the moment they are queued. No recursion, so a 300 × 300 island is no problem."
       },
       "recipe": {
+        "id": "illustration-8aa01541b166194e6da81d4427171b28",
         "title": "Number of Islands with a queue",
         "layout": "column",
         "gap": "md",
@@ -5617,6 +5670,7 @@
         {"line": 18, "text": "The same root: the two are one island already, through another neighbour."}
       ],
       "structure": {
+        "id": "illustration-00733ab410cdb555599e9cab6c71f5bf",
         "title": "num_islands2: (1, 2) joins two islands",
         "layout": "row",
         "gap": "lg",
@@ -5642,6 +5696,7 @@
         "caption": "New land adds one; each neighbour under a different root takes one away."
       },
       "recipe": {
+        "id": "illustration-511217045799b1dd23c5a672feb24b03",
         "title": "Islands that appear: union-find",
         "layout": "column",
         "gap": "md",

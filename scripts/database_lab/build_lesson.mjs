@@ -17,6 +17,7 @@ import { ALGORITHMS, algorithmCodeFile } from './algorithms.mjs';
 import { escalationCodeFiles } from './escalation.mjs';
 import { scenarioPicture } from './sqlpictures.mjs';
 import { withIllustrations } from './illustrations.mjs';
+import { stampLesson } from '../../src/visual-identity.ts';
 
 const OUT = join(ROOT, 'scenes', 'draft', 'database-systems-lab.json');
 
@@ -79,7 +80,9 @@ function build() {
     };
     lesson.knowledgeGraph = knowledgeGraph(lesson.scenes);
     lesson.codeFiles = codeFiles(lesson.scenes);
-    return JSON.stringify(lesson, null, 2) + '\n';
+    const saved = JSON.parse(JSON.stringify(lesson));
+    stampLesson(saved, 'database-systems-lab');
+    return JSON.stringify(saved, null, 2) + '\n';
 }
 
 const json = build();

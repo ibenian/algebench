@@ -12,9 +12,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
+from backend.visual_identity import stamped  # noqa: E402
 import knowledge  # noqa: E402
 import lru_cache  # noqa: E402
 import number_of_islands  # noqa: E402
@@ -323,7 +324,7 @@ def build():
 
 
 def render():
-    return dumps_compact_leaves(build()) + '\n'
+    return dumps_compact_leaves(stamped(build(), OUT.stem)) + '\n'
 
 
 if __name__ == '__main__':

@@ -11,8 +11,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from _json_format import dumps_compact_leaves  # noqa: E402
+from backend.visual_identity import stamped  # noqa: E402
 
 OUT = ROOT / "scenes" / "draft" / "structure-showcase.json"
 
@@ -306,6 +307,9 @@ PATTERNS = ROOT / "scenes" / "draft" / "common-algorithm-patterns.json"
 BORROWED = [{**f, "id": f"patterns-{f['id']}", "path": f"from-patterns/{f['path']}"}
             for f in json.loads(PATTERNS.read_text())["codeFiles"] if f.get("structure")]
 BORROWED = [{k: v for k, v in f.items() if k in ("id", "path", "language", "source", "structure")} for f in BORROWED]
+# Copies of their own, so named as this lesson's, not by the ids they have there.
+for f in BORROWED:
+    f["structure"].pop("id", None)
 FILES += BORROWED
 
 
@@ -325,7 +329,7 @@ def scene(scene_id: str, title: str, intro: str, files: list[dict]) -> dict:
 
 
 by_dir = lambda d: [f for f in FILES if f["path"].startswith(d)]
-LESSON = {
+LESSON = stamped({
     "title": "Structure diagrams",
     "codeFiles": FILES,
     "scenes": [
@@ -336,7 +340,7 @@ LESSON = {
         scene("patterns", "From the patterns lesson", "The diagrams of the Common algorithm patterns lesson "
               "(prefix sum, hash map), as that lesson shows them.", BORROWED),
     ],
-}
+}, OUT.stem)
 
 text = dumps_compact_leaves(LESSON) + "\n"
 assert json.loads(text) == LESSON

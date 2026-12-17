@@ -833,6 +833,7 @@
         {"line": 5, "col": 15, "endCol": 20, "text": "The first `m` numbers sit at indices `0` to `m - 1`. A count is always one more than the last index it covers."}
       ],
       "structure": {
+        "id": "illustration-ec061dc6c798df7875fcd59cf269b7a5",
         "title": "nums, and prefix below it: what prefix[3] covers",
         "gap": "lg",
         "items": [
@@ -892,6 +893,7 @@
         {"line": 7, "scene": "prefix-sum", "step": "prep-prefix-indices", "snapshot": 26, "label": "Prep: what prefix[m] covers · prefix[m] is the sum of the first m numbers, nums[0..m − 1]. So the sum THROUGH index j is prefix[j + 1], and the sum BEFORE index i is prefix[i]. The next step gets one of them wrong."}
       ],
       "recipe": {
+        "id": "illustration-c00b1ee6db99e8a65effb54cd48c1cf1",
         "title": "prefix_indices: one more entry than nums",
         "layout": "column",
         "gap": "md",
@@ -948,6 +950,7 @@
         {"line": 6, "col": 11, "endCol": 24, "text": "The sum of `nums[0..j]`: through index `j`, which the range includes."}
       ],
       "structure": {
+        "id": "illustration-f630d9876d612b1780fb95b09eb02fc8",
         "title": "range_sum(prefix, 2, 5): one index off, then fixed",
         "gap": "lg",
         "items": [
@@ -999,6 +1002,7 @@
         {"line": 6, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 7, "label": "Prep: one index off, then fixed · prefix[j + 1] = prefix[4] is the sum through index 3; prefix[0] is the sum before index 0. Their difference is 9: exactly nums[0..3]. The only change is j + 1 for j. This subtraction is the main code's range_sum."}
       ],
       "recipe": {
+        "id": "illustration-ca265dfb4bf910795bbb0c2ef7923325",
         "title": "range_sum: through nums[j], not before it",
         "layout": "column",
         "gap": "md",
@@ -1042,6 +1046,7 @@
         {"line": 7, "col": 12, "endCol": 21, "text": "The value under the key: an index. A key that is not there raises `KeyError`, which is why the main code asks `in` first."}
       ],
       "structure": {
+        "id": "illustration-faa75fb250e426c662df599ce53058ce",
         "title": "seen: number → index",
         "gap": "lg",
         "given": ["nums"],
@@ -1106,6 +1111,7 @@
         {"line": 9, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 17, "label": "Prep: what a dict remembers · A dict works one way round: here number → index. Ask it with a number (\"is this number stored?\", \"where is it?\"), never with an index. The main code keeps exactly this dict."}
       ],
       "recipe": {
+        "id": "illustration-8b17f13aea59a5124cfe021397440d4d",
         "title": "dict_lookup: keys are what you ask about",
         "layout": "column",
         "gap": "md",
@@ -1165,6 +1171,7 @@
         {"line": 4, "endLine": 6, "text": "The mistake: `num` is recorded, then looked for. When `other == num`, the lookup finds the number just stored."}
       ],
       "structure": {
+        "id": "illustration-8b193c0b2588e82d2a8fae5a89674bc6",
         "title": "two_sum_too_early(nums, 22): recorded before the lookup",
         "gap": "lg",
         "given": ["nums"],
@@ -1222,6 +1229,7 @@
         {"line": 7, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 9, "label": "Pitfall: recording before the lookup · It returns [1, 1]: index 1 twice, as if one cell could be both numbers of the pair. There is only one 11 in nums. No error, and it only shows when the target is twice a number. The main code looks up first, so at the lookup seen holds only EARLIER numbers and a number can never find itself."}
       ],
       "recipe": {
+        "id": "illustration-13318416999252fc10cebb1aee5339f8",
         "title": "two_sum: look before you record",
         "layout": "column",
         "gap": "md",
@@ -1289,6 +1297,7 @@
         {"line": 6, "col": 11, "endCol": 25, "text": "Only a way to take turns here. The main code decides which side to move from the sum of the two values."}
       ],
       "structure": {
+        "id": "illustration-211581c778e1c3d7462c971dd60483a9",
         "title": "close_in(nums): two indices closing in",
         "gap": "lg",
         "given": ["nums"],
@@ -1349,6 +1358,7 @@
         {"line": 11, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 23, "label": "Prep: two indices closing in · 7 moves for 8 cells: n − 1. Each pass drops exactly one cell and the indices never cross, so the loop cannot run more than n − 1 times. The main code moves the same way; what it adds is HOW it chooses which side to drop."}
       ],
       "recipe": {
+        "id": "illustration-eca238fa85fa3c4d527178eb939b9d61",
         "title": "close_in: each move drops one cell",
         "layout": "column",
         "gap": "md",
@@ -1411,6 +1421,7 @@
         {"line": 6, "col": 7, "endCol": 19, "text": "Too small: the sum has to grow, and only moving `left` can do that."}
       ],
       "structure": {
+        "id": "illustration-654a7c945e7da94576fb133a7113cb94",
         "title": "which_side(nums, 24): which index to move",
         "gap": "lg",
         "given": ["nums", "goal"],
@@ -1464,6 +1475,7 @@
         {"line": 10, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 13, "label": "Prep: which index to move · The whole rule: sum too small → move left (the sum goes up); sum too big → move right (it goes down). It works only because the array is sorted. The main code makes this one decision every pass."}
       ],
       "recipe": {
+        "id": "illustration-69b9cb58cb7d9933105d2c77f852d14b",
         "title": "which_side: move the pointer that can fix the sum",
         "layout": "column",
         "gap": "md",
@@ -1537,6 +1549,7 @@
         {"line": 7, "col": 17, "endCol": 26, "text": "One less than `left`: the first index outside the window on the left. This is the index the main code subtracts."}
       ],
       "structure": {
+        "id": "illustration-61567945c7935c303626e80f5c310a2c",
         "title": "window_edges(nums, 3): the edges of a window",
         "gap": "lg",
         "given": ["nums", "k"],
@@ -1593,6 +1606,7 @@
         {"line": 8, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 18, "label": "Prep: the edges of a window of k · 6 windows: the first from nums[:k], then one for each of the 5 values of right. The next step runs this loop with one index wrong."}
       ],
       "recipe": {
+        "id": "illustration-8c9cb4c14f6cd9a2e4a75dfefb829332",
         "title": "window_edges: which index enters and which leaves",
         "layout": "column",
         "gap": "md",
@@ -1657,6 +1671,7 @@
         {"line": 11, "col": 32, "endCol": 47, "text": "The item that left: `right - k` is one before the window's first index, `right - k + 1`."}
       ],
       "structure": {
+        "id": "illustration-ae36d4c860c469c3eaf6a2cb8af0be93",
         "title": "off_by_one(nums, 3): one index off, then fixed",
         "gap": "lg",
         "given": ["nums"],
@@ -1719,6 +1734,7 @@
         {"line": 12, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 23, "label": "Prep: one index off, then fixed · It returns 9, and window matched the cells on all 5 slides. The only change from off_by_one is right − k for right − k + 1. This update is the heart of the main code, which also keeps the best sum seen."}
       ],
       "recipe": {
+        "id": "illustration-8127f57dcaca61fb25c8bacfbe7c1547",
         "title": "Slide the window: drop the one that left",
         "layout": "column",
         "gap": "md",
@@ -1785,6 +1801,7 @@
         {"line": 9, "col": 11, "endCol": 31, "text": "The best sum of a run ending at `i`. In the main code this is `max(nums[i], cur + nums[i])`."}
       ],
       "structure": {
+        "id": "illustration-0a2e0ec214379164ad99ab6e92be62de",
         "title": "extend_or_restart: keep the run, or start over",
         "gap": "lg",
         "given": ["nums"],
@@ -1864,6 +1881,7 @@
         {"line": 9, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 20, "label": "Prep: extend or start over · max(extend, restart) = 5. The rule: a run is worth keeping exactly when its sum so far is positive. The main code makes this decision at every index, as cur = max(nums[i], cur + nums[i])."}
       ],
       "recipe": {
+        "id": "illustration-077853fc3f68af292f061cc2043ba524",
         "title": "extend_or_restart: does the run help x?",
         "layout": "column",
         "gap": "md",
@@ -1906,6 +1924,7 @@
         {"line": 2, "col": 17, "endCol": 18, "text": "The mistake: 0 is the sum of an EMPTY subarray, which the problem does not allow. `nums[0]` is a sum that really exists."}
       ],
       "structure": {
+        "id": "illustration-f4512bb16d5d7b896d4b0f8fd4356e73",
         "title": "max_subarray_from_zero: starting best at 0",
         "gap": "lg",
         "given": ["nums"],
@@ -1954,6 +1973,7 @@
         {"line": 6, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 13, "label": "Pitfall: starting best at 0 · It returns 0. The right answer is -1, the largest single number, because a subarray has to hold at least one. No error; it only shows when every number is negative. The main code starts cur and best at nums[0], a sum that really exists, and loops from index 1."}
       ],
       "recipe": {
+        "id": "illustration-e06419bca0eba3961811aedafc05eee1",
         "title": "max_subarray: start from a real subarray",
         "layout": "column",
         "gap": "md",
@@ -2019,6 +2039,7 @@
         {"line": 5, "col": 9, "endCol": 27, "text": "Too small. Because the array is sorted, every value before `mid` is too small as well, so the whole left side is ruled out by this one comparison."}
       ],
       "structure": {
+        "id": "illustration-c1c022b2102e767b74a7ce90b5030222",
         "title": "which_way(nums, 0, 9, 22): go left or right",
         "gap": "lg",
         "given": ["nums", "target"],
@@ -2074,6 +2095,7 @@
         {"line": 9, "scene": "rotated-search", "step": "prep-which-way", "snapshot": 16, "label": "Prep: go left or go right · The whole rule: compare nums[mid] with the target. Too small: go right, past mid. Too big: go left, before mid. Equal: found. Binary search repeats this one decision until the range is empty."}
       ],
       "recipe": {
+        "id": "illustration-6d022f5669563e04001eeba67ece9e47",
         "title": "which_way: one look at mid rules out half",
         "layout": "column",
         "gap": "md",
@@ -2146,6 +2168,7 @@
         {"line": 10, "col": 17, "endCol": 24, "text": "`nums[mid]` is ruled out, so the range ends before it."}
       ],
       "structure": {
+        "id": "illustration-77a226c9f0de1858f380434a734231e3",
         "title": "binary_search(nums, 15): lo .. hi, both ends included",
         "gap": "lg",
         "given": ["nums", "target"],
@@ -2200,6 +2223,7 @@
         {"line": 6, "scene": "rotated-search", "step": "binary-search", "snapshot": 14, "label": "Binary search on a sorted array · Found at index 5. Three things to keep: hi starts at n − 1, the loop runs while lo <= hi, and each move steps PAST mid (mid + 1, mid − 1). The search on a rotated array keeps all three and only changes how it decides which way to go."}
       ],
       "recipe": {
+        "id": "illustration-22db05d6240cdea2074eb4be417d1f93",
         "title": "binary_search: halve lo … hi",
         "layout": "column",
         "gap": "md",
@@ -2291,6 +2315,7 @@
         {"line": 8, "col": 17, "endCol": 47, "text": "The same check on the right half: above `nums[mid]`, up to and including `nums[hi]`."}
       ],
       "structure": {
+        "id": "illustration-1834c85abcfcd23e0584e9936a4e588b",
         "title": "which_half(nums, 0, 9, 15): the sorted half",
         "gap": "lg",
         "given": ["nums", "target"],
@@ -2357,6 +2382,7 @@
         {"line": 10, "scene": "rotated-search", "step": "prep-which-half", "snapshot": 27, "label": "Prep: go left or go right on a rotated array · The whole rule, in two questions: which half is sorted (compare nums[lo] with nums[mid]), and is the target inside it (compare with its two ends). Yes: go there. No: go to the other half. The main code asks these two questions every pass."}
       ],
       "recipe": {
+        "id": "illustration-5fedc6b8f04cebff4ea6607211786698",
         "title": "which_half: find the sorted half, then ask it",
         "layout": "column",
         "gap": "md",
@@ -2422,6 +2448,7 @@
         {"line": 3, "col": 10, "endCol": 17, "text": "The off-by-one: when `lo == hi` one index is still in the range, and this stops before looking at it."}
       ],
       "structure": {
+        "id": "illustration-9ff397cb1eb0b2aad3232c1116c4ea70",
         "title": "search_stops_early(nums, 18): one comparison off",
         "gap": "lg",
         "given": ["nums"],
@@ -2478,6 +2505,7 @@
         {"line": 11, "scene": "rotated-search", "step": "pitfall-search-stops-early", "snapshot": 17, "label": "Pitfall: one comparison off · It returns −1, though 18 is at index 6: the one index left was never looked at. No error, and on many targets this loop still finds the answer. With lo == hi the range still holds one index, so the loop has to be while lo <= hi, as in the code you just ran."}
       ],
       "recipe": {
+        "id": "illustration-982d1a0ff873e9d05da47a3d93a690d2",
         "title": "binary_search: run while one index is left",
         "layout": "column",
         "gap": "md",
@@ -2543,6 +2571,7 @@
         {"line": 4, "col": 25, "endCol": 45, "text": "The later end. When `nxt` lies inside `last`, its end is the smaller one and must not replace it."}
       ],
       "structure": {
+        "id": "illustration-f44f2f49290b7b6936558b4d880d8c18",
         "title": "merge_or_new(last, nxt): one interval or two",
         "gap": "lg",
         "items": [
@@ -2621,6 +2650,7 @@
         {"line": 7, "scene": "merge-intervals", "step": "prep-merge-or-new", "snapshot": 19, "label": "Prep: merge or start new · The whole rule: compare the next start with the last end. At or before it: merge, keeping the later end. After it: start a new interval. The main code makes this decision for every interval, against the last merged one."}
       ],
       "recipe": {
+        "id": "illustration-6e23f0ba4ea24905dd7493d33afb8e3d",
         "title": "merge_or_new: overlap means one interval",
         "layout": "column",
         "gap": "md",
@@ -2876,6 +2906,7 @@
         {"line": 5, "col": 11, "endCol": 27, "text": "The farther of the two. `max`, not `land` alone: a short jump must not pull the reach back."}
       ],
       "structure": {
+        "id": "illustration-83753723cd2f6848a5591fe831d10f1c",
         "title": "new_reach(nums, reach, i): stuck, or a farther reach",
         "gap": "lg",
         "given": ["nums"],
@@ -2953,6 +2984,7 @@
         {"line": 3, "scene": "greedy", "step": "prep-new-reach", "snapshot": 10, "label": "Prep: stuck, or a farther reach · Stuck: index 4 cannot be reached, so its jump of 4 is no use, however long it is. The whole rule: an index past reach means stuck. Otherwise a jump from it lands at i + nums[i], and reach becomes the farther of the two. The main code makes this decision for every index, and never tries the jumps one by one."}
       ],
       "recipe": {
+        "id": "illustration-eecd05be2130925b04311a4c9415a94b",
         "title": "new_reach: can i be reached, and how far from it?",
         "layout": "column",
         "gap": "md",
@@ -3001,6 +3033,7 @@
         {"line": 7, "col": 11, "endCol": 19, "text": "The walk is at the last index the jumps so far can land on. Going on needs one more jump."}
       ],
       "structure": {
+        "id": "illustration-6429694612c47ffc968c1ffc6d9a5d84",
         "title": "min_jumps(nums): the indices each number of jumps reaches",
         "gap": "lg",
         "given": ["nums"],
@@ -3069,6 +3102,7 @@
         {"line": 10, "scene": "greedy", "step": "min-jumps", "snapshot": 27, "label": "Fewest jumps (Jump Game II) · 3 jumps. Each range is everything one more jump can land in, so the indices are sorted by how many jumps they cost, and the last index is taken at the first range that holds it. No path was ever tried: one pass, O(n)."}
       ],
       "recipe": {
+        "id": "illustration-7ebe0a90a7f94ade95686de445e917c5",
         "title": "min_jumps: count a jump each time a range is used up",
         "layout": "column",
         "gap": "md",
@@ -3135,6 +3169,7 @@
         {"line": 5, "col": 14, "endCol": 30, "text": "A negative start counts from the end: the last `length` letters."}
       ],
       "structure": {
+        "id": "illustration-37524845a03eef844c0702df788caf76",
         "title": "longest_border(\"aaba\", 3): the same letters at both ends",
         "given": ["p"],
         "items": [
@@ -3201,6 +3236,7 @@
         {"line": 7, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 32, "label": "Prep: a border, the slow way · \"a\" starts and ends \"aaba\": lps[3] = 1. Trying every length is slow; build_lps finds the same numbers in one pass, reusing the borders it already knows."}
       ],
       "recipe": {
+        "id": "illustration-d33d276b5168037cb2be484e97444568",
         "title": "longest_border: longest prefix that is also a suffix",
         "layout": "column",
         "gap": "md",
@@ -3249,6 +3285,7 @@
         {"line": 4, "col": 12, "endCol": 22, "text": "The longest border of what matched, `p[0..k−1]`: the longest shorter match that still ends right here."}
       ],
       "structure": {
+        "id": "illustration-1ccab131004a147dbbd9c0c38b9cd6f9",
         "title": "keep_on_mismatch(p, lps, 2, 'a'): fall back to the border",
         "given": ["p", "lps"],
         "items": [
@@ -3304,6 +3341,7 @@
         {"line": 7, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 12, "label": "Prep: keep the border on a mismatch · k = 0. The text pointer never moved back: on a mismatch only k shrinks, along the borders. kmp_search does exactly this at every letter."}
       ],
       "recipe": {
+        "id": "illustration-8d578a7c1744e6d4321cbedc289cc92e",
         "title": "keep_on_mismatch: fall back to a border, not to 0",
         "layout": "column",
         "gap": "md",
@@ -3361,6 +3399,7 @@
         {"line": 12, "col": 4, "endCol": 20, "text": "Stores the list itself: out and path now share it."}
       ],
       "structure": {
+        "id": "illustration-39f641d9ca33c5373e9a19223fafeb38",
         "title": "Copies stay as recorded; path itself keeps changing",
         "given": ["path"],
         "layout": "column",
@@ -3410,6 +3449,7 @@
         {"line": 14, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 13, "label": "Prep: choose, record a copy, undo · Copies keep what was recorded; the list itself keeps changing. That is why subsets appends path[:]."}
       ],
       "recipe": {
+        "id": "illustration-9f415b44760ef0dee0806a7db7e48366",
         "title": "choose_record_undo: the backtracking moves",
         "layout": "column",
         "gap": "md",
@@ -3468,6 +3508,7 @@
         {"line": 3, "endLine": 4, "text": "One pass over `nums`, each step appending the previous total plus the next number. After it, `prefix` holds every running total."}
       ],
       "structure": {
+        "id": "illustration-3ac83c720ab10de1656f11e69549a6dd",
         "title": "Running totals: range_sum(prefix, 2, 5)",
         "gap": "lg",
         "items": [
@@ -3525,6 +3566,7 @@
         {"line": 8, "scene": "prefix-sum", "step": "run", "snapshot": 21, "label": "Running totals (prefix sum) · prefix[4] − prefix[0] = 9 − 0 = 9. One subtraction, no loop."}
       ],
       "recipe": {
+        "id": "illustration-760d926cb6e9fbd96a292bea1715b7ab",
         "title": "Prefix sums: build once, answer each range in O(1)",
         "layout": "column",
         "gap": "md",
@@ -3626,6 +3668,7 @@
         {"line": 14, "endLine": 16, "text": "Extend the running sum, count the subarrays ending here, then record the new prefix sum for the numbers still to come."}
       ],
       "structure": {
+        "id": "illustration-c020b5de539fe69d73e455be5853b2b0",
         "title": "Remember what you have seen",
         "gap": "lg",
         "given": ["nums", "target", "sums", "sum_target"],
@@ -3818,6 +3861,7 @@
         }
       ],
       "recipe": {
+        "id": "illustration-d714c820f4fb908ff7b22ce05b5ad722",
         "title": "Hash map: remember what you have seen",
         "layout": "column",
         "gap": "md",
@@ -3944,6 +3988,7 @@
         {"line": 7, "endLine": 10, "text": "Each round drops one value for good: the smaller one when the sum is too small, the larger one when it is too big. So the loop runs at most n − 1 times."}
       ],
       "structure": {
+        "id": "illustration-f35e98164fceaf4c731dd39a660ba3d3",
         "title": "two_sum_sorted(nums, 18): squeeze from both ends",
         "gap": "lg",
         "given": ["nums", "target"],
@@ -4005,6 +4050,7 @@
         {"line": 6, "scene": "two-pointers", "step": "run", "snapshot": 19, "label": "Squeeze from both ends (two pointers) · Found it: indices 2 and 6."}
       ],
       "recipe": {
+        "id": "illustration-200d4e2a90e8b9479281a6d503442216",
         "title": "two_sum_sorted: close in from both ends",
         "layout": "column",
         "gap": "md",
@@ -4091,6 +4137,7 @@
         {"line": 5, "col": 18, "endCol": 47, "text": "In comes `nums[right]`, out goes `nums[right − k]`, the number that just left the window."}
       ],
       "structure": {
+        "id": "illustration-1793b6d8408de3f2f503a7b65c121a4c",
         "title": "max_window_sum(nums, 3): one in, one out",
         "gap": "lg",
         "given": ["nums", "k"],
@@ -4147,6 +4194,7 @@
         {"line": 7, "scene": "sliding-window", "step": "run", "snapshot": 17, "label": "Slide a window (sliding window) · The best window is nums[4..6], with sum 11."}
       ],
       "recipe": {
+        "id": "illustration-d03582969456e8599bfdb0b1f67a341c",
         "title": "max_window_sum: slide, don't re-add",
         "layout": "column",
         "gap": "md",
@@ -4211,6 +4259,7 @@
         {"line": 4, "col": 18, "endCol": 25, "text": "Or start a new run here, when the old run's sum is negative."}
       ],
       "structure": {
+        "id": "illustration-e919de9dbb578fbae150185a19aac973",
         "title": "max_subarray(nums): extend the run, or start over",
         "gap": "lg",
         "given": ["nums"],
@@ -4276,6 +4325,7 @@
         {"line": 6, "scene": "kadane", "step": "run", "snapshot": 25, "label": "Keep the best running sum (Kadane) · Answer: 6, the sum of nums[3..6]. One pass, keeping only the last dp value: O(n) time, O(1) space."}
       ],
       "recipe": {
+        "id": "illustration-1a08b76456da489f0612b77041b11d2c",
         "title": "max_subarray (Kadane): extend or restart",
         "layout": "column",
         "gap": "md",
@@ -4344,6 +4394,7 @@
         {"line": 13, "col": 15, "endCol": 45, "text": "The target falls inside the sorted right half: search there."}
       ],
       "structure": {
+        "id": "illustration-51b33b84e6efd8d2c2dc1924e017ebfc",
         "title": "search_rotated(nums, 15): halve it, rotated",
         "gap": "lg",
         "given": ["nums", "target"],
@@ -4400,6 +4451,7 @@
         {"line": 6, "scene": "rotated-search", "step": "run", "snapshot": 16, "label": "Halve the search (binary search) · Found 15 at index 8."}
       ],
       "recipe": {
+        "id": "illustration-5b27be0b5d535d8db209ccab0dbb8c4c",
         "title": "search_rotated: binary search on the sorted half",
         "layout": "column",
         "gap": "md",
@@ -4488,6 +4540,7 @@
         {"line": 6, "col": 28, "endCol": 51, "text": "The later end: an interval inside the last one must not shrink it."}
       ],
       "structure": {
+        "id": "illustration-730ec40d75489b1db6c8300b9eeaf738",
         "title": "merge(intervals): sorted by start, one pass",
         "gap": "lg",
         "given": ["intervals"],
@@ -4556,6 +4609,7 @@
         {"line": 9, "scene": "merge-intervals", "step": "run", "snapshot": 18, "label": "Merge overlapping ranges (intervals) · 3 disjoint intervals. Sorting costs O(n log n); the sweep is O(n)."}
       ],
       "recipe": {
+        "id": "illustration-0a44ffea38d14c1dc365cc2e06d91f1e",
         "title": "merge: sort by start, then join or append",
         "layout": "column",
         "gap": "md",
@@ -4634,6 +4688,7 @@
         {"line": 6, "col": 27, "endCol": 35, "text": "The farthest index a jump from i can land on."}
       ],
       "structure": {
+        "id": "illustration-80acf0b72b0ab7ff75cd6d49ee2d375b",
         "title": "can_jump(nums): how far can we get?",
         "gap": "lg",
         "given": ["nums"],
@@ -4694,6 +4749,7 @@
         {"line": 5, "scene": "greedy", "step": "run", "snapshot": 15, "label": "Take the best step now (greedy) · Yes: index 4 cannot be reached, so neither can the end."}
       ],
       "recipe": {
+        "id": "illustration-5b784848c0d6dcacf7b44b2ed69ef351",
         "title": "can_jump: track the farthest reach",
         "layout": "column",
         "gap": "md",
@@ -4756,6 +4812,7 @@
         {"line": 4, "col": 15, "endCol": 17, "text": "XOR: a bit is 1 when the two bits differ. Twice the same x flips the same bits back."}
       ],
       "structure": {
+        "id": "illustration-845ab514e6a2e1703774fe2448f59005",
         "title": "single_number(nums): pairs cancel, one is left",
         "gap": "lg",
         "layout": "row",
@@ -4823,6 +4880,7 @@
         {"line": 5, "scene": "bit-manipulation", "step": "run", "snapshot": 11, "label": "Flip bits (bit manipulation) · Every value that appears twice cancelled itself out. 4 is left: the single number. O(n) time, O(1) space."}
       ],
       "recipe": {
+        "id": "illustration-60c6826619120f3d6e29f0fb2c1ec39d",
         "title": "single_number: XOR cancels pairs",
         "layout": "column",
         "gap": "md",
@@ -4898,6 +4956,7 @@
         {"line": 20, "col": 16, "endCol": 26, "text": "Keep the longest border of the whole match, so a match overlapping this one is still found."}
       ],
       "structure": {
+        "id": "illustration-4f3f91d6973daaf69049ad23bdd07933",
         "title": "kmp_search(\"aabaacaadaabaaba\", \"aaba\")",
         "gap": "lg",
         "given": ["pattern", "align.0"],
@@ -5091,6 +5150,7 @@
         {"line": 21, "scene": "string-matching", "step": "run", "snapshot": 110, "label": "Find a word fast (KMP string matching) · Matches at 0, 9, 12. O(n + m): the text pointer only moves forward."}
       ],
       "recipe": {
+        "id": "illustration-17839c540308ad20008916a624e2c56c",
         "title": "KMP: never re-read the text",
         "layout": "column",
         "gap": "md",
@@ -5229,6 +5289,7 @@
         {"line": 31, "col": 11, "endCol": 19, "text": "The path exists; it is a stored word only if one ends here. `search(\"ca\")` is False, though `starts_with(\"ca\")` is True."}
       ],
       "structure": {
+        "id": "illustration-9865343fd307332a695149a43803a0bb",
         "title": "build(words), starts_with, search",
         "gap": "lg",
         "given": ["words"],
@@ -5411,6 +5472,7 @@
         {"line": 31, "scene": "trie", "step": "search", "snapshot": 28, "label": "search · Done: search and starts_with walk the same path in O(length); search also checks the end mark."}
       ],
       "recipe": {
+        "id": "illustration-6db09a4141ee3f9e3b1a970954b7408c",
         "title": "Trie: one node per letter, shared prefixes",
         "layout": "column",
         "gap": "md",
@@ -5527,6 +5589,7 @@
         {"line": 8, "col": 8, "endCol": 23, "text": "Today waits for a warmer day too. It is the coldest on the stack now, so the order still holds."}
       ],
       "structure": {
+        "id": "illustration-454b0b63c7dcd3c00b3a57d1d33839a1",
         "title": "daily_temperatures(temps): a warmer day answers the days waiting for it",
         "gap": "lg",
         "given": ["temps"],
@@ -5627,6 +5690,7 @@
         {"line": 9, "scene": "monotonic-stack", "step": "run", "snapshot": 44, "label": "Next bigger value (monotonic stack) · Each day was pushed once and popped at most once: O(n). Days left on the stack keep answer 0."}
       ],
       "recipe": {
+        "id": "illustration-006684d5ceec00f00bef6803b2a94890",
         "title": "daily_temperatures: a stack of days still waiting",
         "layout": "column",
         "gap": "md",
@@ -5711,6 +5775,7 @@
         {"line": 12, "col": 23, "endCol": 34, "text": "The value at the front: the maximum of this window."}
       ],
       "structure": {
+        "id": "illustration-04de426c9f7bf9a005ba5847c11936e7",
         "title": "max_sliding_window(nums, 3): a bigger value clears the back of the deque",
         "gap": "lg",
         "given": ["nums"],
@@ -5832,6 +5897,7 @@
         {"line": 13, "scene": "monotonic-queue", "step": "run", "snapshot": 61, "label": "Max of every window (monotonic queue) · Each index entered and left the deque at most once: O(n) for all windows."}
       ],
       "recipe": {
+        "id": "illustration-eac4481302bf60030d91c6ba51272e47",
         "title": "max_sliding_window: a deque of falling values",
         "layout": "column",
         "gap": "md",
@@ -5908,6 +5974,7 @@
         {"line": 9, "col": 11, "endCol": 18, "text": "The root: the smallest of the k largest, which is the k-th largest."}
       ],
       "structure": {
+        "id": "illustration-f398144fa5a394b65bf1d6fbc4802d57",
         "title": "kth_largest(nums, 3): one too many, so the smallest leaves",
         "gap": "lg",
         "given": ["nums"],
@@ -6015,6 +6082,7 @@
         {"line": 9, "scene": "top-k", "step": "run", "snapshot": 60, "label": "Keep the best k (heap) · Answer: heap[0] = 7. The heap holds the 3 largest values, and its root is the smallest of them: the k-th largest. O(n log k)."}
       ],
       "recipe": {
+        "id": "illustration-48ffae79ba3312e3401b20b5e3ca123d",
         "title": "kth_largest: a min-heap of the k largest",
         "layout": "column",
         "gap": "md",
@@ -6079,6 +6147,7 @@
         {"line": 12, "col": 11, "endCol": 15, "text": "The entrance: two indices point to it, so it is the duplicate."}
       ],
       "structure": {
+        "id": "illustration-f7fe6a4036c7c379530a105e46e92747",
         "title": "find_duplicate(nums): i → nums[i] is a tail into a loop",
         "gap": "lg",
         "given": ["nums"],
@@ -6214,6 +6283,7 @@
         {"line": 12, "scene": "fast-slow", "step": "proof", "snapshot": 19, "label": "Why phase 2 finds the entrance · Index 1 is the entrance, and two cells point to it (3 and 5), so **1 is the duplicate**."}
       ],
       "recipe": {
+        "id": "illustration-8f3342e64084eb74a060e8c895ce243e",
         "title": "find_duplicate: a cycle, then its entrance",
         "layout": "column",
         "gap": "md",
@@ -6308,6 +6378,7 @@
         {"line": 9, "endLine": 13, "text": "One flip per node: O(n) time. Only three pointers are extra: O(1) space."}
       ],
       "structure": {
+        "id": "illustration-6b3b8fa527fc36d344f0fccaea9eea06",
         "title": "reverse(head): curr.next turns back to prev, one node at a time",
         "layout": "row",
         "gap": "lg",
@@ -6379,6 +6450,7 @@
         {"line": 14, "scene": "linked-list-reversal", "step": "run", "snapshot": 29, "label": "Flip the links (linked list reversal) · Return prev = 5, the new head: 5 → 4 → 3 → 2 → 1 → None. Each node rewired once: O(n) time, O(1) space."}
       ],
       "recipe": {
+        "id": "illustration-cdfd949c22a2505df70b922b03b7c084",
         "title": "reverse: turn each arrow around",
         "layout": "column",
         "gap": "md",
@@ -6471,6 +6543,7 @@
         {"line": 26, "endLine": 31, "text": "Each node is queued once and taken once: O(n)."}
       ],
       "structure": {
+        "id": "illustration-c799867e0b928c7d8f77b77af9c3d8a2",
         "title": "One tree, four orders: when a node is written against its subtrees",
         "layout": "column",
         "gap": "md",
@@ -6776,6 +6849,7 @@
         }
       ],
       "recipe": {
+        "id": "illustration-1ce47b6475b3a9ef018a6438be2d92a2",
         "title": "Tree traversals: where the visit goes",
         "layout": "column",
         "gap": "md",
@@ -6872,6 +6946,7 @@
         {"line": 16, "endLine": 20, "text": "Every cell is scanned once and sunk at most once, so the whole count, the recursion included, costs O(rows · cols)."}
       ],
       "structure": {
+        "id": "illustration-acbb3fd7020414a744ecacf197df3d29",
         "title": "num_islands(grid): each new 1 starts an island; dfs sinks all of it",
         "layout": "row",
         "gap": "lg",
@@ -6997,6 +7072,7 @@
         {"line": 19, "scene": "matrix-traversal", "step": "run", "snapshot": 62, "label": "Explore a grid (matrix traversal) · Done: 5 islands. Each cell is scanned once and visited at most once: O(rows × cols)."}
       ],
       "recipe": {
+        "id": "illustration-da836a2822e6a6edb5e7c227ac8c6c43",
         "title": "num_islands: count each island once, then sink it",
         "layout": "column",
         "gap": "md",
@@ -7114,6 +7190,7 @@
         {"line": 46, "col": 20, "endCol": 35, "text": "Every course got in. Courses in a cycle never reach in-degree 0, so a cycle leaves `order` short."}
       ],
       "structure": {
+        "id": "illustration-d08171fabd82fb71186be99371566f65",
         "title": "Two ways to order by dependencies: take what is free (Kahn), or finish what is needed (DFS)",
         "layout": "column",
         "gap": "md",
@@ -7371,6 +7448,7 @@
         }
       ],
       "recipe": {
+        "id": "illustration-d8f55feb0f515767c8d1cac2b5af13eb",
         "title": "Course order: a topological sort",
         "layout": "column",
         "gap": "md",
@@ -7511,6 +7589,7 @@
         {"line": 12, "col": 4, "endCol": 12, "text": "The number of groups left after every edge."}
       ],
       "structure": {
+        "id": "illustration-e617f50882b6b3118b897f182d200c12",
         "title": "Edge 2–0: both ends already climb to root 0, so it joins nothing",
         "layout": "column",
         "gap": "md",
@@ -7707,6 +7786,7 @@
         {"line": 12, "scene": "union-find", "step": "forest", "snapshot": 55, "label": "See the forest · 2 connected components. Add path compression and union by rank, and each find becomes nearly O(1)."}
       ],
       "recipe": {
+        "id": "illustration-35d5fb2578d68814cbc504174dcef0f1",
         "title": "count_components: union the roots",
         "layout": "column",
         "gap": "md",
@@ -7796,6 +7876,7 @@
         {"line": 24, "col": 24, "endCol": 34, "text": "Starts from scratch: it solves again what `fib(n - 1)` already solved. Remembering those answers is dynamic programming."}
       ],
       "structure": {
+        "id": "illustration-669af64eb1297cae16eee0ad8563f394",
         "title": "Smaller copies: fib(4) branches and repeats itself; power(2, 13) halves in one line",
         "layout": "column",
         "gap": "md",
@@ -8019,6 +8100,7 @@
         }
       ],
       "recipe": {
+        "id": "illustration-b5deb5c2809f9842d844243bbc69ac44",
         "title": "Recursion: a base case, a smaller call, and a memo",
         "layout": "column",
         "gap": "md",
@@ -8111,6 +8193,7 @@
         {"line": 4, "endLine": 9, "text": "One call per subset, so 2ⁿ calls. Together they are the decision tree on screen: each number is either in or out."}
       ],
       "structure": {
+        "id": "illustration-3add7d966fcbdd276ea8dcb89f4abbed",
         "title": "After the undo: [1, 2, 3] recorded, pops back to [1], next tries 3",
         "layout": "column",
         "gap": "md",
@@ -8244,6 +8327,7 @@
         {"line": 12, "scene": "backtracking", "step": "run", "snapshot": 45, "label": "Try, undo, retry (backtracking) · Done: 8 subsets, one per call: every subset of 3 numbers (2^3 = 8)."}
       ],
       "recipe": {
+        "id": "illustration-9d54467507e539877631ed58086a1a5a",
         "title": "subsets: choose, recurse, undo",
         "layout": "column",
         "gap": "md",

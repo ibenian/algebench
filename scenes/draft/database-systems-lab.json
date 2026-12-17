@@ -1716,6 +1716,7 @@
       "language": "sql",
       "source": "-- Lost update: Two withdrawals read the balance, subtract in the application, and write it back.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-8a3f9e564fdf335c461af1620a5c475e",
         "type": "sql",
         "title": "Lost update: what each session does",
         "layout": "row",
@@ -3647,6 +3648,7 @@
       "language": "sql",
       "source": "-- Dirty write: Alice (T1, buyer 1) and Bob (T2, buyer 2) buy the same car: each writes the buyer into the listing and the invoice.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE cars SET v = :v WHERE id = 'listing';  -- listing = 1, computed in the app\nUPDATE cars SET v = :v WHERE id = 'invoice';  -- invoice = 1, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE cars SET v = :v WHERE id = 'listing';  -- listing = 2, computed in the app\nUPDATE cars SET v = :v WHERE id = 'invoice';  -- invoice = 2, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-86cde3106fcf61ca8e57580e6168f5aa",
         "type": "sql",
         "title": "Dirty write: what each session does",
         "layout": "row",
@@ -5587,6 +5589,7 @@
       "language": "sql",
       "source": "-- Dirty read: T1 debits A, then rolls back. T2 copies A into a report row B in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 60, computed in the app\nROLLBACK;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :v WHERE id = 'B';  -- B = A, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-d717f6eaafb3d2d910d30f902d6b02a7",
         "type": "sql",
         "title": "Dirty read: what each session does",
         "layout": "row",
@@ -7525,6 +7528,7 @@
       "language": "sql",
       "source": "-- Non-repeatable read: T1 reads A twice. T2 changes A and commits in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-a41d4a26692a2e6b41c6c2683a17fdf8",
         "type": "sql",
         "title": "Non-repeatable read: what each session does",
         "layout": "row",
@@ -9455,6 +9459,7 @@
       "language": "sql",
       "source": "-- Read skew: An auditor (T1) sums two accounts while a transfer (T2) moves 20 from A to B.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B + 20, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-d15a47b8bff5f307d218737c85b03222",
         "type": "sql",
         "title": "Read skew: what each session does",
         "layout": "row",
@@ -12005,6 +12010,7 @@
       "language": "sql",
       "source": "-- Phantom read: T1 totals the orders twice. T2 inserts a new order in between.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nINSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-502ff18d19e53e60df8a9e2e4723294a",
         "type": "sql",
         "title": "Phantom read: what each session does",
         "layout": "row",
@@ -13636,6 +13642,7 @@
       "language": "sql",
       "source": "-- Write skew: Alice and Bob each check that two doctors are on call, then take themselves off call.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM doctors WHERE tag = 'oncall';\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'alice';  -- alice = 0, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM doctors WHERE tag = 'oncall';\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'bob';  -- bob = 0, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-ea96a960eae7310b12f668bbee602020",
         "type": "sql",
         "title": "Write skew: what each session does",
         "layout": "row",
@@ -16162,6 +16169,7 @@
       "language": "sql",
       "source": "-- Lost update fixed with FOR UPDATE: The same withdrawals, but each reads with SELECT … FOR UPDATE.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-2a49cd3d4cbf08b69e1956aaf651e202",
         "type": "sql",
         "title": "Lost update fixed with FOR UPDATE: what each session does",
         "layout": "row",
@@ -18095,6 +18103,7 @@
       "language": "sql",
       "source": "-- Lost update fixed with an atomic UPDATE: The same withdrawals as one statement each: UPDATE accounts SET v = v - 30.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = v - 30 WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = v - 20 WHERE id = 'A';\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-3a9e974c381c892f25ac345cee7db78a",
         "type": "sql",
         "title": "Lost update fixed with an atomic UPDATE: what each session does",
         "layout": "row",
@@ -19414,6 +19423,7 @@
       "language": "sql",
       "source": "-- Lost update fixed with compare-and-set: The same withdrawals, but each UPDATE applies only if A still holds the value that was read.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A' AND v = :a;  -- A = A - 30; 0 rows changed? ROLLBACK and retry\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A' AND v = :a;  -- A = A - 20; 0 rows changed? ROLLBACK and retry\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-190ae6a68477f1dfb4e7de214f197242",
         "type": "sql",
         "title": "Lost update fixed with compare-and-set: what each session does",
         "layout": "row",
@@ -21047,6 +21057,7 @@
       "language": "sql",
       "source": "-- Non-repeatable read fixed with FOR UPDATE: T1 reads A twice again, but locks the row with its first read.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nSELECT v FROM accounts WHERE id = 'A' FOR UPDATE;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-5c020ca8521b7858f6b0e272e1ed3431",
         "type": "sql",
         "title": "Non-repeatable read fixed with FOR UPDATE: what each session does",
         "layout": "row",
@@ -22681,6 +22692,7 @@
       "language": "sql",
       "source": "-- Read skew fixed with one query: The auditor (T1) adds both accounts in one SELECT, issued in the middle of the transfer (T2).\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT SUM(v) FROM accounts WHERE tag = 'acct';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B + 20, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-e1c8592159d0718c0df2a14635d5c2c6",
         "type": "sql",
         "title": "Read skew fixed with one query: what each session does",
         "layout": "row",
@@ -24579,6 +24591,7 @@
       "language": "sql",
       "source": "-- Phantom read fixed with a parent lock: The same totals and insert, but both transactions first lock one header row, day, that stands for all its orders.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM orders WHERE id = 'day' FOR UPDATE;\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nSELECT SUM(v) FROM orders WHERE tag = 'order';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM orders WHERE id = 'day' FOR UPDATE;\nINSERT INTO orders (id, tag, v) VALUES ('o3', 'order', 30);\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-59cc2a9db24eb93d507e0ef81d02d056",
         "type": "sql",
         "title": "Phantom read fixed with a parent lock: what each session does",
         "layout": "row",
@@ -26485,6 +26498,7 @@
       "language": "sql",
       "source": "-- Write skew fixed with FOR UPDATE: Alice and Bob make the same check, but lock every row they check.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT id, v FROM doctors WHERE tag = 'oncall' FOR UPDATE;  -- the app adds up v\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'alice';  -- alice = 0, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT id, v FROM doctors WHERE tag = 'oncall' FOR UPDATE;  -- the app adds up v\n-- app: if oncall >= 2 continue, else ROLLBACK\nUPDATE doctors SET v = :v WHERE id = 'bob';  -- bob = 0, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-8d086789bdfad61935f45cbf8173b6e2",
         "type": "sql",
         "title": "Write skew fixed with FOR UPDATE: what each session does",
         "layout": "row",
@@ -28619,6 +28633,7 @@
       "language": "sql",
       "source": "-- Opposite-order transfers: T1 moves 10 from A to B while T2 moves 10 from B to A: they touch the same rows in opposite order.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 10, computed in the app\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B + 10, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'B';\nUPDATE accounts SET v = :new_b WHERE id = 'B';  -- B = B - 10, computed in the app\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A + 10, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-0b81874c2bec8869b781b588271308c7",
         "type": "sql",
         "title": "Opposite-order transfers: what each session does",
         "layout": "row",
@@ -29481,6 +29496,7 @@
       "language": "sql",
       "source": "-- Hot counter: Three sessions increment one hot row at the same moment.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM counters WHERE id = 'hits';\nUPDATE counters SET v = :new_hits WHERE id = 'hits';  -- hits = hits + 10, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM counters WHERE id = 'hits';\nUPDATE counters SET v = :new_hits WHERE id = 'hits';  -- hits = hits + 10, computed in the app\nCOMMIT;\n\n-- ── Session T3 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM counters WHERE id = 'hits';\nUPDATE counters SET v = :new_hits WHERE id = 'hits';  -- hits = hits + 10, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-92b5e34605aea8b51e9ebb4a0a4530ec",
         "type": "sql",
         "title": "Hot counter: what each session does",
         "layout": "row",
@@ -30270,6 +30286,7 @@
       "language": "sql",
       "source": "-- Read, then read: Two transactions read the same row.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-4743f3ff0d8435947f5654858d8af815",
         "type": "sql",
         "title": "Read, then read: what each session does",
         "layout": "row",
@@ -30593,6 +30610,7 @@
       "language": "sql",
       "source": "-- Read, then write: T1 reads a row, and T2 wants to write it before T1 has finished.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 70, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-5b5f5583a4ffe56e12427b618b5b5750",
         "type": "sql",
         "title": "Read, then write: what each session does",
         "layout": "row",
@@ -30917,6 +30935,7 @@
       "language": "sql",
       "source": "-- Write, then read: T1 writes a row, and T2 wants to read it before T1 has finished.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 70, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-ef1cfedc89c0f0c29cbd678c13b60f66",
         "type": "sql",
         "title": "Write, then read: what each session does",
         "layout": "row",
@@ -31241,6 +31260,7 @@
       "language": "sql",
       "source": "-- Write, then write: T1 writes a row, and T2 wants to write it before T1 has finished.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 70, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nUPDATE accounts SET v = :v WHERE id = 'A';  -- A = 80, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-06a97f43d531424db081e0dfd465a125",
         "type": "sql",
         "title": "Write, then write: what each session does",
         "layout": "row",
@@ -31566,6 +31586,7 @@
       "language": "sql",
       "source": "-- Both read, then both write: Both transactions read a row and then write it: each turns its shared lock into an exclusive one.\n-- Each session runs in its own connection; the lab interleaves their statements.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 30, computed in the app\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN;  -- isolation level chosen in the lab\nSELECT v FROM accounts WHERE id = 'A';\nUPDATE accounts SET v = :new_a WHERE id = 'A';  -- A = A - 20, computed in the app\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-f3629c38ce6732f80aba981926d5d7df",
         "type": "sql",
         "title": "Both read, then both write: what each session does",
         "layout": "row",
@@ -32152,6 +32173,7 @@
       "language": "sql",
       "source": "-- T1 reads, T2 reads too: T1 reads rows, and T2 reads row 1 as well. The isolation level decides how long their shared locks stay.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id <= :n;  -- keeps S until commit\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-3a874b5afe29b93ebb8513d0186c3b1f",
         "type": "sql",
         "title": "T1 reads, T2 reads too: what each session does",
         "layout": "row",
@@ -32538,6 +32560,7 @@
       "language": "sql",
       "source": "-- T1 writes, T2 reads the whole table: T1 writes rows. T2 then wants a shared lock on the whole table.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT SUM(total) FROM orders WITH (TABLOCK, HOLDLOCK);  -- S on the whole table\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-82d04502fcd45c8971a52eb91feb5b38",
         "type": "sql",
         "title": "T1 writes, T2 reads the whole table: what each session does",
         "layout": "row",
@@ -32921,6 +32944,7 @@
       "language": "sql",
       "source": "-- Both read a row to write it: T1 and T2 each read row 1 in order to write it, and say so when they read.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (UPDLOCK) WHERE id <= :n;  -- U: read now, write later\nUPDATE orders SET total = :total WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (UPDLOCK) WHERE id = 1;  -- U: read now, write later\nUPDATE orders SET total = :total WHERE id = 1;\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-bf7b20efb4c447860402144774d8270c",
         "type": "sql",
         "title": "Both read a row to write it: what each session does",
         "layout": "row",
@@ -33455,6 +33479,7 @@
       "language": "sql",
       "source": "-- T1 updates many rows, T2 one other: T1 updates many rows in one transaction. T2 then updates row 9,999.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-6a4b4c189a471c29a451ec973133dd3c",
         "type": "sql",
         "title": "T1 updates many rows, T2 one other: what each session does",
         "layout": "row",
@@ -33832,6 +33857,7 @@
       "language": "sql",
       "source": "-- T2 is already writing a row: T2 has updated row 9,999 and not committed yet. T1 then updates many rows.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id <= :n;\nCOMMIT;\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-40e55e130ca659eb679809daafe35630",
         "type": "sql",
         "title": "T2 is already writing a row: what each session does",
         "layout": "row",
@@ -34209,6 +34235,7 @@
       "language": "sql",
       "source": "-- T1 updates in batches of 2,500: T1 updates many rows, committing after every 2,500. T2 updates row 9,999.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id > :done AND id <= :done + 2500;\nCOMMIT;  -- then the next 2,500 rows, until none are left\n\n-- ── Session T2 ──────────────────────────────\nBEGIN TRANSACTION;\nUPDATE orders SET status = 'archived' WHERE id = 9999;\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-a9f7c1567f7aa25fa6024df032827ec5",
         "type": "sql",
         "title": "T1 updates in batches of 2,500: what each session does",
         "layout": "row",
@@ -34586,6 +34613,7 @@
       "language": "sql",
       "source": "-- T1 alone: reads a row, then writes it: T1 reads row 1, writes it and commits. Nobody else is there: watch how its lock on the row changes.\n-- orders has 10,000 rows. The lab chooses :n, how many of them T1 uses.\n\n-- ── Session T1 ──────────────────────────────\nBEGIN TRANSACTION;\nSELECT total FROM orders WITH (REPEATABLEREAD) WHERE id = 1;  -- keeps S until commit\nUPDATE orders SET total = :total WHERE id = 1;\nCOMMIT;\n",
       "structure": {
+        "id": "illustration-bae48e58c635818fc62ed7715cb566e9",
         "type": "sql",
         "title": "T1 alone: reads a row, then writes it: what each session does",
         "layout": "row",
@@ -35539,6 +35567,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-71f62fa3e3f8b8e8073990387694dc66",
             "title": "Who waits? Every case, and its result",
             "items": [
               {
@@ -36188,6 +36217,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-8abb48b14a25510a05225b35cf08a20f",
             "title": "Two readers share the row",
             "layout": "column",
             "gap": "lg",
@@ -36339,6 +36369,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-f71a5d20eef99033a441ef74a7304d5c",
             "title": "A writer waits for the reader",
             "layout": "column",
             "gap": "lg",
@@ -36491,6 +36522,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-b99ba83e04a89cddeac8080baaf71622",
             "title": "A reader waits for the writer",
             "layout": "column",
             "gap": "lg",
@@ -36643,6 +36675,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-00a6974e78a1892083733c5b75f7ba2d",
             "title": "Two writers take turns",
             "layout": "column",
             "gap": "lg",
@@ -36795,6 +36828,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-5ae62b08f63317f09c85cb42fbb403ee",
             "title": "Same statements: when does T1 let go of its S lock?",
             "layout": "column",
             "gap": "lg",
@@ -36920,6 +36954,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-17fa62567946bda33261abf1ed94beee",
             "title": "Two upgrades wait for each other",
             "layout": "column",
             "gap": "lg",
@@ -39200,6 +39235,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-d45a1b0aee8782862d864bb66cff40a9",
             "title": "How it ends when T1 and T2 meet",
             "layout": "column",
             "gap": "lg",
@@ -39301,6 +39337,7 @@
           },
           "illustrations": [
             {
+              "id": "illustration-900acf0608879d5e5129d392ea7c4041",
               "type": "state",
               "title": "Read Uncommitted: T1 and T2 on one row",
               "items": [
@@ -39407,6 +39444,7 @@
               "caption": "A read takes no lock, so only two writers meet. The second waits, then overwrites: if both read before, one update is lost."
             },
             {
+              "id": "illustration-5b4ad58106073f69d3a8e7c957c7f338",
               "type": "state",
               "title": "Read Committed: T1 and T2 on one row",
               "items": [
@@ -39532,6 +39570,7 @@
               "caption": "S ends with the read. A reader waits for a writer, never a writer for a reader. Two who read and then write can still lose an update."
             },
             {
+              "id": "illustration-017548c837438bbc2e1d9a03d6ba8695",
               "type": "state",
               "title": "Repeatable Read: T1 and T2 on one row",
               "items": [
@@ -39736,6 +39775,7 @@
               "caption": "S stays until commit, so a writer waits for a reader, and two readers who both want to write deadlock. No update is lost."
             },
             {
+              "id": "illustration-4f9619b03dc4f4b46c386ee30ce6d7e3",
               "type": "state",
               "title": "Snapshot: T1 and T2 on one row",
               "items": [
@@ -39843,6 +39883,7 @@
               "caption": "Readers take no lock. The second writer waits, and is aborted if the first one commits. So it never overwrites what it did not see."
             },
             {
+              "id": "illustration-88340a26e4637dd5f19c75504ce64698",
               "type": "state",
               "title": "Serializable: T1 and T2 on one row",
               "items": [
@@ -40651,6 +40692,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-34c7c9aca96aa6753a45980374ddb2b4",
             "title": "Which lock, and when it escalates",
             "items": [
               {
@@ -41147,6 +41189,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-0104f934277335079ae91c4404083f6d",
             "title": "A small lock on the table, the real one on the row",
             "layout": "column",
             "gap": "lg",
@@ -41244,6 +41287,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-a69698ab952491d5838c6f5814623d41",
             "title": "IX answers for all 10,000 rows",
             "layout": "column",
             "gap": "lg",
@@ -41378,6 +41422,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-864651d30854cfbbc1f27bcf0eaf53c5",
             "title": "Only one transaction may plan to write",
             "layout": "column",
             "gap": "lg",
@@ -43522,6 +43567,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-dd016034ff9401f9254d9dd1c5094993",
             "title": "The isolation level decides when S is let go",
             "layout": "column",
             "gap": "lg",
@@ -43593,6 +43639,7 @@
           },
           "illustrations": [
             {
+              "id": "illustration-f1b561bbc8ee34ffa09789020d5997cd",
               "type": "state",
               "title": "Read Uncommitted: how T1's row locks change",
               "items": [
@@ -43695,6 +43742,7 @@
               "caption": "A read takes no lock, so it can never escalate. Writes lock and escalate as at every level."
             },
             {
+              "id": "illustration-21334be2bfc1c586e6f243092474bbd3",
               "type": "state",
               "title": "Read Committed: how T1's row locks change",
               "items": [
@@ -43816,6 +43864,7 @@
               "caption": "S goes as soon as the row is read. The count of S locks never grows, so a read never escalates."
             },
             {
+              "id": "illustration-3790db30a6d2b37c3eab5caa364cb582",
               "type": "state",
               "title": "Repeatable Read: how T1's row locks change",
               "items": [
@@ -43962,6 +44011,7 @@
               "caption": "S stays until commit. So 5,000 rows read become one S on the table, and a later write has to upgrade S to X."
             },
             {
+              "id": "illustration-d99e606428a78a4813801bf769497f87",
               "type": "state",
               "title": "Snapshot: how T1's row locks change",
               "items": [
@@ -44081,6 +44131,7 @@
               "caption": "A read uses an old version and takes no lock. A write to a row that changed since the snapshot aborts T1."
             },
             {
+              "id": "illustration-066da4eb2abe94941d6f17b41d63f3c0",
               "type": "state",
               "title": "Serializable: how T1's row locks change",
               "items": [
@@ -44336,6 +44387,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-50dde17b6f3b571b75ecd8c3ae3d24f5",
             "title": "3,750 row locks, and room for T2",
             "layout": "column",
             "gap": "lg",
@@ -44434,6 +44486,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-ba3d31b5086d085046e2551be6658946",
             "title": "Escalation: 5,000 small locks become one big one",
             "layout": "column",
             "gap": "lg",
@@ -44579,6 +44632,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-a06af40701f71c0e63105afaf8cfd255",
             "title": "Refused twice, then granted",
             "layout": "column",
             "gap": "lg",
@@ -44685,6 +44739,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-61b9fa76aaa35d96ba6a58900bd0b610",
             "title": "Three small transactions instead of a big one",
             "layout": "column",
             "gap": "lg",
@@ -44795,6 +44850,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-8321388cde796bd74e7f9eedddcf84c1",
             "title": "Where is the row lock kept?",
             "layout": "column",
             "gap": "lg",
@@ -45568,6 +45624,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-0c174f8f89719711705ca9b43123bba9",
             "title": "Two withdrawals, one balance: what is left?",
             "items": [
               {
@@ -45706,6 +45763,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-7cb981b5b4f89db925242ee83a6823ec",
             "title": "Lost update: T2 writes over a change it never saw",
             "layout": "column",
             "gap": "lg",
@@ -45876,6 +45934,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-228dabcbcbbc8f896907fed30458a7a1",
             "title": "Repeatable Read: T2 aborts instead of erasing 70",
             "items": [
               {
@@ -46010,6 +46069,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-88124cf5120394da0614001c9269f85e",
             "title": "Snapshot: T2’s write finds a newer version",
             "layout": "column",
             "gap": "lg",
@@ -46166,6 +46226,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-d556082af11adb62a980d38541904d55",
             "title": "FOR UPDATE: the lock comes with the read",
             "items": [
               {
@@ -46291,6 +46352,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-a65f815930b7edb2ed7260af508fb839",
             "title": "Atomic UPDATE: no copy that could go stale",
             "layout": "column",
             "gap": "lg",
@@ -46447,6 +46509,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-db03f9842ab4c0bc5d774b263d98f58e",
             "title": "Optimistic concurrency: write only if nothing changed",
             "layout": "column",
             "gap": "lg",
@@ -46568,6 +46631,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-bcafd01adab701a54d769d0ed0cfef6d",
             "title": "Dirty write: the sale splits between two buyers",
             "layout": "column",
             "gap": "lg",
@@ -46715,6 +46779,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-61a69cbbaa8bfe3d65b6c8a381b202bd",
             "title": "A write lock: Bob waits until Alice has finished",
             "items": [
               {
@@ -46855,6 +46920,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-765a4f6298177f39d0688a4731af5958",
             "title": "Snapshot: Bob waits, then is turned away",
             "items": [
               {
@@ -46988,6 +47054,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-22a38541be39d9e1ed5b4a4f7c49e1bc",
             "title": "Dirty read: a report built on a value that never existed",
             "items": [
               {
@@ -47127,6 +47194,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-9a8c1db9e5bfe117c9568f68ff6c927c",
             "title": "Read Committed: the report copies a real value",
             "items": [
               {
@@ -47256,6 +47324,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-70dc629ebb4841b59a850fa5018fa294",
             "title": "Snapshot: the report reads the version before",
             "layout": "column",
             "gap": "lg",
@@ -47403,6 +47472,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-a5123a6a7d4aa6574b654df677ac9070",
             "title": "Non-repeatable read: same row, two answers",
             "layout": "column",
             "gap": "lg",
@@ -47547,6 +47617,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-a0f9b9086ab37262e46c883b48039b39",
             "title": "Repeatable Read: A holds still until T1 is done",
             "items": [
               {
@@ -47682,6 +47753,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-b0a3e55c77e349fb70381b4dd47fd5b3",
             "title": "Snapshot: A changes, but not for T1",
             "layout": "column",
             "gap": "lg",
@@ -47826,6 +47898,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-af89701071886f34209d08b7d77ea0a3",
             "title": "A locking read: hold just this one row",
             "items": [
               {
@@ -47961,6 +48034,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-734daa66eb407a83d8738026118a4b4d",
             "title": "Read skew: half the sum from before, half from after",
             "layout": "column",
             "gap": "md",
@@ -48096,6 +48170,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-e0f11fbabcc29921ce3b4b250ec4bf92",
             "title": "Repeatable Read: the transfer waits for the audit",
             "items": [
               {
@@ -48230,6 +48305,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-c584dbda14b2e367b516de2731b635cf",
             "title": "Snapshot: the auditor stays on one row of history",
             "layout": "column",
             "gap": "md",
@@ -48366,6 +48442,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-2b940fa645258c309c6342db2b727519",
             "title": "One query: no gap for a transfer to land in",
             "layout": "column",
             "gap": "md",
@@ -48487,6 +48564,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-b08b03b2c8bc3144967e94a48141b603",
             "title": "Phantom read: a row that was not there before",
             "layout": "row",
             "gap": "lg",
@@ -48633,6 +48711,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-12d2b98506a2ae48804e212fc3f6ef42",
             "title": "Snapshot: the new order is too new to see",
             "layout": "row",
             "gap": "lg",
@@ -48783,6 +48862,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-6056f8aae1b4bb4104c0baa79b080010",
             "title": "Serializable: the new order has to wait",
             "items": [
               {
@@ -48915,6 +48995,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-86df483895db8af1726895b08f752073",
             "title": "A parent row: lock something that exists",
             "items": [
               {
@@ -49059,6 +49140,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-816b408d1cb1e310bcbeb944f2e053a7",
             "title": "Write skew: two fair checks, one broken rule",
             "layout": "column",
             "gap": "lg",
@@ -49197,6 +49279,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-cca958561db9c7dfbcb04991404259f9",
             "title": "Read locks: what you checked cannot change",
             "items": [
               {
@@ -49328,6 +49411,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-7d81f0f453aa91979f6aa661881c18ad",
             "title": "Serializable: the only level that always stops it",
             "layout": "column",
             "gap": "md",
@@ -49454,6 +49538,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-8c8cb49d3fd79b5542a864e78c6c1144",
             "title": "FOR UPDATE: Bob counts after Alice has left",
             "items": [
               {
@@ -49575,6 +49660,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-c67fd45efb5c4bbdddea87bea2ec8315",
             "title": "Same six statements, two orders",
             "layout": "column",
             "gap": "lg",
@@ -50416,6 +50502,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-f89363133857a4e7732103e386c97d1a",
             "title": "Two withdrawals, one isolation level at a time",
             "items": [
               {
@@ -50544,6 +50631,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-fc53d3d545314e0b10fb3f314838ea83",
             "title": "Read Committed: T2 waits for the writer",
             "items": [
               {
@@ -50679,6 +50767,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-491af27c98ec9339c71b0bc75ae260e2",
             "title": "Row locks cover rows, not the gap",
             "layout": "column",
             "gap": "lg",
@@ -50884,6 +50973,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-d68b7443ee4be6a8d297175c121d7c8e",
             "title": "PostgreSQL: a snapshot is not serializable",
             "layout": "column",
             "gap": "lg",
@@ -51030,6 +51120,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-136ff9dd86a5513f65f50a90edfef8b9",
             "title": "InnoDB: reads the old version, writes the newest",
             "layout": "column",
             "gap": "lg",
@@ -51203,6 +51294,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-10a4ee1285d0db794ab232f8720ea351",
             "title": "Three ways to keep both withdrawals",
             "layout": "column",
             "gap": "md",
@@ -51325,6 +51417,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-92cf908260ef37b63e3f736be5aa1ac7",
             "title": "Two doctors leaving, two databases",
             "layout": "row",
             "gap": "lg",
@@ -51488,6 +51581,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-097c400e327178e17dc125bd139dfdc8",
             "title": "“Repeatable Read” means something else in each database",
             "items": [
               {
@@ -52283,6 +52377,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-408138d28e3ba6379336a38ed0997eae",
             "title": "Deadlock: each holds the lock the other needs",
             "layout": "row",
             "gap": "lg",
@@ -52436,6 +52531,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-aec39b3b6664d677f4d606875e361b67",
             "title": "Optimistic: everyone writes in private, one gets in",
             "layout": "column",
             "gap": "lg",
@@ -52599,6 +52695,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-0ee4e6855021161b20e7218f90a7069c",
             "title": "MVCC: the auditor keeps reading the old versions",
             "layout": "column",
             "gap": "lg",
@@ -52745,6 +52842,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-938cb2020758e3fe55929d75712f501f",
             "title": "What SSI watches: who read what the other wrote",
             "layout": "column",
             "gap": "lg",
@@ -52902,6 +53000,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-8d95cb748aea9a740bf2d30f9b608d83",
             "title": "One write lock for the whole database",
             "items": [
               {
@@ -53040,6 +53139,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-6c4d69be0d0b69889d8ecf31066e0be1",
             "title": "What each mechanism pays with",
             "layout": "column",
             "gap": "md",
@@ -55974,6 +56074,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-146369a82e39e83fc510e15517d7c15b",
             "title": "Tick 6: the lock table and the cycle it hides",
             "layout": "column",
             "gap": "lg",
@@ -56125,6 +56226,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-c01154c1d7b7c2458b9f0c5e5b147b0a",
             "title": "Validating T2: did anything it read change?",
             "layout": "column",
             "gap": "lg",
@@ -56283,6 +56385,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-07b0ebcdc7335525583a3110c9e47984",
             "title": "T2 may read the old version, not write over the new",
             "layout": "column",
             "gap": "lg",
@@ -56450,6 +56553,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-fe3cfaeb1b475b2b60edd655507dc361",
             "title": "The commit check: does T2 close a cycle?",
             "layout": "column",
             "gap": "lg",
@@ -56613,6 +56717,7 @@
             }
           ],
           "structure": {
+            "id": "illustration-9228a5ca93e3598648a77a804618149f",
             "title": "The lock is free, but T2 is looking at the past",
             "layout": "column",
             "gap": "lg",

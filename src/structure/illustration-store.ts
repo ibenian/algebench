@@ -6,6 +6,8 @@
  * Per browser, as the other stores are: a private window or cleared site data starts empty, and a browser that
  * refuses IndexedDB makes every call reject (pinning then does nothing).
  */
+import { stampPin, withoutIdentity } from '/visual-identity.js';
+
 const DB_NAME = 'algebench-illustrations';
 const DB_VERSION = 1;
 const STORE = 'pinned';
@@ -25,6 +27,8 @@ export interface PinnedIllustration extends IllustrationPlace {
 export interface IllustrationStore {
     /** What was pinned for `at`, newest first. */
     list(at: IllustrationPlace): Promise<PinnedIllustration[]>;
+    /** Every pin, in every lesson. */
+    all(): Promise<PinnedIllustration[]>;
     get(id: string): Promise<PinnedIllustration | null>;
     save(rec: PinnedIllustration): Promise<void>;
     delete(id: string): Promise<void>;
@@ -32,10 +36,11 @@ export interface IllustrationStore {
 
 export const illustrationWhere = (at: IllustrationPlace): string => `${at.lesson}|${at.path}`;
 
-/** An illustration's id from the diagram itself (FNV-1a over its JSON): pinned again, it is the same pin. */
+/** A pin's key from what the diagram draws (FNV-1a over its JSON, without its own id): pinned again, it is the same
+ *  pin. The key names the record; the diagram's `id` names the illustration wherever it is kept. */
 export function illustrationIdOf(diagram: unknown): string {
     let h = 0x811c9dc5;
-    for (const ch of JSON.stringify(diagram ?? null)) { h ^= ch.charCodeAt(0);h = Math.imul(h, 0x01000193) >>> 0; }
+    for (const ch of JSON.stringify(withoutIdentity(diagram) ?? null)) { h ^= ch.charCodeAt(0);h = Math.imul(h, 0x01000193) >>> 0; }
     return `ill-${h.toString(36)}`;
 }
 
@@ -56,6 +61,9 @@ const usable = (r: unknown): r is PinnedIllustration => {
     const o = r as PinnedIllustration | null;
     return !!o && typeof o.id === 'string' && typeof o.where === 'string' && !!o.diagram && typeof o.diagram === 'object';
 };
+
+/** A record as read: what was pinned before illustrations had ids gets its own now. */
+const named = (r: PinnedIllustration): PinnedIllustration => { stampPin('illustration', r, r.diagram);return r; };
 
 export function createIllustrationStore(factory: IDBFactory | undefined = globalThis.indexedDB): IllustrationStore {
     let db: Promise<IDBDatabase> | null = null;
@@ -78,12 +86,16 @@ export function createIllustrationStore(factory: IDBFactory | undefined = global
         async list(at) {
             const tx = (await conn()).transaction(STORE, 'readonly');
             const all = await promised(tx.objectStore(STORE).index('where').getAll(illustrationWhere(at)) as IDBRequest<unknown[]>);
-            return all.filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+            return all.filter(usable).map(named).sort((a, b) => b.savedAt - a.savedAt);
+        },
+        async all() {
+            const tx = (await conn()).transaction(STORE, 'readonly');
+            return (await promised(tx.objectStore(STORE).getAll() as IDBRequest<unknown[]>)).filter(usable).map(named);
         },
         async get(id) {
             const tx = (await conn()).transaction(STORE, 'readonly');
             const r = await promised(tx.objectStore(STORE).get(id) as IDBRequest<unknown>);
-            return usable(r) ? r : null;
+            return usable(r) ? named(r) : null;
         },
         async save(rec) {
             const tx = (await conn()).transaction(STORE, 'readwrite');

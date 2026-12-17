@@ -80,3 +80,15 @@ test('suggestions are kept by their key and read back; none kept is null', async
     await store.saveSuggestions(rec);
     assert.deepEqual(await store.suggestions('algos|1/2|a.py'), rec);
 });
+
+test('a pin made before animations had ids is read with one, the same each time; its key does not depend on it', async () => {
+    const {factory, rows} = fakeFactory(), store = createAnimationStore(factory), old = rec('anim-1', '1/2', 1);
+    rows.set(old.id, old as unknown as Record<string, unknown>);
+    const first = await store.get('anim-1'), [listed] = await store.list({lesson: 'algos', place: '1/2'}), [any] = await store.all();
+    assert.match(first!.animation.id!, /^animation-[0-9a-f]{32}$/);
+    assert.equal(listed!.animation.id, first!.animation.id);
+    assert.equal(any!.animation.id, first!.animation.id);
+    assert.equal(pinIdOf(first!.animation), pinIdOf(old.animation));
+    await store.save(first!);
+    assert.deepEqual(await store.get('anim-1'), first);
+});

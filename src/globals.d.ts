@@ -424,6 +424,8 @@ interface Window {
   // land on `typeof globalThis`, which `window.x` also resolves through.)
   /** src/scene-loader.ts — load a lesson (or single scene) spec. */
   loadLesson: typeof import('/scene-loader.js').loadLesson;
+  /** Read an illustration or animation by id or address (src/visual-resolver.ts). */
+  resolveVisual: typeof import('/visual-resolver.js').resolveVisual;
   /** src/scene-loader.ts — load one scene spec. */
   loadScene: typeof import('/scene-loader.js').loadScene;
   /** src/scene-loader.ts — true when a spec is the multi-scene lesson format. */

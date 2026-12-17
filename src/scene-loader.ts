@@ -30,6 +30,8 @@ import { renderKaTeX } from '/labels.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
 import { loadProof, syncProofFromSceneStep } from '/proof.js';
 import { validateProofData } from '/proof-animation/validate-proof.js';
+import { lessonId } from '/lesson-id.js';
+import { stampLesson } from '/visual-identity.js';
 import type { Material, Mesh, Scene } from 'three';
 import type { Label3D } from '/labels.js';
 import type { SceneSlider, SliderDef, AnimExprEntry } from '/sliders.js';
@@ -1161,6 +1163,8 @@ export async function loadLesson(spec: LessonSpec | null | undefined): Promise<v
         return;
     }
     sceneState.lessonSpec = spec;
+    // Illustrations with no id of their own (a lesson not stamped) are named as it loads, the same on every load.
+    stampLesson(spec, lessonId());
     sceneState.currentSceneIndex = -1;
     sceneState.currentStepIndex = -1;
     sceneState.visitedSteps = new Set();

@@ -37,6 +37,7 @@ import { setupSideSections } from '/side-sections.js';
 import { setupPopstateListener } from '/nav-history.js';
 import { setupObjectPicker } from '/object-picker.js';
 import { installGlossaryTooltip } from '/glossary.js';
+import { resolveVisual } from '/visual-resolver.js';
 import { setupKnowledgeGraph } from '/graph-explorer/knowledge-app.js';
 import { AI_ICON, USER_ICON } from '/icons.js';
 import { applyTheme, initialTheme, wireThemeToggle } from '/theme.js';
@@ -144,6 +145,7 @@ window.loadLesson = loadLesson;
 window.loadScene = loadScene;
 window.isLessonFormat = isLessonFormat;
 window.updateDockVisibility = updateDockVisibility;
+window.resolveVisual = resolveVisual;
 window.animateSlider = animateSlider;
 // Cast, same reason as getAllElements above: coords.ts takes and returns the
 // Vec3 tuple, while chat calls these globals with a plain number[].

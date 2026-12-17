@@ -43,6 +43,7 @@ import { notebookContext, recordChatQuiz, runNotebookTool } from '/notebook/ops.
 import { isQuizVerdict, VERDICT_SCORES } from '/notebook/progress.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
+import { stampBuilt } from '/visual-identity.js';
 import {
     buildSceneRequestFromToolCall, interpretBuildSceneReply,
     type BuildSceneToolArgs,
@@ -1247,6 +1248,7 @@ function memoryRefs(): Array<{ key: string; shape: string }> {
  * step for the placeholder, which has none.
  */
 function showBuiltScene(lesson: { scenes: unknown[] }, index: number, step?: number): void {
+    stampBuilt(lesson);
     const scene = lesson.scenes[index] as
         { steps?: Array<{ sliders?: unknown[]; add?: unknown[] }> } | undefined;
     const targetStep = step !== undefined ? step : landingStep(scene);

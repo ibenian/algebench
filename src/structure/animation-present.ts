@@ -10,6 +10,7 @@ import {invokeExpert} from '/expert-client.js';
 import {type Animation, type CodeMark, type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
 import {type AnimationStage, createAnimationStage} from './animation-view.js';
 import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, pinIdOf, whereOf} from './animation-store.js';
+import {identify, withoutIdentity} from '/visual-identity.js';
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
 import {cardPlays, cardStops} from '/laser.js';
@@ -66,12 +67,12 @@ export async function requestAnimation(ask: AnimationAsk): Promise<{plan: Plan |
     try {
         const out = await invokeExpert('structure_animation', {
             topic: ask.topic.slice(0, 1000), context: (ask.context ?? '').slice(0, 8000),
-            ...(ask.structure && typeof ask.structure === 'object' ? {structure: ask.structure} : {}),
+            ...(ask.structure && typeof ask.structure === 'object' ? {structure: withoutIdentity(ask.structure)} : {}),
             ...(code ? {code: code.text} : {}),
         }) as {result?: Parameters<typeof animationFromExpert>[0]; reason?: string};
         if (!out.result) return {plan: null, reason: out.reason ?? 'No animation came back.'};
         const {animation, problems} = animationFromExpert(out.result, ask.structure, code ? {path: code.path} : undefined);
-        const plan = planAnimation(animation);
+        const plan = planAnimation(identify('animation', animation));
         plan.problems.unshift(...problems);
         if (plan.problems.length) console.info('[animation] problems', plan.problems);
         return plan.steps.length ? {plan} : {plan: null, reason: 'The animation had nothing to show.'};

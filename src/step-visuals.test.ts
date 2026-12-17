@@ -59,3 +59,10 @@ test('a step and a code file list further illustrations beside their structure: 
     assert.deepEqual(sceneVisuals(many, 0, 'structure').map(v => v.diagram.title), ['own', 'own 2', 'own 3', 'only', 'file', 'file 2', 'file 3']);
     assert.equal(sceneVisuals(many, 0, 'recipe').length, 0);
 });
+
+test('one picture under two names still counts once: a name is not part of what is drawn', () => {
+    const named = structuredClone(spec) as typeof spec & {codeFiles: {recipe?: Record<string, unknown>}[]};
+    named.codeFiles.forEach((f, i) => { if (f.recipe) Object.assign(f.recipe, {id: `illustration-${String(i).padStart(32, '0')}`}); });
+    const titles = (of: typeof spec) => of.scenes.map((_, i) => sceneVisuals(of, i, 'recipe').map(v => [v.diagram.title, v.step]));
+    assert.deepEqual(titles(named), titles(spec));
+});

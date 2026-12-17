@@ -52,6 +52,9 @@ at each isolation level* step has a table as its `structure` and five state diag
  "illustrations": [{"type": "state", "title": "Read Committed", "items": []}, {"type": "sequence", "title": "…", "items": []}]}
 ```
 
+Each diagram has an `id` of its own, written by the lesson's builder or `scripts/stamp_visual_ids.py`, which names it
+wherever it is ([visual-identity.md](visual-identity.md)).
+
 ## The diagram
 
 | field | what it is |

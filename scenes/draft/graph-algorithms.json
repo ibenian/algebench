@@ -914,6 +914,7 @@
         {"line": 15, "scene": "representations", "step": "ask", "snapshot": 5, "label": "Ask both the same questions · The list wins on neighbours, which is what every traversal asks; the matrix wins on single edge checks. That is the whole trade-off."}
       ],
       "structure": {
+        "id": "illustration-06fa1bb17adcc6693c4bdb41d47c4f21",
         "title": "build: every edge goes into both stores, both ways",
         "layout": "column",
         "gap": "md",
@@ -1028,6 +1029,7 @@
         "caption": "The list keeps only real neighbours (O(V + E) space); the matrix keeps every pair (O(V²)) but answers \"is u–v an edge?\" in one cell."
       },
       "recipe": {
+        "id": "illustration-ad77e7db5eaf3e35f87ca979f5527a3e",
         "title": "build / compare: one graph, two stores",
         "layout": "column",
         "gap": "md",
@@ -1368,6 +1370,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-79912e97be98015d6ea9d1e8712a8e20",
         "title": "Depth first: as deep as it can go, then back up",
         "layout": "column",
         "gap": "md",
@@ -1493,6 +1496,7 @@
         "caption": "Go to an unvisited neighbour at once, back up only when none is left. All paths: unmark on the way back (pop), so other routes may pass."
       },
       "recipe": {
+        "id": "illustration-dbb2f703b5f2a14cc76d97c1f259a074",
         "title": "dfs_order / all_paths: deep first, back up when stuck",
         "layout": "column",
         "gap": "md",
@@ -1791,6 +1795,7 @@
         {"line": 34, "scene": "bfs", "step": "path", "snapshot": 29, "label": "Rebuild the path · The walk collected [5, 2, 0], target first. Reversed: [0, 2, 5], a shortest path with 2 edges. Parents only point one way, back toward the start, which is why the path is read backwards."}
       ],
       "structure": {
+        "id": "illustration-42a96718750b5ed8d24f0c98193c8d24",
         "title": "Breadth first: level by level, from a queue",
         "layout": "column",
         "gap": "md",
@@ -1908,6 +1913,7 @@
         "caption": "The queue holds the nodes in order of distance, so a node is first reached by a shortest path. parent records that path, backwards."
       },
       "recipe": {
+        "id": "illustration-e33f70d98d707e3229635882617f6b3c",
         "title": "bfs / bfs_path: level by level from start",
         "layout": "column",
         "gap": "md",
@@ -2080,6 +2086,7 @@
         {"line": 17, "scene": "bfs", "step": "iddfs", "snapshot": 43, "label": "The same answer with DFS (iterative deepening) · Found in round 2, the first that reached it: 5 is 2 edges from 0 (0 → 2 → 5), as BFS said. 10 visits in all; the shallow rounds were done again each time, which costs little when each level is wider than the ones above it."}
       ],
       "structure": {
+        "id": "illustration-e8540458e5f1df37e9e3ecd0921425fc",
         "title": "iddfs(0 → 5): DFS again and again, one edge deeper each round",
         "layout": "column",
         "gap": "md",
@@ -2150,6 +2157,7 @@
         "caption": "The first round that finds the target has the fewest edges. Only the route is kept: O(d) memory, paid for by redoing the shallow levels."
       },
       "recipe": {
+        "id": "illustration-2fa0ad59e15aada84b605b6c3b86b17f",
         "title": "iddfs: the distance of BFS, the memory of DFS",
         "layout": "column",
         "gap": "md",
@@ -2714,6 +2722,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-875b6c76a3be78a52a843be64bf3791e",
         "title": "A grid is a graph: each cell is a node, its 4 neighbours the edges",
         "layout": "grid",
         "columns": 2,
@@ -2842,6 +2851,7 @@
         "caption": "No visited array: changing a cell (new colour, rotten) is the mark. Check the bounds before reading a neighbour."
       },
       "recipe": {
+        "id": "illustration-5ded386edf1eca02a812be834542dc54",
         "title": "grid search: 4 neighbours, the cell itself as the mark",
         "layout": "column",
         "gap": "md",
@@ -3082,6 +3092,7 @@
         {"line": 17, "scene": "grid-graphs", "step": "islands", "snapshot": 46, "label": "Count the islands · 2 islands. Each cell is scanned once and sunk at most once: O(rows × cols). The scan over every cell is the loop over every node of the DFS scene: one fill covers one piece."}
       ],
       "structure": {
+        "id": "illustration-97529d874d0fb7db8528396a09e2bfee",
         "title": "count_islands: the scan meets a 1 that no fill has reached",
         "layout": "row",
         "gap": "lg",
@@ -3135,6 +3146,7 @@
         "caption": "The scan sinks each island at its first cell, so it meets every island as a 1 exactly once: that is the count."
       },
       "recipe": {
+        "id": "illustration-b919328e97933f15abeca5034306dccf",
         "title": "count_islands: count it, then sink it",
         "layout": "column",
         "gap": "md",
@@ -3388,6 +3400,7 @@
         {"line": 31, "scene": "state-space", "step": "lock", "snapshot": 49, "label": "Open the Lock: states from arithmetic, dead ends in seen · 3 turns: 00 → 20 → 21 → 11. Without the dead ends it would be 2 (00 → 10 → 11); with both blocked, BFS went the other way round dial 1, where 0 wraps to 2, without being told how. It expanded 6 of the 7 open states."}
       ],
       "structure": {
+        "id": "illustration-db89d9b78e4382ca5e4f9f39fa2db100",
         "title": "The graph is not given: generate each state's neighbours",
         "layout": "column",
         "gap": "md",
@@ -3502,6 +3515,7 @@
         "caption": "Each state is a node; an edge is one allowed move. BFS still finds the fewest moves; seen keeps both visited and forbidden states."
       },
       "recipe": {
+        "id": "illustration-55c9afaa96ce370a730fbe32329b9f68",
         "title": "state-space BFS: make the neighbours as you go",
         "layout": "column",
         "gap": "md",
@@ -3844,6 +3858,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-8633c6d45cf03c0c835bbe8c96a2b048",
         "title": "Two teams: every neighbour gets the other one",
         "layout": "column",
         "gap": "md",
@@ -3939,6 +3954,7 @@
         "caption": "A neighbour with no team gets the other one; a neighbour on the SAME team is a clash: an odd cycle, not bipartite."
       },
       "recipe": {
+        "id": "illustration-0e815dc8cdd1e85370913297fd21beb1",
         "title": "is_bipartite: two teams, neighbours opposite",
         "layout": "column",
         "gap": "md",
@@ -4289,6 +4305,7 @@
         {"line": 34, "scene": "degrees", "step": "two-centres", "snapshot": 39, "label": "A tree with two centres · [3, 4]: two centres. The longest path has an odd number of edges, so its middle is an edge, and either end of it gives the smallest height. Each node and edge is handled once: O(V)."}
       ],
       "structure": {
+        "id": "illustration-5e343fb6ee62041032df98bbe28906f8",
         "title": "Count what goes in and out, or peel the leaves",
         "layout": "row",
         "gap": "lg",
@@ -4403,6 +4420,7 @@
         "caption": "The judge: in-degree n − 1 and out-degree 0. A tree's centre: peel degree-1 leaves until at most 2 nodes remain."
       },
       "recipe": {
+        "id": "illustration-b97ec2bf84480f21a9fac87c10767ddb",
         "title": "degrees: count, then read or peel",
         "layout": "column",
         "gap": "md",
@@ -4721,6 +4739,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-b1f6084e4955c0f943e1811870191770",
         "title": "A cycle: an edge back to a node still on the path",
         "layout": "column",
         "gap": "md",
@@ -4828,6 +4847,7 @@
         "caption": "Directed: reaching a node that is on the path closes a loop. Kahn: nodes on a cycle never reach in-degree 0."
       },
       "recipe": {
+        "id": "illustration-5e21bb52e29405c67b6a2193ef4a196b",
         "title": "has_cycle: back edge, or nodes never freed",
         "layout": "column",
         "gap": "md",
@@ -5174,6 +5194,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-55e0e8444bf69cf2e14b551b78b9202b",
         "title": "Order by dependencies: every edge points forward",
         "layout": "column",
         "gap": "md",
@@ -5303,6 +5324,7 @@
         "caption": "Kahn takes what waits for nothing. DFS adds a node after all it leads to, so reversed it is an order. Along an order, DP is one pass."
       },
       "recipe": {
+        "id": "illustration-eb8f97db4ef989a20ac730c3d7473c60",
         "title": "topological sort: free first, or finish first",
         "layout": "column",
         "gap": "md",
@@ -5587,6 +5609,7 @@
         {"line": 25, "scene": "union-find", "step": "run", "snapshot": 94, "label": "Group as edges arrive (union-find) · 2 groups: {0, 1, 2, 3, 4, 5, 6, 7} and {8}, which no edge touched."}
       ],
       "structure": {
+        "id": "illustration-0d7a4752417f17e22915751e27b896fc",
         "title": "count_groups: each group is a tree, named by its root",
         "layout": "column",
         "gap": "md",
@@ -5664,6 +5687,7 @@
         "caption": "0–3: find gives root 0 for both, so it closes a cycle and merges nothing. find points nodes straight at their root as it climbs."
       },
       "recipe": {
+        "id": "illustration-321146cef2cbc4d1e72a1bac5a453801",
         "title": "count_groups: merge roots as edges arrive",
         "layout": "column",
         "gap": "md",
@@ -5989,6 +6013,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-79f3feb8988effef4188dde18a3987fc",
         "title": "Minimum spanning tree: always the cheapest safe edge",
         "layout": "column",
         "gap": "md",
@@ -6089,6 +6114,7 @@
         "caption": "0–2 would join 0 and 2, already in one tree: a cycle, skipped. Kruskal sorts every edge; Prim keeps a heap of edges leaving the tree."
       },
       "recipe": {
+        "id": "illustration-13bb2b4d06d85b8e9a0cbfdc81188d64",
         "title": "mst: always the cheapest safe edge",
         "layout": "column",
         "gap": "md",
@@ -6295,6 +6321,7 @@
         {"line": 16, "scene": "zero-one-bfs", "step": "run", "snapshot": 46, "label": "Weights of 0 or 1 (0-1 BFS) · Distances from 0: 0, 0, 0, 1, 0, 1, 1. Only the paid edges count."}
       ],
       "structure": {
+        "id": "illustration-9b73d58dc3631490272237d8a80a4bc8",
         "title": "zero_one_bfs: free edges to the front, paid to the back",
         "layout": "column",
         "gap": "md",
@@ -6350,6 +6377,7 @@
         "caption": "The deque stays sorted by distance (two values at most): a 0 edge keeps u's distance, so v goes first. Dijkstra without a heap."
       },
       "recipe": {
+        "id": "illustration-55dd5c56f02a93944b48e11776e9629e",
         "title": "zero_one_bfs: a deque instead of a heap",
         "layout": "column",
         "gap": "md",
@@ -6648,6 +6676,7 @@
         }
       ],
       "structure": {
+        "id": "illustration-54ec05707c84ae2f72c62c8330bd7b57",
         "title": "dijkstra: 2 is settled; its edges relax 1 and 3",
         "layout": "column",
         "gap": "md",
@@ -6726,6 +6755,7 @@
         "caption": "Pop the closest; with no negative edges, nothing found later is shorter, so it is final. Relax its edges: d + w < dist[v]."
       },
       "recipe": {
+        "id": "illustration-d897a8e3e5407f724b8dd4bfe08def10",
         "title": "dijkstra: settle the closest, relax its edges",
         "layout": "column",
         "gap": "md",
@@ -6946,6 +6976,7 @@
         {"line": 13, "scene": "a-star", "step": "run", "snapshot": 86, "label": "Guided search (A*) · For comparison, the blue cells are the 14 more that Dijkstra (h = 0) pops before it reaches the goal: 24 pops against 10. It spreads evenly from the start; h kept A* from looking there."}
       ],
       "structure": {
+        "id": "illustration-9cc03ce35155bb97988bdf30a7bed521",
         "title": "a_star: expand the cell with the lowest f = g + h",
         "layout": "column",
         "gap": "md",
@@ -6997,6 +7028,7 @@
         "caption": "g: steps so far; h: Manhattan distance to the goal, never too much. Equal f: nearer the goal first. The goal's first pop is optimal."
       },
       "recipe": {
+        "id": "illustration-1ef0fcb887cec4248d8b2164a9ff7520",
         "title": "a_star: Dijkstra, ordered by g + h",
         "layout": "column",
         "gap": "md",
@@ -7367,6 +7399,7 @@
         {"line": 28, "scene": "bellman-ford", "step": "within-k", "snapshot": 23, "label": "At most k edges: relax from a copy · With at most 2 edges: 0, 3, 5, 7, 13. A node still ∞ needs more than 2 edges."}
       ],
       "structure": {
+        "id": "illustration-0443314c0a7db45b602ce57d1feb221a",
         "title": "Relax every edge, round after round",
         "layout": "column",
         "gap": "md",
@@ -7454,6 +7487,7 @@
         "caption": "A shortest path has at most n − 1 edges: n − 1 rounds suffice. Still improving after that: a negative cycle. Within k: relax from a copy."
       },
       "recipe": {
+        "id": "illustration-b8e5f2162d2d7fd3029c6ce397f8fdf2",
         "title": "bellman_ford: relax all edges, round after round",
         "layout": "column",
         "gap": "md",
@@ -7701,6 +7735,7 @@
         {"line": 25, "scene": "floyd-warshall", "step": "path", "snapshot": 13, "label": "Which path? Follow the next hops · 0 → 1 → 2 → 3: 4 + (−2) + 3 = 5, which is dist[0][3]. The direct-looking 0 → 2 → 3 costs 9. Each step is one table lookup, so a path of L nodes takes O(L)."}
       ],
       "structure": {
+        "id": "illustration-451da0b31f180c1aac9508d2d6fc7fe2",
         "title": "Every pair: let each node in turn be a stop",
         "layout": "column",
         "gap": "md",
@@ -7811,6 +7846,7 @@
         "caption": "Pass k lets paths stop at k too: dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]). nxt[i][j] remembers the first hop."
       },
       "recipe": {
+        "id": "illustration-e73f048c725a4222ad4f27789ee19d9c",
         "title": "floyd_warshall: one more allowed stop per pass",
         "layout": "column",
         "gap": "md",
@@ -8063,6 +8099,7 @@
         {"line": 25, "scene": "bridges", "step": "run", "snapshot": 100, "label": "Critical edges (Tarjan's bridge-finding algorithm) · 2 bridges: 5 – 6, 1 – 3. Every other edge lies on a triangle. The same disc and low give the **articulation points** (nodes whose removal disconnects the graph): 1, 3, 5. Here each is an end of a bridge; the joint of two cycles is one too, with no bridge at all."}
       ],
       "structure": {
+        "id": "illustration-2c55f4c5e99ba9077ceac5151ee3e6f0",
         "title": "find_bridges: nothing below v climbs to u or above",
         "layout": "column",
         "gap": "md",
@@ -8143,6 +8180,7 @@
         "caption": "low[v] > disc[u]: v's subtree has no edge back to u or higher, so removing u–v cuts it off. 0–1–2 is a cycle: no bridges there."
       },
       "recipe": {
+        "id": "illustration-9b30a85cd39af4c0c6b6e94f0237e730",
         "title": "find_bridges: one DFS, disc and low",
         "layout": "column",
         "gap": "md",
@@ -8495,6 +8533,7 @@
         {"line": 49, "scene": "scc", "step": "condensation", "snapshot": 34, "label": "Condensation: one node per component · 3 nodes and 3 edges, from 7 nodes and 9 edges. No cycle is left: a cycle through two components would have made them one. Every edge points from a higher component number to a lower one, because Tarjan numbers the components in **reverse topological order**."}
       ],
       "structure": {
+        "id": "illustration-0b6b0edac1083b3b83ee5adedd9e4acb",
         "title": "Strongly connected components, and the DAG they make",
         "layout": "column",
         "gap": "md",
@@ -8619,6 +8658,7 @@
         "caption": "A node whose low equals its own disc heads a component: everything above it on the stack is that component. Condensed, it is a DAG."
       },
       "recipe": {
+        "id": "illustration-4ac40608afb84d66e765e7d90d95d65f",
         "title": "tarjan_scc: one DFS and a stack",
         "layout": "column",
         "gap": "md",
@@ -8913,6 +8953,7 @@
         {"line": 36, "scene": "scc", "step": "kosaraju", "snapshot": 120, "label": "Kosaraju: two searches · 3 components: {0, 1, 2}, {3, 4, 5}, {6}. They come out in **topological order** of the components, sources first, the opposite of Tarjan's. Two plain searches and one reversed graph, with no low-links."}
       ],
       "structure": {
+        "id": "illustration-2496e644c063611a3afc422cd6f53a81",
         "title": "kosaraju_scc: finish order, then search the reversed graph",
         "layout": "column",
         "gap": "md",
@@ -9010,6 +9051,7 @@
         "caption": "The last to finish lies in a source component. Reversed, its edges lead only into its own component: one search collects exactly it."
       },
       "recipe": {
+        "id": "illustration-30cd9a91cc5333eed91fb62957bd2bad",
         "title": "kosaraju_scc: two searches, one reversal",
         "layout": "column",
         "gap": "md",
@@ -9177,6 +9219,7 @@
         {"line": 24, "scene": "euler-path", "step": "run", "snapshot": 67, "label": "Use every edge once (Hierholzer) · Reversed: 0 → 1 → 2 → 0 → 3 → 5 → 6 → 3 → 4. The numbers on the edges are the order they are used in. The first walk went 0 → 3 → 5 → 6 → 3 → 4 and stuck with the triangle 0 → 1 → 2 → 0 unused; backing up to 0 spliced it in before 0 → 3."}
       ],
       "structure": {
+        "id": "illustration-6f13fd2317a141492bb90b5a5d409be3",
         "title": "euler_path: walk until stuck, write the path backwards",
         "layout": "column",
         "gap": "md",
@@ -9237,6 +9280,7 @@
         "caption": "Start where out − in = 1. Use each edge as you take it (pop); when a node has none left, it goes on the path. Reverse at the end."
       },
       "recipe": {
+        "id": "illustration-0362e9c5449d67ed6490ccac2abb69ba",
         "title": "euler_path (Hierholzer): use edges up, record on the way back",
         "layout": "column",
         "gap": "md",
@@ -9435,6 +9479,7 @@
         {"line": 16, "scene": "max-flow", "step": "run", "snapshot": 62, "label": "Push as much as fits (max flow, matching) · Maximum flow = 5. The search reached only {0}; the edges leaving that set, 0 → 1, 0 → 2, are all full and their capacities add up to 5. That is a **cut**, and no flow can exceed a cut: 5 is optimal."}
       ],
       "structure": {
+        "id": "illustration-4b908344f92ca79577d2b6958123f77e",
         "title": "max_flow: a BFS path with room, push its smallest room",
         "layout": "column",
         "gap": "md",
@@ -9494,6 +9539,7 @@
         "caption": "Path 0 → 1 → 3 had room 3 and 2: push 2. Each edge loses 2; its reverse gains 2, room to undo it later. No path left: flow is max."
       },
       "recipe": {
+        "id": "illustration-260d26440a08cb82a01919a56cbacf9f",
         "title": "max_flow (Edmonds-Karp): BFS a path, push, repeat",
         "layout": "column",
         "gap": "md",

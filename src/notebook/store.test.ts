@@ -56,3 +56,14 @@ test('without IndexedDB every call rejects', async () => {
     const store = createNotebookStore(undefined);
     await assert.rejects(store.list());
 });
+
+test('a notebook kept before its visuals had ids is read with them, and keeps them once saved', async () => {
+    const {factory, stores} = fakeFactory(), store = createNotebookStore(factory);
+    const old = appendCell(newNotebook('Old', 1), {type: 'diagram', diagram: {title: 'd', items: []}}, {now: 2}).notebook;
+    stores.get('notebooks')!.set(old.id, structuredClone(old) as unknown as Record<string, unknown>);
+    const read = await store.get(old.id), cell = read!.cells[0]!;
+    assert.ok(cell.type === 'diagram' && /^illustration-[0-9a-f]{32}$/.test(String(cell.diagram.id)));
+    assert.deepEqual((await store.list())[0], read);
+    await store.save(read!);
+    assert.deepEqual(await store.get(old.id), read);
+});

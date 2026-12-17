@@ -6645,6 +6645,11 @@
       "type": "object",
       "description": "A declarative diagram of the data structures a piece of code works on (docs/structure-diagrams.md). Authors say what to draw and how it relates; the engine decides geometry, routing and styling.",
       "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^illustration-[0-9a-f]{32}$",
+          "description": "Names this illustration, unique across every lesson, whatever its place or content becomes (docs/visual-identity.md). Written by scripts/stamp_visual_ids.py or the lesson's builder, never by hand."
+        },
         "type": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",

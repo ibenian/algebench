@@ -7,6 +7,7 @@
       "language": "python",
       "source": "import threading\n\ndef work(name):\n    total = 0\n    for i in range(3):\n        total += i\n    return total\n\ndef main():\n    a = threading.Thread(target=work, args=('A',))\n    b = threading.Thread(target=work, args=('B',))\n    a.start()\n    b.start()\n    a.join()\n    b.join()\n    print('both done')",
       "structure": {
+        "id": "illustration-1db898439d429f78e1484cbd3784c30c",
         "title": "A thread's life: created, started, run in turns, finished, joined",
         "layout": "column",
         "gap": "lg",
@@ -75,6 +76,7 @@
         "caption": "start() makes a thread runnable; the scheduler gives it a core in turns; join() blocks the caller until it is done."
       },
       "recipe": {
+        "id": "illustration-29e7f4d8b97b3b264de42ea1b974e025",
         "title": "work / main: start threads, then join them",
         "layout": "column",
         "gap": "md",
@@ -147,6 +149,7 @@
       "language": "python",
       "source": "def count(name):\n    for i in range(3):\n        step = i * i\n        print(name, step)",
       "structure": {
+        "id": "illustration-29997400a9c9e0eee10bc87a35ed417d",
         "title": "Concurrency: one core, the threads take turns",
         "items": [
           {
@@ -188,6 +191,7 @@
         "caption": "Both make progress, never at the same instant: each context switch hands the one core to the other thread."
       },
       "recipe": {
+        "id": "illustration-6ad3258cb60ff81ffc0c1dc640e09849",
         "title": "count: a small loop per thread",
         "layout": "column",
         "gap": "md",
@@ -234,6 +238,7 @@
       "language": "python",
       "source": "def count(name):\n    for i in range(3):\n        step = i * i\n        print(name, step)",
       "structure": {
+        "id": "illustration-0f12c8052498558ebef97cd5698f47dd",
         "title": "Parallelism: two cores, both run at once",
         "items": [
           {
@@ -263,6 +268,7 @@
         "caption": "Each thread has its own core, so the run takes half the time. Concurrency is about structure; parallelism needs hardware."
       },
       "recipe": {
+        "id": "illustration-87647a8696eb9e9b867cad4516972c8c",
         "title": "count: a small loop per thread",
         "layout": "column",
         "gap": "md",
@@ -309,6 +315,7 @@
       "language": "python",
       "source": "counter = 0\n\ndef increment():\n    global counter\n    for _ in range(2):\n        tmp = counter      # read the shared value\n        tmp = tmp + 1      # add one, in this thread\n        counter = tmp      # write it back",
       "structure": {
+        "id": "illustration-205ffb848925adbde8b19ee9570b9512",
         "title": "A lost update: two read-add-writes interleave",
         "items": [
           {
@@ -341,6 +348,7 @@
         "caption": "Two increments, one result: T2 read before T1 wrote, so T1's write is overwritten. The bug depends on timing."
       },
       "recipe": {
+        "id": "illustration-c23c7a2760507bb29e0036b390d3e6ee",
         "title": "increment: read, add, write (unguarded)",
         "layout": "column",
         "gap": "md",
@@ -394,6 +402,7 @@
       "language": "python",
       "source": "counter = 0\nlock = threading.Lock()\n\ndef increment():\n    global counter\n    for _ in range(2):\n        lock.acquire()     # one thread at a time from here\n        tmp = counter\n        tmp = tmp + 1\n        counter = tmp\n        lock.release()     # to here: the critical section",
       "structure": {
+        "id": "illustration-b6dfb36b20b642f09edc40778db2b7a2",
         "title": "A mutex: one thread in the critical section at a time",
         "layout": "column",
         "gap": "lg",
@@ -439,6 +448,7 @@
         "caption": "acquire() blocks while another thread holds the lock, so read-add-write can no longer be split."
       },
       "recipe": {
+        "id": "illustration-7f01589e5a571a03461d50dba23c51d5",
         "title": "increment: guard the read-add-write",
         "layout": "column",
         "gap": "md",
@@ -492,6 +502,7 @@
       "language": "python",
       "source": "import atomics\n\n# width is in bytes, not bits: 8 bytes = a 64-bit integer\ncounter = atomics.atomic(width=8, atype=atomics.INT)   # read, add and write as one step\n\ndef increment():\n    for _ in range(2):\n        counter.inc()   # no thread can step in between",
       "structure": {
+        "id": "illustration-4d807b1fadb2401e0dfc88ce26b57369",
         "title": "An atomic operation: read, add and write as one step",
         "layout": "column",
         "gap": "lg",
@@ -536,6 +547,7 @@
         "caption": "The hardware does the whole update at once (compare-and-swap), so no thread can step in between. No lock needed."
       },
       "recipe": {
+        "id": "illustration-f7d0488444880f4b9ea3201b3e47d2b3",
         "title": "increment: one atomic call",
         "layout": "column",
         "gap": "md",
@@ -575,6 +587,7 @@
       "language": "python",
       "source": "pool = threading.Semaphore(2)   # two database connections\n\ndef handle(request):\n    pool.acquire()      # wait for a free connection\n    rows = query(request)\n    send(rows)\n    pool.release()      # give it back",
       "structure": {
+        "id": "illustration-b3826ddafd286766ec490124af7c3519",
         "title": "A semaphore: a counter of permits",
         "layout": "row",
         "gap": "lg",
@@ -605,6 +618,7 @@
         "caption": "acquire() takes a permit or waits when none is left; release() gives one back and wakes a waiter. A mutex is a semaphore of 1."
       },
       "recipe": {
+        "id": "illustration-7894e428a6a92d11b46fc063f54b9ef7",
         "title": "handle: borrow a connection",
         "layout": "column",
         "gap": "md",
@@ -647,6 +661,7 @@
       "language": "python",
       "source": "from readerwriterlock import rwlock\n\nresource = {'data': 'old'}   # the shared resource rw protects\nrw = rwlock.RWLockRead()      # readers share; a writer waits for them all\n\ndef reader():\n    rlock = rw.gen_rlock()     # this thread's read side of rw\n    rlock.acquire()      # many readers at once\n    value = resource['data']\n    rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()     # this thread's write side of rw\n    wlock.acquire()     # waits until no one reads or writes\n    resource['data'] = 'new'\n    wlock.release()",
       "structure": {
+        "id": "illustration-04b098ef8536ea135a96e4230aa7a2e7",
         "title": "A read-write lock: readers share, a writer is alone",
         "layout": "column",
         "gap": "lg",
@@ -699,6 +714,7 @@
         "caption": "Reads don't conflict, so they run in parallel; a write needs everyone out, readers and writers alike."
       },
       "recipe": {
+        "id": "illustration-7ec1ee5feca4d0c91589a687fa23246c",
         "title": "reader / writer: shared reads, exclusive writes",
         "layout": "column",
         "gap": "md",
@@ -785,6 +801,7 @@
       "language": "python",
       "source": "import threading\n\ndef unfair_mutex():\n    # unfair: whoever asks while it is free gets it, even the thread that just let go\n    return threading.Lock()\n\nlock = unfair_mutex()\n\ndef worker():\n    for _ in range(3):\n        lock.acquire()\n        use_resource()\n        lock.release()",
       "structure": {
+        "id": "illustration-b26ca2524aeb0084c5e789ce9ca5ea0f",
         "title": "Starvation on an unfair mutex",
         "items": [
           {
@@ -821,6 +838,7 @@
         "caption": "An unfair lock goes to whoever asks while it is free: the running thread beats the one still waking up."
       },
       "recipe": {
+        "id": "illustration-de4e0563176b3ff7e5ed4a046c5bac81",
         "title": "worker: an unfair lock",
         "layout": "column",
         "gap": "md",
@@ -878,6 +896,7 @@
       "language": "python",
       "source": "import threading\n\nclass TicketLock:\n    def __init__(self):\n        self.cond = threading.Condition()\n        self.next_ticket = 0\n        self.serving = 0\n\n    def acquire(self):\n        with self.cond:\n            ticket = self.next_ticket\n            self.next_ticket += 1\n            while ticket != self.serving:\n                self.cond.wait()\n\n    def release(self):\n        with self.cond:\n            self.serving += 1\n            self.cond.notify_all()\n\ndef fair_mutex():\n    # fair: each thread takes a ticket and is served in that order\n    return TicketLock()\n\nlock = fair_mutex()\n\ndef worker():\n    for _ in range(3):\n        lock.acquire()\n        use_resource()\n        lock.release()",
       "structure": {
+        "id": "illustration-12ee7b0384c21f245edb79cae045f2e8",
         "title": "A ticket lock: served in arrival order",
         "items": [
           {
@@ -910,6 +929,7 @@
         "caption": "Each thread takes a ticket when it asks and is served in ticket order: they take turns, and no one starves."
       },
       "recipe": {
+        "id": "illustration-5c7c3947f174636a2301d336863cf56b",
         "title": "worker: a ticket lock",
         "layout": "column",
         "gap": "md",
@@ -956,6 +976,7 @@
       "language": "python",
       "source": "from readerwriterlock import rwlock\n\ndef readers_first_lock():\n    # prefers readers: a new reader gets in whenever only readers hold it\n    return rwlock.RWLockRead()\n\nrw = readers_first_lock()\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
       "structure": {
+        "id": "illustration-11c4c66cf5d26ff9787b0d70bac6f395",
         "title": "Starvation: readers keep a writer out",
         "items": [
           {
@@ -991,6 +1012,7 @@
         "caption": "Preferring readers lets a new reader in whenever another is reading, so the writer waits for a gap that never comes."
       },
       "recipe": {
+        "id": "illustration-8be9a5459285c55adf26a45727dfff1c",
         "title": "reader / writer: prefer readers",
         "layout": "column",
         "gap": "md",
@@ -1100,6 +1122,7 @@
       "language": "python",
       "source": "from readerwriterlock import rwlock\n\ndef writers_first_lock():\n    # prefers writers: once a writer waits, new readers queue behind it\n    return rwlock.RWLockWrite()\n\nrw = writers_first_lock()\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
       "structure": {
+        "id": "illustration-140a1a300813b09108b562fcf9865091",
         "title": "Writers first: a waiting writer stops new readers",
         "items": [
           {
@@ -1131,6 +1154,7 @@
         "caption": "Once a writer waits, new readers queue behind it: the readers inside finish, the writer writes, then reading resumes."
       },
       "recipe": {
+        "id": "illustration-ca0d17b7661fc0982da43b578877af2b",
         "title": "reader / writer: prefer writers",
         "layout": "column",
         "gap": "md",
@@ -1228,6 +1252,7 @@
       "language": "python",
       "source": "from readerwriterlock import rwlock\n\ndef fair_lock():\n    # fair: threads get in in the order they arrive, so no one starves\n    return rwlock.RWLockFair()\n\nrw = fair_lock()\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
       "structure": {
+        "id": "illustration-21fc6c91c53758b64f85cb76b39c325e",
         "title": "Fair: in the order they arrive",
         "items": [
           {
@@ -1269,6 +1294,7 @@
         "caption": "Each thread waits only for those that arrived before it: no one is passed over, so no one starves."
       },
       "recipe": {
+        "id": "illustration-748c18145491e229d309a23c2d488527",
         "title": "reader / writer: in arrival order",
         "layout": "column",
         "gap": "md",
@@ -1366,6 +1392,7 @@
       "language": "python",
       "source": "items = []\n\ndef consumer():\n    while not items:      # checks again and again\n        pass\n    item = items.pop(0)\n\ndef producer():\n    for step in range(3):\n        work()\n    items.append('job')",
       "structure": {
+        "id": "illustration-cc4dab38f88a73b3412e109943044103",
         "title": "Busy waiting: the consumer burns its turns checking",
         "items": [
           {
@@ -1412,6 +1439,7 @@
         "caption": "Every check is a wasted turn of the core the producer needs. The consumer should sleep until there is something to take."
       },
       "recipe": {
+        "id": "illustration-0ef0e91c4b4d247b2e2141b5228dd5ee",
         "title": "consumer / producer: poll for work",
         "layout": "column",
         "gap": "md",
@@ -1506,6 +1534,7 @@
       "language": "python",
       "source": "items = []\nlock = threading.Lock()\nready = threading.Condition(lock)\n\ndef consumer():\n    lock.acquire()\n    while not items:\n        ready.wait()       # sleeps and lets go of the lock\n    item = items.pop(0)\n    lock.release()\n\ndef producer():\n    for step in range(3):\n        work()\n    lock.acquire()\n    items.append('job')\n    ready.notify()         # wakes the consumer\n    lock.release()",
       "structure": {
+        "id": "illustration-0ca99bd6b616abf780ee8d2c17339a44",
         "title": "Wait and notify: sleep until told, then check again",
         "items": [
           {
@@ -1547,6 +1576,7 @@
         "caption": "wait() releases the lock and sleeps in one step; notify() wakes it, and it takes the lock back before going on."
       },
       "recipe": {
+        "id": "illustration-c4cdb4534c4193d17c71871b8bad2153",
         "title": "consumer / producer: wait and notify",
         "layout": "column",
         "gap": "md",
@@ -1669,6 +1699,7 @@
       "language": "python",
       "source": "a = threading.Lock()   # guards src\nb = threading.Lock()   # guards dst\n\ndef task1():\n    a.acquire()\n    b.acquire()\n    move()\n    b.release()\n    a.release()\n\ndef task2():\n    b.acquire()\n    a.acquire()       # the opposite order\n    move()\n    a.release()\n    b.release()",
       "structure": {
+        "id": "illustration-90118affa71a2667e0a67cb47203af18",
         "title": "Deadlock: each holds what the other waits for",
         "layout": "row",
         "gap": "lg",
@@ -1706,6 +1737,7 @@
         "caption": "A cycle of waits: T1 → b → T2 → a → T1. No thread can go on, and nothing will ever release."
       },
       "recipe": {
+        "id": "illustration-ea5ed0025e4c2d8dbd4c2276f0ba80e9",
         "title": "task1 / task2: two lock orders",
         "layout": "column",
         "gap": "md",
@@ -1792,6 +1824,7 @@
       "language": "python",
       "source": "a = threading.Lock()   # guards src\nb = threading.Lock()   # guards dst\n\ndef task1():\n    a.acquire()\n    b.acquire()\n    move()\n    b.release()\n    a.release()\n\ndef task2():\n    a.acquire()       # the same order as task1\n    b.acquire()\n    move()\n    b.release()\n    a.release()",
       "structure": {
+        "id": "illustration-c6343ce9d518c6f1771a8e30b068a29b",
         "title": "One lock order: whoever gets a first gets both",
         "layout": "row",
         "gap": "lg",
@@ -1837,6 +1870,7 @@
         "caption": "Waits point only from a lock taken later to one taken earlier, so they can't close a cycle. T2 waits, then runs."
       },
       "recipe": {
+        "id": "illustration-9d6d12b6aa402877dee9a3c64eec9884",
         "title": "task1 / task2: one lock order",
         "layout": "column",
         "gap": "md",
@@ -1923,6 +1957,7 @@
       "language": "python",
       "source": "def polite(first, second):\n    while True:\n        first.acquire()\n        got = second.acquire(blocking=False)\n        if got:\n            break             # got both\n        first.release()       # back off and try again\n    move()\n    second.release()\n    first.release()",
       "structure": {
+        "id": "illustration-2c0411dd0419fccb3c920e3016c7df3e",
         "title": "Livelock: busy, polite, and no progress",
         "items": [
           {
@@ -1950,6 +1985,7 @@
         "caption": "Unlike a deadlock nobody is blocked: both run every round, step aside together, and repeat forever."
       },
       "recipe": {
+        "id": "illustration-2e1cf3de82748df55aee27bd7c1e65f6",
         "title": "polite: back off and retry",
         "layout": "column",
         "gap": "md",
@@ -2038,6 +2074,7 @@
       "language": "python",
       "source": "def polite(first, second, pause):\n    while True:\n        first.acquire()\n        got = second.acquire(blocking=False)\n        if got:\n            break             # got both\n        first.release()       # back off and try again\n        sleep(pause)          # each for a different time\n    move()\n    second.release()\n    first.release()",
       "structure": {
+        "id": "illustration-1e9f3b1c1be1ce8efa96a4021896d08a",
         "title": "Different pauses break the symmetry",
         "items": [
           {
@@ -2065,6 +2102,7 @@
         "caption": "Randomized or different back-off (as networks do after a collision) lets one thread through first."
       },
       "recipe": {
+        "id": "illustration-7f415acabe84cb19827f4e2a438ca590",
         "title": "polite: back off for a different time",
         "layout": "column",
         "gap": "md",
@@ -2160,6 +2198,7 @@
       "language": "python",
       "source": "data = 0\nready = False             # a plain variable\n\ndef writer():\n    data = 42\n    ready = True\n\ndef reader():\n    seen = ready          # kept in a register (or a core's cache)\n    while not seen:       # never reads memory again\n        pass\n    print(data)",
       "structure": {
+        "id": "illustration-ffe794982635448a0b1d843d3a106571",
         "title": "A stale read: the reader never looks at memory again",
         "layout": "column",
         "gap": "lg",
@@ -2194,6 +2233,7 @@
         "caption": "A plain variable may be kept in a register or a core's cache, so the reader loops on its old copy forever."
       },
       "recipe": {
+        "id": "illustration-587362d3193135cef2810294b3360341",
         "title": "writer / reader: a plain flag",
         "layout": "column",
         "gap": "md",
@@ -2284,6 +2324,7 @@
       "language": "python",
       "source": "data = 0\nready = AtomicBool(False)  # each read goes to memory\n\ndef writer():\n    data = 42\n    ready.set(True)\n\ndef reader():\n    seen = ready.get()      # reads memory every time\n    while not seen:\n        seen = ready.get()\n    print(data)",
       "structure": {
+        "id": "illustration-99540282ee18428a9d7879d13c2bfd48",
         "title": "An atomic flag: every read goes to memory",
         "layout": "column",
         "gap": "lg",
@@ -2318,6 +2359,7 @@
         "caption": "An atomic (or volatile) flag is read from memory on every get(), and its set() also publishes the data written before it."
       },
       "recipe": {
+        "id": "illustration-f84efad32589a8e353e1f7fd8fc2efba",
         "title": "writer / reader: an atomic flag",
         "layout": "column",
         "gap": "md",
@@ -2408,6 +2450,7 @@
       "language": "python",
       "source": "barrier = threading.Barrier(3)\n\ndef worker(part):\n    load(part)          # phase 1\n    barrier.wait()      # no one goes on until all three arrive\n    combine(part)       # phase 2",
       "structure": {
+        "id": "illustration-863ab9ca00b0d73b1e678b9c550bdda0",
         "title": "A barrier: no one starts phase 2 until all finish phase 1",
         "items": [
           {
@@ -2435,6 +2478,7 @@
         "caption": "wait() counts arrivals; the last one to arrive releases everyone, so phase 2 can rely on every part being loaded."
       },
       "recipe": {
+        "id": "illustration-b3fe12f087216826609cccc328c2cdff",
         "title": "worker: two phases, one barrier",
         "layout": "column",
         "gap": "md",
@@ -2477,6 +2521,7 @@
       "language": "python",
       "source": "lock = threading.Lock()    # guards the map and the list\ncache = LRUCache(2)        # holds 2 (most recent) and 1\n\ndef get(key):\n    lock.acquire()\n    node = cache.map.get(key)            # reads the map\n    if node is not None:\n        cache.list.move_to_front(node)   # writes the list\n    lock.release()\n    return node.value if node else -1\n\ndef put(key, value):\n    lock.acquire()\n    full = len(cache.map) == cache.capacity   # reads the map\n    if full:\n        lru = cache.list.pop_back()        # evicts the least recent\n        del cache.map[lru.key]\n    node = cache.list.push_front(key, value)\n    cache.map[key] = node\n    lock.release()",
       "structure": {
+        "id": "illustration-9fc1dc5d7a8350322df3dbe75106a020",
         "title": "One lock guards the map and the list together",
         "layout": "column",
         "gap": "lg",
@@ -2535,6 +2580,7 @@
         "caption": "Even a get writes (it moves the node to the front), and put changes both structures: one lock keeps them in step."
       },
       "recipe": {
+        "id": "illustration-366c24a637819ca066d6c4c36b177a9b",
         "title": "get / put: the whole operation under one lock",
         "layout": "column",
         "gap": "md",
