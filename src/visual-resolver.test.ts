@@ -23,6 +23,7 @@ function setup(over: Partial<VisualSources> = {}) {
         illustrations: {get: async id => id === pinI.id ? pinI : null, all: async () => [pinI]},
         animations: {get: async id => id === pinA.id ? pinA : null, all: async () => [pinA]},
         notebooks: {get: async id => id === nb.id ? nb : null, list: async () => [nb]},
+        activities: {get: async () => null},
         ...over,
     };
     return {open, other, nb, pinA, pinI, asked, resolve: createVisualResolver(src)};

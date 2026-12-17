@@ -5674,6 +5674,18 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 .plan-assess-criterion { font-size: 12.5px; line-height: 1.5; }
 .plan-assess-label { color: var(--muted-color); }
 .plan-assess-result { display: flex; align-items: center; gap: 8px; }
+/* The tutor's illustrations, after the tab's own. */
+.code-shown-visual { margin-top: 18px; }
+/* What the tutor made for an activity, each opened again with a click. */
+.plan-visuals { display: flex; flex-wrap: wrap; gap: 5px; }
+.plan-visual-item { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 11.5px; }
+.plan-visual-gone { font-size: 11.5px; color: var(--muted-color); padding: 2px 4px; }
+.chat-visual-btn {
+    display: block; max-width: 100%; margin: 2px 0; padding: 3px 9px; text-align: left; font: inherit; font-size: 12.5px; cursor: pointer;
+    color: inherit; background: color-mix(in srgb, currentColor 7%, transparent); border: 1px solid var(--border-color); border-radius: var(--radius-sm, 6px);
+}
+.chat-visual-btn:hover:not(:disabled) { border-color: var(--accent-color); }
+.chat-visual-btn:disabled { cursor: default; color: var(--muted-color); }
 .plan-objectives > summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; margin-bottom: 0; list-style: none; }
 .plan-objectives > summary::-webkit-details-marker { display: none; }
 .plan-objectives > summary::before { content: '▸'; font-size: 9px; transition: transform .12s; }

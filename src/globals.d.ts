@@ -342,6 +342,10 @@ interface AlgeBenchChatRuntimeContext {
   /** Quiz Mode as the app holds it (the Quiz pill): authoritative for the tutor over the chat history. */
   /** Learning Mode (src/learning-mode.ts): how the tutor teaches now, and the scope it started on. */
   learningMode?: { mode: import('/learning-mode.js').LearningMode; scope: import('/learning-mode.js').LearningScope | null };
+  /** Activity Chat (src/activity-chat.ts): the learning plan being walked, what came of it so far, and the step the learner is on. */
+  activityChat?: import('/activity-chat.js').ActivityChatContext;
+  /** Illustrations and animations made on this page, by id: the `visuals` tool shows them again. */
+  visualsMade?: { id: string; kind: import('/visual-identity.js').VisualKind; title: string }[];
 }
 
 interface AlgeBenchChatContext {

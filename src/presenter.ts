@@ -33,7 +33,7 @@ import { labelAskMessage } from '/annotation-layout.js';
 import { LINKS, SHAPES, edgePoint, hullAround, layoutDrawing, shapeStroke, smoothPath, type DrawSpec, type Drawing, type Laid, type Point, type Rect } from '/drawing-layout.js';
 import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
-import { codeForPresenter, codeView, illustrationsForPresenter, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
+import { NO_FILE, codeForPresenter, codeView, illustrationsForPresenter, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
 import { structureRect, structureTargets } from '/structure/ask.js';
 import { onScreen, seenWithin, visibleRect } from '/on-screen.js';
 import { strokeMotion } from '/hand-motion.js';
@@ -2280,7 +2280,7 @@ function watchCodeFile() {
     }, 200);
 }
 /** Mark `el` as drawn on the open file's structure diagram: shown only while the Structure tab shows it. */
-function onStructure(el: HTMLElement | SVGElement) { el.classList.add('ai-on-structure');el.dataset.structurePath = codeView()?.file.path ?? structureForPresenter()?.path ?? ''; }
+function onStructure(el: HTMLElement | SVGElement) { el.classList.add('ai-on-structure');el.dataset.structurePath = codeView()?.file.path ?? structureForPresenter()?.path ?? NO_FILE; }
 /** Whether a ref is a part of the structure diagram. */
 const isStruct = (ref: string | undefined): boolean => !!ref?.startsWith('struct:');
 /** Mark `el` as drawn on the walk-through's file: shown only while the Code panel shows that file. */

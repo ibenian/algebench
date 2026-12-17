@@ -57,7 +57,7 @@ evidence of knowing it.
 
 ### What the model may decide
 
-It picks objectives, steps, sub-plans and assessments. It names things by handles (`L1.S2.T3`, `C4`, `O1`, `P5`), and
+It picks objectives, steps, visual-learning activities, sub-plans and assessments. It names things by handles (`L1.S2.T3`, `C4`, `O1`, `P5`), and
 code maps them to real ids; anything that isn't one is dropped. It never writes lesson content, links or ids.
 
 ## The plan's parts
@@ -69,6 +69,9 @@ A step (`schemaVersion` 2) is what the learner does, or a plan of its own: exact
  "activity": {"type": "explain", "ref": {"lesson": "…", "sc": "…", "st": "…"}, "view": {}}}
 {"id": "…", "title": "…", "state": "todo",
  "activity": {"type": "assessment", "mode": "notebook", "questions": 3, "criterion": "…", "attempts": []}}
+{"id": "…", "title": "…", "state": "todo",
+ "activity": {"type": "generative-visual-learning", "instructions": "…", "criterion": "…", "objectives": ["…"], "concepts": ["…"],
+              "visuals": ["illustration-…", "animation-…"], "startedAt": 0, "outcome": {"at": 0, "result": "met", "summary": "…"}}}
 {"id": "…", "title": "…", "state": "todo", "subplan": {"nested": {}}}      // or {"planId": "…"}
 ```
 
@@ -80,7 +83,8 @@ A step (`schemaVersion` 2) is what the learner does, or a plan of its own: exact
   that.
 
 - `plan.objectives`: what the learner will be able to do, and how it would show.
-- `step.concepts`, `step.objectives`: what the step is about. Both may be missing.
+- `step.concepts`, `step.objectives`: what the step is about. Both may be missing. A visual-learning activity keeps its
+  own inside `activity`; `stepConcepts()` and `stepObjectives()` read either.
 - Sub-plans from the planner are the same nested plans a learner makes with *+ Sub-plan…*.
 - A step in another lesson than the plan's carries `activity.lessonTitle`, shown as a chip. Clicking its row only selects it; its
   ↗ arrow opens the lesson. Forward names the other lesson it is about to open, and the AI guide is told of the change.
@@ -89,6 +93,31 @@ A step (`schemaVersion` 2) is what the learner does, or a plan of its own: exact
 - An assessment activity has a mode (`notebook` or `chat`), the number of questions, a criterion, `attempts`, and `run`
   while it is under way.
 - `plan.revisions`: proposals, and what the learner decided.
+
+## Visual-learning activities
+
+`generative-visual-learning` is for the gap between what the lessons show and what this learner needs. The learner starts
+it from its card; the tutor then teaches in the chat with illustrations and animations it makes, asking as it goes
+(`src/plan-visual-ui.ts`).
+
+- **By hand.** *+ Visual…* asks what the learner wants to see and adds it as the step after the current one, and
+  starts it at once.
+- **Tools.** `visuals` makes, shows again or compares visuals, on the Illustration and Animation tabs. It works in any
+  conversation. With the presenter on, the tutor may also draw over them. After the visuals are up, the tutor gets a turn
+  of its own with them in its context; at most three in a row before the learner speaks.
+- **Its visuals.** Everything generated while it is the current, started step is linked to it: the id goes into
+  `visuals`, the content into this browser's `algebench-visuals` store (`src/visual-store.ts`). Nothing is pinned or added
+  to the notebook. They are deleted with the step or the plan.
+- **Finishing.** Forward is the learner's: a started one is marked done, one never started is skipped. What came of it is
+  the tutor's reading, through `finish_activity`: `met`, `partial` or `not_met`, with a summary. It is no assessment, so
+  it counts toward no mastery and asks for no revision.
+
+## Activity Chat
+
+While a plan is walked the chat carries three contexts in `runtime.activityChat` (`src/activity-chat.ts`,
+`backend/activity_chat.py`): the plan, what was done so far, and the current step. They are read from the plan at each
+request, so they follow every move. It is a layer over the chat, with its own pill, and not one of the chat's modes:
+Teach, Mentor and Quiz go on and off beside it. The mode the chat had when the plan was entered comes back when it is left.
 
 ## Assessments
 
@@ -114,4 +143,5 @@ stay as they are.
 ## Export, import, restart
 
 An export holds objectives, attempts and decided revisions. It leaves out the walk, an assessment under way and an
-undecided proposal. Restart clears states and attempts; the Concept Progress Index is never touched by it.
+undecided proposal, and a visual-learning activity's `visuals`, since their content is in this browser; its `outcome` goes
+along. Restart clears states, attempts, and an activity's `startedAt` and `outcome`, and keeps its `visuals`; the Concept Progress Index is never touched by it.

@@ -73,7 +73,7 @@ class ActivitySnapshot(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    type: Literal["explain", "assessment"]
+    type: Literal["explain", "assessment", "generative-visual-learning"]
     #: ``explain``: where it points, so a revision doesn't add what is already ahead.
     ref: dict[str, str] = Field(default_factory=dict, max_length=6)
 
@@ -116,6 +116,8 @@ class StepSnapshot(BaseModel):
             return "subplan"
         if self.activity.type == "assessment":
             return "assessment"
+        if self.activity.type == "generative-visual-learning":
+            return "visual"
         ref = self.activity.ref
         return next((kind for key, kind in (("glossary", "glossary"), ("ps", "proofStep"), ("pf", "proof"), ("st", "step"))
                      if ref.get(key)), "scene")

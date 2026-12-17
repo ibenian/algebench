@@ -9,7 +9,7 @@ import {renderStructure} from './view.js';
 import {enableStructureAsk} from './ask.js';
 import {contributeToNotebook, NOTEBOOK_ICON} from '/notebook/contribute.js';
 import {MORE_ICON} from '/icons.js';
-import {identify, withoutIdentity} from '/visual-identity.js';
+import {identify, visualKeeper, withoutIdentity} from '/visual-identity.js';
 import {illustrationStore, PINNED_ILLUSTRATIONS_EVENT, type IllustrationPlace, type PinnedIllustration} from './illustration-store.js';
 
 export interface DiagramAsk {
@@ -32,6 +32,7 @@ export const ADD_DIAGRAM_EVENT = 'algebench:adddiagram';
 /** Ask the expert for a diagram: the diagram, or why there is none. */
 export async function requestDiagram(ask: DiagramAsk): Promise<MadeDiagram | {reason: string}> {
     const code = ask.code?.lines.length ? [ask.code.path, ...ask.code.lines.slice(0, 220).map((l, i) => `${i + 1}: ${l}`)].join('\n').slice(0, 15_000) : '';
+    const keep = visualKeeper();
     try {
         const out = await invokeExpert('structure_diagram', {
             topic: ask.topic.slice(0, 2000), context: (ask.context ?? '').slice(0, 8000), ...(code ? {code} : {}),
@@ -39,7 +40,9 @@ export async function requestDiagram(ask: DiagramAsk): Promise<MadeDiagram | {re
         }, {timeoutMs: 180_000}) as {result?: MadeDiagram; reason?: string};
         if (!out.result?.diagram) return {reason: out.reason ?? 'No diagram came back.'};
         if (out.result.problems?.length) console.info('[diagram] problems', out.result.problems);
-        return {...out.result, diagram: identify('illustration', out.result.diagram)};
+        const diagram = identify('illustration', out.result.diagram);
+        keep?.('illustration', diagram);
+        return {...out.result, diagram};
     } catch (e) {
         return {reason: (e as Error).message};
     }

@@ -239,6 +239,16 @@ it. Then reply in the new language. Tool arguments, code and LaTeX stay in Engli
 
 ---
 
+### `visuals` — Teach with illustrations and animations that stay on screen
+```
+visuals(action="create", kind="illustration", topic="Two transactions waiting for each other's row lock, T1 holds A, T2 holds B", diagram="State machine diagram")
+visuals(action="create", kind="animation", topic="How the wait-for cycle closes, one lock request at a time")
+visuals(action="compare", ids=["illustration-…", "illustration-…"])
+```
+Opens on the Illustration and Animation tabs, for teaching over several turns. Each visual has an id in the context:
+`show` and `compare` bring them back. You get a turn of your own once it is on screen, so say little before that. For a
+one-off diagram the user asks for, use `draw_diagram`.
+
 ### `draw_diagram` — Draw a structure diagram (a cheat-sheet illustration)
 
 ```

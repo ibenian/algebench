@@ -31,9 +31,12 @@ class PlanPick(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     activity: str = Field(default="learn", description="learn: open a catalog entry; assess: check the learner's "
-                                                       "understanding; subplan: a group of steps of its own")
-    handle: str = Field(default="", description="learn only: a handle from the catalog, exactly as shown, e.g. L1.S2.T3")
-    title: str = Field(default="", description="assess and subplan only: a short title (a learn step takes its title "
+                                                       "understanding; visual: the tutor teaches with illustrations and "
+                                                       "animations made for this learner; subplan: a group of steps of its "
+                                                       "own")
+    handle: str = Field(default="", description="learn: a handle from the catalog, exactly as shown, e.g. L1.S2.T3; visual: "
+                                                "the handle of the place it builds on, if there is one; else empty")
+    title: str = Field(default="", description="assess, visual and subplan only: a short title (a learn step takes its title "
                                                "from the catalog)")
     why: str = Field(default="", description="one sentence, to the learner, on what this step gives them toward the "
                                              "target; markdown with $…$ for maths")
@@ -48,7 +51,9 @@ class PlanPick(BaseModel):
                                               "the learner works through on their own) or chat (a spoken back-and-forth "
                                               "quiz, for reasoning out loud)")
     questions: str = Field(default="", description="assess only: how many questions, 1 to 5")
-    criterion: str = Field(default="", description="assess only: what the answers must show for the learner to go on")
+    criterion: str = Field(default="", description="assess and visual only: what the answers must show for the learner to go on")
+    instructions: str = Field(default="", description="visual only: for the tutor, what to teach, on which small concrete example, "
+                                                      "what it should make visible, and the difficulty of this learner it is for")
 
 
 #: How a plan is thought through; the same for a new plan and a revised one.
@@ -82,6 +87,23 @@ _PEDAGOGY = """
       and `objectives`, and has a `criterion`.
     - A check of one idea is one or two questions; a final one, two to four.
 
+    Visual steps:
+    - In one, the tutor makes illustrations and animations for this learner
+      and talks them through, asking as it goes. A learn step shows what the
+      lesson has; a visual step is made for this learner and this target.
+    - You decide, for each plan, whether one would help and where. Ask of each
+      idea on the path: would this learner get it better from a picture made
+      for exactly this, talked through with them, than from opening the entry,
+      or after opening it? It often would when the target is the difference
+      between things that each have their own entry, when an idea is in how
+      something unfolds, when the learner asks to see it or found it hard, or
+      when `catalog` doesn't teach it. Weigh what they asked for: it counts.
+    - It can follow a learn step on the same idea, or stand in its place. Where
+      the entry does the job by itself, leave it at that: a plan may well need
+      none. Don't add one for variety.
+    - It needs a `title`, a `why`, `instructions` and a `criterion`. It
+      teaches; it is not an assess step, and doesn't replace one.
+
     Subplans:
     - Before writing `steps`, look at them as groups. When three or more build
       one ability that the rest stands on (a background the learner says or
@@ -102,7 +124,7 @@ _PEDAGOGY = """
 
 _CHOOSING = """
     Choosing learn steps:
-    - You CHOOSE content; you never write it. Every learn step is a handle from
+    - You CHOOSE lesson content; you never write it. Every learn step is a handle from
       `catalog`, copied exactly. A handle that isn't there is dropped, and so
       is the step that used it.
     - Prefer the most specific entry that teaches the idea: a step over its
@@ -138,8 +160,9 @@ class LearningPlanSig(dspy.Signature):
        and never say what AlgeBench or the catalog covers instead.
     4. A PLAN: set `is_plan` true and give the steps in the order to take
        them, 3 to 10 in the plan itself. Start from what the target rests on
-       and end at the target. If coverage is partial, plan what is covered and
-       name the gap in `reason`.
+       and end at the target. If coverage is partial, plan what is covered,
+       give an idea the path can't do without a visual step, and name what is
+       still missing in `reason`. A plan of visual steps alone is NOT COVERED.
 """ + _PEDAGOGY + "\n" + _CHOOSING + """
     - Skip what `known` says they have already covered, and don't send them
       to `where` (they're already there) unless it's the right first step.
@@ -177,6 +200,9 @@ class LearningPlanSig(dspy.Signature):
     objectives: list[PlanObjective] = dspy.OutputField(desc="what the learner will be able to do, one to four; empty "
                                                             "when there is no plan")
     # Decided before the steps are written: asked for only in the steps, the model always answered with a flat list.
+    visuals: str = dspy.OutputField(desc="your working, not shown: for the ideas a visual step could serve, in a few words "
+                                         "each, whether the entries are enough for this learner or a visual step does more. "
+                                         "Empty when there is no plan")
     groups: str = dspy.OutputField(desc="your working, not shown: the abilities the path is made of, in order, each with "
                                         "its number of steps and `main` or `subplan` and its key, e.g. `read a wait-for "
                                         "graph (4 steps, subplan A); deadlocks in row locking (3 steps, main)`. A group of "

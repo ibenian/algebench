@@ -13,8 +13,8 @@
 // Backend twin: backend/experts/handlers/learning_plan/.
 // ============================================================
 
-import { LESSON_ID, PLAN_SCHEMA_VERSION, TOKEN, contentKind, isExplain, nestedPlan, refToView, validatePlan } from '/plan-core.js';
-import type { AssessmentActivity, AssessmentAttempt, AssessmentStep, ContentKind, ContentRef, LearningPlan, PlanObjective, PlanRevision, PlanStep, RevisionOp } from '/plan-core.js';
+import { LESSON_ID, PLAN_SCHEMA_VERSION, TOKEN, VISUAL_LEARNING, contentKind, isExplain, nestedPlan, refToView, validatePlan } from '/plan-core.js';
+import type { AssessmentActivity, AssessmentAttempt, AssessmentStep, ContentKind, ContentRef, LearningPlan, PlanObjective, PlanRevision, PlanStep, RevisionOp, VisualLearningActivity } from '/plan-core.js';
 import type { LearningContext } from '/learning-context.js';
 import type { ViewState } from '/view-state.js';
 
@@ -54,7 +54,8 @@ interface Planned {
 }
 /** A step as the reply gives it: an activity with what the planner decides of it, or a sub-plan's steps. */
 export type PlannedStep = Planned & (
-    | { activity: { type: 'explain'; ref: ContentRef; lessonTitle?: string } | Pick<AssessmentActivity, 'type' | 'mode' | 'questions' | 'criterion'>; subplan?: never }
+    | { activity: { type: 'explain'; ref: ContentRef; lessonTitle?: string } | Pick<AssessmentActivity, 'type' | 'mode' | 'questions' | 'criterion'>
+        | Pick<VisualLearningActivity, 'type' | 'instructions' | 'criterion' | 'concepts' | 'objectives' | 'ref' | 'lessonTitle'>; subplan?: never }
     | { subplan: { steps: PlannedStep[] }; activity?: never });
 export interface PlannedObjective { key: string; text: string; kind: string; criterion: string; concepts: string[] }
 
@@ -145,8 +146,15 @@ function readStep(raw: unknown, depth = 0): PlannedStep | null {
         return { ...base, activity: { type: 'assessment', mode: a!.mode === 'chat' ? 'chat' : 'notebook', criterion: text(a!.criterion),
             questions: Number.isFinite(n) ? Math.max(1, Math.min(MAX_QUESTIONS, n)) : 2 } };
     }
-    if (a!.type !== 'explain') return null;
     const ref = readRef(a!.ref), lessonTitle = text(a!.lessonTitle, 200);
+    if (a!.type === VISUAL_LEARNING) {
+        const instructions = text(a!.instructions, 1200);
+        // Where it starts is optional: a place that can't be used is left out, not the activity.
+        return instructions ? { title, why: base.why, activity: { type: VISUAL_LEARNING, instructions, criterion: text(a!.criterion),
+            concepts: ids(a!.concepts, (c) => CONCEPT.test(c)), objectives: ids(a!.objectives, (x) => !!x && x.length <= 200),
+            ...(ref && contentKind(ref) !== 'glossary' ? { ref, ...(lessonTitle ? { lessonTitle } : {}) } : {}) } } : null;
+    }
+    if (a!.type !== 'explain') return null;
     return ref ? { ...base, activity: { type: 'explain', ref, ...(lessonTitle ? { lessonTitle } : {}) } } : null;
 }
 
@@ -201,6 +209,7 @@ function makeStep(s: PlannedStep, origin: ViewState, at: number, newId: () => st
         return { ...base, subplan: { nested } };
     }
     const a = s.activity;
+    if (a.type === VISUAL_LEARNING) return { ...base, activity: { ...a, objectives: a.objectives.map(objective).filter((x): x is string => !!x), visuals: [] } };
     return a.type === 'assessment' ? { ...base, activity: { ...a, attempts: [] } } : { ...base, activity: { ...a, view: refToView(a.ref) } };
 }
 

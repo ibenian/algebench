@@ -7,7 +7,7 @@ the client), as is a repeat of a step already in the plan and a step with no
 are named by handle too (``C3``, ``O1``), and anything else in there is dropped.
 
 Sub-plans arrive flat (a step names its ``parent``) and leave nested. A step leaves with exactly one of ``activity``
-(``explain`` or ``assessment``, its own fields inside) and ``subplan``, as plans keep them (src/plan-core.ts).
+(``explain``, ``assessment`` or ``generative-visual-learning``, its own fields inside) and ``subplan``, as plans keep them (src/plan-core.ts).
 """
 from __future__ import annotations
 
@@ -31,6 +31,8 @@ MAX_OBJECTIVES = 6
 MAX_WHY = 300
 MAX_TITLE = 200
 MAX_CRITERION = 400
+MAX_INSTRUCTIONS = 1000
+VISUAL_LEARNING = "generative-visual-learning"
 MAX_QUESTIONS = 5
 KINDS_OF_OBJECTIVE = ("concept", "reasoning", "application", "algorithm", "invariant", "implementation", "transfer")
 
@@ -124,7 +126,8 @@ class StepBuilder:
                     continue
                 subs[key] = step
             else:
-                step = self._assessment(p) if self._activity(p) == "assess" else self._content(p)
+                make = {"assess": self._assessment, "visual": self._visual}.get(self._activity(p), self._content)
+                step = make(p)
                 if step is None:
                     continue
             total += 1
@@ -156,7 +159,7 @@ class StepBuilder:
     @staticmethod
     def _activity(p) -> str:
         a = str(getattr(p, "activity", "") or "").strip().lower()
-        return a if a in ("assess", "subplan") else "learn"
+        return a if a in ("assess", "visual", "subplan") else "learn"
 
     @staticmethod
     def _parent(p) -> str:
@@ -213,6 +216,27 @@ class StepBuilder:
         return {"title": title or "Check your understanding", "why": why, "activity": {
             "type": "assessment", "mode": "chat" if str(getattr(p, "mode", "")).strip().lower() == "chat" else "notebook",
             "questions": max(1, min(MAX_QUESTIONS, int(digits or 2))), "criterion": criterion}, **extras}
+
+    def _visual(self, p) -> Optional[dict]:
+        """A step the tutor teaches with visuals made for this learner. Its concepts and objectives are the activity's."""
+        title, why = _flat(getattr(p, "title", ""), MAX_TITLE), _flat(getattr(p, "why", ""), MAX_WHY)
+        instructions = _flat(getattr(p, "instructions", ""), MAX_INSTRUCTIONS)
+        if not title or not why or not instructions:
+            self.problems.append(f"visual step “{title or '(untitled)'}” needs {'a title' if not title else 'a why' if not why else 'instructions'}")
+            return None
+        extras = self._extras(p)
+        served = [self.objectives[h] for h in extras.get("objectives", [])]
+        activity = {"type": VISUAL_LEARNING, "instructions": instructions,
+                    "criterion": _flat(getattr(p, "criterion", ""), MAX_CRITERION) or next((o["criterion"] for o in served if o["criterion"]), ""),
+                    "concepts": extras.get("concepts", []), "objectives": extras.get("objectives", [])}
+        # Where it starts from is optional, and may be a place another step opens: it is another way in, not a repeat.
+        entry = self.shown.get(_flat(getattr(p, "handle", ""), 40).strip(" `'\"[]"))
+        if entry is not None and entry.kind != "glossary":
+            activity["ref"] = {k: v for k, v in entry.ref.items() if v}
+            lesson = self.titles.get(entry.ref.get("lesson", ""), "")
+            if lesson:
+                activity["lessonTitle"] = _flat(lesson, MAX_TITLE)
+        return {"title": title, "why": why, "activity": activity}
 
     def _subplan(self, p, key: str) -> Optional[dict]:
         title = _flat(getattr(p, "title", ""), MAX_TITLE)

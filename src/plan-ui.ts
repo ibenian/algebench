@@ -18,7 +18,11 @@ import { state } from '/state.js';
 import { applyViewState, captureViewState, currentBuiltin } from '/view-state-bridge.js';
 import { builtinLessonTitle } from '/ui.js';
 import { pushView, replaceView } from '/nav-history.js';
-import { suppressChatWelcome } from '/chat.js';
+import { chatModeKeeper, suppressChatWelcome } from '/chat.js';
+import { activityChatContext, createActivityChat, setActivitySource } from '/activity-chat.js';
+import { beginVisual, dropVisuals, finishActivity, learnVisuals, running, setupVisualLearning, visualLearningCard, visualName } from '/plan-visual-ui.js';
+import { illustrationsShown, showIllustrations } from '/code-panel.js';
+import { conceptLabel } from '/notebook/ops.js';
 import { presenterOn, stopPresenting } from '/presenter.js';
 import { createDockablePanel } from '/dockable-panel.js';
 import type { DockablePanel } from '/dockable-panel.js';
@@ -32,7 +36,7 @@ import { BRACES_ICON, DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } fr
 import {
     back, breadcrumb, currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, markComplete,
     hasPlace, leaveDeletedPlan, MAX_PLAN_DEPTH, mergeImport, parsePlanFile, viewShowsCurrentStep, PLAN_SCHEMA_VERSION, restartPlan, progress, recordView, refToView, reopen, returnUp,
-    contentKind, isAssessment, isExplain, isSubplan, nestedPlan, resumeView, startPlan, stepById, stepKind, viewMatchesRef,
+    contentKind, isAssessment, isExplain, isSubplan, isVisualLearning, learnerVisualStep, nestedPlan, planVisuals, resumeView, startPlan, stepById, stepKind, stepRef, viewMatchesRef,
 } from '/plan-core.js';
 import type {
     ContentKind, ContentRef, ExplainStep, LearningPlan, NavResult, PlanLookup, PlanStep, SubplanStep,
@@ -154,12 +158,37 @@ async function reloadPlans(): Promise<void> {
 function persist(changed: LearningPlan[]): void {
     for (const p of changed) plans.set(p.id, p);
     if (!changed.length) return;
+    followWalk();
     store.save(changed).catch((e: Error) => { ui.storageError = `Couldn't save: ${e.message}`; render(); });
 }
 
 function active(): LearningPlan | null {
     return ui.activeId ? plans.get(ui.activeId) ?? null : null;
 }
+
+/** Activity Chat, for as long as a plan is being walked (activity-chat.ts). */
+const activityChat = createActivityChat({
+    modes: chatModeKeeper,
+    store: ((): Storage | null => { try { return window.sessionStorage; } catch { return null; } })(),
+    changed: () => window.algebenchRefreshPromptContext?.('activity-chat'),
+});
+
+/** The step the walk was last seen on. */
+let walkedStep = '';
+/** The walk moved, started or ended: the chat follows it. */
+function followWalk(): void {
+    const root = active(), step = root?.nav ? currentStep(root, lookup) : null;
+    activityChat.follow(root && step ? { plan: root.id, title: root.title, step: step.title } : null);
+    if ((step?.id ?? '') === walkedStep) return;
+    const left = walkedStep;
+    walkedStep = step?.id ?? '';
+    // The tutor's illustrations were about the step left; they stay in its card.
+    if (left && illustrationsShown().length) showIllustrations([]);
+    void learnVisuals(step);
+}
+
+/** Every visual some saved plan names. */
+const namedVisuals = (): Set<string> => new Set([...plans.values()].flatMap(planVisuals));
 
 function setActive(id: string | null): void {
     ui.activeId = id;
@@ -168,6 +197,7 @@ function setActive(id: string | null): void {
     ui.onStep = true;
     ui.unreached = null;
     ui.movedFrom = null;
+    followWalk();
 }
 
 // ----- driving the app -----
@@ -384,11 +414,12 @@ function editInnermost(edit: (inner: LearningPlan, root: LearningPlan) => string
  * previous, at the end).
  */
 function removeStep(stepId: string): void {
+    let dropped: string[] = [];
     editInnermost((inner, root) => {
         if (inner.steps.length <= 1) return 'A plan needs at least one step.';
         const i = inner.steps.findIndex((s) => s.id === stepId);
         if (i < 0) return;
-        inner.steps.splice(i, 1);
+        dropped = planVisuals({ ...inner, steps: inner.steps.splice(i, 1) });
         const frames = root.nav?.frames ?? [];
         const top = frames[frames.length - 1];
         if (top && top.stepId === stepId) {
@@ -398,6 +429,7 @@ function removeStep(stepId: string): void {
             ui.onStep = false;
         }
     });
+    if (dropped.length) dropVisuals(dropped, namedVisuals());
 }
 
 /** Move a step of the plan the learner is inside one place up (-1) or down (+1). */
@@ -423,6 +455,25 @@ function addCurrentView(): void {
         ui.onStep = true;
     });
     maybeGuide();   // a new current step: the guide explains it, as after any move
+}
+
+/** + Visual…: the learner says what they want to see; it goes in after the current step and becomes the current one. */
+function newVisualHere(): void {
+    askTitle('What should the tutor show you?', '', (asked) => {
+        const root = active(), on = root?.nav ? currentStep(root, lookup) : null, here = stepFromCurrentView();
+        const step = learnerVisualStep(asked, { id: newId(), on: on?.title, ref: here?.activity.ref, lessonTitle: here?.activity.lessonTitle });
+        editInnermost((inner, copy) => {
+            const frames = copy.nav?.frames ?? [];
+            const top = frames[frames.length - 1];
+            const at = top ? inner.steps.findIndex((s) => s.id === top.stepId) : -1;
+            inner.steps.splice(at + 1, 0, step);
+            if (top) top.stepId = step.id;
+            ui.onStep = true;
+            ui.unreached = null;
+        });
+        // They just asked for it: no introduction, and no Start to press.
+        beginVisual(step.id);
+    }, 'Show me');
 }
 
 /** + Sub-plan…: a nested sub-plan starting from this view, inserted after the current step and entered. */
@@ -474,6 +525,7 @@ function insertAndEnter(holder: SubplanStep, andEnter = true): void {
 /** Tooltips for the inline form's submit button, by its label. */
 const OK_TITLE: Record<string, string> = {
     'Create': 'Create the plan with this title (Enter)',
+    'Show me': 'Add it to the plan as the next step, and start it (Enter)',
     'Plan it': 'Ask the AI to plan a path to this through the lessons (Enter)',
     'Answer': 'Send your answer to the planner (Enter)',
 };
@@ -663,8 +715,9 @@ function homeLesson(p: LearningPlan): string {
 
 /** Which other lesson a step is in, or null for one in the plan's own. */
 function otherLesson(s: PlanStep, home: string): string | null {
-    if (!isExplain(s) || s.activity.ref.lesson === home) return null;
-    return lessonName(s.activity.ref.lesson, s.activity.lessonTitle);
+    const ref = stepRef(s);
+    if (!ref || ref.lesson === home) return null;
+    return lessonName(ref.lesson, isSubplan(s) || isAssessment(s) ? undefined : s.activity.lessonTitle);
 }
 
 /** A lesson's title as it is now, else the one saved with a step, else its id in words (it may be gone). */
@@ -754,6 +807,8 @@ function deletePlan(id: string): void {
         .filter((q): q is LearningPlan => !!q);
     if (repaired.length) persist(repaired);
     plans.delete(id);
+    const visuals = planVisuals(p);
+    if (visuals.length) dropVisuals(visuals, namedVisuals());
     if (ui.activeId === id) { setActive(null); ui.mode = 'list'; }
     store.delete(id).catch((e: Error) => { ui.storageError = `Couldn't delete: ${e.message}`; render(); });
     render();
@@ -858,11 +913,11 @@ function shownState(s: PlanStep): string {
     return s.state;
 }
 const KIND_LABEL: Record<string, string> = {
-    scene: 'scene', step: 'step', proof: 'proof', proofStep: 'proof step', glossary: 'term', subplan: 'sub-plan', assessment: 'assessment',
+    scene: 'scene', step: 'step', proof: 'proof', proofStep: 'proof step', glossary: 'term', subplan: 'sub-plan', assessment: 'assessment', visual: 'visual activity',
 };
 
 /** The step list tags only the kinds that open somewhere else; a plain step needs no tag. */
-const KIND_GLYPH: Record<string, string> = { proof: 'proof', proofStep: 'proof', glossary: 'term', subplan: 'sub-plan', assessment: 'check' };
+const KIND_GLYPH: Record<string, string> = { proof: 'proof', proofStep: 'proof', glossary: 'term', subplan: 'sub-plan', assessment: 'check', visual: 'visual' };
 
 function stepTitle(cls: string, s: PlanStep): HTMLElement {
     return elMath('span', cls, s.title || '(untitled)');
@@ -918,6 +973,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         if (ui.guide && ui.guideThinking) card.appendChild(el('div', 'plan-guide-status', 'AI guide is thinking about this step…'));
         if (isExplain(cur) && stepKind(cur) === 'glossary') card.appendChild(glossaryCard(cur));
         if (isAssessment(cur)) card.appendChild(assessmentCard(cur));
+        if (isVisualLearning(cur)) card.appendChild(visualLearningCard(cur));
         if (isSubplan(cur)) {
             const sub = 'nested' in cur.subplan ? cur.subplan.nested : plans.get(cur.subplan.planId);
             card.appendChild(el('div', 'plan-current-why', sub
@@ -984,10 +1040,10 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     // it marks the step done and offers to complete the plan. Say so.
     const last = crumbs[crumbs.length - 1];
     const atEnd = !!last && last.stepNumber === last.stepCount;
-    const undone = isAssessment(cur) && !cur.activity.attempts.length;
+    const undone = (isAssessment(cur) && !cur.activity.attempts.length) || (isVisualLearning(cur) && !cur.activity.startedAt);
     const fwdLabel = atEnd ? 'Finish' : undone || unreached ? 'Skip' : 'Forward';
     const fwdTitle = unreached ? 'Go on without this step: it shows as skipped, and you can come back to it'
-        : undone ? 'Go on without doing this assessment: it shows as skipped, and you can come back to it'
+        : undone ? `Go on without doing this ${isAssessment(cur) ? 'assessment' : 'activity'}: it shows as skipped, and you can come back to it`
         : !atEnd ? 'Mark this step done and go to the next'
         : depth > 1 ? `Mark this step done and finish “${last.title}”, back to where you entered it`
         : 'Mark this step done — then you can mark the whole plan complete';
@@ -1093,6 +1149,8 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     const tools = el('div', 'plan-tools plan-foot');
     tools.appendChild(restartButton(root));
     tools.appendChild(button('+ This view', addCurrentView, { cls: 'plan-btn-ghost', title: 'Add what you are looking at to this plan, as the step after the current one' }));
+    tools.appendChild(button('+ Visual…', newVisualHere, { cls: 'plan-btn-ghost',
+        title: 'Say what you want to see: the tutor draws it for you right away and talks it through, as the step after the current one' }));
     const full = atMaxDepth(root);
     tools.appendChild(button('+ Sub-plan…', newSubplanHere, {
         cls: 'plan-btn-ghost',
@@ -1453,6 +1511,10 @@ function guidePrompt(root: LearningPlan, step: PlanStep, movedFrom: string | nul
         const { questions, mode } = step.activity;
         lines.push(`This step checks what I understood: ${questions} question${questions === 1 ? '' : 's'} ${mode === 'chat' ? 'here in the chat' : 'in the notebook'}.`);
         lines.push('In one or two sentences, say what it is for and that I start it with the button in the plan. Don\'t ask the questions yourself now, and give nothing away about the answers.');
+    } else if (isVisualLearning(step)) {
+        lines.push('In this step you teach me with illustrations and animations you make for me, in the chat.');
+        lines.push('In one or two sentences, say what we will look at and why it helps, and that I ' +
+            `${step.activity.startedAt ? 'go on with it with Continue' : 'start it with Start'} in the plan. Don't teach it or make anything yet.`);
     } else {
         lines.push('Explain what I\'m looking at now and how it moves me toward my goal.');
     }
@@ -1900,6 +1962,8 @@ function follow(ev?: Event): void {
         placeSeen = place;
         const on = currentStep(root, lookup);
         if (stayed && on && !hasPlace(on)) return;
+        // An activity under way goes where the tutor and the learner take it: that is not leaving its step.
+        if (running()) return;
         const r = recordView(root, lookup, here, now());
         // Only sliders, the camera or the Code tab changed: the current step's resume view is
         // updated, but the plan never follows to another step for that (from a
@@ -1993,6 +2057,27 @@ export async function setupPlanUi(): Promise<void> {
             return box;
         },
     });
+    setupVisualLearning({
+        plans: () => plans.values(),
+        save: (record) => persist([record]),
+        render,
+        notice: (text) => { ui.notice = text; render(); },
+        current: () => { const root = active(); return root?.nav ? currentStep(root, lookup) : null; },
+        takeOver: () => {
+            // The guide had this step to introduce; the tutor has it now.
+            const root = active(), crumbs = root ? breadcrumb(root, lookup) : [], last = crumbs[crumbs.length - 1];
+            if (guideTimer) { clearTimeout(guideTimer); guideTimer = null; }
+            if (last) ui.guidedKey = `${last.planId}:${last.stepId}`;
+            stopSpeaking();
+            activityChat.wake();
+        },
+    });
+    setActivitySource({
+        context: () => { const root = active(); return root?.nav && activityChat.on() ? activityChatContext(root, lookup, visualName, conceptLabel) : null; },
+        step: () => walkedStep,
+        about: () => { const a = running()?.activity; return a ? `For a learning activity: ${a.instructions}${a.criterion ? `\nThe learner should come away able to show: ${a.criterion}` : ''}` : ''; },
+        finish: finishActivity,
+    });
     // Load before the button exists: a plan created or imported while the
     // first list() is pending would be wiped when it lands.
     await reloadPlans();
@@ -2000,6 +2085,7 @@ export async function setupPlanUi(): Promise<void> {
     const id = getActivePlanId();
     if (id && plans.get(id)?.nav) ui.activeId = id;
     else setActivePlanId(null);
+    followWalk();
     // The guide toggle shows whether AI chat works here once chat.ts knows.
     window.addEventListener('algebench:chatavailability', () => {
         refreshHeaderButtons();

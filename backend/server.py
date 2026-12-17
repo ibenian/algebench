@@ -991,6 +991,7 @@ def generate_html(debug=False, skip_tour=False):
 # referenced nowhere — so retiring one broke the import rather than the code
 # that read it, and the failure surfaced at collection time in unrelated tests.
 # `_make_tools` composes the tool list; ALL_TOOL_DECLS is its own default.
+from backend.activity_chat import excluded_tools, finish_activity_result, visuals_tool_result
 from backend.agent_tools import (ALL_TOOL_DECLS, _make_tools, build_system_prompt, learning_mode_tool_result,
                                  learning_state_note, quiz_answer_tool_result)
 from gemini_live_tools import safe_eval_math, eval_math_sweep, MATH_NAMES, HAS_NUMPY
@@ -1231,10 +1232,11 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
     tool_calls = []
     max_turns = 10
 
+    # present_walkthrough only while the user has the presenter switched on, finish_activity only during an activity.
+    excluded = excluded_tools(context.get('runtime'))
     config = types.GenerateContentConfig(
         system_instruction=system_prompt,
-        # present_walkthrough only while the user has the presenter switched on.
-        tools=[] if no_tools else _make_tools(*(() if (context.get('runtime') or {}).get('presenter') else ('present_walkthrough',))),
+        tools=[] if no_tools else _make_tools(*excluded),
         # Gemini 3 is tuned for its default temperature; lower values can loop.
         temperature=gemini_temperature(GEMINI_MODEL, 0.7),
         max_output_tokens=CHAT_MAX_OUTPUT_TOKENS,
@@ -1622,6 +1624,12 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                                              "sentence at most, or nothing; don't describe the diagram yourself.")}
                     if DEBUG_MODE:
                         print(f"   🖼 draw_diagram: {(tc_args.get('topic') or '')[:80]!r}")
+                elif tc_name == 'visuals':
+                    # Client-executed: made or shown on the Illustration and Animation tabs after the reply (src/visual-tools.ts).
+                    tc_result = visuals_tool_result(tc_args)
+                elif tc_name == 'finish_activity':
+                    # Client-executed: the browser records it in the learning plan's activity.
+                    tc_result = finish_activity_result(tc_args, context.get('runtime'))
                 elif tc_name == 'set_language':
                     # Client-executed: the browser saves the setting and sends it on every request after this one.
                     lang = reply_language.set_current(tc_args.get('language'))
@@ -1712,7 +1720,7 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                     tc_result["message"] = "Navigation done. Now explain what the user is seeing."
                     config = types.GenerateContentConfig(
                         system_instruction=updated_prompt,
-                        tools=_make_tools('navigate_to'),
+                        tools=_make_tools('navigate_to', *excluded),
                         temperature=config.temperature,
                         max_output_tokens=config.max_output_tokens,
                     )

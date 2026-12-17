@@ -51,7 +51,7 @@ def test_the_signatures_carry_their_instructions_and_fields():
     for sig, fields in ((LearningPlanSig, INPUT_FIELDS), (RevisePlanSig, REVISE_INPUT_FIELDS)):
         assert set(sig.input_fields) == set(fields)
         assert "Having opened a lesson step is never evidence" in sig.instructions
-        assert "You CHOOSE content" in sig.instructions
+        assert "You CHOOSE lesson content" in sig.instructions
 
 
 # ---- objectives, assess steps, sub-plans ----
@@ -71,6 +71,34 @@ def test_an_assessment_is_a_step_with_purpose_criterion_and_concepts():
     a = steps[1]
     assert a == {"title": "Check", "why": "before going on", "activity": {"type": "assessment", "mode": "chat", "questions": 5,
                                                                            "criterion": "explains it"}, "objectives": ["O1"], "concepts": ["a"]}
+
+
+def visual(**kw):
+    return PlanPick(**{"activity": "visual", "title": "See it", "why": "to see the cycle", "instructions": "draw two transactions", **kw})
+
+
+def test_a_visual_step_keeps_its_concepts_and_objectives_in_the_activity():
+    steps, problems = plan_steps([learn(1), visual(concepts="C1, C9", objectives="O1, O7", handle="L1.S1.T1")], SHOWN, CTX, OBJ, {"les": "The lesson"})
+    assert not problems        # the place it builds on may be another step's
+    assert steps[1] == {"title": "See it", "why": "to see the cycle", "activity": {
+        "type": "generative-visual-learning", "instructions": "draw two transactions", "criterion": "names the cause",
+        "concepts": ["a"], "objectives": ["O1"], "ref": {"lesson": "les", "sc": "s", "st": "t1"}, "lessonTitle": "The lesson"}}
+
+
+def test_a_visual_step_needs_no_place_but_does_need_instructions():
+    steps, problems = plan_steps([visual(handle="L9.S9", criterion="says why"), visual(instructions=" ")], SHOWN, CTX, OBJ)
+    assert [s["activity"] for s in steps] == [{"type": "generative-visual-learning", "instructions": "draw two transactions",
+                                               "criterion": "says why", "concepts": [], "objectives": []}]
+    assert "needs instructions" in problems[0]
+
+
+def test_a_revision_may_add_a_visual_step_for_the_plans_own_objectives():
+    step = {"activity": {"type": "generative-visual-learning", "objectives": ["O1"]}}
+    sub_step = {"subplan": {"steps": [{"activity": {"type": "assessment"}, "objectives": ["O1"]}]}}
+    for s in (step, sub_step):
+        H._own_objective_ids(s, {"O1": {"key": "o-77"}})
+    assert step["activity"]["objectives"] == ["o-77"]
+    assert sub_step["subplan"]["steps"][0]["objectives"] == ["o-77"]
 
 
 def test_an_assessment_without_a_criterion_takes_its_objectives_or_is_dropped():

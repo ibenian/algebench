@@ -79,6 +79,16 @@ export function rememberVisual<T extends {id: string}>(kind: VisualKind, content
 }
 export const generatedVisual = (id: string): {kind: VisualKind; content: VisualContent} | null => made.get(id) ?? null;
 
+/** Every one remembered, oldest first. */
+export const generatedVisuals = (): {id: string; kind: VisualKind; content: VisualContent}[] => [...made].map(([id, v]) => ({id, ...v}));
+
+/** Takes a visual made on request: a learning plan's activity keeps those made while it runs (plan-visual-ui.ts). */
+export type VisualKeeper = (kind: VisualKind, content: VisualContent) => void;
+let keeperNow: () => VisualKeeper | null = () => null;
+export const setVisualKeeper = (f: () => VisualKeeper | null): void => { keeperNow = f; };
+/** Who keeps what is asked for now. Read when asking: by the time the visual is made, the learner may have moved on. */
+export const visualKeeper = (): VisualKeeper | null => keeperNow();
+
 // ── Where visuals are kept ──
 
 /** One place that holds a visual: its address (path segments, each encoded) and the content itself, not a copy. */

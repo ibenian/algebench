@@ -28,6 +28,7 @@
 // ============================================================
 
 import { CODE_VIEWS, type ViewState } from '/view-state.js';
+import { isVisualId } from '/visual-identity.js';
 
 /** 2: a step holds an `activity` or a `subplan`. 1 told them apart by a `kind` on the step; `migratePlan` reads it. */
 export const PLAN_SCHEMA_VERSION = 2;
@@ -113,8 +114,42 @@ export interface AssessmentActivity {
     run?: AssessmentRun;
 }
 
+/** How far the tutor judged the learner got in an activity: its own reading, which counts toward no mastery. */
+export interface ActivityOutcome {
+    at: number;
+    result: 'met' | 'partial' | 'not_met';
+    /** What the learner showed, and what is still missing. */
+    summary: string;
+}
+
+export const VISUAL_LEARNING = 'generative-visual-learning';
+
+/**
+ * The tutor teaches with illustrations and animations made for this learner, and talks them through. The plan keeps
+ * only the visuals' ids: their content is in this browser's visual store (visual-store.ts), read with resolveVisual().
+ */
+export interface VisualLearningActivity {
+    type: typeof VISUAL_LEARNING;
+    /** For the tutor: what to teach and how. */
+    instructions: string;
+    /** What would show that the learner got it. */
+    criterion: string;
+    /** Ids of the objectives it serves. */
+    objectives: string[];
+    /** Knowledge Graph concept ids it is about. */
+    concepts: string[];
+    /** The place in a lesson it starts from, if any; the lesson's title as an explain activity has it. */
+    ref?: ContentRef;
+    lessonTitle?: string;
+    /** The illustrations and animations made for it, by id, oldest first. */
+    visuals: string[];
+    /** When the learner started it; absent until they do. */
+    startedAt?: number;
+    outcome?: ActivityOutcome;
+}
+
 /** What a step has the learner do. Each type keeps its own fields here, never on the step. */
-export type Activity = ExplainActivity | AssessmentActivity;
+export type Activity = ExplainActivity | AssessmentActivity | VisualLearningActivity;
 
 /** A step that is an activity, of one type (or any). */
 export interface ActivityStep<A extends Activity = Activity> extends StepBase {
@@ -123,6 +158,7 @@ export interface ActivityStep<A extends Activity = Activity> extends StepBase {
 }
 export type ExplainStep = ActivityStep<ExplainActivity>;
 export type AssessmentStep = ActivityStep<AssessmentActivity>;
+export type VisualLearningStep = ActivityStep<VisualLearningActivity>;
 
 /** A step that is a plan of its own: inside this one, or another saved plan it links to. */
 export interface SubplanStep extends StepBase {
@@ -131,11 +167,17 @@ export interface SubplanStep extends StepBase {
 }
 
 /** Exactly one of an activity and a sub-plan. */
-export type PlanStep = ExplainStep | AssessmentStep | SubplanStep;
+export type PlanStep = ExplainStep | AssessmentStep | VisualLearningStep | SubplanStep;
 
 export const isSubplan = (s: PlanStep | null | undefined): s is SubplanStep => !!s?.subplan;
 export const isExplain = (s: PlanStep | null | undefined): s is ExplainStep => s?.activity?.type === 'explain';
 export const isAssessment = (s: PlanStep | null | undefined): s is AssessmentStep => s?.activity?.type === 'assessment';
+export const isVisualLearning = (s: PlanStep | null | undefined): s is VisualLearningStep => s?.activity?.type === VISUAL_LEARNING;
+/** The concepts and objectives a step is about: a visual-learning activity keeps its own, the others have them on the step. */
+export const stepConcepts = (s: PlanStep): string[] => (isVisualLearning(s) ? s.activity.concepts : s.concepts ?? []);
+export const stepObjectives = (s: PlanStep): string[] => (isVisualLearning(s) ? s.activity.objectives : s.objectives ?? []);
+/** The place in a lesson a step opens at; undefined when it has none. */
+export const stepRef = (s: PlanStep | null | undefined): ContentRef | undefined => (isExplain(s) || isVisualLearning(s) ? s.activity.ref : undefined);
 /** The plan inside `s`; undefined for an activity, and for a link to another saved plan. */
 export const nestedPlan = (s: PlanStep): LearningPlan | undefined => (s.subplan && 'nested' in s.subplan ? s.subplan.nested : undefined);
 
@@ -145,8 +187,8 @@ export function contentKind(ref: ContentRef): ContentKind {
 }
 
 /** What a step is, in one word: its sub-plan, its assessment, or what its content is. For labels and outlines. */
-export function stepKind(s: PlanStep): ContentKind | 'assessment' | 'subplan' {
-    return isExplain(s) ? contentKind(s.activity.ref) : isAssessment(s) ? 'assessment' : 'subplan';
+export function stepKind(s: PlanStep): ContentKind | 'assessment' | 'visual' | 'subplan' {
+    return isExplain(s) ? contentKind(s.activity.ref) : isAssessment(s) ? 'assessment' : isVisualLearning(s) ? 'visual' : 'subplan';
 }
 
 /** What the learner will be able to do, and how it would show. */
@@ -359,6 +401,7 @@ export function viewShowsCurrentStep(plan: LearningPlan, lookup: PlanLookup, vie
  * camera turned afterwards (to set up the next view, say) doesn't move it.
  */
 export function resumeView(step: PlanStep): ViewState | null {
+    if (isVisualLearning(step)) return step.activity.ref ? refToView(step.activity.ref) : null;
     if (!isExplain(step)) return null;
     const a = step.activity;
     const v = navigableView(step.source === 'learner' ? a.view : a.lastView ?? a.view);
@@ -545,10 +588,10 @@ export function forward(plan: LearningPlan, lookup: PlanLookup, now: number, { s
     const frame = s.frames[depth]!;
     const i = stepIndex(cur, frame.stepId);
     const step = cur.steps[i];
-    // Passing an assessment by is not doing it: it shows as skipped, and can be come back to.
-    if (isAssessment(step) && !step.activity.attempts.length) step.state = 'skipped';
+    // Passing an assessment (or an activity never started) by is not doing it: it shows as skipped, and can be come back to.
+    if ((isAssessment(step) && !step.activity.attempts.length) || (isVisualLearning(step) && !step.activity.startedAt)) step.state = 'skipped';
     else if (step && skip) { if (step.state !== 'done') step.state = 'skipped'; }
-    else if (step && (step.state !== 'skipped' || isExplain(step))) step.state = 'done';
+    else if (step && (step.state !== 'skipped' || isExplain(step) || isVisualLearning(step))) step.state = 'done';
     s.touch(cur, now);
 
     const next = cur.steps[i + 1];
@@ -842,6 +885,8 @@ export function restartPlan(plan: LearningPlan, now: number): LearningPlan {
             if (isSubplan(s)) { if ('nested' in s.subplan) reset(s.subplan.nested); }
             // The answers also count in the Concept Progress Index, which a restart never touches.
             else if (isAssessment(s)) { s.activity.attempts = []; delete s.activity.run; }
+            // Its visuals stay: they can be looked at again, and reused when it is done again.
+            else if (isVisualLearning(s)) { delete s.activity.startedAt; delete s.activity.outcome; }
             else delete s.activity.lastView;
         }
     };
@@ -1030,20 +1075,12 @@ function validateSteps(steps: unknown[], path: string, planIds: Set<string>, anc
             else if (!isObject(sub) || !nonEmpty((sub as { planId?: unknown }).planId)) errs.push(`${at}: sub-plan has neither nested plan nor planId`);
         } else if (!isObject(activity)) errs.push(`${at}: activity is not an object`);
         else if (activity!.type === 'assessment') errs.push(...assessmentErrors(activity as Partial<AssessmentActivity>, at));
+        else if (activity!.type === VISUAL_LEARNING) errs.push(...visualLearningErrors(activity as Partial<VisualLearningActivity>, at));
         else if (activity!.type === 'explain') {
             const { ref, lessonTitle: title, view, lastView: last } = activity as ExplainActivity;
             if (title !== undefined && typeof title !== 'string') errs.push(`${at}: bad lessonTitle`);
-            const refOk = isObject(ref) && typeof ref.lesson === 'string' && LESSON_ID.test(ref.lesson);
-            if (!refOk) errs.push(`${at}: missing ref.lesson`);
-            else {
-                const kind = contentKind(ref), missing = KIND_IDS[kind].filter((k) => typeof ref[k] !== 'string' || !ref[k]);
-                if (missing.length) errs.push(`${at}: a ${kind} ref needs ${missing.join(' and ')}`);
-                // Location ids must survive navigableView, or the step would
-                // validate but open somewhere else (a glossary key is text, not a location).
-                const bad = (['sc', 'st', 'pf', 'ps'] as const)
-                    .filter((k) => ref[k] !== undefined && (typeof ref[k] !== 'string' || !TOKEN.test(ref[k]!)));
-                if (bad.length) errs.push(`${at}: ref ${bad.join(', ')} not a plain id`);
-            }
+            const refOk = hasLesson(ref);
+            errs.push(...refErrors(ref, at));
             // The ref is the source of truth; a stored view must land on it
             // (resumeView opens lastView before view).
             if (!isObject(view)) errs.push(`${at}: missing view`);
@@ -1064,6 +1101,40 @@ const listOf = (v: unknown, ok: (o: Record<string, unknown>) => boolean): boolea
 
 const answersOk = (v: unknown): boolean => listOf(v, (a) => nonEmpty(a.key) && typeof a.question === 'string'
     && typeof a.feedback === 'string' && unit(a.score) && listOf(a.concepts, (c) => nonEmpty(c.id) && unit(c.score)));
+
+const hasLesson = (ref: unknown): ref is ContentRef => isObject(ref) && typeof (ref as ContentRef).lesson === 'string' && LESSON_ID.test((ref as ContentRef).lesson);
+
+/** Problems with where a step points. */
+function refErrors(ref: unknown, at: string): string[] {
+    if (!hasLesson(ref)) return [`${at}: missing ref.lesson`];
+    const errs: string[] = [];
+    const kind = contentKind(ref), missing = KIND_IDS[kind].filter((k) => typeof ref[k] !== 'string' || !ref[k]);
+    if (missing.length) errs.push(`${at}: a ${kind} ref needs ${missing.join(' and ')}`);
+    // Location ids must survive navigableView, or the step would
+    // validate but open somewhere else (a glossary key is text, not a location).
+    const bad = (['sc', 'st', 'pf', 'ps'] as const)
+        .filter((k) => ref[k] !== undefined && (typeof ref[k] !== 'string' || !TOKEN.test(ref[k]!)));
+    if (bad.length) errs.push(`${at}: ref ${bad.join(', ')} not a plain id`);
+    return errs;
+}
+
+/** Problems with a visual-learning activity's own fields. */
+function visualLearningErrors(a: Partial<VisualLearningActivity>, at: string): string[] {
+    const errs: string[] = [];
+    if (typeof a.instructions !== 'string' || !a.instructions.trim()) errs.push(`${at}: missing instructions`);
+    if (typeof a.criterion !== 'string') errs.push(`${at}: missing criterion`);
+    if (!Array.isArray(a.concepts) || !Array.isArray(a.objectives) || !strings(a.concepts) || !strings(a.objectives)) errs.push(`${at}: concepts and objectives are lists of ids`);
+    // Ids only: a visual's content has no place in a plan.
+    if (!Array.isArray(a.visuals) || !Array.from(a.visuals).every(isVisualId)) errs.push(`${at}: visuals is a list of visual ids`);
+    if (a.ref !== undefined) errs.push(...(hasLesson(a.ref) && contentKind(a.ref) === 'glossary' ? [`${at}: a term is not a place`] : refErrors(a.ref, at)));
+    if (a.lessonTitle !== undefined && typeof a.lessonTitle !== 'string') errs.push(`${at}: bad lessonTitle`);
+    if (a.startedAt !== undefined && !Number.isFinite(a.startedAt)) errs.push(`${at}: bad startedAt`);
+    const o = a.outcome as Partial<ActivityOutcome> | undefined;
+    if (o !== undefined && !(isObject(o) && Number.isFinite(o.at) && ['met', 'partial', 'not_met'].includes(o.result as string) && typeof o.summary === 'string')) {
+        errs.push(`${at}: bad outcome`);
+    }
+    return errs;
+}
 
 /** Problems with an assessment's own fields. */
 function assessmentErrors(step: Partial<AssessmentActivity>, at: string): string[] {
@@ -1133,6 +1204,8 @@ export function exportPlans(plans: LearningPlan[], lookup: PlanLookup, now: numb
         if (p.revisions) p.revisions = p.revisions.filter((r) => r.status !== 'proposed');
         for (const s of p.steps) {
             if (isAssessment(s)) delete s.activity.run;
+            // Its visuals are in this browser's store; what came of it goes along.
+            if (isVisualLearning(s)) s.activity.visuals = [];
             const nested = nestedPlan(s);
             if (nested) dropWalk(nested);
         }
@@ -1165,6 +1238,30 @@ function withNavigableViews(plan: LearningPlan): LearningPlan {
     };
     walk(p);
     return p;
+}
+
+/**
+ * A visual-learning step the learner asked for in their own words. `on`: the step they were on, so the tutor knows what
+ * it came out of; `ref` and `lessonTitle`: what they were looking at, when it is a place in a lesson.
+ */
+export function learnerVisualStep(asked: string, o: { id: string; on?: string; ref?: ContentRef; lessonTitle?: string }): VisualLearningStep {
+    const text = asked.replace(/\s+/g, ' ').trim();
+    const ref = o.ref && contentKind(o.ref) !== 'glossary' ? o.ref : undefined;
+    return {
+        id: o.id, title: text.length > 120 ? `${text.slice(0, 119).trimEnd()}…` : text, why: '', state: 'todo', source: 'learner',
+        activity: {
+            type: VISUAL_LEARNING,
+            instructions: `The learner asked to see this, in their own words: "${text.slice(0, 600)}".${o.on ? ` They asked while on the step "${o.on.slice(0, 200)}".` : ''}`,
+            criterion: 'Explains it in their own words, or uses it on a new small example.',
+            concepts: [], objectives: [], visuals: [],
+            ...(ref ? { ref, ...(o.lessonTitle ? { lessonTitle: o.lessonTitle } : {}) } : {}),
+        },
+    };
+}
+
+/** Every visual id in `plan`'s tree (a linked plan keeps its own). */
+export function planVisuals(plan: LearningPlan): string[] {
+    return plan.steps.flatMap((s) => { const nested = nestedPlan(s); return nested ? planVisuals(nested) : isVisualLearning(s) ? s.activity.visuals : []; });
 }
 
 /** Every plan id in `plan`'s tree: its own and its nested plans'. */

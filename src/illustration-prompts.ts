@@ -58,6 +58,20 @@ export const ILLUSTRATION_PROMPTS: IllustrationPrompt[] = [
 /** Every kind with how it is drawn, for the expert to choose from when the learner picked none. */
 export const ILLUSTRATION_KINDS = ILLUSTRATION_PROMPTS.map(p => ({name: p.label, how: `${p.description}.\n${p.prompt}`}));
 
+/** The preset a kind of diagram named in words is, if any ("class diagram", "a Class Diagram"). */
+export function illustrationPreset(kind: unknown): IllustrationPrompt | null {
+    const key = (s: string): string => s.toLowerCase().replace(/[^a-z]+/g, ' ').replace(/\b(a|an|the|diagram)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const k = key(String(kind ?? ''));
+    return k ? ILLUSTRATION_PROMPTS.find(p => key(p.label) === k) ?? null : null;
+}
+
+/** The topic for an illustration of an idea, not of a code file: the presets are worded for code, so it says what
+ *  stands in for it. `ofCode`: the open file goes with the request after all. */
+export function visualTopic(topic: string, preset: IllustrationPrompt | null, ofCode: boolean): string {
+    if (!preset) return topic;
+    return `${preset.prompt} The subject is: ${topic}.${ofCode ? '' : ' It is not about a code file: where this says "this code", take the subject instead, with a small concrete example.'}`;
+}
+
 /** The topic sent when the learner picked no preset: what they asked (a kind they name is drawn), else the code's key idea. */
 export function illustrationTopic(path: string, ask: string): string {
     return ask ? `${ask} (an illustration for ${path}: use its own data structures and names where they fit)`

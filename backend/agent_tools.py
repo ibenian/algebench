@@ -7,6 +7,7 @@ import os
 from google.genai import types
 from gemini_live_tools import safe_eval_math, eval_math_sweep, MATH_NAMES, HAS_NUMPY
 
+from backend import activity_chat
 from backend.util import reply_language
 
 NAVIGATE_TOOL_DECL = types.FunctionDeclaration(
@@ -1052,6 +1053,8 @@ DRAW_DIAGRAM_TOOL_DECL = types.FunctionDeclaration(
     ),
 )
 ALL_TOOL_DECLS.append(DRAW_DIAGRAM_TOOL_DECL)
+ALL_TOOL_DECLS.append(activity_chat.VISUALS_TOOL_DECL)
+ALL_TOOL_DECLS.append(activity_chat.FINISH_ACTIVITY_TOOL_DECL)
 
 
 def _make_tools(*exclude_names):
@@ -1390,7 +1393,8 @@ def structure_section(structure):
         diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:min(STRUCTURE_MAX_CHARS, left)]
         left -= len(diagram)
         name = str(s.get('title') or '')[:120]
-        named = f'"{name}" of ' if name else ''
+        # One of the tutor's own is of an idea, not of a file.
+        named = (f'"{name}" of `{path}`' if name else f'`{path}`') if path else f'"{name}"' if name else 'an illustration'
         if s.get('recipe'):
             # The file's Algorithm Recipe: its steps as a cheat sheet, drawn first, above its illustration.
             state.append(f"- **Algorithm Recipe on screen:** `{path}`, in {where}: the code's steps as a short cheat sheet "
@@ -1398,7 +1402,7 @@ def structure_section(structure):
             blocks.append(f"\n## Algorithm Recipe\n`{path}` as drawn in {where} (a diagram JSON: its steps as boxes, "
                           f"loops as framed groups, arrows between steps; the caption is its mnemonic).\n```json\n{diagram}\n```")
             continue
-        state.append(f"- **Structure diagram on screen:** {named}`{path}`, in {where} (the user may call it an illustration). It is under Structure Diagram below.")
+        state.append(f"- **Structure diagram on screen:** {named}, in {where} (the user may call it an illustration). It is under Structure Diagram below.")
         note = ''
         mode = s.get('mode')
         if mode in ('hidden', 'partial'):
@@ -1409,7 +1413,7 @@ def structure_section(structure):
                        "; the rest is hidden") + ". Answer about what they see. Never describe, name or quote a part "
                     "they can't see yet: it is theirs to build. If they ask what comes next, point them to the Hint "
                     "button or the Full view rather than telling them.")
-        blocks.append(f"\n## Structure Diagram\n{named}`{path}` as drawn in {where} (the lesson's diagram JSON: shapes, their "
+        blocks.append(f"\n## Structure Diagram\n{named} as drawn in {where} (the lesson's diagram JSON: shapes, their "
                       f"element addresses, links, pointers, ranges).{note}\n```json\n{diagram}\n```")
     shown = {str(x.get('path')) for x in (structure.get('visible') or []) if isinstance(x, dict)}
     for a in [x for x in (structure.get('available') or []) if isinstance(x, dict)][:4]:
@@ -1497,6 +1501,10 @@ def build_system_prompt(context, agent_memory=None):
     learning = learning_mode_section((context or {}).get('runtime'))
     if learning:
         parts.append(f"\n## {learning_mode_heading((context or {}).get('runtime'))}\n" + learning)
+    # The learning plan being walked: its own section, beside the mode.
+    plan = activity_chat.activity_chat_section((context or {}).get('runtime'))
+    if plan:
+        parts.append(plan)
     instructions_text = """
 ## Instructions
 - You are a math tutor working within the lesson's scenes. For questions, explanations, calculations, and navigation — answer in chat.
@@ -1890,6 +1898,9 @@ def build_system_prompt(context, agent_memory=None):
         parts.append(kg_section)
 
     # Notebook — the student's exploration notebook, its working context (compact, rebuilt per request).
+    made = activity_chat.visuals_made_section(runtime)
+    if made:
+        parts.append(made)
     nb_section = notebook_section(runtime.get('notebook'))
     if nb_section:
         parts.append(nb_section)

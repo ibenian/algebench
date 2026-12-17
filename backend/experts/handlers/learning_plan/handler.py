@@ -165,5 +165,8 @@ def _own_objective_ids(step, objectives: dict[str, dict]) -> None:
         return
     if "objectives" in step:
         step["objectives"] = [objectives[h]["key"] for h in step["objectives"]]
-    for child in step.get("steps", []):
+    # A visual-learning activity keeps its own.
+    if "objectives" in step.get("activity", {}):
+        step["activity"]["objectives"] = [objectives[h]["key"] for h in step["activity"]["objectives"]]
+    for child in step.get("subplan", {}).get("steps", []):
         _own_objective_ids(child, objectives)

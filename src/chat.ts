@@ -37,6 +37,10 @@ import { createTeachContinuation, teachNextPrompt } from '/teach-continuation.js
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
 import { diagramCard, requestDiagram } from '/structure/diagram-card.js';
+import { activitySource, type ChatModeKeeper } from '/activity-chat.js';
+import { generatedVisuals } from '/visual-identity.js';
+import { MAX_AUTO_TURNS, visualCall, visualsTurn, type VisualCall } from '/visual-request.js';
+import { runVisuals, showVisuals } from '/visual-tools.js';
 import { structureContext } from '/structure/ask-message.js';
 import { animationsContext } from '/structure/animation-present.js';
 import { notebookContext, recordChatQuiz, runNotebookTool } from '/notebook/ops.js';
@@ -304,6 +308,21 @@ function endChatMode(tell = false): void {
     }
 }
 
+/** A mode as Activity Chat keeps it while a learning plan is walked. */
+interface HeldMode { mode: ChatModeInfo & { prompt: string }; scope: LearningScope | null }
+/** The chat's mode, to note when a learning plan is entered and put back when it is left. */
+export const chatModeKeeper: ChatModeKeeper = {
+    now: (): HeldMode | null => (chatMode ? { mode: { ...chatMode }, scope: learningScope } : null),
+    restore(held) {
+        const was = held as HeldMode | null, mode = was?.mode;
+        // As it was: a lesson or quiz going on since before the plan keeps its place.
+        if (mode && chatMode && mode.name === chatMode.name && mode.prompt === chatMode.prompt) return;
+        // One that lives in the history is over once its prompt is gone from there (a reload starts the chat afresh).
+        if (!mode || (!isLearningMode(mode.id) && !chatHistory.some(h => h.role === 'user' && h.text === mode.prompt))) { endChatMode();return; }
+        startChatMode(mode, mode.prompt, was?.scope ?? undefined);
+    },
+};
+
 /** The question the tutor asked last and the learner's answer to it, for whoever follows the quiz. */
 function quizExchange(): [string, string] {
     const back = [...chatHistory].reverse();
@@ -338,7 +357,7 @@ function setLearningMode(mode: LearningMode, source: LearningSource, topic?: str
  */
 const teachNext = createTeachContinuation({
     active: () => chatMode?.id === LEARNING_MODE_INFO.teach.id,
-    busy: () => chatSending || !!walkthroughPlaying || presenting() || !!window.algebenchTTSActive?.(),
+    busy: () => chatSending || makingVisuals > 0 || !!walkthroughPlaying || presenting() || !!window.algebenchTTSActive?.(),
     send: last => sendChatMessage(teachNextPrompt(last), { silent: true, asked: true, teachNext: true }),
     now: () => Date.now(),
     setTimeout: (fn, ms) => window.setTimeout(fn, ms),
@@ -751,6 +770,17 @@ function buildChatContext(): AlgeBenchChatContext {
 
     // The Learning Mode and its scope, as the app holds them (the pill shows the same): authoritative for the tutor over the history.
     runtime.learningMode = learningModeContext(learningSession());
+
+    // Activity Chat: the learning plan being walked, read afresh, so it is always the step the learner is on now.
+    try {
+        const plan = activitySource().context();
+        if (plan) runtime.activityChat = plan;
+        const listed = new Set(plan?.activity?.visuals?.map(v => v.id));
+        const made = generatedVisuals().filter(v => !listed.has(v.id)).slice(-12).map(({ id, kind, content }) => ({ id, kind, title: String(content.title ?? kind).slice(0, 160) }));
+        if (made.length) runtime.visualsMade = made;
+    } catch (e) {
+        console.warn('[chat] failed to read the learning plan:', e);
+    }
 
     // The presenter switch: on, the agent answers questions about the view with present_walkthrough.
     if (presenterOn()) (runtime as Record<string, unknown>).presenter = true;
@@ -1326,6 +1356,8 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
 async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents }: TurnOptions, shown: boolean): Promise<void> {
     // A turn of the learner's own (not narration, not Teach Mode's own next segment): what Teach Mode had pending waits.
     if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
+    // The learner spoke: the tutor may again have turns of its own after the visuals it makes.
+    if (!silent) { learnerTurns++;visualTurns = 0; }
     setChatSending(true);
     // The modes as this request finds them: a set_learning_mode in its reply only applies if the learner hasn't changed
     // them since (the pill's ×, a chip), and never from a replayed question's reply.
@@ -1355,6 +1387,8 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
     let lessonOpening: Promise<unknown> = Promise.resolve();
     // Diagrams asked for (draw_diagram): each drawn after the reply, into a card of its own.
     const diagramsAfter: (() => Promise<void>)[] = [];
+    // Visuals asked for (visuals): made or shown after the reply, all its calls together.
+    const visualsAfter: VisualCall[] = [];
     const context = buildChatContext();
     // The presenter answers the learner's own questions: an automatic turn (a welcome, a narration) is never
     // turned into a walk-through. A silent Ask-AI the learner clicked (the code panel's prompts) is their own question.
@@ -1641,7 +1675,15 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                     };
                 } else if (tc.name === 'draw_diagram') {
                     const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true;
-                    diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
+                    // In a learning plan's visual activity, what is drawn goes where its other visuals are, not in a card.
+                    if (activitySource().about()) visualsAfter.push({ action: 'create', kind: 'illustration', topic, diagram: '', code: aboutCode });
+                    else diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
+                } else if (tc.name === 'visuals') {
+                    const call = visualCall(tc.args as Record<string, unknown> | undefined);
+                    if (call) visualsAfter.push(call);
+                } else if (tc.name === 'finish_activity') {
+                    // The tutor's reading of a learning plan's activity; going on is the learner's (Forward).
+                    activitySource().finish(tc.args?.result, tc.args?.summary);
                 } else if (tc.name === 'notebook') {
                     // The notebook's own operation, the one its buttons run (notebook/ops.ts): its result lands in the
                     // notebook, not in this reply.
@@ -1691,6 +1733,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         if (!presentAfter) chatHistory.push({ role: 'assistant', text: segments ? markedText(segments) : reply.text });
         for (const said of builderTurns) chatHistory.push({ role: 'assistant', text: said });
         for (const draw of diagramsAfter) void draw().catch(e => console.warn('[chat] diagram failed:', e));
+        if (visualsAfter.length) void visualsInChat(visualsAfter).catch(e => console.warn('[chat] visuals failed:', e));
         if (presentAfter) {
             const playing = presentAfter().catch(() => undefined);
             walkthroughPlaying = playing;
@@ -2107,6 +2150,11 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
             + ', step ' + e(String(tc.args.step ?? 0)) + (tc.args.reason ? ' — ' + e(String(tc.args.reason)) : '');
     } else if (tc.name === 'set_language') {
         friendlyText = '🌐 Language: ' + e(String(tc.args.language || ''));
+    } else if (tc.name === 'visuals') {
+        const what = String(tc.args.action || ''), kind = tc.args.kind === 'animation' ? 'an animation' : 'an illustration';
+        friendlyText = what === 'create' ? `🎨 Making ${kind}: ` + e(String(tc.args.topic || '').slice(0, 80)) : what === 'compare' ? '🎨 Comparing visuals' : '🎨 Showing a visual again';
+    } else if (tc.name === 'finish_activity') {
+        friendlyText = '🗂️ ' + ({met: 'Activity: you got it', partial: 'Activity: partly there', not_met: 'Activity: not there yet'} as Record<string, string>)[String(tc.args.result)];
     } else if (tc.name === 'notebook') {
         const what = ({explain: 'explaining', next_question: 'next question', card: 'cheat-sheet card', record_question: 'your question',
             note: 'note', ask: 'question', keep: 'kept from the screen', animate: 'animating'} as Record<string, string>)[String(tc.args.action)] ?? String(tc.args.action || '');
@@ -2726,6 +2774,51 @@ document.addEventListener('DOMContentLoaded', () => {
 // became a property of `window`, and other modules reach several of them that
 // way — `switchPanelTab` and `sendChatMessage` as bare globals behind
 // `typeof … === 'function'` guards (src/overlay.js, src/labels.ts),
+
+// ---- The tutor's visuals (visual-tools.ts) ----
+
+/** Turns the learner has taken, turns the tutor took by itself after its visuals since the last, and replies whose visuals are being made. */
+let learnerTurns = 0, visualTurns = 0, makingVisuals = 0;
+
+/**
+ * Do a reply's `visuals` calls and tell the tutor what is on screen, in a turn of its own, so it teaches from what the
+ * learner sees. No such turn when the learner spoke or went to another step meanwhile (their own turn carries the same
+ * context), or after a few in a row.
+ */
+async function visualsInChat(calls: VisualCall[]): Promise<void> {
+    const turn = learnerTurns, step = activitySource().step(), about = activitySource().about();
+    const wanted = () => turn === learnerTurns && step === activitySource().step();
+    const msg = window.addChatMessage('assistant', '');
+    const body = (msg.querySelector('.msg-body') ?? msg) as HTMLElement;
+    body.innerHTML = '<div class="chat-loading"><span></span><span></span><span></span></div>';
+    makingVisuals++;
+    let results: Awaited<ReturnType<typeof runVisuals>>;
+    try { results = await runVisuals(calls, about, () => step === activitySource().step()); }
+    catch (e) { body.textContent = `I couldn't show that: ${(e as Error).message}`;return; }
+    finally { makingVisuals--; }
+    body.replaceChildren(...results.map(r => {
+        const b = document.createElement('button');b.type = 'button';b.className = 'chat-visual-btn';
+        const icon = r.kind === 'animation' ? '🎬' : '🖼️';
+        b.textContent = r.problem ? `${icon} I couldn't show “${r.title}”: ${r.problem}` : `${icon} ${r.title}`;
+        b.disabled = !r.id || !!r.problem;b.title = b.disabled ? '' : 'Show it again';
+        b.addEventListener('click', () => void showVisuals([r.id!]));
+        return b;
+    }));
+    // The next turns know what was made, and by which id to show it again.
+    const shown = results.filter(r => !r.problem);
+    if (shown.length) chatHistory.push({ role: 'assistant', text: `[On screen: ${shown.map(r => `${r.kind} "${r.title}" (${r.id})`).join(', ')}]` });
+    if (!wanted() || visualTurns >= MAX_AUTO_TURNS) return;
+    const text = visualsTurn(results, ++visualTurns === MAX_AUTO_TURNS);
+    const tell = () => sendChatMessage(text, { silent: true, asked: true, presents: true });
+    if (await tell() !== false) return;
+    // Another turn was in flight: once it is over, if nothing has changed.
+    const again = (e: Event) => {
+        if ((e as CustomEvent<{ busy: boolean }>).detail?.busy) return;
+        window.removeEventListener('algebench:chatbusy', again);
+        if (wanted()) void tell();
+    };
+    window.addEventListener('algebench:chatbusy', again);
+}
 
 /**
  * A diagram the agent asked for (draw_diagram): drawn by the structure_diagram expert into a bubble of its own, as a

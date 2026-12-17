@@ -8,6 +8,7 @@
  *   notebooks/<notebook>/cells/<cell>/diagram | animation | question/… | options/<o>/… | evaluation/… | attempts/<e>/…
  *   pins/illustrations/<pin> · pins/animations/<pin>
  *   made/<id>                                                    made on this page, not kept yet
+ *   visuals/<id>                                                 made in a learning plan's activity
  *
  * Each segment is URI-encoded; a scene, step, file or cell is named by its id, or by its position. Read-only, and no
  * copy or index of the content is kept: both kinds of reference end at the same stored JSON (for the open lesson, the
@@ -19,6 +20,7 @@ import { normalizeDiagram } from '/structure/model.js';
 import { notebookStore } from '/notebook/store.js';
 import { lessonId } from '/lesson-id.js';
 import { state } from '/state.js';
+import { visualStore } from '/visual-store.js';
 import { generatedVisual, isVisualId, lessonVisuals, notebookVisuals, stampLesson, visualIdOf, type VisualContent, type VisualKind, type VisualSlot } from '/visual-identity.js';
 
 export interface ResolvedVisual {
@@ -45,6 +47,8 @@ export interface VisualSources {
     illustrations: {get(id: string): Promise<(Pin & {diagram: VisualContent}) | null>; all(): Promise<(Pin & {diagram: VisualContent})[]>};
     animations: {get(id: string): Promise<(Pin & {animation: unknown}) | null>; all(): Promise<(Pin & {animation: unknown})[]>};
     notebooks: {get(id: string): Promise<{id: string} | null>; list(): Promise<{id: string}[]>};
+    /** Made in a learning plan's activity, by the visual's id. */
+    activities: {get(id: string): Promise<{id: string; kind: VisualKind; content: VisualContent} | null>};
 }
 
 const enc = encodeURIComponent;
@@ -85,6 +89,10 @@ export function createVisualResolver(src: VisualSources): (reference: string) =>
         const g = generatedVisual(id);
         return found(g ? {address: id, ...g} : undefined, 'made');
     };
+    const inActivity = async (id: string) => {
+        const v = await quiet(src.activities.get(id), null);
+        return found(v ? {address: id, kind: v.kind, content: v.content} : undefined, 'visuals');
+    };
     const inLesson = async (id: string, address: string): Promise<ResolvedVisual | null> => {
         const open = src.openLesson(), spec = open?.id === id ? open.spec : await quiet(src.lesson(id), null), at = byId(spec, address);
         return found(lessonVisuals(spec).find(s => s.address === at), `lesson/${enc(id)}`);
@@ -103,7 +111,7 @@ export function createVisualResolver(src: VisualSources): (reference: string) =>
             const kept = found(notebookVisuals(nb).find(is), `notebooks/${enc(nb.id)}`);
             if (kept) return kept;
         }
-        const fresh = generated(id);
+        const fresh = generated(id) ?? await inActivity(id);
         if (fresh) return fresh;
         const at = id.startsWith('illustration-') ? await quiet(src.locate(id), null) : null;
         const there = at && await inLesson(at.lesson, at.address);
@@ -122,6 +130,7 @@ export function createVisualResolver(src: VisualSources): (reference: string) =>
                 return rest.length ? null : a === 'illustrations' ? illustrationPin(await quiet(src.illustrations.get(dec(b)), null))
                     : a === 'animations' ? animationPin(await quiet(src.animations.get(dec(b)), null)) : null;
             case 'made': return b ? null : generated(a);
+            case 'visuals': return b ? null : inActivity(a);
             default: return null;
         }
     }
@@ -153,4 +162,5 @@ export const resolveVisual = createVisualResolver({
     illustrations: illustrationStore,
     animations: animationStore,
     notebooks: notebookStore,
+    activities: visualStore,
 });

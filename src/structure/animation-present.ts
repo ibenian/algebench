@@ -10,7 +10,7 @@ import {invokeExpert} from '/expert-client.js';
 import {type Animation, type CodeMark, type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
 import {type AnimationStage, createAnimationStage} from './animation-view.js';
 import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, pinIdOf, whereOf} from './animation-store.js';
-import {identify, withoutIdentity} from '/visual-identity.js';
+import {identify, visualKeeper, withoutIdentity, type VisualContent} from '/visual-identity.js';
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
 import {cardPlays, cardStops} from '/laser.js';
@@ -64,6 +64,7 @@ function followCode(plan: Plan, i: number, card: HTMLElement): Promise<void> {
 export async function requestAnimation(ask: AnimationAsk): Promise<{plan: Plan | null; reason?: string}> {
     // The code, numbered, when there is some: its file, then `n: text` a line (the first lines of a long file).
     const code = ask.code?.lines.length ? {path: ask.code.path, text: [ask.code.path, ...ask.code.lines.slice(0, MAX_CODE_LINES).map((l, i) => `${i + 1}: ${l}`)].join('\n').slice(0, 15_000)} : null;
+    const keep = visualKeeper();
     try {
         const out = await invokeExpert('structure_animation', {
             topic: ask.topic.slice(0, 1000), context: (ask.context ?? '').slice(0, 8000),
@@ -75,7 +76,9 @@ export async function requestAnimation(ask: AnimationAsk): Promise<{plan: Plan |
         const plan = planAnimation(identify('animation', animation));
         plan.problems.unshift(...problems);
         if (plan.problems.length) console.info('[animation] problems', plan.problems);
-        return plan.steps.length ? {plan} : {plan: null, reason: 'The animation had nothing to show.'};
+        if (!plan.steps.length) return {plan: null, reason: 'The animation had nothing to show.'};
+        if (plan.source) keep?.('animation', plan.source as unknown as VisualContent);
+        return {plan};
     } catch (e) {
         return {plan: null, reason: (e as Error).message};
     }

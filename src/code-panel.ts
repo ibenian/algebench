@@ -153,6 +153,8 @@ export interface PresenterCode { path: string; lines: string[]; running: number[
 let presenterCode: () => PresenterCode | null = () => null;
 let revealLines: (path: string, from: number, to: number) => Promise<boolean> = async () => false;
 let shownPath: () => string = () => '';
+/** Stands for the open file's path where illustrations are shown with no file open (presenter.ts ties its marks to a path). */
+export const NO_FILE = '(no file)';
 /** How walk-throughs use the code, as the reader set it (⚙ → Code in walk-throughs): the agent decides ('auto'), or always one way. */
 export type PresentCodeSetting = 'auto' | 'with' | 'only' | 'off';
 let presentCode: () => PresentCodeSetting = () => 'auto';
@@ -196,6 +198,17 @@ let focusHook: ((kind: 'recipe' | 'structure' | 'step', path: string, at?: {scen
  * the illustration the step carries itself: it waits for the step `at`.
  */
 export function focusIllustration(kind: 'recipe' | 'structure' | 'step', path: string, at?: {scene: number; step: number}): void { focusHook?.(kind, path, at); }
+
+/** The illustrations the tutor put on the tab (visual-tools.ts), set up by setupCodePanel. */
+let shownVisualsHook: ((list: Diagram[], focus?: Diagram) => void) | null = null;
+let shownVisuals: Diagram[] = [];
+/** What the tutor has on the Illustration tab now, in order. */
+export const illustrationsShown = (): readonly Diagram[] => shownVisuals;
+/**
+ * Put illustrations on the Illustration tab, after what it shows for the file and the step; they need no code file.
+ * They replace those put there before; an empty list takes them off. `focus`: the one to open the tab at.
+ */
+export function showIllustrations(list: Diagram[], focus?: Diagram): void { shownVisuals = list;shownVisualsHook?.(list, focus); }
 
 /** The Code tab's views, set up by setupCodePanel: open one (the deeplink's ?code=), and say which is shown. */
 let codeViewHooks: { show(view: string): boolean; current(): string } | null = null;
@@ -312,7 +325,9 @@ export function setupCodePanel(): void {
     const stepName=()=>`step "${(state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined)?.steps?.[state.currentStepIndex]?.title??''}"`;
     /** The diagram an animation here is made from: the step's own illustration, else the open file's (with a file open: its code). */
     const animatable=():Diagram|null=>selected?stepDiagrams()[0]??(selected.structure as unknown as Diagram|undefined)??moreIllustrations(selected)[0]??null:null;
-    let drawnStep='',drawnMore:unknown=null;
+    let drawnStep='',drawnMore:unknown=null,drawnShown='';
+    /** The tutor's, as drawn: last on the tab, each in its own box. */
+    let shownIlls:LessonIllustration[]=[];
     // The lesson's illustrations drawn beside the file's own diagram and recipe: the step's, and the file's `illustrations`.
     let stepIlls:LessonIllustration[]=[],fileIlls:LessonIllustration[]=[];
     let drawnStructure:unknown=null,drawnRecipe:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
@@ -350,6 +365,16 @@ export function setupCodePanel(): void {
     // that there is one for the open file.
     const STRUCTURE_PLACE='the Code panel\'s Illustration tab (the Structure tab)',STEP_PLACE=`${STRUCTURE_PLACE}, the step's own`;
     enableStructureAsk(structPane,()=>selected&&drawnDiagram?{rendered:drawnDiagram,place:{where:STRUCTURE_PLACE,path:selected.path}}:null);
+    const SHOWN_PLACE=`${STRUCTURE_PLACE}, put there by the tutor`;
+    // Before the tab's other content, the newest first: they are what the conversation is about, and the chat's context
+    // takes only so much.
+    registerStructureSurface('code-panel-shown',()=>{
+        const [diagram,...more]=[...shownVisuals].reverse();
+        if(!diagram)return null;
+        const box=structPane.getBoundingClientRect();
+        const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
+        return {where:SHOWN_PLACE,path:'',title:String(diagram.title??''),visible,diagram,...(more.length?{more}:{})};
+    });
     registerStructureSurface('code-panel',()=>{
         // The lesson's own diagram; without one, the first generated illustration on the tab (so the chat knows of it).
         const diagram=selected?.structure??(fileIlls.length?null:drawnIllustrations[0]?.diagram)??null;
@@ -553,10 +578,10 @@ export function setupCodePanel(): void {
             return drawnDiagram?{path:selected.path,rendered:drawnDiagram,host:structPane}:null;
         },
         illustrations(){
-            if(!selected&&!stepDiagrams().length)return [];
+            if(!selected&&!stepDiagrams().length&&!shownVisuals.length)return [];
             renderStructurePane();
             // The recipe first (it is drawn first), so a walk-through of it points at it, not at the illustration.
-            return [...stepIlls,...(drawnRecipeIll?[drawnRecipeIll]:[]),...(veiled?[]:fileIlls),...drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}))];
+            return [...shownIlls,...stepIlls,...(drawnRecipeIll?[drawnRecipeIll]:[]),...(veiled?[]:fileIlls),...drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}))];
         },
         reveal(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
@@ -568,7 +593,7 @@ export function setupCodePanel(): void {
         shown(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
             const on=topView==='structure'&&!structPane.hidden&&!!panel?.classList.contains('open')&&!!tab?.classList.contains('active');
-            return on&&selected&&(selected.structure||drawnIllustrations.length||stepIlls.length||fileIlls.length)?selected.path:'';
+            return on&&selected&&(selected.structure||drawnIllustrations.length||stepIlls.length||fileIlls.length||shownIlls.length)?selected.path:on&&shownIlls.length?NO_FILE:'';
         },
     };
     codeViewHooks={
@@ -602,19 +627,19 @@ export function setupCodePanel(): void {
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
         const diagram=selected?.structure,recipe=selected?.recipe,added=addedFor(selected?.path),addedNow=JSON.stringify(added),own=stepDiagrams(),more=moreIllustrations(selected);
-        const ownNow=`${state.currentSceneIndex}/${state.currentStepIndex}/${JSON.stringify(own)}`,moreNow=JSON.stringify(more);
-        if(diagram===drawnStructure&&recipe===drawnRecipe&&ownNow===drawnStep&&moreNow===drawnMore&&addedNow===drawnAdded&&structPane.childElementCount)return;
-        drawnStep=ownNow;drawnMore=moreNow;drawnStructure=diagram;drawnRecipe=recipe;drawnAdded=addedNow;
+        const ownNow=`${state.currentSceneIndex}/${state.currentStepIndex}/${JSON.stringify(own)}`,moreNow=JSON.stringify(more),shownNow=shownVisuals.map(d=>d.id).join(' ');
+        if(diagram===drawnStructure&&recipe===drawnRecipe&&ownNow===drawnStep&&moreNow===drawnMore&&addedNow===drawnAdded&&shownNow===drawnShown&&structPane.childElementCount)return;
+        drawnStep=ownNow;drawnMore=moreNow;drawnStructure=diagram;drawnRecipe=recipe;drawnAdded=addedNow;drawnShown=shownNow;
         // The kept list follows the file shown.
         pinnedIllustrations.refresh();
         // The generated ones drawn before go (their hover Ask-AI with them).
         for(const ill of drawnIllustrations)ill.unask();
         drawnIllustrations=[];
-        for(const ill of [...stepIlls,...fileIlls])ill.unask();
-        stepIlls=[];fileIlls=[];
+        for(const ill of [...shownIlls,...stepIlls,...fileIlls])ill.unask();
+        shownIlls=[];stepIlls=[];fileIlls=[];
         if(!diagram){
             drawnDiagram=null;
-            if(!added.length&&!recipe&&!own.length&&!more.length){
+            if(!added.length&&!recipe&&!own.length&&!more.length&&!shownVisuals.length){
                 const empty=document.createElement('div');empty.className='code-structure-empty';
                 empty.textContent=selected?`No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").`
                     :files.length?'Open a code file to see its structure.':'This lesson has no code files, so nothing to illustrate yet.';
@@ -664,8 +689,34 @@ export function setupCodePanel(): void {
             const unask=enableStructureAsk(box,()=>selected?{rendered,place:{where:STRUCTURE_PLACE,path:selected.path,...(title?{title}:{})}}:null);
             drawnIllustrations.push({id,title,diagram:d,rendered,host:box,unask});
         });
+        // The tutor's last, the newest at the end, as they come in the conversation.
+        shownIlls=drawShown();
+        structPane.append(...shownIlls.map(ill=>ill.host));
         void paintIllustrationPins();
     }
+    /** The tutor's illustrations, each with its tools and a × that takes it off the tab. */
+    function drawShown():LessonIllustration[]{
+        return shownVisuals.map(d=>{
+            const box=document.createElement('section');box.className='code-shown-visual';box.dataset.visual=String(d.id??'');
+            const rendered=drawDiagram(box,d),title=String(d.title??''),place={where:SHOWN_PLACE,path:'',...(title?{title}:{})};
+            illustrationTools(box,d,null,{ofStep:true});
+            const x=document.createElement('button');x.type='button';x.className='code-copy-btn';x.textContent='×';
+            x.title='Take it off the tab';x.setAttribute('aria-label',x.title);
+            x.addEventListener('click',()=>showIllustrations(shownVisuals.filter(o=>o!==d)));
+            box.querySelector('.sv-title-tools')?.append(x);
+            return {id:illustrationIdOf(d),title,rendered,host:box,unask:enableStructureAsk(box,()=>({rendered,place}))};
+        });
+    }
+    shownVisualsHook=(list,focus)=>{
+        if(topView==='structure')renderStructurePane();
+        if(!focus)return;
+        openCodePanel('structure');renderStructurePane();
+        // Once the tab is laid out: it may only just have opened.
+        window.setTimeout(()=>{
+            const box=shownIlls[list.indexOf(focus)]?.host;
+            if(box)structPane.scrollTo({top:structPane.scrollTop+box.getBoundingClientRect().top-structPane.getBoundingClientRect().top,behavior:'smooth'});
+        },50);
+    };
     /** The lesson's illustrations of one owner (the step, or the open file), each in its own box with its tools, its type as
      *  a tag and its Ask AI. Ids for a walk-through: `step`, `more`, `more-2`, …. The caller places the boxes. */
     function drawLessonIllustrations(list:Diagram[],cls:string,idBase:string,where:string,path:string,ofStep:boolean):LessonIllustration[]{

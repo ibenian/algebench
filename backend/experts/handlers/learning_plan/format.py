@@ -28,7 +28,7 @@ MAX_ENTRIES = 360
 MAX_KNOWN = 30
 
 _KIND_LABEL = {"scene": "scene", "step": "step", "proof": "proof",
-               "proofStep": "proof step", "glossary": "term", "assessment": "assess", "subplan": "subplan"}
+               "proofStep": "proof step", "glossary": "term", "assessment": "assess", "visual": "visual", "subplan": "subplan"}
 
 
 def _flat(text: str, limit: int) -> str:

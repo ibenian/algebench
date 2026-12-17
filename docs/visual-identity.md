@@ -22,12 +22,13 @@ address and returns `{id, kind, address, content}`, or null. It only reads, and 
 | A notebook | `notebooks/<notebook>/cells/<cell>/diagram`, `…/animation`, `…/question/…`, `…/options/<option>/…`, `…/evaluation/…`, `…/attempts/<evaluation>/…` |
 | A pin | `pins/illustrations/<pin>`, `pins/animations/<pin>` |
 | Made on this page, not kept yet | `made/<id>` |
+| Made in a learning plan's activity | `visuals/<id>` |
 
 Each segment is URI-encoded (`draft%2Fgraph-algorithms`). Scenes, steps, files and cells are named by id, or by position.
 Add `#<element address>` to either kind of reference to name an element: `illustration-7f8d…#buckets.2.n1`.
 
-An id is looked for in the open lesson, then the pins, the notebooks, what was made on the page, and the other built-in
-lessons. For those the server says where it is (`GET /api/visuals/<id>` → `{lesson, address}`, from the lesson index).
+An id is looked for in the open lesson, then the pins, the notebooks, what was made on the page, the visuals of learning
+plans' activities, and the other built-in lessons. For those the server says where it is (`GET /api/visuals/<id>` → `{lesson, address}`, from the lesson index).
 
 ## Where ids come from
 
@@ -63,4 +64,4 @@ change, write the `id` in the builder.
 - Presentation drawings have no ids.
 - Two pins, or a pin and a notebook cell, that hold the same generated content share its id. The resolver returns the
   first it finds.
-- Generated content that was neither pinned nor added to a notebook is gone after a reload, and so is its id.
+- Generated content that was neither pinned, added to a notebook nor made in a learning plan's activity is gone after a reload, and so is its id.
