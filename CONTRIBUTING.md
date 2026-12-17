@@ -66,8 +66,36 @@ Until that gap closes, a coding agent with the `algebench-scene-builder` skill i
 | `markdown` | string | Full lesson text, rendered in the Doc panel. Supports LaTeX math (`$...$`) and Markdown. |
 | `range` | `[[xmin,xmax],[ymin,ymax],[zmin,zmax]]` | Axis bounds |
 | `camera` | `{position, target}` | Initial camera position |
+| `visualBindings` | object, optional | Map imported visual roles to element IDs in this scene. |
 | `elements` | array | Objects to display (vectors, planes, points, etc.) |
 | `steps` | array | Progressive reveal steps for narrated walkthroughs |
+
+### Optional visual templates
+
+Declare visual templates once at the lesson root alongside `import`. A single-scene file also takes the list at its root.
+The [Rotating Habitat lesson](scenes/rotating-habitat.json) uses this field.
+
+```json
+"import-visual": ["habitats/rotating-drum"]
+```
+
+Each scene supplies its own geometry, expressions and sliders. The drum uses
+`hull_shell` and `strut_e_top` by default. A scene with different element IDs can
+set `"visualBindings": {"hull_shell": "outer_wall", "strut_e_top": "rim_marker"}`.
+A scene without the required geometry keeps its usual Scientific view.
+
+Omit `import-visual` or use an empty list to skip visual packages. Only registered
+names pass validation. The runtime ignores unknown names from unvalidated sources.
+
+- [Core](src/visuals/core) loads each import once per lesson and rebinds it on scene changes.
+- [Shared assets](src/visuals/shared) provide instanced geometry, cleanup and cached procedural materials.
+- [Habitats](src/visuals/packages/habitats/docs.json) defines the drum bindings and controls. It imports [Space](src/visuals/packages/space/docs.json) for the sky and shared lighting.
+
+To add a template, export its factory from the package's `index.ts`,
+document the required elements in `docs.json`, and add a literal lazy import
+in [the registry](src/visuals/core/registry.ts). Add its name to the
+`visualTemplate` enum in `schemas/lesson.schema.json` and run `npm run types:generate`.
+The factory returns a template. Its `mount` method returns cleanup for scene UI and listeners. Its `dispose` method releases cached lesson assets. The drum reuses the renderer, sky and textures and retains up to three radius variants to bound GPU memory.
 
 **Glossary (hoverable term definitions):**
 

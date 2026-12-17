@@ -83,3 +83,22 @@ def test_scene_matches_schema(scene_path: Path, validator: Draft202012Validator)
             location = " > ".join(str(p) for p in error.absolute_path) or "(root)"
             lines.append(f"  [{location}] {error.message}")
         pytest.fail("\n".join(lines))
+
+
+@pytest.mark.parametrize("imports,valid", [
+    ([], True),
+    (["habitats/rotating-drum"], True),
+    (["habitats/rotating-drum", "habitats/rotating-drum"], False),
+    ("habitats/rotating-drum", False),
+    (["../habitats/rotating-drum"], False),
+    (["space/orbitalLighting"], False),
+    (None, False),
+])
+def test_visual_imports_are_root_lists(validator, imports, valid):
+    scene = {"title": "Scene", "elements": [], "visualBindings": {"person_walk": "pilot"}}
+    root = {"title": "Lesson", "scenes": [scene]}
+    assert validator.is_valid({**scene, "import-visual": imports}) is valid
+    assert validator.is_valid({**root, "import-visual": imports}) is valid
+    assert not validator.is_valid({
+        **root, "scenes": [{**scene, "import-visual": imports}],
+    })

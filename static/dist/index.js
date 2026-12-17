@@ -8272,26 +8272,103 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 //#endregion
-//#region src/visuals/registry.ts
+//#region src/visuals/core/registry.ts
+/** The declarations belong to the lesson. Only the bindings and mounts
+* live for one scene. Dynamic imports reuse the loaded package modules. */
 function visualRegistry(library) {
-	let dispose;
+	const disposers = [];
 	let generation = 0;
-	return async (id, bindings) => {
+	let currentImports;
+	const loaded = /* @__PURE__ */ new Map();
+	return async (names, bindings) => {
 		const token = ++generation;
-		const previous = dispose;
-		dispose = void 0;
-		try {
-			previous?.();
-			const load = id && library.get(id);
-			if (!load) return;
-			const template = await load();
-			if (token === generation) dispose = template.mount(bindings());
+		for (const dispose of disposers.splice(0).reverse()) try {
+			dispose();
 		} catch (error) {
-			console.warn("Optional scene visual unavailable", error);
+			console.warn("Visual cleanup failed", error);
+		}
+		if (names !== currentImports) {
+			for (const entry of loaded.values()) entry.then((template) => template.dispose?.(), () => {}).catch((error) => console.warn("Visual disposal failed", error));
+			loaded.clear();
+			currentImports = names;
+		}
+		if (!Array.isArray(names)) return;
+		let scene;
+		for (const name of new Set(names)) {
+			const load = typeof name === "string" && library.get(name);
+			if (!load) continue;
+			try {
+				let pending = loaded.get(name);
+				if (!pending) {
+					pending = load();
+					loaded.set(name, pending);
+					pending.catch(() => {
+						if (loaded.get(name) === pending) loaded.delete(name);
+					});
+				}
+				const template = await pending;
+				if (token !== generation) return;
+				scene ??= bindings();
+				const dispose = template.mount(scene);
+				if (dispose) disposers.push(dispose);
+			} catch (error) {
+				console.warn("Optional visual unavailable", name, error);
+				if (token !== generation) return;
+			}
 		}
 	};
 }
-var activateVisual = visualRegistry(/* @__PURE__ */ new Map([["rotating-space-habitats", () => __vitePreload(() => import("./habitat.js"), [])]]));
+var activateVisual = visualRegistry(new Map(Object.entries({ "habitats/rotating-drum": async () => {
+	const { rotatingDrum } = await __vitePreload(async () => {
+		const { rotatingDrum } = await import("./habitats.js");
+		return { rotatingDrum };
+	}, []);
+	return rotatingDrum();
+} })));
+//#endregion
+//#region src/visuals/core/bindings.ts
+/** Resolve current objects on demand because steps can remove or replace them. */
+function visualBindings(spec, lookupMesh) {
+	const resolve = (role) => spec?.visualBindings?.[role] ?? role;
+	const elements = [...spec?.elements ?? [], ...spec?.steps?.flatMap((step) => step.add ?? []) ?? []];
+	return {
+		state,
+		declares(role) {
+			const id = resolve(role);
+			return elements.some((el) => el.id === id);
+		},
+		unit: dataToWorld([
+			1,
+			0,
+			0
+		])[0],
+		mesh(role) {
+			const id = resolve(role);
+			const mesh = lookupMesh(id);
+			return mesh?.visible && !state.elementRegistry[id]?.hidden ? mesh : void 0;
+		},
+		position(role) {
+			const id = resolve(role);
+			const item = state.elementRegistry[id];
+			if (item && !item.hidden) return state.animatedElementPos[id]?.from ?? state.animatedElementPos[id]?.pos;
+		},
+		trajectory(role) {
+			const id = resolve(role);
+			const expr = elements.find((el) => el.id === id)?.expr;
+			if (!Array.isArray(expr) || expr.length !== 3) return () => void 0;
+			const compiled = expr.map((value) => compileExpr(String(value)));
+			return () => {
+				try {
+					const time = (state.visualTime - state.sceneStartTime) / 1e3;
+					const point = compiled.map((fn) => Number(evalExpr(fn, time)));
+					return point.every(Number.isFinite) ? point : void 0;
+				} catch {
+					return;
+				}
+			};
+		}
+	};
+}
 //#endregion
 //#region src/objects/composite-parts.ts
 function registerCompositePart(id, parentId, view, meshes, labels, label, prompt, type = "system_dag", codeRef) {
@@ -21269,7 +21346,7 @@ function fadeOutTracker(tracker, duration, onComplete, cancelled) {
 	}
 	requestAnimationFrame(step);
 }
-async function loadScene(spec) {
+async function loadScene(spec, visualImports) {
 	const root = sceneState.mathbox.select("*");
 	if (root) root.remove();
 	for (const entry of sceneState.arrowMeshes) {
@@ -21308,29 +21385,7 @@ async function loadScene(spec) {
 	clearWorldStarfield();
 	clearWorldSkybox();
 	sceneState.currentSpec = spec;
-	activateVisual(spec?.id, () => ({
-		state,
-		unit: dataToWorld([
-			1,
-			0,
-			0
-		])[0],
-		mesh(id) {
-			const item = sceneState.elementRegistry[id];
-			const mesh = item?.tracker.planeMeshes[0];
-			return !item?.hidden && mesh?.visible ? mesh : void 0;
-		},
-		position(id) {
-			const item = sceneState.elementRegistry[id];
-			if (item && !item.hidden) return state.animatedElementPos[id]?.from ?? state.animatedElementPos[id]?.pos;
-		},
-		trajectory(id) {
-			const expr = (spec?.steps?.flatMap((step) => step.add ?? []).find((el) => el.id === id))?.expr;
-			if (!Array.isArray(expr) || expr.length !== 3) return () => void 0;
-			const compiled = expr.map((value) => compileExpr(String(value)));
-			return () => compiled.map((fn) => Number(evalExpr(fn, (state.visualTime - state.sceneStartTime) / 1e3)));
-		}
-	}));
+	activateVisual(visualImports, () => visualBindings(spec, (id) => sceneState.elementRegistry[id]?.tracker.planeMeshes[0]));
 	const lessonData = sceneState.lessonSpec && sceneState.lessonSpec.data || {};
 	const sceneData = spec && spec.data || {};
 	sceneState.sceneData = {
@@ -21539,7 +21594,7 @@ async function loadLesson(spec) {
 		if (superseded()) return;
 		setGlossaryThreshold(spec && spec.glossaryMatchThreshold);
 		updateDockVisibility$1();
-		loadScene(spec);
+		loadScene(spec, spec?.["import-visual"]);
 		announceLessonLoad(spec);
 		return;
 	}
@@ -21642,6 +21697,7 @@ function navigateTo$1(sceneIdx, stepIdx) {
 			description: scene.description,
 			markdown: scene.markdown,
 			id: scene.id,
+			visualBindings: scene.visualBindings,
 			range: scene.range,
 			scale: scene.scale,
 			camera: scene.camera,
@@ -21652,7 +21708,7 @@ function navigateTo$1(sceneIdx, stepIdx) {
 			starfield: scene.starfield,
 			data: scene.data,
 			tableBindings: scene.tableBindings
-		});
+		}, sceneState.lessonSpec["import-visual"]);
 		for (let i = 0; i <= stepIdx; i++) if (scene.steps && scene.steps[i]) {
 			const step = scene.steps[i];
 			const tracker = renderStepAdd(step.add || [], step.sliders);

@@ -1,8 +1,10 @@
-import { batch } from "/visuals/parts.js";
+import { batch } from "/visuals/shared/parts.js";
 const tau = 2 * Math.PI;
 export function drum(
   R: number,
-  surfaces: ReturnType<typeof import("/visuals/materials.js").surfaceLibrary>,
+  surfaces: ReturnType<
+    typeof import("/visuals/shared/materials.js").surfaceLibrary
+  >,
 ) {
   const root = new THREE.Group(),
     deck = new THREE.Group();

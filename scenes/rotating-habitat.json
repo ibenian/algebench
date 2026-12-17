@@ -1,5 +1,6 @@
 {
   "title": "Rotating Space Habitats",
+  "import-visual": ["habitats/rotating-drum"],
   "glossary": {
     "artificial gravity": {"term": "artificial gravity", "markdown": "The apparent weight produced by spinning a habitat: the floor must continually push occupants toward the spin axis, which they feel as gravity pointing outward. At radius $R$ and angular velocity $\\omega$ its strength is $g_a = \\omega^2 R$.", "prompt": "Explain how rotation creates artificial gravity in a space habitat."},
     "centripetal acceleration": {"term": "centripetal acceleration", "markdown": "The acceleration toward the center needed to keep an object on a circular path, $a = v^2/R = \\omega^2 R$. On a rotating habitat's rim it is what occupants experience as artificial gravity.", "prompt": "Explain centripetal acceleration and why it equals omega squared times R."},

@@ -1,38 +1,115 @@
-import { surfaceLibrary } from "/visuals/materials.js";
-import { drum } from "/visuals/drum.js";
-import { orbitalLighting, release } from "/visuals/parts.js";
+import { surfaceLibrary } from "/visuals/shared/materials.js";
+import { drum } from "/visuals/packages/habitats/drum.js";
+import { orbitalLighting } from "/visuals/packages/space/index.js";
+import { release } from "/visuals/shared/parts.js";
 
-export function mount({
-  state,
-  unit,
-  mesh,
-  position,
-  trajectory,
-}: import("/visuals/registry.js").VisualBindings) {
+import { variantCache } from "/visuals/core/cache.js";
+import type { VisualBindings } from "/visuals/core/bindings.js";
+
+// A scene owns its controls and animation hooks. The lesson owns GPU assets.
+function createAssets() {
+  const surfaces = surfaceLibrary();
+  const world = new THREE.Scene();
+  const lighting = orbitalLighting(world);
+  const models = variantCache(
+    3,
+    (radius: number) => drum(radius, surfaces),
+    (model) => release(model.root),
+  );
+  let renderer: import("three").WebGLRenderer | undefined;
+  return {
+    world,
+    lighting,
+    models,
+    renderer() {
+      return (renderer ??= new THREE.WebGLRenderer({ antialias: true }));
+    },
+    dispose() {
+      models.dispose();
+      lighting.dispose();
+      surfaces.dispose();
+      renderer?.dispose();
+    },
+  };
+}
+
+export function rotatingDrum() {
+  let assets: ReturnType<typeof createAssets> | undefined;
+  return {
+    mount(bindings: VisualBindings) {
+      if (!bindings.declares("hull_shell") || !bindings.declares("strut_e_top"))
+        return;
+      return mount(bindings, (assets ??= createAssets()));
+    },
+    dispose() {
+      assets?.dispose();
+      assets = undefined;
+    },
+  };
+}
+
+function mount(
+  { state, unit, mesh, position, trajectory }: VisualBindings,
+  assets: ReturnType<typeof createAssets>,
+) {
   const preview = trajectory("person_walk");
   const host = document.getElementById("mathbox-wrapper"),
     scene = state.three?.scene;
-  if (!host || !scene) return;
+  const projection = document.getElementById("projection-toggle");
+  const toolbar = projection?.parentElement;
+  if (!host || !scene || !projection || !toolbar) return;
+  const modes = document.createElement("div");
+  modes.id = "habitat-modes";
+  modes.hidden = true;
+  let rendererFailed = false;
+  modes.setAttribute("role", "group");
+  modes.setAttribute("aria-label", "Habitat rendering");
+  projection.after(modes);
+  function modeButton(label: string, pressed: boolean) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "visual-mode-btn";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(pressed));
+    modes.append(button);
+    return button;
+  }
+  const science = modeButton("Scientific", true);
+  const real = modeButton("Realistic", false);
+  let realistic = false;
+  const labels = document.getElementById("labels-container");
+  const fadeMs = 900;
+  let phase = 0,
+    exitProgress = 0;
   const bar = document.createElement("div");
   bar.id = "habitat";
-  bar.innerHTML = `<button aria-pressed="true">Scientific</button><button>Realistic</button><span hidden><label>X-Ray <input type="range" min="0" max="100" value="0"></label><button>Fit</button><button>Fly-through</button></span><small></small>`;
-  host.append(bar);
-  const [science, real, fit, fly] = Array.from(
-    bar.querySelectorAll("button"),
-  ) as [
-    HTMLButtonElement,
-    HTMLButtonElement,
+  bar.innerHTML = `<label>X-Ray <input type="range" min="0" max="100" value="0"></label><button type="button">Fit</button><button type="button">Fly-through</button>`;
+  bar.hidden = true;
+  modes.after(bar);
+  // Board width can change independently of the window when resizing panels.
+  const layout = new ResizeObserver(() => {
+    host.style.setProperty(
+      "--habitat-controls-bottom",
+      toolbar.offsetTop + toolbar.offsetHeight + 8 + "px",
+    );
+  });
+  layout.observe(toolbar);
+  const [fit, fly] = Array.from(bar.querySelectorAll("button")) as [
     HTMLButtonElement,
     HTMLButtonElement,
   ];
   const slider = bar.querySelector("input") as HTMLInputElement;
-  const extra = bar.querySelector("span") as HTMLElement;
-  const hint = bar.querySelector("small") as HTMLElement;
+  // Only a user's input changes the saved Realistic endpoint. During the
+  // transition the thumb reports the X-Ray level currently on screen.
+  let preferredXRay = slider.valueAsNumber;
+  slider.oninput = () => {
+    preferredXRay = slider.valueAsNumber;
+    phase = 1;
+  };
+  const hint = document.createElement("small");
   host.append(hint);
   hint.id = "habitat-hint";
-  const surfaces = surfaceLibrary();
-  const world = new THREE.Scene();
-  const lighting = orbitalLighting(world);
+  const { world, lighting, models } = assets;
   let renderer: import("three").WebGLRenderer | undefined,
     model: ReturnType<typeof drum> | undefined;
   let radius = 0,
@@ -69,53 +146,62 @@ export function mount({
   window.addEventListener("keyup", key);
   window.addEventListener("blur", blur);
   function mode(active: boolean) {
+    if (active === realistic) return;
     if (active && !renderer) {
       try {
-        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer = assets.renderer();
       } catch (error) {
         console.warn("Realistic view unavailable", error);
-        real.disabled = true;
-        real.title = "WebGL context unavailable";
+        rendererFailed = true;
+        modes.hidden = true;
         return;
       }
       const canvas = renderer.domElement;
       canvas.style.cssText =
-        "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none;z-index:39";
+        "position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;touch-action:none;z-index:39";
       host?.append(canvas);
       canvas.tabIndex = 0;
+      let lastX = 0,
+        lastY = 0;
       canvas.onpointerdown = (e) => {
+        if (!e.isPrimary) return;
         canvas.focus();
         canvas.setPointerCapture(e.pointerId);
+        lastX = e.clientX;
+        lastY = e.clientY;
       };
       canvas.onpointermove = (e) => {
         if (!canvas.hasPointerCapture(e.pointerId)) return;
-        yaw -= e.movementX * 0.006;
-        pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.006, -1.5, 1.5);
+        // Positive yaw looks right like D. Screen Y increases downward.
+        yaw += (e.clientX - lastX) * 0.006;
+        pitch = THREE.MathUtils.clamp(
+          pitch + (lastY - e.clientY) * 0.006,
+          -1.5,
+          1.5,
+        );
+        lastX = e.clientX;
+        lastY = e.clientY;
       };
       canvas.onwheel = (e) => {
         e.preventDefault();
-        offset += e.deltaY * 0.035;
+        offset -= e.deltaY * 0.035;
       };
     }
     flight = false;
-    progress = 0;
+    last = performance.now();
+    exitProgress =
+      phase > 0 ? progress / THREE.MathUtils.smoothstep(phase, 0, 1) : 0;
     keys.clear();
     fly.textContent = "Fly-through";
-    extra.hidden = !active;
+    realistic = active;
+    bar.inert = !active;
     real.setAttribute("aria-pressed", String(active));
     science.setAttribute("aria-pressed", String(!active));
-    if (renderer) {
-      renderer.domElement.hidden = !active;
-      renderer.domElement.style.pointerEvents = "none";
-    }
-    host?.classList.toggle("habitat-solid", active && !+slider.value);
+    if (renderer) renderer.domElement.style.pointerEvents = "none";
     hint.textContent = "";
   }
   science.onclick = () => mode(false);
-  real.onclick = () => {
-    if (extra.hidden) mode(true);
-  };
-  slider.oninput = () => host.classList.toggle("habitat-solid", !+slider.value);
+  real.onclick = () => mode(true);
   fly.onclick = () => {
     flight = !flight;
     keys.clear();
@@ -148,17 +234,59 @@ export function mount({
     before.apply(this, args);
     state.visualCamera = null;
     const strut = mesh("strut_e_top");
-    bar.hidden = !strut || !mesh("hull_shell");
-    hint.hidden = bar.hidden;
-    host.classList.toggle(
-      "habitat-solid",
-      !bar.hidden && !extra.hidden && !+slider.value,
-    );
-    if (!renderer || extra.hidden || bar.hidden || !strut) {
+    // A package import alone does not make every step renderable.
+    const R = strut
+      ? Math.round(
+          (Math.hypot(strut.position.x, strut.position.y) / unit) * 1e6,
+        ) / 1e6
+      : NaN;
+    const ready =
+      !!strut &&
+      !!mesh("hull_shell") &&
+      R >= 20 &&
+      R <= 1000 &&
+      !rendererFailed &&
+      !renderer?.getContext().isContextLost();
+    modes.hidden = !ready;
+    if (!ready && realistic) mode(false);
+    hint.hidden = !realistic || !ready;
+    if (!ready) {
+      phase = 0;
+      progress = 0;
+    }
+    if (!renderer || !ready || (!realistic && phase === 0)) {
+      bar.hidden = true;
       if (renderer) renderer.domElement.hidden = true;
+      labels?.style.removeProperty("--habitat-label-opacity");
       return;
     }
     const canvas = renderer.domElement;
+    const now = performance.now(),
+      dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    // Reverse along the same ease curve without changing the user's X-Ray setting.
+    phase = THREE.MathUtils.clamp(
+      phase + ((realistic ? 1 : -1) * dt * 1000) / fadeMs,
+      0,
+      1,
+    );
+    const blend = THREE.MathUtils.smoothstep(phase, 0, 1);
+    const opacity = blend * (1 - preferredXRay / 100);
+    bar.style.opacity = String(blend);
+    bar.hidden = !realistic && phase === 0;
+    slider.valueAsNumber = bar.hidden
+      ? preferredXRay
+      : Math.round(100 * (1 - opacity));
+    canvas.style.opacity = String(opacity);
+    labels?.style.setProperty(
+      "--habitat-label-opacity",
+      String(1 - opacity ** 4),
+    );
+    if (!realistic && phase === 0) {
+      canvas.hidden = true;
+      progress = 0;
+      return;
+    }
     canvas.hidden = false;
     const source = args[2];
     const w = state.renderer?.domElement.width ?? host.clientWidth,
@@ -166,14 +294,9 @@ export function mount({
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h)
       renderer.setSize(w, h, false);
-    canvas.style.opacity = String(1 - Number(slider.value) / 100);
-    const now = performance.now(),
-      dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
     // The existing cylinder transform and marker positions already include
     // math.js time, slider values and any changes to the lesson expressions.
     const { x, y } = strut.position;
-    const R = Math.round((Math.hypot(x, y) / unit) * 1e6) / 1e6;
     const spin = Math.atan2(y, x);
     const observer =
       position("person_walk") ??
@@ -182,31 +305,25 @@ export function mount({
       preview();
     const [ox = 0, oy = 0, z = 12.5] = observer ?? [];
     const walk = Math.atan2(oy, ox) - spin;
-    if (!Number.isFinite(R) || R < 20 || R > 1000) {
-      mode(false);
-      return;
-    }
     if (!model || radius !== R) {
-      if (model) release(model.root);
+      model?.root.removeFromParent();
       radius = R;
-      model = drum(R, surfaces);
+      model = models.get(R);
       world.add(model.root);
       model.root.scale.setScalar(unit);
     }
     model.root.rotation.z = spin;
     model.walker.rotation.z = walk;
     model.walker.position.set(R * Math.cos(walk), R * Math.sin(walk), z);
-    progress = THREE.MathUtils.clamp(
-      progress + dt * (flight ? 1 : -1) * 0.55,
-      0,
-      1,
-    );
+    progress = !realistic
+      ? exitProgress * blend
+      : THREE.MathUtils.clamp(progress + dt * (flight ? 1 : -1) * 0.55, 0, 1);
     model.deck.visible = progress > 0.35;
     model.windows.visible = progress < 0.8;
     fit.disabled = progress > 0;
     const message = flight
       ? "W/S or scroll · Drag to look · Esc to exit"
-      : +slider.value
+      : preferredXRay
         ? "Rotating frame · apparent gravity outward\nInertial frame · centripetal acceleration inward"
         : "";
     if (hint.textContent !== message) hint.textContent = message;
@@ -274,14 +391,20 @@ export function mount({
     window.removeEventListener("blur", blur);
     scene.onBeforeRender = before;
     scene.onAfterRender = after;
-    host.classList.remove("habitat-solid");
+    labels?.style.removeProperty("--habitat-label-opacity");
+    layout.disconnect();
+    host.style.removeProperty("--habitat-controls-bottom");
+    modes.remove();
     bar.remove();
     hint.remove();
-    release(world);
-    lighting.dispose();
-    surfaces.dispose();
+    model?.root.removeFromParent();
     state.visualCamera = null;
-    renderer?.domElement.remove();
-    renderer?.dispose();
+    if (renderer) {
+      const canvas = renderer.domElement;
+      canvas.onpointerdown = null;
+      canvas.onpointermove = null;
+      canvas.onwheel = null;
+      canvas.remove();
+    }
   };
 }

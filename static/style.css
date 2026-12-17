@@ -1135,11 +1135,17 @@ body.rotating-axis-z, body.rotating-axis-z * {
 }
 
 /* Projection Toggle */
-#projection-toggle {
+#viewport-top-left:has(#habitat-modes:not([hidden])) {
+    right: 80px; /* Leave the angle-lock and share buttons clear. */
+    flex-wrap: wrap;
+    pointer-events: none;
+}
+#viewport-top-left:has(#habitat-modes) > * { pointer-events: auto; }
+#projection-toggle, #habitat-modes:not([hidden]) {
     display: flex;
     gap: 2px;
 }
-.proj-btn {
+:is(.proj-btn, .visual-mode-btn) {
     background: var(--btn-bg);
     border: 1px solid var(--btn-border);
     color: var(--btn-fg);
@@ -1149,10 +1155,10 @@ body.rotating-axis-z, body.rotating-axis-z * {
     cursor: pointer;
     transition: all 0.2s;
 }
-.proj-btn:first-child { border-radius: 4px 0 0 4px; }
-.proj-btn:last-child { border-radius: 0 4px 4px 0; }
-.proj-btn:hover { background: var(--btn-hover); color: var(--text-color); }
-.proj-btn.active { background: var(--accent-color); color: var(--page-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }  /* floats on the dark board — needs a solid fill, not a wash */
+:is(.proj-btn, .visual-mode-btn):first-child { border-radius: 4px 0 0 4px; }
+:is(.proj-btn, .visual-mode-btn):last-child { border-radius: 0 4px 4px 0; }
+:is(.proj-btn, .visual-mode-btn):hover { background: var(--btn-hover); color: var(--text-color); }
+.proj-btn.active, .visual-mode-btn[aria-pressed="true"] { background: var(--accent-color); color: var(--page-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }  /* floats on the dark board — needs a solid fill, not a wash */
 
 /* Labels Overlay */
 #labels-container {
@@ -2416,6 +2422,7 @@ body.rotating-axis-z, body.rotating-axis-z * {
     position: absolute;
     top: 12px;
     right: 44px;
+    z-index: 60; /* Match #nav-share above the Realistic canvas. */
     box-sizing: border-box;
     width: 26px;
     height: 26px;
@@ -5948,29 +5955,38 @@ body:has(.push-array) #legend { display: none; }
     .kg-spinner { animation-duration: 2.4s; }
 }
 
-#habitat {
-    position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
-    z-index:51; padding:5px; background:#081522ee; border:1px solid #597180;
-    color:#e7f6ff; border-radius:15px; font:12px system-ui; white-space:nowrap;
+/* Keep the mode pair together and wrap the realistic tools as a group. */
+#habitat:not([hidden]) {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    font-size: 0.68em; font-weight: 600;
 }
-#habitat button {
-    font:inherit; border:1px solid transparent; background:transparent;
-    border-radius:10px; color:inherit; padding:6px 9px; cursor:pointer;
+#habitat label, #habitat button {
+    display: flex; align-items: center; gap: 5px; white-space: nowrap;
+    background: var(--btn-bg); border: 1px solid var(--btn-border);
+    color: var(--btn-fg); border-radius: 4px; padding: 4px 6px;
 }
-#habitat button:hover, #habitat button[aria-pressed=true] {
-    border-color:#5ae2ee; background:#13515d;
+#habitat button { font: inherit; cursor: pointer; }
+#habitat button:disabled { opacity: .55; cursor: default; }
+#habitat button:enabled:hover { background: var(--btn-hover); color: var(--text-color); }
+#habitat input { width: 72px; height: 13px; margin: 0; accent-color: var(--accent-color); }
+#mathbox-wrapper:has(#habitat) { container-type: inline-size; }
+#mathbox-wrapper:has(#habitat) #labels-container { opacity: var(--habitat-label-opacity, 1); }
+#viewport-top-left:has(#habitat-modes:not([hidden])) ~ #info-overlays .pos-top-left {
+    top: max(58px, var(--habitat-controls-bottom, 0px));
 }
-#habitat input { width:78px; accent-color:#58dce6; vertical-align:middle; }
-.habitat-solid #labels-container { visibility:hidden; }
+#viewport-top-left:has(#habitat-modes:not([hidden])) ~ #settings-panel {
+    top: max(48px, var(--habitat-controls-bottom, 0px));
+}
 #habitat-hint:not(:empty) {
-    position:absolute; top:55px; left:50%; transform:translateX(-50%); z-index:41;
+    position:absolute; top:max(55px, var(--habitat-controls-bottom, 0px)); left:50%; transform:translateX(-50%); z-index:41;
     white-space:pre-line; pointer-events:none; color:#e7f6ff; text-align:center;
     background:#081522ee; border-radius:8px; padding:5px 10px; font:12px system-ui;
 }
-#mathbox-wrapper:has(#habitat) { container-type:inline-size; }
 @container (max-width: 710px) {
-    #habitat { bottom:8px; left:auto; right:6px; transform:none; text-align:right; }
-    #habitat span:not([hidden]) { display:block; }
-    #habitat-hint:not(:empty) { top:25%; width:60%; }
+    #habitat-hint:not(:empty) { top:max(25%, var(--habitat-controls-bottom, 0px)); width:60%; }
+}
+@container (max-width: 430px) {
+    #habitat input { width: 44px; }
+    #habitat label, #habitat button { padding-inline: 4px; }
 }
 #viewport #mathbox-wrapper > canvas[hidden] { display: none; }

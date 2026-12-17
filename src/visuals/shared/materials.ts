@@ -1,4 +1,4 @@
-// Per-view cache. Radius changes replace geometry and materials but keep
+// Per-lesson cache. Radius changes replace geometry and materials but keep
 // their maps alive until the lesson is unloaded.
 export function surfaceLibrary() {
   const textures = new Map<string, import("three").CanvasTexture>();

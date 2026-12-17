@@ -1,4 +1,5 @@
-import { activateVisual } from '/visuals/registry.js';
+import { activateVisual } from '/visuals/core/registry.js';
+import { visualBindings } from '/visuals/core/bindings.js';
 // ============================================================
 // Scene Loader — loadScene, lesson navigation, step rendering,
 // fade in/out, and auto-play.
@@ -12,7 +13,7 @@ import { buildSliderOverlay, registerSliders, stopAllSliderLoops, stopSliderLoop
          syncSliderState } from '/sliders.js';
 import { buildCameraButtons, animateCamera, resolveEffectiveStepCamera, DEFAULT_CAMERA } from '/camera.js';
 import type { CameraView, StepCamera } from '/camera.js';
-import { dataToWorld, dataCameraToWorld, isDefaultScale, isotropicScale } from '/coords.js';
+import { dataCameraToWorld, isDefaultScale, isotropicScale } from '/coords.js';
 import type { Vec3 } from '/coords.js';
 import { clearLabels } from '/labels.js';
 import { scanSpecForUnsafeJs, showTrustDialog, updateJsTrustPill } from '/trust.js';
@@ -142,6 +143,7 @@ interface SceneStep {
 }
 export interface SceneSpec {
     id?: string;
+    visualBindings?: import('/types/lesson.js').Scene['visualBindings'];
     title?: string;
     description?: string;
     markdown?: string;
@@ -182,6 +184,7 @@ interface ProofFile {
 }
 
 export interface LessonSpec extends SceneSpec {
+    'import-visual'?: import('/types/lesson.js').LessonFormat['import-visual'];
     scenes?: SceneSpec[];
     import?: string[];
     glossary?: Glossary;
@@ -897,7 +900,10 @@ function fadeOutTracker(tracker: SubTracker, duration?: number, onComplete?: () 
 
 // ----- Scene Loader -----
 
-export async function loadScene(spec: SceneSpec | null | undefined): Promise<void> {
+export async function loadScene(
+    spec: SceneSpec | null | undefined,
+    visualImports?: LessonSpec['import-visual'],
+): Promise<void> {
     // Clear MathBox elements
     const root = sceneState.mathbox.select('*');
     if (root) root.remove();
@@ -938,26 +944,8 @@ export async function loadScene(spec: SceneSpec | null | undefined): Promise<voi
     clearWorldStarfield();
     clearWorldSkybox();
     sceneState.currentSpec = spec;
-    void activateVisual(spec?.id, () => ({
-        state,
-        unit: dataToWorld([1, 0, 0])[0],
-        mesh(id) {
-            const item = sceneState.elementRegistry[id];
-            const mesh = item?.tracker.planeMeshes[0];
-            return !item?.hidden && mesh?.visible ? mesh : undefined;
-        },
-        position(id) {
-            const item = sceneState.elementRegistry[id];
-            if (item && !item.hidden) return state.animatedElementPos[id]?.from ?? state.animatedElementPos[id]?.pos;
-        },
-        trajectory(id) {
-            const element = spec?.steps?.flatMap(step => step.add ?? []).find(el => el.id === id);
-            const expr = element?.expr;
-            if (!Array.isArray(expr) || expr.length !== 3) return () => undefined;
-            const compiled = expr.map(value => compileExpr(String(value)));
-            return () => compiled.map(fn => Number(evalExpr(fn, (state.visualTime - state.sceneStartTime) / 1000)));
-        },
-    }));
+    void activateVisual(visualImports, () => visualBindings(spec,
+        id => sceneState.elementRegistry[id]?.tracker.planeMeshes[0]));
     // Merge data tables: lesson-level first, scene-level overrides
     const lessonData = (sceneState.lessonSpec && sceneState.lessonSpec.data) || {};
     const sceneData = (spec && spec.data) || {};
@@ -1151,7 +1139,7 @@ export async function loadLesson(spec: LessonSpec | null | undefined): Promise<v
         if (superseded()) return;
         setGlossaryThreshold(spec && spec.glossaryMatchThreshold);
         updateDockVisibility();
-        loadScene(spec);
+        loadScene(spec, spec?.['import-visual']);
         announceLessonLoad(spec);
         return;
     }
@@ -1273,6 +1261,7 @@ export function navigateTo(sceneIdx: number, stepIdx: number): void {
             description: scene.description,
             markdown: scene.markdown,
             id: scene.id,
+            visualBindings: scene.visualBindings,
             range: scene.range,
             scale: scene.scale,
             camera: scene.camera,
@@ -1291,7 +1280,7 @@ export function navigateTo(sceneIdx: number, stepIdx: number): void {
             data: scene.data,
             tableBindings: scene.tableBindings,
         };
-        loadScene(baseSpec);
+        loadScene(baseSpec, sceneState.lessonSpec['import-visual']);
 
         for (let i = 0; i <= stepIdx; i++) {
             if (scene.steps && scene.steps[i]) {

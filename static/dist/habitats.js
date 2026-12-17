@@ -1,4 +1,4 @@
-//#region src/visuals/materials.ts
+//#region src/visuals/shared/materials.ts
 function surfaceLibrary() {
 	const textures = /* @__PURE__ */ new Map();
 	function map(name, paint) {
@@ -50,7 +50,7 @@ function surfaceLibrary() {
 	};
 }
 //#endregion
-//#region src/visuals/parts.ts
+//#region src/visuals/shared/parts.ts
 function batch(parent, geometry, material) {
 	const matrices = [], colors = [];
 	const part = new THREE.Object3D();
@@ -87,129 +87,8 @@ function release(root) {
 	resources.forEach((resource) => resource.dispose());
 	root.removeFromParent();
 }
-function orbitalLighting(world) {
-	const sunlight = new THREE.DirectionalLight();
-	world.add(sunlight);
-	const target = new THREE.Vector3();
-	const background = new THREE.Scene();
-	const backdrop = new THREE.WebGLRenderTarget(1, 1);
-	world.background = backdrop.texture;
-	const direction = new THREE.Vector3();
-	const radiance = new THREE.Color();
-	const rotation = new THREE.Matrix4();
-	const projection = new THREE.Matrix4();
-	const nextRotation = new THREE.Matrix4();
-	const skyCamera = new THREE.Camera();
-	const uniforms = {
-		skyRotation: { value: rotation },
-		inverseProjection: { value: new THREE.Matrix4() },
-		sunDirection: { value: direction },
-		sunlightColor: { value: radiance },
-		earthCenter: { value: new THREE.Vector3(.04, -.53, -.85).normalize() },
-		earthRadius: { value: .54 }
-	};
-	const material = new THREE.ShaderMaterial({
-		depthWrite: false,
-		depthTest: false,
-		uniforms,
-		vertexShader: `
-      varying vec3 ray;
-      uniform mat4 skyRotation, inverseProjection;
-      void main(){
-        vec4 view = inverseProjection * vec4(position.xy, 0., 1.);
-        ray = mat3(skyRotation) * view.xyz;
-        gl_Position = vec4(position.xy, 1., 1.);
-      }`,
-		fragmentShader: `
- uniform vec3 sunDirection, sunlightColor, earthCenter;
- uniform float earthRadius;
- varying vec3 ray;
- float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
- float noise(vec2 p){
- vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
- float clouds(vec2 p){
- float a=.52,s=0.;
- for(int i=0;i<7;i++){s+=a*noise(p);p=mat2(1.6,1.3,-1.3,1.6)*p;a*=.53;}return s;}
-
- // Dominant-axis projection keeps stars attached to directions, even at poles.
- vec2 starUV(vec3 d){
-   vec3 a=abs(d);
-   if(a.x>max(a.y,a.z))return d.yz/a.x+sign(d.x)*3.;
-   if(a.y>a.z)return d.zx/a.y+sign(d.y)*6.;
-   return d.xy/a.z+sign(d.z)*9.;
- }
- void main(){
-   vec3 d=normalize(ray);
-   // Chord distance distinguishes a source ahead from its antipode.
-   float sun=length(d-sunDirection);
-   vec3 c=vec3(.012,.022,.048);
-   c+=sunlightColor*(vec3(1.,.80,.58)*(.012/(sun+.007)+.75*exp(-36.*sun))
-                     +vec3(2.)*(1.-smoothstep(.004,.006,sun)));
-   vec2 g=starUV(d)*132.;
-   c+=vec3(.78,.9,1.)*smoothstep(.968,1.,hash(floor(g)))*exp(-50.*dot(fract(g)-.5,fract(g)-.5));
-
-   // Intersect a forward ray with Earth. Use the near surface normal for
-   // both diffuse sunlight and the atmospheric limb, occluding stars and Sun.
-   float along=dot(d,earthCenter);
-   float disc=along*along+earthRadius*earthRadius-1.;
-   if(along>0.){
-     vec3 normal=normalize(d*(along-sqrt(max(0.,disc)))-earthCenter);
-     float cosine=dot(normal,sunDirection);
-     vec3 daylight=sunlightColor*sqrt(max(cosine,0.));
-     if(disc>=0.){
-       vec2 q=vec2(atan(normal.x,normal.z),asin(clamp(normal.y,-1.,1.)))*6.;
-       float n=clouds(q*2.2+clouds(q*1.6));
-       vec3 ocean=mix(vec3(.024,.13,.32),vec3(.21,.49,.81),exp(-disc*18.));
-       c=vec3(.008,.014,.035)+daylight*mix(ocean,vec3(.92,.94,1.),smoothstep(.47,.73,n)*.9);
-     }
-     vec3 air=vec3(.24,.54,1.)*exp(-abs(disc)*75.)+vec3(.6,.8,1.)*exp(-abs(disc)*380.);
-     c+=air*(.055+sunlightColor*smoothstep(-.15,.45,cosine));
-   }
-   gl_FragColor=vec4(c,1.);
- }`
-	});
-	const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-	sky.frustumCulled = false;
-	background.add(sky);
-	return {
-		update(renderer, camera, light, width, height) {
-			light.getWorldPosition(sunlight.position);
-			sunlight.position.sub(light.target.getWorldPosition(target)).normalize();
-			sunlight.color.copy(light.color);
-			sunlight.intensity = light.visible ? light.intensity : 0;
-			const color = uniforms.sunlightColor.value;
-			const power = sunlight.intensity;
-			nextRotation.extractRotation(camera.matrixWorld);
-			if (backdrop.width === width && backdrop.height === height && rotation.equals(nextRotation) && projection.equals(camera.projectionMatrix) && direction.equals(sunlight.position) && color.r === light.color.r * power && color.g === light.color.g * power && color.b === light.color.b * power) return;
-			direction.copy(sunlight.position);
-			radiance.copy(light.color).multiplyScalar(power);
-			rotation.copy(nextRotation);
-			projection.copy(camera.projectionMatrix);
-			const inverse = uniforms.inverseProjection.value;
-			if (projection.elements[15] === 1) {
-				const top = Math.tan(75 * Math.PI / 360), right = top * width / height;
-				inverse.makePerspective(-right, right, top, -top, 1, 10).invert();
-			} else inverse.copy(projection).invert();
-			backdrop.setSize(width, height);
-			const previous = renderer.getRenderTarget();
-			renderer.setRenderTarget(backdrop);
-			try {
-				renderer.render(background, skyCamera);
-			} finally {
-				renderer.setRenderTarget(previous);
-			}
-		},
-		dispose() {
-			world.remove(sunlight);
-			world.background = null;
-			release(background);
-			backdrop.dispose();
-		}
-	};
-}
 //#endregion
-//#region src/visuals/drum.ts
+//#region src/visuals/packages/habitats/drum.ts
 var tau = 2 * Math.PI;
 function drum(R, surfaces) {
 	const root = new THREE.Group(), deck = new THREE.Group();
@@ -353,24 +232,237 @@ function drum(R, surfaces) {
 	};
 }
 //#endregion
-//#region src/visuals/habitat.ts
-function mount({ state, unit, mesh, position, trajectory }) {
-	const preview = trajectory("person_walk");
-	const host = document.getElementById("mathbox-wrapper"), scene = state.three?.scene;
-	if (!host || !scene) return;
-	const bar = document.createElement("div");
-	bar.id = "habitat";
-	bar.innerHTML = `<button aria-pressed="true">Scientific</button><button>Realistic</button><span hidden><label>X-Ray <input type="range" min="0" max="100" value="0"></label><button>Fit</button><button>Fly-through</button></span><small></small>`;
-	host.append(bar);
-	const [science, real, fit, fly] = Array.from(bar.querySelectorAll("button"));
-	const slider = bar.querySelector("input");
-	const extra = bar.querySelector("span");
-	const hint = bar.querySelector("small");
-	host.append(hint);
-	hint.id = "habitat-hint";
+//#region src/visuals/packages/space/index.ts
+function orbitalLighting(world) {
+	const sunlight = new THREE.DirectionalLight();
+	world.add(sunlight);
+	const target = new THREE.Vector3();
+	const background = new THREE.Scene();
+	const backdrop = new THREE.WebGLRenderTarget(1, 1);
+	world.background = backdrop.texture;
+	const direction = new THREE.Vector3();
+	const radiance = new THREE.Color();
+	const rotation = new THREE.Matrix4();
+	const projection = new THREE.Matrix4();
+	const nextRotation = new THREE.Matrix4();
+	const skyCamera = new THREE.Camera();
+	const uniforms = {
+		skyRotation: { value: rotation },
+		inverseProjection: { value: new THREE.Matrix4() },
+		sunDirection: { value: direction },
+		sunlightColor: { value: radiance },
+		earthCenter: { value: new THREE.Vector3(.04, -.53, -.85).normalize() },
+		earthRadius: { value: .54 }
+	};
+	const material = new THREE.ShaderMaterial({
+		depthWrite: false,
+		depthTest: false,
+		uniforms,
+		vertexShader: `
+      varying vec3 ray;
+      uniform mat4 skyRotation, inverseProjection;
+      void main(){
+        vec4 view = inverseProjection * vec4(position.xy, 0., 1.);
+        ray = mat3(skyRotation) * view.xyz;
+        gl_Position = vec4(position.xy, 1., 1.);
+      }`,
+		fragmentShader: `
+ uniform vec3 sunDirection, sunlightColor, earthCenter;
+ uniform float earthRadius;
+ varying vec3 ray;
+ float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+ float noise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+ float clouds(vec2 p){
+ float a=.52,s=0.;
+ for(int i=0;i<7;i++){s+=a*noise(p);p=mat2(1.6,1.3,-1.3,1.6)*p;a*=.53;}return s;}
+
+ // Dominant-axis projection keeps stars attached to directions, even at poles.
+ vec2 starUV(vec3 d){
+   vec3 a=abs(d);
+   if(a.x>max(a.y,a.z))return d.yz/a.x+sign(d.x)*3.;
+   if(a.y>a.z)return d.zx/a.y+sign(d.y)*6.;
+   return d.xy/a.z+sign(d.z)*9.;
+ }
+ void main(){
+   vec3 d=normalize(ray);
+   // Chord distance distinguishes a source ahead from its antipode.
+   float sun=length(d-sunDirection);
+   vec3 c=vec3(.012,.022,.048);
+   c+=sunlightColor*(vec3(1.,.80,.58)*(.012/(sun+.007)+.75*exp(-36.*sun))
+                     +vec3(2.)*(1.-smoothstep(.004,.006,sun)));
+   vec2 g=starUV(d)*132.;
+   c+=vec3(.78,.9,1.)*smoothstep(.968,1.,hash(floor(g)))*exp(-50.*dot(fract(g)-.5,fract(g)-.5));
+
+   // Intersect a forward ray with Earth. Use the near surface normal for
+   // both diffuse sunlight and the atmospheric limb, occluding stars and Sun.
+   float along=dot(d,earthCenter);
+   float disc=along*along+earthRadius*earthRadius-1.;
+   if(along>0.){
+     vec3 normal=normalize(d*(along-sqrt(max(0.,disc)))-earthCenter);
+     float cosine=dot(normal,sunDirection);
+     vec3 daylight=sunlightColor*sqrt(max(cosine,0.));
+     if(disc>=0.){
+       vec2 q=vec2(atan(normal.x,normal.z),asin(clamp(normal.y,-1.,1.)))*6.;
+       float n=clouds(q*2.2+clouds(q*1.6));
+       vec3 ocean=mix(vec3(.024,.13,.32),vec3(.21,.49,.81),exp(-disc*18.));
+       c=vec3(.008,.014,.035)+daylight*mix(ocean,vec3(.92,.94,1.),smoothstep(.47,.73,n)*.9);
+     }
+     vec3 air=vec3(.24,.54,1.)*exp(-abs(disc)*75.)+vec3(.6,.8,1.)*exp(-abs(disc)*380.);
+     c+=air*(.055+sunlightColor*smoothstep(-.15,.45,cosine));
+   }
+   gl_FragColor=vec4(c,1.);
+ }`
+	});
+	const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+	sky.frustumCulled = false;
+	background.add(sky);
+	return {
+		update(renderer, camera, light, width, height) {
+			light.getWorldPosition(sunlight.position);
+			sunlight.position.sub(light.target.getWorldPosition(target)).normalize();
+			sunlight.color.copy(light.color);
+			sunlight.intensity = light.visible ? light.intensity : 0;
+			const color = uniforms.sunlightColor.value;
+			const power = sunlight.intensity;
+			nextRotation.extractRotation(camera.matrixWorld);
+			if (backdrop.width === width && backdrop.height === height && rotation.equals(nextRotation) && projection.equals(camera.projectionMatrix) && direction.equals(sunlight.position) && color.r === light.color.r * power && color.g === light.color.g * power && color.b === light.color.b * power) return;
+			direction.copy(sunlight.position);
+			radiance.copy(light.color).multiplyScalar(power);
+			rotation.copy(nextRotation);
+			projection.copy(camera.projectionMatrix);
+			const inverse = uniforms.inverseProjection.value;
+			if (projection.elements[15] === 1) {
+				const top = Math.tan(75 * Math.PI / 360), right = top * width / height;
+				inverse.makePerspective(-right, right, top, -top, 1, 10).invert();
+			} else inverse.copy(projection).invert();
+			backdrop.setSize(width, height);
+			const previous = renderer.getRenderTarget();
+			renderer.setRenderTarget(backdrop);
+			try {
+				renderer.render(background, skyCamera);
+			} finally {
+				renderer.setRenderTarget(previous);
+			}
+		},
+		dispose() {
+			world.remove(sunlight);
+			world.background = null;
+			release(background);
+			backdrop.dispose();
+		}
+	};
+}
+//#endregion
+//#region src/visuals/core/cache.ts
+/** Bound memory for procedural variants driven by continuously changing sliders. */
+function variantCache(limit, build, release) {
+	const entries = /* @__PURE__ */ new Map();
+	return {
+		get(key) {
+			const value = entries.get(key) ?? build(key);
+			entries.delete(key);
+			entries.set(key, value);
+			if (entries.size > limit) {
+				const oldest = entries.entries().next();
+				if (!oldest.done) {
+					entries.delete(oldest.value[0]);
+					release(oldest.value[1]);
+				}
+			}
+			return value;
+		},
+		dispose() {
+			entries.forEach(release);
+			entries.clear();
+		}
+	};
+}
+//#endregion
+//#region src/visuals/packages/habitats/rotating-drum.ts
+function createAssets() {
 	const surfaces = surfaceLibrary();
 	const world = new THREE.Scene();
 	const lighting = orbitalLighting(world);
+	const models = variantCache(3, (radius) => drum(radius, surfaces), (model) => release(model.root));
+	let renderer;
+	return {
+		world,
+		lighting,
+		models,
+		renderer() {
+			return renderer ??= new THREE.WebGLRenderer({ antialias: true });
+		},
+		dispose() {
+			models.dispose();
+			lighting.dispose();
+			surfaces.dispose();
+			renderer?.dispose();
+		}
+	};
+}
+function rotatingDrum() {
+	let assets;
+	return {
+		mount(bindings) {
+			if (!bindings.declares("hull_shell") || !bindings.declares("strut_e_top")) return;
+			return mount(bindings, assets ??= createAssets());
+		},
+		dispose() {
+			assets?.dispose();
+			assets = void 0;
+		}
+	};
+}
+function mount({ state, unit, mesh, position, trajectory }, assets) {
+	const preview = trajectory("person_walk");
+	const host = document.getElementById("mathbox-wrapper"), scene = state.three?.scene;
+	const projection = document.getElementById("projection-toggle");
+	const toolbar = projection?.parentElement;
+	if (!host || !scene || !projection || !toolbar) return;
+	const modes = document.createElement("div");
+	modes.id = "habitat-modes";
+	modes.hidden = true;
+	let rendererFailed = false;
+	modes.setAttribute("role", "group");
+	modes.setAttribute("aria-label", "Habitat rendering");
+	projection.after(modes);
+	function modeButton(label, pressed) {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "visual-mode-btn";
+		button.textContent = label;
+		button.setAttribute("aria-pressed", String(pressed));
+		modes.append(button);
+		return button;
+	}
+	const science = modeButton("Scientific", true);
+	const real = modeButton("Realistic", false);
+	let realistic = false;
+	const labels = document.getElementById("labels-container");
+	const fadeMs = 900;
+	let phase = 0, exitProgress = 0;
+	const bar = document.createElement("div");
+	bar.id = "habitat";
+	bar.innerHTML = `<label>X-Ray <input type="range" min="0" max="100" value="0"></label><button type="button">Fit</button><button type="button">Fly-through</button>`;
+	bar.hidden = true;
+	modes.after(bar);
+	const layout = new ResizeObserver(() => {
+		host.style.setProperty("--habitat-controls-bottom", toolbar.offsetTop + toolbar.offsetHeight + 8 + "px");
+	});
+	layout.observe(toolbar);
+	const [fit, fly] = Array.from(bar.querySelectorAll("button"));
+	const slider = bar.querySelector("input");
+	let preferredXRay = slider.valueAsNumber;
+	slider.oninput = () => {
+		preferredXRay = slider.valueAsNumber;
+		phase = 1;
+	};
+	const hint = document.createElement("small");
+	host.append(hint);
+	hint.id = "habitat-hint";
+	const { world, lighting, models } = assets;
 	let renderer, model;
 	let radius = 0, flight = false, progress = 0, last = 0, offset = 0, yaw = 0, pitch = 0;
 	const camera = new THREE.PerspectiveCamera(), saved = new THREE.Camera();
@@ -398,52 +490,54 @@ function mount({ state, unit, mesh, position, trajectory }) {
 	window.addEventListener("keyup", key);
 	window.addEventListener("blur", blur);
 	function mode(active) {
+		if (active === realistic) return;
 		if (active && !renderer) {
 			try {
-				renderer = new THREE.WebGLRenderer({ antialias: true });
+				renderer = assets.renderer();
 			} catch (error) {
 				console.warn("Realistic view unavailable", error);
-				real.disabled = true;
-				real.title = "WebGL context unavailable";
+				rendererFailed = true;
+				modes.hidden = true;
 				return;
 			}
 			const canvas = renderer.domElement;
-			canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none;z-index:39";
+			canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;touch-action:none;z-index:39";
 			host?.append(canvas);
 			canvas.tabIndex = 0;
+			let lastX = 0, lastY = 0;
 			canvas.onpointerdown = (e) => {
+				if (!e.isPrimary) return;
 				canvas.focus();
 				canvas.setPointerCapture(e.pointerId);
+				lastX = e.clientX;
+				lastY = e.clientY;
 			};
 			canvas.onpointermove = (e) => {
 				if (!canvas.hasPointerCapture(e.pointerId)) return;
-				yaw -= e.movementX * .006;
-				pitch = THREE.MathUtils.clamp(pitch - e.movementY * .006, -1.5, 1.5);
+				yaw += (e.clientX - lastX) * .006;
+				pitch = THREE.MathUtils.clamp(pitch + (lastY - e.clientY) * .006, -1.5, 1.5);
+				lastX = e.clientX;
+				lastY = e.clientY;
 			};
 			canvas.onwheel = (e) => {
 				e.preventDefault();
-				offset += e.deltaY * .035;
+				offset -= e.deltaY * .035;
 			};
 		}
 		flight = false;
-		progress = 0;
+		last = performance.now();
+		exitProgress = phase > 0 ? progress / THREE.MathUtils.smoothstep(phase, 0, 1) : 0;
 		keys.clear();
 		fly.textContent = "Fly-through";
-		extra.hidden = !active;
+		realistic = active;
+		bar.inert = !active;
 		real.setAttribute("aria-pressed", String(active));
 		science.setAttribute("aria-pressed", String(!active));
-		if (renderer) {
-			renderer.domElement.hidden = !active;
-			renderer.domElement.style.pointerEvents = "none";
-		}
-		host?.classList.toggle("habitat-solid", active && !+slider.value);
+		if (renderer) renderer.domElement.style.pointerEvents = "none";
 		hint.textContent = "";
 	}
 	science.onclick = () => mode(false);
-	real.onclick = () => {
-		if (extra.hidden) mode(true);
-	};
-	slider.oninput = () => host.classList.toggle("habitat-solid", !+slider.value);
+	real.onclick = () => mode(true);
 	fly.onclick = () => {
 		flight = !flight;
 		keys.clear();
@@ -469,46 +563,61 @@ function mount({ state, unit, mesh, position, trajectory }) {
 		before.apply(this, args);
 		state.visualCamera = null;
 		const strut = mesh("strut_e_top");
-		bar.hidden = !strut || !mesh("hull_shell");
-		hint.hidden = bar.hidden;
-		host.classList.toggle("habitat-solid", !bar.hidden && !extra.hidden && !+slider.value);
-		if (!renderer || extra.hidden || bar.hidden || !strut) {
+		const R = strut ? Math.round(Math.hypot(strut.position.x, strut.position.y) / unit * 1e6) / 1e6 : NaN;
+		const ready = !!strut && !!mesh("hull_shell") && R >= 20 && R <= 1e3 && !rendererFailed && !renderer?.getContext().isContextLost();
+		modes.hidden = !ready;
+		if (!ready && realistic) mode(false);
+		hint.hidden = !realistic || !ready;
+		if (!ready) {
+			phase = 0;
+			progress = 0;
+		}
+		if (!renderer || !ready || !realistic && phase === 0) {
+			bar.hidden = true;
 			if (renderer) renderer.domElement.hidden = true;
+			labels?.style.removeProperty("--habitat-label-opacity");
 			return;
 		}
 		const canvas = renderer.domElement;
+		const now = performance.now(), dt = Math.min(.1, (now - last) / 1e3);
+		last = now;
+		phase = THREE.MathUtils.clamp(phase + (realistic ? 1 : -1) * dt * 1e3 / fadeMs, 0, 1);
+		const blend = THREE.MathUtils.smoothstep(phase, 0, 1);
+		const opacity = blend * (1 - preferredXRay / 100);
+		bar.style.opacity = String(blend);
+		bar.hidden = !realistic && phase === 0;
+		slider.valueAsNumber = bar.hidden ? preferredXRay : Math.round(100 * (1 - opacity));
+		canvas.style.opacity = String(opacity);
+		labels?.style.setProperty("--habitat-label-opacity", String(1 - opacity ** 4));
+		if (!realistic && phase === 0) {
+			canvas.hidden = true;
+			progress = 0;
+			return;
+		}
 		canvas.hidden = false;
 		const source = args[2];
 		const w = state.renderer?.domElement.width ?? host.clientWidth, h = state.renderer?.domElement.height ?? host.clientHeight;
 		if (!w || !h) return;
 		if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
-		canvas.style.opacity = String(1 - Number(slider.value) / 100);
-		const now = performance.now(), dt = Math.min(.1, (now - last) / 1e3);
-		last = now;
 		const { x, y } = strut.position;
-		const R = Math.round(Math.hypot(x, y) / unit * 1e6) / 1e6;
 		const spin = Math.atan2(y, x);
 		const [ox = 0, oy = 0, z = 12.5] = position("person_walk") ?? position("gravity_vec") ?? position("person_stat") ?? preview() ?? [];
 		const walk = Math.atan2(oy, ox) - spin;
-		if (!Number.isFinite(R) || R < 20 || R > 1e3) {
-			mode(false);
-			return;
-		}
 		if (!model || radius !== R) {
-			if (model) release(model.root);
+			model?.root.removeFromParent();
 			radius = R;
-			model = drum(R, surfaces);
+			model = models.get(R);
 			world.add(model.root);
 			model.root.scale.setScalar(unit);
 		}
 		model.root.rotation.z = spin;
 		model.walker.rotation.z = walk;
 		model.walker.position.set(R * Math.cos(walk), R * Math.sin(walk), z);
-		progress = THREE.MathUtils.clamp(progress + dt * (flight ? 1 : -1) * .55, 0, 1);
+		progress = !realistic ? exitProgress * blend : THREE.MathUtils.clamp(progress + dt * (flight ? 1 : -1) * .55, 0, 1);
 		model.deck.visible = progress > .35;
 		model.windows.visible = progress < .8;
 		fit.disabled = progress > 0;
-		const message = flight ? "W/S or scroll · Drag to look · Esc to exit" : +slider.value ? "Rotating frame · apparent gravity outward\nInertial frame · centripetal acceleration inward" : "";
+		const message = flight ? "W/S or scroll · Drag to look · Esc to exit" : preferredXRay ? "Rotating frame · apparent gravity outward\nInertial frame · centripetal acceleration inward" : "";
 		if (hint.textContent !== message) hint.textContent = message;
 		if (progress > 0) {
 			offset += (Number(keys.has("w")) - Number(keys.has("s"))) * dt * 6;
@@ -561,18 +670,24 @@ function mount({ state, unit, mesh, position, trajectory }) {
 		window.removeEventListener("blur", blur);
 		scene.onBeforeRender = before;
 		scene.onAfterRender = after;
-		host.classList.remove("habitat-solid");
+		labels?.style.removeProperty("--habitat-label-opacity");
+		layout.disconnect();
+		host.style.removeProperty("--habitat-controls-bottom");
+		modes.remove();
 		bar.remove();
 		hint.remove();
-		release(world);
-		lighting.dispose();
-		surfaces.dispose();
+		model?.root.removeFromParent();
 		state.visualCamera = null;
-		renderer?.domElement.remove();
-		renderer?.dispose();
+		if (renderer) {
+			const canvas = renderer.domElement;
+			canvas.onpointerdown = null;
+			canvas.onpointermove = null;
+			canvas.onwheel = null;
+			canvas.remove();
+		}
 	};
 }
 //#endregion
-export { mount };
+export { rotatingDrum };
 
-//# sourceMappingURL=habitat.js.map
+//# sourceMappingURL=habitats.js.map
