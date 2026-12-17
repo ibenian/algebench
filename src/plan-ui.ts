@@ -27,7 +27,8 @@ import { getActiveGlossary, glossaryTermName, resolveGlossaryKey } from '/glossa
 import { button, el, elHtml, elMath, quoted, QUOTED_NOTE } from '/plan-dom.js';
 import { assessmentCard, objectivesSection, objectivesSummary, proposalCard, setupAssessments } from '/plan-assess-ui.js';
 import { fetchLearningContext } from '/learning-context.js';
-import { DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } from '/icons.js';
+import { showJson } from '/json-browser.js';
+import { BRACES_ICON, DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } from '/icons.js';
 import {
     back, breadcrumb, currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, markComplete,
     hasPlace, leaveDeletedPlan, MAX_PLAN_DEPTH, mergeImport, parsePlanFile, viewShowsCurrentStep, PLAN_SCHEMA_VERSION, restartPlan, progress, recordView, refToView, reopen, returnUp,
@@ -626,6 +627,7 @@ function renderPreview(body: HTMLElement): void {
     row.appendChild(button('Start', () => { keep(); startWalking(plan.id); }, { cls: 'plan-btn-primary', title: 'Save this plan and go to its first step' }));
     row.appendChild(button('Save for later', () => { keep(); render(); }, { title: 'Save this plan to your plans without starting it' }));
     row.appendChild(button('Discard', () => { ui.preview = null; render(); }, { cls: 'plan-btn-ghost', title: 'Throw this plan away — it was never saved' }));
+    row.appendChild(jsonButton(plan));
     box.appendChild(row);
     body.appendChild(box);
 }
@@ -891,6 +893,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     }
     const titleRow = el('div', 'plan-title-row');
     titleRow.appendChild(elMath('div', 'plan-title', crumbs[crumbs.length - 1]?.title ?? root.title));
+    titleRow.appendChild(jsonButton(root));
     titleRow.appendChild(button('All plans', () => { ui.mode = 'list'; render(); },
         { cls: 'plan-btn-ghost plan-all-btn', title: 'See all your plans' }));
     head.appendChild(titleRow);
@@ -1185,6 +1188,11 @@ function listIcon(icon: string, title: string, onClick: () => void, cls = ''): H
     return b;
 }
 
+/** The plan as it is kept, walk and answers included, in the app's JSON viewer. */
+function jsonButton(p: LearningPlan): HTMLButtonElement {
+    return listIcon(BRACES_ICON, 'Show this plan as JSON', () => showJson(p, 'Learning plan JSON'));
+}
+
 function renderList(body: HTMLElement): void {
     const all = [...plans.values()].sort((a, b) => b.updatedAt - a.updatedAt);
     // One slim row: the AI planner, the search, then the by-hand and file tools as icons.
@@ -1283,6 +1291,7 @@ function planRow(p: LearningPlan): HTMLElement {
     actions.appendChild(ui.confirmRestart === p.id
         ? button('Restart?', () => restart(p.id), { cls: 'plan-btn-armed plan-btn-small', title: 'Click again to reset this plan\'s progress and start from step 1' })
         : listIcon(ICON_RESTART, 'Restart: start this plan over from step 1 (asks you to click again)', () => restart(p.id)));
+    actions.appendChild(jsonButton(p));
     actions.appendChild(listIcon(ICON_EXPORT, 'Export this plan as a file, to back up or share', () => exportAll([p.id])));
     actions.appendChild(ui.confirmDelete === p.id
         ? button('Delete?', () => deletePlan(p.id), { cls: 'plan-btn-danger plan-btn-armed plan-btn-small', title: 'Click again to delete this plan for good' })

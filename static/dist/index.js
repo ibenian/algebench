@@ -72416,6 +72416,8 @@ function _findPathAtLine(line, pathLineMap) {
 	}
 	return bestPath;
 }
+/** Show any JSON value in the viewer, under its own title. Set up with the viewer. */
+var showJson = () => {};
 function setupJsonViewer() {
 	const btn = document.getElementById("btn-show-json");
 	const overlay = document.getElementById("json-viewer-overlay");
@@ -72635,20 +72637,34 @@ function setupJsonViewer() {
 		const offset = range.startContainer === textNode ? range.startOffset : 0;
 		setActiveTreeItem(_findPathAtLine(content.textContent.substring(0, offset).split("\n").length - 1, _pathLineMap));
 	});
+	const titleEl = document.querySelector("#json-viewer-header > span");
+	const fill = (json, title) => {
+		if (titleEl) titleEl.textContent = title;
+		_jsonLineHeight = 0;
+		const { text, pathLineMap } = _buildJsonWithLineMap(json);
+		content.textContent = text;
+		buildLineOffsets(text);
+		_pathLineMap = pathLineMap;
+		if (treePanel) _renderJsonTree(treePanel, json);
+		resetTreeSearch();
+	};
+	showJson = (json, title) => {
+		for (const bar of [
+			issuesPanel,
+			importsBar,
+			summaryBar
+		]) bar?.classList.add("hidden");
+		fill(json, title);
+		overlay.classList.remove("hidden");
+	};
 	btn.addEventListener("click", () => {
 		if (issuesPanel) issuesPanel.classList.add("hidden");
 		let json;
 		if (browserState.lessonSpec) json = browserState.lessonSpec;
 		else if (browserState.currentSpec) json = browserState.currentSpec;
-		_jsonLineHeight = 0;
-		if (json) {
-			const { text, pathLineMap } = _buildJsonWithLineMap(json);
-			content.textContent = text;
-			buildLineOffsets(text);
-			_pathLineMap = pathLineMap;
-			if (treePanel) _renderJsonTree(treePanel, json);
-			resetTreeSearch();
-		} else {
+		if (json) fill(json, "Scene JSON");
+		else {
+			if (titleEl) titleEl.textContent = "Scene JSON";
 			content.textContent = "// No scene loaded";
 			buildLineOffsets("// No scene loaded");
 			_pathLineMap = {};
@@ -74801,6 +74817,7 @@ function renderPreview(body) {
 		cls: "plan-btn-ghost",
 		title: "Throw this plan away — it was never saved"
 	}));
+	row.appendChild(jsonButton(plan));
 	box.appendChild(row);
 	body.appendChild(box);
 }
@@ -75056,6 +75073,7 @@ function renderWalk(root, body) {
 	}
 	const titleRow = el("div", "plan-title-row");
 	titleRow.appendChild(elMath("div", "plan-title", crumbs[crumbs.length - 1]?.title ?? root.title));
+	titleRow.appendChild(jsonButton(root));
 	titleRow.appendChild(button("All plans", () => {
 		ui.mode = "list";
 		render();
@@ -75376,6 +75394,10 @@ function listIcon(icon, title, onClick, cls = "") {
 	});
 	return b;
 }
+/** The plan as it is kept, walk and answers included, in the app's JSON viewer. */
+function jsonButton(p) {
+	return listIcon(BRACES_ICON, "Show this plan as JSON", () => showJson(p, "Learning plan JSON"));
+}
 function renderList(body) {
 	const all = [...plans.values()].sort((a, b) => b.updatedAt - a.updatedAt);
 	const top = el("div", "plan-list-toolbar");
@@ -75477,6 +75499,7 @@ function planRow(p) {
 		cls: "plan-btn-armed plan-btn-small",
 		title: "Click again to reset this plan's progress and start from step 1"
 	}) : listIcon(ICON_RESTART, "Restart: start this plan over from step 1 (asks you to click again)", () => restart(p.id)));
+	actions.appendChild(jsonButton(p));
 	actions.appendChild(listIcon(ICON_EXPORT, "Export this plan as a file, to back up or share", () => exportAll([p.id])));
 	actions.appendChild(ui.confirmDelete === p.id ? button("Delete?", () => deletePlan(p.id), {
 		cls: "plan-btn-danger plan-btn-armed plan-btn-small",

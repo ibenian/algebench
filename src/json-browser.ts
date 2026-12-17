@@ -528,6 +528,9 @@ function _findPathAtLine(line: number, pathLineMap: Record<string, number>): str
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Show any JSON value in the viewer, under its own title. Set up with the viewer. */
+export let showJson: (json: unknown, title: string) => void = () => {};
+
 export function setupJsonViewer(): void {
     const btn = document.getElementById('btn-show-json');
     const overlay = document.getElementById('json-viewer-overlay');
@@ -773,6 +776,24 @@ export function setupJsonViewer(): void {
         setActiveTreeItem(_findPathAtLine(lineNum, _pathLineMap));
     });
 
+    const titleEl = document.querySelector('#json-viewer-header > span');
+    const fill = (json: unknown, title: string): void => {
+        if (titleEl) titleEl.textContent = title;
+        _jsonLineHeight = 0; // reset cached line height
+        const { text, pathLineMap } = _buildJsonWithLineMap(json);
+        content.textContent = text;
+        buildLineOffsets(text);
+        _pathLineMap = pathLineMap;
+        if (treePanel) _renderJsonTree(treePanel, json);
+        resetTreeSearch();
+    };
+    showJson = (json, title) => {
+        // The lesson's own bars (imports, counts, JavaScript found in it) say nothing about other data.
+        for (const bar of [issuesPanel, importsBar, summaryBar]) bar?.classList.add('hidden');
+        fill(json, title);
+        overlay.classList.remove('hidden');
+    };
+
     btn.addEventListener('click', () => {
         if (issuesPanel) issuesPanel.classList.add('hidden');
         let json;
@@ -781,16 +802,10 @@ export function setupJsonViewer(): void {
         } else if (browserState.currentSpec) {
             json = browserState.currentSpec;
         }
-        // Build JSON text with line map and render tree
-        _jsonLineHeight = 0; // reset cached line height
         if (json) {
-            const { text, pathLineMap } = _buildJsonWithLineMap(json);
-            content.textContent = text;
-            buildLineOffsets(text);
-            _pathLineMap = pathLineMap;
-            if (treePanel) _renderJsonTree(treePanel, json);
-            resetTreeSearch();
+            fill(json, 'Scene JSON');
         } else {
+            if (titleEl) titleEl.textContent = 'Scene JSON';
             content.textContent = '// No scene loaded';
             buildLineOffsets('// No scene loaded');
             _pathLineMap = {};
