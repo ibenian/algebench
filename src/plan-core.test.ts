@@ -722,6 +722,19 @@ test('navigableView keeps real camera-view keys, which are names, not tokens', (
     assert.equal(navigableView({ builtin: L, cv: 7 } as unknown as ViewState).cv, undefined);
 });
 
+test('navigableView keeps the Code tab\'s view, and only one it has', () => {
+    assert.equal(navigableView({ builtin: L, code: 'structure' }).code, 'structure');
+    for (const code of ['nowhere', '', 7]) assert.equal(navigableView({ builtin: L, code } as unknown as ViewState).code, undefined);
+});
+
+test('coming back to a step opens the Code tab\'s view it was left on', () => {
+    const { root, lookup, save } = fixture();
+    let p = save(startPlan(root, lookup, 1));
+    p = save(recordView(p, lookup, { ...view(root, 's1'), code: 'structure' }, 2));
+    p = save(forward(p, lookup, 3));
+    assert.equal(back(p, lookup, 4).go!.code, 'structure');
+});
+
 test('the proposal\'s sample export imports cleanly', () => {
     const r = parsePlanFile(readFileSync('docs/proposals/learning-plan-sample.json', 'utf8'));
     assert.deepEqual(r.errors, []);

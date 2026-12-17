@@ -873,6 +873,9 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     const innerId = crumbs[crumbs.length - 1]?.planId;
     const inner = innerId === root.id ? root : findInner(root, innerId);
     const home = homeLesson(root);
+    // The plan as it is when a button is clicked: follow() saves where the learner is on the step without a render,
+    // so acting on `root` (the plan as drawn) would write that back out of it.
+    const live = (): LearningPlan => plans.get(root.id) ?? root;
 
     // What differs from step to step scrolls in `top`; the navigator, the steps and the tools stay at the
     // bottom of the panel, so a row doesn't move from under the pointer as steps are clicked.
@@ -949,17 +952,17 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         const off = el('div', 'plan-offstep', unreached.missing === 'lesson'
             ? `The lesson “${lessonName(cur.ref.lesson, cur.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.`
             : 'This step couldn’t be found. The lesson may have changed.');
-        off.appendChild(button('Try again', () => apply({ changed: [], go: resumeView(cur) }), { cls: 'plan-btn-link', title: 'Try to open this step again' }));
+        off.appendChild(button('Try again', () => apply({ changed: [], go: resumeView(currentStep(live(), lookup) ?? cur) }), { cls: 'plan-btn-link', title: 'Try to open this step again' }));
         body.appendChild(off);
     } else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.ref.lesson !== currentBuiltin()) {
         const off = el('div', 'plan-offstep', 'This step isn’t open yet.');
-        off.appendChild(button('Open lesson', () => apply(jumpTo(root, lookup, cur.id, now())),
+        off.appendChild(button('Open lesson', () => apply(jumpTo(live(), lookup, cur.id, now())),
             { cls: 'plan-btn-primary plan-btn-icon', icon: ICON_OPEN, iconAfter: true, title: `Open this step in the lesson ${elsewhere}` }));
         body.appendChild(off);
     } else if (!ui.onStep && cur && hasPlace(cur)) {
         // Only a step with a place in a lesson can be wandered off.
         const off = el('div', 'plan-offstep', 'You’re exploring off the plan.');
-        off.appendChild(button('Back to step', () => apply({ changed: [], go: resumeView(cur) }), { cls: 'plan-btn-link', title: 'Go back to where you were on the current plan step' }));
+        off.appendChild(button('Back to step', () => apply({ changed: [], go: resumeView(currentStep(live(), lookup) ?? cur) }), { cls: 'plan-btn-link', title: 'Go back to where you were on the current plan step' }));
         body.appendChild(off);
     }
 
@@ -967,12 +970,12 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     const depth = crumbs.length;
     // Back has nowhere to go on step 1; leaving the plan is Return / Leave.
     const atStart = crumbs[crumbs.length - 1]?.stepNumber === 1;
-    nav.appendChild(iconButton('Back', ICON_BACK, () => apply(back(root, lookup, now())), {
+    nav.appendChild(iconButton('Back', ICON_BACK, () => apply(back(live(), lookup, now())), {
         title: atStart ? `This is the first step — use ${depth > 1 ? 'Return' : 'Leave'} to go back to where you came from` : 'Previous step',
         disabled: atStart,
     }));
     if (cur?.kind === 'subplan' && ('nested' in cur.sub || plans.has(cur.sub.planId))) {
-        nav.appendChild(button('Enter', () => apply(enter(root, lookup, captureViewState({ includeCamera: true }), now())),
+        nav.appendChild(button('Enter', () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now())),
             { cls: 'plan-btn-primary', title: 'Go into this sub-plan', icon: ICON_ENTER, iconAfter: true }));
     }
     // On the last step, Forward doesn't go forward: in a sub-plan it completes
@@ -998,7 +1001,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     const fwd = button(fwdLabel, () => {
         // Finishing a sub-plan's last step takes the learner back out of it.
         if (atEnd && depth > 1) ui.returnedFrom = { title: last.title, finished: true };
-        apply(forward(root, lookup, now(), { skip: !!unreached }));
+        apply(forward(live(), lookup, now(), { skip: !!unreached }));
     },
         { cls: `plan-nav-main${cur?.kind === 'subplan' || undone || proposal ? '' : ' plan-btn-primary'}`,
           title: offStep ? 'Open this step first, then mark it done' : fwdTitle + aheadNote,
@@ -1008,7 +1011,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     nav.appendChild(fwd);
     nav.appendChild(iconButton(depth > 1 ? 'Return' : 'Leave', ICON_RETURN, () => {
         if (depth > 1) ui.returnedFrom = { title: crumbs[crumbs.length - 1]!.title, finished: false };
-        const r = returnUp(root, lookup, now());
+        const r = returnUp(live(), lookup, now());
         if (depth <= 1) { setActive(null); ui.mode = 'list'; }
         apply(r);
     }, { title: depth > 1 ? 'Return: leave this sub-plan without finishing it, back to where you entered it' : 'Leave: stop walking this plan (it stays saved) and go back to where you started' }));
@@ -1049,14 +1052,14 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
             if (chip) jump.appendChild(chip);
             jump.title = s.why || s.title;
             jump.setAttribute('aria-label', `${s.title} — ${STATE_LABEL[shown] ?? shown}, ${KIND_LABEL[s.kind] ?? s.kind}${chip ? `, in the lesson ${chip.textContent}` : ''}`);
-            const open = (): void => apply(jumpTo(root, lookup, s.id, now()));
+            const open = (): void => apply(jumpTo(live(), lookup, s.id, now()));
             // Another lesson is opened by its arrow; the row only selects the step, unless that lesson is already open.
-            jump.addEventListener('click', () => (chip && 'ref' in s && s.ref.lesson !== currentBuiltin() ? select(root, s.id) : open()));
+            jump.addEventListener('click', () => (chip && 'ref' in s && s.ref.lesson !== currentBuiltin() ? select(live(), s.id) : open()));
             li.appendChild(jump);
             if (chip) li.appendChild(rowArrow(ICON_OPEN, `Open this step in the lesson ${chip.textContent}`, s, open));
             if (s.kind === 'subplan' && ('nested' in s.sub || plans.has(s.sub.planId))) {
                 li.appendChild(rowArrow(ICON_ENTER, 'Enter: go into this sub-plan', s,
-                    () => apply(enter(root, lookup, captureViewState({ includeCamera: true }), now(), s.id))));
+                    () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now(), s.id))));
             }
             if (inner.steps.length > 1) {
                 // Reorder: one place up or down (the step keeps its id, so the
@@ -1190,7 +1193,7 @@ function listIcon(icon: string, title: string, onClick: () => void, cls = ''): H
 
 /** The plan as it is kept, walk and answers included, in the app's JSON viewer. */
 function jsonButton(p: LearningPlan): HTMLButtonElement {
-    return listIcon(BRACES_ICON, 'Show this plan as JSON', () => showJson(p, 'Learning plan JSON'));
+    return listIcon(BRACES_ICON, 'Show this plan as JSON', () => showJson(plans.get(p.id) ?? p, 'Learning plan JSON'));
 }
 
 function renderList(body: HTMLElement): void {
@@ -1870,8 +1873,8 @@ let followTimer: ReturnType<typeof setTimeout> | null = null;
  * to another plan step the learner reached, or notes they wandered off.
  */
 /** Presentation-only changes: they adjust the view of a step, never pick another. */
-const PRESENTATION_EVENTS = new Set(['algebench:sliderchange', 'algebench:camerachange']);
-/** Whether a navigation (not just a slider or camera move) happened since the last follow check. */
+const PRESENTATION_EVENTS = new Set(['algebench:sliderchange', 'algebench:camerachange', 'algebench:codetabchange']);
+/** Whether a navigation (not just a slider, camera or Code tab change) happened since the last follow check. */
 let followNavigated = false;
 
 /** `ev` is what moved; none means a re-check that keeps what's been seen so far. */
@@ -1895,7 +1898,7 @@ function follow(ev?: Event): void {
         const on = currentStep(root, lookup);
         if (stayed && on && !hasPlace(on)) return;
         const r = recordView(root, lookup, here, now());
-        // Only sliders or the camera moved: the current step's resume view is
+        // Only sliders, the camera or the Code tab changed: the current step's resume view is
         // updated, but the plan never follows to another step for that (from a
         // sub-plan or glossary step it would match an earlier scene step).
         if (!navigated && r.moved) return;
@@ -1964,7 +1967,7 @@ export function planBootDone(): void {
 /** The events that mean the learner (or a load) moved the view. */
 const FOLLOW_EVENTS = ['algebench:navchange', 'algebench:proofchange', 'algebench:viewchange',
     'algebench:selectionchange', 'algebench:sliderchange', 'algebench:panelchange',
-    'algebench:camerachange'] as const;
+    'algebench:camerachange', 'algebench:codetabchange'] as const;
 
 /** Wire the Plan button, restore the plan being walked, and follow navigation. */
 export async function setupPlanUi(): Promise<void> {

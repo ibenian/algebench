@@ -287,6 +287,18 @@ export function setupCodePanel(): void {
         tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';animPane.hidden=topView!=='animation';
         if(topView==='tree')renderExecTree();
         if(topView==='structure')renderStructurePane();
+        announceView();
+    }
+    // The view the Code tab shows (codePanelView), told when it changes: a learning plan keeps it with the step. The
+    // side dock opens, closes and changes tabs elsewhere, so their classes are watched.
+    let announced=codePanelView();
+    function announceView(){
+        const now=codePanelView();
+        if(now===announced)return;
+        announced=now;window.dispatchEvent(new CustomEvent('algebench:codetabchange'));
+    }
+    for(const el of [document.getElementById('scene-dock-panel'),document.querySelector('.dock-tab[data-dock-tab="code"]')]){
+        if(el)new MutationObserver(announceView).observe(el,{attributes:true,attributeFilter:['class']});
     }
     let recipeUnask:(()=>void)|null=null;
     // The recipe as drawn, for a walk-through to point at (presenter.ts): an illustration with the id `recipe`.

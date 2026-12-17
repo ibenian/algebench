@@ -22749,6 +22749,202 @@ function updateJsTrustPill() {
 	} : null;
 	pill.style.cursor = pillClickable ? "pointer" : "";
 }
+//#endregion
+//#region src/view-state.ts
+var CAM_DECIMALS = 4;
+var DEFAULT_UP = [
+	0,
+	1,
+	0
+];
+var CV_MAX_LEN$1 = 64;
+/** The Code tab's views (code-panel.ts), as `?code=` names them. */
+var CODE_VIEWS = [
+	"files",
+	"tree",
+	"structure",
+	"animation"
+];
+/** Round to `dp` decimals and stringify, dropping trailing zeros. */
+function fmtNum(n, dp = CAM_DECIMALS) {
+	if (!Number.isFinite(n)) return "0";
+	const f = Math.pow(10, dp);
+	return String(Math.round(n * f) / f);
+}
+function encMin(v) {
+	return encodeURIComponent(String(v)).replace(/%2C/gi, ",").replace(/%7E/gi, "~");
+}
+function buildQuery(pairs) {
+	return pairs.filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `${k}=${encMin(v)}`).join("&");
+}
+/**
+* Stable slug from a human title: lowercase, non-alphanumerics -> '-',
+* collapse/trim hyphens. Empty input yields ''.
+*/
+function slugify(title) {
+	return String(title == null ? "" : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+/**
+* Deterministic, collision-free ids for an array of {id?, title?} — how the
+* `sc=` / `st=` / `ps=` params resolve (id -> slug(title) -> index). Mirrored by
+* `build_ids` in backend/lesson_ids.py.
+*/
+function buildIds(items, titleKey) {
+	const used = /* @__PURE__ */ new Set();
+	return (items || []).map((it, i) => {
+		let base = it && it.id ? String(it.id) : slugify(it && it[titleKey]);
+		if (!base) base = String(i);
+		let id = base, n = 2;
+		while (used.has(id)) id = `${base}-${n++}`;
+		used.add(id);
+		return id;
+	});
+}
+/** Encode camera to compact `px,py,pz,tx,ty,tz[,ux,uy,uz]` (data-space). */
+function encodeCamera(cam) {
+	if (!cam || !Array.isArray(cam.position) || !Array.isArray(cam.target)) return "";
+	const p = cam.position, t = cam.target;
+	const nums = [
+		p[0],
+		p[1],
+		p[2],
+		t[0],
+		t[1],
+		t[2]
+	];
+	const up = Array.isArray(cam.up) ? cam.up : null;
+	if (up && !(up[0] === DEFAULT_UP[0] && up[1] === DEFAULT_UP[1] && up[2] === DEFAULT_UP[2])) nums.push(up[0], up[1], up[2]);
+	return nums.map((n) => fmtNum(Number(n))).join(",");
+}
+/** Decode `px,py,pz,tx,ty,tz[,ux,uy,uz]` back to a camera object, or null. */
+function decodeCamera(str) {
+	if (!str) return null;
+	const segs = String(str).split(",");
+	if (segs.length !== 6 && segs.length !== 9) return null;
+	if (segs.some((s) => s.trim() === "")) return null;
+	const parts = segs.map(Number);
+	if (parts.some((n) => !Number.isFinite(n))) return null;
+	const cam = {
+		position: [
+			parts[0],
+			parts[1],
+			parts[2]
+		],
+		target: [
+			parts[3],
+			parts[4],
+			parts[5]
+		]
+	};
+	if (parts.length === 9) cam.up = [
+		parts[6],
+		parts[7],
+		parts[8]
+	];
+	return cam;
+}
+/** Serialize a ViewState to a query string (no leading '?'). */
+function serializeViewState(vs) {
+	if (!vs) return "";
+	const pairs = [];
+	if (vs.builtin) pairs.push(["builtin", vs.builtin]);
+	else if (vs.scene) pairs.push(["scene", vs.scene]);
+	if (vs.view && vs.view !== "scene") pairs.push(["view", vs.view]);
+	if (vs.panel && vs.panel !== "doc") pairs.push(["panel", vs.panel]);
+	if (vs.code && CODE_VIEWS.includes(vs.code)) pairs.push(["code", vs.code]);
+	if (vs.pp) pairs.push(["pp", "1"]);
+	if (vs.dock === true) pairs.push(["dock", "1"]);
+	if (vs.sc != null && vs.sc !== "") pairs.push(["sc", vs.sc]);
+	if (vs.st != null && vs.st !== "") pairs.push(["st", vs.st]);
+	if (vs.pf != null && vs.pf !== "") pairs.push(["pf", vs.pf]);
+	if (vs.ps != null && vs.ps !== "") pairs.push(["ps", vs.ps]);
+	if (vs.fa != null && vs.fa !== "") pairs.push(["fa", vs.fa]);
+	if (Array.isArray(vs.nodes) && vs.nodes.length) pairs.push(["nodes", vs.nodes.map((id) => String(id)).join(",")]);
+	if (vs.sliders && typeof vs.sliders === "object") {
+		const packed = Object.entries(vs.sliders).filter(([, val]) => Number.isFinite(Number(val))).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([id, val]) => `${id}~${fmtNum(Number(val))}`).join(",");
+		if (packed) pairs.push(["sl", packed]);
+	}
+	if (vs.cv) pairs.push(["cv", vs.cv]);
+	if (vs.proj && vs.proj !== "perspective") pairs.push(["proj", vs.proj]);
+	if (Number.isFinite(vs.oz)) pairs.push(["oz", fmtNum(vs.oz)]);
+	if (vs.cam) {
+		const enc = encodeCamera(vs.cam);
+		if (enc) pairs.push(["cam", enc]);
+	}
+	return buildQuery(pairs);
+}
+/** Parse a query string (or URLSearchParams) into a ViewState. */
+function parseViewState(search) {
+	let params;
+	if (search instanceof URLSearchParams) params = search;
+	else {
+		const s = String(search == null ? "" : search).replace(/^\?/, "");
+		params = new URLSearchParams(s);
+	}
+	const vs = {};
+	const builtin = params.get("builtin");
+	const scene = params.get("scene");
+	if (builtin) vs.builtin = builtin;
+	else if (scene) vs.scene = scene;
+	const view = params.get("view");
+	if (view) vs.view = view;
+	const panel = params.get("panel");
+	if (panel) vs.panel = panel;
+	const code = params.get("code");
+	if (code) vs.code = CODE_VIEWS.includes(code) ? code : "files";
+	const aa = params.get("aa");
+	if (aa) vs.aa = String(aa).slice(0, 2e3);
+	const pa = params.get("pa");
+	if (pa && /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(pa)) vs.pa = pa;
+	const pas = params.get("pas");
+	if (pas != null && /^\d{1,4}$/.test(pas)) vs.pas = Number(pas);
+	const pp = params.get("pp");
+	if (pp === "1" || pp === "true") vs.pp = true;
+	const dock = params.get("dock");
+	if (dock === "1" || dock === "true") vs.dock = true;
+	else if (dock === "0" || dock === "false") vs.dock = false;
+	const sc = params.get("sc");
+	const st = params.get("st");
+	const pf = params.get("pf");
+	const ps = params.get("ps");
+	if (sc) vs.sc = sc;
+	if (st) vs.st = st;
+	if (pf) vs.pf = pf;
+	if (ps) vs.ps = ps;
+	const fa = params.get("fa");
+	if (fa) vs.fa = String(fa).slice(0, 200);
+	const fax = params.get("fax");
+	if (fax) vs.fax = String(fax).slice(0, 1e3);
+	const nodes = params.get("nodes");
+	if (nodes) {
+		const ids = nodes.split(",").map((s) => s.trim()).filter(Boolean);
+		if (ids.length) vs.nodes = ids;
+	}
+	const sl = params.get("sl");
+	if (sl) {
+		const sliders = {};
+		for (const pair of sl.split(",")) {
+			const idx = pair.indexOf("~");
+			if (idx <= 0) continue;
+			const id = pair.slice(0, idx);
+			const val = Number(pair.slice(idx + 1));
+			if (id && Number.isFinite(val)) sliders[id] = val;
+		}
+		if (Object.keys(sliders).length) vs.sliders = sliders;
+	}
+	const cv = params.get("cv");
+	if (cv && cv.length <= CV_MAX_LEN$1) vs.cv = cv;
+	const proj = params.get("proj");
+	if (proj) vs.proj = proj;
+	const oz = params.get("oz");
+	if (oz != null && oz !== "") {
+		const n = Number(oz);
+		if (Number.isFinite(n)) vs.oz = n;
+	}
+	const cam = decodeCamera(params.get("cam"));
+	if (cam) vs.cam = cam;
+	return vs;
+}
 /** A step that opens somewhere in a lesson (a glossary term only names a lesson). */
 function hasPlace(step) {
 	return step.kind !== "subplan" && step.kind !== "assessment" && step.kind !== "glossary";
@@ -22788,7 +22984,7 @@ function viewMatchesRef(view, ref) {
 /** Ids and enum-ish values that end up in selectors and lookups: a plain token. */
 var TOKEN$1 = /^[A-Za-z0-9_.:-]{1,200}$/;
 /** Longest camera-view key kept — the same bound parseViewState applies to `cv`. */
-var CV_MAX_LEN$1 = 64;
+var CV_MAX_LEN = 64;
 /** A built-in lesson id: plain-token path segments, e.g. "eigenvalues" or
 *  "draft/chart-demo" — no empty, dot-leading or traversal segments. */
 var LESSON_ID = /^(?=.{1,200}$)[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/;
@@ -22822,7 +23018,8 @@ function navigableView(view) {
 		const val = src[k];
 		if (typeof val === "string" && TOKEN$1.test(val)) v[k] = val;
 	}
-	if (typeof src.cv === "string" && src.cv.length > 0 && src.cv.length <= CV_MAX_LEN$1) v.cv = src.cv;
+	if (typeof src.cv === "string" && src.cv.length > 0 && src.cv.length <= CV_MAX_LEN) v.cv = src.cv;
+	if (CODE_VIEWS.includes(src.code)) v.code = src.code;
 	if (typeof src.pp === "boolean") v.pp = src.pp;
 	if (typeof src.dock === "boolean") v.dock = src.dock;
 	if (Number.isFinite(src.oz) && src.oz > 0) v.oz = src.oz;
@@ -37881,7 +38078,19 @@ function setupCodePanel() {
 		animPane.hidden = topView !== "animation";
 		if (topView === "tree") renderExecTree();
 		if (topView === "structure") renderStructurePane();
+		announceView();
 	}
+	let announced = codePanelView();
+	function announceView() {
+		const now = codePanelView();
+		if (now === announced) return;
+		announced = now;
+		window.dispatchEvent(new CustomEvent("algebench:codetabchange"));
+	}
+	for (const el of [document.getElementById("scene-dock-panel"), document.querySelector(".dock-tab[data-dock-tab=\"code\"]")]) if (el) new MutationObserver(announceView).observe(el, {
+		attributes: true,
+		attributeFilter: ["class"]
+	});
 	let recipeUnask = null;
 	let drawnRecipeIll = null;
 	const stepDiagram = () => stepIllustration(state.lessonSpec, state.currentSceneIndex, state.currentStepIndex);
@@ -51466,202 +51675,6 @@ function kgModeAsk(p, subject) {
 		display: p.displayOn(subject),
 		context: KG_ASK_CONTEXT
 	};
-}
-//#endregion
-//#region src/view-state.ts
-var CAM_DECIMALS = 4;
-var DEFAULT_UP = [
-	0,
-	1,
-	0
-];
-var CV_MAX_LEN = 64;
-/** The Code tab's views (code-panel.ts), as `?code=` names them. */
-var CODE_VIEWS = [
-	"files",
-	"tree",
-	"structure",
-	"animation"
-];
-/** Round to `dp` decimals and stringify, dropping trailing zeros. */
-function fmtNum(n, dp = CAM_DECIMALS) {
-	if (!Number.isFinite(n)) return "0";
-	const f = Math.pow(10, dp);
-	return String(Math.round(n * f) / f);
-}
-function encMin(v) {
-	return encodeURIComponent(String(v)).replace(/%2C/gi, ",").replace(/%7E/gi, "~");
-}
-function buildQuery(pairs) {
-	return pairs.filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `${k}=${encMin(v)}`).join("&");
-}
-/**
-* Stable slug from a human title: lowercase, non-alphanumerics -> '-',
-* collapse/trim hyphens. Empty input yields ''.
-*/
-function slugify(title) {
-	return String(title == null ? "" : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-}
-/**
-* Deterministic, collision-free ids for an array of {id?, title?} — how the
-* `sc=` / `st=` / `ps=` params resolve (id -> slug(title) -> index). Mirrored by
-* `build_ids` in backend/lesson_ids.py.
-*/
-function buildIds(items, titleKey) {
-	const used = /* @__PURE__ */ new Set();
-	return (items || []).map((it, i) => {
-		let base = it && it.id ? String(it.id) : slugify(it && it[titleKey]);
-		if (!base) base = String(i);
-		let id = base, n = 2;
-		while (used.has(id)) id = `${base}-${n++}`;
-		used.add(id);
-		return id;
-	});
-}
-/** Encode camera to compact `px,py,pz,tx,ty,tz[,ux,uy,uz]` (data-space). */
-function encodeCamera(cam) {
-	if (!cam || !Array.isArray(cam.position) || !Array.isArray(cam.target)) return "";
-	const p = cam.position, t = cam.target;
-	const nums = [
-		p[0],
-		p[1],
-		p[2],
-		t[0],
-		t[1],
-		t[2]
-	];
-	const up = Array.isArray(cam.up) ? cam.up : null;
-	if (up && !(up[0] === DEFAULT_UP[0] && up[1] === DEFAULT_UP[1] && up[2] === DEFAULT_UP[2])) nums.push(up[0], up[1], up[2]);
-	return nums.map((n) => fmtNum(Number(n))).join(",");
-}
-/** Decode `px,py,pz,tx,ty,tz[,ux,uy,uz]` back to a camera object, or null. */
-function decodeCamera(str) {
-	if (!str) return null;
-	const segs = String(str).split(",");
-	if (segs.length !== 6 && segs.length !== 9) return null;
-	if (segs.some((s) => s.trim() === "")) return null;
-	const parts = segs.map(Number);
-	if (parts.some((n) => !Number.isFinite(n))) return null;
-	const cam = {
-		position: [
-			parts[0],
-			parts[1],
-			parts[2]
-		],
-		target: [
-			parts[3],
-			parts[4],
-			parts[5]
-		]
-	};
-	if (parts.length === 9) cam.up = [
-		parts[6],
-		parts[7],
-		parts[8]
-	];
-	return cam;
-}
-/** Serialize a ViewState to a query string (no leading '?'). */
-function serializeViewState(vs) {
-	if (!vs) return "";
-	const pairs = [];
-	if (vs.builtin) pairs.push(["builtin", vs.builtin]);
-	else if (vs.scene) pairs.push(["scene", vs.scene]);
-	if (vs.view && vs.view !== "scene") pairs.push(["view", vs.view]);
-	if (vs.panel && vs.panel !== "doc") pairs.push(["panel", vs.panel]);
-	if (vs.code && CODE_VIEWS.includes(vs.code)) pairs.push(["code", vs.code]);
-	if (vs.pp) pairs.push(["pp", "1"]);
-	if (vs.dock === true) pairs.push(["dock", "1"]);
-	if (vs.sc != null && vs.sc !== "") pairs.push(["sc", vs.sc]);
-	if (vs.st != null && vs.st !== "") pairs.push(["st", vs.st]);
-	if (vs.pf != null && vs.pf !== "") pairs.push(["pf", vs.pf]);
-	if (vs.ps != null && vs.ps !== "") pairs.push(["ps", vs.ps]);
-	if (vs.fa != null && vs.fa !== "") pairs.push(["fa", vs.fa]);
-	if (Array.isArray(vs.nodes) && vs.nodes.length) pairs.push(["nodes", vs.nodes.map((id) => String(id)).join(",")]);
-	if (vs.sliders && typeof vs.sliders === "object") {
-		const packed = Object.entries(vs.sliders).filter(([, val]) => Number.isFinite(Number(val))).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([id, val]) => `${id}~${fmtNum(Number(val))}`).join(",");
-		if (packed) pairs.push(["sl", packed]);
-	}
-	if (vs.cv) pairs.push(["cv", vs.cv]);
-	if (vs.proj && vs.proj !== "perspective") pairs.push(["proj", vs.proj]);
-	if (Number.isFinite(vs.oz)) pairs.push(["oz", fmtNum(vs.oz)]);
-	if (vs.cam) {
-		const enc = encodeCamera(vs.cam);
-		if (enc) pairs.push(["cam", enc]);
-	}
-	return buildQuery(pairs);
-}
-/** Parse a query string (or URLSearchParams) into a ViewState. */
-function parseViewState(search) {
-	let params;
-	if (search instanceof URLSearchParams) params = search;
-	else {
-		const s = String(search == null ? "" : search).replace(/^\?/, "");
-		params = new URLSearchParams(s);
-	}
-	const vs = {};
-	const builtin = params.get("builtin");
-	const scene = params.get("scene");
-	if (builtin) vs.builtin = builtin;
-	else if (scene) vs.scene = scene;
-	const view = params.get("view");
-	if (view) vs.view = view;
-	const panel = params.get("panel");
-	if (panel) vs.panel = panel;
-	const code = params.get("code");
-	if (code) vs.code = CODE_VIEWS.includes(code) ? code : "files";
-	const aa = params.get("aa");
-	if (aa) vs.aa = String(aa).slice(0, 2e3);
-	const pa = params.get("pa");
-	if (pa && /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(pa)) vs.pa = pa;
-	const pas = params.get("pas");
-	if (pas != null && /^\d{1,4}$/.test(pas)) vs.pas = Number(pas);
-	const pp = params.get("pp");
-	if (pp === "1" || pp === "true") vs.pp = true;
-	const dock = params.get("dock");
-	if (dock === "1" || dock === "true") vs.dock = true;
-	else if (dock === "0" || dock === "false") vs.dock = false;
-	const sc = params.get("sc");
-	const st = params.get("st");
-	const pf = params.get("pf");
-	const ps = params.get("ps");
-	if (sc) vs.sc = sc;
-	if (st) vs.st = st;
-	if (pf) vs.pf = pf;
-	if (ps) vs.ps = ps;
-	const fa = params.get("fa");
-	if (fa) vs.fa = String(fa).slice(0, 200);
-	const fax = params.get("fax");
-	if (fax) vs.fax = String(fax).slice(0, 1e3);
-	const nodes = params.get("nodes");
-	if (nodes) {
-		const ids = nodes.split(",").map((s) => s.trim()).filter(Boolean);
-		if (ids.length) vs.nodes = ids;
-	}
-	const sl = params.get("sl");
-	if (sl) {
-		const sliders = {};
-		for (const pair of sl.split(",")) {
-			const idx = pair.indexOf("~");
-			if (idx <= 0) continue;
-			const id = pair.slice(0, idx);
-			const val = Number(pair.slice(idx + 1));
-			if (id && Number.isFinite(val)) sliders[id] = val;
-		}
-		if (Object.keys(sliders).length) vs.sliders = sliders;
-	}
-	const cv = params.get("cv");
-	if (cv && cv.length <= CV_MAX_LEN) vs.cv = cv;
-	const proj = params.get("proj");
-	if (proj) vs.proj = proj;
-	const oz = params.get("oz");
-	if (oz != null && oz !== "") {
-		const n = Number(oz);
-		if (Number.isFinite(n)) vs.oz = n;
-	}
-	const cam = decodeCamera(params.get("cam"));
-	if (cam) vs.cam = cam;
-	return vs;
 }
 //#endregion
 //#region src/ui.ts
@@ -74950,6 +74963,7 @@ function renderWalk(root, body) {
 	const innerId = crumbs[crumbs.length - 1]?.planId;
 	const inner = innerId === root.id ? root : findInner(root, innerId);
 	const home = homeLesson(root);
+	const live = () => plans.get(root.id) ?? root;
 	body.classList.add("plan-walk");
 	const top = el("div", "plan-top");
 	top.dataset.step = cur?.id ?? "";
@@ -75025,7 +75039,7 @@ function renderWalk(root, body) {
 		const off = el("div", "plan-offstep", unreached.missing === "lesson" ? `The lesson “${lessonName(cur.ref.lesson, cur.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.` : "This step couldn’t be found. The lesson may have changed.");
 		off.appendChild(button("Try again", () => apply({
 			changed: [],
-			go: resumeView(cur)
+			go: resumeView(currentStep(live(), lookup) ?? cur)
 		}), {
 			cls: "plan-btn-link",
 			title: "Try to open this step again"
@@ -75033,7 +75047,7 @@ function renderWalk(root, body) {
 		body.appendChild(off);
 	} else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.ref.lesson !== currentBuiltin()) {
 		const off = el("div", "plan-offstep", "This step isn’t open yet.");
-		off.appendChild(button("Open lesson", () => apply(jumpTo(root, lookup, cur.id, now())), {
+		off.appendChild(button("Open lesson", () => apply(jumpTo(live(), lookup, cur.id, now())), {
 			cls: "plan-btn-primary plan-btn-icon",
 			icon: ICON_OPEN,
 			iconAfter: true,
@@ -75044,7 +75058,7 @@ function renderWalk(root, body) {
 		const off = el("div", "plan-offstep", "You’re exploring off the plan.");
 		off.appendChild(button("Back to step", () => apply({
 			changed: [],
-			go: resumeView(cur)
+			go: resumeView(currentStep(live(), lookup) ?? cur)
 		}), {
 			cls: "plan-btn-link",
 			title: "Go back to where you were on the current plan step"
@@ -75054,11 +75068,11 @@ function renderWalk(root, body) {
 	const nav = el("div", "plan-nav");
 	const depth = crumbs.length;
 	const atStart = crumbs[crumbs.length - 1]?.stepNumber === 1;
-	nav.appendChild(iconButton("Back", ICON_BACK, () => apply(back(root, lookup, now())), {
+	nav.appendChild(iconButton("Back", ICON_BACK, () => apply(back(live(), lookup, now())), {
 		title: atStart ? `This is the first step — use ${depth > 1 ? "Return" : "Leave"} to go back to where you came from` : "Previous step",
 		disabled: atStart
 	}));
-	if (cur?.kind === "subplan" && ("nested" in cur.sub || plans.has(cur.sub.planId))) nav.appendChild(button("Enter", () => apply(enter(root, lookup, captureViewState({ includeCamera: true }), now())), {
+	if (cur?.kind === "subplan" && ("nested" in cur.sub || plans.has(cur.sub.planId))) nav.appendChild(button("Enter", () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now())), {
 		cls: "plan-btn-primary",
 		title: "Go into this sub-plan",
 		icon: ICON_ENTER,
@@ -75078,7 +75092,7 @@ function renderWalk(root, body) {
 			title: last.title,
 			finished: true
 		};
-		apply(forward(root, lookup, now(), { skip: !!unreached }));
+		apply(forward(live(), lookup, now(), { skip: !!unreached }));
 	}, {
 		cls: `plan-nav-main${cur?.kind === "subplan" || undone || proposal ? "" : " plan-btn-primary"}`,
 		title: offStep ? "Open this step first, then mark it done" : fwdTitle + aheadNote,
@@ -75093,7 +75107,7 @@ function renderWalk(root, body) {
 			title: crumbs[crumbs.length - 1].title,
 			finished: false
 		};
-		const r = returnUp(root, lookup, now());
+		const r = returnUp(live(), lookup, now());
 		if (depth <= 1) {
 			setActive(null);
 			ui.mode = "list";
@@ -75133,11 +75147,11 @@ function renderWalk(root, body) {
 			if (chip) jump.appendChild(chip);
 			jump.title = s.why || s.title;
 			jump.setAttribute("aria-label", `${s.title} — ${STATE_LABEL[shown] ?? shown}, ${KIND_LABEL[s.kind] ?? s.kind}${chip ? `, in the lesson ${chip.textContent}` : ""}`);
-			const open = () => apply(jumpTo(root, lookup, s.id, now()));
-			jump.addEventListener("click", () => chip && "ref" in s && s.ref.lesson !== currentBuiltin() ? select(root, s.id) : open());
+			const open = () => apply(jumpTo(live(), lookup, s.id, now()));
+			jump.addEventListener("click", () => chip && "ref" in s && s.ref.lesson !== currentBuiltin() ? select(live(), s.id) : open());
 			li.appendChild(jump);
 			if (chip) li.appendChild(rowArrow(ICON_OPEN, `Open this step in the lesson ${chip.textContent}`, s, open));
-			if (s.kind === "subplan" && ("nested" in s.sub || plans.has(s.sub.planId))) li.appendChild(rowArrow(ICON_ENTER, "Enter: go into this sub-plan", s, () => apply(enter(root, lookup, captureViewState({ includeCamera: true }), now(), s.id))));
+			if (s.kind === "subplan" && ("nested" in s.sub || plans.has(s.sub.planId))) li.appendChild(rowArrow(ICON_ENTER, "Enter: go into this sub-plan", s, () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now(), s.id))));
 			if (inner.steps.length > 1) {
 				const idx = inner.steps.indexOf(s);
 				for (const [delta, glyph, label] of [[
@@ -75288,7 +75302,7 @@ function listIcon(icon, title, onClick, cls = "") {
 }
 /** The plan as it is kept, walk and answers included, in the app's JSON viewer. */
 function jsonButton(p) {
-	return listIcon(BRACES_ICON, "Show this plan as JSON", () => showJson(p, "Learning plan JSON"));
+	return listIcon(BRACES_ICON, "Show this plan as JSON", () => showJson(plans.get(p.id) ?? p, "Learning plan JSON"));
 }
 function renderList(body) {
 	const all = [...plans.values()].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -75956,8 +75970,12 @@ var followTimer = null;
 * to another plan step the learner reached, or notes they wandered off.
 */
 /** Presentation-only changes: they adjust the view of a step, never pick another. */
-var PRESENTATION_EVENTS = /* @__PURE__ */ new Set(["algebench:sliderchange", "algebench:camerachange"]);
-/** Whether a navigation (not just a slider or camera move) happened since the last follow check. */
+var PRESENTATION_EVENTS = /* @__PURE__ */ new Set([
+	"algebench:sliderchange",
+	"algebench:camerachange",
+	"algebench:codetabchange"
+]);
+/** Whether a navigation (not just a slider, camera or Code tab change) happened since the last follow check. */
 var followNavigated = false;
 /** `ev` is what moved; none means a re-check that keeps what's been seen so far. */
 function follow(ev) {
@@ -76034,7 +76052,8 @@ var FOLLOW_EVENTS = [
 	"algebench:selectionchange",
 	"algebench:sliderchange",
 	"algebench:panelchange",
-	"algebench:camerachange"
+	"algebench:camerachange",
+	"algebench:codetabchange"
 ];
 /** Wire the Plan button, restore the plan being walked, and follow navigation. */
 async function setupPlanUi() {

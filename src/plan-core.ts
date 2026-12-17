@@ -27,7 +27,7 @@
 // `node --test` (plan-core.test.ts). Design: docs/proposals/learning-plan-proposal.md
 // ============================================================
 
-import type { ViewState } from '/view-state.js';
+import { CODE_VIEWS, type ViewState } from '/view-state.js';
 
 export const PLAN_SCHEMA_VERSION = 1;
 /** Frames deeper than this are refused, to keep the breadcrumb readable. */
@@ -262,6 +262,7 @@ export function navigableView(view: ViewState): ViewState {
         if (typeof val === 'string' && TOKEN.test(val)) v[k] = val;
     }
     if (typeof src.cv === 'string' && src.cv.length > 0 && src.cv.length <= CV_MAX_LEN) v.cv = src.cv;
+    if ((CODE_VIEWS as readonly unknown[]).includes(src.code)) v.code = src.code as string;
     if (typeof src.pp === 'boolean') v.pp = src.pp;
     if (typeof src.dock === 'boolean') v.dock = src.dock;
     // An orthographic scale is a half-height: zero or negative collapses or flips the view.
