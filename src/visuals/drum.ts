@@ -1,0 +1,207 @@
+import { batch } from "/visuals/parts.js";
+const tau = 2 * Math.PI;
+export function drum(
+  R: number,
+  surfaces: ReturnType<typeof import("/visuals/materials.js").surfaceLibrary>,
+) {
+  const root = new THREE.Group(),
+    deck = new THREE.Group();
+  root.add(deck);
+  const metal = surfaces.paintedMetal(),
+    glow = surfaces.lightStrip();
+  const box = new THREE.BoxGeometry();
+  const glass = batch(root, box, surfaces.warmGlass()),
+    panels = batch(root, box, metal),
+    lights = batch(root, box, glow);
+  const white = 0xc2cbd6,
+    dark = 0x273447,
+    gold = 0xffb454;
+  const N = Math.ceil((R * tau) / 5 / 8) * 8,
+    da = tau / N;
+  const segments = Math.max(256, N);
+  function ring(
+    r: number,
+    z: number,
+    w: number,
+    c: number,
+    lit = false,
+    parent = root,
+  ) {
+    const geo = new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(
+      Math.PI / 2,
+    );
+    const mat = (lit ? glow : metal).clone();
+    mat.color.setHex(c);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.z = z;
+    parent.add(mesh);
+  }
+  ring(R + 10, 0, 50, dark);
+  ring(R, 0, 50, 0x787e86);
+  ring(R - 6, 0, 50, 0x8792a2);
+  for (const sign of [-1, 1]) {
+    for (const [inner, outer] of [
+      [R - 6, R - 4],
+      [R - 0.7, R + 10],
+    ] as const) {
+      const face = new THREE.Mesh(
+        new THREE.RingGeometry(inner, outer, segments),
+        metal,
+      );
+      face.position.z = 25 * sign;
+      root.add(face);
+    }
+    for (const z of [2, 21, 24.6])
+      ring(R + 10.04, z * sign, 0.46, z === 21 ? 0xb37632 : dark);
+  }
+  for (let i = 0; i < N; i++) {
+    const a = i * da,
+      w = (R + 10) * da;
+    for (const side of [-1, 1]) {
+      for (const z of [5, 14, 23])
+        panels.add(
+          a,
+          R + 9.84,
+          z * side,
+          0.35,
+          w * 0.979,
+          z === 23 ? 3.8 : 8.85,
+          i % 5 === 0 ? 0x8994a4 : white,
+        );
+      panels.add(
+        a,
+        R + 4.6,
+        25 * side,
+        9.7,
+        w * 0.9,
+        0.32,
+        i % 4 === 0 ? 0x8192a5 : white,
+      );
+      panels.add(a, R - 2.5, 25 * side, 5, 0.38, 0.6, dark);
+      if (i % 6 !== 0)
+        glass.add(
+          a + da / 2,
+          R - 2.4,
+          24.98 * side,
+          2.85,
+          (R - 2.5) * da * 0.84,
+          0.08,
+          i % 3 ? gold : 0xce7832,
+        );
+      panels.add(a, R - 5.94, 13 * side, 0.28, (R - 6) * da * 0.96, 23, white);
+      if (i % 3 === 0)
+        panels.add(a, R + 10.1, side * 16, 0.65, w * 0.6, 3, dark);
+    }
+    panels.add(a, R + 10.01, 0, 0.1, w, 5, dark);
+    for (const z of [-1, 1])
+      lights.add(
+        a,
+        R + 10.11,
+        z,
+        0.12,
+        w * 0.76,
+        1.35,
+        i % 7 === 0 ? 0x694a37 : gold,
+      );
+  }
+  // Eight triangular lattice spans, with longitudinal rails and alternating braces.
+  const hub = Math.min(13, R * 0.27),
+    length = R - 6 - hub,
+    bays = Math.ceil(length / 6);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * tau) / 8;
+    for (const side of [-1, 1]) {
+      panels.add(a, hub + length / 2, side * 2, length, 1.1, 0.65, white);
+      for (let j = 0; j < bays; j++) {
+        const r = hub + ((j + 0.5) * length) / bays;
+        panels.add(
+          a,
+          r,
+          0,
+          Math.hypot(length / bays, 4),
+          0.42,
+          0.38,
+          0x93a8c1,
+          side * Math.atan2(4, length / bays),
+        );
+        if (side === 1) lights.add(a, r, 2.4, 0.5, 0.48, 0.1, gold);
+      }
+      panels.add(a, R - 6, 0, 4, 4, 6, dark);
+    }
+  }
+  for (const [r, z, w, c] of [
+    [1, 0, 29, white],
+    [0.88, 0, 34, dark],
+    [0.72, 0, 36, white],
+    [0.56, 0, 39, dark],
+    [0.38, 0, 40, 0x526179],
+  ] as const) {
+    const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(
+      Math.PI / 2,
+    );
+    const mat = metal.clone();
+    mat.color.setHex(c);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.z = z;
+    root.add(mesh);
+  }
+  for (let j = 0; j < 32; j++)
+    panels.add((j * tau) / 32, hub, 0, 1, hub * 0.16, 24, j % 4 ? white : dark);
+  panels.finish();
+  lights.finish();
+  const windows = glass.finish();
+
+  // Promenade on the walker's +Z deck. The hull glazing is replaced with
+  // open sight lines when aboard.
+  const furniture = batch(deck, box, glow),
+    leaves = batch(
+      deck,
+      new THREE.DodecahedronGeometry(0.5),
+      new THREE.MeshLambertMaterial(),
+    );
+  ring(R - 0.01, 12.5, 6, 0xb79370, true, deck);
+  for (const side of [-1, 1]) {
+    ring(R - 0.05, 12.5 + side * 2.8, 0.12, 0xffdd98, true, deck);
+    ring(R - 5.88, 12.5 + side * 2, 1, 0xffedcb, true, deck);
+    ring(R - 1.05, 12.5 + side * 3, 0.11, 0xd2a772, true, deck);
+  }
+  for (let i = 0; i < N; i++) {
+    const a = i * da;
+    furniture.add(a, R - 0.03, 12.5, 0.04, 0.035, 6, 0x654c40);
+    furniture.add(a, R - 5.75, 12.5, 0.24, 0.27, 25, 0x42485a);
+    furniture.add(a, R - 3, 24.4, 6, 0.5, 1, 0x747989);
+    for (const s of [-1, 1])
+      furniture.add(a, R - 0.54, 12.5 + s * 3, 1.08, 0.08, 0.08, 0x423e3c);
+    furniture.add(a, R - 0.3, 8, 0.6, 3.6, 2, 0x563c32);
+    furniture.add(a, R - 1.55, 8, 2.7, 0.18, 0.22, 0x66442b);
+    for (let j = 0; j < 9; j++)
+      leaves.add(
+        a + (Math.cos(j * 4) * 1.1) / R,
+        R - 2.9 - 0.55 * Math.sin(j * 2),
+        8 + Math.sin(j * 4),
+        1.7,
+        2,
+        1.7,
+        j % 2 ? 0x80ac44 : 0x327453,
+      );
+    furniture.add(a, R - 0.38, 16.5, 0.75, 2, 0.78, 0x734932);
+    furniture.add(a, R - 0.81, 16.5, 0.16, 2.1, 0.86, 0xeab577);
+  }
+  furniture.finish();
+  leaves.finish();
+  const walker = new THREE.Group();
+  const suit = batch(walker, box, glow);
+  suit.add(0, -1, 0, 0.66, 0.36, 0.55, 0xe7edf6);
+  suit.add(0, -1.56, 0, 0.43, 0.4, 0.4, 0x394860);
+  suit.add(0, -1, -0.19, 0.43, 0.26, 0.35, 0xd79742);
+  for (const side of [-1, 1])
+    suit.add(0, -0.36, side * 0.15, 0.72, 0.2, 0.21, 0x253550);
+  suit.finish();
+  deck.add(walker);
+  return {
+    root,
+    deck,
+    walker,
+    windows,
+  };
+}

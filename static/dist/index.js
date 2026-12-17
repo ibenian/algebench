@@ -78,6 +78,8 @@ var state = {
 	camPopupPinned: false,
 	animatedElementPos: {},
 	activeAnimUpdaters: [],
+	visualCamera: null,
+	visualTime: 0,
 	sceneStartTime: 0,
 	activeAnimExprs: [],
 	activeVirtualTimeExpr: null,
@@ -2156,7 +2158,7 @@ function clearLabels() {
 var _labelsContainer = null;
 var _appliedLabelScale = null;
 function updateLabels() {
-	const camera = labelsState.camera;
+	const camera = state.visualCamera ?? labelsState.camera;
 	const renderer = labelsState.renderer;
 	if (!camera || !renderer) return;
 	const w = renderer.domElement.clientWidth;
@@ -5669,7 +5671,9 @@ function initMathBox() {
 	let _statusFrameTick = 0;
 	function updateLoop() {
 		cameraState.animationFrameId = requestAnimationFrame(updateLoop);
-		runAnimUpdaters(performance.now());
+		const nowMs = performance.now();
+		state.visualTime = nowMs;
+		runAnimUpdaters(nowMs);
 		if (cameraState.cameraExprState) updateExprCamera();
 		else if (cameraState.followCamState) updateFollowCam();
 		else if (cameraState.controls && typeof cameraState.controls.update === "function") cameraState.controls.update();
@@ -8197,6 +8201,97 @@ function setupStepPlayer() {
 	pause();
 	refresh();
 }
+//#endregion
+//#region \0vite/preload-helper.js
+var scriptRel = /* @__PURE__ */ (function detectScriptRel() {
+	const relList = typeof document !== "undefined" && document.createElement("link").relList;
+	return relList && relList.supports && relList.supports("modulepreload") ? "modulepreload" : "preload";
+})();
+var assetsURL = function(dep) {
+	return "/" + dep;
+};
+var seen = {};
+var __vitePreload = function preload(baseModule, deps, importerUrl) {
+	let promise = Promise.resolve();
+	if (deps && deps.length > 0) {
+		const links = document.getElementsByTagName("link");
+		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
+		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
+		function allSettled(promises) {
+			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
+				status: "fulfilled",
+				value
+			}), (reason) => ({
+				status: "rejected",
+				reason
+			}))));
+		}
+		function importMetaResolve(specifier) {
+			if (import.meta.resolve) return import.meta.resolve(specifier);
+			return new URL(
+				specifier,
+				/** #__KEEP__ */
+				import.meta.url
+			).href;
+		}
+		promise = allSettled(deps.map((dep) => {
+			dep = assetsURL(dep, importerUrl);
+			dep = importMetaResolve(dep);
+			if (dep in seen) return;
+			seen[dep] = true;
+			const isCss = dep.endsWith(".css");
+			for (let i = links.length - 1; i >= 0; i--) {
+				const link = links[i];
+				if (link.href === dep && (!isCss || link.rel === "stylesheet")) return;
+			}
+			const link = document.createElement("link");
+			link.rel = isCss ? "stylesheet" : scriptRel;
+			if (!isCss) link.as = "script";
+			link.crossOrigin = "";
+			link.href = dep;
+			if (cspNonce) link.setAttribute("nonce", cspNonce);
+			document.head.appendChild(link);
+			if (isCss) return new Promise((res, rej) => {
+				link.addEventListener("load", res);
+				link.addEventListener("error", () => rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`)));
+			});
+		}));
+	}
+	function handlePreloadError(err) {
+		const e = new Event("vite:preloadError", { cancelable: true });
+		e.payload = err;
+		window.dispatchEvent(e);
+		if (!e.defaultPrevented) throw err;
+	}
+	return promise.then((res) => {
+		for (const item of res || []) {
+			if (item.status !== "rejected") continue;
+			handlePreloadError(item.reason);
+		}
+		return baseModule().catch(handlePreloadError);
+	});
+};
+//#endregion
+//#region src/visuals/registry.ts
+function visualRegistry(library) {
+	let dispose;
+	let generation = 0;
+	return async (id, bindings) => {
+		const token = ++generation;
+		const previous = dispose;
+		dispose = void 0;
+		try {
+			previous?.();
+			const load = id && library.get(id);
+			if (!load) return;
+			const template = await load();
+			if (token === generation) dispose = template.mount(bindings());
+		} catch (error) {
+			console.warn("Optional scene visual unavailable", error);
+		}
+	};
+}
+var activateVisual = visualRegistry(/* @__PURE__ */ new Map([["rotating-space-habitats", () => __vitePreload(() => import("./habitat.js"), [])]]));
 //#endregion
 //#region src/objects/composite-parts.ts
 function registerCompositePart(id, parentId, view, meshes, labels, label, prompt, type = "system_dag", codeRef) {
@@ -20659,76 +20754,6 @@ function getProofContext$1() {
 	return ctx;
 }
 //#endregion
-//#region \0vite/preload-helper.js
-var scriptRel = /* @__PURE__ */ (function detectScriptRel() {
-	const relList = typeof document !== "undefined" && document.createElement("link").relList;
-	return relList && relList.supports && relList.supports("modulepreload") ? "modulepreload" : "preload";
-})();
-var assetsURL = function(dep) {
-	return "/" + dep;
-};
-var seen = {};
-var __vitePreload = function preload(baseModule, deps, importerUrl) {
-	let promise = Promise.resolve();
-	if (deps && deps.length > 0) {
-		const links = document.getElementsByTagName("link");
-		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
-		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
-		function allSettled(promises) {
-			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
-				status: "fulfilled",
-				value
-			}), (reason) => ({
-				status: "rejected",
-				reason
-			}))));
-		}
-		function importMetaResolve(specifier) {
-			if (import.meta.resolve) return import.meta.resolve(specifier);
-			return new URL(
-				specifier,
-				/** #__KEEP__ */
-				import.meta.url
-			).href;
-		}
-		promise = allSettled(deps.map((dep) => {
-			dep = assetsURL(dep, importerUrl);
-			dep = importMetaResolve(dep);
-			if (dep in seen) return;
-			seen[dep] = true;
-			const isCss = dep.endsWith(".css");
-			for (let i = links.length - 1; i >= 0; i--) {
-				const link = links[i];
-				if (link.href === dep && (!isCss || link.rel === "stylesheet")) return;
-			}
-			const link = document.createElement("link");
-			link.rel = isCss ? "stylesheet" : scriptRel;
-			if (!isCss) link.as = "script";
-			link.crossOrigin = "";
-			link.href = dep;
-			if (cspNonce) link.setAttribute("nonce", cspNonce);
-			document.head.appendChild(link);
-			if (isCss) return new Promise((res, rej) => {
-				link.addEventListener("load", res);
-				link.addEventListener("error", () => rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`)));
-			});
-		}));
-	}
-	function handlePreloadError(err) {
-		const e = new Event("vite:preloadError", { cancelable: true });
-		e.payload = err;
-		window.dispatchEvent(e);
-		if (!e.defaultPrevented) throw err;
-	}
-	return promise.then((res) => {
-		for (const item of res || []) {
-			if (item.status !== "rejected") continue;
-			handlePreloadError(item.reason);
-		}
-		return baseModule().catch(handlePreloadError);
-	});
-};
-//#endregion
 //#region src/scene-loader.ts
 var sceneState = state;
 var AUTO_PLAY_DEFAULT_DURATION = 3e3;
@@ -21283,6 +21308,29 @@ async function loadScene(spec) {
 	clearWorldStarfield();
 	clearWorldSkybox();
 	sceneState.currentSpec = spec;
+	activateVisual(spec?.id, () => ({
+		state,
+		unit: dataToWorld([
+			1,
+			0,
+			0
+		])[0],
+		mesh(id) {
+			const item = sceneState.elementRegistry[id];
+			const mesh = item?.tracker.planeMeshes[0];
+			return !item?.hidden && mesh?.visible ? mesh : void 0;
+		},
+		position(id) {
+			const item = sceneState.elementRegistry[id];
+			if (item && !item.hidden) return state.animatedElementPos[id]?.from ?? state.animatedElementPos[id]?.pos;
+		},
+		trajectory(id) {
+			const expr = (spec?.steps?.flatMap((step) => step.add ?? []).find((el) => el.id === id))?.expr;
+			if (!Array.isArray(expr) || expr.length !== 3) return () => void 0;
+			const compiled = expr.map((value) => compileExpr(String(value)));
+			return () => compiled.map((fn) => Number(evalExpr(fn, (state.visualTime - state.sceneStartTime) / 1e3)));
+		}
+	}));
 	const lessonData = sceneState.lessonSpec && sceneState.lessonSpec.data || {};
 	const sceneData = spec && spec.data || {};
 	sceneState.sceneData = {
@@ -21593,6 +21641,7 @@ function navigateTo$1(sceneIdx, stepIdx) {
 			title: scene.title,
 			description: scene.description,
 			markdown: scene.markdown,
+			id: scene.id,
 			range: scene.range,
 			scale: scene.scale,
 			camera: scene.camera,

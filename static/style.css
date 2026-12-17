@@ -5947,3 +5947,30 @@ body:has(.push-array) #legend { display: none; }
     .kg-layer-panel { transition: none; }
     .kg-spinner { animation-duration: 2.4s; }
 }
+
+#habitat {
+    position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
+    z-index:51; padding:5px; background:#081522ee; border:1px solid #597180;
+    color:#e7f6ff; border-radius:15px; font:12px system-ui; white-space:nowrap;
+}
+#habitat button {
+    font:inherit; border:1px solid transparent; background:transparent;
+    border-radius:10px; color:inherit; padding:6px 9px; cursor:pointer;
+}
+#habitat button:hover, #habitat button[aria-pressed=true] {
+    border-color:#5ae2ee; background:#13515d;
+}
+#habitat input { width:78px; accent-color:#58dce6; vertical-align:middle; }
+.habitat-solid #labels-container { visibility:hidden; }
+#habitat-hint:not(:empty) {
+    position:absolute; top:55px; left:50%; transform:translateX(-50%); z-index:41;
+    white-space:pre-line; pointer-events:none; color:#e7f6ff; text-align:center;
+    background:#081522ee; border-radius:8px; padding:5px 10px; font:12px system-ui;
+}
+#mathbox-wrapper:has(#habitat) { container-type:inline-size; }
+@container (max-width: 710px) {
+    #habitat { bottom:8px; left:auto; right:6px; transform:none; text-align:right; }
+    #habitat span:not([hidden]) { display:block; }
+    #habitat-hint:not(:empty) { top:25%; width:60%; }
+}
+#viewport #mathbox-wrapper > canvas[hidden] { display: none; }
