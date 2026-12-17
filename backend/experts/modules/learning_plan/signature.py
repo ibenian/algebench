@@ -158,7 +158,9 @@ class LearningPlanSig(dspy.Signature):
         desc="concepts of the Knowledge Graph around the target, one per line: handle, name, the learner's standing on "
              "it, where it is taught, its definition; may be empty (no graph for this subject)")
     relations: str = dspy.InputField(
-        desc="how those concepts relate, one relation per line; may be empty")
+        desc="how those concepts relate, one relation per line, under two headings when a search found them: "
+             "the relations it followed from the target, then the others between the same concepts; both are equally "
+             "true; may be empty")
     omitted: str = dspy.InputField(
         desc="catalog entries left out because they didn't fit; may be empty")
     refused: str = dspy.InputField(
@@ -240,7 +242,10 @@ class RevisePlanSig(dspy.Signature):
     concepts: str = dspy.InputField(
         desc="concepts of the Knowledge Graph around this, one per line: handle, name, the learner's standing on it, "
              "where it is taught, its definition; may be empty")
-    relations: str = dspy.InputField(desc="how those concepts relate, one relation per line; may be empty")
+    relations: str = dspy.InputField(
+        desc="how those concepts relate, one relation per line, under two headings when a search found them: "
+             "the relations it followed from the target, then the others between the same concepts; both are equally "
+             "true; may be empty")
     catalog: str = dspy.InputField(
         desc="the lessons you may choose learn steps from: one line per entry, `handle [kind] title — description`, "
              "indented under its scene or proof")

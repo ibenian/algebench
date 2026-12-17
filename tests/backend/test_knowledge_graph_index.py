@@ -97,6 +97,75 @@ def test_traversal_touches_only_what_it_reaches(g, monkeypatch):
     assert asked == ["os.mutex", "db.lock"]
 
 
+def _web():
+    """a -> b -> d, a -> c -> d, and b - c joined though no walk from a needs it."""
+    return K.KnowledgeIndex.build([{"id": "x", "knowledgeGraph": {
+        "concepts": [_c(i) for i in "abcdez"],
+        "relations": [_r("a", "b"), _r("a", "c", "uses"), _r("b", "c", "related-to"), _r("b", "d"), _r("c", "d"),
+                      _r("d", "e"), _r("a", "b", "solves")]}}])
+
+
+def test_a_walk_records_only_the_relations_that_led_to_a_new_concept():
+    sub = _web().traverse(["a"], depth=2)
+    assert sub.seed_ids == ["a"] and sub.required_ids == []
+    assert sub.traversed_relation_keys == [("a", "prerequisite-of", "b"), ("a", "uses", "c"), ("b", "prerequisite-of", "d")]
+    # Everything among them is still there: a second relation to b, b to c, the other way to d.
+    assert {r.key for r in sub.relations} - set(sub.traversed_relation_keys) == {
+        ("a", "solves", "b"), ("b", "related-to", "c"), ("c", "prerequisite-of", "d")}
+
+
+def test_a_relation_walked_backwards_keeps_its_own_direction():
+    sub = _web().traverse(["d"], depth=1, direction="in")
+    assert sub.traversed_relation_keys == [("b", "prerequisite-of", "d"), ("c", "prerequisite-of", "d")]
+
+
+def test_nothing_is_recorded_where_nothing_was_walked():
+    sub = _web().subgraph(["a", "b"])
+    assert (sub.seed_ids, sub.traversed_relation_keys, sub.required_ids) == ([], [], [])
+    assert sub.depth == {"a": 0, "b": 0}
+
+
+def test_merging_keeps_starts_relations_and_the_fewest_hops():
+    g = _web()
+    walks = [g.traverse(["a"], depth=3), g.traverse(["d"], depth=1, direction="out")]
+    assert walks[0].depth["d"] == 2 and walks[0].depth["e"] == 3
+    sub = g.merge(walks)
+    assert sub.ids == ["a", "d", "b", "e", "c"]     # in turn, nearest first
+    assert sub.seed_ids == ["a", "d"]
+    assert sub.depth == {"a": 0, "b": 1, "c": 1, "d": 0, "e": 1}
+    assert sub.traversed_relation_keys == [("a", "prerequisite-of", "b"), ("a", "uses", "c"), ("b", "prerequisite-of", "d"),
+                                           ("d", "prerequisite-of", "e")]   # found by both walks, told once
+    assert len(sub.relations) == 7 and not sub.truncated
+
+
+def test_a_merge_cut_short_says_nothing_about_what_it_dropped():
+    g = _web()
+    walks = [g.traverse(["a"], depth=1), g.traverse(["d"], depth=1), g.traverse(["z"], depth=0)]
+    sub = g.merge(walks, limit=2)
+    assert sub.ids == ["a", "d"] and sub.truncated
+    assert sub.seed_ids == ["a", "d"] and sub.depth == {"a": 0, "d": 0}
+    assert sub.relations == [] and sub.traversed_relation_keys == []
+    sub = g.merge(walks, limit=4)
+    kept = set(sub.ids)
+    assert set(sub.depth) == kept and set(sub.seed_ids) <= kept
+    assert set(sub.traversed_relation_keys) <= {r.key for r in sub.relations}
+
+
+def test_required_concepts_are_never_dropped():
+    g = _web()
+    walk = g.traverse(["a"], depth=1)
+    sub = g.merge([walk], ["z", "e", "nowhere", "d", "z"], limit=2)
+    assert sub.ids == ["z", "e", "d"] == sub.required_ids and sub.truncated     # a, b and c found no room
+    assert sub.seed_ids == [] and sub.depth == {}       # required, but no walk started at or reached them
+    assert [r.key for r in sub.relations] == [("d", "prerequisite-of", "e")]
+    # More of them than the limit is not a cut by itself.
+    assert not g.merge([], ["z", "e", "d"], limit=2).truncated
+    # They count in the limit; what was found fills the rest. One of them can also be a start.
+    sub = g.merge([walk], ["z", "a"], limit=3)
+    assert sub.ids == ["z", "a", "b"] and sub.required_ids == ["z", "a"] and sub.seed_ids == ["a"] and sub.truncated
+    assert sub.depth == {"a": 0, "b": 1}
+
+
 def test_relation_text_and_taught_at(g):
     r = g.out["db.lock"][0]
     assert K.relation_text(r, lambda i: g.get(i).label) == "Lock is a prerequisite of Two-Phase Locking (it is made of them)"

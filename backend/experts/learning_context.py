@@ -34,6 +34,10 @@ MAX_LOOKUPS = 4
 HITS_PER_TERM = 3
 MAX_DEFINITION = 160
 
+#: Headings of the two kinds of relations in a prompt (``LearningContext.relations_text``).
+FOLLOWED = "Followed from the target to find these concepts:"
+AMONG = "Also true between them:"
+
 CONCEPT_ID = r"^[A-Za-z0-9][A-Za-z0-9_.:\-]{0,199}$"
 
 
@@ -105,27 +109,18 @@ class ConceptProgress(BaseModel):
 
 def retrieve(criteria: GraphCriteria, seeds: Iterable[str] = (), *, limit: int = MAX_CONTEXT_CONCEPTS,
              index: Optional[KnowledgeIndex] = None) -> Subgraph:
-    """The subgraph the lookups find, ``seeds`` always in it.
+    """The subgraph the lookups find, with every known one of ``seeds`` in it, even past ``limit``.
 
-    Every lookup gets its turn at the limit: what each found is taken nearest
-    first, one lookup after another in turn, so a broad one can't crowd out
-    the rest.
+    ``seeds`` are concepts the caller must have (the result's ``required_ids``); the walks start from what the
+    lookups' terms match (its ``seed_ids``). How they share the limit: ``KnowledgeIndex.merge``.
     """
     g = index or knowledge_index()
-    walks: list[list[str]] = []
-    truncated = False
+    walks: list[Subgraph] = []
     for look in criteria.lookups:
         starts = dict.fromkeys(c.id for t in look.terms for c in g.search(t, HITS_PER_TERM))
-        sub = g.traverse(starts, depth=look.depth, direction=look.direction, types=look.relations or None, limit=limit)
-        walks.append(sub.ids)
-        truncated = truncated or sub.truncated
-    keep = dict.fromkeys(s for s in seeds if s in g.concepts)
-    for i in range(max(map(len, walks), default=0)):
-        keep.update(dict.fromkeys(w[i] for w in walks if i < len(w)))
-    ids = list(keep)
-    sub = g.subgraph(ids[:limit])
-    sub.truncated = truncated or len(ids) > limit
-    return sub
+        walks.append(g.traverse(starts, depth=look.depth, direction=look.direction, types=look.relations or None,
+                                limit=limit))
+    return g.merge(walks, seeds, limit=limit)
 
 
 @dataclass
@@ -167,10 +162,16 @@ class LearningContext:
         return "\n".join(lines)
 
     def relations_text(self) -> str:
-        rels = self.subgraph.relations
-        # Prerequisites first: they order a path, and must survive the cap.
-        rels = sorted(rels, key=lambda r: r.type != "prerequisite-of")
-        lines = [_line(relation_text(r, lambda i: self.handle(i)), 240) for r in rels[:MAX_CONTEXT_RELATIONS]]
+        """One line per relation: those the search followed to find these concepts, then the others among them."""
+        led = set(self.subgraph.traversed_relation_keys)
+        # Prerequisites first: they order a path, and must survive the cap. Then what the search followed.
+        rels = sorted(self.subgraph.relations, key=lambda r: (r.type != "prerequisite-of", r.key not in led))
+        shown = rels[:MAX_CONTEXT_RELATIONS]
+        lines: list[str] = []
+        for title, group in ((FOLLOWED, [r for r in shown if r.key in led]), (AMONG, [r for r in shown if r.key not in led])):
+            if group and led:   # nothing was followed: nothing to tell apart
+                lines.append(title)
+            lines += [_line(relation_text(r, lambda i: self.handle(i)), 240) for r in group]
         if len(rels) > MAX_CONTEXT_RELATIONS:
             lines.append(f"… (+{len(rels) - MAX_CONTEXT_RELATIONS} more)")
         return "\n".join(lines)

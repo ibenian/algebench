@@ -93,10 +93,17 @@ class Subgraph:
 
     concepts: list[Concept] = field(default_factory=list)
     relations: list[Relation] = field(default_factory=list)
-    #: Hops from the nearest start, per concept id.
+    #: Hops from the nearest start, per concept id. In a merged subgraph, a required concept no walk reached has none.
     depth: dict[str, int] = field(default_factory=dict)
     #: A limit cut the traversal short: there was more.
     truncated: bool = False
+    #: Concepts a traversal started from. Empty when nothing was walked.
+    seed_ids: list[str] = field(default_factory=list)
+    #: ``Relation.key`` of each relation that led a traversal to a concept it hadn't met, in that order. The other
+    #: ``relations`` are context: they join two concepts found some other way.
+    traversed_relation_keys: list[tuple[str, str, str]] = field(default_factory=list)
+    #: Concepts the caller demanded (``merge``), whatever was found. Not where a walk started, unless one did.
+    required_ids: list[str] = field(default_factory=list)
 
     @property
     def ids(self) -> list[str]:
@@ -220,6 +227,7 @@ class KnowledgeIndex:
         depth, limit = max(0, min(depth, MAX_DEPTH)), max(1, min(limit, MAX_CONCEPTS))
         types = list(types) if types else None
         far: dict[str, int] = {}
+        led: list[tuple[str, str, str]] = []
         truncated = False
         queue: deque[str] = deque()
         for s in starts:
@@ -229,20 +237,47 @@ class KnowledgeIndex:
                     break
                 far[s] = 0
                 queue.append(s)
+        seeds = list(far)
         while queue:
             cur = queue.popleft()
             if far[cur] >= depth:
                 continue
-            for other, _ in self.neighbours(cur, direction, types):
+            for other, rel in self.neighbours(cur, direction, types):
                 if other.id in far:
                     continue
                 if len(far) >= limit:
                     truncated = True
                     break
                 far[other.id] = far[cur] + 1
+                led.append(rel.key)
                 queue.append(other.id)
         sub = self.subgraph(far, types)
-        sub.depth, sub.truncated = far, truncated
+        sub.depth, sub.truncated, sub.seed_ids, sub.traversed_relation_keys = far, truncated, seeds, led
+        return sub
+
+    def merge(self, walks: Iterable[Subgraph], required: Iterable[str] = (), *, limit: int = 30) -> Subgraph:
+        """Several traversals as one subgraph, with every relation among its concepts.
+
+        ``required`` concepts come first and are never dropped, even when they alone are more than ``limit``; what the
+        walks found fills the rest of it. Every walk gets its turn at that room: nearest first, one walk after another,
+        so a broad one can't crowd out the rest. What the walks recorded (starts, the relations that led on, the
+        fewest hops) is kept for the concepts that made it in.
+        """
+        walks = list(walks)
+        must = dict.fromkeys(i for i in required if i in self.concepts)
+        found = dict(must)
+        orders = [w.ids for w in walks]
+        for i in range(max(map(len, orders), default=0)):
+            found.update(dict.fromkeys(ids[i] for ids in orders if i < len(ids)))
+        keep = list(found)[:max(limit, len(must))]
+        sub = self.subgraph(keep)
+        sub.required_ids = list(must)
+        sub.truncated = len(found) > len(keep) or any(w.truncated for w in walks)
+        inside = set(keep)
+        sub.seed_ids = list(dict.fromkeys(i for w in walks for i in w.seed_ids if i in inside))
+        sub.traversed_relation_keys = list(dict.fromkeys(
+            k for w in walks for k in w.traversed_relation_keys if k[0] in inside and k[2] in inside))
+        sub.depth = {i: min(hops) for i in keep if (hops := [w.depth[i] for w in walks if i in w.depth])}
         return sub
 
     def subgraph(self, ids: Iterable[str], types: Optional[Iterable[str]] = None) -> Subgraph:

@@ -31,6 +31,14 @@ def test_retrieval_is_bounded_and_keeps_the_seeds():
     assert sub.ids[0] == "mvcc" and "lock" in sub.ids
 
 
+def test_every_seed_stays_even_past_the_limit():
+    g, seeds = _graph(), [f"x{i}" for i in range(5)]
+    sub = L.retrieve(_look(terms=["deadlock"], depth=1), seeds, index=g, limit=3)
+    assert sub.ids == seeds == sub.required_ids and sub.truncated
+    sub = L.retrieve(_look(terms=["deadlock"], depth=1), ["mvcc"], index=g)
+    assert sub.required_ids == ["mvcc"] and sub.seed_ids == ["deadlock"] and not sub.truncated
+
+
 def test_a_broad_lookup_does_not_crowd_out_a_narrow_one():
     g = _graph()
     c = L.GraphCriteria(lookups=[L.GraphLookup(terms=["lock"], depth=2), L.GraphLookup(terms=["upgrade"], depth=0)])
@@ -56,6 +64,17 @@ def test_text_uses_handles_never_ids():
     assert ctx.concepts_text(lambda c: "L1.S1.T1").splitlines()[0] == "C1 Lock | learner: no evidence yet | taught at L1.S1.T1 | About lock."
     assert ctx.relations_text() == "C1 is a prerequisite of C2"
     assert ctx.ids("c2; `C1`, C99, lock") == ["deadlock", "lock"]
+
+
+def test_followed_relations_are_told_apart_from_the_others():
+    g = K.KnowledgeIndex.build([{"id": "les", "knowledgeGraph": {
+        "concepts": [{"id": i, "label": i.title()} for i in ("lock", "wait", "deadlock")],
+        "relations": [{"source": "lock", "target": "wait", "type": "uses"},
+                      {"source": "lock", "target": "deadlock", "type": "related-to"},
+                      {"source": "wait", "target": "deadlock", "type": "prerequisite-of"}]}}])
+    ctx = L.LearningContext(L.retrieve(_look(terms=["lock"], depth=1), index=g))
+    assert ctx.relations_text().splitlines() == [
+        L.FOLLOWED, "C1 uses C2", "C1 is related to C3", L.AMONG, "C2 is a prerequisite of C3"]
 
 
 def test_the_models_lookups_are_data_made_safe():
