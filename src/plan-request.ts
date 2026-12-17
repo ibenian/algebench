@@ -4,7 +4,7 @@
 // The request side (where the learner is, as ids the server accepts) and the
 // reply side (the four outcomes, checked before anything is built from them).
 // The reply comes over the network, so it is read like an imported file: only
-// known kinds, plain-token ids, bounded text. A plan is then built from the
+// known activities, plain-token ids, bounded text. A plan is then built from the
 // refs in code; nothing in the reply is used as a link.
 //
 // Two operations: generate a plan, and revise one after an assessment
@@ -13,8 +13,8 @@
 // Backend twin: backend/experts/handlers/learning_plan/.
 // ============================================================
 
-import { LESSON_ID, PLAN_SCHEMA_VERSION, TOKEN, refToView, validatePlan } from '/plan-core.js';
-import type { AssessmentAttempt, AssessmentStep, ContentKind, ContentRef, LearningPlan, PlanObjective, PlanRevision, PlanStep, RevisionOp } from '/plan-core.js';
+import { LESSON_ID, PLAN_SCHEMA_VERSION, TOKEN, contentKind, isExplain, nestedPlan, refToView, validatePlan } from '/plan-core.js';
+import type { AssessmentActivity, AssessmentAttempt, AssessmentStep, ContentKind, ContentRef, LearningPlan, PlanObjective, PlanRevision, PlanStep, RevisionOp } from '/plan-core.js';
 import type { LearningContext } from '/learning-context.js';
 import type { ViewState } from '/view-state.js';
 
@@ -52,10 +52,10 @@ interface Planned {
     /** The reply's own names for its objectives (a revision's are the plan's ids). */
     objectives?: string[];
 }
+/** A step as the reply gives it: an activity with what the planner decides of it, or a sub-plan's steps. */
 export type PlannedStep = Planned & (
-    | { kind: ContentKind; ref: ContentRef; lessonTitle?: string }
-    | { kind: 'assessment'; mode: AssessmentStep['mode']; questions: number; criterion: string }
-    | { kind: 'subplan'; steps: PlannedStep[] });
+    | { activity: { type: 'explain'; ref: ContentRef; lessonTitle?: string } | Pick<AssessmentActivity, 'type' | 'mode' | 'questions' | 'criterion'>; subplan?: never }
+    | { subplan: { steps: PlannedStep[] }; activity?: never });
 export interface PlannedObjective { key: string; text: string; kind: string; criterion: string; concepts: string[] }
 
 export type PlanReply =
@@ -72,7 +72,6 @@ const MAX_OPS = 8;
 const MAX_QUESTIONS = 5;
 /** Sub-plans inside sub-plans read from a reply. */
 const MAX_NESTED = 3;
-const KINDS: ReadonlySet<string> = new Set<ContentKind>(['scene', 'step', 'proof', 'proofStep', 'glossary']);
 
 /** Where the learner is, keeping only ids the server's request model accepts. */
 export function whereFromView(vs: ViewState | null | undefined): PlanWhere {
@@ -101,7 +100,7 @@ export function planRequest(target: string, vs: ViewState | null | undefined,
 const text = (v: unknown, max = MAX_TEXT): string =>
     typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
-function readRef(raw: unknown, kind: ContentKind): ContentRef | null {
+function readRef(raw: unknown): ContentRef | null {
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
     if (typeof r.lesson !== 'string' || !LESSON_ID.test(r.lesson)) return null;
@@ -112,7 +111,7 @@ function readRef(raw: unknown, kind: ContentKind): ContentRef | null {
         if (typeof v !== 'string' || !TOKEN.test(v)) return null;
         ref[k] = v;
     }
-    if (kind === 'glossary') {
+    if (r.glossary !== undefined) {
         const g = text(r.glossary, 200);
         if (!g) return null;
         ref.glossary = g;
@@ -121,7 +120,7 @@ function readRef(raw: unknown, kind: ContentKind): ContentRef | null {
     const needs: Record<ContentKind, (keyof ContentRef)[]> = {
         scene: ['sc'], step: ['sc', 'st'], proof: ['pf'], proofStep: ['pf', 'ps'], glossary: ['glossary'],
     };
-    return needs[kind].every((k) => ref[k]) ? ref : null;
+    return needs[contentKind(ref)].every((k) => ref[k]) ? ref : null;
 }
 
 const CONCEPT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/;
@@ -133,22 +132,22 @@ function readStep(raw: unknown, depth = 0): PlannedStep | null {
     if (!raw || typeof raw !== 'object') return null;
     const o = raw as Record<string, unknown>;
     const title = text(o.title, 200);
-    if (!title || typeof o.kind !== 'string') return null;
+    const a = o.activity as Record<string, unknown> | undefined, sub = o.subplan as Record<string, unknown> | undefined;
+    if (!title || !a === !sub) return null;   // exactly one of the two
     const concepts = ids(o.concepts, (c) => CONCEPT.test(c)), objectives = ids(o.objectives, (x) => !!x && x.length <= 200);
     const base: Planned = { title, why: text(o.why), ...(concepts.length ? { concepts } : {}), ...(objectives.length ? { objectives } : {}) };
-    if (o.kind === 'assessment') {
-        const criterion = text(o.criterion);
-        const n = Math.round(Number(o.questions));
-        return { ...base, kind: 'assessment', mode: o.mode === 'chat' ? 'chat' : 'notebook', criterion,
-            questions: Number.isFinite(n) ? Math.max(1, Math.min(MAX_QUESTIONS, n)) : 2 };
+    if (sub) {
+        const steps = depth < MAX_NESTED ? readSteps(sub.steps, depth + 1) : [];
+        return steps.length ? { ...base, subplan: { steps } } : null;
     }
-    if (o.kind === 'subplan') {
-        const steps = depth < MAX_NESTED ? readSteps(o.steps, depth + 1) : [];
-        return steps.length ? { ...base, kind: 'subplan', steps } : null;
+    if (a!.type === 'assessment') {
+        const n = Math.round(Number(a!.questions));
+        return { ...base, activity: { type: 'assessment', mode: a!.mode === 'chat' ? 'chat' : 'notebook', criterion: text(a!.criterion),
+            questions: Number.isFinite(n) ? Math.max(1, Math.min(MAX_QUESTIONS, n)) : 2 } };
     }
-    if (!KINDS.has(o.kind)) return null;
-    const kind = o.kind as ContentKind, ref = readRef(o.ref, kind), lessonTitle = text(o.lessonTitle, 200);
-    return ref ? { ...base, kind, ref, ...(lessonTitle ? { lessonTitle } : {}) } : null;
+    if (a!.type !== 'explain') return null;
+    const ref = readRef(a!.ref), lessonTitle = text(a!.lessonTitle, 200);
+    return ref ? { ...base, activity: { type: 'explain', ref, ...(lessonTitle ? { lessonTitle } : {}) } } : null;
 }
 
 function readSteps(raw: unknown, depth = 0): PlannedStep[] {
@@ -193,16 +192,16 @@ function makeStep(s: PlannedStep, origin: ViewState, at: number, newId: () => st
         id: newId(), title: s.title, why: s.why, state: 'todo' as const, source: 'ai' as const,
         ...(s.concepts ? { concepts: s.concepts } : {}), ...(served.length ? { objectives: served } : {}),
     };
-    if (s.kind === 'assessment') return { ...base, kind: s.kind, mode: s.mode, questions: s.questions, criterion: s.criterion, attempts: [] };
-    if (s.kind === 'subplan') {
+    if (s.subplan) {
         // As one made by hand (+ Sub-plan…): a plan of its own inside the step, walked by the same navigator.
         const nested: LearningPlan = {
             schemaVersion: PLAN_SCHEMA_VERSION, id: newId(), title: s.title, target: { text: s.title, origin },
-            steps: s.steps.map((c) => makeStep(c, origin, at, newId, objective)), status: 'active', createdAt: at, updatedAt: at,
+            steps: s.subplan.steps.map((c) => makeStep(c, origin, at, newId, objective)), status: 'active', createdAt: at, updatedAt: at,
         };
-        return { ...base, kind: s.kind, sub: { nested } };
+        return { ...base, subplan: { nested } };
     }
-    return { ...base, kind: s.kind, ref: s.ref, view: refToView(s.ref), ...(s.lessonTitle ? { lessonTitle: s.lessonTitle } : {}) };
+    const a = s.activity;
+    return a.type === 'assessment' ? { ...base, activity: { ...a, attempts: [] } } : { ...base, activity: { ...a, view: refToView(a.ref) } };
 }
 
 /** A new plan from the expert's steps. Throws if the result isn't a valid plan. */
@@ -232,7 +231,8 @@ export function reviseRequest(a: {
     /** Steps still ahead in the plans around this one: they come anyway, so they must not be proposed. */
     later?: PlanStep[];
 }): Record<string, unknown> {
-    const contains = (s: PlanStep): string[] => (s.kind === 'subplan' && 'nested' in s.sub ? s.sub.nested.steps.map((x) => clip(x.title, 200)).slice(0, 30) : []);
+    const contains = (s: PlanStep): string[] => (nestedPlan(s)?.steps ?? []).map((x) => clip(x.title, 200)).slice(0, 30);
+    const refOf = (s: PlanStep) => (isExplain(s) ? { ref: s.activity.ref } : {});
     return {
         operation: 'revise', target: clip(a.target, MAX_TARGET) || clip(a.plan.title, MAX_TARGET), where: whereFromView(a.view),
         ...(a.context ? { context: a.context } : {}),
@@ -240,12 +240,12 @@ export function reviseRequest(a: {
             title: clip(a.plan.title, 600), checkpoint: a.step.id, depth: a.depth,
             objectives: a.objectives.slice(0, 20).map((o) => ({ id: o.id, text: clip(o.text, 600), criterion: clip(o.criterion, 600), concepts: o.concepts.filter((c) => CONCEPT.test(c)).slice(0, 20) })),
             steps: aroundCheckpoint(a.plan.steps, a.step.id).map((s) => ({
-                id: s.id, kind: s.kind, title: clip(s.title, 600), why: clip(s.why, 600), state: s.state,
-                ...('ref' in s ? { ref: s.ref } : {}), contains: contains(s),
+                id: s.id, title: clip(s.title, 600), why: clip(s.why, 600), state: s.state,
+                ...(s.activity ? { activity: { type: s.activity.type, ...refOf(s) } } : { subplan: { contains: contains(s) } }),
             })),
-            later: (a.later ?? []).slice(0, 40).map((s) => ({ title: clip(s.title, 600), ...('ref' in s ? { ref: s.ref } : {}) })),
+            later: (a.later ?? []).slice(0, 40).map((s) => ({ title: clip(s.title, 600), ...refOf(s) })),
             assessment: {
-                outcome: a.attempt.outcome, score: a.attempt.score, criterion: clip(a.step.criterion, 600),
+                outcome: a.attempt.outcome, score: a.attempt.score, criterion: clip(a.step.activity.criterion, 600),
                 items: a.attempt.answers.slice(0, 12).map((x) => ({
                     question: clip(x.question, 1200), feedback: clip(x.feedback, 1200), score: x.score,
                     concepts: x.concepts.map((c) => c.id).filter((c) => CONCEPT.test(c)).slice(0, 20),

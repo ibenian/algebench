@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planFromReply, planRequest, readPlanReply, whereFromView } from './plan-request.js';
-import type { ContentStep } from './plan-core.js';
+import { stepKind, type ExplainStep } from './plan-core.js';
 
 const REF = { lesson: 'atmospheric-entry-physics', sc: 'splashdown-dynamics', st: 'terminal-velocity' };
 
@@ -26,11 +26,11 @@ test('a plan reply becomes steps, and bad steps are dropped', () => {
         result: {
             title: 'Terminal velocity',
             steps: [
-                { kind: 'step', title: 'Terminal Velocity', why: 'the target', ref: REF },
-                { kind: 'subplan', title: 'x', why: 'y', ref: REF },                           // not a content kind
-                { kind: 'step', title: 'No step id', why: 'y', ref: { lesson: REF.lesson, sc: REF.sc } },
-                { kind: 'scene', title: 'Bad lesson', why: 'y', ref: { lesson: '../x', sc: 'a' } },
-                { kind: 'glossary', title: 'drag', why: 'term', ref: { lesson: REF.lesson, glossary: 'drag' } },
+                { title: 'Terminal Velocity', why: 'the target', activity: { type: 'explain', ref: REF } },
+                { title: 'x', why: 'y', activity: { type: 'reflect', ref: REF } },               // not an activity there is
+                { title: 'No scene id', why: 'y', activity: { type: 'explain', ref: { lesson: REF.lesson, st: REF.st } } },
+                { title: 'Bad lesson', why: 'y', activity: { type: 'explain', ref: { lesson: '../x', sc: 'a' } } },
+                { title: 'drag', why: 'term', activity: { type: 'explain', ref: { lesson: REF.lesson, glossary: 'drag' } } },
             ],
         },
         caveat: 'No fluids lesson.',
@@ -56,16 +56,16 @@ test('the other outcomes', () => {
 test('a plan is built from refs, with views derived in code', () => {
     let n = 0;
     const reply = readPlanReply({ result: { title: '', steps: [
-        { kind: 'proof', title: 'Terminal Velocity', why: 'w', ref: { lesson: REF.lesson, sc: REF.sc, pf: 'terminal_velocity' } },
+        { title: 'Terminal Velocity', why: 'w', activity: { type: 'explain', ref: { lesson: REF.lesson, sc: REF.sc, pf: 'terminal_velocity' } } },
     ] } });
     assert.equal(reply.kind, 'result');
     if (reply.kind !== 'result') return;
     const plan = planFromReply(reply, 'terminal velocity', { builtin: 'eigenvalues' }, 5, () => `id${++n}`);
     assert.equal(plan.title, 'terminal velocity');   // the target when the reply has no title
     assert.equal(plan.target.text, 'terminal velocity');
-    const step = plan.steps[0] as ContentStep;
-    assert.equal(step.kind, 'proof');
+    const step = plan.steps[0] as ExplainStep;
+    assert.equal(stepKind(step), 'proof');
     assert.equal(step.source, 'ai');
     assert.equal(step.state, 'todo');
-    assert.deepEqual(step.view, { builtin: REF.lesson, sc: REF.sc, pf: 'terminal_velocity', pp: true, panel: 'chat' });
+    assert.deepEqual(step.activity.view, { builtin: REF.lesson, sc: REF.sc, pf: 'terminal_velocity', pp: true, panel: 'chat' });
 });

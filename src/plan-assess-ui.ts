@@ -18,9 +18,10 @@ import { invokeExpert } from '/expert-client.js';
 import { fetchLearningContext } from '/learning-context.js';
 import { PLAN_EXPERT, PLAN_TIMEOUT_MS, newRevision, readRevisionReply, reviseRequest, whereFromView } from '/plan-request.js';
 import {
-    acceptRevision, addAnswer, aheadOutside, assessments, editPlanIn, judge, objectiveStandings, proposedRevision, propose, rejectRevision, revisedSteps, startRun,
+    acceptRevision, addAnswer, aheadOutside, assessments, editPlanIn, judge, objectiveStandings, proposedRevision, propose, rejectRevision, revisedSteps, startRun, withActivity,
 } from '/plan-assess.js';
 import type { ObjectiveStanding } from '/plan-assess.js';
+import { nestedPlan } from '/plan-core.js';
 import type { AssessmentAttempt, AssessmentStep, LearningPlan, PlanObjective, PlanStep, RevisionOp } from '/plan-core.js';
 import { JUDGED_EVENT, activeNotebook, busyOps, nextQuestion, showNotebook } from '/notebook/ops.js';
 import type { JudgedAnswer } from '/notebook/ops.js';
@@ -101,18 +102,18 @@ const chatReady = (): boolean => typeof window.sendChatMessage === 'function' &&
 function start(stepId: string): void {
     const f = find(stepId);
     if (!f) return;
-    if (f.step.mode === 'chat' && !chatReady()) { host.notice('AI chat is not available here, so this assessment cannot be done. You can skip it.'); return; }
+    if (f.step.activity.mode === 'chat' && !chatReady()) { host.notice('AI chat is not available here, so this assessment cannot be done. You can skip it.'); return; }
     failed.delete(stepId);
     saveStep(f, startRun(f.step, Date.now()));
     host.render();
-    if (f.step.mode === 'chat') quizInChat(stepId);
+    if (f.step.activity.mode === 'chat') quizInChat(stepId);
     else void ask(stepId);
 }
 
 /** The next question of a notebook assessment, about its concepts and criterion. */
 async function ask(stepId: string): Promise<void> {
     const f = find(stepId);
-    if (!f?.step.run || busy.has(stepId)) return;
+    if (!f?.step.activity.run || busy.has(stepId)) return;
     // The notebook does one thing at a time.
     if (busyOps().size) { host.notice('The notebook is busy. Try again in a moment.'); return; }
     const concepts = conceptsOf(f), served = new Set(f.step.objectives ?? []);
@@ -120,21 +121,21 @@ async function ask(stepId: string): Promise<void> {
     busy.set(stepId, 'question');
     host.render();
     showNotebook();
-    const n = f.step.run.answers.length + 1;
+    const n = f.step.activity.run.answers.length + 1;
     const cell = await nextQuestion({
         ...(concepts.length ? { concepts } : {}),
         ...(NOTEBOOK_OBJECTIVE[kind] ? { objective: NOTEBOOK_OBJECTIVE[kind] } : {}),
         focus: [
-            `This is question ${n} of ${f.step.questions} of an assessment in the student's learning plan: ${f.step.title}.`,
-            f.step.criterion ? `Their answers must show this: ${f.step.criterion}.` : '',
-            f.step.questions > 1 ? 'Each question tests a different part of it.' : '',
+            `This is question ${n} of ${f.step.activity.questions} of an assessment in the student's learning plan: ${f.step.title}.`,
+            f.step.activity.criterion ? `Their answers must show this: ${f.step.activity.criterion}.` : '',
+            f.step.activity.questions > 1 ? 'Each question tests a different part of it.' : '',
         ].filter(Boolean).join('\n'),
     }).catch(() => null);
     busy.delete(stepId);
     const now = find(stepId);
     if (!cell) host.notice('The question could not be written. Try again.');
-    else if (now?.step.run) {
-        saveStep(now, { ...now.step, run: { ...now.step.run, cells: [...now.step.run.cells, cell.id] } });
+    else if (now?.step.activity.run) {
+        saveStep(now, withActivity(now.step, { run: { ...now.step.activity.run, cells: [...now.step.activity.run.cells, cell.id] } }));
         showNotebook(cell.id);
     }
     host.render();
@@ -143,14 +144,14 @@ async function ask(stepId: string): Promise<void> {
 /** Hand the questions to the tutor: Quiz Mode, on what this assessment is about. Its verdicts come back one by one. */
 function quizInChat(stepId: string): void {
     const f = find(stepId);
-    if (!f?.step.run) return;
-    const left = f.step.questions - f.step.run.answers.length;
+    if (!f?.step.activity.run) return;
+    const left = f.step.activity.questions - f.step.activity.run.answers.length;
     const many = left === 1 ? 'one question' : `${left} questions, one at a time`;
     const prompt = [
         QUOTED_NOTE,
         `This is an assessment in my learning plan: ${quoted(f.step.title)}.`,
         `Start Quiz Mode and ask me ${many}, each on a different part of what it checks.`,
-        f.step.criterion ? `My answers should show this: ${quoted(f.step.criterion)}.` : '',
+        f.step.activity.criterion ? `My answers should show this: ${quoted(f.step.activity.criterion)}.` : '',
         'Don\'t tell me that beforehand, and don\'t explain the subject first: I want to find out what I know. Wait for my answer to each question, '
             + `judge it and record it. After the last one, say in a sentence or two how it went, then end Quiz Mode.`,
     ].filter(Boolean).join('\n');
@@ -162,10 +163,10 @@ function quizInChat(stepId: string): void {
 function onJudged(a: JudgedAnswer): void {
     let hit: Found | null = null;
     for (const record of host.plans()) for (const x of assessments(record)) {
-        const run = x.step.run;
-        if (!run || x.step.mode !== a.source || (a.source === 'notebook' && !(a.cell && run.cells.includes(a.cell)))) continue;
+        const run = x.step.activity.run;
+        if (!run || x.step.activity.mode !== a.source || (a.source === 'notebook' && !(a.cell && run.cells.includes(a.cell)))) continue;
         // The chat has one quiz at a time: the one started last.
-        if (!hit || run.startedAt > hit.step.run!.startedAt) hit = { record, ...x };   // `!` — only steps with a run get here
+        if (!hit || run.startedAt > hit.step.activity.run!.startedAt) hit = { record, ...x };   // `!` — only steps with a run get here
     }
     if (!hit) return;
     // A notebook question counts once, by its first answer: a second try follows feedback that gave it away.
@@ -180,21 +181,21 @@ function onJudged(a: JudgedAnswer): void {
 function stopRun(stepId: string): void {
     const f = find(stepId);
     if (!f) return;
-    const step = { ...f.step };
-    delete step.run;
+    const step = withActivity(f.step, {});   // a copy
+    delete step.activity.run;
     saveStep(f, step);
     host.render();
 }
 
 // ----- what follows -----
 
-const lastAttempt = (step: AssessmentStep): AssessmentAttempt | undefined => step.attempts[step.attempts.length - 1];
+const lastAttempt = (step: AssessmentStep): AssessmentAttempt | undefined => step.activity.attempts[step.activity.attempts.length - 1];
 
 /** Nested plans between the saved record and the plan itself. */
 function depthIn(record: LearningPlan, planId: string): number {
     const walk = (p: LearningPlan, d: number): number => {
         if (p.id === planId) return d;
-        for (const s of p.steps) if (s.kind === 'subplan' && 'nested' in s.sub) { const hit = walk(s.sub.nested, d + 1); if (hit >= 0) return hit; }
+        for (const s of p.steps) { const nested = nestedPlan(s), hit = nested ? walk(nested, d + 1) : -1; if (hit >= 0) return hit; }
         return -1;
     };
     return Math.max(0, walk(record, 0));
@@ -213,7 +214,7 @@ async function askForRevision(stepId: string): Promise<void> {
     try {
         const context = await fetchLearningContext({
             target: target.slice(0, 2000), where: whereFromView(view), seeds: weak.slice(0, 20),
-            focus: `An assessment was ${attempt.outcome === 'partial' ? 'partly passed' : 'not passed'}. It checked: ${f.step.criterion || f.step.title}. `
+            focus: `An assessment was ${attempt.outcome === 'partial' ? 'partly passed' : 'not passed'}. It checked: ${f.step.activity.criterion || f.step.title}. `
                 + attempt.answers.filter((a) => a.score < 0.7).map((a) => a.feedback).join(' ').slice(0, 1200),
         });
         const raw = await invokeExpert(PLAN_EXPERT, reviseRequest({ plan: f.plan, target, objectives, depth: depthIn(f.record, f.plan.id), step: f.step, attempt, view, context, later: aheadOutside(f.record, f.plan.id) }),
@@ -228,7 +229,7 @@ async function askForRevision(stepId: string): Promise<void> {
             else savePlan(now, propose(now.plan, newRevision(reply, stepId, attempt.id, Date.now(), host.newId)));
         } else if (reply.kind === 'none') {
             const note = reply.why || 'The rest of the plan already covers this.';
-            saveStep(now, { ...now.step, attempts: now.step.attempts.map((a) => (a.id === attempt.id ? { ...a, note } : a)) });
+            saveStep(now, withActivity(now.step, { attempts: now.step.activity.attempts.map((a) => (a.id === attempt.id ? { ...a, note } : a)) }));
         } else reason = reply.reason;
     } catch (e) {
         reason = (e as Error).message || 'The planner could not be reached.';
@@ -268,27 +269,27 @@ function status(text: string): HTMLElement { return el('div', 'plan-guide-status
 /** The current step's card, when the step is an assessment: what it checks, where it stands, and the way on. */
 export function assessmentCard(step: AssessmentStep): HTMLElement {
     const box = el('div', 'plan-assess');
-    const n = step.questions, where = step.mode === 'chat' ? 'a quiz in the chat' : 'in the notebook';
-    if (step.criterion) {
-        const c = elMath('div', 'plan-assess-criterion', step.criterion);
+    const n = step.activity.questions, where = step.activity.mode === 'chat' ? 'a quiz in the chat' : 'in the notebook';
+    if (step.activity.criterion) {
+        const c = elMath('div', 'plan-assess-criterion', step.activity.criterion);
         c.prepend(el('span', 'plan-assess-label', 'What your answers should show: '));
         box.appendChild(c);
     }
     box.appendChild(el('div', 'plan-muted', `${n} question${n === 1 ? '' : 's'}, ${where}`));
     const last = lastAttempt(step), doing = busy.get(step.id), row = el('div', 'plan-tools');
-    if (last && !step.run) {
+    if (last && !step.activity.run) {
         const [label, cls] = OUTCOME[last.outcome];
         const line = el('div', 'plan-assess-result');
         line.appendChild(el('span', `plan-outcome ${cls}`, label));
-        line.appendChild(el('span', 'plan-muted', `${percent(last.score)}${step.attempts.length > 1 ? ` · attempt ${step.attempts.length}` : ''}`));
+        line.appendChild(el('span', 'plan-muted', `${percent(last.score)}${step.activity.attempts.length > 1 ? ` · attempt ${step.activity.attempts.length}` : ''}`));
         box.appendChild(line);
         if (last.note) box.appendChild(elMath('div', 'plan-current-why', last.note));
     }
-    if (step.run) {
-        const done = step.run.answers.length, open = openCell(step);
+    if (step.activity.run) {
+        const done = step.activity.run.answers.length, open = openCell(step);
         box.appendChild(status(doing === 'question' ? `Writing question ${done + 1} of ${n}…` : `Question ${done + 1} of ${n}`));
         if (doing !== 'question') {
-            if (step.mode === 'chat') {
+            if (step.activity.mode === 'chat') {
                 row.appendChild(button('Ask me in the chat', () => quizInChat(step.id), { title: 'Ask the tutor for the remaining questions again' }));
             } else if (open) {
                 row.appendChild(button('Go to the question', () => showNotebook(open), { cls: 'plan-btn-primary', title: 'Show the question waiting for your answer in the notebook' }));
@@ -302,7 +303,7 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
         box.appendChild(status('Looking at what would help from here…'));
     } else {
         row.appendChild(button(last ? 'Try again' : 'Start', () => start(step.id),
-            { cls: last ? '' : 'plan-btn-primary', title: step.mode === 'chat' ? 'The tutor asks you the questions in the chat' : 'Write the first question in the notebook' }));
+            { cls: last ? '' : 'plan-btn-primary', title: step.activity.mode === 'chat' ? 'The tutor asks you the questions in the chat' : 'Write the first question in the notebook' }));
         if (failed.has(step.id)) box.appendChild(el('div', 'plan-muted', failed.get(step.id)));
         if (last && last.outcome !== 'passed' && !last.note && !answered(step, last)) {
             row.appendChild(button('Suggest changes', () => void askForRevision(step.id), { title: 'Ask the planner what to add or change after this result. Nothing changes until you apply it.' }));
@@ -314,8 +315,8 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
 
 /** The notebook question of this run still waiting for an answer. */
 function openCell(step: AssessmentStep): string | null {
-    const id = step.run?.cells[step.run.cells.length - 1];
-    if (!id || step.run!.answers.some((a) => a.key === id)) return null;   // `!` — id came from it
+    const id = step.activity.run?.cells[step.activity.run.cells.length - 1];
+    if (!id || step.activity.run!.answers.some((a) => a.key === id)) return null;   // `!` — id came from it
     const nb = activeNotebook();
     return !nb || nb.cells.some((c) => c.id === id) ? id : null;
 }

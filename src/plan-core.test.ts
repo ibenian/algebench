@@ -5,50 +5,51 @@ import assert from 'node:assert/strict';
 import {
     back, breadcrumb, currentStep, enter, exportPlans, restartPlan, forward, jumpTo, leaveDeletedPlan, markComplete, MAX_PLAN_DEPTH, parsePlanFile,
     plansReferencing, progress, recordView, refToView, reopen, returnUp, startPlan,
+    contentKind, isExplain, isSubplan, migratePlan, PLAN_SCHEMA_VERSION, stepKind,
     mergeImport, navigableView, planTreeIds, resumeView, validatePlan, viewShowsCurrentStep, viewMatchesRef, VIEW_DIRECTIVES,
 } from './plan-core.js';
-import type { ContentRef, ContentStep, LearningPlan, PlanLookup, PlanStep, SubplanStep } from './plan-core.js';
+import type { ContentRef, ExplainStep, LearningPlan, PlanLookup, PlanStep, SubplanStep } from './plan-core.js';
 import type { ViewState } from '/view-state.js';
 
 const L = 'atmospheric-entry-physics';
 const ORIGIN = { builtin: L, sc: 'splashdown-dynamics', st: 'terminal-velocity' };
 const HERE = { builtin: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'so-the-forces-must-balance', pp: true };
 
-function content(id: string, ref: ContentRef, kind: ContentStep['kind'] = 'step'): ContentStep {
-    return { id, kind, title: id, why: `why ${id}`, ref, view: refToView(ref), state: 'todo', source: 'ai' };
+function content(id: string, ref: ContentRef): ExplainStep {
+    return { id, title: id, why: `why ${id}`, activity: { type: 'explain', ref, view: refToView(ref) }, state: 'todo', source: 'ai' };
 }
 
 function plan(id: string, steps: PlanStep[], origin: ViewState = ORIGIN): LearningPlan {
     return {
-        schemaVersion: 1, id, title: `plan ${id}`, target: { text: id, origin },
+        schemaVersion: PLAN_SCHEMA_VERSION, id, title: `plan ${id}`, target: { text: id, origin },
         steps, status: 'active', createdAt: 0, updatedAt: 0,
     };
 }
 
 function nested(id: string, p: LearningPlan): SubplanStep {
-    return { id, kind: 'subplan', title: p.title, why: 'stuck', state: 'todo', source: 'ai', sub: { nested: p } };
+    return { id, title: p.title, why: 'stuck', state: 'todo', source: 'ai', subplan: { nested: p } };
 }
 
 function linked(id: string, planId: string): SubplanStep {
-    return { id, kind: 'subplan', title: planId, why: 'linked', state: 'todo', source: 'learner', sub: { planId } };
+    return { id, title: planId, why: 'linked', state: 'todo', source: 'learner', subplan: { planId } };
 }
 
 /** The proposal's worked example: terminal velocity, with a nested and a referenced sub-plan. */
 function fixture() {
     const newton = plan('newton', [
-        content('n1', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'newton-s-second-law' }, 'proofStep'),
-        content('n2', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'so-the-forces-must-balance' }, 'proofStep'),
+        content('n1', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'newton-s-second-law' }),
+        content('n2', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'so-the-forces-must-balance' }),
     ], HERE);
     const air = plan('air', [
-        content('r1', { lesson: L, sc: 'the-exponential-atmosphere', pf: 'exponential_atmosphere_derivation', ps: 'hydrostatic-equilibrium' }, 'proofStep'),
+        content('r1', { lesson: L, sc: 'the-exponential-atmosphere', pf: 'exponential_atmosphere_derivation', ps: 'hydrostatic-equilibrium' }),
         content('r2', { lesson: L, sc: 'the-exponential-atmosphere', st: 'the-exponential-profile' }),
     ]);
     const root = plan('tv', [
         content('s1', { lesson: L, sc: 'the-forces-of-reentry', st: 'aerodynamic-drag' }),
-        content('s2', { lesson: L, glossary: 'drag coefficient' }, 'glossary'),
+        content('s2', { lesson: L, glossary: 'drag coefficient' }),
         linked('s3', 'air'),
         nested('s4', newton),
-        content('s5', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'solve-for-terminal-velocity' }, 'proofStep'),
+        content('s5', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'solve-for-terminal-velocity' }),
     ]);
     const saved = new Map<string, LearningPlan>([[root.id, root], [air.id, air]]);
     const lookup: PlanLookup = (id) => saved.get(id);
@@ -58,8 +59,8 @@ function fixture() {
 }
 
 const step = (p: LearningPlan, id: string) => p.steps.find((s) => s.id === id)!;
-const view = (p: LearningPlan, id: string) => (step(p, id) as ContentStep).view;
-const nestedPlan = (p: LearningPlan, id: string) => ((step(p, id) as SubplanStep).sub as { nested: LearningPlan }).nested;
+const view = (p: LearningPlan, id: string) => (step(p, id) as ExplainStep).activity.view;
+const nestedPlan = (p: LearningPlan, id: string) => ((step(p, id) as SubplanStep).subplan as { nested: LearningPlan }).nested;
 
 // ----- refs -----
 
@@ -207,7 +208,7 @@ test('a referenced plan keeps its own progress, shared with every plan that link
     p = save(e);
     p = save(forward(p, lookup, 4));             // r1 done, lands on r2
     assert.equal(step(saved.get('air')!, 'r1').state, 'done', 'written to the referenced record');
-    assert.equal(step(p, 's3').kind, 'subplan');
+    assert.ok(isSubplan(step(p, 's3')));
     assert.equal(progress(saved.get('air')!, lookup).fraction, 0.5);
     // Another plan linking the same one sees the same progress.
     const other = plan('other', [linked('o1', 'air')]);
@@ -265,7 +266,7 @@ test('recordView remembers where the learner is on the current step; resuming la
     const r = recordView(p, lookup, there, 2);
     assert.equal(r.onStep, true);
     p = save(r);
-    assert.deepEqual((step(p, 's1') as ContentStep).lastView, there);
+    assert.deepEqual((step(p, 's1') as ExplainStep).activity.lastView, there);
     p = save(forward(p, lookup, 3));
     assert.deepEqual(back(p, lookup, 4).go, there);
 });
@@ -292,8 +293,8 @@ test('reaching another plan step some other way moves the plan there', () => {
 });
 
 test('the most specific matching step wins, a proof step over its scene step', () => {
-    const scene = content('sc', { lesson: L, sc: 'splashdown-dynamics' }, 'scene');
-    const proof = content('pr', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'solve' }, 'proofStep');
+    const scene = content('sc', { lesson: L, sc: 'splashdown-dynamics' });
+    const proof = content('pr', { lesson: L, sc: 'splashdown-dynamics', pf: 'terminal_velocity', ps: 'solve' });
     const first = content('x', { lesson: L, sc: 'elsewhere' });
     const lookup: PlanLookup = () => undefined;
     const p = startPlan(plan('m', [first, scene, proof]), lookup, 1).changed[0]!;
@@ -368,7 +369,7 @@ test('restartPlan resets progress, nested sub-plans too, but not linked plans', 
     assert.equal(r.completedAt, undefined);
     assert.equal(r.nav, undefined);
     assert.ok(r.steps.every((s) => s.state === 'todo'));
-    assert.equal((step(r, 's1') as ContentStep).lastView, undefined);
+    assert.equal((step(r, 's1') as ExplainStep).activity.lastView, undefined);
     assert.ok(nestedPlan(r, 's4').steps.every((s) => s.state === 'todo'));
     assert.equal(step(saved.get('air')!, 'r1').state, 'done', 'the linked plan keeps its own progress');
     assert.equal(progress(r, lookup).done, 0.5, 'which still counts toward this plan');
@@ -398,8 +399,8 @@ test('progress survives a cycle between referenced plans', () => {
 });
 
 test('a finished sub-plan step follows its plan: reopened shows its fraction, deleted counts 0', () => {
-    const half = { ...plan('half', [{ ...content('h1', { lesson: L, sc: 'a' }, 'scene'), state: 'done' as const },
-        content('h2', { lesson: L, sc: 'b' }, 'scene')]) };
+    const half = { ...plan('half', [{ ...content('h1', { lesson: L, sc: 'a' }), state: 'done' as const },
+        content('h2', { lesson: L, sc: 'b' })]) };
     const holder = (state: 'done' | 'skipped') => plan('p', [{ ...linked('l', 'half'), state }]);
     const lookup: PlanLookup = (id) => (id === 'half' ? half : undefined);
     assert.equal(progress(holder('done'), lookup).fraction, 0.5, 'a reopened plan is half done, not whole');
@@ -421,14 +422,14 @@ test('validatePlan accepts the fixture and reports broken plans', () => {
     assert.deepEqual(validatePlan(root), []);
     const bad = JSON.parse(JSON.stringify(root));
     bad.steps[1].id = 's1';
-    bad.steps[0].kind = 'mystery';
-    bad.steps[3].sub.nested.schemaVersion = 9;
-    delete bad.steps[2].sub.planId;
+    bad.steps[0].activity.type = 'mystery';
+    bad.steps[3].subplan.nested.schemaVersion = 9;
+    delete bad.steps[2].subplan.planId;
     assert.deepEqual(validatePlan(bad), [
-        'plan.steps[0]: unknown kind "mystery"',
+        'plan.steps[0]: unknown activity type "mystery"',
         'plan.steps[1]: duplicate id "s1"',
         'plan.steps[2]: sub-plan has neither nested plan nor planId',
-        'plan.steps[3].sub.nested: unsupported schemaVersion 9',
+        'plan.steps[3].subplan.nested: unsupported schemaVersion 9',
     ]);
     assert.deepEqual(validatePlan(null), ['plan: not an object']);
 });
@@ -465,8 +466,8 @@ test('validatePlan rejects a malformed saved position and non-object views', () 
     const { root } = fixture();
     const bad = JSON.parse(JSON.stringify(root));
     bad.nav = { frames: [{ planId: 'someone-else', stepId: 's1', cameFrom: ORIGIN }, { planId: 'x' }] };
-    bad.steps[0].view = 'not a view';
-    bad.steps[4].lastView = 42;
+    bad.steps[0].activity.view = 'not a view';
+    bad.steps[4].activity.lastView = 42;
     const errs = validatePlan(bad);
     assert.ok(errs.includes('plan.steps[0]: missing view'));
     assert.ok(errs.includes('plan.steps[4]: bad lastView'));
@@ -478,7 +479,7 @@ test('validatePlan rejects a malformed saved position and non-object views', () 
 test('validatePlan reports, not throws, a primitive sub-plan', () => {
     const { root } = fixture();
     const bad = JSON.parse(JSON.stringify(root));
-    bad.steps[2].sub = 'bad';
+    bad.steps[2].subplan = 'bad';
     assert.deepEqual(validatePlan(bad), ['plan.steps[2]: sub-plan has neither nested plan nor planId']);
     const r = parsePlanFile(JSON.stringify({ format: 'algebench-learning-plans', version: 1, exportedAt: 0, plans: [bad] }));
     assert.deepEqual(r.plans, []);
@@ -496,9 +497,9 @@ test('validatePlan rejects a saved position that is too deep or revisits a plan'
 
 test('parsePlanFile rejects a nested plan whose id another plan in the file already has', () => {
     const { root } = fixture();
-    const n = root.steps.find((st): st is SubplanStep => st.kind === 'subplan' && 'nested' in st.sub)!;
-    const nestedId = (n.sub as { nested: LearningPlan }).nested.id;
-    const other = plan(nestedId === 'x' ? 'y' : 'other', [nested('k', plan(nestedId, [content('c', { lesson: L, sc: 'a' }, 'scene')]))]);
+    const n = root.steps.find((st): st is SubplanStep => isSubplan(st) && 'nested' in st.subplan)!;
+    const nestedId = (n.subplan as { nested: LearningPlan }).nested.id;
+    const other = plan(nestedId === 'x' ? 'y' : 'other', [nested('k', plan(nestedId, [content('c', { lesson: L, sc: 'a' })]))]);
     const r = parsePlanFile(JSON.stringify({ format: 'algebench-learning-plans', version: 1, exportedAt: 0, plans: [root, other] }));
     assert.deepEqual(r.plans.map((p) => p.id), [root.id]);
     assert.deepEqual(r.errors, [`plans[1]: nested plan id "${nestedId}" already used in this file`]);
@@ -524,9 +525,9 @@ test('validatePlan requires numeric timestamps', () => {
 test('validatePlan rejects a stored view that is not at its step\'s ref', () => {
     const { root } = fixture();
     const bad = JSON.parse(JSON.stringify(root));
-    const i = bad.steps.findIndex((st: PlanStep) => st.kind !== 'subplan');
-    bad.steps[i].view = { builtin: 'some-other-lesson' };
-    bad.steps[i].lastView = { ...bad.steps[i].view };
+    const i = bad.steps.findIndex((st: PlanStep) => isExplain(st));
+    bad.steps[i].activity.view = { builtin: 'some-other-lesson' };
+    bad.steps[i].activity.lastView = { ...bad.steps[i].activity.view };
     assert.deepEqual(validatePlan(bad), [
         `plan.steps[${i}]: view is not at its ref`,
         `plan.steps[${i}]: lastView is not at its ref`,
@@ -536,33 +537,32 @@ test('validatePlan rejects a stored view that is not at its step\'s ref', () => 
 test('export drops walks from nested plans too, and import checks the file version', () => {
     const { root, lookup } = fixture();
     const withWalks = JSON.parse(JSON.stringify(root));
-    const n = withWalks.steps.find((st: PlanStep) => st.kind === 'subplan' && 'nested' in st.sub);
-    n.sub.nested.nav = { frames: [{ planId: n.sub.nested.id, stepId: n.sub.nested.steps[0].id, cameFrom: ORIGIN }] };
+    const n = withWalks.steps.find((st: PlanStep) => isSubplan(st) && 'nested' in st.subplan);
+    n.subplan.nested.nav = { frames: [{ planId: n.subplan.nested.id, stepId: n.subplan.nested.steps[0].id, cameFrom: ORIGIN }] };
     const file = exportPlans([withWalks], lookup, 1);
     assert.ok(!JSON.stringify(file).includes('"nav"'), 'no walk anywhere in the export');
     assert.deepEqual(parsePlanFile(JSON.stringify({ ...file, version: 2 })),
         { plans: [], errors: ['unsupported file version 2'] });
 });
 
-test('validatePlan requires the ref ids each step kind navigates to', () => {
+test('validatePlan requires the ref ids its most specific id needs', () => {
     const { root } = fixture();
     const bad = JSON.parse(JSON.stringify(root));
-    const i = bad.steps.findIndex((st: PlanStep) => st.kind === 'glossary');
-    const ps = bad.steps.findIndex((st: PlanStep) => st.kind === 'proofStep');
-    delete bad.steps[i].ref.glossary;
-    bad.steps[ps].ref = { lesson: L };
-    bad.steps[ps].view = { builtin: L };
-    assert.deepEqual(validatePlan(bad), [
-        `plan.steps[${Math.min(i, ps)}]: a ${i < ps ? 'glossary ref needs glossary' : 'proofStep ref needs pf and ps'}`,
-        `plan.steps[${Math.max(i, ps)}]: a ${i < ps ? 'proofStep ref needs pf and ps' : 'glossary ref needs glossary'}`,
-    ]);
+    const i = bad.steps.findIndex((st: PlanStep) => stepKind(st) === 'glossary');
+    const ps = bad.steps.findIndex((st: PlanStep) => stepKind(st) === 'proofStep');
+    delete bad.steps[i].activity.ref.glossary;
+    bad.steps[ps].activity.ref = { lesson: L, ps: 'x' };
+    bad.steps[ps].activity.view = { builtin: L, ps: 'x' };
+    assert.deepEqual(validatePlan(bad).sort(), [
+        `plan.steps[${i}]: a scene ref needs sc`, `plan.steps[${ps}]: a proofStep ref needs pf`,
+    ].sort());
 });
 
 test('side-effecting deep-link directives never leave the navigator, and are stripped on import', () => {
     const { root, lookup } = fixture();
     const armed = JSON.parse(JSON.stringify(root));
     const directives = { aa: 'explain everything', fax: 'x^2', pa: 'd/anim', pas: 2, scene: '/tmp/x.json' };
-    for (const st of armed.steps) if (st.kind !== 'subplan') { Object.assign(st.view, directives); }
+    for (const st of armed.steps) if (isExplain(st)) { Object.assign(st.activity.view, directives); }
     Object.assign(armed.target.origin, directives);
     const first = startPlan(armed, lookup, 1);
     assert.ok(first.go, 'the plan starts');
@@ -592,8 +592,8 @@ test('validatePlan requires step titles, reasons, a known source, and non-empty 
     const bad = JSON.parse(JSON.stringify(root));
     delete bad.steps[0].why;
     bad.steps[1].source = 'someone';
-    const li = bad.steps.findIndex((st: PlanStep) => st.kind === 'subplan' && 'planId' in st.sub);
-    bad.steps[li].sub.planId = '';
+    const li = bad.steps.findIndex((st: PlanStep) => isSubplan(st) && 'planId' in st.subplan);
+    bad.steps[li].subplan.planId = '';
     const errs = validatePlan(bad);
     assert.ok(errs.includes('plan.steps[0]: needs a title and a why'));
     assert.ok(errs.includes('plan.steps[1]: bad source'));
@@ -627,20 +627,20 @@ test('finishing a sub-plan clears its own walk, and a complete plan with a walk 
 test('validatePlan reports a cyclic or absurdly deep plan instead of overflowing', () => {
     const { root } = fixture();
     const cyclic = JSON.parse(JSON.stringify(root));
-    const n = cyclic.steps.findIndex((st: PlanStep) => st.kind === 'subplan' && 'nested' in st.sub);
-    cyclic.steps[n].sub.nested = cyclic;   // what a structured-clone record can hold
-    assert.ok(validatePlan(cyclic).includes(`plan.steps[${n}].sub.nested: a plan that contains itself`));
+    const n = cyclic.steps.findIndex((st: PlanStep) => isSubplan(st) && 'nested' in st.subplan);
+    cyclic.steps[n].subplan.nested = cyclic;   // what a structured-clone record can hold
+    assert.ok(validatePlan(cyclic).includes(`plan.steps[${n}].subplan.nested: a plan that contains itself`));
 
     // A cycle outside the nested plans: a view that refers to itself.
     const viewCycle = JSON.parse(JSON.stringify(root));
-    const i = viewCycle.steps.findIndex((st: PlanStep) => st.kind !== 'subplan');
-    viewCycle.steps[i].view.self = viewCycle.steps[i].view;
+    const i = viewCycle.steps.findIndex((st: PlanStep) => isExplain(st));
+    viewCycle.steps[i].activity.view.self = viewCycle.steps[i].activity.view;
     assert.deepEqual(validatePlan(viewCycle), ['plan: not a JSON document (it contains a cycle)']);
     const origin = JSON.parse(JSON.stringify(root));
     origin.target.origin.loop = origin.target;
     assert.deepEqual(validatePlan(origin), ['plan: not a JSON document (it contains a cycle)']);
 
-    let deep = plan('d0', [content('x', { lesson: L, sc: 'a' }, 'scene')]);
+    let deep = plan('d0', [content('x', { lesson: L, sc: 'a' })]);
     for (let d = 1; d <= 40; d++) deep = plan(`d${d}`, [nested(`k${d}`, deep)]);
     const errs = validatePlan(deep);
     assert.equal(errs.length, 1);
@@ -650,9 +650,9 @@ test('validatePlan reports a cyclic or absurdly deep plan instead of overflowing
 test('ref location ids must be plain ids, so an accepted import is one the store accepts', () => {
     const { root } = fixture();
     const bad = JSON.parse(JSON.stringify(root));
-    const i = bad.steps.findIndex((st: PlanStep) => st.kind === 'step');
-    bad.steps[i].ref.sc = 'my scene';
-    bad.steps[i].view = refToView(bad.steps[i].ref);
+    const i = bad.steps.findIndex((st: PlanStep) => stepKind(st) === 'step');
+    bad.steps[i].activity.ref.sc = 'my scene';
+    bad.steps[i].activity.view = refToView(bad.steps[i].activity.ref);
     assert.ok(validatePlan(bad).includes(`plan.steps[${i}]: ref sc not a plain id`));
     const r = parsePlanFile(JSON.stringify({ format: 'algebench-learning-plans', version: 1, exportedAt: 0, plans: [bad] }));
     assert.deepEqual(r.plans, []);
@@ -687,7 +687,7 @@ test('navigableView keeps draft lesson ids and drops prototype-named sliders', (
     const sliders = JSON.parse('{"__proto__": 1, "constructor": 2, "toString": 3, "k": 4}');
     assert.deepEqual(navigableView({ builtin: L, sliders }).sliders, { k: 4 });
     // A draft lesson's step validates like any other.
-    const draft = plan('d', [content('x', { lesson: 'draft/chart-demo', sc: 'a' }, 'scene')]);
+    const draft = plan('d', [content('x', { lesson: 'draft/chart-demo', sc: 'a' })]);
     assert.deepEqual(validatePlan(draft), []);
 });
 
@@ -706,8 +706,8 @@ test('holes in sparse arrays are reported or dropped, not skipped', () => {
 test('a sub-plan is nested or linked, never both; an orthographic scale must be positive', () => {
     const { root } = fixture();
     const bad = JSON.parse(JSON.stringify(root));
-    const n = bad.steps.findIndex((st: PlanStep) => st.kind === 'subplan' && 'nested' in st.sub);
-    bad.steps[n].sub.planId = 'air';
+    const n = bad.steps.findIndex((st: PlanStep) => isSubplan(st) && 'nested' in st.subplan);
+    bad.steps[n].subplan.planId = 'air';
     assert.ok(validatePlan(bad).includes(`plan.steps[${n}]: sub-plan has both a nested plan and a planId`));
 
     for (const oz of [0, -2]) assert.equal(navigableView({ builtin: L, proj: 'orthographic', oz }).oz, undefined, String(oz));
@@ -774,7 +774,7 @@ test('a proof step is followed only when its proof is on screen', () => {
 });
 
 test('a broad current step yields to a more specific one the learner moved to', () => {
-    const scene = content('sc', { lesson: L, sc: 'splashdown-dynamics' }, 'scene');
+    const scene = content('sc', { lesson: L, sc: 'splashdown-dynamics' });
     const step = content('st', { lesson: L, sc: 'splashdown-dynamics', st: 'terminal-velocity' });
     const lookup: PlanLookup = () => undefined;
     const p = startPlan(plan('m', [scene, step]), lookup, 1).changed[0]!;   // on the scene step
@@ -785,16 +785,19 @@ test('a broad current step yields to a more specific one the learner moved to', 
     assert.equal(atStep.changed[0]!.nav!.frames[0]!.stepId, 'st');
 });
 
+/** `step` with another recorded view. */
+const at = (s: ExplainStep, v: ViewState): ExplainStep => ({ ...s, activity: { ...s.activity, view: v } });
+
 test('resuming a proof step shows its proof; other steps resume exactly as recorded', () => {
-    const proofStep = { ...content('p', { lesson: L, sc: 'a', pf: 'f', ps: 's' }, 'proofStep'),
-        view: { builtin: L, sc: 'a', pf: 'f', ps: 's', pp: true, panel: 'doc' } };
+    const proofStep = at(content('p', { lesson: L, sc: 'a', pf: 'f', ps: 's' }),
+        { builtin: L, sc: 'a', pf: 'f', ps: 's', pp: true, panel: 'doc' });
     assert.equal(resumeView(proofStep)!.panel, 'chat');
-    const noPp = { ...proofStep, view: { builtin: L, sc: 'a', pf: 'f', ps: 's' } };
+    const noPp = at(proofStep, { builtin: L, sc: 'a', pf: 'f', ps: 's' });
     assert.deepEqual([resumeView(noPp)!.pp, resumeView(noPp)!.panel], [true, 'chat'], 'opens the proof panel too');
-    const onMath = { ...proofStep, view: { builtin: L, sc: 'a', pf: 'f', ps: 's', view: 'math' } };
+    const onMath = at(proofStep, { builtin: L, sc: 'a', pf: 'f', ps: 's', view: 'math' });
     assert.equal(resumeView(onMath)!.panel, undefined, 'the Math page shows the proof itself');
-    const sceneStep = { ...content('c', { lesson: L, sc: 'a' }, 'scene'),
-        view: { builtin: L, sc: 'a', pf: 'f', pp: true, panel: 'doc' } };
+    const sceneStep = at(content('c', { lesson: L, sc: 'a' }),
+        { builtin: L, sc: 'a', pf: 'f', pp: true, panel: 'doc' });
     assert.equal(resumeView(sceneStep)!.panel, 'doc', 'a share-link view is kept as is');
 });
 
@@ -803,7 +806,7 @@ test('a view the learner added opens at its own camera, not where they turned it
     const turned = { position: [0, 0, 14] as [number, number, number], target: [0, 0, 0] as [number, number, number] };
     const base = content('v', { lesson: L, sc: 'a', st: 'b' });
     const added = { ...base, source: 'learner' as const,
-        view: { builtin: L, sc: 'a', st: 'b', cam }, lastView: { builtin: L, sc: 'a', st: 'b', cam: turned } };
+        activity: { ...base.activity, view: { builtin: L, sc: 'a', st: 'b', cam }, lastView: { builtin: L, sc: 'a', st: 'b', cam: turned } } };
     assert.deepEqual(resumeView(added)!.cam, cam);
     const ai = { ...added, source: 'ai' as const };
     assert.deepEqual(resumeView(ai)!.cam, turned, 'an AI step resumes where the learner left it');
@@ -813,9 +816,9 @@ test('viewShowsCurrentStep answers without moving anything', () => {
     const { root, lookup, save } = fixture();
     const p = save(startPlan(root, lookup, 1));   // on s1
     const s1 = currentStep(p, lookup)!;
-    assert.equal(viewShowsCurrentStep(p, lookup, refToView((s1 as ContentStep).ref)), true);
+    assert.equal(viewShowsCurrentStep(p, lookup, refToView((s1 as ExplainStep).activity.ref)), true);
     assert.equal(viewShowsCurrentStep(p, lookup, { builtin: L, sc: 'somewhere-else' }), false);
-    assert.equal(viewShowsCurrentStep(root, lookup, refToView((s1 as ContentStep).ref)), false, 'not being walked');
+    assert.equal(viewShowsCurrentStep(root, lookup, refToView((s1 as ExplainStep).activity.ref)), false, 'not being walked');
     assert.equal(currentStep(p, lookup)!.id, s1.id, 'the walk is unchanged');
 });
 
@@ -823,9 +826,9 @@ test('mergeImport keeps ids unique across the stored plans, letting a record rep
     const { root } = fixture();
     const stored = [root];
     const nestedId = [...planTreeIds(root)].find((id) => id !== root.id)!;
-    const clashing = plan('fresh', [nested('k', plan(nestedId, [content('c', { lesson: L, sc: 'a' }, 'scene')]))]);
+    const clashing = plan('fresh', [nested('k', plan(nestedId, [content('c', { lesson: L, sc: 'a' })]))]);
     const replacing = { ...root, title: 'same record, updated' };
-    const fresh = plan('brand-new', [content('c', { lesson: L, sc: 'a' }, 'scene')]);
+    const fresh = plan('brand-new', [content('c', { lesson: L, sc: 'a' })]);
     const r = mergeImport(stored, [clashing, replacing, fresh]);
     assert.deepEqual(r.plans.map((p) => p.id).sort(), ['brand-new', root.id].sort());
     assert.equal(r.errors.length, 1);
@@ -833,12 +836,12 @@ test('mergeImport keeps ids unique across the stored plans, letting a record rep
 });
 
 test('a rejected replacement keeps the stored record\'s ids reserved', () => {
-    const stored = plan('A', [nested('k', plan('X', [content('c', { lesson: L, sc: 'a' }, 'scene')]))]);
-    const other = plan('B', [nested('k', plan('Y', [content('c', { lesson: L, sc: 'a' }, 'scene')]))]);
+    const stored = plan('A', [nested('k', plan('X', [content('c', { lesson: L, sc: 'a' })]))]);
+    const other = plan('B', [nested('k', plan('Y', [content('c', { lesson: L, sc: 'a' })]))]);
     // A replacement for A that clashes with B's nested Y is rejected …
-    const badA = plan('A', [nested('k', plan('Y', [content('c', { lesson: L, sc: 'a' }, 'scene')]))]);
+    const badA = plan('A', [nested('k', plan('Y', [content('c', { lesson: L, sc: 'a' })]))]);
     // … so a later new plan must not get to claim A's still-stored nested X.
-    const claimsX = plan('C', [nested('k', plan('X', [content('c', { lesson: L, sc: 'a' }, 'scene')]))]);
+    const claimsX = plan('C', [nested('k', plan('X', [content('c', { lesson: L, sc: 'a' })]))]);
     const r = mergeImport([stored, other], [badA, claimsX]);
     assert.deepEqual(r.plans, []);
     assert.equal(r.errors.length, 2);
@@ -846,7 +849,7 @@ test('a rejected replacement keeps the stored record\'s ids reserved', () => {
 
 test('a proof step without its scene id still outranks the scene step it sits in', () => {
     const sceneStep = content('st', { lesson: L, sc: 'splashdown-dynamics', st: 'terminal-velocity' });
-    const proofStep = content('pr', { lesson: L, pf: 'terminal_velocity', ps: 'solve' }, 'proofStep');
+    const proofStep = content('pr', { lesson: L, pf: 'terminal_velocity', ps: 'solve' });
     const lookup: PlanLookup = () => undefined;
     const p = startPlan(plan('m', [sceneStep, proofStep]), lookup, 1).changed[0]!;   // on the scene step
     const view = { builtin: L, sc: 'splashdown-dynamics', st: 'terminal-velocity', pf: 'terminal_velocity', ps: 'solve', pp: true, panel: 'chat' };
@@ -857,9 +860,9 @@ test('a proof step without its scene id still outranks the scene step it sits in
 test('a nested plan may not reuse an id already in its plan', () => {
     const { root } = fixture();
     const bad = JSON.parse(JSON.stringify(root));
-    const n = bad.steps.findIndex((st: PlanStep) => st.kind === 'subplan' && 'nested' in st.sub);
-    bad.steps[n].sub.nested.id = root.id;
-    assert.ok(validatePlan(bad).includes(`plan.steps[${n}].sub.nested: plan id "${root.id}" is used twice in this plan`));
+    const n = bad.steps.findIndex((st: PlanStep) => isSubplan(st) && 'nested' in st.subplan);
+    bad.steps[n].subplan.nested.id = root.id;
+    assert.ok(validatePlan(bad).includes(`plan.steps[${n}].subplan.nested: plan id "${root.id}" is used twice in this plan`));
 });
 
 test('navigableView keeps a clean location and drops anything malformed or active', () => {
@@ -896,4 +899,82 @@ test('a saved position that no longer resolves is refused, not thrown', () => {
     const r = startPlan(p, lookup, 5);
     assert.equal(r.error, undefined);
     assert.deepEqual(r.changed[0]!.nav!.frames.map((f) => f.stepId), ['s1']);
+});
+
+// ----- plans from schema 1 (steps told apart by `kind`) -----
+
+const V1_STEP = { title: 't', why: 'w', state: 'visited', source: 'ai' };
+const v1 = (id: string, steps: unknown[], over: object = {}) => ({
+    schemaVersion: 1, id, title: id, target: { text: id, origin: ORIGIN }, steps, status: 'active', createdAt: 1, updatedAt: 2, ...over,
+});
+const V1_REF = { lesson: L, sc: 'a', st: 'b' }, V1_VIEW = { builtin: L, sc: 'a', st: 'b' };
+const V1_ATTEMPT = { id: 'a1', at: 3, score: 1, outcome: 'passed', answers: [{ key: 'k', question: 'q', feedback: 'f', score: 1, concepts: [{ id: 'c', score: 1 }] }] };
+const v1Plan = () => v1('old', [
+    { ...V1_STEP, id: 's1', kind: 'step', ref: V1_REF, view: V1_VIEW, lastView: { ...V1_VIEW, code: 'recipe' }, lessonTitle: 'Other', concepts: ['c'], objectives: ['o'] },
+    { ...V1_STEP, id: 's2', kind: 'assessment', mode: 'chat', questions: 3, criterion: 'x', attempts: [V1_ATTEMPT], run: { startedAt: 5, cells: [], answers: [] } },
+    { ...V1_STEP, id: 's3', kind: 'subplan', sub: { nested: v1('in', [
+        { ...V1_STEP, id: 'i1', kind: 'subplan', sub: { nested: v1('in2', [{ ...V1_STEP, id: 'x', kind: 'glossary', ref: { lesson: L, glossary: 'drag' }, view: { builtin: L } }]) } },
+    ]) } },
+    { ...V1_STEP, id: 's4', kind: 'subplan', sub: { planId: 'air' } },
+], {
+    objectives: [{ id: 'o', text: 'o', kind: 'concept', criterion: '', concepts: [] }],
+    nav: { frames: [{ planId: 'old', stepId: 's3', cameFrom: ORIGIN }, { planId: 'in', stepId: 'i1', cameFrom: HERE }] },
+    revisions: [{ id: 'r', at: 4, checkpoint: 's2', attempt: 'a1', rationale: '', status: 'proposed', ops: [
+        { op: 'insert', after: 's2', title: 'n', why: '', new: { ...V1_STEP, id: 'n1', kind: 'step', state: 'todo', ref: V1_REF, view: V1_VIEW } }, { op: 'remove', step: 's4', title: 't', why: '' }] }],
+});
+
+test('a schema 1 plan becomes one of activities and sub-plans, with everything it recorded', () => {
+    const raw = v1Plan(), before = JSON.stringify(raw);
+    const p = migratePlan(raw) as LearningPlan;
+    assert.deepEqual(validatePlan(p), []);
+    assert.equal(JSON.stringify(raw), before, 'the record read is not edited');
+    assert.equal(JSON.stringify(p).includes('"sub":'), false);
+    const base = { ...V1_STEP, concepts: ['c'], objectives: ['o'] };
+    assert.deepEqual(p.steps[0], { ...base, id: 's1', activity: { type: 'explain', ref: V1_REF, view: V1_VIEW, lastView: { ...V1_VIEW, code: 'recipe' }, lessonTitle: 'Other' } });
+    assert.deepEqual(p.steps[1], { ...V1_STEP, id: 's2', activity: { type: 'assessment', mode: 'chat', questions: 3, criterion: 'x', attempts: [V1_ATTEMPT], run: { startedAt: 5, cells: [], answers: [] } } });
+    assert.deepEqual(p.steps[3], { ...V1_STEP, id: 's4', subplan: { planId: 'air' } });
+    const inner = nestedPlan(nestedPlan(p, 's3'), 'i1');
+    assert.deepEqual([inner.schemaVersion, stepKind(inner.steps[0]!)], [PLAN_SCHEMA_VERSION, 'glossary']);
+    assert.ok(isExplain((p.revisions![0]!.ops[0] as { new: PlanStep }).new));
+    // Nothing else moved: ids, the walk, the objectives.
+    assert.deepEqual([p.id, p.nav, p.objectives, p.updatedAt], [raw.id, (raw as { nav?: unknown }).nav, (raw as { objectives?: unknown }).objectives, 2]);
+    assert.equal(currentStep(p, () => undefined)!.id, 'i1', 'the learner is where they were');
+    assert.equal(migratePlan(p), p, 'and it is done once');
+});
+
+test('a schema 1 file still imports, and is exported as the current schema', () => {
+    const file = parsePlanFile(JSON.stringify({ format: 'algebench-learning-plans', version: 1, exportedAt: 0, plans: [v1('f', v1Plan().steps)] }));
+    assert.deepEqual(file.errors, []);
+    const out = JSON.stringify(exportPlans(file.plans, () => undefined, 1));
+    assert.equal(/"kind":"(step|subplan|assessment|glossary)"/.test(out), false);
+    assert.deepEqual(parsePlanFile(out).errors, []);
+});
+
+test('a schema 1 step that could not be used before still cannot', () => {
+    const bad = (s: object) => validatePlan(migratePlan(v1('b', [{ ...V1_STEP, id: 'x', ...s }]))).length > 0;
+    assert.ok(bad({ kind: 'mystery' }));
+    assert.ok(bad({ kind: 'step', ref: { lesson: L, sc: 'a' }, view: { builtin: L, sc: 'a' } }), 'a step that never named its step');
+    assert.ok(bad({ kind: 'subplan' }) && bad({ kind: 'subplan', sub: {} }) && bad({ kind: 'assessment' }));
+    const loop: Record<string, unknown> = v1('loop', []);
+    loop.steps = [{ ...V1_STEP, id: 'x', kind: 'subplan', sub: { nested: loop } }];
+    assert.ok(validatePlan(migratePlan(loop)).length, 'a record that contains itself is refused, not followed for ever');
+    for (const v of [null, 7, 'x', {}, [], { schemaVersion: 1 }, { schemaVersion: 1, steps: [null, 4] }]) assert.ok(validatePlan(migratePlan(v)).length);
+});
+
+test('a term key on a step that was not a term does not turn it into one', () => {
+    const p = migratePlan(v1('g', [{ ...V1_STEP, id: 'x', kind: 'step', ref: { ...V1_REF, glossary: 'drag' }, view: V1_VIEW }])) as LearningPlan;
+    assert.deepEqual([validatePlan(p), stepKind(p.steps[0]!)], [[], 'step']);
+});
+
+test('a step holds exactly one of an activity and a sub-plan', () => {
+    const both = { ...content('b', { lesson: L, sc: 'a' }), subplan: { planId: 'air' } } as unknown as PlanStep;
+    const neither = { id: 'n', title: '', why: '', state: 'todo', source: 'ai' } as unknown as PlanStep;
+    assert.deepEqual(validatePlan(plan('p', [both, neither])), [
+        'plan.steps[0]: needs exactly one of activity and subplan', 'plan.steps[1]: needs exactly one of activity and subplan']);
+});
+
+test('what a ref points at is read from the ids it names', () => {
+    const of = (r: object) => contentKind({ lesson: L, ...r });
+    assert.deepEqual([of({ sc: 'a' }), of({ sc: 'a', st: 'b' }), of({ sc: 'a', st: 'b', pf: 'p' }), of({ pf: 'p', ps: 'q' }), of({ glossary: 'g' })],
+        ['scene', 'step', 'proof', 'proofStep', 'glossary']);
 });

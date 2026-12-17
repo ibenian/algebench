@@ -177,8 +177,9 @@ def format_plan_steps(steps: list[StepSnapshot], checkpoint: str) -> str:
     lines = []
     for h, s in step_handles(steps).items():
         mark = "THE ASSESSMENT JUST DONE" if s.id == checkpoint else "PENDING" if h in pending else s.state
-        inside = f" (contains: {'; '.join(_flat(t, 80) for t in s.contains)})" if s.contains else ""
-        lines.append(_line(f"{h} [{_KIND_LABEL.get(s.kind, s.kind)}] {mark}: {_flat(s.title, MAX_TITLE)}{inside}"
+        contains = s.subplan.contains if s.subplan else []
+        inside = f" (contains: {'; '.join(_flat(t, 80) for t in contains)})" if contains else ""
+        lines.append(_line(f"{h} [{_KIND_LABEL.get(s.what, s.what)}] {mark}: {_flat(s.title, MAX_TITLE)}{inside}"
                            + (f" — {_flat(s.why, 200)}" if s.why else ""), 900))
     return "\n".join(lines)
 

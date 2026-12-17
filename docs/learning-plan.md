@@ -62,17 +62,32 @@ code maps them to real ids; anything that isn't one is dropped. It never writes 
 
 ## The plan's parts
 
-All additions are optional fields, so older plans and export files stay valid (`schemaVersion` is still 1).
+A step (`schemaVersion` 2) is what the learner does, or a plan of its own: exactly one of `activity` and `subplan`.
+
+```jsonc
+{"id": "…", "title": "…", "state": "todo",
+ "activity": {"type": "explain", "ref": {"lesson": "…", "sc": "…", "st": "…"}, "view": {}}}
+{"id": "…", "title": "…", "state": "todo",
+ "activity": {"type": "assessment", "mode": "notebook", "questions": 3, "criterion": "…", "attempts": []}}
+{"id": "…", "title": "…", "state": "todo", "subplan": {"nested": {}}}      // or {"planId": "…"}
+```
+
+- `activity.type` says which fields the activity has. `explain` opens a place in a lesson; whether that is a step, a
+  proof or a term is read from its `ref`. `assessment` has no place in a lesson.
+- Sub-plans nest to any depth up to the plan's limits.
+- Plans and export files of version 1, whose steps had a `kind`, are changed to this shape as they are read
+  (`migratePlan` in `src/plan-core.ts`) and saved in it the next time they change. An older build can't read them after
+  that.
 
 - `plan.objectives`: what the learner will be able to do, and how it would show.
 - `step.concepts`, `step.objectives`: what the step is about. Both may be missing.
 - Sub-plans from the planner are the same nested plans a learner makes with *+ Sub-plan…*.
-- A step in another lesson than the plan's carries `lessonTitle`, shown as a chip. Clicking its row only selects it; its
+- A step in another lesson than the plan's carries `activity.lessonTitle`, shown as a chip. Clicking its row only selects it; its
   ↗ arrow opens the lesson. Forward names the other lesson it is about to open, and the AI guide is told of the change.
 - A step that can't be opened (its lesson or the step itself is gone) can be skipped. It shows as skipped, and as done
   once the learner comes back and it opens.
-- `kind: 'assessment'`: mode (`notebook` or `chat`), number of questions, criterion, `attempts`, and `run` while it is
-  under way. It has no place in a lesson.
+- An assessment activity has a mode (`notebook` or `chat`), the number of questions, a criterion, `attempts`, and `run`
+  while it is under way.
 - `plan.revisions`: proposals, and what the learner decided.
 
 ## Assessments

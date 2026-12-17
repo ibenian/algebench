@@ -130,7 +130,7 @@ def test_invented_handles_are_dropped():
     real = _handle(shown, st="terminal-velocity")
     steps, problems = plan_steps([PlanPick(handle="L7.S99", why="made up"),
                                   PlanPick(handle=real, why="the target")], shown)
-    assert [s["ref"]["st"] for s in steps] == ["terminal-velocity"]
+    assert [s["activity"]["ref"]["st"] for s in steps] == ["terminal-velocity"]
     assert problems == ["L7.S99 is not a handle in the catalog"]
 
 
@@ -190,7 +190,7 @@ def test_a_plan(monkeypatch):
                                     steps=[PlanPick(handle=h1, why="drag"), PlanPick(handle=h2, why="target")]))
     out = H.learning_plan(_req())
     assert _one(out) == "result"
-    assert [s["ref"]["st"] for s in out["result"]["steps"]] == ["aerodynamic-drag", "terminal-velocity"]
+    assert [s["activity"]["ref"]["st"] for s in out["result"]["steps"]] == ["aerodynamic-drag", "terminal-velocity"]
     assert "caveat" not in out
 
 
@@ -241,7 +241,7 @@ def test_a_mostly_invented_plan_is_asked_once_more_with_the_reason(monkeypatch):
     calls = _stub(monkeypatch, bad, good)
     out = H.learning_plan(_req())
     assert len(calls) == 2 and "X1 is not a handle" in calls[1]["refused"]
-    assert [s["ref"]["st"] for s in out["result"]["steps"]] == ["terminal-velocity"]
+    assert [s["activity"]["ref"]["st"] for s in out["result"]["steps"]] == ["terminal-velocity"]
 
 
 def test_invented_twice_is_a_reason(monkeypatch):
@@ -278,9 +278,9 @@ def test_a_container_and_its_own_parts_are_not_both_kept():
     scene = next(h for h, e in shown.items() if e.kind == "scene" and e.ref["sc"] == "splashdown-dynamics")
     step = _handle(shown, sc="splashdown-dynamics", st="terminal-velocity")
     steps, _ = plan_steps([PlanPick(handle=ps, why="w"), PlanPick(handle=proof, why="w")], shown)
-    assert [s["kind"] for s in steps] == ["proofStep"]
+    assert ["ps" in s["activity"]["ref"] for s in steps] == [True]
     steps, _ = plan_steps([PlanPick(handle=scene, why="w"), PlanPick(handle=step, why="w")], shown)
-    assert [s["kind"] for s in steps] == ["scene"]
+    assert [set(s["activity"]["ref"]) for s in steps] == [{"lesson", "sc"}]
 
 
 def test_lesson_ids_with_dot_segments_are_refused():

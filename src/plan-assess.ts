@@ -22,6 +22,7 @@ import type {
     AssessedAnswer, AssessmentAttempt, AssessmentOutcome, AssessmentStep, LearningPlan, PlanObjective, PlanRevision,
     PlanStep, RevisionOp,
 } from '/plan-core.js';
+import { isAssessment, nestedPlan } from '/plan-core.js';
 
 /** An assessment is passed from here on, and partly there from `PARTIAL_FROM` on. */
 export const PASS_FROM = 0.7;
@@ -41,7 +42,7 @@ export function editPlanIn(record: LearningPlan, planId: string, now: number, ed
     const copy = clone(record);
     const find = (p: LearningPlan): LearningPlan | null => {
         if (p.id === planId) return p;
-        for (const s of p.steps) if (s.kind === 'subplan' && 'nested' in s.sub) { const hit = find(s.sub.nested); if (hit) return hit; }
+        for (const s of p.steps) { const nested = nestedPlan(s), hit = nested && find(nested); if (hit) return hit; }
         return null;
     };
     const plan = find(copy);
@@ -53,17 +54,20 @@ export function editPlanIn(record: LearningPlan, planId: string, now: number, ed
 
 /** Every assessment step of `plan` and the plans nested in it, with the plan that holds it. */
 export function assessments(plan: LearningPlan): { plan: LearningPlan; step: AssessmentStep }[] {
-    return plan.steps.flatMap((step) => step.kind === 'assessment' ? [{ plan, step }]
-        : step.kind === 'subplan' && 'nested' in step.sub ? assessments(step.sub.nested) : []);
+    return plan.steps.flatMap((step) => {
+        if (isAssessment(step)) return [{ plan, step }];
+        const nested = nestedPlan(step);
+        return nested ? assessments(nested) : [];
+    });
 }
 
 /** The steps not started yet after `planId`'s place in the plans around it, sub-plans opened up: what comes next anyway. */
 export function aheadOutside(record: LearningPlan, planId: string): PlanStep[] {
-    const open = (s: PlanStep): PlanStep[] => (s.kind === 'subplan' && 'nested' in s.sub ? s.sub.nested.steps.flatMap(open) : [s]).filter((x) => x.state === 'todo');
+    const open = (s: PlanStep): PlanStep[] => (nestedPlan(s)?.steps.flatMap(open) ?? [s]).filter((x) => x.state === 'todo');
     const walk = (p: LearningPlan): PlanStep[] | null => {
         if (p.id === planId) return [];
         for (const [i, s] of p.steps.entries()) {
-            const inside = s.kind === 'subplan' && 'nested' in s.sub ? walk(s.sub.nested) : null;
+            const nested = nestedPlan(s), inside = nested ? walk(nested) : null;
             if (inside) return [...inside, ...p.steps.slice(i + 1).flatMap(open)];
         }
         return null;
@@ -85,25 +89,31 @@ export function judge(answers: AssessedAnswer[]): { score: number; outcome: Asse
     return { score, outcome, weak };
 }
 
+/** `step` with those of its activity's fields changed. */
+export function withActivity(step: AssessmentStep, change: Partial<AssessmentStep['activity']>): AssessmentStep {
+    const copy = clone(step);
+    return { ...copy, activity: { ...copy.activity, ...change } };
+}
+
 /** Start the assessment (again): earlier attempts stay. */
 export function startRun(step: AssessmentStep, now: number): AssessmentStep {
-    return { ...clone(step), run: { startedAt: now, cells: [], answers: [] } };
+    return withActivity(step, { run: { startedAt: now, cells: [], answers: [] } });
 }
 
 /** One more answer. The last one closes the run into an attempt; an answer already counted (or no run) changes nothing. */
 export function addAnswer(step: AssessmentStep, answer: AssessedAnswer, now: number, newId: () => string): { step: AssessmentStep; attempt: AssessmentAttempt | null } {
-    const run = step.run;
+    const run = step.activity.run;
     if (!run || run.answers.some((a) => a.key === answer.key)) return { step, attempt: null };
     const next = clone(step);
     const answers = [...run.answers, clone(answer)];
-    if (answers.length < step.questions) {
-        next.run = { ...run, answers };
+    if (answers.length < step.activity.questions) {
+        next.activity.run = { ...run, answers };
         return { step: next, attempt: null };
     }
     const { score, outcome } = judge(answers);
     const attempt: AssessmentAttempt = { id: newId(), at: now, score, outcome, answers };
-    delete next.run;
-    next.attempts = [...next.attempts, attempt];
+    delete next.activity.run;
+    next.activity.attempts = [...next.activity.attempts, attempt];
     if (next.state === 'skipped' || next.state === 'todo') next.state = 'visited';   // passed by before, done now
     return { step: next, attempt };
 }
@@ -119,7 +129,7 @@ export type ObjectiveStanding = 'shown' | 'partly' | 'not yet' | 'not assessed';
 export function objectiveStandings(plan: LearningPlan): { objective: PlanObjective; standing: ObjectiveStanding }[] {
     const latest = new Map<string, AssessmentAttempt>();
     for (const { step } of assessments(plan)) {
-        for (const a of step.attempts) for (const id of step.objectives ?? []) {
+        for (const a of step.activity.attempts) for (const id of step.objectives ?? []) {
             const cur = latest.get(id);
             if (!cur || a.at >= cur.at) latest.set(id, a);
         }

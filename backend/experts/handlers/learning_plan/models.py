@@ -68,20 +68,57 @@ class ObjectiveSnapshot(BaseModel):
     concepts: list[ConceptId] = Field(default_factory=list, max_length=20)
 
 
+class ActivitySnapshot(BaseModel):
+    """What a step has the learner do, told apart by ``type`` (``Activity`` in src/plan-core.ts)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["explain", "assessment"]
+    #: ``explain``: where it points, so a revision doesn't add what is already ahead.
+    ref: dict[str, str] = Field(default_factory=dict, max_length=6)
+
+
+class SubplanSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: Titles of its steps.
+    contains: list[str] = Field(default_factory=list, max_length=30)
+
+
 class StepSnapshot(BaseModel):
-    """One step of the plan being revised: enough to reason about, and to refuse a change it may not take."""
+    """One step of the plan being revised: enough to reason about, and to refuse a change it may not take.
+
+    As in the plan itself, it is exactly one of an activity and a sub-plan."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: PlanId
-    kind: Literal["scene", "step", "proof", "proofStep", "glossary", "assessment", "subplan"]
     title: str = Field(default="", max_length=600)
     why: str = Field(default="", max_length=600)
     state: Literal["todo", "visited", "done", "skipped"]
-    #: Where a content step points, so a revision doesn't add what is already ahead.
-    ref: dict[str, str] = Field(default_factory=dict, max_length=6)
-    #: Titles of a sub-plan's steps.
-    contains: list[str] = Field(default_factory=list, max_length=30)
+    activity: Optional[ActivitySnapshot] = None
+    subplan: Optional[SubplanSnapshot] = None
+
+    @model_validator(mode="after")
+    def _one_of(self):
+        if (self.activity is None) == (self.subplan is None):
+            raise ValueError("a step has exactly one of activity and subplan")
+        return self
+
+    @property
+    def ref(self) -> dict[str, str]:
+        return self.activity.ref if self.activity else {}
+
+    @property
+    def what(self) -> str:
+        """What it is, in a word, for the planner to read: the ref says which content (``contentKind`` in the client)."""
+        if self.activity is None:
+            return "subplan"
+        if self.activity.type == "assessment":
+            return "assessment"
+        ref = self.activity.ref
+        return next((kind for key, kind in (("glossary", "glossary"), ("ps", "proofStep"), ("pf", "proof"), ("st", "step"))
+                     if ref.get(key)), "scene")
 
 
 class AnswerItem(BaseModel):

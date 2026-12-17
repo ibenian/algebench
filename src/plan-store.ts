@@ -7,10 +7,13 @@
 //
 // Plans are per browser: private windows, cleared site data, or another
 // browser start empty. Export/import (plan-core) is how a plan moves.
+// A record from an earlier schema is brought to the current one as it is read
+// (migratePlan), and written back in it the next time the plan is saved.
+//
 // localStorage keeps only the id of the plan being walked.
 // ============================================================
 
-import { validatePlan } from '/plan-core.js';
+import { migratePlan, validatePlan } from '/plan-core.js';
 import type { LearningPlan } from '/plan-core.js';
 
 const DB_NAME = 'algebench-plans';
@@ -77,14 +80,14 @@ export function createPlanStore(factory: IDBFactory | undefined = globalThis.ind
     return {
         async list() {
             const tx = (await conn()).transaction(STORE, 'readonly');
-            const all = await promised(tx.objectStore(STORE).getAll() as IDBRequest<LearningPlan[]>);
+            const all = (await promised(tx.objectStore(STORE).getAll() as IDBRequest<unknown[]>)).map((p) => migratePlan(p) as LearningPlan);
             // Skip anything unreadable (a record from a newer schema) rather than fail the list.
             return all.filter((p) => validatePlan(p).length === 0)
                 .sort((a, b) => b.updatedAt - a.updatedAt);
         },
         async get(id) {
             const tx = (await conn()).transaction(STORE, 'readonly');
-            const p = await promised(tx.objectStore(STORE).get(id) as IDBRequest<LearningPlan | undefined>);
+            const p = migratePlan(await promised(tx.objectStore(STORE).get(id) as IDBRequest<unknown>)) as LearningPlan | undefined;
             return p && validatePlan(p).length === 0 ? p : undefined;
         },
         async save(plans) {

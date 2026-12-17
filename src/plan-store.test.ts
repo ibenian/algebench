@@ -4,6 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PLAN_SCHEMA_VERSION } from './plan-core.js';
 import { createPlanStore } from './plan-store.js';
 import type { LearningPlan } from './plan-core.js';
 
@@ -112,10 +113,10 @@ function memoryIdb() {
 const L = 'atmospheric-entry-physics';
 function plan(id: string, updatedAt: number): LearningPlan {
     return {
-        schemaVersion: 1, id, title: `plan ${id}`, target: { text: id, origin: { builtin: L } },
+        schemaVersion: PLAN_SCHEMA_VERSION, id, title: `plan ${id}`, target: { text: id, origin: { builtin: L } },
         status: 'active', createdAt: 0, updatedAt,
-        steps: [{ id: 's1', kind: 'scene', title: 's1', why: '', state: 'todo', source: 'learner',
-                  ref: { lesson: L, sc: 'a' }, view: { builtin: L, sc: 'a' } }],
+        steps: [{ id: 's1', title: 's1', why: '', state: 'todo', source: 'learner',
+                  activity: { type: 'explain', ref: { lesson: L, sc: 'a' }, view: { builtin: L, sc: 'a' } } }],
     };
 }
 
@@ -163,4 +164,21 @@ test('an unreadable stored record is skipped by list and hidden from get', async
     mem.stores.get('plans')!.rows.set('bad', { id: 'bad', schemaVersion: 99 });   // e.g. from a newer build
     assert.deepEqual((await store.list()).map((p) => p.id), ['good']);
     assert.equal(await store.get('bad'), undefined);
+});
+
+test('a plan saved by an earlier version is read in the current schema, and kept so once saved', async () => {
+    const mem = memoryIdb();
+    const store = createPlanStore(mem.factory);
+    await store.list();
+    const { steps: _, ...head } = plan('old', 1);
+    const view = { builtin: L, sc: 'a' };
+    const rec = { ...head, schemaVersion: 1, steps: [{ id: 's1', kind: 'scene', title: 's1', why: '', state: 'done', source: 'ai', ref: { lesson: L, sc: 'a' }, view }] };
+    const rows = mem.stores.get('plans')!.rows;
+    rows.set('old', rec as never);
+    const got = (await store.get('old'))!;
+    assert.deepEqual(got.steps, [{ id: 's1', title: 's1', why: '', state: 'done', source: 'ai', activity: { type: 'explain', ref: { lesson: L, sc: 'a' }, view } }]);
+    assert.deepEqual(await store.list(), [got]);
+    assert.equal((rows.get('old') as { schemaVersion: number }).schemaVersion, 1, 'reading changes nothing that is kept');
+    await store.save(got);
+    assert.equal((rows.get('old') as { schemaVersion: number }).schemaVersion, PLAN_SCHEMA_VERSION);
 });

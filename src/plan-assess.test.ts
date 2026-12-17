@@ -6,28 +6,30 @@ import {
 } from './plan-assess.js';
 import { planFromReply, readPlanReply, readRevisionReply, reviseRequest, newRevision } from './plan-request.js';
 import {
-    currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, mergeImport, parsePlanFile, progress, recordView, refToView, restartPlan, resumeView, startPlan, validatePlan, viewShowsCurrentStep,
+    currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, mergeImport, parsePlanFile, progress, PLAN_SCHEMA_VERSION, recordView, refToView, restartPlan, resumeView, startPlan, validatePlan, viewShowsCurrentStep,
 } from './plan-core.js';
-import type { AssessedAnswer, AssessmentAttempt, AssessmentStep, ContentStep, LearningPlan, PlanRevision, PlanStep, RevisionOp } from './plan-core.js';
+import type { AssessedAnswer, AssessmentActivity, AssessmentAttempt, AssessmentStep, ExplainStep, LearningPlan, PlanRevision, PlanStep, RevisionOp, SubplanStep } from './plan-core.js';
 
 const none = () => undefined;
 let n = 0;
 const newId = () => `new${++n}`;
 
-const content = (id: string, state: PlanStep['state'] = 'todo', lesson = 'les'): ContentStep => {
+const content = (id: string, state: PlanStep['state'] = 'todo', lesson = 'les'): ExplainStep => {
     const ref = { lesson, sc: 's', st: id };
-    return { id, kind: 'step', title: `Step ${id}`, why: 'w', ref, view: refToView(ref), state, source: 'ai' };
+    return { id, title: `Step ${id}`, why: 'w', activity: { type: 'explain', ref, view: refToView(ref) }, state, source: 'ai' };
 };
-const check = (id: string, over: Partial<AssessmentStep> = {}): AssessmentStep => ({
-    id, kind: 'assessment', title: `Check ${id}`, why: 'w', state: 'todo', source: 'ai', mode: 'notebook', questions: 2, criterion: 'c',
-    concepts: ['a'], objectives: ['o1'], attempts: [], ...over,
-});
+/** `over`: the step's own fields, and its activity's. */
+const check = (id: string, over: Partial<AssessmentStep> & Partial<AssessmentActivity> = {}): AssessmentStep => {
+    const { mode = 'notebook', questions = 2, criterion = 'c', attempts = [], run, ...step } = over;
+    return { id, title: `Check ${id}`, why: 'w', state: 'todo', source: 'ai', concepts: ['a'], objectives: ['o1'],
+        activity: { type: 'assessment', mode, questions, criterion, attempts, ...(run ? { run } : {}) }, ...step };
+};
 const answer = (key: string, score: number, concepts = [{ id: 'a', score }]): AssessedAnswer => ({ key, question: 'q', feedback: 'f', score, concepts });
 const attempt = (id: string, outcome: AssessmentAttempt['outcome'], at = 1): AssessmentAttempt => ({ id, at, score: .5, outcome, answers: [answer('k', .5)] });
 
 function plan(steps: PlanStep[], over: Partial<LearningPlan> = {}): LearningPlan {
     return {
-        schemaVersion: 1, id: 'p', title: 'P', target: { text: 'the goal', origin: { builtin: 'les', sc: 's' } }, steps,
+        schemaVersion: PLAN_SCHEMA_VERSION, id: 'p', title: 'P', target: { text: 'the goal', origin: { builtin: 'les', sc: 's' } }, steps,
         objectives: [{ id: 'o1', text: 'explain A', kind: 'concept', criterion: 'names the cause', concepts: ['a'] }],
         status: 'active', createdAt: 0, updatedAt: 0, ...over,
     };
@@ -39,7 +41,7 @@ const ids = (p: LearningPlan): string[] => p.steps.map((s) => s.id);
 const accept = (p: LearningPlan, ops: RevisionOp[]) => acceptRevision(propose(p, rev(ops)), 'r1', 9);
 
 test('what the plans around a sub-plan still have ahead', () => {
-    const sp = (id: string, steps: PlanStep[], state: PlanStep['state'] = 'todo'): PlanStep => ({ id: `h${id}`, kind: 'subplan', title: id, why: '', state, source: 'ai', sub: { nested: plan(steps, { id }) } });
+    const sp = (id: string, steps: PlanStep[], state: PlanStep['state'] = 'todo'): PlanStep => ({ id: `h${id}`, title: id, why: '', state, source: 'ai', subplan: { nested: plan(steps, { id }) } });
     const p = plan([content('a', 'done'), sp('mid', [sp('deep', [check('c1')], 'visited'), content('m')], 'visited'), content('b', 'visited'), sp('next', [content('n')]), content('z')]);
     assert.deepEqual(aheadOutside(p, 'deep').map((s) => s.id), ['m', 'n', 'z']);
     assert.deepEqual(aheadOutside(p, 'p'), []);
@@ -54,10 +56,10 @@ test('the last answer closes the run into an attempt, which is kept', () => {
     assert.equal(addAnswer(r.step, answer('k1', 0), 3, newId).step, r.step);       // the same question again: counted once
     r = addAnswer(r.step, answer('k2', .8), 4, newId);
     assert.equal(r.attempt?.outcome, 'passed');
-    assert.equal(r.step.run, undefined);
+    assert.equal(r.step.activity.run, undefined);
     assert.equal(r.step.state, 'visited');
     step = startRun(r.step, 5);
-    assert.equal(step.attempts.length, 1);
+    assert.equal(step.activity.attempts.length, 1);
     assert.equal(addAnswer(check('c1'), answer('k', 1), 6, newId).attempt, null);   // nothing running
 });
 
@@ -84,9 +86,9 @@ test('walking every step completes the walk and shows no objective', () => {
 test('an objective follows its latest assessment, in sub-plans too', () => {
     const inner = plan([check('c2', { attempts: [attempt('x', 'passed', 5)] })], { id: 'in', objectives: undefined });
     const p = plan([check('c1', { attempts: [attempt('y', 'failed', 3)] }),
-        { id: 'sp', kind: 'subplan', title: 't', why: '', state: 'todo', source: 'ai', sub: { nested: inner } }]);
+        { id: 'sp', title: 't', why: '', state: 'todo', source: 'ai', subplan: { nested: inner } }]);
     assert.equal(objectiveStandings(p)[0]!.standing, 'shown');
-    (p.steps[0] as AssessmentStep).attempts.push(attempt('z', 'partial', 8));
+    (p.steps[0] as AssessmentStep).activity.attempts.push(attempt('z', 'partial', 8));
     assert.equal(objectiveStandings(p)[0]!.standing, 'partly');
     assert.deepEqual(assessments(p).map((a) => a.plan.id), ['p', 'in']);
     const edited = editPlanIn(p, 'in', 7, (q) => { q.title = 'new'; })!;
@@ -116,7 +118,7 @@ test('steps in another lesson are walked like any other', () => {
 test('Forward says which other lesson it opens, and moves nothing to find out', () => {
     const inner = plan([content('i1', 'todo', 'far')], { id: 'sub' });
     let p = startPlan(plan([content('s1'), content('s2'), content('f1', 'todo', 'far'), check('c1'),
-        { id: 'k', kind: 'subplan', title: '', why: '', state: 'todo', source: 'ai', sub: { nested: inner } }, content('s3')]), none, 1).changed[0]!;
+        { id: 'k', title: '', why: '', state: 'todo', source: 'ai', subplan: { nested: inner } }, content('s3')]), none, 1).changed[0]!;
     const before = JSON.stringify(p), step = (opts = {}): void => { p = forward(p, none, 2, opts).changed[0]!; };
     assert.equal(forwardLesson(p, none, 'les'), null);
     assert.equal(JSON.stringify(p), before);
@@ -153,7 +155,7 @@ test('a step can be selected without opening it', () => {
 
 test('a sub-plan is entered from its row, whatever the current step', () => {
     const inner = plan([content('i1')], { id: 'sub' });
-    const p = startPlan(plan([content('s1'), { id: 'k', kind: 'subplan', title: '', why: '', state: 'todo', source: 'ai', sub: { nested: inner } }]), none, 1).changed[0]!;
+    const p = startPlan(plan([content('s1'), { id: 'k', title: '', why: '', state: 'todo', source: 'ai', subplan: { nested: inner } }]), none, 1).changed[0]!;
     assert.ok(enter(p, none, { builtin: 'les' }, 2).error);
     assert.ok(enter(p, none, { builtin: 'les' }, 2, 's1').error);
     const q = enter(p, none, { builtin: 'les' }, 2, 'k').changed[0]!;
@@ -215,28 +217,29 @@ test('a finished plan with more added is under way again', () => {
 
 // ----- replies and requests -----
 
-const STEP = { kind: 'step', title: 'S', why: 'w', ref: { lesson: 'other', sc: 's', st: 't' }, lessonTitle: 'Other', concepts: ['a', 'b c'], objectives: ['O1', 'O9'] };
-const CHECK = { kind: 'assessment', title: 'C', why: 'w', mode: 'chat', questions: 40, criterion: 'x', objectives: ['O1'] };
+const STEP = { title: 'S', why: 'w', activity: { type: 'explain', ref: { lesson: 'other', sc: 's', st: 't' }, lessonTitle: 'Other' }, concepts: ['a', 'b c'], objectives: ['O1', 'O9'] };
+const CHECK = { title: 'C', why: 'w', activity: { type: 'assessment', mode: 'chat', questions: 40, criterion: 'x' }, objectives: ['O1'] };
 
 test('a reply with objectives, an assessment and a sub-plan becomes a valid plan', () => {
     const reply = readPlanReply({ result: { title: 'T', objectives: [{ key: 'O1', text: 'explain', kind: 'concept', criterion: 'c', concepts: ['a'] }, { key: 'O2' }],
-        steps: [STEP, { kind: 'subplan', title: 'Sub', why: 'first', steps: [CHECK, { kind: 'step' }] }, { kind: 'subplan', title: 'Empty', steps: [] }] } });
+        steps: [STEP, { title: 'Sub', why: 'first', subplan: { steps: [CHECK, { title: 'nothing' }] } }, { title: 'Empty', subplan: { steps: [] } },
+            { ...STEP, title: 'Both', subplan: { steps: [CHECK] } }] } });
     assert.equal(reply.kind, 'result');
     if (reply.kind !== 'result') return;
     const p = planFromReply(reply, 'goal', { builtin: 'les' }, 5, newId);
     assert.equal(p.objectives!.length, 1);
-    const [s, sub] = p.steps as [ContentStep, Extract<PlanStep, { kind: 'subplan' }>];
-    assert.deepEqual([s.lessonTitle, s.concepts, s.objectives], ['Other', ['a'], [p.objectives![0]!.id]]);
-    const inner = (sub.sub as { nested: LearningPlan }).nested;
+    const [s, sub] = p.steps as [ExplainStep, SubplanStep];
+    assert.deepEqual([s.activity.lessonTitle, s.concepts, s.objectives], ['Other', ['a'], [p.objectives![0]!.id]]);
+    const inner = (sub.subplan as { nested: LearningPlan }).nested;
     const c = inner.steps[0] as AssessmentStep;
-    assert.deepEqual([p.steps.length, c.mode, c.questions, c.objectives], [2, 'chat', 5, [p.objectives![0]!.id]]);
+    assert.deepEqual([p.steps.length, c.activity.mode, c.activity.questions, c.objectives], [2, 'chat', 5, [p.objectives![0]!.id]]);
 });
 
 test('a revision reply is read against the plan, and bad changes are dropped', () => {
     const p = walked();
     const r = readRevisionReply({ revision: { rationale: 'why', ops: [
         { op: 'insert', after: 'c1', new: { ...STEP, objectives: ['o1', 'zz'] }, why: 'w' }, { op: 'remove', step: 'gone', why: 'w' },
-        { op: 'replace', step: 's2', new: { kind: 'step' }, why: 'w' }, { op: 'remove', step: 's3', why: 'w' }, 7] } }, p, p.objectives!, 5, newId);
+        { op: 'replace', step: 's2', new: { title: 'nothing' }, why: 'w' }, { op: 'remove', step: 's3', why: 'w' }, 7] } }, p, p.objectives!, 5, newId);
     assert.equal(r.kind, 'revision');
     if (r.kind !== 'revision') return;
     assert.deepEqual(r.ops.map((o) => [o.op, o.title]), [['insert', 'S'], ['remove', 'Step s3']]);
@@ -249,23 +252,23 @@ test('a revision reply is read against the plan, and bad changes are dropped', (
 
 test('the revise request carries the outline, the result and no view or answer history', () => {
     const p = walked(), step = p.steps[1] as AssessmentStep;
-    const body = reviseRequest({ plan: p, target: 'goal', objectives: p.objectives!, depth: 0, step, attempt: step.attempts[0]!, view: null, context: null });
+    const body = reviseRequest({ plan: p, target: 'goal', objectives: p.objectives!, depth: 0, step, attempt: step.activity.attempts[0]!, view: null, context: null });
     const snap = body.plan as { checkpoint: string; steps: Record<string, unknown>[]; assessment: { items: unknown[] } };
     assert.equal(snap.checkpoint, 'c1');
-    assert.deepEqual(Object.keys(snap.steps[0]!).sort(), ['contains', 'id', 'kind', 'ref', 'state', 'title', 'why']);
+    assert.deepEqual(Object.keys(snap.steps[0]!).sort(), ['activity', 'id', 'state', 'title', 'why']);
     assert.deepEqual(snap.assessment.items, [{ question: 'q', feedback: 'f', score: .5, concepts: ['a'] }]);
     const long = plan([...Array.from({ length: 80 }, (_, i) => content(`x${i}`, 'done')), step, content('z')]);
-    const cut = reviseRequest({ plan: long, target: 'g', objectives: [], depth: 0, step, attempt: step.attempts[0]!, view: null, context: null }).plan as typeof snap;
+    const cut = reviseRequest({ plan: long, target: 'g', objectives: [], depth: 0, step, attempt: step.activity.attempts[0]!, view: null, context: null }).plan as typeof snap;
     assert.equal(cut.steps.length, 60);
     assert.ok(cut.steps.some((s) => s.id === 'c1') && cut.steps.some((s) => s.id === 'z'));
 });
 
 // ----- keeping and moving plans -----
 
-test('older plans stay valid, and malformed new parts are refused', () => {
+test('a plan without the optional parts is valid, and malformed new parts are refused', () => {
     assert.deepEqual(validatePlan(plan([content('s1')], { objectives: undefined })), []);
-    const bad = (over: Record<string, unknown>) => validatePlan(plan([{ ...check('c1'), ...over } as PlanStep])).length > 0;
-    assert.ok(bad({ mode: 'oral' }) && bad({ questions: 0 }) && bad({ attempts: [{}] }) && bad({ attempts: undefined }) && bad({ concepts: [1] }) && bad({ run: { cells: 1 } }));
+    const bad = (over: Record<string, unknown>) => validatePlan(plan([{ ...check('c1'), activity: { ...check('c1').activity, ...over } } as PlanStep])).length > 0;
+    assert.ok(bad({ mode: 'oral' }) && bad({ questions: 0 }) && bad({ attempts: [{}] }) && bad({ attempts: undefined }) && bad({ type: 'reflect' }) && bad({ run: { cells: 1 } }));
     assert.ok(validatePlan(plan([content('s1')], { objectives: [{}] as never })).length);
     assert.ok(validatePlan(plan([content('s1')], { revisions: [rev([{ op: 'insert', after: 's1', new: { id: 'x' } as never, title: '', why: '' }])] })).length);
 });
@@ -276,16 +279,16 @@ test('export and import keep objectives, attempts and decided revisions; not wha
     const file = exportPlans([q], none, 5);
     const got = mergeImport([], parsePlanFile(JSON.stringify(file)).plans).plans[0]!;
     assert.deepEqual(got.objectives, p.objectives);
-    assert.equal((got.steps[1] as AssessmentStep).attempts.length, 1);
+    assert.equal((got.steps[1] as AssessmentStep).activity.attempts.length, 1);
     assert.deepEqual(got.revisions!.map((r) => r.status), ['rejected']);
-    assert.equal((got.steps[5] as AssessmentStep).run, undefined);
-    assert.ok(q.revisions!.length === 2 && (q.steps[5] as AssessmentStep).run);   // the plan itself is untouched
+    assert.equal((got.steps[5] as AssessmentStep).activity.run, undefined);
+    assert.ok(q.revisions!.length === 2 && (q.steps[5] as AssessmentStep).activity.run);   // the plan itself is untouched
 });
 
 test('restart opens the assessments again and keeps the ones decided before', () => {
     const p = restartPlan(propose(rejectRevision(propose(walked(), rev([])), 'r1', 2), rev([], { id: 'r2' })), 7);
     assert.ok(p.steps.every((s) => s.state === 'todo'));
-    assert.deepEqual((p.steps[1] as AssessmentStep).attempts, []);
+    assert.deepEqual((p.steps[1] as AssessmentStep).activity.attempts, []);
     assert.deepEqual(p.revisions!.map((r) => r.id), ['r1']);
     assert.ok(jumpTo(startPlan(p, none, 8).changed[0]!, none, 'c1', 9).changed.length);
 });

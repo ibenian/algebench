@@ -32,10 +32,10 @@ import { BRACES_ICON, DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } fr
 import {
     back, breadcrumb, currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, markComplete,
     hasPlace, leaveDeletedPlan, MAX_PLAN_DEPTH, mergeImport, parsePlanFile, viewShowsCurrentStep, PLAN_SCHEMA_VERSION, restartPlan, progress, recordView, refToView, reopen, returnUp,
-    resumeView, startPlan, stepById, viewMatchesRef,
+    contentKind, isAssessment, isExplain, isSubplan, nestedPlan, resumeView, startPlan, stepById, stepKind, viewMatchesRef,
 } from '/plan-core.js';
 import type {
-    ContentKind, ContentRef, ContentStep, LearningPlan, NavResult, PlanLookup, PlanStep, SubplanStep,
+    ContentKind, ContentRef, ExplainStep, LearningPlan, NavResult, PlanLookup, PlanStep, SubplanStep,
 } from '/plan-core.js';
 import { createPlanStore, getActivePlanId, setActivePlanId } from '/plan-store.js';
 import { PLAN_EXPERT, PLAN_REQUEST_EVENT, PLAN_TIMEOUT_MS, planFromReply, planRequest, readPlanReply, whereFromView } from '/plan-request.js';
@@ -287,7 +287,7 @@ function select(root: LearningPlan, stepId: string): void {
 
 function refOfCurrent(p: LearningPlan): ContentRef | undefined {
     const s = currentStep(p, lookup);
-    return s && 'ref' in s ? s.ref : undefined;
+    return isExplain(s) ? s.activity.ref : undefined;
 }
 
 const now = (): number => Date.now();
@@ -296,7 +296,7 @@ const now = (): number => Date.now();
 
 /** The current view as a content step, or null when it can't be referenced
  *  (an uploaded lesson, or a view with no scene id to point at). */
-function stepFromCurrentView(): ContentStep | null {
+function stepFromCurrentView(): ExplainStep | null {
     // The step's view is exactly what "Copy shareable link" would encode now
     // (camera included): the same state, through the same serializer.
     const vs = parseViewState(serializeViewState(captureViewState({ includeCamera: true })));
@@ -308,10 +308,9 @@ function stepFromCurrentView(): ContentStep | null {
     // equation as a graph), so that's the step; anywhere else it's the scene
     // step, whatever proof happens to be selected or open beside it.
     if (vs.view === 'math' && vs.pf) { ref.pf = vs.pf; if (vs.ps) ref.ps = vs.ps; }
-    const kind: ContentKind = ref.ps ? 'proofStep' : ref.pf ? 'proof' : ref.st ? 'step' : 'scene';
     return {
-        id: newId(), kind, title: currentTitle(kind) || vs.builtin, why: '',
-        ref, view: vs, state: 'visited', source: 'learner',
+        id: newId(), title: currentTitle(contentKind(ref)) || vs.builtin, why: '',
+        activity: { type: 'explain', ref, view: vs }, state: 'visited', source: 'learner',
     };
 }
 
@@ -353,11 +352,11 @@ function editInnermost(edit: (inner: LearningPlan, root: LearningPlan) => string
     let inner: LearningPlan = copy;
     let record: LearningPlan = copy;
     for (let i = 1; i < crumbs.length; i++) {
-        const holder = stepById(inner, crumbs[i - 1]!.stepId) as SubplanStep | undefined;
-        if (!holder || holder.kind !== 'subplan') break;
-        if ('nested' in holder.sub) inner = holder.sub.nested;
+        const holder = stepById(inner, crumbs[i - 1]!.stepId);
+        if (!holder || !isSubplan(holder)) break;
+        if ('nested' in holder.subplan) inner = holder.subplan.nested;
         else {
-            const ref = plans.get(holder.sub.planId);
+            const ref = plans.get(holder.subplan.planId);
             if (!ref) break;
             record = JSON.parse(JSON.stringify(ref));
             inner = record;
@@ -432,8 +431,8 @@ function newSubplanHere(): void {
     const step = stepFromCurrentView();
     if (!step) { ui.notice = 'Only built-in lessons can be added to a plan.'; render(); return; }
     askTitle('What do you need to understand first?', step.title, (title) => {
-        const sub = newPlan(title, step, step.view);
-        const holder: SubplanStep = { id: newId(), kind: 'subplan', title, why: '', state: 'todo', source: 'learner', sub: { nested: sub } };
+        const sub = newPlan(title, step, step.activity.view);
+        const holder: SubplanStep = { id: newId(), title, why: '', state: 'todo', source: 'learner', subplan: { nested: sub } };
         insertAndEnter(holder);
     });
 }
@@ -441,7 +440,7 @@ function newSubplanHere(): void {
 function linkPlan(planId: string): void {
     const target = plans.get(planId);
     if (!target) return;
-    const holder: SubplanStep = { id: newId(), kind: 'subplan', title: target.title, why: '', state: 'todo', source: 'learner', sub: { planId } };
+    const holder: SubplanStep = { id: newId(), title: target.title, why: '', state: 'todo', source: 'learner', subplan: { planId } };
     insertAndEnter(holder, false);
 }
 
@@ -639,7 +638,8 @@ function previewSteps(steps: PlanStep[], home: string): HTMLElement {
         const li = el('li', 'plan-preview-step');
         li.appendChild(stepHead(s, home));
         if (s.why) li.appendChild(elMath('div', 'plan-current-why', s.why));
-        if (s.kind === 'subplan' && 'nested' in s.sub) li.appendChild(previewSteps(s.sub.nested.steps, home));
+        const nested = nestedPlan(s);
+        if (nested) li.appendChild(previewSteps(nested.steps, home));
         ol.appendChild(li);
     }
     return ol;
@@ -648,7 +648,8 @@ function previewSteps(steps: PlanStep[], home: string): HTMLElement {
 function stepHead(s: PlanStep, home: string): HTMLElement {
     const head = el('div', 'plan-preview-step-head');
     head.appendChild(stepTitle('plan-preview-step-title', s));
-    if (KIND_GLYPH[s.kind]) head.appendChild(el('span', 'plan-step-kind', KIND_GLYPH[s.kind]));
+    const glyph = KIND_GLYPH[stepKind(s)];
+    if (glyph) head.appendChild(el('span', 'plan-step-kind', glyph));
     const chip = lessonChip(s, home);
     if (chip) head.appendChild(chip);
     return head;
@@ -656,14 +657,14 @@ function stepHead(s: PlanStep, home: string): HTMLElement {
 
 /** The lesson a plan is at home in: where the learner was when it was made, else its first step's. */
 function homeLesson(p: LearningPlan): string {
-    const first = p.steps.find((s) => 'ref' in s) as ContentStep | undefined;
-    return p.target.origin.builtin || first?.ref.lesson || '';
+    const first = p.steps.find(isExplain);
+    return p.target.origin.builtin || first?.activity.ref.lesson || '';
 }
 
 /** Which other lesson a step is in, or null for one in the plan's own. */
 function otherLesson(s: PlanStep, home: string): string | null {
-    if (!('ref' in s) || s.ref.lesson === home) return null;
-    return lessonName(s.ref.lesson, s.lessonTitle);
+    if (!isExplain(s) || s.activity.ref.lesson === home) return null;
+    return lessonName(s.activity.ref.lesson, s.activity.lessonTitle);
 }
 
 /** A lesson's title as it is now, else the one saved with a step, else its id in words (it may be gone). */
@@ -674,8 +675,8 @@ function lessonName(id: string, saved?: string): string {
 /** The title some step of these saved for a lesson. */
 function savedLessonTitle(steps: PlanStep[], id: string): string | undefined {
     for (const s of steps) {
-        const hit = 'ref' in s ? (s.ref.lesson === id ? s.lessonTitle : undefined)
-            : s.kind === 'subplan' && 'nested' in s.sub ? savedLessonTitle(s.sub.nested.steps, id) : undefined;
+        const hit = isExplain(s) ? (s.activity.ref.lesson === id ? s.activity.lessonTitle : undefined)
+            : savedLessonTitle(nestedPlan(s)?.steps ?? [], id);
         if (hit) return hit;
     }
     return undefined;
@@ -690,7 +691,7 @@ function unreachedNow(cur: PlanStep | null): typeof ui.unreached {
 function lessonAhead(root: LearningPlan): string | null {
     const cur = currentStep(root, lookup);
     // On a step, its own lesson, even while that is still loading; else whatever is open.
-    const here = cur && 'ref' in cur && !unreachedNow(cur) ? cur.ref.lesson : currentBuiltin() ?? undefined;
+    const here = isExplain(cur) && !unreachedNow(cur) ? cur.activity.ref.lesson : currentBuiltin() ?? undefined;
     return forwardLesson(root, lookup, here);
 }
 
@@ -850,8 +851,8 @@ const STATE_LABEL: Record<string, string> = { todo: 'not started', visited: 'vis
  * complete — a linked plan may have been finished elsewhere.
  */
 function shownState(s: PlanStep): string {
-    if (s.kind === 'subplan' && s.state !== 'skipped') {
-        const sub = 'nested' in s.sub ? s.sub.nested : plans.get(s.sub.planId);
+    if (isSubplan(s) && s.state !== 'skipped') {
+        const sub = 'nested' in s.subplan ? s.subplan.nested : plans.get(s.subplan.planId);
         if (sub?.status === 'complete') return 'done';
     }
     return s.state;
@@ -908,19 +909,19 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         const card = el('div', 'plan-current');
         const last = crumbs[crumbs.length - 1]!;
         // The kind only when it isn't a plain lesson step.
-        const kind = cur.kind === 'step' ? '' : ` · ${KIND_LABEL[cur.kind]}`;
+        const what = stepKind(cur), kind = what === 'step' ? '' : ` · ${KIND_LABEL[what]}`;
         card.appendChild(el('div', 'plan-current-meta', `Step ${last.stepNumber} of ${last.stepCount}${kind}`));
         card.appendChild(elMath('div', 'plan-current-title', cur.title || '(untitled)'));
         if (elsewhere) card.appendChild(el('div', 'plan-elsewhere', `In another lesson: ${elsewhere}`));
         // Built as DOM (elMath): `why` may come from an imported plan.
         if (cur.why) card.appendChild(elMath('div', 'plan-current-why', cur.why));
         if (ui.guide && ui.guideThinking) card.appendChild(el('div', 'plan-guide-status', 'AI guide is thinking about this step…'));
-        if (cur.kind === 'glossary') card.appendChild(glossaryCard(cur));
-        if (cur.kind === 'assessment') card.appendChild(assessmentCard(cur));
-        if (cur.kind === 'subplan') {
-            const sub = 'nested' in cur.sub ? cur.sub.nested : plans.get(cur.sub.planId);
+        if (isExplain(cur) && stepKind(cur) === 'glossary') card.appendChild(glossaryCard(cur));
+        if (isAssessment(cur)) card.appendChild(assessmentCard(cur));
+        if (isSubplan(cur)) {
+            const sub = 'nested' in cur.subplan ? cur.subplan.nested : plans.get(cur.subplan.planId);
             card.appendChild(el('div', 'plan-current-why', sub
-                ? `${sub.steps.length} step${sub.steps.length === 1 ? '' : 's'}${'planId' in cur.sub ? ' · linked plan' : ''}`
+                ? `${sub.steps.length} step${sub.steps.length === 1 ? '' : 's'}${'planId' in cur.subplan ? ' · linked plan' : ''}`
                 : 'This linked plan was deleted — importing it again brings the link back.'));
             if (!sub) {
                 const row = el('div', 'plan-tools');
@@ -948,13 +949,13 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     if (goals) top.appendChild(goals);
 
     const unreached = unreachedNow(cur);
-    if (unreached && cur && 'ref' in cur) {
+    if (unreached && isExplain(cur)) {
         const off = el('div', 'plan-offstep', unreached.missing === 'lesson'
-            ? `The lesson “${lessonName(cur.ref.lesson, cur.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.`
+            ? `The lesson “${lessonName(cur.activity.ref.lesson, cur.activity.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.`
             : 'This step couldn’t be found. The lesson may have changed.');
         off.appendChild(button('Try again', () => apply({ changed: [], go: resumeView(currentStep(live(), lookup) ?? cur) }), { cls: 'plan-btn-link', title: 'Try to open this step again' }));
         body.appendChild(off);
-    } else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.ref.lesson !== currentBuiltin()) {
+    } else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.activity.ref.lesson !== currentBuiltin()) {
         const off = el('div', 'plan-offstep', 'This step isn’t open yet.');
         off.appendChild(button('Open lesson', () => apply(jumpTo(live(), lookup, cur.id, now())),
             { cls: 'plan-btn-primary plan-btn-icon', icon: ICON_OPEN, iconAfter: true, title: `Open this step in the lesson ${elsewhere}` }));
@@ -974,7 +975,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         title: atStart ? `This is the first step — use ${depth > 1 ? 'Return' : 'Leave'} to go back to where you came from` : 'Previous step',
         disabled: atStart,
     }));
-    if (cur?.kind === 'subplan' && ('nested' in cur.sub || plans.has(cur.sub.planId))) {
+    if (isSubplan(cur) && ('nested' in cur.subplan || plans.has(cur.subplan.planId))) {
         nav.appendChild(button('Enter', () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now())),
             { cls: 'plan-btn-primary', title: 'Go into this sub-plan', icon: ICON_ENTER, iconAfter: true }));
     }
@@ -983,7 +984,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
     // it marks the step done and offers to complete the plan. Say so.
     const last = crumbs[crumbs.length - 1];
     const atEnd = !!last && last.stepNumber === last.stepCount;
-    const undone = cur?.kind === 'assessment' && !cur.attempts.length;
+    const undone = isAssessment(cur) && !cur.activity.attempts.length;
     const fwdLabel = atEnd ? 'Finish' : undone || unreached ? 'Skip' : 'Forward';
     const fwdTitle = unreached ? 'Go on without this step: it shows as skipped, and you can come back to it'
         : undone ? 'Go on without doing this assessment: it shows as skipped, and you can come back to it'
@@ -1003,7 +1004,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         if (atEnd && depth > 1) ui.returnedFrom = { title: last.title, finished: true };
         apply(forward(live(), lookup, now(), { skip: !!unreached }));
     },
-        { cls: `plan-nav-main${cur?.kind === 'subplan' || undone || proposal ? '' : ' plan-btn-primary'}`,
+        { cls: `plan-nav-main${isSubplan(cur) || undone || proposal ? '' : ' plan-btn-primary'}`,
           title: offStep ? 'Open this step first, then mark it done' : fwdTitle + aheadNote,
           disabled: offStep || (atEnd && depth <= 1 && ui.finished),
           icon: atEnd ? ICON_FINISH : ICON_FORWARD, iconAfter: true });
@@ -1043,21 +1044,22 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
             markEl.title = STATE_LABEL[shown] ?? shown;
             jump.appendChild(markEl);
             jump.appendChild(stepTitle('plan-step-title', s));
-            if (KIND_GLYPH[s.kind]) {
-                const k = el('span', 'plan-step-kind', KIND_GLYPH[s.kind]);
-                k.title = KIND_LABEL[s.kind] ?? s.kind;
+            const what = stepKind(s);
+            if (KIND_GLYPH[what]) {
+                const k = el('span', 'plan-step-kind', KIND_GLYPH[what]);
+                k.title = KIND_LABEL[what] ?? what;
                 jump.appendChild(k);
             }
             const chip = lessonChip(s, home);
             if (chip) jump.appendChild(chip);
             jump.title = s.why || s.title;
-            jump.setAttribute('aria-label', `${s.title} — ${STATE_LABEL[shown] ?? shown}, ${KIND_LABEL[s.kind] ?? s.kind}${chip ? `, in the lesson ${chip.textContent}` : ''}`);
+            jump.setAttribute('aria-label', `${s.title} — ${STATE_LABEL[shown] ?? shown}, ${KIND_LABEL[what] ?? what}${chip ? `, in the lesson ${chip.textContent}` : ''}`);
             const open = (): void => apply(jumpTo(live(), lookup, s.id, now()));
             // Another lesson is opened by its arrow; the row only selects the step, unless that lesson is already open.
-            jump.addEventListener('click', () => (chip && 'ref' in s && s.ref.lesson !== currentBuiltin() ? select(live(), s.id) : open()));
+            jump.addEventListener('click', () => (chip && isExplain(s) && s.activity.ref.lesson !== currentBuiltin() ? select(live(), s.id) : open()));
             li.appendChild(jump);
             if (chip) li.appendChild(rowArrow(ICON_OPEN, `Open this step in the lesson ${chip.textContent}`, s, open));
-            if (s.kind === 'subplan' && ('nested' in s.sub || plans.has(s.sub.planId))) {
+            if (isSubplan(s) && ('nested' in s.subplan || plans.has(s.subplan.planId))) {
                 li.appendChild(rowArrow(ICON_ENTER, 'Enter: go into this sub-plan', s,
                     () => apply(enter(live(), lookup, captureViewState({ includeCamera: true }), now(), s.id))));
             }
@@ -1076,7 +1078,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
                 }
                 const rm = el('button', 'plan-step-remove', '×');
                 rm.type = 'button';
-                rm.title = s.kind === 'subplan' && 'nested' in s.sub
+                rm.title = nestedPlan(s)
                     ? 'Remove this step (and the sub-plan in it) from the plan'
                     : 'Remove this step from the plan';
                 rm.setAttribute('aria-label', rm.title);
@@ -1118,8 +1120,8 @@ function findInner(root: LearningPlan, id: string | undefined): LearningPlan | u
         if (seen.has(p.id)) return undefined;
         seen.add(p.id);
         for (const s of p.steps) {
-            if (s.kind !== 'subplan') continue;
-            const sub = 'nested' in s.sub ? s.sub.nested : plans.get(s.sub.planId);
+            if (!isSubplan(s)) continue;
+            const sub = 'nested' in s.subplan ? s.subplan.nested : plans.get(s.subplan.planId);
             const hit = sub && walk(sub);
             if (hit) return hit;
         }
@@ -1138,10 +1140,10 @@ function restartButton(p: LearningPlan): HTMLButtonElement {
         });
 }
 
-function glossaryCard(step: ContentStep): HTMLElement {
+function glossaryCard(step: ExplainStep): HTMLElement {
     const box = el('div', 'plan-glossary');
-    const key = step.ref.glossary ?? '';
-    const onLesson = captureViewState().builtin === step.ref.lesson;
+    const key = step.activity.ref.glossary ?? '';
+    const onLesson = captureViewState().builtin === step.activity.ref.lesson;
     const g = getActiveGlossary();
     const resolved = onLesson ? resolveGlossaryKey(g, key) : null;
     const entry = resolved ? g[resolved] : undefined;
@@ -1152,7 +1154,7 @@ function glossaryCard(step: ContentStep): HTMLElement {
     box.appendChild(entry
         ? elHtml('div', 'plan-glossary-def', renderMarkdown(entry.markdown || ''))
         : el('div', 'plan-muted', 'Open the lesson to see this definition.'));
-    if (!onLesson) box.appendChild(button('Open lesson', () => void go({ builtin: step.ref.lesson }), { cls: 'plan-btn-link', title: 'Open the lesson this term belongs to, to read its definition' }));
+    if (!onLesson) box.appendChild(button('Open lesson', () => void go({ builtin: step.activity.ref.lesson }), { cls: 'plan-btn-link', title: 'Open the lesson this term belongs to, to read its definition' }));
     // Only for a term the loaded lesson defines: then the name and prompt are
     // lesson content. An unresolved key is the imported plan's own text, and
     // must not become a (tool-enabled) chat turn.
@@ -1437,24 +1439,25 @@ function guidePrompt(root: LearningPlan, step: PlanStep, movedFrom: string | nul
         return lines.join('\n');
     }
     if (step.why) lines.push(`Why this step is in the plan: ${quoted(step.why)}`);
-    if (step.kind === 'glossary') {
+    if (isExplain(step) && stepKind(step) === 'glossary') {
         const g = getActiveGlossary();
-        const key = resolveGlossaryKey(g, step.ref.glossary ?? '');
+        const key = resolveGlossaryKey(g, step.activity.ref.glossary ?? '');
         const entry = key ? g[key] : undefined;
         lines.push(`It's the term ${quoted(step.title)}.${entry?.markdown ? ` Its definition: ${entry.markdown}` : ''}`);
         lines.push('Explain this term simply, in the context of what I\'m looking at, and how it helps with my goal.');
-    } else if (step.kind === 'subplan') {
-        const sub = 'nested' in step.sub ? step.sub.nested : plans.get(step.sub.planId);
+    } else if (isSubplan(step)) {
+        const sub = 'nested' in step.subplan ? step.subplan.nested : plans.get(step.subplan.planId);
         lines.push(`This step is a sub-plan${sub ? ` with ${sub.steps.length} steps` : ''}: something to understand first.`);
         lines.push('Say briefly what it covers and why it matters here, and suggest I enter it.');
-    } else if (step.kind === 'assessment') {
-        lines.push(`This step checks what I understood: ${step.questions} question${step.questions === 1 ? '' : 's'} ${step.mode === 'chat' ? 'here in the chat' : 'in the notebook'}.`);
+    } else if (isAssessment(step)) {
+        const { questions, mode } = step.activity;
+        lines.push(`This step checks what I understood: ${questions} question${questions === 1 ? '' : 's'} ${mode === 'chat' ? 'here in the chat' : 'in the notebook'}.`);
         lines.push('In one or two sentences, say what it is for and that I start it with the button in the plan. Don\'t ask the questions yourself now, and give nothing away about the answers.');
     } else {
         lines.push('Explain what I\'m looking at now and how it moves me toward my goal.');
     }
     // With the presenter on, a step is shown, not only told: the walk-through points at the view and moves its run.
-    lines.push(step.kind !== 'subplan' && step.kind !== 'assessment' && presenterOn()
+    lines.push(isExplain(step) && presenterOn()
         ? 'Present it on the view as a short walk-through: point at the parts that matter and move the run to where the idea shows. '
             + 'Talk like a tutor sitting next to me, and don\'t list the plan back to me.'
         : 'Talk to me like a tutor sitting next to me: 2–4 short, conversational sentences. Don\'t list the plan back to me.');
@@ -1985,7 +1988,8 @@ export async function setupPlanUi(): Promise<void> {
             const root = active(), home = root ? homeLesson(root) : '';
             const box = el('div', 'plan-op-step');
             box.appendChild(stepHead(step, home));
-            if (step.kind === 'subplan' && 'nested' in step.sub) box.appendChild(previewSteps(step.sub.nested.steps, home));
+            const nested = nestedPlan(step);
+            if (nested) box.appendChild(previewSteps(nested.steps, home));
             return box;
         },
     });

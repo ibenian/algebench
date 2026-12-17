@@ -6,7 +6,8 @@ the client), as is a repeat of a step already in the plan and a step with no
 ``why``. Titles come from the catalog, not the model. Concepts and objectives
 are named by handle too (``C3``, ``O1``), and anything else in there is dropped.
 
-Sub-plans arrive flat (a step names its ``parent``) and leave nested.
+Sub-plans arrive flat (a step names its ``parent``) and leave nested. A step leaves with exactly one of ``activity``
+(``explain`` or ``assessment``, its own fields inside) and ``subplan``, as plans keep them (src/plan-core.ts).
 """
 from __future__ import annotations
 
@@ -81,6 +82,7 @@ class StepBuilder:
         """``(pick, step)`` for each usable step of the plan itself, sub-plans holding theirs."""
         top: list[tuple[object, dict]] = []
         subs: dict[str, dict] = {}        # a sub-plan's key -> its step
+        held: dict[str, list[dict]] = {}  # a sub-plan's key -> the steps that go in it
         depth: dict[str, int] = {}
         total = 0
         # Sub-plans first, parents before children, so a step may name one that comes later in the list.
@@ -131,23 +133,23 @@ class StepBuilder:
                     top.append((p, step))
             else:
                 # Held aside until every sub-plan is known: a child may come before its parent.
-                subs.setdefault(f"?{parent}", {"steps": []})["steps"].append(step)
+                held.setdefault(parent, []).append(step)
         for key in depth:
             if key in subs:
-                subs[key]["steps"] = subs.get(f"?{key}", {"steps": []})["steps"][:MAX_SUBPLAN_STEPS]
+                subs[key]["subplan"]["steps"] = held.get(key, [])[:MAX_SUBPLAN_STEPS]
         return self._settle(top)
 
     def _settle(self, pairs):
         """Sub-plans that ended up empty are dropped, and one holding a single step is that step."""
         out = []
         for pick, step in pairs:
-            if step["kind"] == "subplan":
-                step["steps"] = [s for _, s in self._settle([(None, s) for s in step["steps"]])]
-                if not step["steps"]:
+            if "subplan" in step:
+                inside = step["subplan"]["steps"] = [s for _, s in self._settle([(None, s) for s in step["subplan"]["steps"]])]
+                if not inside:
                     self.problems.append(f"subplan “{step['title']}” has no usable steps")
                     continue
-                if len(step["steps"]) == 1:
-                    step = step["steps"][0]
+                if len(inside) == 1:
+                    step = inside[0]
             out.append((pick, step))
         return out
 
@@ -191,9 +193,9 @@ class StepBuilder:
             return None
         self._refs.append(dict(entry.ref))
         lesson = self.titles.get(entry.ref.get("lesson", ""), "")
-        return {"kind": entry.kind, "title": _flat(entry.title, MAX_TITLE), "why": why,
-                "ref": {k: v for k, v in entry.ref.items() if v},
-                **({"lessonTitle": _flat(lesson, MAX_TITLE)} if lesson else {}), **self._extras(pick)}
+        return {"title": _flat(entry.title, MAX_TITLE), "why": why,
+                "activity": {"type": "explain", "ref": {k: v for k, v in entry.ref.items() if v},
+                             **({"lessonTitle": _flat(lesson, MAX_TITLE)} if lesson else {})}, **self._extras(pick)}
 
     def _assessment(self, p) -> Optional[dict]:
         title, why = _flat(getattr(p, "title", ""), MAX_TITLE), _flat(getattr(p, "why", ""), MAX_WHY)
@@ -208,16 +210,16 @@ class StepBuilder:
             if ids:
                 extras["concepts"] = ids
         digits = "".join(ch for ch in str(getattr(p, "questions", "")) if ch.isdigit())[:2]
-        return {"kind": "assessment", "title": title or "Check your understanding", "why": why,
-                "mode": "chat" if str(getattr(p, "mode", "")).strip().lower() == "chat" else "notebook",
-                "questions": max(1, min(MAX_QUESTIONS, int(digits or 2))), "criterion": criterion, **extras}
+        return {"title": title or "Check your understanding", "why": why, "activity": {
+            "type": "assessment", "mode": "chat" if str(getattr(p, "mode", "")).strip().lower() == "chat" else "notebook",
+            "questions": max(1, min(MAX_QUESTIONS, int(digits or 2))), "criterion": criterion}, **extras}
 
     def _subplan(self, p, key: str) -> Optional[dict]:
         title = _flat(getattr(p, "title", ""), MAX_TITLE)
         if not title:
             self.problems.append(f"subplan {key} has no title")
             return None
-        return {"kind": "subplan", "title": title, "why": _flat(getattr(p, "why", ""), MAX_WHY), "steps": [],
+        return {"title": title, "why": _flat(getattr(p, "why", ""), MAX_WHY), "subplan": {"steps": []},
                 **self._extras(p)}
 
 

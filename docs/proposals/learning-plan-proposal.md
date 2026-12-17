@@ -80,6 +80,8 @@ flowchart LR
 
 A plan is a **progress keeper**. It knows its steps, how far the learner has got, where the learner is right now (possibly several sub-plans deep), and how to get back to where each level was entered.
 
+The shape of a step below is the first version's; the current one is in [`docs/learning-plan.md`](../learning-plan.md#the-plans-parts), and version 1 files still import.
+
 A complete sample export, a plan with content, glossary and proof steps, a nested sub-plan and a linked plan (all steps still to do; exports carry no walk), is in [`learning-plan-sample.json`](learning-plan-sample.json). A test keeps it valid against `parsePlanFile`.
 
 - A content step's **ref** is the source of truth. Its **view** is derived from the ref and may add presentation state (slider values, camera preset).
