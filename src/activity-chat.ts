@@ -4,8 +4,8 @@
 // A layer of its own over the chat, not one of its modes: Teach, Mentor, Quiz
 // and the rest go on and off as they always do, and it stays. It comes on when
 // a plan is entered and goes when it is left; its pill is the app's usual one
-// (mode-badges.ts, source `plan`), and × turns it off until the learner writes to the chat
-// again or starts an activity that needs it.
+// (mode-badges.ts, source `plan`), and × turns it off until the plan itself asks the chat
+// something (the guide on a step, an activity or an assessment that starts).
 //
 // With it on, every request carries `runtime.activityChat`, in three parts:
 //   plan      the goal, the objectives, the steps and where the learner is
@@ -151,7 +151,7 @@ export interface ActivityChat {
     /** The plan being walked (null: none): turns the layer on, keeps its pill, and takes it away. */
     follow(walk: { plan: string; title: string; step: string } | null): void;
     on(): boolean;
-    /** On again after its ×: the learner wrote to the chat, or started an activity that needs it. */
+    /** On again after its ×: the plan asks the chat something (the guide, an activity, an assessment). */
     wake(): void;
 }
 
@@ -176,7 +176,7 @@ export function createActivityChat(deps: { modes: ChatModeKeeper; store: KeyStor
         showing = !!walk;
         badges('plan', walk ? [{
             icon: '🗂️', label: 'Activity Chat',
-            title: `Activity Chat: the tutor follows your learning plan “${walk.title}”. Now on: ${walk.step}. × turns it off until you write to the chat again.`,
+            title: `Activity Chat: the tutor follows your learning plan “${walk.title}”. Now on: ${walk.step}. × turns it off until the plan asks the chat again (a new step, an activity, a quiz).`,
             end: () => { if (kept) keep({ ...kept, off: true }); paint(null); deps.changed?.(); },
         }] : []);
     };
@@ -213,7 +213,7 @@ export interface ActivitySource {
     about(): string;
     /** The tutor's reading of how the activity went. Ignored when none is under way. */
     finish(result: unknown, summary: unknown): void;
-    /** The learner wrote to the chat: the layer comes back on, if a plan is walked and its × had turned it off. */
+    /** The plan asks the chat something: the layer comes back on, if a plan is walked and its × had turned it off. */
     wake(): void;
 }
 let source: ActivitySource = { context: () => null, step: () => '', about: () => '', finish: () => undefined, wake: () => undefined };

@@ -1571,6 +1571,8 @@ function maybeGuide(delay = 1200): boolean {
         const question = guidePrompt(r, s, moved);
         ui.returnedFrom = null;
         ui.movedFrom = null;
+        // The plan asks the chat: it follows the plan again, even after its ×.
+        activityChat.wake();
         // Like any other Ask AI, tools included; only the question isn't posted.
         void window.sendChatMessage(question, { silent: true, presents: true })
             .then((accepted) => {

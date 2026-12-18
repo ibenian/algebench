@@ -23,6 +23,7 @@ import {
 import type { ObjectiveStanding } from '/plan-assess.js';
 import { nestedPlan } from '/plan-core.js';
 import type { AssessmentAttempt, AssessmentStep, LearningPlan, PlanObjective, PlanStep, RevisionOp } from '/plan-core.js';
+import { activitySource } from '/activity-chat.js';
 import { JUDGED_EVENT, activeNotebook, busyOps, nextQuestion, showNotebook } from '/notebook/ops.js';
 import type { JudgedAnswer } from '/notebook/ops.js';
 import type { ViewState } from '/view-state.js';
@@ -156,6 +157,7 @@ function quizInChat(stepId: string): void {
             + `judge it and record it. After the last one, say in a sentence or two how it went, then end Quiz Mode.`,
     ].filter(Boolean).join('\n');
     openChatPanel();
+    activitySource().wake();   // the plan asks the chat: it follows the plan again
     void window.sendChatMessage(prompt, { display: `Quiz me: ${f.step.title}`, asked: true });
 }
 

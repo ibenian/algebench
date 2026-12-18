@@ -119,8 +119,8 @@ While a plan is walked the chat carries three contexts in `runtime.activityChat`
 `backend/activity_chat.py`): the plan, what was done so far, and the current step. They are read from the plan at each
 request, so they follow every move. It is a layer over the chat, with its own pill, and not one of the chat's modes:
 Teach, Mentor and Quiz go on and off beside it. The mode the chat had when the plan was entered comes back when it is left.
-Its × turns it off until the learner writes to the chat again (a typed message, a prompt chip) or starts an activity
-that needs it.
+Its × turns it off until the plan itself asks the chat something: the guide introducing a step, a visual activity or a
+chat assessment that starts. What the learner types never turns it back on.
 
 ## Assessments
 

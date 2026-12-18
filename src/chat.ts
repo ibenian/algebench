@@ -228,8 +228,6 @@ function sendTyped(text: string): void {
     window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
     // A walk-through still playing gives way to the new question.
     stopPresenting();
-    // Writing to the chat while walking a plan brings Activity Chat back after its ×.
-    activitySource().wake();
     // A question staged from an Ask-AI button: the chat shows what was typed; the tutor gets the details too.
     const staged = stagedAsk;stagedAsk = null;
     if (staged) { void sendChatMessage(`${text}\n\n(What the question above is about, for context; answer the question as written:)\n${staged.details}`, { typed: true, display: text });return; }
@@ -382,7 +380,6 @@ function usePrompt(text: string, e: MouseEvent, display?: string, takesOver = fa
         window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
         if (takesOver) window.dispatchEvent(new CustomEvent('algebench:narrationoff'));
         stopPresenting();
-        activitySource().wake();
         if (mode) startChatMode(mode, text);
         sendChatMessage(text, display ? { display } : undefined);
     }

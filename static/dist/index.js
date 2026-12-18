@@ -63520,7 +63520,7 @@ function createActivityChat(deps) {
 		badges("plan", walk ? [{
 			icon: "🗂️",
 			label: "Activity Chat",
-			title: `Activity Chat: the tutor follows your learning plan “${walk.title}”. Now on: ${walk.step}. × turns it off until you write to the chat again.`,
+			title: `Activity Chat: the tutor follows your learning plan “${walk.title}”. Now on: ${walk.step}. × turns it off until the plan asks the chat again (a new step, an activity, a quiz).`,
 			end: () => {
 				if (kept) keep({
 					...kept,
@@ -64464,7 +64464,6 @@ var stagedAsk = null;
 function sendTyped(text) {
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	stopPresenting();
-	activitySource().wake();
 	const staged = stagedAsk;
 	stagedAsk = null;
 	if (staged) {
@@ -64633,7 +64632,6 @@ function usePrompt(text, e, display, takesOver = false, mode) {
 		window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 		if (takesOver) window.dispatchEvent(new CustomEvent("algebench:narrationoff"));
 		stopPresenting();
-		activitySource().wake();
 		if (mode) startChatMode(mode, text);
 		sendChatMessage$1(text, display ? { display } : void 0);
 	}
@@ -75238,6 +75236,7 @@ function quizInChat(stepId) {
 		"Don't tell me that beforehand, and don't explain the subject first: I want to find out what I know. Wait for my answer to each question, judge it and record it. After the last one, say in a sentence or two how it went, then end Quiz Mode."
 	].filter(Boolean).join("\n");
 	openChatPanel();
+	activitySource().wake();
 	window.sendChatMessage(prompt, {
 		display: `Quiz me: ${f.step.title}`,
 		asked: true
@@ -77221,6 +77220,7 @@ function maybeGuide(delay = 1200) {
 		const question = guidePrompt(r, s, moved);
 		ui.returnedFrom = null;
 		ui.movedFrom = null;
+		activityChat.wake();
 		window.sendChatMessage(question, {
 			silent: true,
 			presents: true
