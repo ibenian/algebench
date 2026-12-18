@@ -19,6 +19,8 @@ export interface QuestionPattern {
     criterion?: string;
     /** Answer types this pattern suits besides the usual ones: `code`, the student completes a line or two of code. */
     answers?: 'code'[];
+    /** A pattern asked as its own kind of question: `next-move`, an animated scenario paused for a prediction. */
+    kind?: 'next-move';
 }
 
 export interface LearningObjective {
@@ -211,6 +213,12 @@ export const OBJECTIVES: LearningObjective[] = [
             'Present a compact input and ask for the final result.',
             'What does a stack-based evaluator return for the postfix expression 3 4 + 2 *?',
             'Keep the input compact; avoid long mechanical calculations.'),
+        // A scenario's dry run, animated: it plays up to the critical moment, the student predicts the next move, then
+        // it plays on (a Next Move question, its own kind).
+        {...p('algorithm_execution', 'next_move', 'Next move',
+            'Animate a small scenario up to its critical moment and ask what happens next; then it plays on and shows it.',
+            'T1 has updated a row and not committed; at Read Committed, T2 reads that row. What does T2 get?',
+            'The outcome follows from the rules (the isolation level, the locks, the order), never from luck.'), kind: 'next-move'},
         // The student runs a flawed algorithm in their head to find where it breaks: a written answer, graded on
         // validity, exposing the flaw, and minimality (the multi-solution rubric when sizes differ).
         p('algorithm_execution', 'minimal_counterexample', 'Minimal counterexample',

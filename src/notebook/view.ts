@@ -13,14 +13,14 @@ import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/s
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
 import { dockFullscreen } from '/dock-fullscreen.js';
-import { analyzeOptionsAsk, cellLine, feedbackBody, inScope, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Visual } from './model.js';
+import { analyzeOptionsAsk, cellLine, feedbackBody, inScope, nextMoveSetup, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Question, type Visual } from './model.js';
 import { SPEECH_LINES, cellSpeech, type SpeechPart } from './speech.js';
 import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
 import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app.js';
 import {
     NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, lessonFileName, animateCell, busyOps, clearNotebookError, closeNotebook, createNotebook, deleteNotebook, goToSource,
-    conceptLabel, conceptProgress, scopeInfo, setScopeChoice, type ScopeChoice, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer, toggleCellScope,
+    conceptLabel, conceptProgress, scopeInfo, setScopeChoice, type ScopeChoice, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, varyNextMove, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer, toggleCellScope,
     learningObjective, setLearningObjective, questionPattern, setQuestionPattern,
 } from './ops.js';
 import { ALL_PATTERNS, OBJECTIVES, RANDOM, objectiveById, patternById } from './objectives.js';
@@ -37,6 +37,8 @@ let list: HTMLElement;
 let status: HTMLElement;
 let title: HTMLButtonElement;
 let nextBtn: HTMLButtonElement;
+/** One thing to say or play: a cell (or part of it); an animation from step `from` on (a Next Move's outcome). */
+type SpeechItem = {id: string; part: SpeechPart; from?: number};
 let empty: HTMLElement;
 const drawn = new Map<string, {el: HTMLElement; sig: string}>();
 let drawnFor: string | null = null;
@@ -275,7 +277,7 @@ let run = 0;
 let speakingId: string | null = null;
 /** Which part of that cell speaks: the whole cell, or an answer's evaluation (its own speaker). */
 let speakingPart: SpeechPart = 'all';
-let queue: {id: string; part: SpeechPart}[] = [];
+let queue: SpeechItem[] = [];
 let queueAt = 0;
 /** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
 const evaluated = new Map<string, string | undefined>();
@@ -291,7 +293,7 @@ const cardOf = (id: string): AnimationOverlay | null => {
     return o && !o.closed ? o : null;
 };
 /** Whether an item has something to say or play. */
-const hasSpeech = (it: {id: string; part: SpeechPart}): boolean => {
+const hasSpeech = (it: SpeechItem): boolean => {
     if (it.part === 'animation') return !!cardOf(it.id);
     const c = activeNotebook()?.cells.find(x => x.id === it.id);
     return !!c && !!cellSpeech(c, it.part);
@@ -336,7 +338,7 @@ async function makeWorking(id: string): Promise<void> {
 }
 
 /** Read `items` in turn: a new run, which ends the one before it (the last speech started wins). */
-function speak(items: {id: string; part: SpeechPart}[]): void {
+function speak(items: SpeechItem[]): void {
     // Nothing to say (a diagram, code): what is speaking goes on.
     if (!items.some(hasSpeech)) return;
     const mine = ++run;
@@ -352,7 +354,7 @@ function speak(items: {id: string; part: SpeechPart}[]): void {
                 const o = cardOf(item.id);
                 if (!o) continue;
                 markSpeaking(item.id);playingCard = o;
-                void replayAnimation(o).finally(() => { if (playingCard === o) playingCard = null;next(); });
+                void replayAnimation(o, item.from).finally(() => { if (playingCard === o) playingCard = null;next(); });
                 return;
             }
             const cell = nb?.cells.find(c => c.id === item.id);
@@ -369,9 +371,9 @@ function speak(items: {id: string; part: SpeechPart}[]): void {
 
 /** Cells added by one operation arrive in quick succession (an explanation, its diagram, its animation): gathered for
  *  a moment and spoken as one run, so the last of them doesn't cut off the first. */
-let autoBatch: {id: string; part: SpeechPart}[] = [];
+let autoBatch: SpeechItem[] = [];
 let autoTimer = 0;
-function autoSpeak(items: {id: string; part: SpeechPart}[]): void {
+function autoSpeak(items: SpeechItem[]): void {
     autoBatch.push(...items);
     clearTimeout(autoTimer);
     autoTimer = window.setTimeout(() => { const b = autoBatch;autoBatch = [];speak(b); }, 350);
@@ -564,7 +566,7 @@ function paint(): void {
     let prev: HTMLElement | null = null;
     // A cell added since the last paint is scrolled into view, whole; not the cells there when the notebook opened.
     const opening = switched;
-    const toRead: {id: string; part: SpeechPart}[] = [];
+    const toRead: SpeechItem[] = [];
     let added: HTMLElement | null = null;
     for (const c of nb.cells) {
         const evNow = c.type === 'question' && c.evaluation ? c.evaluation.id : undefined;
@@ -591,6 +593,21 @@ function paint(): void {
                     // A new evaluation is read, then its animation played; an animation added to it later, played.
                     if (!was || was.split('+')[0] !== ev.split('+')[0]) toRead.push({id: c.id, part: 'evaluation'});
                     if (ev.endsWith('+a')) toRead.push({id: c.id, part: 'animation'});
+                }
+            }
+            // A Next Move question plays its setup when it comes, then asks (read, when reading aloud); its outcome
+            // plays when the answer's evaluation comes, before the evaluation is read.
+            if (c.type === 'question' && c.question.move && !opening) {
+                const mine = (x: SpeechItem) => x.id === c.id;
+                if (!d && !c.evaluation) {
+                    const read = toRead.some(x => mine(x) && x.part === 'all');
+                    for (let i = toRead.length - 1; i >= 0; i--) if (mine(toRead[i]!)) toRead.splice(i, 1);
+                    toRead.push({id: c.id, part: 'animation'}, ...(read ? [{id: c.id, part: 'all' as const}] : []));
+                } else if (d && evNow && evBefore !== evNow) {
+                    const at = toRead.findIndex(x => mine(x) && x.part === 'evaluation');
+                    const reveal: SpeechItem = {id: c.id, part: 'animation', from: c.question.move.pause};
+                    if (at >= 0) toRead.splice(at, 0, reveal);else toRead.push(reveal);
+                    for (let i = toRead.length - 1; i >= 0; i--) if (mine(toRead[i]!) && toRead[i]!.part === 'animation' && toRead[i] !== reveal) toRead.splice(i, 1);
                 }
             }
             d = {el, sig};drawn.set(c.id, d);
@@ -915,12 +932,23 @@ function codeBlanks(code: CodeBlanks, lines: string[], locked: boolean, changed:
     return pre;
 }
 
+/** A Next Move question's animation. Before an answer only its setup (nothing ahead to peek at), shown at the
+ *  critical moment; once answered the whole scenario, shown at its end (its outcome plays when the evaluation comes). */
+function moveVisual(q: Question, answered: boolean): HTMLElement {
+    const a = q.visual!.animation!, pause = q.move!.pause;
+    const box = visual({animation: answered ? a : nextMoveSetup(a, pause)});
+    box.classList.add('nb-move');
+    const card = box.querySelector<HTMLElement>('.nb-animation');
+    try { (card && animCards.get(card))?.stage.show(answered ? a.steps.length - 1 : pause - 1); } catch { /* drawn at its start */ }
+    return box;
+}
+
 function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     const q = c.question;
     const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
     const locked = answered || evaluating;
     const draft = drafts.get(c.id) ?? {choices: c.response?.choices ?? [], text: c.response?.text ?? ''};
-    const meta = [q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : q.kind === 'code' ? 'Complete the code' : 'Written answer',
+    const meta = [q.kind === 'next-move' ? '🎬 Predict the next move' : q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : q.kind === 'code' ? 'Complete the code' : 'Written answer',
         objectiveById(q.objective)?.name, q.difficulty].filter(Boolean).join(' · ');
     const patternName = patternById(q.pattern)?.name;
     // Ask AI about the question, as elsewhere (✨): before an answer, a hint that leaves the answer to the student.
@@ -934,8 +962,12 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
             : `About this question in my notebook, which I haven't answered yet: "${q.prompt}"${optionsText ? ` Options: ${optionsText}.` : ''} Give me a hint to think it through. Don't tell me the answer or which option is right.`,
         display: answered ? 'Explain this question' : 'Give me a hint for this question',
     })));
-    body.append(metaRow, markdown(q.prompt));
-    if (q.visual) body.append(visual(q.visual));
+    // A Next Move question shows its scenario first, then asks.
+    if (q.move && q.visual?.animation) body.append(metaRow, moveVisual(q, answered), markdown(q.prompt));
+    else {
+        body.append(metaRow, markdown(q.prompt));
+        if (q.visual) body.append(visual(q.visual));
+    }
     const submit = button('nb-submit', evaluating ? 'Evaluating…' : 'Submit answer', 'Submit your answer to be evaluated', () => {
         drafts.delete(c.id);
         void submitAnswer(c.id, draft.choices, draft.text);
@@ -1024,7 +1056,7 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     }
     if (ev.visual) box.append(visual(ev.visual));
     const acts = h('div', 'nb-eval-actions');
-    if (!ev.visual?.animation) {
+    if (!ev.visual?.animation && !q.move) {
         const anim = button('nb-link', busyOps().has(`anim:${c.id}`) ? '🎬 Animating…' : '🎬 Animate explanation', 'An animated explanation of this answer', () => void animateCell(c.id));
         anim.disabled = busyOps().has(`anim:${c.id}`);
         acts.append(anim);
@@ -1033,6 +1065,17 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     const analysis = analyzeOptionsAsk(q, c.response?.choices ?? []);
     if (analysis) acts.append(button('nb-link', '🔍 Analyze options', 'Every option analyzed in the chat, one by one, the best answer last (⌘-click to edit the request first)',
         e => sendAiPrompt(analysis, e)));
+    // A Next Move's what-ifs: the same scenario with one thing changed, each a follow-up question.
+    if (q.move?.variations.length) {
+        const vary = h('div', 'nb-move-vary');
+        vary.append(h('span', 'nb-move-vary-label', 'What if…'));
+        for (const v of q.move.variations) {
+            const b = button('nb-link nb-move-what-if', v, `A follow-up: this scenario, ${v}`, () => void varyNextMove(c.id, v));
+            b.disabled = busyOps().has('question');
+            vary.append(b);
+        }
+        box.append(vary);
+    }
     acts.append(button('nb-link', '↻ Try again', 'Answer it again (this attempt stays in the record)', () => {
         drafts.set(c.id, {choices: [], text: ''});
         void resetAnswer(c.id);

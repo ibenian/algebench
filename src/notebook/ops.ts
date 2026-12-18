@@ -18,7 +18,7 @@ import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
 import { copiedVisual, identify, withoutIdentity, type VisualContent } from '/visual-identity.js';
 import {
-    appendCell, chatQuestion, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
+    appendCell, chatQuestion, splitNextMove, type NextMove, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
     scopeMaterialText, toggleScopeCell, updateCell, visualFromShapes, visualSummary, workingContextText,
     type Cell, type Evaluation, type NewCell, type Solution, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
 } from './model.js';
@@ -408,11 +408,11 @@ const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: A
     return diagram || animation ? {...(diagram ? {diagram} : {}), ...(animation ? {animation} : {})} : undefined;
 };
 
-interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string; why?: string; score?: number}[]; rubric?: Solution[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']}; shapes?: OwnedShape[] }
+interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string; why?: string; score?: number}[]; rubric?: Solution[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']; move?: NextMove}; shapes?: OwnedShape[]; animation?: AnimReply }
 
 /** Generate Next Question: one request; the question is appended and becomes the working cell. `concepts` and
  *  `objective` replace the student's chosen scope and objective for this one question (an assessment asks for its own). */
-export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string; concepts?: string[]; objective?: string} = {}): Promise<Cell | null> {
+export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string; concepts?: string[]; objective?: string; vary?: string} = {}): Promise<Cell | null> {
     return run('question', 'Writing the next question…', async () => {
         const nb = await ensureNotebook();
         const own = opts.concepts;
@@ -424,18 +424,30 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         // The app decides what to assess (the objective, then one of its patterns, from what was asked before); the
         // expert decides how.
         const asked: AskedPattern[] = nb.cells.flatMap(c => c.type === 'question' ? [{objective: c.question.objective, pattern: c.question.pattern}] : []);
-        const objective = chooseObjective(opts.objective ?? objectiveChoice, asked);
-        const pattern = choosePattern(objective, asked, Math.random, patternChoice);
+        // A Next Move asked for by name (the chat, a what-if) is the Dry run's Next move pattern.
+        const objective = chooseObjective(opts.kind === 'next-move' ? 'algorithm_execution' : opts.objective ?? objectiveChoice, asked);
+        const pattern = choosePattern(objective, asked, Math.random, opts.kind === 'next-move' ? 'algorithm_execution.next_move' : patternChoice);
+        // A kind asked for wins; otherwise a pattern asked as its own kind (Next move) is asked as that kind.
+        const kind = opts.kind && opts.kind !== 'any' ? opts.kind : pattern.kind ?? 'any';
         const r = await call<QuestionReply>('notebook_question', {
             objective: patternBrief(objective, pattern, pattern.id === patternChoice),
             scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: own ? '' : scopeMaterialText(nb),
             history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
-            direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind: opts.kind ?? 'any',
+            direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind,
+            ...(opts.vary ? {vary: opts.vary.slice(0, 3000)} : {}),
         });
         const q = r.question;
+        // A Next Move question: its animation, paused where the outcome starts.
+        let move: {visual: Visual; move: NextMove} | null = null;
+        if (q.kind === 'next-move') {
+            const anim = animationOf(r.animation);
+            if (!anim || !q.move || anim.steps.length < 2) throw new Error('The scenario could not be animated this time.');
+            const {animation, pause} = splitNextMove(anim, q.move.pause);
+            move = {visual: {animation}, move: {pause, scenario: q.move.scenario, variations: q.move.variations ?? []}};
+        }
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
             options: q.options.map(o => ({id: o.id, text: o.text, ...withVisual(visualOf(r.shapes, o.id))})),
-            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {}),
+            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), ...(move ?? {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {}),
                 ...(q.rubric?.length ? {rubric: q.rubric} : {}), ...(q.options.some(o => typeof o.score === 'number') ? {credit: Object.fromEntries(q.options.filter(o => typeof o.score === 'number').map(o => [o.id, o.score!]))} : {})}};
         if (!question.visual) delete question.visual;
         // Written on cells in scope: it links to them, and goes back to their code (the first one with code lines).
@@ -481,7 +493,8 @@ function rubricText(q: Question): string {
 
 /** The question as the evaluator reads it: the prompt, its diagram, the options with theirs. */
 function questionText(q: Question): string {
-    return [q.prompt, q.visual ? `(The question shows: ${visualSummary(q.visual)})` : '',
+    return [q.prompt, q.move ? `(An animation played this scenario and paused before the next move: ${q.move.scenario}. The student predicts what happens next.)`
+        : q.visual ? `(The question shows: ${visualSummary(q.visual)})` : '',
         q.code ? `Complete the missing line(s) of this ${q.code.language} snippet:\n${snippetText(q.code)}` : '',
         ...q.options.map(o => `${o.id}) ${o.text}${o.visual ? ` [shows: ${visualSummary(o.visual)}]` : ''}`),
         q.kind === 'multiple' ? '(Select all that apply.)' : ''].filter(Boolean).join('\n');
@@ -594,6 +607,15 @@ async function keepShown(what: string, title: string): Promise<void> {
     emit();
 }
 
+/** A follow-up to a Next Move question: the same scenario with one parameter changed (one of its what-ifs). */
+export function varyNextMove(cellId: string, change: string): Promise<Cell | null> {
+    const c = active?.cells.find(x => x.id === cellId);
+    const q = c?.type === 'question' ? c.question : null;
+    if (!q?.move) return Promise.resolve(null);
+    return nextQuestion({kind: 'next-move', concepts: q.concepts.length ? q.concepts : undefined,
+        vary: `The earlier scenario: ${q.move.scenario}\nIts question: ${q.prompt}\nWhat happened: ${q.key.answer}\nThe one change to make: ${change}`});
+}
+
 /**
  * The chat's `notebook` tool: anything the student asks the chat to put in the notebook. Their question (answered, or
  * only noted), the chat's own words (a note), the chat's own question, the diagram or animation on screen, a new
@@ -602,7 +624,7 @@ async function keepShown(what: string, title: string): Promise<void> {
 export async function runNotebookTool(args: NotebookToolArgs): Promise<void> {
     const text = String(args.text ?? '').trim();
     const title = String(args.title ?? '').trim().slice(0, 120);
-    const kind = ['single', 'multiple', 'free', 'code'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
+    const kind = ['single', 'multiple', 'free', 'code', 'next-move'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
     // The chat's instructions to the expert: what the student is looking at, which the expert can't see.
     const focus = String(args.prompt ?? '').trim().slice(0, 4000);
     showNotebook();

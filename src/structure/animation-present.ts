@@ -516,10 +516,11 @@ export function bringBackAnimation(rec: PinnedAnimation, container: HTMLElement,
  * step starting when both are done. With its 🔊 off, the words are only shown, for about as long as reading them takes.
  * ⏸, ×, or anyone else starting to speak (the chat, Type along, a walk-through) stops it where it is.
  */
-export async function replayAnimation(o: AnimationOverlay): Promise<void> {
+export async function replayAnimation(o: AnimationOverlay, start?: number): Promise<void> {
     const cap = o.el.querySelector<HTMLElement>('.sv-anim-caption');
     const c = o.player, steps = o.stage.plan.steps;
-    const from = c.at > 0 && c.at < steps.length ? c.at : 0;
+    // `start`: play from that step on (a Next Move question's outcome), the scene as the step before it left it.
+    const from = start !== undefined && start > 0 && start < steps.length ? start : c.at > 0 && c.at < steps.length ? c.at : 0;
     const r = c.start();
     const other = (e: Event) => { if ((e as CustomEvent<{owner?: string}>).detail?.owner !== OWNER && c.live(r)) o.el.querySelector<HTMLButtonElement>('.sv-anim-play')?.click(); };
     window.addEventListener('algebench:voice', other);

@@ -516,7 +516,10 @@ QUIZ_MODE_RULES = (
     "learner briefly whether they are right and why, then ask the next question, a little harder each time. Call "
     "`record_quiz_answer` once for every answer you judge, in the same reply, before you write it. When the "
     "learner asks for a question about a topic another scene or step covers (see Lesson Structure), call `navigate_to` "
-    "to it first, in the same reply, and ask the question there, about its view: that request is the navigation.")
+    "to it first, in the same reply, and ask the question there, about its view: that request is the navigation. "
+    "When the learner asks to predict what happens next in a scenario (a Next Move question), or the idea is best "
+    "tested that way (who waits, which value a read returns, whether it deadlocks), call `notebook` with action "
+    "next_question, kind next-move: the notebook plays the scenario, pauses for the prediction and judges it.")
 
 #: A quiz over a Knowledge Graph scope: the same one-question-at-a-time quiz, its questions drawn from the graph.
 QUIZ_GRAPH_RULES = (
@@ -1006,9 +1009,11 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
                     "specifics it can't see: what exactly to cover, and what the student is looking at (the lesson "
                     "step and its caption, the code line running, the values on screen). Empty when the topic is "
                     "general.")),
-            "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free", "code"],
-                                 description="next_question: a kind the student asked for. ask: multiple when more "
-                                             "than one option is correct (otherwise inferred)."),
+            "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free", "code", "next-move"],
+                                 description="next_question: a kind the student asked for; next-move: an animated "
+                                             "scenario that stops at the critical moment for the student to predict "
+                                             "what happens next, then plays on. ask: multiple when more than one "
+                                             "option is correct (otherwise inferred)."),
             "options": types.Schema(type="ARRAY", items=types.Schema(type="STRING"),
                                     description="ask: the answer options' texts, in order (they become A, B, C...); "
                                                 "omit for a written answer."),

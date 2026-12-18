@@ -36518,10 +36518,10 @@ function bringBackAnimation(rec, container, place) {
 * step starting when both are done. With its 🔊 off, the words are only shown, for about as long as reading them takes.
 * ⏸, ×, or anyone else starting to speak (the chat, Type along, a walk-through) stops it where it is.
 */
-async function replayAnimation(o) {
+async function replayAnimation(o, start) {
 	const cap = o.el.querySelector(".sv-anim-caption");
 	const c = o.player, steps = o.stage.plan.steps;
-	const from = c.at > 0 && c.at < steps.length ? c.at : 0;
+	const from = start !== void 0 && start > 0 && start < steps.length ? start : c.at > 0 && c.at < steps.length ? c.at : 0;
 	const r = c.start();
 	const other = (e) => {
 		if (e.detail?.owner !== OWNER && c.live(r)) o.el.querySelector(".sv-anim-play")?.click();
@@ -51147,6 +51147,30 @@ function setupStepPlayer() {
 }
 //#endregion
 //#region src/notebook/model.ts
+/** The first outcome step's words begin with this mark (backend notebook handler). */
+var NEXT_MARK = /^\s*NEXT\s*:\s*/i;
+/** The animation without its mark, and where it pauses: the marked step, else `fallback`; always at least one step on
+*  each side (none for an animation of fewer than two steps). */
+function splitNextMove(a, fallback) {
+	const marked = a.steps.findIndex((s) => NEXT_MARK.test(s.say ?? ""));
+	const steps = a.steps.map((s) => NEXT_MARK.test(s.say ?? "") ? {
+		...s,
+		say: (s.say ?? "").replace(NEXT_MARK, "")
+	} : s);
+	const pause = Math.min(Math.max(1, marked >= 0 ? marked : Math.round(fallback) || 0), Math.max(1, steps.length - 1));
+	return {
+		animation: {
+			...a,
+			steps
+		},
+		pause
+	};
+}
+/** The setup: the steps a Next Move question plays before the student answers. */
+var nextMoveSetup = (a, pause) => ({
+	...a,
+	steps: a.steps.slice(0, Math.max(1, pause))
+});
 /** The snippet as words for an expert: each missing line marked (with what the student wrote there, when given). */
 function snippetText(code, wrote = []) {
 	let k = 0;
@@ -51327,7 +51351,8 @@ function cellLine(c, opts = {}) {
 		case "question": {
 			const q = c.question;
 			const opts2 = q.options.map((o) => `${o.id}) ${clip$3(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`).join(" | ");
-			const parts = [`${q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : q.kind === "code" ? "code-completion" : "single-choice"} question: ${clip$3(q.prompt, opts.key ? 400 : 220)}`];
+			const parts = [`${q.kind === "next-move" ? "next-move (predict what happens next)" : q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : q.kind === "code" ? "code-completion" : "single-choice"} question: ${clip$3(q.prompt, opts.key ? 400 : 220)}`];
+			if (q.move) parts.push(`scenario (animated, paused before the next move): ${clip$3(q.move.scenario, opts.key ? 400 : 200)}`);
 			if (q.code) parts.push(`snippet (${q.code.language}): ${clip$3(snippetText(q.code).replace(/\n/g, " ⏎ "), opts.key ? 600 : 240)}`);
 			if (c.response) parts.push(q.kind === "code" ? `student wrote: ${c.response.choices.map((l) => clip$3(l, 100)).join(" | ") || "-"}${c.response.text ? `, reasoning: ${clip$3(c.response.text, 160)}` : ""}` : `student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$3(c.response.text, 160)}` : ""}`);
 			else parts.push("not answered yet");
@@ -51401,6 +51426,7 @@ function workingCellDetail(c) {
 			const q = c.question;
 			lines.push(`Question (${q.kind}): ${q.prompt}`);
 			if (q.code) lines.push(`Snippet (${q.code.language}):`, snippetText(q.code));
+			if (q.move) lines.push(`Scenario, animated and paused before the next move: ${q.move.scenario}`);
 			for (const o of q.options) lines.push(`  ${o.id}) ${o.text}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`);
 			if (q.visual) {
 				lines.push(`It shows ${visualSummary(q.visual)} (below).`);
@@ -58717,6 +58743,10 @@ var OBJECTIVES = [
 			p("algorithm_execution", "operation_trace", "Operation trace", "Ask for the sequence of operations an algorithm performs.", "Inserting 5, 3, 8, 1 into an empty AVL tree: which rotations happen, and when?"),
 			p("algorithm_execution", "state_prediction", "State prediction", "Show a data structure's state and ask for its next state after one operation.", "A queue-based BFS has just dequeued node C. What is the queue after C's neighbours are processed?"),
 			p("algorithm_execution", "output_prediction", "Output prediction", "Present a compact input and ask for the final result.", "What does a stack-based evaluator return for the postfix expression 3 4 + 2 *?", "Keep the input compact; avoid long mechanical calculations."),
+			{
+				...p("algorithm_execution", "next_move", "Next move", "Animate a small scenario up to its critical moment and ask what happens next; then it plays on and shows it.", "T1 has updated a row and not committed; at Read Committed, T2 reads that row. What does T2 get?", "The outcome follows from the rules (the isolation level, the locks, the order), never from luck."),
+				kind: "next-move"
+			},
 			p("algorithm_execution", "minimal_counterexample", "Minimal counterexample", "Present a plausible but flawed algorithm or short implementation (in a code block) and ask, as a `free` question, for the smallest valid input on which it returns a wrong result, with what it returns and what it should. State the size criterion in the prompt (e.g. fewest elements, then smallest values) and the input's constraints. Grade it: `solutions` lists a minimal counterexample (score 1), a valid but larger one (part credit), and an input that does not expose the flaw (0).", "A \"find the maximum\" loop starts with best = 0. Give the smallest list on which it returns a wrong maximum. (Minimal: one element, a negative number: [-1] returns 0.)", "Any input that is valid, exposes the flaw and is minimal by the stated criterion is right, not only the key's; a valid, exposing but larger one is correct but not minimal: say how it could shrink.")
 		]
 	}
@@ -59242,8 +59272,9 @@ function nextQuestion(opts = {}) {
 			objective: c.question.objective,
 			pattern: c.question.pattern
 		}] : []);
-		const objective = chooseObjective(opts.objective ?? objectiveChoice, asked);
-		const pattern = choosePattern(objective, asked, Math.random, patternChoice);
+		const objective = chooseObjective(opts.kind === "next-move" ? "algorithm_execution" : opts.objective ?? objectiveChoice, asked);
+		const pattern = choosePattern(objective, asked, Math.random, opts.kind === "next-move" ? "algorithm_execution.next_move" : patternChoice);
+		const kind = opts.kind && opts.kind !== "any" ? opts.kind : pattern.kind ?? "any";
 		const r = await call("notebook_question", {
 			objective: patternBrief(objective, pattern, pattern.id === patternChoice),
 			scope: scope.text,
@@ -59254,9 +59285,24 @@ function nextQuestion(opts = {}) {
 			progress: fitLines(progressLines(ids, idx), 5500, "first", 200),
 			direction: (opts.direction ?? "").slice(0, 1e3),
 			focus: (opts.focus ?? "").slice(0, 4e3),
-			kind: opts.kind ?? "any"
+			kind,
+			...opts.vary ? { vary: opts.vary.slice(0, 3e3) } : {}
 		});
 		const q = r.question;
+		let move = null;
+		if (q.kind === "next-move") {
+			const anim = animationOf(r.animation);
+			if (!anim || !q.move || anim.steps.length < 2) throw new Error("The scenario could not be animated this time.");
+			const { animation, pause } = splitNextMove(anim, q.move.pause);
+			move = {
+				visual: { animation },
+				move: {
+					pause,
+					scenario: q.move.scenario,
+					variations: q.move.variations ?? []
+				}
+			};
+		}
 		const question = {
 			kind: q.kind,
 			prompt: q.prompt,
@@ -59270,6 +59316,7 @@ function nextQuestion(opts = {}) {
 			concepts: q.concepts,
 			...q.difficulty ? { difficulty: q.difficulty } : {},
 			...q.code ? { code: q.code } : {},
+			...move ?? {},
 			objective: objective.id,
 			pattern: pattern.id,
 			key: {
@@ -59357,7 +59404,7 @@ function rubricText(q) {
 function questionText(q) {
 	return [
 		q.prompt,
-		q.visual ? `(The question shows: ${visualSummary(q.visual)})` : "",
+		q.move ? `(An animation played this scenario and paused before the next move: ${q.move.scenario}. The student predicts what happens next.)` : q.visual ? `(The question shows: ${visualSummary(q.visual)})` : "",
 		q.code ? `Complete the missing line(s) of this ${q.code.language} snippet:\n${snippetText(q.code)}` : "",
 		...q.options.map((o) => `${o.id}) ${o.text}${o.visual ? ` [shows: ${visualSummary(o.visual)}]` : ""}`),
 		q.kind === "multiple" ? "(Select all that apply.)" : ""
@@ -59525,6 +59572,17 @@ async function keepShown(what, title) {
 	lastError = what === "animation" ? "No animation is on screen to keep." : what === "diagram" ? "No diagram is on screen to keep." : "Nothing on screen to keep.";
 	emit();
 }
+/** A follow-up to a Next Move question: the same scenario with one parameter changed (one of its what-ifs). */
+function varyNextMove(cellId, change) {
+	const c = active$2?.cells.find((x) => x.id === cellId);
+	const q = c?.type === "question" ? c.question : null;
+	if (!q?.move) return Promise.resolve(null);
+	return nextQuestion({
+		kind: "next-move",
+		concepts: q.concepts.length ? q.concepts : void 0,
+		vary: `The earlier scenario: ${q.move.scenario}\nIts question: ${q.prompt}\nWhat happened: ${q.key.answer}\nThe one change to make: ${change}`
+	});
+}
 /**
 * The chat's `notebook` tool: anything the student asks the chat to put in the notebook. Their question (answered, or
 * only noted), the chat's own words (a note), the chat's own question, the diagram or animation on screen, a new
@@ -59537,7 +59595,8 @@ async function runNotebookTool(args) {
 		"single",
 		"multiple",
 		"free",
-		"code"
+		"code",
+		"next-move"
 	].includes(String(args.kind)) ? args.kind : "any";
 	const focus = String(args.prompt ?? "").trim().slice(0, 4e3);
 	showNotebook();
@@ -59988,7 +60047,7 @@ function speak$1(items) {
 				if (!o) continue;
 				markSpeaking(item.id);
 				playingCard = o;
-				replayAnimation(o).finally(() => {
+				replayAnimation(o, item.from).finally(() => {
 					if (playingCard === o) playingCard = null;
 					next();
 				});
@@ -60273,6 +60332,30 @@ function paint$1() {
 						id: c.id,
 						part: "animation"
 					});
+				}
+			}
+			if (c.type === "question" && c.question.move && !opening) {
+				const mine = (x) => x.id === c.id;
+				if (!d && !c.evaluation) {
+					const read = toRead.some((x) => mine(x) && x.part === "all");
+					for (let i = toRead.length - 1; i >= 0; i--) if (mine(toRead[i])) toRead.splice(i, 1);
+					toRead.push({
+						id: c.id,
+						part: "animation"
+					}, ...read ? [{
+						id: c.id,
+						part: "all"
+					}] : []);
+				} else if (d && evNow && evBefore !== evNow) {
+					const at = toRead.findIndex((x) => mine(x) && x.part === "evaluation");
+					const reveal = {
+						id: c.id,
+						part: "animation",
+						from: c.question.move.pause
+					};
+					if (at >= 0) toRead.splice(at, 0, reveal);
+					else toRead.push(reveal);
+					for (let i = toRead.length - 1; i >= 0; i--) if (mine(toRead[i]) && toRead[i].part === "animation" && toRead[i] !== reveal) toRead.splice(i, 1);
 				}
 			}
 			d = {
@@ -60703,6 +60786,18 @@ function codeBlanks(code, lines, locked, changed, enter) {
 	}).then((tokens) => shown.forEach((l, i) => paintTokens(l, lineTokens(tokens, i + 1))), () => void 0);
 	return pre;
 }
+/** A Next Move question's animation. Before an answer only its setup (nothing ahead to peek at), shown at the
+*  critical moment; once answered the whole scenario, shown at its end (its outcome plays when the evaluation comes). */
+function moveVisual(q, answered) {
+	const a = q.visual.animation, pause = q.move.pause;
+	const box = visual({ animation: answered ? a : nextMoveSetup(a, pause) });
+	box.classList.add("nb-move");
+	const card = box.querySelector(".nb-animation");
+	try {
+		(card && animCards.get(card))?.stage.show(answered ? a.steps.length - 1 : pause - 1);
+	} catch {}
+	return box;
+}
 function drawQuestion(body, c) {
 	const q = c.question;
 	const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
@@ -60712,7 +60807,7 @@ function drawQuestion(body, c) {
 		text: c.response?.text ?? ""
 	};
 	const meta = [
-		q.kind === "single" ? "One answer" : q.kind === "multiple" ? "Select all that apply" : q.kind === "code" ? "Complete the code" : "Written answer",
+		q.kind === "next-move" ? "🎬 Predict the next move" : q.kind === "single" ? "One answer" : q.kind === "multiple" ? "Select all that apply" : q.kind === "code" ? "Complete the code" : "Written answer",
 		objectiveById(q.objective)?.name,
 		q.difficulty
 	].filter(Boolean).join(" · ");
@@ -60725,8 +60820,11 @@ function drawQuestion(body, c) {
 		text: answered ? `About this question in my notebook: "${q.prompt}"${optionsText ? ` Options: ${optionsText}.` : ""} Explain the idea it tests and why the right answer is right.` : `About this question in my notebook, which I haven't answered yet: "${q.prompt}"${optionsText ? ` Options: ${optionsText}.` : ""} Give me a hint to think it through. Don't tell me the answer or which option is right.`,
 		display: answered ? "Explain this question" : "Give me a hint for this question"
 	})));
-	body.append(metaRow, markdown(q.prompt));
-	if (q.visual) body.append(visual(q.visual));
+	if (q.move && q.visual?.animation) body.append(metaRow, moveVisual(q, answered), markdown(q.prompt));
+	else {
+		body.append(metaRow, markdown(q.prompt));
+		if (q.visual) body.append(visual(q.visual));
+	}
 	const submit = button$2("nb-submit", evaluating ? "Evaluating…" : "Submit answer", "Submit your answer to be evaluated", () => {
 		drafts.delete(c.id);
 		submitAnswer(c.id, draft.choices, draft.text);
@@ -60834,13 +60932,23 @@ function drawQuestion(body, c) {
 	}
 	if (ev.visual) box.append(visual(ev.visual));
 	const acts = h("div", "nb-eval-actions");
-	if (!ev.visual?.animation) {
+	if (!ev.visual?.animation && !q.move) {
 		const anim = button$2("nb-link", busyOps().has(`anim:${c.id}`) ? "🎬 Animating…" : "🎬 Animate explanation", "An animated explanation of this answer", () => void animateCell(c.id));
 		anim.disabled = busyOps().has(`anim:${c.id}`);
 		acts.append(anim);
 	}
 	const analysis = analyzeOptionsAsk(q, c.response?.choices ?? []);
 	if (analysis) acts.append(button$2("nb-link", "🔍 Analyze options", "Every option analyzed in the chat, one by one, the best answer last (⌘-click to edit the request first)", (e) => sendAiPrompt(analysis, e)));
+	if (q.move?.variations.length) {
+		const vary = h("div", "nb-move-vary");
+		vary.append(h("span", "nb-move-vary-label", "What if…"));
+		for (const v of q.move.variations) {
+			const b = button$2("nb-link nb-move-what-if", v, `A follow-up: this scenario, ${v}`, () => void varyNextMove(c.id, v));
+			b.disabled = busyOps().has("question");
+			vary.append(b);
+		}
+		box.append(vary);
+	}
 	acts.append(button$2("nb-link", "↻ Try again", "Answer it again (this attempt stays in the record)", () => {
 		drafts.set(c.id, {
 			choices: [],

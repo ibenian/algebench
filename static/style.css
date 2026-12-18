@@ -8105,6 +8105,11 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-key { margin-top: 4px; font-size: .923em; }
 .nb-key summary { cursor: pointer; color: var(--text-muted, #9aa3ad); }
 .nb-eval-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+/* A Next Move question: its scenario card, then its what-ifs (follow-up questions). */
+.nb-move { margin: 4px 0 8px; }
+.nb-move-vary { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: baseline; margin-top: 8px; }
+.nb-move-vary-label { font-size: 12px; opacity: .75; }
+.nb-move-what-if { border: 1px solid var(--border-color); border-radius: 10px; padding: 1px 8px; }
 .nb-link { font: inherit; font-size: .923em; background: none; border: none; color: var(--accent-color); cursor: pointer; padding: 0; }
 .nb-link:disabled { opacity: .55; cursor: default; }
 .nb-danger { color: #e07a6e; }

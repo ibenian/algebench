@@ -195,6 +195,24 @@ id, a name, an instruction, a one-shot example and, where it helps, a quality cr
   the pattern, so it varies the cognitive step. The objective shows in the question's meta line, the pattern in its
   tooltip. The Concept Progress Index is unchanged; mastery by objective can build on these ids later.
 
+### Next Move questions
+
+A Next Move question (`kind: 'next-move'`) predicts an outcome. A short animated scenario plays and stops at the
+critical moment. The student picks what happens next. Once the answer is evaluated, the animation plays on from where
+it stopped and shows what really happens, then the evaluation is read. Everything happens in the question's own cell.
+
+- **Asked for:** it is the Dry run objective's Next move pattern (`kind: 'next-move'` on the pattern): chosen in the
+  objective picker, or taken in turn by Dry run and Random. The chat's `notebook` tool (`next_question`, kind
+  `next-move`) asks one by name, as Quiz Mode does when a prediction tests the idea best.
+- **Made:** `notebook_question` with kind `next-move` runs `NextMoveSig` (the scenario up to the critical moment, the
+  outcome, the question and options, the key, and what-ifs). It then runs the structure-animation program on both
+  parts. The first outcome step's words begin with `NEXT:`; the client removes the mark and pauses there
+  (`splitNextMove`). Without a mark, the handler marks the last third.
+- **Stored:** the question's `visual.animation` is the whole scenario; `move` holds `pause`, `scenario` and
+  `variations`. Before an answer the card holds only the setup steps, so nothing ahead can be peeked at.
+- **Follow-ups:** each what-if (another isolation level, the operations in the other order) asks a new Next Move
+  question on the same scenario with that one change (`varyNextMove`, the request's `vary`).
+
 ## 7. Concept Progress Index
 
 Global (not per notebook), keyed by KG concept id, never written into the Knowledge Graph:

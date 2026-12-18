@@ -139,8 +139,74 @@ def _animation(topic: str, context: str, structure: dict | None) -> dict | None:
     return out.model_dump(exclude={"error"})
 
 
+#: The first step of a Next Move animation's outcome begins its words with this; the client pauses before it.
+NEXT_MARK = "NEXT:"
+NO_ANIMATION = "I couldn't animate that scenario this time."
+_MARK = re.compile(r"^\s*NEXT\s*:\s*", re.I)
+
+
+def _next_move_topic(scenario: str, outcome: str) -> str:
+    return (f"A predict-the-next-move question: one scene, played in two parts.\n"
+            f"PART 1, the setup (three to seven steps): {scenario}\n"
+            f"Part 1 ends AT the critical moment: its last step shows the state just before the next move and asks the "
+            f"learner what happens next, without hinting. Nothing in part 1, said or drawn, shows what happens next.\n"
+            f"PART 2, the outcome (two to five steps): {outcome}\n"
+            f"The first step of part 2 begins its `say` with `{NEXT_MARK}`; it then says and does the next move. The last "
+            f"step says in one sentence why it happened.")
+
+
+def _mark_pause(steps: list) -> int:
+    """Where the outcome starts: the step marked NEXT (its mark kept for the client, which pauses there), else the last
+    third. At least one step on each side."""
+    at = next((i for i, s in enumerate(steps) if _MARK.match(s.say or "")), -1)
+    if not 1 <= at < len(steps):
+        at = max(1, len(steps) - max(1, len(steps) // 3))
+        steps[at].say = f"{NEXT_MARK} {(steps[at].say or '').strip()}".strip()
+    for s in steps[at + 1:]:
+        s.say = _MARK.sub("", s.say or "")
+    steps[at].say = _MARK.sub(f"{NEXT_MARK} ", steps[at].say or "", count=1)
+    return at
+
+
+def _next_move(req: NotebookQuestionRequest) -> dict:
+    """A Next Move question: the scenario and the question, then its animation, paused before the outcome."""
+    out, err = intent.next_move(scope=req.scope.strip() or "none", working_context=req.working_context.strip() or "none",
+                                material=req.material.strip() or "none", history=req.history.strip() or "none",
+                                progress=req.progress.strip() or "none", direction=req.direction.strip(),
+                                focus=req.focus.strip() or "none", vary=req.vary.strip() or "none")
+    if out is None:
+        return {"reason": err}
+    options = [{"id": _text(o.id, 4) or chr(65 + i), "text": _text(o.text, 400), "why": _text(getattr(o, "why", ""), 400)}
+               for i, o in enumerate([o for o in (getattr(out, "options", None) or []) if hasattr(o, "id")][:MAX_OPTIONS])]
+    ids = {o["id"] for o in options}
+    correct = [c for c in _ids(getattr(out, "correct", "")) if c in ids][:1]
+    prompt, scenario, outcome = (_text(getattr(out, f, ""), 2000) for f in ("prompt", "scenario", "outcome"))
+    if not prompt or not scenario or not outcome or len(options) < 2 or not correct:
+        return {"reason": NO_QUESTION}
+    anim = run_animation(topic=_next_move_topic(scenario, outcome), context=f"Scope:\n{req.scope[:3000]}\n\nPrompt: {prompt}",
+                         code="none", structure="none")
+    if anim.error or not anim.shapes or len(anim.steps) < 3:
+        log.info("%s no Next Move animation: %s", LOG_TAG, anim.error or "too short")
+        return {"reason": anim.error or NO_ANIMATION}
+    pause = _mark_pause(anim.steps)
+    title = _text(getattr(out, "title", ""), 80)
+    if title:
+        anim.title = title
+    variations = [v for v in (_text(x, 80) for x in str(getattr(out, "variations", "") or "").split(";")) if v][:4]
+    question = {"kind": "next-move", "prompt": prompt, "options": options, "correct": correct, "reasoning": "optional",
+                "answer": _text(getattr(out, "answer", ""), 2000), "criteria": _text(getattr(out, "criteria", ""), 2000),
+                "concepts": _in_scope(_ids(getattr(out, "concepts", "")), req.scope_ids)[:3],
+                "difficulty": _text(getattr(out, "difficulty", ""), 20).lower(),
+                "move": {"pause": pause, "scenario": scenario, "variations": variations}}
+    _shuffle_options(question, [])
+    log.info("%s Next Move (%d steps, paused at %d, %d variation(s))", LOG_TAG, len(anim.steps), pause, len(variations))
+    return {"result": {"question": question, "shapes": [], "animation": anim.model_dump(exclude={"error"})}}
+
+
 @register_handler("notebook_question", request_model=NotebookQuestionRequest, speaks=True)
 def notebook_question(req: NotebookQuestionRequest) -> dict:
+    if req.kind == "next-move":
+        return _next_move(req)
     out, err = intent.next_question(scope=req.scope.strip() or "none", working_context=req.working_context.strip() or "none",
                                     material=req.material.strip() or "none",
                                     history=req.history.strip() or "none", progress=req.progress.strip() or "none",

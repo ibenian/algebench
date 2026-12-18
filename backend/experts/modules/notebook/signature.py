@@ -253,9 +253,57 @@ class ExplainSig(dspy.Signature):
     animate: str = dspy.OutputField(desc="what an animation should show, or empty")
 
 
+class NextMoveSig(dspy.Signature):
+    """You write a Next Move question for a student's exploration notebook: a short animated scenario that plays,
+    stops at the critical moment, and asks the student to predict what happens next. Once they answer, the animation
+    plays on and shows what really happens.
+
+    Pick a scenario from the scope where the next move is not obvious and turns on the idea being learned: who waits,
+    who wins, what a read returns, which value ends up stored, whether an operation fails, deadlocks or goes through.
+    Make it concrete and small (two or three actors, a few values, named as the lesson names them), the outcome
+    determined by the rules (for a database: its isolation level, its locks, the order of operations), never by luck.
+    - `scenario`: the setup, in order, up to and including the critical moment, precise enough to animate (who does
+      what, on what values), and nothing of what follows it.
+    - `outcome`: what happens next, step by step, and the state it ends in.
+    - The prompt asks what happens next, at the paused moment; it states every parameter the outcome depends on (the
+      isolation level, the locks held) and never hints at the outcome.
+    - Options: three or four possible next moves, all plausible, each wrong one a real misconception (the behaviour of
+      another level, a lock that isn't taken, a read of a value not yet committed), alike in length and form.
+    - `variations`: two to four what-ifs that change ONE parameter of this scenario and change or sharpen its outcome
+      (another isolation level, the two operations in the other order, a lock taken or not), each in a few words
+      ("at Serializable", "T2 reads first").
+
+    When `vary` is given, keep that scenario and change only what it says; the outcome follows from the change.
+    Never repeat an earlier question in the history; where the student made a mistake, probe it with a new scenario.
+    The answer key (`correct`, `answer`, `criteria`) is hidden until the student answers.
+    """
+
+    scope: str = dspy.InputField(desc="the concepts to explore: one per line, `id: label - definition`; may be `none`")
+    working_context: str = dspy.InputField(desc="what the student is exploring now: the notebook's working cells; may be `none`")
+    material: str = dspy.InputField(desc="notebook cells the student put in scope, each in full; may be `none`")
+    history: str = dspy.InputField(desc="earlier questions in this notebook, with the student's answer and the evaluation; may be `none`")
+    progress: str = dspy.InputField(desc="concept progress for the scope, one per line; may be `none`")
+    direction: str = dspy.InputField(desc="what the student asked for (a topic, a scenario); may be empty")
+    focus: str = dspy.InputField(desc="the tutor's instructions for this one, with what the student is looking at; may be `none`")
+    vary: str = dspy.InputField(desc="an earlier Next Move scenario and the one change to make to it; `none` for a new scenario")
+
+    title: str = dspy.OutputField(desc="the scenario's title, a few words")
+    scenario: str = dspy.OutputField(desc="the setup up to the critical moment, in order, to animate; nothing after it")
+    outcome: str = dspy.OutputField(desc="what happens next, step by step, and the state it ends in")
+    prompt: str = dspy.OutputField(desc="the question at the paused moment, in markdown, with every parameter the outcome depends on")
+    options: list[QOption] = dspy.OutputField(desc="three or four possible next moves")
+    correct: str = dspy.OutputField(desc="the correct option id")
+    answer: str = dspy.OutputField(desc="what happens and why, in one to three sentences")
+    criteria: str = dspy.OutputField(desc="what a correct prediction must get right")
+    concepts: str = dspy.OutputField(desc="the assessed concept ids from `scope`, comma-separated")
+    difficulty: str = dspy.OutputField(desc="easy, medium or hard")
+    variations: str = dspy.OutputField(desc="two to four what-ifs, each changing one parameter, separated by ;")
+
+
 QUESTION_FIELDS = tuple(NextQuestionSig.input_fields)
 EVALUATE_FIELDS = tuple(EvaluateSig.input_fields)
 EXPLAIN_FIELDS = tuple(ExplainSig.input_fields)
+NEXT_MOVE_FIELDS = tuple(NextMoveSig.input_fields)
 
 
 # The visual rules go after each docstring (a docstring must be a plain literal to be one, so they are added here).

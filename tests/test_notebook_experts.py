@@ -217,3 +217,51 @@ def test_an_evaluation_tells_correctness_and_efficiency_apart(stub):
                                              correctness="correct", efficiency="none"))
     r = h.notebook_evaluate(NotebookEvaluateRequest(question="Q", answer_key="K", response="a"))["result"]
     assert "efficiency" not in r
+
+
+def _move_out(**kw):
+    base = dict(title="Dirty read", scenario="T1 sets balance 100 to 150, not committed. T2 reads balance.",
+                outcome="T2 waits for T1's lock, then reads the committed value.", prompt="At Read Committed, what does T2 do?",
+                options=[QOption(id="A", text="Reads 150", why="a dirty read"), QOption(id="B", text="Reads 100", why="right")],
+                correct="B", answer="It reads the committed 100.", criteria="no dirty read", concepts="db.isolation, made.up",
+                difficulty="Medium", variations="at Read Uncommitted; T1 commits first;  ")
+    return SimpleNamespace(**{**base, **kw})
+
+
+def _anim(*says):
+    return StructureAnimation(title="x", shapes=[AnimShape(id="rows", kind="table", values="id, balance")],
+                              steps=[AnimStep(say=s, action="highlight", target="rows") for s in says])
+
+
+def test_a_next_move_question_is_animated_and_paused_where_the_outcome_starts(stub, monkeypatch):
+    from backend.experts.modules.notebook.signature import NEXT_MOVE_FIELDS
+    stub.program("next_move", _move_out())
+    seen = []
+    monkeypatch.setattr(h, "run_animation", lambda **kw: seen.append(kw) or _anim("T1 updates.", "T2 reads. What next?", "next:  T2 waits.", "T1 commits."))
+    res = h.notebook_question(NotebookQuestionRequest(scope="db.isolation: Isolation levels", scope_ids=["db.isolation"],
+                                                      kind="next-move", vary="earlier scenario; change: at Serializable"))
+    assert set(stub.seen["next_move"]) == set(NEXT_MOVE_FIELDS)
+    assert stub.seen["next_move"]["vary"] == "earlier scenario; change: at Serializable"
+    assert "PART 1" in seen[0]["topic"] and "T1 sets balance" in seen[0]["topic"] and "T2 waits for" in seen[0]["topic"]
+    q, anim = res["result"]["question"], res["result"]["animation"]
+    assert q["kind"] == "next-move" and q["concepts"] == ["db.isolation"] and q["reasoning"] == "optional"
+    assert q["move"] == {"pause": 2, "scenario": _move_out().scenario, "variations": ["at Read Uncommitted", "T1 commits first"]}
+    assert [s["say"] for s in anim["steps"]] == ["T1 updates.", "T2 reads. What next?", "NEXT: T2 waits.", "T1 commits."]
+    assert anim["title"] == "Dirty read"
+    assert q["correct"] == [next(o["id"] for o in q["options"] if o["text"] == "Reads 100")]
+
+
+def test_a_next_move_without_a_mark_pauses_at_the_last_third(stub, monkeypatch):
+    stub.program("next_move", _move_out())
+    monkeypatch.setattr(h, "run_animation", lambda **kw: _anim("a", "b", "c", "d", "e", "f"))
+    res = h.notebook_question(NotebookQuestionRequest(kind="next-move"))
+    assert res["result"]["question"]["move"]["pause"] == 4
+    assert res["result"]["animation"]["steps"][4]["say"] == "NEXT: e"
+
+
+def test_a_next_move_needs_a_key_and_an_animation(stub, monkeypatch):
+    stub.program("next_move", _move_out(correct="Z"))
+    assert "reason" in h.notebook_question(NotebookQuestionRequest(kind="next-move"))
+    stub.program("next_move", _move_out())
+    monkeypatch.setattr(h, "run_animation", lambda **kw: _anim("only", "two"))
+    assert h.notebook_question(NotebookQuestionRequest(kind="next-move")) == {"reason": h.NO_ANIMATION}

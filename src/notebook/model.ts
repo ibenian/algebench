@@ -27,7 +27,24 @@ export interface SourceRef {
  *  evaluations carry. */
 export interface Visual { diagram?: Record<string, unknown>; animation?: Animation }
 
-export type QuestionKind = 'single' | 'multiple' | 'free' | 'code';
+export type QuestionKind = 'single' | 'multiple' | 'free' | 'code' | 'next-move';
+/** A Next Move question: its animation (`visual.animation`) plays up to `pause` (the steps before it, the setup), the
+ *  student predicts what happens next, then it plays on from `pause` (the outcome). `scenario` is the setup in words
+ *  and `variations` the what-ifs that each change one of its parameters (a follow-up question each). */
+export interface NextMove { pause: number; scenario: string; variations: string[] }
+
+/** The first outcome step's words begin with this mark (backend notebook handler). */
+const NEXT_MARK = /^\s*NEXT\s*:\s*/i;
+/** The animation without its mark, and where it pauses: the marked step, else `fallback`; always at least one step on
+ *  each side (none for an animation of fewer than two steps). */
+export function splitNextMove(a: Animation, fallback: number): {animation: Animation; pause: number} {
+    const marked = a.steps.findIndex(s => NEXT_MARK.test(s.say ?? ''));
+    const steps = a.steps.map(s => NEXT_MARK.test(s.say ?? '') ? {...s, say: (s.say ?? '').replace(NEXT_MARK, '')} : s);
+    const pause = Math.min(Math.max(1, marked >= 0 ? marked : Math.round(fallback) || 0), Math.max(1, steps.length - 1));
+    return {animation: {...a, steps}, pause};
+}
+/** The setup: the steps a Next Move question plays before the student answers. */
+export const nextMoveSetup = (a: Animation, pause: number): Animation => ({...a, steps: a.steps.slice(0, Math.max(1, pause))});
 /** A code-completion question's snippet: its lines, `blanks` the indices of the missing ones (the student writes
  *  those; the response's `choices` are their lines, in order). */
 export interface CodeBlanks { language: string; lines: string[]; blanks: number[] }
@@ -54,6 +71,8 @@ export interface Question {
     difficulty?: string;
     /** `code` only: the snippet with its missing lines. */
     code?: CodeBlanks;
+    /** `next-move` only: where its animation pauses, its scenario and its what-ifs. */
+    move?: NextMove;
     /** The learning objective and question pattern it was written for (objectives.ts ids); absent on older questions
      *  and on the chat's own. */
     objective?: string;
@@ -247,7 +266,8 @@ export function cellLine(c: Cell, opts: {key?: boolean} = {}): string {
             const q = c.question;
             // What was asked, what the student did and how it went first; then the options and the rest.
             const opts2 = q.options.map(o => `${o.id}) ${clip(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ''}`).join(' | ');
-            const parts = [`${q.kind === 'free' ? 'free-form' : q.kind === 'multiple' ? 'multiple-choice (select all)' : q.kind === 'code' ? 'code-completion' : 'single-choice'} question: ${clip(q.prompt, opts.key ? 400 : 220)}`];
+            const parts = [`${q.kind === 'next-move' ? 'next-move (predict what happens next)' : q.kind === 'free' ? 'free-form' : q.kind === 'multiple' ? 'multiple-choice (select all)' : q.kind === 'code' ? 'code-completion' : 'single-choice'} question: ${clip(q.prompt, opts.key ? 400 : 220)}`];
+            if (q.move) parts.push(`scenario (animated, paused before the next move): ${clip(q.move.scenario, opts.key ? 400 : 200)}`);
             if (q.code) parts.push(`snippet (${q.code.language}): ${clip(snippetText(q.code).replace(/\n/g, ' ⏎ '), opts.key ? 600 : 240)}`);
             if (c.response) parts.push(q.kind === 'code'
                 ? `student wrote: ${c.response.choices.map(l => clip(l, 100)).join(' | ') || '-'}${c.response.text ? `, reasoning: ${clip(c.response.text, 160)}` : ''}`
@@ -311,6 +331,7 @@ export function workingCellDetail(c: Cell): WorkingCellDetail {
             const q = c.question;
             lines.push(`Question (${q.kind}): ${q.prompt}`);
             if (q.code) lines.push(`Snippet (${q.code.language}):`, snippetText(q.code));
+            if (q.move) lines.push(`Scenario, animated and paused before the next move: ${q.move.scenario}`);
             for (const o of q.options) lines.push(`  ${o.id}) ${o.text}${o.visual ? ` [${visualSummary(o.visual)}]` : ''}`);
             if (q.visual) {lines.push(`It shows ${visualSummary(q.visual)} (below).`);visual = (q.visual.diagram ?? q.visual.animation) as Record<string, unknown> | undefined;}
             if (c.response) lines.push(q.kind === 'code' ? `The student wrote:\n${c.response.choices.join('\n')}` : `The student answered: ${c.response.choices.join(', ') || '-'}`,
