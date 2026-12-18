@@ -57921,6 +57921,37 @@ async function showConcept(label, related = []) {
 	}
 	return openConcept(id, "popup", others);
 }
+/**
+* Concepts the tutor picked for the notebook's questions (its `notebook` tool, action `scope`): the graph view the
+* learner works in shows them, the first focused and the rest laid out around it. They are the notebook's scope while
+* that focus stays; the learner moving the focus (or picking a route, selecting another concept) takes it back.
+*/
+var picked = null;
+var pickedConcepts = () => picked;
+/** Pick concepts (ids or labels; unknown ones dropped), or none to drop the pick. Resolves to the ids picked. */
+async function pickConcepts(names) {
+	await loadGlobalKnowledge();
+	const loose = (s) => s.toLowerCase().replace(/[-_\s]+/g, " ").trim().replace(/s$/, "");
+	const byLoose = new Map([...knowledgeStore.allNodes()].map((n) => [loose(String(n.data.label ?? "")), n.id]));
+	const find = (n) => knowledgeStore.hasNode(n) ? n : conceptByLabel(knowledgeStore, n) ?? byLoose.get(loose(n)) ?? null;
+	const ids = [...new Set(names.map(find).filter((id) => !!id))];
+	if (!ids.length) {
+		picked = null;
+		return [];
+	}
+	const [first, ...rest] = ids;
+	const vm = activeKnowledgeView()?.vm;
+	if (vm && vm.presentation !== "closed" && ids.every((c) => vm.inScope(c))) {
+		if (rest.length) vm.focusOn(first, 0, { related: rest });
+		else vm.focusOn(first);
+		lastViewed = vm;
+	} else await openConcept(first, "popup", rest);
+	picked = {
+		focus: first,
+		ids
+	};
+	return ids;
+}
 function focusKnowledgeConcept(conceptId, _opts = {}) {
 	if (!knowledgeStore.hasNode(conceptId)) return false;
 	let changed = false;
@@ -59100,7 +59131,12 @@ function scopeInfo(max = 40) {
 				label: conceptLabel(id)
 			});
 			let mode = "view", selected = null, stops = [];
-			if (view.route?.nodes.length) {
+			const pick = pickedConcepts();
+			const ownSelection = !!sel && !(sel.kind === "node" && sel.id === focus);
+			if (pick && focus === pick.focus && !view.route?.nodes.length && !ownSelection) {
+				mode = "picked";
+				ids = [...pick.ids];
+			} else if (view.route?.nodes.length) {
 				mode = "route";
 				stops = view.route.stops;
 				ids = [...focus ? [focus] : [], ...view.route.nodes];
@@ -59526,9 +59562,39 @@ function animateCell(cellId) {
 		return animation;
 	});
 }
-/** `runtime.notebook`: the active notebook's working context, compact, for this chat request only. */
+/** `runtime.notebook`: the active notebook's working context, compact, for this chat request only, with the scope its
+*  questions come from. */
 function notebookContext() {
-	return active$2 ? notebookChatContext(active$2) : null;
+	if (!active$2) return null;
+	let scope;
+	try {
+		const s = scopeInfo(20);
+		const lessonIds = (state.lessonSpec?.knowledgeGraph?.concepts ?? []).map((c) => String(c.id ?? "")).filter(Boolean).slice(0, 120);
+		scope = {
+			choice: s.choice,
+			source: s.source,
+			...s.mode ? { mode: s.mode } : {},
+			concepts: s.ids.map((id) => `${id} (${conceptLabel(id)})`),
+			omitted: s.omitted,
+			lessonConcepts: lessonIds.map((id) => `${id} (${conceptLabel(id)})`)
+		};
+	} catch {}
+	return {
+		...notebookChatContext(active$2),
+		...scope ? { scope } : {}
+	};
+}
+/**
+* The chat's `notebook` tool, action `scope`: where the next questions come from. `lesson` (this lesson's concepts),
+* `global` (every lesson's) or `graph` (what is selected in the Knowledge Graph); with `concepts` the Knowledge Graph
+* shows those concepts and they become the scope, none drops them. Concepts alone mean `graph`.
+*/
+async function setNotebookScope(scope, concepts) {
+	const names = Array.isArray(concepts) ? concepts.map((c) => String(c).trim()).filter(Boolean).slice(0, 40) : null;
+	const choice = scope === "lesson" || scope === "global" || scope === "graph" ? scope : names ? "graph" : null;
+	if (names) await pickConcepts(choice === "graph" ? names : []);
+	if (choice) setScopeChoice(choice);
+	else emit();
 }
 /** Shows the Notebook tab; with `cell`, brought into view there. */
 function showNotebook(cell) {
@@ -59651,7 +59717,10 @@ async function runNotebookTool(args) {
 		case "animate":
 			if (text) await animateTopic(text, focus);
 			break;
-		case "keep": await keepShown(String(args.what ?? ""), title);
+		case "keep":
+			await keepShown(String(args.what ?? ""), title);
+			break;
+		case "scope": await setNotebookScope(args.scope, args.concepts);
 	}
 }
 //#endregion
@@ -59691,6 +59760,7 @@ var scopeKey = "";
 function scopeLabel(s) {
 	if (s.source === "none") return "no scope";
 	const n = s.ids.length + s.omitted;
+	if (s.mode === "picked") return `${s.ids.slice(0, 2).map(conceptLabel).join(", ")}${n > 2 ? ` +${n - 2}` : ""}`;
 	if (s.mode === "route" && s.stops?.length) return `route ${s.stops.map((x) => x.label).join(" → ")} (${n})`;
 	if (s.mode === "selection" && s.focus && s.selected) return `${s.focus.label} · ${s.selected.label}${n > 2 ? ` +${n - 2}` : ""}`;
 	if (s.focus) return `${s.focus.label}${n > 1 ? ` +${n - 1}` : ""}`;
@@ -59901,7 +59971,7 @@ function fillScope(pop) {
 		return;
 	}
 	const graph = s.graph?.lesson ? "the lesson's Knowledge Graph" : "the Knowledge Graph";
-	const why = s.source === "graph" ? s.mode === "route" ? `The route picked in ${graph}${s.stops?.length ? `, **${s.stops.map((x) => x.label).join(" → ")}**,` : ""} and every concept along it${s.focus ? `, with the focus, **${s.focus.label}**` : ""}.` : s.mode === "selection" ? `The focus in ${graph}, **${s.focus?.label ?? ""}**, with the concept selected there${s.selected ? `, **${s.selected.label}**,` : ""} and the concepts highlighted around it.` : s.mode === "focus" ? `The focus in ${graph}: **${s.focus?.label ?? ""}**${s.graph?.lesson && !s.graph.open ? " (it follows the lesson as you move through its steps)" : ""}.` : `What ${graph} shows (it has no focus).` : s.source === "lesson" ? "Nothing is selected in the Knowledge Graph yet, so this lesson's concepts stand in. Select concepts there to narrow it." : "No concepts: questions come from what you ask for and what the notebook holds.";
+	const why = s.source === "graph" ? s.mode === "picked" ? `The concepts the tutor picked, shown in ${graph}: ${s.ids.map((id) => `**${conceptLabel(id)}**`).join(", ")}. Move the focus there to change it.` : s.mode === "route" ? `The route picked in ${graph}${s.stops?.length ? `, **${s.stops.map((x) => x.label).join(" → ")}**,` : ""} and every concept along it${s.focus ? `, with the focus, **${s.focus.label}**` : ""}.` : s.mode === "selection" ? `The focus in ${graph}, **${s.focus?.label ?? ""}**, with the concept selected there${s.selected ? `, **${s.selected.label}**,` : ""} and the concepts highlighted around it.` : s.mode === "focus" ? `The focus in ${graph}: **${s.focus?.label ?? ""}**${s.graph?.lesson && !s.graph.open ? " (it follows the lesson as you move through its steps)" : ""}.` : `What ${graph} shows (it has no focus).` : s.source === "lesson" ? "Nothing is selected in the Knowledge Graph yet, so this lesson's concepts stand in. Select concepts there to narrow it." : "No concepts: questions come from what you ask for and what the notebook holds.";
 	const how = [
 		"- **Click a concept** in the Knowledge Graph: it and the concepts highlighted around it join the focus.",
 		"- **Shift- or ⌘-click concepts** to pick a route: every concept along it joins.",

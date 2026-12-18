@@ -54,6 +54,7 @@ let scopeKey = '';
 function scopeLabel(s: ScopeInfo): string {
     if (s.source === 'none') return 'no scope';
     const n = s.ids.length + s.omitted;
+    if (s.mode === 'picked') return `${s.ids.slice(0, 2).map(conceptLabel).join(', ')}${n > 2 ? ` +${n - 2}` : ''}`;
     if (s.mode === 'route' && s.stops?.length) return `route ${s.stops.map(x => x.label).join(' → ')} (${n})`;
     if (s.mode === 'selection' && s.focus && s.selected) return `${s.focus.label} · ${s.selected.label}${n > 2 ? ` +${n - 2}` : ''}`;
     if (s.focus) return `${s.focus.label}${n > 1 ? ` +${n - 1}` : ''}`;
@@ -195,7 +196,9 @@ function fillScope(pop: HTMLElement): void {
         : 'No concepts here: questions come from what you ask for and what the notebook holds.');return; }
     const graph = s.graph?.lesson ? 'the lesson\'s Knowledge Graph' : 'the Knowledge Graph';
     const why = s.source === 'graph'
-        ? s.mode === 'route'
+        ? s.mode === 'picked'
+            ? `The concepts the tutor picked, shown in ${graph}: ${s.ids.map(id => `**${conceptLabel(id)}**`).join(', ')}. Move the focus there to change it.`
+            : s.mode === 'route'
             ? `The route picked in ${graph}${s.stops?.length ? `, **${s.stops.map(x => x.label).join(' → ')}**,` : ''} and every concept along it${s.focus ? `, with the focus, **${s.focus.label}**` : ''}.`
             : s.mode === 'selection'
             ? `The focus in ${graph}, **${s.focus?.label ?? ''}**, with the concept selected there${s.selected ? `, **${s.selected.label}**,` : ''} and the concepts highlighted around it.`

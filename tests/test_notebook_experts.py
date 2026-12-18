@@ -150,7 +150,23 @@ def test_the_chat_gets_the_notebooks_working_context_as_a_compact_section_of_its
                      "visual": {"title": "Recipe", "items": [{"kind": "box", "id": "s0", "title": "Start"}]}}
     block = notebook_section(nb)
     assert '### Working cell (in full)' in block and 'def f(x):\n    return x + 1' in block and '"title":"Start"' in block
-    assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question", "note", "ask", "keep", "animate"}
+    assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question", "note", "ask", "keep", "animate", "scope"}
+    assert NOTEBOOK_TOOL_DECL.parameters.properties["scope"].enum == ["lesson", "global", "graph"]
+
+
+def test_the_chat_sees_where_next_question_draws_from():
+    from backend.agent_tools import notebook_section
+    nb = {"id": "nb-1", "name": "DB", "cells": [], "total": 0,
+          "scope": {"choice": "graph", "source": "graph", "mode": "picked", "omitted": 2,
+                    "concepts": ["db.isolation-level (Isolation level)", "db.shared-lock (Shared lock)"]}}
+    block = notebook_section(nb)
+    assert ("Next question draws from: the concepts you picked (choice: graph): db.isolation-level (Isolation level), "
+            "db.shared-lock (Shared lock) and 2 more.") in block
+    nb["scope"] = {"choice": "lesson", "source": "lesson", "concepts": [], "omitted": 0,
+                   "lessonConcepts": ["db.shared-lock (Shared Lock)", "cs.deadlock (Deadlock)"]}
+    block = notebook_section(nb)
+    assert "Next question draws from: this lesson's concepts (choice: lesson)." in block
+    assert "to pick by id for the scope" in block and "db.shared-lock (Shared Lock); cs.deadlock (Deadlock)" in block
 
 
 def test_options_are_shuffled_and_lettered_again_with_everything_that_is_theirs():

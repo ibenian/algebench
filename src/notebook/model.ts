@@ -298,7 +298,11 @@ export const CHAT_CONTEXT_CELLS = 12;
  *  working context, a line a cell. */
 export interface NotebookChatContext { id: string; name: string; workingCellId: string | null; cells: {id: string; type: CellType; working: boolean; line: string}[]; total: number; omitted: number;
     /** The working cell in full: what it says, and what it draws (a diagram's JSON, an animation's scene and steps). */
-    working?: WorkingCellDetail }
+    working?: WorkingCellDetail;
+    /** Where Next question draws from (ops.ts scopeInfo): the choice, where it comes from, its concepts as `id (label)`. */
+    scope?: {choice: string; source: string; mode?: string; concepts: string[]; omitted: number;
+        /** This lesson's concepts, `id (label)`: what the chat can pick for the scope by id. */
+        lessonConcepts?: string[]} }
 export interface WorkingCellDetail { id: string; type: CellType; text: string; visual?: Record<string, unknown> }
 export function notebookChatContext(nb: Notebook): NotebookChatContext {
     const ctx = workingContext(nb);
@@ -413,7 +417,7 @@ export function shapesByOwner(shapes: (ExpertShape & {owner?: string})[]): Map<s
 /** What the chat's `notebook` tool passes (backend/agent_tools.py NOTEBOOK_TOOL_DECL); runNotebookTool (ops.ts) runs it. */
 export interface NotebookToolArgs {
     action?: unknown; text?: unknown; title?: unknown; kind?: unknown; prompt?: unknown;
-    options?: unknown; correct?: unknown; answer?: unknown; concepts?: unknown; what?: unknown;
+    options?: unknown; correct?: unknown; answer?: unknown; concepts?: unknown; what?: unknown; scope?: unknown;
 }
 
 const strings = (v: unknown, max: number): string[] => Array.isArray(v) ? v.map(x => String(x ?? '').trim()).filter(Boolean).slice(0, max) : [];

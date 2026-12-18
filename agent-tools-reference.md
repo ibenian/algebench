@@ -280,6 +280,8 @@ notebook(action="card", text="Range sums from running totals",
          prompt="This lesson step: build_prefix on nums = [3, 1, 4, 1, 5, 9, 2, 6], at line 3 (for k, x in "
                 "enumerate(nums)); prefix so far [0, 3, 4]; caption: Extend the running total.")
 notebook(action="next_question", text="prefix sums", kind="single")
+notebook(action="scope", scope="graph", concepts=["db.isolation-level", "db.shared-lock"])
+notebook(action="scope", scope="lesson")
 ```
 
 The student's exploration notebook (side dock, Notebook tab; `## Notebook` shows its working context when one is
@@ -297,6 +299,11 @@ thing), and when they explore there ("quiz me", a question to explore while it i
   "quiz me on this"), pass `prompt` to `explain`, `card`, `next_question` or `animate` with the specifics from your
   context: the lesson step and its caption, the code line running, the values on screen. "Add this step" is a `card`
   titled with the step, its `prompt` those specifics.
+- **Where questions come from:** `scope` changes it from now on, when the student asks ("only ask about isolation
+  levels and locks", "ask from every lesson", "reset the scope"): `scope` is `lesson`, `global` or `graph`; with
+  `concepts` (ids or exact labels) the Knowledge Graph shows them and they are the scope while its focus stays (an
+  empty list drops them). `## Notebook` says what the scope is now. A one-off ("ask me about X") is `next_question`
+  with `prompt` instead.
 
 Then reply in one short sentence at most: the notebook shows the result.
 

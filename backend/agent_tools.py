@@ -983,7 +983,7 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
         properties={
             "action": types.Schema(
                 type="STRING",
-                enum=["explain", "record_question", "note", "ask", "keep", "animate", "card", "next_question"],
+                enum=["explain", "record_question", "note", "ask", "keep", "animate", "card", "next_question", "scope"],
                 description=(
                     "explain: the student's question, answered in the notebook by the explainer (their question "
                     "starts a new working context). "
@@ -994,7 +994,12 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
                     "keep: the animation or structure diagram on screen now, as it is (`what`). "
                     "animate: a new animation of a topic, made by the animation expert (over the diagram on screen). "
                     "card: a cheat-sheet card on a topic. "
-                    "next_question: the next adaptive question (from the scope and their record).")),
+                    "next_question: the next adaptive question (from the scope and their record). "
+                    "scope: where the next questions come from, from now on, when the student says so ('only ask "
+                    "about X and Y from now on', 'ask from every lesson', 'just this lesson', 'reset the scope'): "
+                    "`scope`, and for named concepts `concepts` (they are shown in the Knowledge Graph and become "
+                    "the scope; an empty list drops them). A one-off ('ask me about X') is next_question with "
+                    "`prompt`, not scope. Ask for a question too only when they do: scope, then next_question.")),
             "text": types.Schema(
                 type="STRING",
                 description=(
@@ -1023,7 +1028,13 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
                                    description="ask: the model answer and why, for grading (never shown before they "
                                                "answer)."),
             "concepts": types.Schema(type="ARRAY", items=types.Schema(type="STRING"),
-                                     description="ask: Knowledge Graph concept ids the question tests, if known."),
+                                     description="ask: Knowledge Graph concept ids the question tests, if known. "
+                                                 "scope: the concepts to ask about from now on, as Knowledge Graph "
+                                                 "concept ids (or their exact labels); empty to drop the ones picked."),
+            "scope": types.Schema(type="STRING", enum=["lesson", "global", "graph"],
+                                  description="scope: lesson (this lesson's concepts), global (every lesson's) or "
+                                              "graph (what is selected in the Knowledge Graph; with `concepts`, "
+                                              "those). Omitted with `concepts`: graph."),
             "what": types.Schema(type="STRING", enum=["any", "animation", "diagram"],
                                  description="keep: which to keep; any keeps the animation on screen, else the diagram."),
         },
@@ -1488,6 +1499,22 @@ def notebook_section(nb):
         if isinstance(visual, dict):
             body = json.dumps(visual, ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
             lines.append(f"Its visual, as drawn in the cell (a structure diagram, or an animation's scene and steps):\n```json\n{body}\n```")
+    scope = nb.get('scope')
+    if isinstance(scope, dict):
+        concepts = [str(c)[:80] for c in (scope.get('concepts') or [])][:20]
+        more = int(scope.get('omitted') or 0)
+        how = {"picked": "the concepts you picked", "route": "a route picked in the Knowledge Graph",
+               "selection": "the Knowledge Graph's focus and selection", "focus": "the Knowledge Graph's focus",
+               "view": "what the Knowledge Graph shows"}.get(str(scope.get('mode') or ''), "")
+        src = {"lesson": "this lesson's concepts", "global": "every lesson's concepts",
+               "graph": how or "the Knowledge Graph"}.get(str(scope.get('source') or ''), "nothing chosen")
+        lines.append(f"Next question draws from: {src} (choice: {str(scope.get('choice') or '')[:10]})"
+                     + (f": {', '.join(concepts)}" if concepts else "") + (f" and {more} more" if more > 0 else "")
+                     + ". Change it with `notebook` action scope when the student asks.")
+        pickable = [str(c)[:80] for c in (scope.get('lessonConcepts') or [])][:120]
+        if pickable:
+            lines.append("This lesson's concepts, to pick by id for the scope (other lessons' concepts by their exact "
+                         f"label): {'; '.join(pickable)}")
     lines.append("Talk about these freely. To add to the notebook (an explanation, the next question, a cheat-sheet "
                  "card) call the `notebook` tool; never write a notebook question or its answer key in chat.")
     return '\n'.join(lines)

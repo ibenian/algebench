@@ -264,6 +264,11 @@ ConceptProgress { concept, exposures, evaluated, mastery: number | null, lastEva
 - **Chat tool** `notebook` (`action`: `explain` | `next_question` | `card`, `text`, `kind`): the agent calls it when
   the student explores in the notebook ("why does sliding window fail with negatives?", "ask me a question", "make a
   cheat sheet for this"). The client runs the same op as the buttons; the agent's own reply stays one short line.
+- **Scope from the chat:** `notebook` action `scope` sets where Next question draws from, from now on: `scope`
+  (`lesson`, `global`, `graph`) and, for named concepts, `concepts`. Concepts are picked in the Knowledge Graph
+  (`pickConcepts`, knowledge-app.ts): the graph view shows them, the first focused and the rest around it, and they are
+  the scope (mode `picked`) while that focus stays. The learner moving the focus, picking a route or selecting another
+  concept takes the scope back. `runtime.notebook.scope` tells the chat what the scope is now.
 
 ## 9. First iteration: plan
 

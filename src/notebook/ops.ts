@@ -12,7 +12,7 @@ import { pushView } from '/nav-history.js';
 import type { ViewState } from '/view-state.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { conceptByLabel } from '/graph-explorer/agent-context.js';
-import { activeKnowledgeView, conceptsTaughtHere, knowledgeStore, loadGlobalKnowledge, openConcept } from '/graph-explorer/knowledge-app.js';
+import { activeKnowledgeView, conceptsTaughtHere, knowledgeStore, loadGlobalKnowledge, openConcept, pickConcepts, pickedConcepts } from '/graph-explorer/knowledge-app.js';
 import { revealCodeLines } from '/code-panel.js';
 import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
@@ -240,7 +240,7 @@ export interface ScopeInfo {
     selected?: {id: string; label: string};
     /** How the graph gives it: the focus alone, the focus with a selection and what it highlights, a route picked in
      *  it (every concept along it), or (no focus) the view. */
-    mode?: 'focus' | 'selection' | 'route' | 'view';
+    mode?: 'focus' | 'selection' | 'route' | 'view' | 'picked';
     /** A route's stops (the concepts picked), when the scope is a route. */
     stops?: {id: string; label: string}[];
     /** Whether the graph is the lesson's own (following the lesson) or the global one, and on screen or not. */
@@ -268,7 +268,12 @@ export function scopeInfo(max = 40): ScopeInfo {
             const {vm} = view, focus = vm.focus, sel = vm.selection, shown = vm.visibleNodes;
             const named = (id: string) => ({id, label: conceptLabel(id)});
             let mode: ScopeInfo['mode'] = 'view', selected: string | null = null, stops: string[] = [];
-            if (view.route?.nodes.length) {
+            const pick = pickedConcepts();
+            const ownSelection = !!sel && !(sel.kind === 'node' && sel.id === focus);
+            if (pick && focus === pick.focus && !view.route?.nodes.length && !ownSelection) {
+                // Concepts the tutor picked (the notebook tool's `scope`), while their focus stays.
+                mode = 'picked';ids = [...pick.ids];
+            } else if (view.route?.nodes.length) {
                 // A route picked (Shift/⌘-click): the focus and every concept along it.
                 mode = 'route';stops = view.route.stops;
                 ids = [...(focus ? [focus] : []), ...view.route.nodes];
@@ -565,9 +570,32 @@ export function animateCell(cellId: string): Promise<Animation | null> {
 
 // ── The chat ──
 
-/** `runtime.notebook`: the active notebook's working context, compact, for this chat request only. */
+/** `runtime.notebook`: the active notebook's working context, compact, for this chat request only, with the scope its
+ *  questions come from. */
 export function notebookContext(): NotebookChatContext | null {
-    return active ? notebookChatContext(active) : null;
+    if (!active) return null;
+    let scope: NotebookChatContext['scope'];
+    try {
+        const s = scopeInfo(20);
+        const lessonIds = ((state.lessonSpec as {knowledgeGraph?: {concepts?: {id?: unknown}[]}} | null)?.knowledgeGraph?.concepts ?? [])
+            .map(c => String(c.id ?? '')).filter(Boolean).slice(0, 120);
+        scope = {choice: s.choice, source: s.source, ...(s.mode ? {mode: s.mode} : {}), concepts: s.ids.map(id => `${id} (${conceptLabel(id)})`), omitted: s.omitted,
+            lessonConcepts: lessonIds.map(id => `${id} (${conceptLabel(id)})`)};
+    } catch { /* no scope known */ }
+    return {...notebookChatContext(active), ...(scope ? {scope} : {})};
+}
+
+/**
+ * The chat's `notebook` tool, action `scope`: where the next questions come from. `lesson` (this lesson's concepts),
+ * `global` (every lesson's) or `graph` (what is selected in the Knowledge Graph); with `concepts` the Knowledge Graph
+ * shows those concepts and they become the scope, none drops them. Concepts alone mean `graph`.
+ */
+export async function setNotebookScope(scope: unknown, concepts: unknown): Promise<void> {
+    const names = Array.isArray(concepts) ? concepts.map(c => String(c).trim()).filter(Boolean).slice(0, 40) : null;
+    const choice: ScopeChoice | null = scope === 'lesson' || scope === 'global' || scope === 'graph' ? scope : names ? 'graph' : null;
+    if (names) await pickConcepts(choice === 'graph' ? names : []);
+    if (choice) setScopeChoice(choice);
+    else emit();
 }
 
 /** Shows the Notebook tab; with `cell`, brought into view there. */
@@ -637,5 +665,6 @@ export async function runNotebookTool(args: NotebookToolArgs): Promise<void> {
         case 'ask': { const cell = chatQuestion(args, id => !!knowledgeStore.getNode(id));if (cell) await addCell({...cell, source: currentSource()}, {working: true});break; }
         case 'animate': if (text) await animateTopic(text, focus);break;
         case 'keep': await keepShown(String(args.what ?? ''), title);break;
+        case 'scope': await setNotebookScope(args.scope, args.concepts);break;
     }
 }

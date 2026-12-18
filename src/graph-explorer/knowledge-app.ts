@@ -998,6 +998,33 @@ export async function showConcept(label: string, related: readonly string[] = []
     return openConcept(id, 'popup', others);
 }
 
+/**
+ * Concepts the tutor picked for the notebook's questions (its `notebook` tool, action `scope`): the graph view the
+ * learner works in shows them, the first focused and the rest laid out around it. They are the notebook's scope while
+ * that focus stays; the learner moving the focus (or picking a route, selecting another concept) takes it back.
+ */
+let picked: { focus: string; ids: string[] } | null = null;
+export const pickedConcepts = (): { focus: string; ids: string[] } | null => picked;
+/** Pick concepts (ids or labels; unknown ones dropped), or none to drop the pick. Resolves to the ids picked. */
+export async function pickConcepts(names: readonly string[]): Promise<string[]> {
+    await loadGlobalKnowledge();
+    // An id, a label, or a label told loosely (case, a plural "s", hyphens for spaces).
+    const loose = (s: string) => s.toLowerCase().replace(/[-_\s]+/g, ' ').trim().replace(/s$/, '');
+    const byLoose = new Map([...knowledgeStore.allNodes()].map((n) => [loose(String(n.data.label ?? '')), n.id] as const));
+    const find = (n: string) => knowledgeStore.hasNode(n) ? n : conceptByLabel(knowledgeStore, n) ?? byLoose.get(loose(n)) ?? null;
+    const ids = [...new Set(names.map(find).filter((id): id is string => !!id))];
+    if (!ids.length) { picked = null; return []; }
+    const [first, ...rest] = ids as [string, ...string[]];
+    const vm = activeKnowledgeView()?.vm;
+    if (vm && vm.presentation !== 'closed' && ids.every((c) => vm.inScope(c))) {
+        if (rest.length) vm.focusOn(first, 0, { related: rest });
+        else vm.focusOn(first);
+        lastViewed = vm;
+    } else await openConcept(first, 'popup', rest);
+    picked = { focus: first, ids };
+    return ids;
+}
+
 export function focusKnowledgeConcept(conceptId: string, _opts: { source?: FocusSource } = {}): boolean {
     if (!knowledgeStore.hasNode(conceptId)) return false;
     let changed = false;
