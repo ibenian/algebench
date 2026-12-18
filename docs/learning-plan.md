@@ -101,7 +101,8 @@ it from its card; the tutor then teaches in the chat with illustrations and anim
 (`src/plan-visual-ui.ts`).
 
 - **By hand.** *+ Visual…* asks what the learner wants to see and adds it as the step after the current one, and
-  starts it at once.
+  starts it at once. With the AI guide on, one the learner
+  comes to starts by itself too; Start is for the guide off.
 - **Tools.** `visuals` makes, shows again or compares visuals, on the Illustration and Animation tabs. It works in any
   conversation. With the presenter on, the tutor may also draw over them. After the visuals are up, the tutor gets a turn
   of its own with them in its context; at most three in a row before the learner speaks.

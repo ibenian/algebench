@@ -1562,6 +1562,8 @@ function maybeGuide(delay = 1200): boolean {
         const s = r?.nav ? currentStep(r, lookup) : null;
         if (!ui.guide || !r || !s || s.id !== step.id) return;
         if (typeof window.sendChatMessage !== 'function') return;
+        // A visual activity needs no introduction: the tutor starts it, as Start would.
+        if (isVisualLearning(s) && !s.activity.startedAt) { ui.returnedFrom = null; ui.movedFrom = null; beginVisual(s.id); return; }
         ui.guideThinking = true;
         suppressChatWelcome();
         render();

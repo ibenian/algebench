@@ -77089,6 +77089,12 @@ function maybeGuide(delay = 1200) {
 		const s = r?.nav ? currentStep(r, lookup) : null;
 		if (!ui.guide || !r || !s || s.id !== step.id) return;
 		if (typeof window.sendChatMessage !== "function") return;
+		if (isVisualLearning(s) && !s.activity.startedAt) {
+			ui.returnedFrom = null;
+			ui.movedFrom = null;
+			beginVisual(s.id);
+			return;
+		}
 		ui.guideThinking = true;
 		suppressChatWelcome();
 		render();
