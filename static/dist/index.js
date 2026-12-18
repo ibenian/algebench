@@ -50384,6 +50384,14 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 		}
 		body.querySelector(".chat-loading")?.remove();
 		const spoken = transcript(body, heard);
+		if (!spoken && steps?.length) {
+			body.replaceChildren(Object.assign(document.createElement("span"), {
+				className: "ai-present-stopped",
+				textContent: "Stopped before it began."
+			}));
+			addReplay(body, steps, start);
+			return null;
+		}
 		if (!spoken) msg.remove();
 		else if (joinHistory) window.algebenchRecordChatTurn?.(question, spoken);
 		if (spoken && steps) addReplay(body, steps, start);
@@ -63512,7 +63520,7 @@ function createActivityChat(deps) {
 		badges("plan", walk ? [{
 			icon: "🗂️",
 			label: "Activity Chat",
-			title: `Activity Chat: the tutor follows your learning plan “${walk.title}”. Now on: ${walk.step}. × turns it off until you enter a plan again.`,
+			title: `Activity Chat: the tutor follows your learning plan “${walk.title}”. Now on: ${walk.step}. × turns it off until you write to the chat again.`,
 			end: () => {
 				if (kept) keep({
 					...kept,
@@ -63560,7 +63568,8 @@ var source = {
 	context: () => null,
 	step: () => "",
 	about: () => "",
-	finish: () => void 0
+	finish: () => void 0,
+	wake: () => void 0
 };
 var setActivitySource = (s) => {
 	source = s;
@@ -64455,6 +64464,7 @@ var stagedAsk = null;
 function sendTyped(text) {
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	stopPresenting();
+	activitySource().wake();
 	const staged = stagedAsk;
 	stagedAsk = null;
 	if (staged) {
@@ -64623,6 +64633,7 @@ function usePrompt(text, e, display, takesOver = false, mode) {
 		window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 		if (takesOver) window.dispatchEvent(new CustomEvent("algebench:narrationoff"));
 		stopPresenting();
+		activitySource().wake();
 		if (mode) startChatMode(mode, text);
 		sendChatMessage$1(text, display ? { display } : void 0);
 	}
@@ -77730,7 +77741,8 @@ async function setupPlanUi() {
 			const a = running()?.activity;
 			return a ? `For a learning activity: ${a.instructions}${a.criterion ? `\nThe learner should come away able to show: ${a.criterion}` : ""}` : "";
 		},
-		finish: finishActivity
+		finish: finishActivity,
+		wake: () => activityChat.wake()
 	});
 	await reloadPlans();
 	buildButton$1();

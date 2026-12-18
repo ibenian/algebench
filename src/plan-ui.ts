@@ -2079,6 +2079,7 @@ export async function setupPlanUi(): Promise<void> {
         step: () => walkedStep,
         about: () => { const a = running()?.activity; return a ? `For a learning activity: ${a.instructions}${a.criterion ? `\nThe learner should come away able to show: ${a.criterion}` : ''}` : ''; },
         finish: finishActivity,
+        wake: () => activityChat.wake(),
     });
     // Load before the button exists: a plan created or imported while the
     // first list() is pending would be wiped when it lands.
