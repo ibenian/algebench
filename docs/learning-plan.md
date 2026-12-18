@@ -94,6 +94,20 @@ A step (`schemaVersion` 2) is what the learner does, or a plan of its own: exact
   while it is under way.
 - `plan.revisions`: proposals, and what the learner decided.
 
+## Check questions
+
+An explanation step is finished by a check question: one very short single-choice question, only on that step's idea,
+written into the notebook (`nextQuestion` with `check`, which replaces the objective's pattern with a brief for it).
+
+- **When.** With the AI guide on, once its explanation of the step is over (nothing said or shown for a moment), the
+  question goes to the notebook. With the guide off, or at any time, the step's mark in the step list opens it; a step
+  that has none yet gets one then. A mark that does this shows a pointer and a ring on hover.
+- **Answered right** (a score of 0.7 or more, as an assessment counts it): the step is done
+  (`activity.check.passedAt`), and when it is the current step the plan goes on to the next one, as Forward would.
+- **Forward** still moves on, but an explanation whose check question is waiting stays visited (half mark) until
+  it is answered right. One never asked is done by Forward, as before.
+- Restart clears the check questions with the rest of the walk.
+
 ## Visual-learning activities
 
 `generative-visual-learning` is for the gap between what the lessons show and what this learner needs. The learner starts

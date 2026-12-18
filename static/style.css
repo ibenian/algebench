@@ -5644,6 +5644,11 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .plan-step-current, .plan-step-current:hover { --plan-row-bg: color-mix(in srgb, var(--accent-color) 12%, var(--panel-bg)); }
 .plan-step-mark { position: relative; flex: none; width: 13px; height: 13px; align-self: center; color: var(--muted-color); border-radius: 50%; background: var(--plan-row-bg); box-shadow: 0 0 0 2px var(--plan-row-bg); }
 .plan-step-mark svg { display: block; }
+/* An explanation's check question: the mark opens it. */
+.plan-step-mark-check { cursor: pointer; }
+.plan-step-mark-check:hover { box-shadow: 0 0 0 2px var(--plan-row-bg), 0 0 0 3.5px currentColor; }
+.plan-step-mark-busy { animation: plan-mark-busy 1s ease-in-out infinite alternate; }
+@keyframes plan-mark-busy { from { opacity: 1; } to { opacity: .35; } }
 .plan-step-visited .plan-step-mark { color: var(--accent-color); }
 .plan-step-done .plan-step-mark { color: var(--plan-done); }
 .plan-step-current .plan-step-mark { color: var(--accent-color); }

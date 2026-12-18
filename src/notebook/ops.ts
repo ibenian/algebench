@@ -417,7 +417,13 @@ interface QuestionReply { question: {kind: Question['kind']; prompt: string; opt
 
 /** Generate Next Question: one request; the question is appended and becomes the working cell. `concepts` and
  *  `objective` replace the student's chosen scope and objective for this one question (an assessment asks for its own). */
-export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string; concepts?: string[]; objective?: string; vary?: string} = {}): Promise<Cell | null> {
+/** What a check question assesses (a learning plan step's): in place of an objective's pattern. */
+const CHECK_BRIEF = 'Check understanding: one very short question (a single sentence, short options) on the one idea '
+    + 'the focus names, and nothing beyond it: did the student get it? No code, no tricks, no long scenario.';
+
+export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string; concepts?: string[]; objective?: string; vary?: string;
+    /** A check question: very short, only on what `focus` names. */
+    check?: boolean} = {}): Promise<Cell | null> {
     return run('question', 'Writing the next question…', async () => {
         const nb = await ensureNotebook();
         const own = opts.concepts;
@@ -435,9 +441,9 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         // A kind asked for wins; otherwise a pattern asked as its own kind (Next move) is asked as that kind.
         const kind = opts.kind && opts.kind !== 'any' ? opts.kind : pattern.kind ?? 'any';
         const r = await call<QuestionReply>('notebook_question', {
-            objective: patternBrief(objective, pattern, pattern.id === patternChoice),
+            objective: opts.check ? CHECK_BRIEF : patternBrief(objective, pattern, pattern.id === patternChoice),
             scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: own ? '' : scopeMaterialText(nb),
-            history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
+            history: opts.check ? 'none' : questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
             direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind,
             ...(opts.vary ? {vary: opts.vary.slice(0, 3000)} : {}),
         });

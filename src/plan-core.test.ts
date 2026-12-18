@@ -118,6 +118,23 @@ test('forward marks the step done and moves on; back moves without touching stat
     assert.match(back(p, lookup, 4).error!, /first step/);
 });
 
+test('an explanation with a check question is done by answering it, not by Forward', () => {
+    const { root, lookup, save } = fixture();
+    let p = save(startPlan(root, lookup, 1));
+    const s1 = step(p, 's1') as ExplainStep;
+    s1.activity.check = { cell: 'c1', askedAt: 1 };
+    assert.deepEqual(validatePlan(p), []);
+    p = save(forward(p, lookup, 2));
+    assert.equal(step(p, 's1').state, 'visited', 'its check is still waiting');
+    assert.equal(p.nav!.frames[0]!.stepId, 's2', 'Forward still moves on');
+    (step(p, 's1') as ExplainStep).activity.check!.passedAt = 3;
+    p = save(back(p, lookup, 4));
+    p = save(forward(p, lookup, 5));
+    assert.equal(step(p, 's1').state, 'done', 'answered: done');
+    (step(p, 's1') as ExplainStep).activity.check = { cell: '', askedAt: 1 };
+    assert.match(validatePlan(p).join(), /bad check/);
+});
+
 test('forward onto a sub-plan step goes nowhere until the learner enters it', () => {
     const { root, lookup, save } = fixture();
     let p = save(startPlan(root, lookup, 1));

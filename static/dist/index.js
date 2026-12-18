@@ -23478,6 +23478,8 @@ function forward(plan, lookup, now, { skip = false } = {}) {
 	if (isAssessment(step) && !step.activity.attempts.length || isVisualLearning(step) && !step.activity.startedAt) step.state = "skipped";
 	else if (step && skip) {
 		if (step.state !== "done") step.state = "skipped";
+	} else if (isExplain(step) && step.activity.check && !step.activity.check.passedAt) {
+		if (step.state === "todo") step.state = "visited";
 	} else if (step && (step.state !== "skipped" || isExplain(step) || isVisualLearning(step))) step.state = "done";
 	s.touch(cur, now);
 	const next = cur.steps[i + 1];
@@ -23778,7 +23780,10 @@ function restartPlan(plan, now) {
 			} else if (isVisualLearning(s)) {
 				delete s.activity.startedAt;
 				delete s.activity.outcome;
-			} else delete s.activity.lastView;
+			} else {
+				delete s.activity.lastView;
+				delete s.activity.check;
+			}
 		}
 	};
 	const p = clone$1(plan);
@@ -23982,7 +23987,8 @@ function validateSteps(steps, path, planIds, ancestors) {
 		else if (activity.type === "assessment") errs.push(...assessmentErrors(activity, at));
 		else if (activity.type === "generative-visual-learning") errs.push(...visualLearningErrors(activity, at));
 		else if (activity.type === "explain") {
-			const { ref, lessonTitle: title, view, lastView: last } = activity;
+			const { ref, lessonTitle: title, view, lastView: last, check } = activity;
+			if (check !== void 0 && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt) && (check.passedAt === void 0 || Number.isFinite(check.passedAt)))) errs.push(`${at}: bad check`);
 			if (title !== void 0 && typeof title !== "string") errs.push(`${at}: bad lessonTitle`);
 			const refOk = hasLesson(ref);
 			errs.push(...refErrors(ref, at));
@@ -59300,6 +59306,8 @@ var visualOf = (shapes, owner, animation) => {
 };
 /** Generate Next Question: one request; the question is appended and becomes the working cell. `concepts` and
 *  `objective` replace the student's chosen scope and objective for this one question (an assessment asks for its own). */
+/** What a check question assesses (a learning plan step's): in place of an objective's pattern. */
+var CHECK_BRIEF = "Check understanding: one very short question (a single sentence, short options) on the one idea the focus names, and nothing beyond it: did the student get it? No code, no tricks, no long scenario.";
 function nextQuestion(opts = {}) {
 	return run$1("question", "Writing the next question…", async () => {
 		const nb = await ensureNotebook();
@@ -59320,12 +59328,12 @@ function nextQuestion(opts = {}) {
 		const pattern = choosePattern(objective, asked, Math.random, opts.kind === "next-move" ? "algorithm_execution.next_move" : patternChoice);
 		const kind = opts.kind && opts.kind !== "any" ? opts.kind : pattern.kind ?? "any";
 		const r = await call("notebook_question", {
-			objective: patternBrief(objective, pattern, pattern.id === patternChoice),
+			objective: opts.check ? CHECK_BRIEF : patternBrief(objective, pattern, pattern.id === patternChoice),
 			scope: scope.text,
 			scope_ids: scope.ids,
 			working_context: workingContextText(nb),
 			material: own ? "" : scopeMaterialText(nb),
-			history: questionHistoryText(nb),
+			history: opts.check ? "none" : questionHistoryText(nb),
 			progress: fitLines(progressLines(ids, idx), 5500, "first", 200),
 			direction: (opts.direction ?? "").slice(0, 1e3),
 			focus: (opts.focus ?? "").slice(0, 4e3),
@@ -76813,6 +76821,17 @@ function renderWalk(root, body) {
 			if (isCur) jump.setAttribute("aria-current", "step");
 			const markEl = elHtml("span", "plan-step-mark", STATE_MARK[shown] ?? STATE_MARK.todo);
 			markEl.title = STATE_LABEL[shown] ?? shown;
+			if (isExplain(s) && (s.state !== "todo" || s.activity.check)) {
+				const c = s.activity.check;
+				markEl.classList.add("plan-step-mark-check");
+				if (checking.has(s.id)) markEl.classList.add("plan-step-mark-busy");
+				markEl.title = c?.passedAt ? "Check question answered: click to see it again" : c ? "Check question: answer it to finish this step (click to see it)" : "Check question: click to get a short question on this step; answer it to finish the step";
+				markEl.addEventListener("click", (e) => {
+					e.stopPropagation();
+					e.preventDefault();
+					askCheck(s.id);
+				});
+			}
 			jump.appendChild(markEl);
 			jump.appendChild(stepTitle("plan-step-title", s));
 			const what = stepKind(s);
@@ -77304,13 +77323,133 @@ function maybeGuide(delay = 1200) {
 				retryGuideWhenChatFree();
 				return;
 			}
-			if (!ui.guide || ui.guidedKey !== key) stopSpeaking();
+			if (!ui.guide || ui.guidedKey !== key) {
+				stopSpeaking();
+				return;
+			}
+			if (isExplain(s) && !s.activity.check) whenQuiet(() => ui.guidedKey === key).then((still) => {
+				if (still) askCheck(s.id);
+			});
 		}, () => void 0).finally(() => {
 			ui.guideThinking = false;
 			render();
 		});
 	}, delay);
 	return true;
+}
+/** Steps whose check question is being written. */
+var checking = /* @__PURE__ */ new Set();
+/** An explanation step by id, in whichever saved plan has it. */
+function explainHit(stepId) {
+	const walk = (record, p) => {
+		for (const s of p.steps) {
+			if (s.id === stepId && isExplain(s)) return {
+				record,
+				plan: p,
+				step: s
+			};
+			const nested = nestedPlan(s), hit = nested ? walk(record, nested) : null;
+			if (hit) return hit;
+		}
+		return null;
+	};
+	for (const record of plans.values()) {
+		const hit = walk(record, record);
+		if (hit) return hit;
+	}
+	return null;
+}
+function editExplain(stepId, edit) {
+	const hit = explainHit(stepId);
+	if (!hit) return;
+	const next = editPlanIn(hit.record, hit.plan.id, now(), (p) => {
+		const s = p.steps.find((x) => x.id === stepId);
+		if (isExplain(s)) edit(s);
+	});
+	if (next) persist([next]);
+}
+/** Resolves once nothing is said or shown for a moment (true), or false as soon as `still()` stops holding. */
+function whenQuiet(still, maxMs = 6e5) {
+	return new Promise((done) => {
+		const until = Date.now() + maxMs;
+		let calm = 0;
+		const tick = () => {
+			if (!still()) {
+				done(false);
+				return;
+			}
+			calm = presenting() || typeof window.algebenchTTSActive === "function" && window.algebenchTTSActive() ? 0 : calm + 1;
+			if (calm >= 3 || Date.now() > until) {
+				done(calm >= 3);
+				return;
+			}
+			setTimeout(tick, 700);
+		};
+		setTimeout(tick, 1500);
+	});
+}
+/** Show the step's check question in the notebook, writing it first when there is none (or it's not in this notebook). */
+async function askCheck(stepId) {
+	const hit = explainHit(stepId);
+	if (!hit || checking.has(stepId)) return;
+	const had = hit.step.activity.check?.cell;
+	if (had && activeNotebook()?.cells.some((c) => c.id === had)) {
+		showNotebook(had);
+		return;
+	}
+	if (busyOps().size) {
+		ui.notice = "The notebook is busy. Try the check question again in a moment.";
+		render();
+		return;
+	}
+	const { step } = hit;
+	checking.add(stepId);
+	render();
+	showNotebook();
+	const cell = await nextQuestion({
+		kind: "single",
+		check: true,
+		focus: [
+			`The check question of a step in the student's learning plan: ${step.title}.`,
+			step.why ? `The step is about this: ${step.why}` : "",
+			"Ask only whether they understood this step's idea, in one short sentence with three short options."
+		].filter(Boolean).join("\n")
+	}).catch(() => null);
+	checking.delete(stepId);
+	if (!cell) ui.notice = "The check question could not be written. Try again from the step's mark.";
+	else {
+		editExplain(stepId, (s) => {
+			s.activity.check = {
+				cell: cell.id,
+				askedAt: now()
+			};
+		});
+		showNotebook(cell.id);
+	}
+	render();
+}
+/** A check question answered right: the step is done, and the plan goes on from it when it is the current one. */
+function onCheckJudged(a) {
+	if (a.source !== "notebook" || !a.cell || a.score < .7) return;
+	const cell = a.cell;
+	let stepId = "";
+	for (const record of plans.values()) {
+		const find = (p) => p.steps.forEach((s) => {
+			const c = isExplain(s) ? s.activity.check : void 0;
+			if (c?.cell === cell && !c.passedAt) stepId = s.id;
+			const nested = nestedPlan(s);
+			if (nested) find(nested);
+		});
+		find(record);
+	}
+	if (!stepId) return;
+	editExplain(stepId, (s) => {
+		s.activity.check.passedAt = now();
+		s.state = "done";
+	});
+	const root = active();
+	if (root?.nav && currentStep(root, lookup)?.id === stepId) apply(forward(root, lookup, now()));
+	else render();
 }
 /** One pending "ask once the chat is free" — a later one replaces it. */
 var guideRetry = null;
@@ -77756,6 +77895,7 @@ async function setupPlanUi() {
 		ui.dockCollapsed = localStorage.getItem(DOCK_COLLAPSED_KEY) === "1";
 	} catch {}
 	ui.guide = loadGuide();
+	window.addEventListener(JUDGED_EVENT, (e) => onCheckJudged(e.detail));
 	setupAssessments({
 		plans: () => plans.values(),
 		save: (record) => {

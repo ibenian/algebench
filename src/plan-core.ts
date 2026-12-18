@@ -69,7 +69,12 @@ export interface ExplainActivity {
     view: ViewState;
     /** Where the learner last was while on this step; resuming lands here (AI steps only: see resumeView). */
     lastView?: ViewState;
+    /** The step's check question: a very short notebook question on its idea. Answered right, the step is done. */
+    check?: StepCheck;
 }
+
+/** A step's check question in the notebook, and when it was answered right. */
+export interface StepCheck { cell: string; askedAt: number; passedAt?: number }
 
 /** One judged answer, and how it did on each concept it was about. */
 export interface AssessedAnswer {
@@ -591,6 +596,8 @@ export function forward(plan: LearningPlan, lookup: PlanLookup, now: number, { s
     // Passing an assessment (or an activity never started) by is not doing it: it shows as skipped, and can be come back to.
     if ((isAssessment(step) && !step.activity.attempts.length) || (isVisualLearning(step) && !step.activity.startedAt)) step.state = 'skipped';
     else if (step && skip) { if (step.state !== 'done') step.state = 'skipped'; }
+    // An explanation with a check question is done by answering it right (pending, it stays visited).
+    else if (isExplain(step) && step.activity.check && !step.activity.check.passedAt) { if (step.state === 'todo') step.state = 'visited'; }
     else if (step && (step.state !== 'skipped' || isExplain(step) || isVisualLearning(step))) step.state = 'done';
     s.touch(cur, now);
 
@@ -887,7 +894,7 @@ export function restartPlan(plan: LearningPlan, now: number): LearningPlan {
             else if (isAssessment(s)) { s.activity.attempts = []; delete s.activity.run; }
             // Its visuals stay: they can be looked at again, and reused when it is done again.
             else if (isVisualLearning(s)) { delete s.activity.startedAt; delete s.activity.outcome; }
-            else delete s.activity.lastView;
+            else { delete s.activity.lastView; delete s.activity.check; }
         }
     };
     const p = clone(plan);
@@ -1077,7 +1084,9 @@ function validateSteps(steps: unknown[], path: string, planIds: Set<string>, anc
         else if (activity!.type === 'assessment') errs.push(...assessmentErrors(activity as Partial<AssessmentActivity>, at));
         else if (activity!.type === VISUAL_LEARNING) errs.push(...visualLearningErrors(activity as Partial<VisualLearningActivity>, at));
         else if (activity!.type === 'explain') {
-            const { ref, lessonTitle: title, view, lastView: last } = activity as ExplainActivity;
+            const { ref, lessonTitle: title, view, lastView: last, check } = activity as ExplainActivity;
+            if (check !== undefined && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt)
+                && (check.passedAt === undefined || Number.isFinite(check.passedAt)))) errs.push(`${at}: bad check`);
             if (title !== undefined && typeof title !== 'string') errs.push(`${at}: bad lessonTitle`);
             const refOk = hasLesson(ref);
             errs.push(...refErrors(ref, at));
