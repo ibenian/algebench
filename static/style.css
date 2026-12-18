@@ -5644,7 +5644,11 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .plan-step-current, .plan-step-current:hover { --plan-row-bg: color-mix(in srgb, var(--accent-color) 12%, var(--panel-bg)); }
 .plan-step-mark { position: relative; flex: none; width: 13px; height: 13px; align-self: center; color: var(--muted-color); border-radius: 50%; background: var(--plan-row-bg); box-shadow: 0 0 0 2px var(--plan-row-bg); }
 .plan-step-mark svg { display: block; }
-/* An explanation's check question: the mark opens it. */
+/* An explanation's check question: the step's link to it, and its mark in the list. */
+.plan-check-link { display: block; margin-top: 6px; padding: 0; border: none; background: none; font: inherit; font-size: 12px; color: var(--accent-color); cursor: pointer; text-align: left; }
+.plan-check-link:hover:not(:disabled) { text-decoration: underline; }
+.plan-check-link:disabled { color: var(--muted-color); cursor: default; }
+.plan-check-link.plan-check-passed { color: var(--plan-done); }
 .plan-step-mark-check { cursor: pointer; }
 .plan-step-mark-check:hover { box-shadow: 0 0 0 2px var(--plan-row-bg), 0 0 0 3.5px currentColor; }
 .plan-step-mark-busy { animation: plan-mark-busy 1s ease-in-out infinite alternate; }
@@ -8028,6 +8032,11 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-cell-body .nb-submit { font-size: .923em; }
 .nb-next:hover:not(:disabled), .nb-submit:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
 .nb-next:disabled, .nb-submit:disabled { opacity: .55; cursor: default; }
+/* Submit is the question's default action (Enter): filled, with the key it answers to. */
+.nb-submit-default { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--accent-color) 22%, transparent); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); font-weight: 600; }
+.nb-submit-default:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-color) 32%, transparent); }
+.nb-submit-default:disabled { background: none; border-color: var(--border-color); font-weight: normal; }
+.nb-submit-key { font: 10px ui-monospace, monospace; line-height: 1; padding: 1px 4px; border: 1px solid currentColor; border-radius: 3px; opacity: .75; }
 .nb-status:empty { display: none; }
 .nb-status { padding: 4px 10px; font-size: 12px; }
 .nb-busy { color: var(--accent-color); }

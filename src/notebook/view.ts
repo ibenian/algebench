@@ -971,10 +971,13 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
         body.append(metaRow, markdown(q.prompt));
         if (q.visual) body.append(visual(q.visual));
     }
-    const submit = button('nb-submit', evaluating ? 'Evaluating…' : 'Submit answer', 'Submit your answer to be evaluated', () => {
+    // The question's default action: Enter (in an answer, ⌘/Ctrl+Enter) presses it, and it looks the part.
+    const submitKey = q.kind === 'free' || q.reasoning !== 'none' ? 'Enter on a choice, or ⌘/Ctrl+Enter in your answer' : 'Enter';
+    const submit = button('nb-submit nb-submit-default', evaluating ? 'Evaluating…' : 'Submit answer', `Submit your answer to be evaluated (${submitKey})`, () => {
         drafts.delete(c.id);
         void submitAnswer(c.id, draft.choices, draft.text);
     });
+    if (!evaluating) submit.append(h('kbd', 'nb-submit-key', '↵'));
     const ready = () => { submit.disabled = locked || (q.kind === 'free' ? !draft.text.trim() : q.code ? q.code.blanks.some((_, n) => !draft.choices[n]?.trim()) : !draft.choices.length) || (q.reasoning === 'required' && !draft.text.trim()); };
     if (q.code) {
         // Code completion: the snippet as the Code panel colours it, an input in place of each missing line.
@@ -1017,6 +1020,8 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
         ta.placeholder = q.kind === 'free' ? 'Your answer' : q.reasoning === 'required' ? 'Your reasoning (needed)' : 'Your reasoning (optional)';
         ta.value = draft.text;ta.disabled = locked;ta.rows = q.kind === 'free' ? 3 : 2;
         ta.addEventListener('input', () => { draft.text = ta.value;drafts.set(c.id, draft);ready(); });
+        // Enter is a new line here; ⌘/Ctrl+Enter submits.
+        ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault();if (!submit.disabled) submit.click(); } });
         body.append(ta);
     }
     if (!answered) { ready();body.append(submit);return; }

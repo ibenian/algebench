@@ -22,7 +22,7 @@ import { chatModeKeeper, suppressChatWelcome } from '/chat.js';
 import { activityChatContext, createActivityChat, setActivitySource } from '/activity-chat.js';
 import { beginVisual, dropVisuals, finishActivity, learnVisuals, running, setupVisualLearning, visualLearningCard, visualName } from '/plan-visual-ui.js';
 import { illustrationsShown, showIllustrations } from '/code-panel.js';
-import { JUDGED_EVENT, activeNotebook, busyOps, conceptLabel, nextQuestion, showNotebook } from '/notebook/ops.js';
+import { JUDGED_EVENT, activeNotebook, busyOps, conceptLabel, nextQuestion, openNotebook, showNotebook } from '/notebook/ops.js';
 import type { JudgedAnswer } from '/notebook/ops.js';
 import { PASS_FROM, editPlanIn } from '/plan-assess.js';
 import { presenterOn, presenting, stopPresenting } from '/presenter.js';
@@ -974,6 +974,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         if (cur.why) card.appendChild(elMath('div', 'plan-current-why', cur.why));
         if (ui.guide && ui.guideThinking) card.appendChild(el('div', 'plan-guide-status', 'AI guide is thinking about this step…'));
         if (isExplain(cur) && stepKind(cur) === 'glossary') card.appendChild(glossaryCard(cur));
+        if (isExplain(cur)) card.appendChild(checkLink(cur));
         if (isAssessment(cur)) card.appendChild(assessmentCard(cur));
         if (isVisualLearning(cur)) card.appendChild(visualLearningCard(cur));
         if (isSubplan(cur)) {
@@ -1658,8 +1659,10 @@ function whenQuiet(still: () => boolean, maxMs = 10 * 60_000): Promise<boolean> 
 async function askCheck(stepId: string): Promise<void> {
     const hit = explainHit(stepId);
     if (!hit || checking.has(stepId)) return;
-    const had = hit.step.activity.check?.cell;
-    if (had && activeNotebook()?.cells.some((c) => c.id === had)) { showNotebook(had); return; }
+    const had = hit.step.activity.check;
+    // Kept in the notebook it was written in: that one is opened for it.
+    if (had?.notebook && activeNotebook()?.id !== had.notebook) await openNotebook(had.notebook).catch(() => undefined);
+    if (had && activeNotebook()?.cells.some((c) => c.id === had.cell)) { showNotebook(had.cell); return; }
     // The notebook does one thing at a time.
     if (busyOps().size) { ui.notice = 'The notebook is busy. Try the check question again in a moment.'; render(); return; }
     const { step } = hit;
@@ -1673,8 +1676,24 @@ async function askCheck(stepId: string): Promise<void> {
     }).catch(() => null);
     checking.delete(stepId);
     if (!cell) ui.notice = 'The check question could not be written. Try again from the step\'s mark.';
-    else { editExplain(stepId, (s) => { s.activity.check = { cell: cell.id, askedAt: now() }; }); showNotebook(cell.id); }
+    else {
+        const nb = activeNotebook()?.id;
+        editExplain(stepId, (s) => { s.activity.check = { cell: cell.id, ...(nb ? { notebook: nb } : {}), askedAt: now() }; });
+        showNotebook(cell.id);
+    }
     render();
+}
+
+/** The current explanation step's link to its check question (it says how it stands). */
+function checkLink(s: ExplainStep): HTMLElement {
+    const c = s.activity.check, writing = checking.has(s.id);
+    const b = button(writing ? 'Writing the check question…' : c?.passedAt ? '✓ Check question answered: see it'
+        : c ? 'Check question: answer it to finish this step ›' : 'Check question ›', () => void askCheck(s.id), {
+        cls: `plan-check-link${c?.passedAt ? ' plan-check-passed' : ''}`,
+        title: c ? 'Open this step\'s check question in the notebook' : 'Get a short question on this step in the notebook; answered right, the step is done',
+    });
+    b.disabled = writing;
+    return b;
 }
 
 /** A check question answered right: the step is done, and the plan goes on from it when it is the current one. */
@@ -1693,9 +1712,12 @@ function onCheckJudged(a: JudgedAnswer): void {
     }
     if (!stepId) return;
     editExplain(stepId, (s) => { s.activity.check!.passedAt = now(); s.state = 'done'; });   // `!` — found by its check
-    const root = active();
-    if (root?.nav && currentStep(root, lookup)?.id === stepId) apply(forward(root, lookup, now()));
-    else render();
+    render();
+    // The evaluation is read aloud (and the tutor may answer): the plan goes on once that is over, if the learner is
+    // still on this step.
+    const onIt = (): boolean => { const root = active(); return !!root?.nav && currentStep(root, lookup)?.id === stepId; };
+    if (!onIt()) return;
+    void whenQuiet(onIt).then((still) => { const root = active(); if (still && root) apply(forward(root, lookup, now())); });
 }
 
 /** One pending "ask once the chat is free" — a later one replaces it. */

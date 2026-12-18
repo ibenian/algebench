@@ -101,9 +101,13 @@ written into the notebook (`nextQuestion` with `check`, which replaces the objec
 
 - **When.** With the AI guide on, once its explanation of the step is over (nothing said or shown for a moment), the
   question goes to the notebook. With the guide off, or at any time, the step's mark in the step list opens it; a step
-  that has none yet gets one then. A mark that does this shows a pointer and a ring on hover.
+  that has none yet gets one then. A mark that does this shows a pointer and a ring on hover. The current step's card
+  has the same link, saying how it stands (to get, to answer, answered).
+- **Kept with the step.** `activity.check` holds the question's cell and its notebook, saved with the plan: after a
+  reload the link still finds it, opening that notebook when another one is active.
 - **Answered right** (a score of 0.7 or more, as an assessment counts it): the step is done
-  (`activity.check.passedAt`), and when it is the current step the plan goes on to the next one, as Forward would.
+  (`activity.check.passedAt`), and when it is the current step the plan goes on to the next one, as Forward would,
+  once the evaluation has been read aloud (nothing said or shown for a moment).
 - **Forward** still moves on, but an explanation whose check question is waiting stays visited (half mark) until
   it is answered right. One never asked is done by Forward, as before.
 - Restart clears the check questions with the rest of the walk.

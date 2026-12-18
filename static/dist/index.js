@@ -23988,7 +23988,7 @@ function validateSteps(steps, path, planIds, ancestors) {
 		else if (activity.type === "generative-visual-learning") errs.push(...visualLearningErrors(activity, at));
 		else if (activity.type === "explain") {
 			const { ref, lessonTitle: title, view, lastView: last, check } = activity;
-			if (check !== void 0 && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt) && (check.passedAt === void 0 || Number.isFinite(check.passedAt)))) errs.push(`${at}: bad check`);
+			if (check !== void 0 && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt) && (check.passedAt === void 0 || Number.isFinite(check.passedAt)) && (check.notebook === void 0 || typeof check.notebook === "string"))) errs.push(`${at}: bad check`);
 			if (title !== void 0 && typeof title !== "string") errs.push(`${at}: bad lessonTitle`);
 			const refOk = hasLesson(ref);
 			errs.push(...refErrors(ref, at));
@@ -60911,10 +60911,12 @@ function drawQuestion(body, c) {
 		body.append(metaRow, markdown(q.prompt));
 		if (q.visual) body.append(visual(q.visual));
 	}
-	const submit = button$2("nb-submit", evaluating ? "Evaluating…" : "Submit answer", "Submit your answer to be evaluated", () => {
+	const submitKey = q.kind === "free" || q.reasoning !== "none" ? "Enter on a choice, or ⌘/Ctrl+Enter in your answer" : "Enter";
+	const submit = button$2("nb-submit nb-submit-default", evaluating ? "Evaluating…" : "Submit answer", `Submit your answer to be evaluated (${submitKey})`, () => {
 		drafts.delete(c.id);
 		submitAnswer(c.id, draft.choices, draft.text);
 	});
+	if (!evaluating) submit.append(h("kbd", "nb-submit-key", "↵"));
 	const ready = () => {
 		submit.disabled = locked || (q.kind === "free" ? !draft.text.trim() : q.code ? q.code.blanks.some((_, n) => !draft.choices[n]?.trim()) : !draft.choices.length) || q.reasoning === "required" && !draft.text.trim();
 	};
@@ -60976,6 +60978,12 @@ function drawQuestion(body, c) {
 			draft.text = ta.value;
 			drafts.set(c.id, draft);
 			ready();
+		});
+		ta.addEventListener("keydown", (e) => {
+			if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+				e.preventDefault();
+				if (!submit.disabled) submit.click();
+			}
 		});
 		body.append(ta);
 	}
@@ -76685,6 +76693,7 @@ function renderWalk(root, body) {
 		if (cur.why) card.appendChild(elMath("div", "plan-current-why", cur.why));
 		if (ui.guide && ui.guideThinking) card.appendChild(el("div", "plan-guide-status", "AI guide is thinking about this step…"));
 		if (isExplain(cur) && stepKind(cur) === "glossary") card.appendChild(glossaryCard(cur));
+		if (isExplain(cur)) card.appendChild(checkLink(cur));
 		if (isAssessment(cur)) card.appendChild(assessmentCard(cur));
 		if (isVisualLearning(cur)) card.appendChild(visualLearningCard(cur));
 		if (isSubplan(cur)) {
@@ -77392,9 +77401,10 @@ function whenQuiet(still, maxMs = 6e5) {
 async function askCheck(stepId) {
 	const hit = explainHit(stepId);
 	if (!hit || checking.has(stepId)) return;
-	const had = hit.step.activity.check?.cell;
-	if (had && activeNotebook()?.cells.some((c) => c.id === had)) {
-		showNotebook(had);
+	const had = hit.step.activity.check;
+	if (had?.notebook && activeNotebook()?.id !== had.notebook) await openNotebook(had.notebook).catch(() => void 0);
+	if (had && activeNotebook()?.cells.some((c) => c.id === had.cell)) {
+		showNotebook(had.cell);
 		return;
 	}
 	if (busyOps().size) {
@@ -77418,15 +77428,27 @@ async function askCheck(stepId) {
 	checking.delete(stepId);
 	if (!cell) ui.notice = "The check question could not be written. Try again from the step's mark.";
 	else {
+		const nb = activeNotebook()?.id;
 		editExplain(stepId, (s) => {
 			s.activity.check = {
 				cell: cell.id,
+				...nb ? { notebook: nb } : {},
 				askedAt: now()
 			};
 		});
 		showNotebook(cell.id);
 	}
 	render();
+}
+/** The current explanation step's link to its check question (it says how it stands). */
+function checkLink(s) {
+	const c = s.activity.check, writing = checking.has(s.id);
+	const b = button(writing ? "Writing the check question…" : c?.passedAt ? "✓ Check question answered: see it" : c ? "Check question: answer it to finish this step ›" : "Check question ›", () => void askCheck(s.id), {
+		cls: `plan-check-link${c?.passedAt ? " plan-check-passed" : ""}`,
+		title: c ? "Open this step's check question in the notebook" : "Get a short question on this step in the notebook; answered right, the step is done"
+	});
+	b.disabled = writing;
+	return b;
 }
 /** A check question answered right: the step is done, and the plan goes on from it when it is the current one. */
 function onCheckJudged(a) {
@@ -77447,9 +77469,16 @@ function onCheckJudged(a) {
 		s.activity.check.passedAt = now();
 		s.state = "done";
 	});
-	const root = active();
-	if (root?.nav && currentStep(root, lookup)?.id === stepId) apply(forward(root, lookup, now()));
-	else render();
+	render();
+	const onIt = () => {
+		const root = active();
+		return !!root?.nav && currentStep(root, lookup)?.id === stepId;
+	};
+	if (!onIt()) return;
+	whenQuiet(onIt).then((still) => {
+		const root = active();
+		if (still && root) apply(forward(root, lookup, now()));
+	});
 }
 /** One pending "ask once the chat is free" — a later one replaces it. */
 var guideRetry = null;
