@@ -7402,6 +7402,7 @@ body.dock-fullscreen .ai-on-view { visibility: hidden !important; }
 .ai-arrow:not(.headed) .ai-arrow-head { visibility: hidden; }
 .ai-present-msg .ai-present-line { margin: 0 0 6px; }
 .ai-present-msg .ai-present-line:last-child { margin-bottom: 0; }
+.ai-present-stopped { opacity: .7; font-style: italic; margin-right: 8px; }
 .ai-present-replay { display: flex; align-items: center; gap: 4px; margin: 8px 0 0 auto; padding: 2px 8px; font-size: 11px; color: var(--text-color);
     background: transparent; border: 1px solid var(--border-color); border-radius: 10px; cursor: pointer; opacity: .65; }
 .ai-present-replay svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

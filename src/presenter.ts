@@ -2074,10 +2074,12 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
         return said;
     } catch (e) {
         if (!(e instanceof Stopped)) { body.textContent = (e as Error).message || 'The walk-through failed.';return ''; }
-        // Stopped (the learner typed on, Esc, a scene change): what was said so far stands; a walk-through stopped
-        // before its first word leaves no bubble behind, never its loading dots.
+        // Stopped (the learner typed on, Esc, a scene change): what was said so far stands. Stopped while it was
+        // still being fetched, it leaves no bubble behind, never its loading dots; stopped once it came back but
+        // before its first word, the bubble stays with its Replay, so the answer is not lost.
         body.querySelector('.chat-loading')?.remove();
         const spoken = transcript(body, heard);
+        if (!spoken && steps?.length) { body.replaceChildren(Object.assign(document.createElement('span'), {className: 'ai-present-stopped', textContent: 'Stopped before it began.'}));addReplay(body, steps, start);return null; }
         if (!spoken) msg.remove();
         else if (joinHistory) window.algebenchRecordChatTurn?.(question, spoken);
         if (spoken && steps) addReplay(body, steps, start);
