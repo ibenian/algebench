@@ -57,7 +57,7 @@ test('the last answer closes the run into an attempt, which is kept', () => {
     r = addAnswer(r.step, answer('k2', .8), 4, newId);
     assert.equal(r.attempt?.outcome, 'passed');
     assert.equal(r.step.activity.run, undefined);
-    assert.equal(r.step.state, 'visited');
+    assert.equal(r.step.state, 'done', 'passed: the step is done');
     step = startRun(r.step, 5);
     assert.equal(step.activity.attempts.length, 1);
     assert.equal(addAnswer(check('c1'), answer('k', 1), 6, newId).attempt, null);   // nothing running

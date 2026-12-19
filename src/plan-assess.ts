@@ -114,7 +114,9 @@ export function addAnswer(step: AssessmentStep, answer: AssessedAnswer, now: num
     const attempt: AssessmentAttempt = { id: newId(), at: now, score, outcome, answers };
     delete next.activity.run;
     next.activity.attempts = [...next.activity.attempts, attempt];
-    if (next.state === 'skipped' || next.state === 'todo') next.state = 'visited';   // passed by before, done now
+    // Passed: the step is done. Otherwise it was gone through (passed by before, done now), and can be tried again.
+    if (outcome === 'passed') next.state = 'done';
+    else if (next.state === 'skipped' || next.state === 'todo') next.state = 'visited';
     return { step: next, attempt };
 }
 

@@ -65763,7 +65763,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 				}
 			} else if (tc.name === "record_quiz_answer") {
 				const labels = Array.isArray(tc.args?.concepts) ? tc.args.concepts.filter((c) => typeof c === "string") : [];
-				if (isQuizVerdict(tc.args?.verdict)) recordChatQuiz(VERDICT_SCORES[tc.args.verdict], labels, ...quizExchange());
+				if (isQuizVerdict(tc.args?.verdict) && !asked && !silent) recordChatQuiz(VERDICT_SCORES[tc.args.verdict], labels, ...quizExchange());
 			} else if (tc.name === "open_lesson") {
 				const scene = Math.max(1, Math.round(Number(tc.args?.scene) || 1));
 				const step = Math.max(0, Math.round(Number(tc.args?.step) || 0));
@@ -74863,7 +74863,8 @@ function addAnswer(step, answer, now, newId) {
 	};
 	delete next.activity.run;
 	next.activity.attempts = [...next.activity.attempts, attempt];
-	if (next.state === "skipped" || next.state === "todo") next.state = "visited";
+	if (outcome === "passed") next.state = "done";
+	else if (next.state === "skipped" || next.state === "todo") next.state = "visited";
 	return {
 		step: next,
 		attempt
@@ -75286,6 +75287,14 @@ async function fetchLearningContext(req) {
 var host;
 /** Work under way, by assessment step: what it is doing, for its card. Nothing here survives a reload; the plan does. */
 var busy = /* @__PURE__ */ new Map();
+/** Chat quizzes asked in this page: a quiz started before a reload is no longer in the chat, which a reload empties. */
+var askedHere = /* @__PURE__ */ new Set();
+/** A chat quiz under way whose questions the chat no longer has (the page was reloaded since they were asked). */
+var chatQuizLost = (step) => step.activity.mode === "chat" && !!step.activity.run && !askedHere.has(step.id);
+/** Ask a lost chat quiz again (the guide, coming to it after a reload). */
+function resumeChatQuiz(stepId) {
+	quizInChat(stepId);
+}
 /** Why the last try to get a proposal gave none. */
 var failed = /* @__PURE__ */ new Map();
 function setupAssessments(h) {
@@ -75336,7 +75345,8 @@ var NOTEBOOK_OBJECTIVE = {
 	transfer: "conceptual_transfer"
 };
 var chatReady$1 = () => typeof window.sendChatMessage === "function" && !!window.algebenchChatAvailable?.();
-function start(stepId) {
+/** Start an assessment (its Start, or the guide on coming to it). */
+function startAssessment(stepId) {
 	const f = find(stepId);
 	if (!f) return;
 	if (f.step.activity.mode === "chat" && !chatReady$1()) {
@@ -75384,19 +75394,39 @@ async function ask(stepId) {
 	}
 	host.render();
 }
-/** Hand the questions to the tutor: Quiz Mode, on what this assessment is about. Its verdicts come back one by one. */
-function quizInChat(stepId) {
+/**
+* Hand the questions to the tutor: Quiz Mode, on what this assessment is about. Its verdicts come back one by one.
+* Once the tutor is done with what it is saying (the guide's introduction of the step, read aloud): the quiz is asked
+* after it, not over it.
+*/
+async function quizInChat(stepId) {
+	if (busy.get(stepId) === "waiting") return;
+	busy.set(stepId, "waiting");
+	host.render();
+	const startedAt = find(stepId)?.step.activity.run?.startedAt;
+	const still = () => {
+		const x = find(stepId);
+		return !!x?.step.activity.run && x.step.activity.run.startedAt === startedAt;
+	};
+	const go = await host.whenQuiet(still);
+	busy.delete(stepId);
+	host.render();
+	if (!go) return;
 	const f = find(stepId);
 	if (!f?.step.activity.run) return;
 	const left = f.step.activity.questions - f.step.activity.run.answers.length;
 	const many = left === 1 ? "one question" : `${left} questions, one at a time`;
+	const had = f.step.activity.run.answers.length;
 	const prompt = [
 		QUOTED_NOTE,
 		`This is an assessment in my learning plan: ${quoted(f.step.title)}.`,
 		`Start Quiz Mode and ask me ${many}, each on a different part of what it checks.`,
+		had ? `${had === 1 ? "One answer" : `${had} answers`} of mine ${had === 1 ? "was" : "were"} already judged and recorded: don't judge ${had === 1 ? "it" : "them"} again, ask me ${left === 1 ? "the next question" : "the next questions"}, on other parts.` : "",
 		f.step.activity.criterion ? `My answers should show this: ${quoted(f.step.activity.criterion)}.` : "",
 		"Don't tell me that beforehand, and don't explain the subject first: I want to find out what I know. Wait for my answer to each question, judge it and record it. After the last one, say in a sentence or two how it went, then end Quiz Mode."
 	].filter(Boolean).join("\n");
+	askedHere.add(stepId);
+	host.render();
 	openChatPanel();
 	activitySource().wake();
 	window.sendChatMessage(prompt, {
@@ -75417,6 +75447,7 @@ function onJudged(a) {
 	}
 	if (!hit) return;
 	const key = a.source === "notebook" ? a.cell : a.id;
+	if (a.source === "chat" && a.feedback && hit.step.activity.run?.answers.some((x) => x.feedback === a.feedback)) return;
 	const { step, attempt } = addAnswer(hit.step, {
 		key,
 		question: a.question,
@@ -75427,7 +75458,8 @@ function onJudged(a) {
 	if (step === hit.step) return;
 	saveStep(hit, step);
 	host.render();
-	if (attempt && attempt.outcome !== "passed") askForRevision(step.id);
+	if (attempt?.outcome === "passed") host.passed(step.id);
+	else if (attempt) askForRevision(step.id);
 }
 function stopRun(stepId) {
 	const f = find(stepId);
@@ -75546,7 +75578,7 @@ function assessmentCard(step) {
 	}
 	if (step.activity.run) {
 		const done = step.activity.run.answers.length, open = openCell(step);
-		box.appendChild(status(doing === "question" ? `Writing question ${done + 1} of ${n}…` : step.activity.mode === "chat" ? `Question ${done + 1} of ${n}: the tutor asks it in the chat; answer it there` : `Question ${done + 1} of ${n}`));
+		box.appendChild(status(doing === "question" ? `Writing question ${done + 1} of ${n}…` : doing === "waiting" ? "The quiz starts in the chat once the tutor has finished speaking…" : chatQuizLost(step) ? `Question ${done + 1} of ${n}: the page was reloaded, so the chat lost it. Ask again to go on.` : step.activity.mode === "chat" ? `Question ${done + 1} of ${n}: the tutor asks it in the chat; answer it there` : `Question ${done + 1} of ${n}`));
 		if (step.activity.mode === "notebook") {
 			const runRows = step.activity.run.answers.map((a, i) => answeredRow(a.key, i, a.score));
 			if (open) runRows.push({
@@ -75556,14 +75588,15 @@ function assessmentCard(step) {
 			});
 			if (runRows.length) box.appendChild(questionRows(runRows, host.render));
 		}
-		if (doing !== "question") {
+		if (doing !== "question" && doing !== "waiting") {
 			if (step.activity.mode === "chat") {
-				row.appendChild(button("Go to the chat", goToChat, {
+				const lost = chatQuizLost(step);
+				if (!lost) row.appendChild(button("Go to the chat", goToChat, {
 					cls: "plan-btn-primary",
 					title: "Open the chat, where the question waits for your answer"
 				}));
-				row.appendChild(button("Ask again", () => quizInChat(step.id), {
-					cls: "plan-btn-ghost",
+				row.appendChild(button("Ask again", () => void quizInChat(step.id), {
+					cls: lost ? "plan-btn-primary" : "plan-btn-ghost",
 					title: "Ask the tutor for the remaining questions again"
 				}));
 			} else if (open) row.appendChild(button("Another one", () => void ask(step.id), {
@@ -75581,7 +75614,7 @@ function assessmentCard(step) {
 		}
 	} else if (doing === "revising") box.appendChild(status("Looking at what would help from here…"));
 	else {
-		row.appendChild(button(last ? "Try again" : "Start", () => start(step.id), {
+		row.appendChild(button(last ? "Try again" : "Start", () => startAssessment(step.id), {
 			cls: last ? "" : "plan-btn-primary",
 			title: step.activity.mode === "chat" ? "The tutor asks you the questions in the chat" : "Write the first question in the notebook"
 		}));
@@ -76732,6 +76765,7 @@ function shownState(s) {
 	if (isSubplan(s) && s.state !== "skipped") {
 		if (("nested" in s.subplan ? s.subplan.nested : plans.get(s.subplan.planId))?.status === "complete") return "done";
 	}
+	if (isAssessment(s) && s.state === "visited" && s.activity.attempts[s.activity.attempts.length - 1]?.outcome === "passed") return "done";
 	return s.state;
 }
 var KIND_LABEL = {
@@ -77418,6 +77452,13 @@ function maybeGuide(delay = 1200) {
 			beginVisual(s.id);
 			return;
 		}
+		if (isAssessment(s)) {
+			ui.returnedFrom = null;
+			ui.movedFrom = null;
+			if (!s.activity.run && !s.activity.attempts.length) startAssessment(s.id);
+			else if (chatQuizLost(s)) resumeChatQuiz(s.id);
+			return;
+		}
 		ui.guideThinking = true;
 		suppressChatWelcome();
 		render();
@@ -77494,7 +77535,7 @@ function whenQuiet(still, maxMs = 6e5) {
 				done(false);
 				return;
 			}
-			calm = presenting() || typeof window.algebenchTTSActive === "function" && window.algebenchTTSActive() ? 0 : calm + 1;
+			calm = presenting() || !!window.algebenchChatBusy?.() || typeof window.algebenchTTSActive === "function" && window.algebenchTTSActive() ? 0 : calm + 1;
 			if (calm >= 3 || Date.now() > until) {
 				done(calm >= 3);
 				return;
@@ -77594,6 +77635,11 @@ function onCheckJudged(a) {
 		s.state = "done";
 	});
 	render();
+	goOnFrom(stepId);
+}
+/** A step finished by what the learner answered: the plan goes on from it, once what is said about it is over, if the
+*  learner is still on it. */
+function goOnFrom(stepId) {
 	const onIt = () => {
 		const root = active();
 		return !!root?.nav && currentStep(root, lookup)?.id === stepId;
@@ -78057,6 +78103,8 @@ async function setupPlanUi() {
 		},
 		render,
 		newId,
+		whenQuiet,
+		passed: goOnFrom,
 		notice: (text) => {
 			ui.notice = text;
 			render();

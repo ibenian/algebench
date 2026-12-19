@@ -32,7 +32,7 @@ import type { DockablePanel } from '/dockable-panel.js';
 import { makeAiAskButton, openChatPanel, renderMarkdown } from '/labels.js';
 import { getActiveGlossary, glossaryTermName, resolveGlossaryKey } from '/glossary-core.js';
 import { button, el, elHtml, elMath, quoted, QUOTED_NOTE } from '/plan-dom.js';
-import { assessmentCard, objectivesSection, objectivesSummary, proposalCard, setupAssessments } from '/plan-assess-ui.js';
+import { assessmentCard, chatQuizLost, objectivesSection, objectivesSummary, proposalCard, resumeChatQuiz, setupAssessments, startAssessment } from '/plan-assess-ui.js';
 import { fetchLearningContext } from '/learning-context.js';
 import { showJson } from '/json-browser.js';
 import { BRACES_ICON, DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } from '/icons.js';
@@ -913,6 +913,8 @@ function shownState(s: PlanStep): string {
         const sub = 'nested' in s.subplan ? s.subplan.nested : plans.get(s.subplan.planId);
         if (sub?.status === 'complete') return 'done';
     }
+    // Passed before a pass finished its step (older plans): done all the same.
+    if (isAssessment(s) && s.state === 'visited' && s.activity.attempts[s.activity.attempts.length - 1]?.outcome === 'passed') return 'done';
     return s.state;
 }
 const KIND_LABEL: Record<string, string> = {
@@ -1579,6 +1581,13 @@ function maybeGuide(delay = 1200): boolean {
         if (typeof window.sendChatMessage !== 'function') return;
         // A visual activity needs no introduction: the tutor starts it, as Start would.
         if (isVisualLearning(s) && !s.activity.startedAt) { ui.returnedFrom = null; ui.movedFrom = null; beginVisual(s.id); return; }
+        // An assessment needs none either: its questions start (a first time only; a done one waits for Try again).
+        if (isAssessment(s)) {
+            ui.returnedFrom = null; ui.movedFrom = null;
+            if (!s.activity.run && !s.activity.attempts.length) startAssessment(s.id);
+            else if (chatQuizLost(s)) resumeChatQuiz(s.id);   // after a reload the chat no longer has its questions
+            return;
+        }
         ui.guideThinking = true;
         suppressChatWelcome();
         render();
@@ -1648,7 +1657,7 @@ function whenQuiet(still: () => boolean, maxMs = 10 * 60_000): Promise<boolean> 
         let calm = 0;
         const tick = (): void => {
             if (!still()) { done(false); return; }
-            const busy = presenting() || (typeof window.algebenchTTSActive === 'function' && window.algebenchTTSActive());
+            const busy = presenting() || !!window.algebenchChatBusy?.() || (typeof window.algebenchTTSActive === 'function' && window.algebenchTTSActive());
             calm = busy ? 0 : calm + 1;
             if (calm >= 3 || Date.now() > until) { done(calm >= 3); return; }
             setTimeout(tick, 700);
@@ -1722,8 +1731,13 @@ function onCheckJudged(a: JudgedAnswer): void {
     if (!right) { editExplain(stepId, (s) => { s.activity.check!.missedAt = now(); });render();return; }   // `!` — found by its check
     editExplain(stepId, (s) => { s.activity.check!.passedAt = now(); s.state = 'done'; });
     render();
-    // The evaluation is read aloud (and the tutor may answer): the plan goes on once that is over, if the learner is
-    // still on this step.
+    // The evaluation is read aloud (and the tutor may answer): the plan goes on once that is over.
+    goOnFrom(stepId);
+}
+
+/** A step finished by what the learner answered: the plan goes on from it, once what is said about it is over, if the
+ *  learner is still on it. */
+function goOnFrom(stepId: string): void {
     const onIt = (): boolean => { const root = active(); return !!root?.nav && currentStep(root, lookup)?.id === stepId; };
     if (!onIt()) return;
     void whenQuiet(onIt).then((still) => { const root = active(); if (still && root) apply(forward(root, lookup, now())); });
@@ -2181,7 +2195,7 @@ export async function setupPlanUi(): Promise<void> {
         plans: () => plans.values(),
         // New steps after the end of the plan: it is no longer finished.
         save: (record) => { persist([record]); if (record.id === ui.activeId) ui.finished = false; },
-        render, newId,
+        render, newId, whenQuiet, passed: goOnFrom,
         notice: (text) => { ui.notice = text; render(); },
         view: () => captureViewState({ includeCamera: true }),
         outline: (step) => {

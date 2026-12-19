@@ -41,12 +41,23 @@ export interface AssessHost {
     newId: () => string;
     /** A planned step in outline: its title, tags and, for a sub-plan, its steps. */
     outline: (step: PlanStep) => HTMLElement;
+    /** An assessment passed: the plan goes on from it (when it is the current step, once the tutor has finished). */
+    passed: (stepId: string) => void;
+    /** Resolves once nothing is said, shown or asked for a moment (true), or false once `still()` stops holding. */
+    whenQuiet: (still: () => boolean) => Promise<boolean>;
 }
 
 let host: AssessHost;
 
 /** Work under way, by assessment step: what it is doing, for its card. Nothing here survives a reload; the plan does. */
-const busy = new Map<string, 'question' | 'revising'>();
+const busy = new Map<string, 'question' | 'revising' | 'waiting'>();
+/** Chat quizzes asked in this page: a quiz started before a reload is no longer in the chat, which a reload empties. */
+const askedHere = new Set<string>();
+/** A chat quiz under way whose questions the chat no longer has (the page was reloaded since they were asked). */
+export const chatQuizLost = (step: AssessmentStep): boolean => step.activity.mode === 'chat' && !!step.activity.run && !askedHere.has(step.id);
+/** Ask a lost chat quiz again (the guide, coming to it after a reload). */
+export function resumeChatQuiz(stepId: string): void { void quizInChat(stepId); }
+
 /** Why the last try to get a proposal gave none. */
 const failed = new Map<string, string>();
 
@@ -103,14 +114,15 @@ const NOTEBOOK_OBJECTIVE: Record<string, string> = {
 
 const chatReady = (): boolean => typeof window.sendChatMessage === 'function' && !!window.algebenchChatAvailable?.();
 
-function start(stepId: string): void {
+/** Start an assessment (its Start, or the guide on coming to it). */
+export function startAssessment(stepId: string): void {
     const f = find(stepId);
     if (!f) return;
     if (f.step.activity.mode === 'chat' && !chatReady()) { host.notice('AI chat is not available here, so this assessment cannot be done. You can skip it.'); return; }
     failed.delete(stepId);
     saveStep(f, startRun(f.step, Date.now()));
     host.render();
-    if (f.step.activity.mode === 'chat') quizInChat(stepId);
+    if (f.step.activity.mode === 'chat') void quizInChat(stepId);
     else void ask(stepId);
 }
 
@@ -145,20 +157,37 @@ async function ask(stepId: string): Promise<void> {
     host.render();
 }
 
-/** Hand the questions to the tutor: Quiz Mode, on what this assessment is about. Its verdicts come back one by one. */
-function quizInChat(stepId: string): void {
+/**
+ * Hand the questions to the tutor: Quiz Mode, on what this assessment is about. Its verdicts come back one by one.
+ * Once the tutor is done with what it is saying (the guide's introduction of the step, read aloud): the quiz is asked
+ * after it, not over it.
+ */
+async function quizInChat(stepId: string): Promise<void> {
+    if (busy.get(stepId) === 'waiting') return;
+    busy.set(stepId, 'waiting');
+    host.render();
+    const startedAt = find(stepId)?.step.activity.run?.startedAt;
+    const still = (): boolean => { const x = find(stepId); return !!x?.step.activity.run && x.step.activity.run.startedAt === startedAt; };
+    const go = await host.whenQuiet(still);
+    busy.delete(stepId);
+    host.render();
+    if (!go) return;
     const f = find(stepId);
     if (!f?.step.activity.run) return;
     const left = f.step.activity.questions - f.step.activity.run.answers.length;
     const many = left === 1 ? 'one question' : `${left} questions, one at a time`;
+    const had = f.step.activity.run.answers.length;
     const prompt = [
         QUOTED_NOTE,
         `This is an assessment in my learning plan: ${quoted(f.step.title)}.`,
         `Start Quiz Mode and ask me ${many}, each on a different part of what it checks.`,
+        had ? `${had === 1 ? 'One answer' : `${had} answers`} of mine ${had === 1 ? 'was' : 'were'} already judged and recorded: don't judge ${had === 1 ? 'it' : 'them'} again, ask me ${left === 1 ? 'the next question' : 'the next questions'}, on other parts.` : '',
         f.step.activity.criterion ? `My answers should show this: ${quoted(f.step.activity.criterion)}.` : '',
         'Don\'t tell me that beforehand, and don\'t explain the subject first: I want to find out what I know. Wait for my answer to each question, '
             + `judge it and record it. After the last one, say in a sentence or two how it went, then end Quiz Mode.`,
     ].filter(Boolean).join('\n');
+    askedHere.add(stepId);
+    host.render();
     openChatPanel();
     activitySource().wake();   // the plan asks the chat: it follows the plan again
     void window.sendChatMessage(prompt, { display: `Quiz me: ${f.step.title}`, asked: true });
@@ -176,11 +205,14 @@ function onJudged(a: JudgedAnswer): void {
     if (!hit) return;
     // A notebook question counts once, by its first answer: a second try follows feedback that gave it away.
     const key = a.source === 'notebook' ? a.cell! : a.id;
+    // A chat answer judged a second time (the same words) counts once.
+    if (a.source === 'chat' && a.feedback && hit.step.activity.run?.answers.some((x) => x.feedback === a.feedback)) return;
     const { step, attempt } = addAnswer(hit.step, { key, question: a.question, feedback: a.feedback, score: a.score, concepts: a.concepts }, Date.now(), host.newId);
     if (step === hit.step) return;
     saveStep(hit, step);
     host.render();
-    if (attempt && attempt.outcome !== 'passed') void askForRevision(step.id);
+    if (attempt?.outcome === 'passed') host.passed(step.id);
+    else if (attempt) void askForRevision(step.id);
 }
 
 function stopRun(stepId: string): void {
@@ -295,6 +327,8 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
     if (step.activity.run) {
         const done = step.activity.run.answers.length, open = openCell(step);
         box.appendChild(status(doing === 'question' ? `Writing question ${done + 1} of ${n}…`
+            : doing === 'waiting' ? 'The quiz starts in the chat once the tutor has finished speaking…'
+            : chatQuizLost(step) ? `Question ${done + 1} of ${n}: the page was reloaded, so the chat lost it. Ask again to go on.`
             : step.activity.mode === 'chat' ? `Question ${done + 1} of ${n}: the tutor asks it in the chat; answer it there` : `Question ${done + 1} of ${n}`));
         if (step.activity.mode === 'notebook') {
             // The questions answered so far, then the one waiting: each with a link to it.
@@ -302,10 +336,11 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
             if (open) runRows.push({ cell: open, pill: `Question ${done + 1}`, tone: 'pending' });
             if (runRows.length) box.appendChild(questionRows(runRows, host.render));
         }
-        if (doing !== 'question') {
+        if (doing !== 'question' && doing !== 'waiting') {
             if (step.activity.mode === 'chat') {
-                row.appendChild(button('Go to the chat', goToChat, { cls: 'plan-btn-primary', title: 'Open the chat, where the question waits for your answer' }));
-                row.appendChild(button('Ask again', () => quizInChat(step.id), { cls: 'plan-btn-ghost', title: 'Ask the tutor for the remaining questions again' }));
+                const lost = chatQuizLost(step);
+                if (!lost) row.appendChild(button('Go to the chat', goToChat, { cls: 'plan-btn-primary', title: 'Open the chat, where the question waits for your answer' }));
+                row.appendChild(button('Ask again', () => void quizInChat(step.id), { cls: lost ? 'plan-btn-primary' : 'plan-btn-ghost', title: 'Ask the tutor for the remaining questions again' }));
             } else if (open) {
                 row.appendChild(button('Another one', () => void ask(step.id), { cls: 'plan-btn-ghost', title: 'Write a different question instead of this one' }));
             } else {
@@ -316,7 +351,7 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
     } else if (doing === 'revising') {
         box.appendChild(status('Looking at what would help from here…'));
     } else {
-        row.appendChild(button(last ? 'Try again' : 'Start', () => start(step.id),
+        row.appendChild(button(last ? 'Try again' : 'Start', () => startAssessment(step.id),
             { cls: last ? '' : 'plan-btn-primary', title: step.activity.mode === 'chat' ? 'The tutor asks you the questions in the chat' : 'Write the first question in the notebook' }));
         if (failed.has(step.id)) box.appendChild(el('div', 'plan-muted', failed.get(step.id)));
         if (last && last.outcome !== 'passed' && !last.note && !answered(step, last)) {

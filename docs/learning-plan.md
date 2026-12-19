@@ -146,12 +146,20 @@ chat assessment that starts. What the learner types never turns it back on.
 ## Assessments
 
 `notebook` asks with `nextQuestion()` over the step's own concepts and grades as the notebook always does. `chat`
-hands the questions to the tutor's Quiz Mode. Both already update the Concept Progress Index; each judged answer is
+hands the questions to the tutor's Quiz Mode, once the tutor has finished what it is saying (the guide's introduction
+of the step, read aloud): the card says so meanwhile, and the quiz is not asked over it. With the AI guide on, an assessment
+is not introduced: coming to it starts its questions (a first time; one already done waits for Try again).
+A page reload empties the chat: a chat quiz under way then says so on its card (Ask again), and with the guide on it
+is asked again on coming back to it. Asked again, it tells the tutor which answers were already judged. A verdict counts only on a turn the
+learner sent (their answer): one given on a turn the app sent judges an old answer again and is ignored, and the same
+answer judged twice counts once. Both already update the Concept Progress Index; each judged answer is
 also announced as `algebench:judged` (`JUDGED_EVENT`), which the plan listens for. A notebook question counts by its
 first answer.
 
 The outcome is the mean score: passed from 70%, partly there from 40%. It is not passed while any tested concept is
 below 40%.
+Passed, the step is done, and when it is the current step the plan goes on to the next one once the tutor has
+finished speaking (as a check question answered right). Not passed, it stays visited and can be tried again.
 
 **Its questions on the card.** A notebook assessment lists its questions on the step's card, one row each
 (`plan-questions.ts`, shared with check questions): a pill saying how it stands (`✓ Question 2 · 80%`, with ✓, ◐ or ✗ and coloured by
