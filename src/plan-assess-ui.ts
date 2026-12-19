@@ -294,7 +294,8 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
     }
     if (step.activity.run) {
         const done = step.activity.run.answers.length, open = openCell(step);
-        box.appendChild(status(doing === 'question' ? `Writing question ${done + 1} of ${n}…` : `Question ${done + 1} of ${n}`));
+        box.appendChild(status(doing === 'question' ? `Writing question ${done + 1} of ${n}…`
+            : step.activity.mode === 'chat' ? `Question ${done + 1} of ${n}: the tutor asks it in the chat; answer it there` : `Question ${done + 1} of ${n}`));
         if (step.activity.mode === 'notebook') {
             // The questions answered so far, then the one waiting: each with a link to it.
             const runRows = step.activity.run.answers.map((a, i) => answeredRow(a.key, i, a.score));
@@ -303,7 +304,8 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
         }
         if (doing !== 'question') {
             if (step.activity.mode === 'chat') {
-                row.appendChild(button('Ask me in the chat', () => quizInChat(step.id), { title: 'Ask the tutor for the remaining questions again' }));
+                row.appendChild(button('Go to the chat', goToChat, { cls: 'plan-btn-primary', title: 'Open the chat, where the question waits for your answer' }));
+                row.appendChild(button('Ask again', () => quizInChat(step.id), { cls: 'plan-btn-ghost', title: 'Ask the tutor for the remaining questions again' }));
             } else if (open) {
                 row.appendChild(button('Another one', () => void ask(step.id), { cls: 'plan-btn-ghost', title: 'Write a different question instead of this one' }));
             } else {
@@ -323,6 +325,13 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
     }
     if (row.childNodes.length) box.appendChild(row);
     return box;
+}
+
+/** The chat, open, with its input ready for the answer. */
+function goToChat(): void {
+    openChatPanel();
+    const input = document.getElementById('chat-input') as HTMLTextAreaElement | null;
+    input?.focus();
 }
 
 /** The notebook question of this run still waiting for an answer. */
