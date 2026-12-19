@@ -213,23 +213,25 @@ it stopped and shows what really happens, then the evaluation is read. Everythin
 - **Follow-ups:** each what-if (another isolation level, the operations in the other order) asks a new Next Move
   question on the same scenario with that one change (`varyNextMove`, the request's `vary`).
 
-### Quick Check after a presentation
+### After a presentation: Quick check and Animation
 
-When a walk-through has played, a **Quick check** chip comes first in the suggested prompts
-(`src/quick-check.ts`). That is a walk-through the chat answered with (`present_walkthrough`), or one the presenter
-narrated as the lesson played (`step-player.ts`): each narrated state offers its own, replacing the last. Nothing is
-written in advance.
+When a walk-through has played, two chips come first in the suggested prompts (`src/presentation-chips.ts`). That is a
+walk-through the chat answered with (`present_walkthrough`), or one the presenter narrated as the lesson played
+(`step-player.ts`): each narrated state offers its own, replacing the last. Nothing is made in advance: a click makes
+it, and the chip becomes the way back to it. Later clicks show the same one; it is made again only if it is gone. Both read as a learning plan step's question row (`plan-questions.ts`): a pill in the plan's colours
+and a link, with a spinner while it is made.
 
-- **Looks:** it reads as a learning plan step's question row (`plan-questions.ts`): a pill in the plan's colours and
-  the way to it. Before an answer the pill is the accent's (*Quick check · Ask it*, then *Quick check: to answer ·
-  Go to the question*); after, it says how it went: *✓ Quick check answered*, *◐ partly right* or *✗ not right yet ·
-  Answer it again* (`PASS_FROM` / `PARTIAL_FROM`).
-- **Asked:** a click writes one check question (`nextQuestion({kind: 'single', check: true})`, the same short kind a
-  learning plan step ends with), focused on what the walk-through said, with a spinner while it is written. Later
-  clicks open that same question; a new one is written only if it was deleted.
-- **Answered:** the notebook judges it as any question; a check question's feedback is one short sentence.
-- **Scope:** one Quick check at a time, for the latest presentation, shown only while its step is on screen.
-  Code-practice walk-throughs do not offer one.
+- **Quick check:** one check question (`nextQuestion({kind: 'single', check: true})`, the same short kind a learning
+  plan step ends with), on what the walk-through said. Before an answer the pill is the accent's (*Quick check · Ask
+  it*, then *Quick check: to answer · Go to the question*); after, it says how it went: *✓ Quick check answered*,
+  *◐ partly right* or *✗ not right yet · Answer it again* (`PASS_FROM` / `PARTIAL_FROM`). The notebook judges it as
+  any question; a check question's feedback is one short sentence.
+- **Animation:** an animation of what the walk-through explained, on a small example (`animateInTab` in
+  `visual-tools.ts`: the structure-animation expert, with what it said as context). It is docked in the Code panel's
+  Animation tab and played, not put in the notebook: the card's notebook button keeps it there. *Animation · Animate
+  it*, then *🎬 Animation · See the animation* (`showVisuals` by its id).
+- **Scope:** one set at a time, for the latest presentation, shown only while its step is on screen. Code-practice
+  walk-throughs do not offer them.
 
 ## 7. Concept Progress Index
 

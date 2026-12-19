@@ -1,4 +1,5 @@
-// quick-check-core.ts — What a presentation's Quick Check asks about, and how its answer reads (pure; quick-check.ts).
+// presentation-chips-core.ts — What the chips after a presentation ask for: the Quick check's question and how its
+// answer reads, and the animation's topic (pure; presentation-chips.ts).
 
 import { PARTIAL_FROM, PASS_FROM } from '/plan-assess.js';
 
@@ -17,4 +18,15 @@ export function quickCheckFocus(asked: string, said: string): string {
         `What it said: ${said.trim().slice(0, 3000)}`,
         'One short sentence with three very short options, answerable in seconds.',
     ].filter(Boolean).join('\n');
+}
+
+/** What the animation is to show: the walk-through's idea, moving, on a small example. */
+export function animationTopic(asked: string): string {
+    return ['Animate what the walk-through just explained, step by step on a small example, so the idea is seen moving.',
+        asked.trim() ? `It answered: ${asked.trim().slice(0, 600)}` : ''].filter(Boolean).join('\n');
+}
+
+/** What it said, as the animation's context. */
+export function animationFocus(said: string): string {
+    return `The walk-through the student just watched said: ${said.trim().slice(0, 6000)}`;
 }

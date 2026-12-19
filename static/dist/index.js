@@ -59744,7 +59744,7 @@ function decided(plan, id, status, now) {
 	};
 }
 //#endregion
-//#region src/quick-check-core.ts
+//#region src/presentation-chips-core.ts
 /** How an answer went, as a plan's question pills read it. */
 function quickCheckTone(score) {
 	return score >= .7 ? "passed" : score >= .4 ? "partial" : "failed";
@@ -59758,36 +59758,456 @@ function quickCheckFocus(asked, said) {
 		"One short sentence with three very short options, answerable in seconds."
 	].filter(Boolean).join("\n");
 }
+/** What the animation is to show: the walk-through's idea, moving, on a small example. */
+function animationTopic(asked) {
+	return ["Animate what the walk-through just explained, step by step on a small example, so the idea is seen moving.", asked.trim() ? `It answered: ${asked.trim().slice(0, 600)}` : ""].filter(Boolean).join("\n");
+}
+/** What it said, as the animation's context. */
+function animationFocus(said) {
+	return `The walk-through the student just watched said: ${said.trim().slice(0, 6e3)}`;
+}
 //#endregion
-//#region src/quick-check.ts
-/** The latest walk-through's check: one at a time, for the step it was about. */
-var check = null;
+//#region src/visual-store.ts
+var DB_NAME$2 = "algebench-visuals";
+var DB_VERSION$2 = 1;
+var STORE$2 = "visuals";
+function promised$2(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$2(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+var usable = (r) => {
+	const o = r;
+	return !!o && typeof o.id === "string" && (o.kind === "illustration" || o.kind === "animation") && !!o.content && o.content.id === o.id;
+};
+function createVisualStore(factory = globalThis.indexedDB) {
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
+		db ??= (() => {
+			const req = factory.open(DB_NAME$2, DB_VERSION$2);
+			req.onupgradeneeded = () => {
+				if (!req.result.objectStoreNames.contains(STORE$2)) req.result.createObjectStore(STORE$2, { keyPath: "id" });
+			};
+			return promised$2(req);
+		})().then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	return {
+		async get(id) {
+			const r = await promised$2((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).get(id));
+			return usable(r) ? r : null;
+		},
+		async save(visual) {
+			const tx = (await conn()).transaction(STORE$2, "readwrite");
+			tx.objectStore(STORE$2).put(visual);
+			await done$2(tx);
+		},
+		async delete(ids) {
+			if (!ids.length) return;
+			const tx = (await conn()).transaction(STORE$2, "readwrite");
+			for (const id of ids) tx.objectStore(STORE$2).delete(id);
+			await done$2(tx);
+		}
+	};
+}
+/** The one store the app uses. */
+var visualStore = createVisualStore();
+//#endregion
+//#region src/visual-resolver.ts
+/**
+* Read an illustration or an animation by reference, wherever it is kept (docs/visual-identity.md). A reference is an
+* id (`illustration-…`, `animation-…`) or an address, and either may go on to an element: `<reference>#buckets.2.n1`.
+*
+*   lesson/<lesson>/scenes/<scene>/steps/<step>/structure        the step's illustration
+*   lesson/<lesson>/scenes/<scene>/steps/<step>/illustrations/0  its further ones
+*   lesson/<lesson>/codeFiles/<file>/recipe | structure | illustrations/0
+*   notebooks/<notebook>/cells/<cell>/diagram | animation | question/… | options/<o>/… | evaluation/… | attempts/<e>/…
+*   pins/illustrations/<pin> · pins/animations/<pin>
+*   made/<id>                                                    made on this page, not kept yet
+*   visuals/<id>                                                 made in a learning plan's activity
+*
+* Each segment is URI-encoded; a scene, step, file or cell is named by its id, or by its position. Read-only, and no
+* copy or index of the content is kept: both kinds of reference end at the same stored JSON (for the open lesson, the
+* very object on screen), so what is returned is not to be changed.
+*/
+var enc = encodeURIComponent;
+var dec = (s) => {
+	try {
+		return decodeURIComponent(s);
+	} catch {
+		return s;
+	}
+};
+/** A store that can't be read (a private window) holds nothing. */
+var quiet$1 = (p, none) => p.catch(() => none);
+/** An address with scenes, steps, files and cells named by position turned into the one that names them by id. */
+function byId(root, address) {
+	const seg = address.split("/");
+	let at = root;
+	const name = (list, i) => {
+		const entries = Array.isArray(list) ? list : [], token = dec(seg[i] ?? "");
+		at = entries.find((e) => e?.id === token);
+		if (at || !/^\d+$/.test(token)) return;
+		at = entries[Number(token)];
+		if (typeof at?.id === "string" && at.id && entries.find((e) => e?.id === at.id) === at) seg[i] = enc(at.id);
+	};
+	if (![
+		"scenes",
+		"codeFiles",
+		"cells"
+	].includes(seg[0])) return address;
+	name(at?.[seg[0]], 1);
+	if (seg[0] === "scenes" && seg[2] === "steps") name(at?.steps, 3);
+	return seg.join("/");
+}
+function createVisualResolver(src) {
+	const found = (slot, base) => {
+		const id = visualIdOf(slot?.content);
+		if (!slot || !id) return null;
+		const from = slot.content.copiedFrom;
+		return {
+			id,
+			kind: slot.kind,
+			address: `${base}/${slot.address}`,
+			content: slot.content,
+			...isVisualId(from) ? { copiedFrom: from } : {}
+		};
+	};
+	const illustrationPin = (r) => found(r ? {
+		address: enc(r.id),
+		kind: "illustration",
+		content: r.diagram
+	} : void 0, "pins/illustrations");
+	const animationPin = (r) => found(r ? {
+		address: enc(r.id),
+		kind: "animation",
+		content: r.animation
+	} : void 0, "pins/animations");
+	const generated = (id) => {
+		const g = generatedVisual(id);
+		return found(g ? {
+			address: id,
+			...g
+		} : void 0, "made");
+	};
+	const inActivity = async (id) => {
+		const v = await quiet$1(src.activities.get(id), null);
+		return found(v ? {
+			address: id,
+			kind: v.kind,
+			content: v.content
+		} : void 0, "visuals");
+	};
+	const inLesson = async (id, address) => {
+		const open = src.openLesson(), spec = open?.id === id ? open.spec : await quiet$1(src.lesson(id), null), at = byId(spec, address);
+		return found(lessonVisuals(spec).find((s) => s.address === at), `lesson/${enc(id)}`);
+	};
+	/** The open lesson first, then what this browser keeps, then the other lessons. */
+	async function byVisualId(id) {
+		const is = (s) => s.content.id === id, open = src.openLesson();
+		const here = open && found(lessonVisuals(open.spec).find(is), `lesson/${enc(open.id)}`);
+		if (here) return here;
+		const pinned = id.startsWith("illustration-") ? illustrationPin((await quiet$1(src.illustrations.all(), [])).find((r) => r.diagram.id === id)) : animationPin((await quiet$1(src.animations.all(), [])).find((r) => r.animation.id === id));
+		if (pinned) return pinned;
+		for (const nb of await quiet$1(src.notebooks.list(), [])) {
+			const kept = found(notebookVisuals(nb).find(is), `notebooks/${enc(nb.id)}`);
+			if (kept) return kept;
+		}
+		const fresh = generated(id) ?? await inActivity(id);
+		if (fresh) return fresh;
+		const at = id.startsWith("illustration-") ? await quiet$1(src.locate(id), null) : null;
+		const there = at && await inLesson(at.lesson, at.address);
+		return there?.id === id ? there : null;
+	}
+	async function byAddress(address) {
+		const [place, a = "", b = "", ...rest] = address.split("/"), inner = [b, ...rest].join("/");
+		switch (place) {
+			case "lesson": return inLesson(dec(a), inner);
+			case "notebooks": {
+				const nb = await quiet$1(src.notebooks.get(dec(a)), null), at = byId(nb, inner);
+				return nb && found(notebookVisuals(nb).find((s) => s.address === at), `notebooks/${enc(nb.id)}`);
+			}
+			case "pins": return rest.length ? null : a === "illustrations" ? illustrationPin(await quiet$1(src.illustrations.get(dec(b)), null)) : a === "animations" ? animationPin(await quiet$1(src.animations.get(dec(b)), null)) : null;
+			case "made": return b ? null : generated(a);
+			case "visuals": return b ? null : inActivity(a);
+			default: return null;
+		}
+	}
+	return async (reference) => {
+		const cut = reference.indexOf("#"), whole = cut < 0 ? reference : reference.slice(0, cut), element = cut < 0 ? "" : reference.slice(cut + 1);
+		const visual = isVisualId(whole) ? await byVisualId(whole) : await byAddress(whole);
+		if (!visual || !element) return visual;
+		const drawn = normalizeDiagram(visual.kind === "animation" ? visual.content.scene : visual.content);
+		const own = drawn.addresses.get(element) ?? (drawn.connections.has(element) ? element : null);
+		return own ? {
+			...visual,
+			element: own
+		} : null;
+	};
+}
+async function json(url) {
+	const r = await fetch(url);
+	return r.ok ? r.json() : null;
+}
+/** The app's own: the open lesson, the built-in lessons, and this browser's stores. Null when nothing is there. */
+var resolveVisual = createVisualResolver({
+	openLesson: () => state.lessonSpec ? {
+		id: lessonId(),
+		spec: state.lessonSpec
+	} : null,
+	async lesson(id) {
+		const spec = await json(`/scenes/${enc(id)}`);
+		if (spec) stampLesson(spec, id);
+		return spec;
+	},
+	locate: async (id) => await json(`/api/visuals/${enc(id)}`),
+	illustrations: illustrationStore,
+	animations: animationStore,
+	notebooks: notebookStore,
+	activities: visualStore
+});
+/** The tool's arguments, or null when there is nothing to do with them. */
+function visualCall(args) {
+	const a = args ?? {}, action = String(a.action ?? "").trim().toLowerCase();
+	if (action === "create") {
+		const topic = String(a.topic ?? "").trim();
+		return topic ? {
+			action,
+			kind: String(a.kind ?? "").trim().toLowerCase() === "animation" ? "animation" : "illustration",
+			topic,
+			diagram: String(a.diagram ?? "").trim(),
+			code: a.code === true
+		} : null;
+	}
+	if (action !== "show" && action !== "compare") return null;
+	const ids = [...new Set((Array.isArray(a.ids) ? a.ids : []).map((x) => String(x).trim().split("#")[0]).filter(isVisualId))].slice(0, 3);
+	return ids.length ? {
+		action,
+		ids
+	} : null;
+}
+/** An illustration and an animation have a tab each, and only one tab shows: a lone animation floats over the main
+*  view beside the illustrations, so both can be seen. */
+var floats = (kinds) => kinds.filter((k) => k === "animation").length === 1 && kinds.includes("illustration");
+var line = (s, max) => s.replace(/\s+/g, " ").replace(/"/g, "'").trim().slice(0, max);
+/** The turn that tells the tutor its visuals are there. `last`: no more by itself after this one. */
+function visualsTurn(results, last = false) {
+	const here = results.filter((r) => !r.problem), not = results.filter((r) => r.problem);
+	const lines = ["[App state, not written by the learner: the visuals you asked for]"];
+	for (const r of here) lines.push(`- On screen: ${r.kind} "${line(r.title, 160)}" (${r.id}).${r.takeaway ? ` ${line(r.takeaway, 300)}` : ""}`);
+	for (const r of not) lines.push(`- Not shown: ${r.kind} "${line(r.title, 160)}": ${line(r.problem, 200)}`);
+	lines.push(here.length ? "Go on teaching from what is on screen now (its content is in the context): point out what matters in it for what the learner is after, then ask them one question about it and wait. Do not announce that it is ready, and do not repeat what you said before it." : "Nothing could be shown. Say so in one short sentence and go on in words, or try a simpler visual once.");
+	if (last) lines.push("Do not ask for another visual in this reply: it is the learner's turn after it.");
+	return lines.join("\n");
+}
+//#endregion
+//#region src/visual-tools.ts
+/**
+* Doing what the tutor's `visuals` tool asks (visual-request.ts): illustrations and animations made by the experts that
+* make them everywhere else, and shown in the Code panel's own Illustration and Animation tabs. One shown before is read
+* back by its id with resolveVisual(), wherever it is kept.
+*/
+var titleOf = (c, kind) => String(c.title ?? (kind === "animation" ? "Animation" : "Illustration"));
+/** The cards opened here, by visual id: one shown again replaces its card. */
+var cards = /* @__PURE__ */ new Map();
+function openCard(v, float) {
+	const host = document.getElementById("viewport"), plan = planAnimation(v.content);
+	if (!host || !plan.steps.length) return null;
+	const before = cards.get(v.id);
+	if (before && !before.closed) before.close(true);
+	const card = openAnimationOverlay(host, plan, placeInView(host), { at: animationPlaceNow() });
+	cards.set(v.id, card);
+	if (!float) dockAnimation(card);
+	return card;
+}
+/** Put visuals on screen. `add`: beside the illustrations already on the tab, else in their place. The last animation's card. */
+function place$1(list, add) {
+	const float = floats(list.map((v) => v.kind));
+	let card = null;
+	for (const v of list) if (v.kind === "animation") card = openCard(v, float) ?? card;
+	const drawn = list.filter((v) => v.kind === "illustration").map((v) => v.content);
+	if (drawn.length) {
+		const ids = new Set(drawn.map((d) => d.id));
+		showIllustrations([...add ? illustrationsShown().filter((d) => !ids.has(d.id)) : [], ...drawn].slice(-4), drawn[0]);
+	}
+	return card;
+}
+/** Show visuals by id: what is on screen, and which could not be found. */
+async function showVisuals(ids, play = true) {
+	const found = await Promise.all(ids.map((id) => resolveVisual(id).catch(() => null)));
+	const card = place$1(found.filter((v) => !!v), false);
+	if (card && play && ids.length === 1) await replayAnimation(card);
+	return ids.map((id, i) => {
+		const v = found[i], kind = v?.kind ?? (id.startsWith("animation-") ? "animation" : "illustration");
+		return v ? {
+			id,
+			kind,
+			title: titleOf(v.content, kind)
+		} : {
+			id,
+			kind,
+			title: id,
+			problem: "it is no longer kept in this browser"
+		};
+	});
+}
+/** What a visual is made from besides its topic: the lesson, and what it is for (an activity's instructions). */
+function contextOf(about) {
+	const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+	return [
+		`Lesson: ${state.lessonSpec?.title ?? ""}`,
+		`Scene: ${scene?.title ?? ""}`,
+		about
+	].filter(Boolean).join("\n");
+}
+async function make(call, about) {
+	const file = call.code ? codeView()?.file : void 0, context = contextOf(about);
+	const code = file ? {
+		code: {
+			path: file.path,
+			lines: file.source.split("\n")
+		},
+		structure: file.structure
+	} : {};
+	if (call.kind === "animation") {
+		const got = await requestAnimation({
+			topic: call.topic,
+			context,
+			...code
+		});
+		const content = got.plan?.source;
+		return content ? {
+			id: String(content.id),
+			kind: "animation",
+			content
+		} : got.reason ?? "no animation came back";
+	}
+	const preset = illustrationPreset(call.diagram);
+	const got = await requestDiagram({
+		topic: visualTopic(call.topic, preset, !!file),
+		context,
+		...code,
+		...preset ? {} : { kinds: ILLUSTRATION_KINDS }
+	});
+	return "reason" in got ? got.reason : {
+		id: got.diagram.id,
+		kind: "illustration",
+		content: got.diagram,
+		takeaway: got.takeaway
+	};
+}
+/**
+* An animation made now on `topic` and docked in the Code panel's Animation tab, then played (its card's notebook
+* button keeps it). Its visual id, or why there is none.
+*/
+async function animateInTab(topic, about) {
+	const got = await make({
+		action: "create",
+		kind: "animation",
+		topic,
+		diagram: "",
+		code: false
+	}, about);
+	if (typeof got === "string") return { problem: got };
+	const card = openCard(got, false);
+	if (!card) return { problem: "The animation had nothing to show." };
+	await quiet();
+	if (!card.closed) replayAnimation(card);
+	return { id: got.id };
+}
+/** Nothing being said: the animation's words wait for the reply before it. At most a minute. */
+async function quiet() {
+	for (let i = 0; i < 120 && window.algebenchTTSActive?.(); i++) await new Promise((r) => setTimeout(r, 500));
+}
+/**
+* Do a reply's calls, in order. `about`: what they are for, for the experts. `wanted`: whether the learner is still
+* where they were asked for; when not, what was made is kept but not put over what they look at now.
+*/
+async function runVisuals(calls, about, wanted) {
+	const out = [], made = [];
+	const creates = calls.filter((c) => c.action === "create").slice(0, 2);
+	for (const { call, got } of await Promise.all(creates.map(async (call) => ({
+		call,
+		got: await make(call, about)
+	})))) {
+		if (typeof got === "string") {
+			out.push({
+				kind: call.kind,
+				title: call.topic,
+				problem: got
+			});
+			continue;
+		}
+		made.push(got);
+		out.push({
+			id: got.id,
+			kind: got.kind,
+			title: titleOf(got.content, got.kind),
+			...got.takeaway ? { takeaway: got.takeaway } : {}
+		});
+	}
+	if (!wanted()) return out;
+	const card = made.length ? place$1(made, true) : null;
+	if (card) {
+		await quiet();
+		if (wanted() && !card.closed) await replayAnimation(card);
+	}
+	for (const c of calls) if (c.action !== "create") out.push(...await showVisuals(c.ids));
+	return out;
+}
+//#endregion
+//#region src/presentation-chips.ts
+/** The latest walk-through's chips: one set at a time, for the step it was about. */
+var latest = null;
 var repaint = () => {};
-/** How the prompts row is drawn again when the chip changes. */
-function onQuickCheckChange(fn) {
+/** How the prompts row is drawn again when a chip changes. */
+function onPresentationChipsChange(fn) {
 	repaint = fn;
 }
-/** A walk-through has played: its Quick check is offered (replacing the last one's). */
-function offerQuickCheck(asked, said) {
+/** A walk-through has played: its chips are offered (replacing the last one's). */
+function offerPresentationChips(asked, said) {
 	if (!said.trim()) return;
-	check = {
+	latest = {
 		asked,
 		said,
 		scene: state.currentSceneIndex,
 		step: state.currentStepIndex,
-		writing: false
+		check: { writing: false },
+		animation: { writing: false }
 	};
 	repaint();
 }
-async function ask$1(c) {
-	if (c.writing) return;
-	if (c.cell && !questionGone(c.cell) && await openQuestion(c.cell, c.notebook)) return;
+/** Open what `m` made, else make it (again, when it was deleted). */
+async function openOrMake(m, make, failed) {
+	if (m.writing) return;
+	if (m.cell && !questionGone(m.cell) && await openQuestion(m.cell, m.notebook)) return;
 	if (busyOps().size) {
-		c.note = "The notebook is busy: try again in a moment";
+		m.note = "The notebook is busy: try again in a moment";
 		repaint();
 		return;
 	}
-	Object.assign(c, {
+	Object.assign(m, {
 		writing: true,
 		cell: void 0,
 		notebook: void 0,
@@ -59796,29 +60216,39 @@ async function ask$1(c) {
 	});
 	repaint();
 	showNotebook();
-	const cell = await nextQuestion({
-		kind: "single",
-		check: true,
-		focus: quickCheckFocus(c.asked, c.said)
-	}).catch(() => null);
-	c.writing = false;
-	if (!cell) c.note = "The question could not be written: click to try again";
+	const cell = await make().catch(() => null);
+	m.writing = false;
+	if (!cell) m.note = failed;
 	else {
-		c.cell = cell.id;
+		m.cell = cell.id;
 		const nb = activeNotebook()?.id;
-		if (nb) c.notebook = nb;
+		if (nb) m.notebook = nb;
 		showNotebook(cell.id);
 	}
 	repaint();
 }
-/** The chip, first in the suggested prompts; null when there is none for the step on screen. It reads as a plan step's
-*  question row (plan-questions.ts): a pill saying how it stands, in the same colours, and the way to it. */
-function quickCheckChip() {
-	const c = check;
-	if (!c || c.scene !== state.currentSceneIndex || c.step !== state.currentStepIndex) return null;
+function chip(kind, pill, tone, link, title, m, onClick) {
 	const btn = document.createElement("button");
 	btn.type = "button";
-	btn.className = "preset-prompt-btn preset-quick-check";
+	btn.className = `preset-prompt-btn preset-presentation-chip preset-${kind}`;
+	const p = document.createElement("span");
+	p.className = `plan-outcome plan-outcome-${tone}`;
+	p.textContent = pill;
+	const l = document.createElement("span");
+	l.className = "presentation-chip-link";
+	if (m.writing) l.innerHTML = "<span class=\"presentation-chip-spin\" aria-hidden=\"true\"></span>";
+	l.append(link);
+	btn.append(p, l);
+	btn.title = !m.writing && m.note ? m.note : title;
+	if (m.writing) {
+		btn.classList.add("writing");
+		btn.disabled = true;
+	}
+	btn.addEventListener("click", onClick);
+	return btn;
+}
+function checkChip(p) {
+	const c = p.check;
 	const [pill, tone, link, title] = c.writing ? [
 		"Quick check",
 		"pending",
@@ -59850,26 +60280,59 @@ function quickCheckChip() {
 		"Go to the question",
 		"Show the quick check waiting for your answer in the notebook"
 	];
-	const p = document.createElement("span");
-	p.className = `plan-outcome plan-outcome-${tone}`;
-	p.textContent = pill;
-	const l = document.createElement("span");
-	l.className = "quick-check-link";
-	if (c.writing) l.innerHTML = "<span class=\"quick-check-spin\" aria-hidden=\"true\"></span>";
-	l.append(link);
-	btn.append(p, l);
-	btn.title = !c.writing && c.note ? c.note : title;
-	if (c.writing) {
-		btn.classList.add("writing");
-		btn.disabled = true;
-	}
-	btn.addEventListener("click", () => void ask$1(c));
-	return btn;
+	return chip("quick-check", pill, tone, link, title, c, () => void openOrMake(c, () => nextQuestion({
+		kind: "single",
+		check: true,
+		focus: quickCheckFocus(p.asked, p.said)
+	}), "The question could not be written: click to try again"));
+}
+/** Show the animation in the Animation tab, else make it there (again, when it is no longer kept). */
+async function showOrAnimate(p) {
+	const a = p.animation;
+	if (a.writing) return;
+	if (a.visual && !(await showVisuals([a.visual], false))[0]?.problem) return;
+	Object.assign(a, {
+		writing: true,
+		visual: void 0,
+		note: void 0
+	});
+	repaint();
+	const got = await animateInTab(animationTopic(p.asked), animationFocus(p.said)).catch((e) => ({ problem: e.message }));
+	a.writing = false;
+	if ("id" in got) a.visual = got.id;
+	else a.note = "The animation could not be made: click to try again";
+	repaint();
+}
+function animationChip(p) {
+	const a = p.animation;
+	const [pill, tone, link, title] = a.writing ? [
+		"Animation",
+		"pending",
+		"Animating…",
+		"Making an animation of this walk-through"
+	] : !a.visual ? [
+		"Animation",
+		"pending",
+		"Animate it",
+		"An animation of what this walk-through explained, in the Animation tab"
+	] : [
+		"🎬 Animation",
+		"made",
+		"See the animation",
+		"Show the animation of this walk-through in the Animation tab (its notebook button keeps it)"
+	];
+	return chip("animate", pill, tone, link, title, a, () => void showOrAnimate(p));
+}
+/** The chips, first in the suggested prompts; none when the step on screen is not the one the walk-through was about. */
+function presentationChips() {
+	const p = latest;
+	if (!p || p.scene !== state.currentSceneIndex || p.step !== state.currentStepIndex) return [];
+	return [checkChip(p), animationChip(p)];
 }
 if (typeof window !== "undefined") window.addEventListener(JUDGED_EVENT, (e) => {
 	const a = e.detail;
-	if (!check || a?.source !== "notebook" || !a.cell || a.cell !== check.cell) return;
-	check.tone = quickCheckTone(a.score);
+	if (!latest || a?.source !== "notebook" || !a.cell || a.cell !== latest.check.cell) return;
+	latest.check.tone = quickCheckTone(a.score);
 	repaint();
 });
 //#endregion
@@ -59964,14 +60427,14 @@ function setupStepPlayer() {
 		const s = slider(), first = opening;
 		opening = false;
 		if (first && s && s.value <= s.min && sceneHasCode()) return presenterOn() ? () => presentQuestion(DESCRIBE_PROBLEM.prompt, { narrating: true }).then((said) => {
-			offerQuickCheck("", said ?? "");
+			offerPresentationChips("", said ?? "");
 			return true;
 		}) : describeProblem;
 		return presenterOn() ? () => presentQuestion(NARRATE_PRESENTING, {
 			joinHistory: false,
 			narrating: true
 		}).then((said) => {
-			offerQuickCheck("", said ?? "");
+			offerPresentationChips("", said ?? "");
 			return true;
 		}) : null;
 	});
@@ -64237,397 +64700,6 @@ var setActivitySource = (s) => {
 	source = s;
 };
 var activitySource = () => source;
-/** The tool's arguments, or null when there is nothing to do with them. */
-function visualCall(args) {
-	const a = args ?? {}, action = String(a.action ?? "").trim().toLowerCase();
-	if (action === "create") {
-		const topic = String(a.topic ?? "").trim();
-		return topic ? {
-			action,
-			kind: String(a.kind ?? "").trim().toLowerCase() === "animation" ? "animation" : "illustration",
-			topic,
-			diagram: String(a.diagram ?? "").trim(),
-			code: a.code === true
-		} : null;
-	}
-	if (action !== "show" && action !== "compare") return null;
-	const ids = [...new Set((Array.isArray(a.ids) ? a.ids : []).map((x) => String(x).trim().split("#")[0]).filter(isVisualId))].slice(0, 3);
-	return ids.length ? {
-		action,
-		ids
-	} : null;
-}
-/** An illustration and an animation have a tab each, and only one tab shows: a lone animation floats over the main
-*  view beside the illustrations, so both can be seen. */
-var floats = (kinds) => kinds.filter((k) => k === "animation").length === 1 && kinds.includes("illustration");
-var line = (s, max) => s.replace(/\s+/g, " ").replace(/"/g, "'").trim().slice(0, max);
-/** The turn that tells the tutor its visuals are there. `last`: no more by itself after this one. */
-function visualsTurn(results, last = false) {
-	const here = results.filter((r) => !r.problem), not = results.filter((r) => r.problem);
-	const lines = ["[App state, not written by the learner: the visuals you asked for]"];
-	for (const r of here) lines.push(`- On screen: ${r.kind} "${line(r.title, 160)}" (${r.id}).${r.takeaway ? ` ${line(r.takeaway, 300)}` : ""}`);
-	for (const r of not) lines.push(`- Not shown: ${r.kind} "${line(r.title, 160)}": ${line(r.problem, 200)}`);
-	lines.push(here.length ? "Go on teaching from what is on screen now (its content is in the context): point out what matters in it for what the learner is after, then ask them one question about it and wait. Do not announce that it is ready, and do not repeat what you said before it." : "Nothing could be shown. Say so in one short sentence and go on in words, or try a simpler visual once.");
-	if (last) lines.push("Do not ask for another visual in this reply: it is the learner's turn after it.");
-	return lines.join("\n");
-}
-//#endregion
-//#region src/visual-store.ts
-var DB_NAME$2 = "algebench-visuals";
-var DB_VERSION$2 = 1;
-var STORE$2 = "visuals";
-function promised$2(req) {
-	return new Promise((resolve, reject) => {
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
-	});
-}
-function done$2(tx) {
-	return new Promise((resolve, reject) => {
-		tx.oncomplete = () => resolve();
-		tx.onerror = () => reject(tx.error);
-		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
-	});
-}
-var usable = (r) => {
-	const o = r;
-	return !!o && typeof o.id === "string" && (o.kind === "illustration" || o.kind === "animation") && !!o.content && o.content.id === o.id;
-};
-function createVisualStore(factory = globalThis.indexedDB) {
-	let db = null;
-	const conn = () => {
-		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
-		db ??= (() => {
-			const req = factory.open(DB_NAME$2, DB_VERSION$2);
-			req.onupgradeneeded = () => {
-				if (!req.result.objectStoreNames.contains(STORE$2)) req.result.createObjectStore(STORE$2, { keyPath: "id" });
-			};
-			return promised$2(req);
-		})().then((d) => {
-			d.onversionchange = () => {
-				d.close();
-				db = null;
-			};
-			d.onclose = () => {
-				db = null;
-			};
-			return d;
-		}, (e) => {
-			db = null;
-			throw e;
-		});
-		return db;
-	};
-	return {
-		async get(id) {
-			const r = await promised$2((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).get(id));
-			return usable(r) ? r : null;
-		},
-		async save(visual) {
-			const tx = (await conn()).transaction(STORE$2, "readwrite");
-			tx.objectStore(STORE$2).put(visual);
-			await done$2(tx);
-		},
-		async delete(ids) {
-			if (!ids.length) return;
-			const tx = (await conn()).transaction(STORE$2, "readwrite");
-			for (const id of ids) tx.objectStore(STORE$2).delete(id);
-			await done$2(tx);
-		}
-	};
-}
-/** The one store the app uses. */
-var visualStore = createVisualStore();
-//#endregion
-//#region src/visual-resolver.ts
-/**
-* Read an illustration or an animation by reference, wherever it is kept (docs/visual-identity.md). A reference is an
-* id (`illustration-…`, `animation-…`) or an address, and either may go on to an element: `<reference>#buckets.2.n1`.
-*
-*   lesson/<lesson>/scenes/<scene>/steps/<step>/structure        the step's illustration
-*   lesson/<lesson>/scenes/<scene>/steps/<step>/illustrations/0  its further ones
-*   lesson/<lesson>/codeFiles/<file>/recipe | structure | illustrations/0
-*   notebooks/<notebook>/cells/<cell>/diagram | animation | question/… | options/<o>/… | evaluation/… | attempts/<e>/…
-*   pins/illustrations/<pin> · pins/animations/<pin>
-*   made/<id>                                                    made on this page, not kept yet
-*   visuals/<id>                                                 made in a learning plan's activity
-*
-* Each segment is URI-encoded; a scene, step, file or cell is named by its id, or by its position. Read-only, and no
-* copy or index of the content is kept: both kinds of reference end at the same stored JSON (for the open lesson, the
-* very object on screen), so what is returned is not to be changed.
-*/
-var enc = encodeURIComponent;
-var dec = (s) => {
-	try {
-		return decodeURIComponent(s);
-	} catch {
-		return s;
-	}
-};
-/** A store that can't be read (a private window) holds nothing. */
-var quiet$1 = (p, none) => p.catch(() => none);
-/** An address with scenes, steps, files and cells named by position turned into the one that names them by id. */
-function byId(root, address) {
-	const seg = address.split("/");
-	let at = root;
-	const name = (list, i) => {
-		const entries = Array.isArray(list) ? list : [], token = dec(seg[i] ?? "");
-		at = entries.find((e) => e?.id === token);
-		if (at || !/^\d+$/.test(token)) return;
-		at = entries[Number(token)];
-		if (typeof at?.id === "string" && at.id && entries.find((e) => e?.id === at.id) === at) seg[i] = enc(at.id);
-	};
-	if (![
-		"scenes",
-		"codeFiles",
-		"cells"
-	].includes(seg[0])) return address;
-	name(at?.[seg[0]], 1);
-	if (seg[0] === "scenes" && seg[2] === "steps") name(at?.steps, 3);
-	return seg.join("/");
-}
-function createVisualResolver(src) {
-	const found = (slot, base) => {
-		const id = visualIdOf(slot?.content);
-		if (!slot || !id) return null;
-		const from = slot.content.copiedFrom;
-		return {
-			id,
-			kind: slot.kind,
-			address: `${base}/${slot.address}`,
-			content: slot.content,
-			...isVisualId(from) ? { copiedFrom: from } : {}
-		};
-	};
-	const illustrationPin = (r) => found(r ? {
-		address: enc(r.id),
-		kind: "illustration",
-		content: r.diagram
-	} : void 0, "pins/illustrations");
-	const animationPin = (r) => found(r ? {
-		address: enc(r.id),
-		kind: "animation",
-		content: r.animation
-	} : void 0, "pins/animations");
-	const generated = (id) => {
-		const g = generatedVisual(id);
-		return found(g ? {
-			address: id,
-			...g
-		} : void 0, "made");
-	};
-	const inActivity = async (id) => {
-		const v = await quiet$1(src.activities.get(id), null);
-		return found(v ? {
-			address: id,
-			kind: v.kind,
-			content: v.content
-		} : void 0, "visuals");
-	};
-	const inLesson = async (id, address) => {
-		const open = src.openLesson(), spec = open?.id === id ? open.spec : await quiet$1(src.lesson(id), null), at = byId(spec, address);
-		return found(lessonVisuals(spec).find((s) => s.address === at), `lesson/${enc(id)}`);
-	};
-	/** The open lesson first, then what this browser keeps, then the other lessons. */
-	async function byVisualId(id) {
-		const is = (s) => s.content.id === id, open = src.openLesson();
-		const here = open && found(lessonVisuals(open.spec).find(is), `lesson/${enc(open.id)}`);
-		if (here) return here;
-		const pinned = id.startsWith("illustration-") ? illustrationPin((await quiet$1(src.illustrations.all(), [])).find((r) => r.diagram.id === id)) : animationPin((await quiet$1(src.animations.all(), [])).find((r) => r.animation.id === id));
-		if (pinned) return pinned;
-		for (const nb of await quiet$1(src.notebooks.list(), [])) {
-			const kept = found(notebookVisuals(nb).find(is), `notebooks/${enc(nb.id)}`);
-			if (kept) return kept;
-		}
-		const fresh = generated(id) ?? await inActivity(id);
-		if (fresh) return fresh;
-		const at = id.startsWith("illustration-") ? await quiet$1(src.locate(id), null) : null;
-		const there = at && await inLesson(at.lesson, at.address);
-		return there?.id === id ? there : null;
-	}
-	async function byAddress(address) {
-		const [place, a = "", b = "", ...rest] = address.split("/"), inner = [b, ...rest].join("/");
-		switch (place) {
-			case "lesson": return inLesson(dec(a), inner);
-			case "notebooks": {
-				const nb = await quiet$1(src.notebooks.get(dec(a)), null), at = byId(nb, inner);
-				return nb && found(notebookVisuals(nb).find((s) => s.address === at), `notebooks/${enc(nb.id)}`);
-			}
-			case "pins": return rest.length ? null : a === "illustrations" ? illustrationPin(await quiet$1(src.illustrations.get(dec(b)), null)) : a === "animations" ? animationPin(await quiet$1(src.animations.get(dec(b)), null)) : null;
-			case "made": return b ? null : generated(a);
-			case "visuals": return b ? null : inActivity(a);
-			default: return null;
-		}
-	}
-	return async (reference) => {
-		const cut = reference.indexOf("#"), whole = cut < 0 ? reference : reference.slice(0, cut), element = cut < 0 ? "" : reference.slice(cut + 1);
-		const visual = isVisualId(whole) ? await byVisualId(whole) : await byAddress(whole);
-		if (!visual || !element) return visual;
-		const drawn = normalizeDiagram(visual.kind === "animation" ? visual.content.scene : visual.content);
-		const own = drawn.addresses.get(element) ?? (drawn.connections.has(element) ? element : null);
-		return own ? {
-			...visual,
-			element: own
-		} : null;
-	};
-}
-async function json(url) {
-	const r = await fetch(url);
-	return r.ok ? r.json() : null;
-}
-/** The app's own: the open lesson, the built-in lessons, and this browser's stores. Null when nothing is there. */
-var resolveVisual = createVisualResolver({
-	openLesson: () => state.lessonSpec ? {
-		id: lessonId(),
-		spec: state.lessonSpec
-	} : null,
-	async lesson(id) {
-		const spec = await json(`/scenes/${enc(id)}`);
-		if (spec) stampLesson(spec, id);
-		return spec;
-	},
-	locate: async (id) => await json(`/api/visuals/${enc(id)}`),
-	illustrations: illustrationStore,
-	animations: animationStore,
-	notebooks: notebookStore,
-	activities: visualStore
-});
-//#endregion
-//#region src/visual-tools.ts
-/**
-* Doing what the tutor's `visuals` tool asks (visual-request.ts): illustrations and animations made by the experts that
-* make them everywhere else, and shown in the Code panel's own Illustration and Animation tabs. One shown before is read
-* back by its id with resolveVisual(), wherever it is kept.
-*/
-var titleOf = (c, kind) => String(c.title ?? (kind === "animation" ? "Animation" : "Illustration"));
-/** The cards opened here, by visual id: one shown again replaces its card. */
-var cards = /* @__PURE__ */ new Map();
-function openCard(v, float) {
-	const host = document.getElementById("viewport"), plan = planAnimation(v.content);
-	if (!host || !plan.steps.length) return null;
-	const before = cards.get(v.id);
-	if (before && !before.closed) before.close(true);
-	const card = openAnimationOverlay(host, plan, placeInView(host), { at: animationPlaceNow() });
-	cards.set(v.id, card);
-	if (!float) dockAnimation(card);
-	return card;
-}
-/** Put visuals on screen. `add`: beside the illustrations already on the tab, else in their place. The last animation's card. */
-function place$1(list, add) {
-	const float = floats(list.map((v) => v.kind));
-	let card = null;
-	for (const v of list) if (v.kind === "animation") card = openCard(v, float) ?? card;
-	const drawn = list.filter((v) => v.kind === "illustration").map((v) => v.content);
-	if (drawn.length) {
-		const ids = new Set(drawn.map((d) => d.id));
-		showIllustrations([...add ? illustrationsShown().filter((d) => !ids.has(d.id)) : [], ...drawn].slice(-4), drawn[0]);
-	}
-	return card;
-}
-/** Show visuals by id: what is on screen, and which could not be found. */
-async function showVisuals(ids, play = true) {
-	const found = await Promise.all(ids.map((id) => resolveVisual(id).catch(() => null)));
-	const card = place$1(found.filter((v) => !!v), false);
-	if (card && play && ids.length === 1) await replayAnimation(card);
-	return ids.map((id, i) => {
-		const v = found[i], kind = v?.kind ?? (id.startsWith("animation-") ? "animation" : "illustration");
-		return v ? {
-			id,
-			kind,
-			title: titleOf(v.content, kind)
-		} : {
-			id,
-			kind,
-			title: id,
-			problem: "it is no longer kept in this browser"
-		};
-	});
-}
-/** What a visual is made from besides its topic: the lesson, and what it is for (an activity's instructions). */
-function contextOf(about) {
-	const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
-	return [
-		`Lesson: ${state.lessonSpec?.title ?? ""}`,
-		`Scene: ${scene?.title ?? ""}`,
-		about
-	].filter(Boolean).join("\n");
-}
-async function make(call, about) {
-	const file = call.code ? codeView()?.file : void 0, context = contextOf(about);
-	const code = file ? {
-		code: {
-			path: file.path,
-			lines: file.source.split("\n")
-		},
-		structure: file.structure
-	} : {};
-	if (call.kind === "animation") {
-		const got = await requestAnimation({
-			topic: call.topic,
-			context,
-			...code
-		});
-		const content = got.plan?.source;
-		return content ? {
-			id: String(content.id),
-			kind: "animation",
-			content
-		} : got.reason ?? "no animation came back";
-	}
-	const preset = illustrationPreset(call.diagram);
-	const got = await requestDiagram({
-		topic: visualTopic(call.topic, preset, !!file),
-		context,
-		...code,
-		...preset ? {} : { kinds: ILLUSTRATION_KINDS }
-	});
-	return "reason" in got ? got.reason : {
-		id: got.diagram.id,
-		kind: "illustration",
-		content: got.diagram,
-		takeaway: got.takeaway
-	};
-}
-/** Nothing being said: the animation's words wait for the reply before it. At most a minute. */
-async function quiet() {
-	for (let i = 0; i < 120 && window.algebenchTTSActive?.(); i++) await new Promise((r) => setTimeout(r, 500));
-}
-/**
-* Do a reply's calls, in order. `about`: what they are for, for the experts. `wanted`: whether the learner is still
-* where they were asked for; when not, what was made is kept but not put over what they look at now.
-*/
-async function runVisuals(calls, about, wanted) {
-	const out = [], made = [];
-	const creates = calls.filter((c) => c.action === "create").slice(0, 2);
-	for (const { call, got } of await Promise.all(creates.map(async (call) => ({
-		call,
-		got: await make(call, about)
-	})))) {
-		if (typeof got === "string") {
-			out.push({
-				kind: call.kind,
-				title: call.topic,
-				problem: got
-			});
-			continue;
-		}
-		made.push(got);
-		out.push({
-			id: got.id,
-			kind: got.kind,
-			title: titleOf(got.content, got.kind),
-			...got.takeaway ? { takeaway: got.takeaway } : {}
-		});
-	}
-	if (!wanted()) return out;
-	const card = made.length ? place$1(made, true) : null;
-	if (card) {
-		await quiet();
-		if (wanted() && !card.closed) await replayAnimation(card);
-	}
-	for (const c of calls) if (c.action !== "create") out.push(...await showVisuals(c.ids));
-	return out;
-}
 var MAX_INTENT_CHARS = 2e3;
 function scenesOf(lesson) {
 	const l = lesson;
@@ -65298,15 +65370,14 @@ function usePrompt(text, e, display, takesOver = false, mode) {
 		sendChatMessage$1(text, display ? { display } : void 0);
 	}
 }
-onQuickCheckChange(() => setPresetPrompts$1(_presetPrompts));
+onPresentationChipsChange(() => setPresetPrompts$1(_presetPrompts));
 function setPresetPrompts$1(prompts) {
 	_presetPrompts = prompts || [];
 	const container = document.getElementById("preset-prompts");
 	if (!container) return;
 	container.innerHTML = "";
 	container.classList.remove("hidden");
-	const quick = quickCheckChip();
-	if (quick) container.appendChild(quick);
+	container.append(...presentationChips());
 	for (const text of _presetPrompts) {
 		const btn = document.createElement("button");
 		btn.className = "preset-prompt-btn";
@@ -66308,7 +66379,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 					}).then((said) => {
 						if (said) {
 							turn.text = said;
-							offerQuickCheck(question, said);
+							offerPresentationChips(question, said);
 							return;
 						}
 						if (said === "" && reply.text) {

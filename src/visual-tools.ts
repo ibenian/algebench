@@ -78,6 +78,20 @@ async function make(call: Extract<VisualCall, { action: 'create' }>, about: stri
     return 'reason' in got ? got.reason : { id: got.diagram.id, kind: 'illustration', content: got.diagram, takeaway: got.takeaway };
 }
 
+/**
+ * An animation made now on `topic` and docked in the Code panel's Animation tab, then played (its card's notebook
+ * button keeps it). Its visual id, or why there is none.
+ */
+export async function animateInTab(topic: string, about: string): Promise<{ id: string } | { problem: string }> {
+    const got = await make({ action: 'create', kind: 'animation', topic, diagram: '', code: false }, about);
+    if (typeof got === 'string') return { problem: got };
+    const card = openCard(got, false);
+    if (!card) return { problem: 'The animation had nothing to show.' };
+    await quiet();
+    if (!card.closed) void replayAnimation(card);
+    return { id: got.id };
+}
+
 /** Nothing being said: the animation's words wait for the reply before it. At most a minute. */
 async function quiet(): Promise<void> {
     for (let i = 0; i < 120 && window.algebenchTTSActive?.(); i++) await new Promise((r) => setTimeout(r, 500));
