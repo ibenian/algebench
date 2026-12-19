@@ -96,16 +96,22 @@ A step (`schemaVersion` 2) is what the learner does, or a plan of its own: exact
 
 ## Check questions
 
-An explanation step is finished by a check question: one very short single-choice question, only on that step's idea,
+An explanation step, or a visual-learning activity, is finished by a check question: one very short single-choice question, only on that step's idea,
 written into the notebook (`nextQuestion` with `check`, which replaces the objective's pattern with a brief for it).
 
-- **When.** With the AI guide on, once its explanation of the step is over (nothing said or shown for a moment), the
+- **When.** For a visual activity, once the tutor has shown and talked it through after Start (or Continue), when it has
+  none yet; one already gone through without it (before a reload, or left and come back to) gets it on being the
+  current step, once nothing is said or shown. With the AI guide on, once its explanation of the step is over (nothing said or shown for a moment), the
   question goes to the notebook. With the guide off, or at any time, the step's mark in the step list opens it; a step
   that has none yet gets one then. A mark that does this shows a pointer and a ring on hover. The current step's card
   shows it as a question row, as an assessment's questions show (a pill, and Go to / See the question); with none yet,
-  or its link broken before it was answered, it offers Ask the check question.
+  or its link broken before it was answered, a row of the same kind offers to ask it (Ask it).
 - **Kept with the step.** `activity.check` holds the question's cell and its notebook, saved with the plan: after a
   reload the link still finds it, opening that notebook when another one is active.
+- **Continue.** While a step is introduced (the guide's explanation of it, or a visual activity's first talk-through),
+  its card has Continue: it stops that (the reply awaited, the voice, the walk-through) and the check question comes
+  at once. Once the introduction is over, Continue goes away and the check question comes by itself. A visual
+  activity keeps only its Start, before it is started.
 - **Answered wrong:** the step's row turns red (`✗ Check question: not right yet`, `activity.check.missedAt`); it can be
   answered again. A question waiting for its first answer shows in the accent colour, one answered right in green.
 - **Answered right** (a score of 0.7 or more, as an assessment counts it): the step is done
@@ -130,7 +136,8 @@ it from its card; the tutor then teaches in the chat with illustrations and anim
 - **Its visuals.** Everything generated while it is the current, started step is linked to it: the id goes into
   `visuals`, the content into this browser's `algebench-visuals` store (`src/visual-store.ts`). Nothing is pinned or added
   to the notebook. They are deleted with the step or the plan.
-- **Finishing.** Forward is the learner's: a started one is marked done, one never started is skipped. What came of it is
+- **Finishing.** Its check question answered right finishes it (see Check questions), and the plan goes on. Forward
+  is the learner's: a started one is marked done (visited while its check question waits), one never started is skipped. What came of it is
   the tutor's reading, through `finish_activity`: `met`, `partial` or `not_met`, with a summary. It is no assessment, so
   it counts toward no mastery and asks for no revision.
 

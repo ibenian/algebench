@@ -153,6 +153,8 @@ export interface VisualLearningActivity {
     /** When the learner started it; absent until they do. */
     startedAt?: number;
     outcome?: ActivityOutcome;
+    /** Its check question, as an explanation has one. */
+    check?: StepCheck;
 }
 
 /** What a step has the learner do. Each type keeps its own fields here, never on the step. */
@@ -180,6 +182,9 @@ export const isSubplan = (s: PlanStep | null | undefined): s is SubplanStep => !
 export const isExplain = (s: PlanStep | null | undefined): s is ExplainStep => s?.activity?.type === 'explain';
 export const isAssessment = (s: PlanStep | null | undefined): s is AssessmentStep => s?.activity?.type === 'assessment';
 export const isVisualLearning = (s: PlanStep | null | undefined): s is VisualLearningStep => s?.activity?.type === VISUAL_LEARNING;
+/** A step finished by a check question: an explanation, or a visual-learning activity. */
+export type CheckStep = ExplainStep | VisualLearningStep;
+export const isCheckable = (s: PlanStep | null | undefined): s is CheckStep => isExplain(s) || isVisualLearning(s);
 /** The concepts and objectives a step is about: a visual-learning activity keeps its own, the others have them on the step. */
 export const stepConcepts = (s: PlanStep): string[] => (isVisualLearning(s) ? s.activity.concepts : s.concepts ?? []);
 export const stepObjectives = (s: PlanStep): string[] => (isVisualLearning(s) ? s.activity.objectives : s.objectives ?? []);
@@ -599,7 +604,7 @@ export function forward(plan: LearningPlan, lookup: PlanLookup, now: number, { s
     if ((isAssessment(step) && !step.activity.attempts.length) || (isVisualLearning(step) && !step.activity.startedAt)) step.state = 'skipped';
     else if (step && skip) { if (step.state !== 'done') step.state = 'skipped'; }
     // An explanation with a check question is done by answering it right (pending, it stays visited).
-    else if (isExplain(step) && step.activity.check && !step.activity.check.passedAt) { if (step.state === 'todo') step.state = 'visited'; }
+    else if (isCheckable(step) && step.activity.check && !step.activity.check.passedAt) { if (step.state === 'todo') step.state = 'visited'; }
     else if (step && (step.state !== 'skipped' || isExplain(step) || isVisualLearning(step))) step.state = 'done';
     s.touch(cur, now);
 
@@ -895,7 +900,7 @@ export function restartPlan(plan: LearningPlan, now: number): LearningPlan {
             // The answers also count in the Concept Progress Index, which a restart never touches.
             else if (isAssessment(s)) { s.activity.attempts = []; delete s.activity.run; }
             // Its visuals stay: they can be looked at again, and reused when it is done again.
-            else if (isVisualLearning(s)) { delete s.activity.startedAt; delete s.activity.outcome; }
+            else if (isVisualLearning(s)) { delete s.activity.startedAt; delete s.activity.outcome; delete s.activity.check; }
             else { delete s.activity.lastView; delete s.activity.check; }
         }
     };
@@ -1087,8 +1092,7 @@ function validateSteps(steps: unknown[], path: string, planIds: Set<string>, anc
         else if (activity!.type === VISUAL_LEARNING) errs.push(...visualLearningErrors(activity as Partial<VisualLearningActivity>, at));
         else if (activity!.type === 'explain') {
             const { ref, lessonTitle: title, view, lastView: last, check } = activity as ExplainActivity;
-            if (check !== undefined && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt)
-                && (check.passedAt === undefined || Number.isFinite(check.passedAt)) && (check.notebook === undefined || typeof check.notebook === 'string') && (check.missedAt === undefined || Number.isFinite(check.missedAt)))) errs.push(`${at}: bad check`);
+            if (check !== undefined && !checkOk(check)) errs.push(`${at}: bad check`);
             if (title !== undefined && typeof title !== 'string') errs.push(`${at}: bad lessonTitle`);
             const refOk = hasLesson(ref);
             errs.push(...refErrors(ref, at));
@@ -1129,6 +1133,14 @@ function refErrors(ref: unknown, at: string): string[] {
     return errs;
 }
 
+/** A step's check question, well formed. */
+function checkOk(check: unknown): boolean {
+    const c = check as Partial<StepCheck>;
+    return isObject(check) && nonEmpty(c.cell) && Number.isFinite(c.askedAt)
+        && (c.passedAt === undefined || Number.isFinite(c.passedAt)) && (c.notebook === undefined || typeof c.notebook === 'string')
+        && (c.missedAt === undefined || Number.isFinite(c.missedAt));
+}
+
 /** Problems with a visual-learning activity's own fields. */
 function visualLearningErrors(a: Partial<VisualLearningActivity>, at: string): string[] {
     const errs: string[] = [];
@@ -1140,6 +1152,7 @@ function visualLearningErrors(a: Partial<VisualLearningActivity>, at: string): s
     if (a.ref !== undefined) errs.push(...(hasLesson(a.ref) && contentKind(a.ref) === 'glossary' ? [`${at}: a term is not a place`] : refErrors(a.ref, at)));
     if (a.lessonTitle !== undefined && typeof a.lessonTitle !== 'string') errs.push(`${at}: bad lessonTitle`);
     if (a.startedAt !== undefined && !Number.isFinite(a.startedAt)) errs.push(`${at}: bad startedAt`);
+    if (a.check !== undefined && !checkOk(a.check)) errs.push(`${at}: bad check`);
     const o = a.outcome as Partial<ActivityOutcome> | undefined;
     if (o !== undefined && !(isObject(o) && Number.isFinite(o.at) && ['met', 'partial', 'not_met'].includes(o.result as string) && typeof o.summary === 'string')) {
         errs.push(`${at}: bad outcome`);

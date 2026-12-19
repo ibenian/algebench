@@ -23141,6 +23141,7 @@ var isSubplan = (s) => !!s?.subplan;
 var isExplain = (s) => s?.activity?.type === "explain";
 var isAssessment = (s) => s?.activity?.type === "assessment";
 var isVisualLearning = (s) => s?.activity?.type === VISUAL_LEARNING;
+var isCheckable = (s) => isExplain(s) || isVisualLearning(s);
 /** The concepts and objectives a step is about: a visual-learning activity keeps its own, the others have them on the step. */
 var stepConcepts = (s) => isVisualLearning(s) ? s.activity.concepts : s.concepts ?? [];
 var stepObjectives = (s) => isVisualLearning(s) ? s.activity.objectives : s.objectives ?? [];
@@ -23478,7 +23479,7 @@ function forward(plan, lookup, now, { skip = false } = {}) {
 	if (isAssessment(step) && !step.activity.attempts.length || isVisualLearning(step) && !step.activity.startedAt) step.state = "skipped";
 	else if (step && skip) {
 		if (step.state !== "done") step.state = "skipped";
-	} else if (isExplain(step) && step.activity.check && !step.activity.check.passedAt) {
+	} else if (isCheckable(step) && step.activity.check && !step.activity.check.passedAt) {
 		if (step.state === "todo") step.state = "visited";
 	} else if (step && (step.state !== "skipped" || isExplain(step) || isVisualLearning(step))) step.state = "done";
 	s.touch(cur, now);
@@ -23780,6 +23781,7 @@ function restartPlan(plan, now) {
 			} else if (isVisualLearning(s)) {
 				delete s.activity.startedAt;
 				delete s.activity.outcome;
+				delete s.activity.check;
 			} else {
 				delete s.activity.lastView;
 				delete s.activity.check;
@@ -23988,7 +23990,7 @@ function validateSteps(steps, path, planIds, ancestors) {
 		else if (activity.type === "generative-visual-learning") errs.push(...visualLearningErrors(activity, at));
 		else if (activity.type === "explain") {
 			const { ref, lessonTitle: title, view, lastView: last, check } = activity;
-			if (check !== void 0 && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt) && (check.passedAt === void 0 || Number.isFinite(check.passedAt)) && (check.notebook === void 0 || typeof check.notebook === "string") && (check.missedAt === void 0 || Number.isFinite(check.missedAt)))) errs.push(`${at}: bad check`);
+			if (check !== void 0 && !checkOk(check)) errs.push(`${at}: bad check`);
 			if (title !== void 0 && typeof title !== "string") errs.push(`${at}: bad lessonTitle`);
 			const refOk = hasLesson(ref);
 			errs.push(...refErrors(ref, at));
@@ -24020,6 +24022,11 @@ function refErrors(ref, at) {
 	if (bad.length) errs.push(`${at}: ref ${bad.join(", ")} not a plain id`);
 	return errs;
 }
+/** A step's check question, well formed. */
+function checkOk(check) {
+	const c = check;
+	return isObject(check) && nonEmpty(c.cell) && Number.isFinite(c.askedAt) && (c.passedAt === void 0 || Number.isFinite(c.passedAt)) && (c.notebook === void 0 || typeof c.notebook === "string") && (c.missedAt === void 0 || Number.isFinite(c.missedAt));
+}
 /** Problems with a visual-learning activity's own fields. */
 function visualLearningErrors(a, at) {
 	const errs = [];
@@ -24030,6 +24037,7 @@ function visualLearningErrors(a, at) {
 	if (a.ref !== void 0) errs.push(...hasLesson(a.ref) && contentKind(a.ref) === "glossary" ? [`${at}: a term is not a place`] : refErrors(a.ref, at));
 	if (a.lessonTitle !== void 0 && typeof a.lessonTitle !== "string") errs.push(`${at}: bad lessonTitle`);
 	if (a.startedAt !== void 0 && !Number.isFinite(a.startedAt)) errs.push(`${at}: bad startedAt`);
+	if (a.check !== void 0 && !checkOk(a.check)) errs.push(`${at}: bad check`);
 	const o = a.outcome;
 	if (o !== void 0 && !(isObject(o) && Number.isFinite(o.at) && [
 		"met",
@@ -65859,6 +65867,7 @@ function stopReplyAndVoice() {
 	if (speaking) window.algebenchStopTTS?.();
 	return waiting || speaking;
 }
+window.algebenchStopReply = stopReplyAndVoice;
 window.algebenchSpeechVolume = () => {
 	const p = _ensureTTSPlayer();
 	return !p ? .5 : p.isMuted() ? 0 : p.getVolume();
@@ -75118,10 +75127,11 @@ function beginVisual(stepId) {
 	host$1.takeOver();
 	host$1.render();
 	openChatPanel();
-	window.sendChatMessage(again ? "Let's go on with this activity of my learning plan (the active activity in your context). Pick up from where we were: if its visuals help, show the one we need again." : "Start this activity of my learning plan now (the active activity in your context), following its instructions.", {
+	const turn = window.sendChatMessage(again ? "Let's go on with this activity of my learning plan (the active activity in your context). Pick up from where we were: if its visuals help, show the one we need again." : "Start this activity of my learning plan now (the active activity in your context), following its instructions.", {
 		display: `${again ? "Continue" : "Start"}: ${step.title}`,
 		asked: true
 	});
+	host$1.begun(stepId, Promise.resolve(turn));
 }
 var OUTCOME$1 = {
 	met: ["Got it", "plan-outcome-passed"],
@@ -75164,12 +75174,14 @@ function visualLearningCard(step) {
 		box.appendChild(line);
 		if (a.outcome.summary) box.appendChild(elMath("div", "plan-current-why", a.outcome.summary));
 	}
-	const row = el("div", "plan-tools");
-	row.appendChild(button(a.startedAt ? "Continue" : "Start", () => beginVisual(step.id), {
-		cls: a.startedAt ? "" : "plan-btn-primary",
-		title: a.startedAt ? "Go on with this activity in the chat" : "The tutor starts this activity in the chat"
-	}));
-	box.appendChild(row);
+	if (!a.startedAt) {
+		const row = el("div", "plan-tools");
+		row.appendChild(button("Start", () => beginVisual(step.id), {
+			cls: "plan-btn-primary",
+			title: "The tutor starts this activity in the chat"
+		}));
+		box.appendChild(row);
+	}
 	return box;
 }
 //#endregion
@@ -75214,6 +75226,18 @@ async function openQuestion(cell, notebook) {
 /** True when the question is known to be in no notebook. */
 function questionGone(cell) {
 	return homeOf(cell) === null;
+}
+/** A row for a question not written yet: its pill, and a link that writes it. Same look as a question's row. */
+function questionToAsk(pill, link, title, onClick) {
+	const box = el("div", "plan-questions"), line = el("div", "plan-question");
+	line.appendChild(el("span", "plan-outcome plan-outcome-pending", pill));
+	const a = el("button", "plan-question-link", link);
+	a.type = "button";
+	a.title = title;
+	a.addEventListener("click", onClick);
+	line.appendChild(a);
+	box.appendChild(line);
+	return box;
 }
 /**
 * The rows, each a pill and its link. `repaint` runs when where the cells are becomes known (the links are drawn
@@ -75888,6 +75912,8 @@ var ui = {
 	guidedKey: "",
 	/** The guide's question is out and the reply hasn't arrived: shown in the step card. */
 	guideThinking: false,
+	/** The step whose introduction is under way (the guide's, or a visual activity's first talk): Continue skips it. */
+	introducing: null,
 	/**
 	* Set when the learner has just come back out of a sub-plan (Finish on its
 	* last step, or Return): the guide then re-orients them in the parent plan
@@ -75970,8 +75996,10 @@ function followWalk() {
 	if ((step?.id ?? "") === walkedStep) return;
 	const left = walkedStep;
 	walkedStep = step?.id ?? "";
+	if (ui.introducing && ui.introducing !== walkedStep) ui.introducing = null;
 	if (left && illustrationsShown().length) showIllustrations([]);
 	learnVisuals(step);
+	if (isVisualLearning(step) && step.activity.startedAt && !step.activity.check) checkWhenQuiet(step.id);
 }
 /** Every visual some saved plan names. */
 var namedVisuals = () => new Set([...plans.values()].flatMap(planVisuals));
@@ -76833,10 +76861,18 @@ function renderWalk(root, body) {
 		if (elsewhere) card.appendChild(el("div", "plan-elsewhere", `In another lesson: ${elsewhere}`));
 		if (cur.why) card.appendChild(elMath("div", "plan-current-why", cur.why));
 		if (ui.guide && ui.guideThinking) card.appendChild(el("div", "plan-guide-status", "AI guide is thinking about this step…"));
+		if (ui.introducing === cur.id) {
+			const row = el("div", "plan-tools");
+			row.appendChild(button("Continue", () => skipIntro(cur.id), {
+				cls: "plan-btn-primary",
+				title: "Skip the introduction: the check question comes next"
+			}));
+			card.appendChild(row);
+		}
 		if (isExplain(cur) && stepKind(cur) === "glossary") card.appendChild(glossaryCard(cur));
-		if (isExplain(cur)) card.appendChild(checkLink(cur));
 		if (isAssessment(cur)) card.appendChild(assessmentCard(cur));
 		if (isVisualLearning(cur)) card.appendChild(visualLearningCard(cur));
+		if (isExplain(cur) || isVisualLearning(cur) && (cur.activity.startedAt || cur.activity.check)) card.appendChild(checkLink(cur));
 		if (isSubplan(cur)) {
 			const sub = "nested" in cur.subplan ? cur.subplan.nested : plans.get(cur.subplan.planId);
 			card.appendChild(el("div", "plan-current-why", sub ? `${sub.steps.length} step${sub.steps.length === 1 ? "" : "s"}${"planId" in cur.subplan ? " · linked plan" : ""}` : "This linked plan was deleted — importing it again brings the link back."));
@@ -76971,7 +77007,7 @@ function renderWalk(root, body) {
 			if (isCur) jump.setAttribute("aria-current", "step");
 			const markEl = elHtml("span", "plan-step-mark", STATE_MARK[shown] ?? STATE_MARK.todo);
 			markEl.title = STATE_LABEL[shown] ?? shown;
-			if (isExplain(s) && (s.state !== "todo" || s.activity.check)) {
+			if (isExplain(s) && (s.state !== "todo" || s.activity.check) || isVisualLearning(s) && (s.activity.startedAt || s.activity.check)) {
 				const c = s.activity.check;
 				markEl.classList.add("plan-step-mark-check");
 				if (checking.has(s.id)) markEl.classList.add("plan-step-mark-busy");
@@ -77460,6 +77496,7 @@ function maybeGuide(delay = 1200) {
 			return;
 		}
 		ui.guideThinking = true;
+		if (isExplain(s) && !s.activity.check) ui.introducing = s.id;
 		suppressChatWelcome();
 		render();
 		const back = ui.returnedFrom, moved = ui.movedFrom;
@@ -77484,9 +77521,7 @@ function maybeGuide(delay = 1200) {
 				stopSpeaking();
 				return;
 			}
-			if (isExplain(s) && !s.activity.check) whenQuiet(() => ui.guidedKey === key).then((still) => {
-				if (still) askCheck(s.id);
-			});
+			if (isExplain(s) && !s.activity.check) checkWhenQuiet(s.id);
 		}, () => void 0).finally(() => {
 			ui.guideThinking = false;
 			render();
@@ -77496,11 +77531,32 @@ function maybeGuide(delay = 1200) {
 }
 /** Steps whose check question is being written. */
 var checking = /* @__PURE__ */ new Set();
-/** An explanation step by id, in whichever saved plan has it. */
-function explainHit(stepId) {
+/** Steps whose check question waits for the explanation to end. */
+var checkSoon = /* @__PURE__ */ new Set();
+/** Once what is said or shown about the step is over, its check question goes to the notebook (if it has none yet and
+*  the learner is still on it). */
+function checkWhenQuiet(stepId) {
+	if (checkSoon.has(stepId)) return;
+	checkSoon.add(stepId);
+	const onIt = () => {
+		const root = active();
+		return !!root?.nav && currentStep(root, lookup)?.id === stepId;
+	};
+	whenQuiet(onIt).then((still) => {
+		checkSoon.delete(stepId);
+		if (ui.introducing === stepId) {
+			ui.introducing = null;
+			render();
+		}
+		const hit = checkHit(stepId);
+		if (still && hit && !hit.step.activity.check) askCheck(stepId);
+	});
+}
+/** A step with a check question (an explanation, a visual activity) by id, in whichever saved plan has it. */
+function checkHit(stepId) {
 	const walk = (record, p) => {
 		for (const s of p.steps) {
-			if (s.id === stepId && isExplain(s)) return {
+			if (s.id === stepId && isCheckable(s)) return {
 				record,
 				plan: p,
 				step: s
@@ -77516,14 +77572,23 @@ function explainHit(stepId) {
 	}
 	return null;
 }
-function editExplain(stepId, edit) {
-	const hit = explainHit(stepId);
+function editCheck(stepId, edit) {
+	const hit = checkHit(stepId);
 	if (!hit) return;
 	const next = editPlanIn(hit.record, hit.plan.id, now(), (p) => {
 		const s = p.steps.find((x) => x.id === stepId);
-		if (isExplain(s)) edit(s);
+		if (isCheckable(s)) edit(s);
 	});
 	if (next) persist([next]);
+}
+/** Continue during a step's introduction: it stops (the reply awaited, the voice, the walk-through), and the check
+*  question comes now. */
+function skipIntro(stepId) {
+	ui.introducing = null;
+	window.algebenchStopReply?.();
+	stopSpeaking();
+	render();
+	askCheck(stepId);
 }
 /** Resolves once nothing is said or shown for a moment (true), or false as soon as `still()` stops holding. */
 function whenQuiet(still, maxMs = 6e5) {
@@ -77547,7 +77612,7 @@ function whenQuiet(still, maxMs = 6e5) {
 }
 /** Show the step's check question in the notebook, writing it first when there is none (or it's not in this notebook). */
 async function askCheck(stepId) {
-	const hit = explainHit(stepId);
+	const hit = checkHit(stepId);
 	if (!hit || checking.has(stepId)) return;
 	const had = hit.step.activity.check;
 	if (had && await openQuestion(had.cell, had.notebook)) return;
@@ -77566,6 +77631,7 @@ async function askCheck(stepId) {
 		focus: [
 			`The check question of a step in the student's learning plan: ${step.title}.`,
 			step.why ? `The step is about this: ${step.why}` : "",
+			isVisualLearning(step) && step.activity.criterion ? `Getting it means this: ${step.activity.criterion}` : "",
 			"Ask only whether they understood this step's idea, in one short sentence with three short options."
 		].filter(Boolean).join("\n")
 	}).catch(() => null);
@@ -77573,7 +77639,7 @@ async function askCheck(stepId) {
 	if (!cell) ui.notice = "The check question could not be written. Try again from the step's mark.";
 	else {
 		const nb = activeNotebook()?.id;
-		editExplain(stepId, (s) => {
+		editCheck(stepId, (s) => {
 			s.activity.check = {
 				cell: cell.id,
 				...nb ? { notebook: nb } : {},
@@ -77591,6 +77657,7 @@ function checkLink(s) {
 		box.appendChild(el("div", "plan-guide-status", "Writing the check question…"));
 		return box;
 	}
+	if (!c && ui.introducing === s.id) return box;
 	if (c) box.appendChild(questionRows([{
 		cell: c.cell,
 		...c.notebook ? { notebook: c.notebook } : {},
@@ -77598,14 +77665,8 @@ function checkLink(s) {
 		tone: c.passedAt ? "passed" : c.missedAt ? "failed" : "pending",
 		...c.missedAt && !c.passedAt ? { link: "Answer it again" } : {}
 	}], render));
-	if (!c || !c.passedAt && questionGone(c.cell)) {
-		const row = el("div", "plan-tools");
-		row.appendChild(button("Ask the check question", () => void askCheck(s.id), {
-			cls: "plan-btn-primary",
-			title: "A short question on this step in the notebook; answered right, the step is done"
-		}));
-		box.appendChild(row);
-	}
+	if (!c) box.appendChild(questionToAsk("Check question", "Ask it", "A short question on this step in the notebook; answered right, the step is done", () => void askCheck(s.id)));
+	else if (!c.passedAt && questionGone(c.cell)) box.appendChild(questionToAsk("New check question", "Ask it", "This one is gone: a new short question on this step in the notebook", () => void askCheck(s.id)));
 	return box;
 }
 /** A check question answered right: the step is done, and the plan goes on from it when it is the current one. */
@@ -77615,7 +77676,7 @@ function onCheckJudged(a) {
 	let stepId = "";
 	for (const record of plans.values()) {
 		const find = (p) => p.steps.forEach((s) => {
-			const c = isExplain(s) ? s.activity.check : void 0;
+			const c = isCheckable(s) ? s.activity.check : void 0;
 			if (c?.cell === cell && !c.passedAt) stepId = s.id;
 			const nested = nestedPlan(s);
 			if (nested) find(nested);
@@ -77624,13 +77685,13 @@ function onCheckJudged(a) {
 	}
 	if (!stepId) return;
 	if (!right) {
-		editExplain(stepId, (s) => {
+		editCheck(stepId, (s) => {
 			s.activity.check.missedAt = now();
 		});
 		render();
 		return;
 	}
-	editExplain(stepId, (s) => {
+	editCheck(stepId, (s) => {
 		s.activity.check.passedAt = now();
 		s.state = "done";
 	});
@@ -78130,6 +78191,14 @@ async function setupPlanUi() {
 		current: () => {
 			const root = active();
 			return root?.nav ? currentStep(root, lookup) : null;
+		},
+		begun: (stepId, turn) => {
+			const hit = checkHit(stepId);
+			if (hit && !hit.step.activity.check) {
+				ui.introducing = stepId;
+				render();
+			}
+			turn.catch(() => void 0).then(() => checkWhenQuiet(stepId));
 		},
 		takeOver: () => {
 			const root = active(), crumbs = root ? breadcrumb(root, lookup) : [], last = crumbs[crumbs.length - 1];

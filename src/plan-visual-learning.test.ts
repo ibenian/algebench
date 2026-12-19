@@ -57,6 +57,15 @@ test('Forward is the learner\'s: skipped when never started, done once started, 
     assert.equal(go(read).steps[0]!.state, 'done', 'an explain step is done as before');
 });
 
+test('with a check question waiting, Forward leaves it visited; answered right, done', () => {
+    const go = (s: PlanStep) => forward(startPlan(plan(s, read), none, 1).changed[0]!, none, 2).changed[0]!;
+    assert.deepEqual(validatePlan(plan(visual({ startedAt: 1, check: { cell: 'c', askedAt: 2 } }))), []);
+    assert.match(validatePlan(plan(visual({ check: { cell: '', askedAt: 2 } }))).join(), /bad check/);
+    assert.equal(go(visual({ startedAt: 1, check: { cell: 'c', askedAt: 2 } })).steps[0]!.state, 'visited');
+    assert.equal(go(visual({ startedAt: 1, check: { cell: 'c', askedAt: 2, passedAt: 3 } })).steps[0]!.state, 'done');
+    assert.equal(only(restartPlan(plan(visual({ startedAt: 1, check: { cell: 'c', askedAt: 2 } })), 4)).check, undefined, 'Restart clears it');
+});
+
 test('Restart keeps its visuals; an export keeps its outcome and not its visuals', () => {
     const p = plan(visual({ startedAt: 1, outcome: { at: 1, result: 'met', summary: 'said why' } }));
     const again = restartPlan(p, 5);

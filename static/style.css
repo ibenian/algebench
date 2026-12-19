@@ -5646,7 +5646,6 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .plan-step-mark svg { display: block; }
 /* An explanation's check question: the step's link to it, and its mark in the list. */
 .plan-check { margin-top: 6px; }
-.plan-check .plan-tools { margin-top: 6px; }
 /* A step's notebook questions: a pill saying how each stands, and its link. */
 .plan-questions { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .plan-question { display: flex; align-items: center; gap: 8px; min-width: 0; }

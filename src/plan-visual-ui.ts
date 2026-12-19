@@ -32,6 +32,8 @@ export interface VisualHost {
     current: () => PlanStep | null;
     /** The tutor takes over: the guide stops, and Activity Chat is on. */
     takeOver: () => void;
+    /** The activity was started (or gone on with): `turn` is the tutor's answer to that. */
+    begun: (stepId: string, turn: Promise<unknown>) => void;
 }
 let host: VisualHost;
 
@@ -138,10 +140,11 @@ export function beginVisual(stepId: string): void {
     host.takeOver();
     host.render();
     openChatPanel();
-    void window.sendChatMessage(
+    const turn = window.sendChatMessage(
         again ? 'Let\'s go on with this activity of my learning plan (the active activity in your context). Pick up from where we were: if its visuals help, show the one we need again.'
             : 'Start this activity of my learning plan now (the active activity in your context), following its instructions.',
         { display: `${again ? 'Continue' : 'Start'}: ${step.title}`, asked: true });
+    host.begun(stepId, Promise.resolve(turn));
 }
 
 const OUTCOME: Record<ActivityOutcome['result'], [string, string]> = {
@@ -178,9 +181,12 @@ export function visualLearningCard(step: VisualLearningStep): HTMLElement {
         box.appendChild(line);
         if (a.outcome.summary) box.appendChild(elMath('div', 'plan-current-why', a.outcome.summary));
     }
-    const row = el('div', 'plan-tools');
-    row.appendChild(button(a.startedAt ? 'Continue' : 'Start', () => beginVisual(step.id),
-        { cls: a.startedAt ? '' : 'plan-btn-primary', title: a.startedAt ? 'Go on with this activity in the chat' : 'The tutor starts this activity in the chat' }));
-    box.appendChild(row);
+    // Start, until it is started; after that its check question finishes it (Continue, while the tutor talks it through,
+    // is the panel's).
+    if (!a.startedAt) {
+        const row = el('div', 'plan-tools');
+        row.appendChild(button('Start', () => beginVisual(step.id), { cls: 'plan-btn-primary', title: 'The tutor starts this activity in the chat' }));
+        box.appendChild(row);
+    }
     return box;
 }

@@ -65,6 +65,19 @@ export async function openQuestion(cell: string, notebook?: string): Promise<boo
 /** True when the question is known to be in no notebook. */
 export function questionGone(cell: string): boolean { return homeOf(cell) === null; }
 
+/** A row for a question not written yet: its pill, and a link that writes it. Same look as a question's row. */
+export function questionToAsk(pill: string, link: string, title: string, onClick: () => void): HTMLElement {
+    const box = el('div', 'plan-questions'), line = el('div', 'plan-question');
+    line.appendChild(el('span', 'plan-outcome plan-outcome-pending', pill));
+    const a = el('button', 'plan-question-link', link);
+    a.type = 'button';
+    a.title = title;
+    a.addEventListener('click', onClick);
+    line.appendChild(a);
+    box.appendChild(line);
+    return box;
+}
+
 /**
  * The rows, each a pill and its link. `repaint` runs when where the cells are becomes known (the links are drawn
  * as they are until then).

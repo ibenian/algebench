@@ -23,7 +23,7 @@ import { activityChatContext, createActivityChat, setActivitySource } from '/act
 import { beginVisual, dropVisuals, finishActivity, learnVisuals, running, setupVisualLearning, visualLearningCard, visualName } from '/plan-visual-ui.js';
 import { illustrationsShown, showIllustrations } from '/code-panel.js';
 import { JUDGED_EVENT, activeNotebook, busyOps, conceptLabel, nextQuestion, showNotebook } from '/notebook/ops.js';
-import { openQuestion, questionGone, questionRows } from '/plan-questions.js';
+import { openQuestion, questionGone, questionRows, questionToAsk } from '/plan-questions.js';
 import type { JudgedAnswer } from '/notebook/ops.js';
 import { PASS_FROM, editPlanIn } from '/plan-assess.js';
 import { presenterOn, presenting, stopPresenting } from '/presenter.js';
@@ -39,10 +39,10 @@ import { BRACES_ICON, DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } fr
 import {
     back, breadcrumb, currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, markComplete,
     hasPlace, leaveDeletedPlan, MAX_PLAN_DEPTH, mergeImport, parsePlanFile, viewShowsCurrentStep, PLAN_SCHEMA_VERSION, restartPlan, progress, recordView, refToView, reopen, returnUp,
-    contentKind, isAssessment, isExplain, isSubplan, isVisualLearning, learnerVisualStep, nestedPlan, planVisuals, resumeView, startPlan, stepById, stepKind, stepRef, viewMatchesRef,
+    contentKind, isAssessment, isCheckable, isExplain, isSubplan, isVisualLearning, learnerVisualStep, nestedPlan, planVisuals, resumeView, startPlan, stepById, stepKind, stepRef, viewMatchesRef,
 } from '/plan-core.js';
 import type {
-    ContentKind, ContentRef, ExplainStep, LearningPlan, NavResult, PlanLookup, PlanStep, SubplanStep,
+    CheckStep, ContentKind, ContentRef, ExplainStep, LearningPlan, NavResult, PlanLookup, PlanStep, SubplanStep,
 } from '/plan-core.js';
 import { createPlanStore, getActivePlanId, setActivePlanId } from '/plan-store.js';
 import { PLAN_EXPERT, PLAN_REQUEST_EVENT, PLAN_TIMEOUT_MS, planFromReply, planRequest, readPlanReply, whereFromView } from '/plan-request.js';
@@ -109,6 +109,8 @@ const ui = {
     guidedKey: '' as string,
     /** The guide's question is out and the reply hasn't arrived: shown in the step card. */
     guideThinking: false,
+    /** The step whose introduction is under way (the guide's, or a visual activity's first talk): Continue skips it. */
+    introducing: null as string | null,
     /**
      * Set when the learner has just come back out of a sub-plan (Finish on its
      * last step, or Return): the guide then re-orients them in the parent plan
@@ -185,9 +187,14 @@ function followWalk(): void {
     if ((step?.id ?? '') === walkedStep) return;
     const left = walkedStep;
     walkedStep = step?.id ?? '';
+    // An introduction is of the step it was for.
+    if (ui.introducing && ui.introducing !== walkedStep) ui.introducing = null;
     // The tutor's illustrations were about the step left; they stay in its card.
     if (left && illustrationsShown().length) showIllustrations([]);
     void learnVisuals(step);
+    // A visual activity already gone through (before a reload, or left and come back to) without its check question:
+    // the question comes once nothing is said or shown.
+    if (isVisualLearning(step) && step.activity.startedAt && !step.activity.check) checkWhenQuiet(step.id);
 }
 
 /** Every visual some saved plan names. */
@@ -976,10 +983,17 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
         // Built as DOM (elMath): `why` may come from an imported plan.
         if (cur.why) card.appendChild(elMath('div', 'plan-current-why', cur.why));
         if (ui.guide && ui.guideThinking) card.appendChild(el('div', 'plan-guide-status', 'AI guide is thinking about this step…'));
+        // While the step is introduced: Continue skips that, to its check question.
+        if (ui.introducing === cur.id) {
+            const row = el('div', 'plan-tools');
+            row.appendChild(button('Continue', () => skipIntro(cur.id), { cls: 'plan-btn-primary', title: 'Skip the introduction: the check question comes next' }));
+            card.appendChild(row);
+        }
         if (isExplain(cur) && stepKind(cur) === 'glossary') card.appendChild(glossaryCard(cur));
-        if (isExplain(cur)) card.appendChild(checkLink(cur));
         if (isAssessment(cur)) card.appendChild(assessmentCard(cur));
         if (isVisualLearning(cur)) card.appendChild(visualLearningCard(cur));
+        // Its check question, after what the step itself shows.
+        if (isExplain(cur) || (isVisualLearning(cur) && (cur.activity.startedAt || cur.activity.check))) card.appendChild(checkLink(cur));
         if (isSubplan(cur)) {
             const sub = 'nested' in cur.subplan ? cur.subplan.nested : plans.get(cur.subplan.planId);
             card.appendChild(el('div', 'plan-current-why', sub
@@ -1105,7 +1119,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
             const markEl = elHtml('span', 'plan-step-mark', STATE_MARK[shown] ?? STATE_MARK.todo!);
             markEl.title = STATE_LABEL[shown] ?? shown;
             // An explanation's check question: its mark opens it in the notebook (written first if there is none yet).
-            if (isExplain(s) && (s.state !== 'todo' || s.activity.check)) {
+            if ((isExplain(s) && (s.state !== 'todo' || s.activity.check)) || (isVisualLearning(s) && (s.activity.startedAt || s.activity.check))) {
                 const c = s.activity.check;
                 markEl.classList.add('plan-step-mark-check');
                 if (checking.has(s.id)) markEl.classList.add('plan-step-mark-busy');
@@ -1589,6 +1603,7 @@ function maybeGuide(delay = 1200): boolean {
             return;
         }
         ui.guideThinking = true;
+        if (isExplain(s) && !s.activity.check) ui.introducing = s.id;
         suppressChatWelcome();
         render();
         const back = ui.returnedFrom, moved = ui.movedFrom;   // kept for a retry of this same ask
@@ -1617,7 +1632,7 @@ function maybeGuide(delay = 1200): boolean {
                 // the learner moved on: don't let it start reading aloud.
                 if (!ui.guide || ui.guidedKey !== key) { stopSpeaking(); return; }
                 // The explanation over (said and shown), its check question goes to the notebook.
-                if (isExplain(s) && !s.activity.check) void whenQuiet(() => ui.guidedKey === key).then((still) => { if (still) void askCheck(s.id); });
+                if (isExplain(s) && !s.activity.check) checkWhenQuiet(s.id);
             }, () => undefined)
             .finally(() => { ui.guideThinking = false; render(); });
     }, delay);
@@ -1628,12 +1643,28 @@ function maybeGuide(delay = 1200): boolean {
 
 /** Steps whose check question is being written. */
 const checking = new Set<string>();
+/** Steps whose check question waits for the explanation to end. */
+const checkSoon = new Set<string>();
 
-/** An explanation step by id, in whichever saved plan has it. */
-function explainHit(stepId: string): { record: LearningPlan; plan: LearningPlan; step: ExplainStep } | null {
-    const walk = (record: LearningPlan, p: LearningPlan): { record: LearningPlan; plan: LearningPlan; step: ExplainStep } | null => {
+/** Once what is said or shown about the step is over, its check question goes to the notebook (if it has none yet and
+ *  the learner is still on it). */
+function checkWhenQuiet(stepId: string): void {
+    if (checkSoon.has(stepId)) return;
+    checkSoon.add(stepId);
+    const onIt = (): boolean => { const root = active(); return !!root?.nav && currentStep(root, lookup)?.id === stepId; };
+    void whenQuiet(onIt).then((still) => {
+        checkSoon.delete(stepId);
+        if (ui.introducing === stepId) { ui.introducing = null; render(); }
+        const hit = checkHit(stepId);
+        if (still && hit && !hit.step.activity.check) void askCheck(stepId);
+    });
+}
+
+/** A step with a check question (an explanation, a visual activity) by id, in whichever saved plan has it. */
+function checkHit(stepId: string): { record: LearningPlan; plan: LearningPlan; step: CheckStep } | null {
+    const walk = (record: LearningPlan, p: LearningPlan): { record: LearningPlan; plan: LearningPlan; step: CheckStep } | null => {
         for (const s of p.steps) {
-            if (s.id === stepId && isExplain(s)) return { record, plan: p, step: s };
+            if (s.id === stepId && isCheckable(s)) return { record, plan: p, step: s };
             const nested = nestedPlan(s), hit = nested ? walk(record, nested) : null;
             if (hit) return hit;
         }
@@ -1643,11 +1674,21 @@ function explainHit(stepId: string): { record: LearningPlan; plan: LearningPlan;
     return null;
 }
 
-function editExplain(stepId: string, edit: (s: ExplainStep) => void): void {
-    const hit = explainHit(stepId);
+function editCheck(stepId: string, edit: (s: CheckStep) => void): void {
+    const hit = checkHit(stepId);
     if (!hit) return;
-    const next = editPlanIn(hit.record, hit.plan.id, now(), (p) => { const s = p.steps.find((x) => x.id === stepId); if (isExplain(s)) edit(s); });
+    const next = editPlanIn(hit.record, hit.plan.id, now(), (p) => { const s = p.steps.find((x) => x.id === stepId); if (isCheckable(s)) edit(s); });
     if (next) persist([next]);
+}
+
+/** Continue during a step's introduction: it stops (the reply awaited, the voice, the walk-through), and the check
+ *  question comes now. */
+function skipIntro(stepId: string): void {
+    ui.introducing = null;
+    window.algebenchStopReply?.();
+    stopSpeaking();
+    render();
+    void askCheck(stepId);
 }
 
 /** Resolves once nothing is said or shown for a moment (true), or false as soon as `still()` stops holding. */
@@ -1668,7 +1709,7 @@ function whenQuiet(still: () => boolean, maxMs = 10 * 60_000): Promise<boolean> 
 
 /** Show the step's check question in the notebook, writing it first when there is none (or it's not in this notebook). */
 async function askCheck(stepId: string): Promise<void> {
-    const hit = explainHit(stepId);
+    const hit = checkHit(stepId);
     if (!hit || checking.has(stepId)) return;
     const had = hit.step.activity.check;
     // Kept in the notebook it was written in: that one is opened for it.
@@ -1682,33 +1723,33 @@ async function askCheck(stepId: string): Promise<void> {
     const cell = await nextQuestion({
         kind: 'single', check: true,
         focus: [`The check question of a step in the student's learning plan: ${step.title}.`, step.why ? `The step is about this: ${step.why}` : '',
+            isVisualLearning(step) && step.activity.criterion ? `Getting it means this: ${step.activity.criterion}` : '',
             'Ask only whether they understood this step\'s idea, in one short sentence with three short options.'].filter(Boolean).join('\n'),
     }).catch(() => null);
     checking.delete(stepId);
     if (!cell) ui.notice = 'The check question could not be written. Try again from the step\'s mark.';
     else {
         const nb = activeNotebook()?.id;
-        editExplain(stepId, (s) => { s.activity.check = { cell: cell.id, ...(nb ? { notebook: nb } : {}), askedAt: now() }; });
+        editCheck(stepId, (s) => { s.activity.check = { cell: cell.id, ...(nb ? { notebook: nb } : {}), askedAt: now() }; });
         showNotebook(cell.id);
     }
     render();
 }
 
 /** The current explanation step's check question: where it stands, and the way to it (as an assessment's card has). */
-function checkLink(s: ExplainStep): HTMLElement {
+function checkLink(s: CheckStep): HTMLElement {
     const c = s.activity.check, box = el('div', 'plan-check');
     if (checking.has(s.id)) { box.appendChild(el('div', 'plan-guide-status', 'Writing the check question…')); return box; }
+    // While the step is introduced, its check question comes after: Continue is the way there.
+    if (!c && ui.introducing === s.id) return box;
     if (c) {
         box.appendChild(questionRows([{ cell: c.cell, ...(c.notebook ? { notebook: c.notebook } : {}),
             pill: c.passedAt ? '✓ Check question answered' : c.missedAt ? '✗ Check question: not right yet' : 'Check question: to answer',
             tone: c.passedAt ? 'passed' : c.missedAt ? 'failed' : 'pending', ...(c.missedAt && !c.passedAt ? { link: 'Answer it again' } : {}) }], render));
     }
-    // None yet, or its link broken and not answered: a new one can be asked.
-    if (!c || (!c.passedAt && questionGone(c.cell))) {
-        const row = el('div', 'plan-tools');
-        row.appendChild(button('Ask the check question', () => void askCheck(s.id), { cls: 'plan-btn-primary', title: 'A short question on this step in the notebook; answered right, the step is done' }));
-        box.appendChild(row);
-    }
+    // None yet, or its link broken and not answered: a new one can be asked, from a row like a question's.
+    if (!c) box.appendChild(questionToAsk('Check question', 'Ask it', 'A short question on this step in the notebook; answered right, the step is done', () => void askCheck(s.id)));
+    else if (!c.passedAt && questionGone(c.cell)) box.appendChild(questionToAsk('New check question', 'Ask it', 'This one is gone: a new short question on this step in the notebook', () => void askCheck(s.id)));
     return box;
 }
 
@@ -1719,7 +1760,7 @@ function onCheckJudged(a: JudgedAnswer): void {
     let stepId = '';
     for (const record of plans.values()) {
         const find = (p: LearningPlan): void => p.steps.forEach((s) => {
-            const c = isExplain(s) ? s.activity.check : undefined;
+            const c = isCheckable(s) ? s.activity.check : undefined;
             if (c?.cell === cell && !c.passedAt) stepId = s.id;
             const nested = nestedPlan(s);
             if (nested) find(nested);
@@ -1728,8 +1769,8 @@ function onCheckJudged(a: JudgedAnswer): void {
     }
     if (!stepId) return;
     // Answered wrong: said so on the step; it can be answered again.
-    if (!right) { editExplain(stepId, (s) => { s.activity.check!.missedAt = now(); });render();return; }   // `!` — found by its check
-    editExplain(stepId, (s) => { s.activity.check!.passedAt = now(); s.state = 'done'; });
+    if (!right) { editCheck(stepId, (s) => { s.activity.check!.missedAt = now(); });render();return; }   // `!` — found by its check
+    editCheck(stepId, (s) => { s.activity.check!.passedAt = now(); s.state = 'done'; });
     render();
     // The evaluation is read aloud (and the tutor may answer): the plan goes on once that is over.
     goOnFrom(stepId);
@@ -2213,6 +2254,12 @@ export async function setupPlanUi(): Promise<void> {
         render,
         notice: (text) => { ui.notice = text; render(); },
         current: () => { const root = active(); return root?.nav ? currentStep(root, lookup) : null; },
+        // Once the tutor has shown and talked the activity through, its check question goes to the notebook.
+        begun: (stepId, turn) => {
+            const hit = checkHit(stepId);
+            if (hit && !hit.step.activity.check) { ui.introducing = stepId; render(); }
+            void turn.catch(() => undefined).then(() => checkWhenQuiet(stepId));
+        },
         takeOver: () => {
             // The guide had this step to introduce; the tutor has it now.
             const root = active(), crumbs = root ? breadcrumb(root, lookup) : [], last = crumbs[crumbs.length - 1];

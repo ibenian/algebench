@@ -1820,6 +1820,8 @@ function stopReplyAndVoice(): boolean {
     return waiting || speaking;
 }
 
+window.algebenchStopReply = stopReplyAndVoice;
+
 window.algebenchSpeechVolume = (): number => {
     const p = _ensureTTSPlayer();
     return !p ? 0.5 : p.isMuted() ? 0 : p.getVolume();
