@@ -364,7 +364,8 @@ function speak(items: SpeechItem[]): void {
             const text = cell ? cellSpeech(cell, item.part, say) : '';
             if (!text) continue;
             markSpeaking(item.id, item.part);
-            window.algebenchSpeakText?.(text, next, 'notebook');
+            // A question is read as written: a rewrite in character can drop its options' words, or answer it.
+            window.algebenchSpeakText?.(text, next, 'notebook', null, cell?.type === 'question' && item.part === 'all');
             return;
         }
         markSpeaking(null);

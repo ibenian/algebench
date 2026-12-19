@@ -555,8 +555,10 @@ interface Window {
   algebenchNarrating?: () => boolean;
   /** `owner` names who is speaking ('chat' by default): the others stop on 'algebench:voice'. `voice`: spoken as
    *  someone else than the chat's own voice (an invited participant); a silent one is not spoken, and `onEnd` comes
-   *  after about as long as reading it takes. */
-  algebenchSpeakText: (text: string, onEnd?: () => void, owner?: string, voice?: SpeechVoice | null) => void;
+   *  after about as long as reading it takes.
+   *  `verbatim`: read exactly as written, in the same voice, never rewritten in character first (a quiz question: a
+   *  rewrite can drop its options' words or answer it). */
+  algebenchSpeakText: (text: string, onEnd?: () => void, owner?: string, voice?: SpeechVoice | null, verbatim?: boolean) => void;
   /** Put a short question in the chat box to edit, with details sent along with it but never shown (an Ask-AI ⌘-click). */
   algebenchStageAsk?: (display: string, details: string) => void;
   /** The speech volume (0 to 1), 0 while muted: for the app's other sounds (the join chime). */

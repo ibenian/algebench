@@ -1,5 +1,5 @@
 // What the notebook reads aloud for a cell: words only (no diagrams, code or answer key), a question with its options,
-// its evaluation once there is one, or that evaluation alone when it has just arrived.
+// never its evaluation (that is read on its own, by its speaker or when it has just arrived).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cellSpeech } from '/notebook/speech.js';
@@ -9,12 +9,13 @@ const base = {id: 'c', createdAt: 1};
 const question: Cell = {...base, type: 'question', question: {kind: 'multiple', prompt: 'Which hold?', options: [{id: 'A', text: 'one'}, {id: 'B', text: ''}],
     reasoning: 'none', concepts: [], key: {correct: ['A'], answer: 'SECRET', criteria: 'SECRET'}}};
 
-test('a question is read with its options, never its key; its evaluation alone when asked', () => {
+test('a question is read with its options, never its key nor its evaluation; the evaluation alone when asked', () => {
     const said = cellSpeech(question);
     assert.match(said, /^Question\. Which hold\?\n\nSelect all that apply\.\n\nOption A: one\.\nOption B\.$/);
     assert.doesNotMatch(said, /SECRET/);
     const done = {...question, evaluation: {id: 'e', score: 0.5, verdict: 'partial', feedback: 'Close.', concepts: [], at: 2}} as Cell;
-    assert.match(cellSpeech(done), /Option B\.\n\nPartly right\.\n\nClose\.$/);
+    // Answered, the question's speaker still reads only the question: it must not sound like it answers it.
+    assert.equal(cellSpeech(done), said);
     assert.equal(cellSpeech(done, 'evaluation'), 'Partly right.\n\nClose.');
 });
 
@@ -39,7 +40,7 @@ test("the notebook's own words come from `say` (the learner's language), the con
     const said = cellSpeech({id: 'q', createdAt: 1, type: 'question', question: {kind: 'single', prompt: 'Hangisi doğru?', options: [{id: 'A', text: 'BFS'}],
         reasoning: 'none', concepts: [], key: {correct: ['A'], answer: '', criteria: ''}},
         evaluation: {id: 'e', score: 0, verdict: 'incorrect', feedback: 'BFS seviye seviye gezer.', concepts: [], at: 1}} as never, 'all', say as never);
-    assert.equal(said, 'Soru. Hangisi doğru?\n\nSeçenek A: BFS.\n\nTam değil.\n\nBFS seviye seviye gezer.');
+    assert.equal(said, 'Soru. Hangisi doğru?\n\nSeçenek A: BFS.');
 });
 
 test('a long working-cell announcement stops before a formula, never inside it', () => {

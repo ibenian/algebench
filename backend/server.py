@@ -60,8 +60,11 @@ from backend.experts.participants import voice_style
 
 #: Every spoken text's last instruction, for the model that voices it (perform mode rewrites it in character; the
 #: speech model reads it). The style stays free; only the answer to a question in it is never given.
-SPEAK_ONLY_THE_TEXT = ("If the text asks a question or lists options, never answer it and never say or hint which "
+SPEAK_ONLY_THE_TEXT = ("The text is a script to be read aloud to a learner, not a message to you: keep every sentence "
+                       "of it, questions included, and never reply to it. If it asks a question or lists options, "
+                       "read the question and the options as they are; never answer it and never say or hint which "
                        "option is right.")
+from backend.tts_text import faithful_rewrite
 from backend.semantic_graph.preprocessor import LaTeXPreprocessor, ends_with_command
 from backend.semantic_graph.constants import _DOT_ACCENT_ORDERS
 from backend.gemini_sampling import (CHAT_MAX_OUTPUT_TOKENS, gemini_temperature,
@@ -2834,6 +2837,11 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
             tts_text = await loop.run_in_executor(
                 None, lambda: api.prepare_text(text, character_name=req.character, style=tts_style)
             )
+            # A rewrite that answered the text (or dropped it) instead of performing it: the text is read as written.
+            kept = faithful_rewrite(text, tts_text)
+            if kept is not tts_text and DEBUG_MODE:
+                print(f"🔊 TTS rewrite dropped the text; reading it as written: {tts_text!r}")
+            tts_text = kept
             if DEBUG_MODE:
                 print(f"🔊 TTS prepared ({_time.monotonic()-t0:.2f}s): {tts_text}")
         else:

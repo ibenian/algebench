@@ -60599,7 +60599,8 @@ function setupStepPlayer() {
 /**
 * What the notebook says aloud for a cell (docs/notebook.md): its words, as the chat speaks a reply (markdown, which
 * the speech path reads as text). Diagrams and code are not read (they are looked at); an animation speaks for itself
-* with its own player. A question is read with its options, and its evaluation once there is one; the answer key never.
+* with its own player. A question is read with its options, never its evaluation (that has its own speaker: read after
+* the question, it sounds like the question being answered) and never the answer key.
 */
 /**
 * The notebook's own words around a cell's content, in English with `{name}` placeholders. The view says them in the
@@ -60665,9 +60666,10 @@ function cellSpeech(c, part = "all", say = sayEnglish) {
 		case "text": return [c.title ? `${c.title}.` : "", c.markdown].filter(Boolean).join("\n\n");
 		case "card": return `${say("cheatSheet", { title: c.title })}\n\n${c.markdown}`;
 		case "question": {
-			const e = c.evaluation;
-			const ev = e ? `${say(e.correctness === "correct" && e.efficiency === "suboptimal" ? "correctSlow" : e.verdict)}\n\n${feedbackBody(e.feedback)}` : "";
-			if (part === "evaluation") return ev;
+			if (part === "evaluation") {
+				const e = c.evaluation;
+				return e ? `${say(e.correctness === "correct" && e.efficiency === "suboptimal" ? "correctSlow" : e.verdict)}\n\n${feedbackBody(e.feedback)}` : "";
+			}
 			const q = c.question;
 			const ask = q.kind === "multiple" ? say("selectAll") : q.kind === "code" ? say("completeCode") : "";
 			const options = q.options.map((o) => o.text ? say("optionText", {
@@ -60677,8 +60679,7 @@ function cellSpeech(c, part = "all", say = sayEnglish) {
 			return [
 				say("question", { prompt: q.prompt }),
 				ask,
-				options,
-				ev
+				options
 			].filter(Boolean).join("\n\n");
 		}
 		default: return "";
@@ -61182,7 +61183,7 @@ function speak$1(items) {
 			const text = cell ? cellSpeech(cell, item.part, say) : "";
 			if (!text) continue;
 			markSpeaking(item.id, item.part);
-			window.algebenchSpeakText?.(text, next, "notebook");
+			window.algebenchSpeakText?.(text, next, "notebook", null, cell?.type === "question" && item.part === "all");
 			return;
 		}
 		markSpeaking(null);
@@ -67011,8 +67012,18 @@ window.algebenchStopTTS = function() {
 	fetch("/api/tts/kill", { method: "POST" }).catch(() => {});
 };
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
-window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null) {
+window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null, verbatim = false) {
 	voice ??= leadVoice();
+	if (verbatim && voice?.mode !== "silent") {
+		const v = speechVoice(voice);
+		voice = {
+			...voice ?? {},
+			character: v.character,
+			voice: v.voice,
+			style: v.style,
+			mode: "read"
+		};
+	}
 	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: { owner } }));
 	if (voice?.mode === "silent") {
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS();

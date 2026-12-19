@@ -1,7 +1,8 @@
 /**
  * What the notebook says aloud for a cell (docs/notebook.md): its words, as the chat speaks a reply (markdown, which
  * the speech path reads as text). Diagrams and code are not read (they are looked at); an animation speaks for itself
- * with its own player. A question is read with its options, and its evaluation once there is one; the answer key never.
+ * with its own player. A question is read with its options, never its evaluation (that has its own speaker: read after
+ * the question, it sounds like the question being answered) and never the answer key.
  */
 import { feedbackBody, type Cell } from './model.js';
 
@@ -78,13 +79,14 @@ export function cellSpeech(c: Cell, part: SpeechPart = 'all', say: SpeechSay = s
         case 'text': return [c.title ? `${c.title}.` : '', c.markdown].filter(Boolean).join('\n\n');
         case 'card': return `${say('cheatSheet', {title: c.title})}\n\n${c.markdown}`;
         case 'question': {
-            const e = c.evaluation;
-            const ev = e ? `${say(e.correctness === 'correct' && e.efficiency === 'suboptimal' ? 'correctSlow' : e.verdict)}\n\n${feedbackBody(e.feedback)}` : '';
-            if (part === 'evaluation') return ev;
+            if (part === 'evaluation') {
+                const e = c.evaluation;
+                return e ? `${say(e.correctness === 'correct' && e.efficiency === 'suboptimal' ? 'correctSlow' : e.verdict)}\n\n${feedbackBody(e.feedback)}` : '';
+            }
             const q = c.question;
             const ask = q.kind === 'multiple' ? say('selectAll') : q.kind === 'code' ? say('completeCode') : '';
             const options = q.options.map(o => o.text ? say('optionText', {id: o.id, text: o.text}) : say('option', {id: o.id})).join('\n');
-            return [say('question', {prompt: q.prompt}), ask, options, ev].filter(Boolean).join('\n\n');
+            return [say('question', {prompt: q.prompt}), ask, options].filter(Boolean).join('\n\n');
         }
         default: return '';
     }

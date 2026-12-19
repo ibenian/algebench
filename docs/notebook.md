@@ -276,7 +276,9 @@ ConceptProgress { concept, exposures, evaluated, mastery: number | null, lastEva
   written, a placeholder cell at the end says so, and the list jumps to it.
 - **Question cell:** prompt (markdown, diagram), options (radio or checkbox, each with its own diagram when it has
   one), reasoning box when allowed, *Submit*; after evaluation: verdict and score, feedback, the evaluation's diagram
-  or animation, and *Animate explanation* when there is no animation yet.
+  or animation, and *Animate explanation* when there is no animation yet. The cell's speaker reads the question and
+  its options only, as written (never rewritten in character first: a rewrite can drop the options' words or answer
+  the question); the evaluation has its own speaker (read after the question, it would sound like the answer).
 - **Capture** (`contributeToNotebook(cell)`, `src/notebook/contribute.ts`): one mechanism for every activity. It
   appends to the active notebook (creating one when there is none). Wired in this iteration: the animation card's
   title bar (📓) and the Code panel's Structure tab (📓, the diagram with its source). Other activities call the same

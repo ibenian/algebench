@@ -2370,9 +2370,14 @@ window.algebenchStopTTS = function() {
 // ---- algebenchSpeakText with completion callback ----
 
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
-window.algebenchSpeakText = function(text, onEnd, owner = 'chat', voice = null) {
+window.algebenchSpeakText = function(text, onEnd, owner = 'chat', voice = null, verbatim = false) {
     // The presenter's speech (no voice given), the presenter muted: the participant standing in for it says it.
     voice ??= leadVoice();
+    // Read as written: the same voice and character, in read mode (perform rewrites the text first).
+    if (verbatim && voice?.mode !== 'silent') {
+        const v = speechVoice(voice);
+        voice = { ...(voice ?? {}), character: v.character, voice: v.voice, style: v.style, mode: 'read' };
+    }
     window.dispatchEvent(new CustomEvent('algebench:voice', {detail: {owner}}));
     // A participant who is silent: shown, not spoken. The voice before it stops, and the turn goes on after about
     // as long as reading the words takes.
