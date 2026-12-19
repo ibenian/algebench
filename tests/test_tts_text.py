@@ -38,3 +38,9 @@ def test_math_is_said_in_words_and_does_not_count():
 def test_a_short_text_is_only_refused_when_nothing_is_said():
     assert faithful_rewrite("Correct.", "Correct!") == "Correct!"
     assert faithful_rewrite("Not quite.", "[sigh]") == "Not quite."
+
+
+def test_a_rewrite_that_lists_the_answers_is_not_used():
+    q = "Bu kirli okuma (dirty read) anomalisini engellemek için gereken en düşük standart SQL izolasyon seviyesi hangisidir?"
+    p = "[short pause] Read isolation levels: read uncommitted, read committed, repeatable read, serializable."
+    assert faithful_rewrite(q, p) == q
