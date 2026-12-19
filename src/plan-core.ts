@@ -74,7 +74,9 @@ export interface ExplainActivity {
 }
 
 /** A step's check question in the notebook, and when it was answered right. */
-export interface StepCheck { cell: string; /** The notebook it is in. */ notebook?: string; askedAt: number; passedAt?: number }
+export interface StepCheck { cell: string; /** The notebook it is in. */ notebook?: string; askedAt: number; passedAt?: number;
+    /** When it was last answered wrong (not yet answered right). */
+    missedAt?: number }
 
 /** One judged answer, and how it did on each concept it was about. */
 export interface AssessedAnswer {
@@ -1086,7 +1088,7 @@ function validateSteps(steps: unknown[], path: string, planIds: Set<string>, anc
         else if (activity!.type === 'explain') {
             const { ref, lessonTitle: title, view, lastView: last, check } = activity as ExplainActivity;
             if (check !== undefined && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt)
-                && (check.passedAt === undefined || Number.isFinite(check.passedAt)) && (check.notebook === undefined || typeof check.notebook === 'string'))) errs.push(`${at}: bad check`);
+                && (check.passedAt === undefined || Number.isFinite(check.passedAt)) && (check.notebook === undefined || typeof check.notebook === 'string') && (check.missedAt === undefined || Number.isFinite(check.missedAt)))) errs.push(`${at}: bad check`);
             if (title !== undefined && typeof title !== 'string') errs.push(`${at}: bad lessonTitle`);
             const refOk = hasLesson(ref);
             errs.push(...refErrors(ref, at));

@@ -102,9 +102,12 @@ written into the notebook (`nextQuestion` with `check`, which replaces the objec
 - **When.** With the AI guide on, once its explanation of the step is over (nothing said or shown for a moment), the
   question goes to the notebook. With the guide off, or at any time, the step's mark in the step list opens it; a step
   that has none yet gets one then. A mark that does this shows a pointer and a ring on hover. The current step's card
-  has the same link, saying how it stands (to get, to answer, answered).
+  shows it as a question row, as an assessment's questions show (a pill, and Go to / See the question); with none yet,
+  or its link broken before it was answered, it offers Ask the check question.
 - **Kept with the step.** `activity.check` holds the question's cell and its notebook, saved with the plan: after a
   reload the link still finds it, opening that notebook when another one is active.
+- **Answered wrong:** the step's row turns red (`✗ Check question: not right yet`, `activity.check.missedAt`); it can be
+  answered again. A question waiting for its first answer shows in the accent colour, one answered right in green.
 - **Answered right** (a score of 0.7 or more, as an assessment counts it): the step is done
   (`activity.check.passedAt`), and when it is the current step the plan goes on to the next one, as Forward would,
   once the evaluation has been read aloud (nothing said or shown for a moment).
@@ -149,6 +152,12 @@ first answer.
 
 The outcome is the mean score: passed from 70%, partly there from 40%. It is not passed while any tested concept is
 below 40%.
+
+**Its questions on the card.** A notebook assessment lists its questions on the step's card, one row each
+(`plan-questions.ts`, shared with check questions): a pill saying how it stands (`✓ Question 2 · 80%`, with ✓, ◐ or ✗ and coloured by
+passed / partly / not yet, or the one waiting for an answer) and a link that opens it in its notebook (that notebook
+opened first when another is active). Under way, the run's answered questions and the one waiting; after, the last
+attempt's. A question no longer in any notebook shows **Link broken** in place of its link.
 
 ## Changing the plan after an assessment
 

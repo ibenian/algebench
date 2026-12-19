@@ -23988,7 +23988,7 @@ function validateSteps(steps, path, planIds, ancestors) {
 		else if (activity.type === "generative-visual-learning") errs.push(...visualLearningErrors(activity, at));
 		else if (activity.type === "explain") {
 			const { ref, lessonTitle: title, view, lastView: last, check } = activity;
-			if (check !== void 0 && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt) && (check.passedAt === void 0 || Number.isFinite(check.passedAt)) && (check.notebook === void 0 || typeof check.notebook === "string"))) errs.push(`${at}: bad check`);
+			if (check !== void 0 && !(isObject(check) && nonEmpty(check.cell) && Number.isFinite(check.askedAt) && (check.passedAt === void 0 || Number.isFinite(check.passedAt)) && (check.notebook === void 0 || typeof check.notebook === "string") && (check.missedAt === void 0 || Number.isFinite(check.missedAt)))) errs.push(`${at}: bad check`);
 			if (title !== void 0 && typeof title !== "string") errs.push(`${at}: bad lessonTitle`);
 			const refOk = hasLesson(ref);
 			errs.push(...refErrors(ref, at));
@@ -75172,6 +75172,82 @@ function visualLearningCard(step) {
 	return box;
 }
 //#endregion
+//#region src/plan-questions.ts
+/** Every notebook cell, by the notebook it is in: read once, again after any notebook change. */
+var homes = null;
+var reading = null;
+var waiting = /* @__PURE__ */ new Set();
+function readHomes() {
+	if (reading) return;
+	reading = notebookStore.list().then((all) => {
+		const m = /* @__PURE__ */ new Map();
+		for (const nb of all) for (const c of nb.cells) m.set(c.id, nb.id);
+		homes = m;
+	}, () => {
+		homes = /* @__PURE__ */ new Map();
+	}).finally(() => {
+		reading = null;
+		const fns = [...waiting];
+		waiting.clear();
+		for (const f of fns) f();
+	});
+}
+if (typeof window !== "undefined") window.addEventListener(NOTEBOOK_EVENT, () => {
+	homes = null;
+});
+/** Where a cell is: its notebook id, null when it is in none, undefined while that is being found out. */
+function homeOf(cell) {
+	const live = activeNotebook();
+	if (live?.cells.some((c) => c.id === cell)) return live.id;
+	if (!homes) return void 0;
+	return homes.get(cell) ?? null;
+}
+/** Open a question in its notebook (opening that notebook first when another one is active). */
+async function openQuestion(cell, notebook) {
+	const home = homeOf(cell) ?? notebook;
+	if (home && activeNotebook()?.id !== home) await openNotebook(home).catch(() => void 0);
+	if (!activeNotebook()?.cells.some((c) => c.id === cell)) return false;
+	showNotebook(cell);
+	return true;
+}
+/** True when the question is known to be in no notebook. */
+function questionGone(cell) {
+	return homeOf(cell) === null;
+}
+/**
+* The rows, each a pill and its link. `repaint` runs when where the cells are becomes known (the links are drawn
+* as they are until then).
+*/
+function questionRows(rows, repaint) {
+	const box = el("div", "plan-questions");
+	if (rows.some((r) => homeOf(r.cell) === void 0)) {
+		waiting.add(repaint);
+		readHomes();
+	}
+	for (const r of rows) {
+		const line = el("div", "plan-question");
+		line.appendChild(el("span", `plan-outcome plan-outcome-${r.tone}`, r.pill));
+		if (questionGone(r.cell)) {
+			const broken = el("span", "plan-question-broken", "Link broken");
+			broken.title = "This question is no longer in any notebook (it, or its notebook, was deleted)";
+			line.appendChild(broken);
+		} else {
+			const a = el("button", "plan-question-link", r.link ?? (r.tone === "pending" ? "Go to the question" : "See the question"));
+			a.type = "button";
+			a.title = r.tone === "pending" ? "Show the question waiting for your answer in the notebook" : "Open this question in the notebook";
+			a.addEventListener("click", () => void openQuestion(r.cell, r.notebook).then((ok) => {
+				if (!ok) {
+					homes = null;
+					repaint();
+				}
+			}));
+			line.appendChild(a);
+		}
+		box.appendChild(line);
+	}
+	return box;
+}
+//#endregion
 //#region src/learning-context.ts
 var CONTEXT_EXPERT = "learning_context";
 /** One short model call; a plan goes on without it past this. */
@@ -75466,22 +75542,27 @@ function assessmentCard(step) {
 		line.appendChild(el("span", "plan-muted", `${percent(last.score)}${step.activity.attempts.length > 1 ? ` · attempt ${step.activity.attempts.length}` : ""}`));
 		box.appendChild(line);
 		if (last.note) box.appendChild(elMath("div", "plan-current-why", last.note));
+		if (step.activity.mode === "notebook") box.appendChild(questionRows(last.answers.map((a, i) => answeredRow(a.key, i, a.score)), host.render));
 	}
 	if (step.activity.run) {
 		const done = step.activity.run.answers.length, open = openCell(step);
 		box.appendChild(status(doing === "question" ? `Writing question ${done + 1} of ${n}…` : `Question ${done + 1} of ${n}`));
+		if (step.activity.mode === "notebook") {
+			const runRows = step.activity.run.answers.map((a, i) => answeredRow(a.key, i, a.score));
+			if (open) runRows.push({
+				cell: open,
+				pill: `Question ${done + 1}`,
+				tone: "pending"
+			});
+			if (runRows.length) box.appendChild(questionRows(runRows, host.render));
+		}
 		if (doing !== "question") {
 			if (step.activity.mode === "chat") row.appendChild(button("Ask me in the chat", () => quizInChat(step.id), { title: "Ask the tutor for the remaining questions again" }));
-			else if (open) {
-				row.appendChild(button("Go to the question", () => showNotebook(open), {
-					cls: "plan-btn-primary",
-					title: "Show the question waiting for your answer in the notebook"
-				}));
-				row.appendChild(button("Another one", () => void ask(step.id), {
-					cls: "plan-btn-ghost",
-					title: "Write a different question instead of this one"
-				}));
-			} else row.appendChild(button(done ? "Next question" : "Ask the question", () => void ask(step.id), {
+			else if (open) row.appendChild(button("Another one", () => void ask(step.id), {
+				cls: "plan-btn-ghost",
+				title: "Write a different question instead of this one"
+			}));
+			else row.appendChild(button(done ? "Next question" : "Ask the question", () => void ask(step.id), {
 				cls: "plan-btn-primary",
 				title: "Write the next question of this assessment in the notebook"
 			}));
@@ -75506,8 +75587,21 @@ function assessmentCard(step) {
 function openCell(step) {
 	const id = step.activity.run?.cells[step.activity.run.cells.length - 1];
 	if (!id || step.activity.run.answers.some((a) => a.key === id)) return null;
-	const nb = activeNotebook();
-	return !nb || nb.cells.some((c) => c.id === id) ? id : null;
+	return questionGone(id) ? null : id;
+}
+var QUESTION_MARK = {
+	passed: "✓",
+	partial: "◐",
+	failed: "✗"
+};
+/** An answered question's row: its number, its score, and how that went. */
+function answeredRow(cell, i, score) {
+	const tone = score >= .7 ? "passed" : score >= .4 ? "partial" : "failed";
+	return {
+		cell,
+		pill: `${QUESTION_MARK[tone]} Question ${i + 1} · ${percent(score)}`,
+		tone
+	};
 }
 /** Whether this attempt already led to a proposal, decided or not. */
 function answered(step, a) {
@@ -76834,7 +76928,7 @@ function renderWalk(root, body) {
 				const c = s.activity.check;
 				markEl.classList.add("plan-step-mark-check");
 				if (checking.has(s.id)) markEl.classList.add("plan-step-mark-busy");
-				markEl.title = c?.passedAt ? "Check question answered: click to see it again" : c ? "Check question: answer it to finish this step (click to see it)" : "Check question: click to get a short question on this step; answer it to finish the step";
+				markEl.title = c?.passedAt ? "Check question answered: click to see it again" : c?.missedAt ? "Check question answered wrong: answer it again to finish this step (click to see it)" : c ? "Check question: answer it to finish this step (click to see it)" : "Check question: click to get a short question on this step; answer it to finish the step";
 				markEl.addEventListener("click", (e) => {
 					e.stopPropagation();
 					e.preventDefault();
@@ -77402,11 +77496,7 @@ async function askCheck(stepId) {
 	const hit = explainHit(stepId);
 	if (!hit || checking.has(stepId)) return;
 	const had = hit.step.activity.check;
-	if (had?.notebook && activeNotebook()?.id !== had.notebook) await openNotebook(had.notebook).catch(() => void 0);
-	if (had && activeNotebook()?.cells.some((c) => c.id === had.cell)) {
-		showNotebook(had.cell);
-		return;
-	}
+	if (had && await openQuestion(had.cell, had.notebook)) return;
 	if (busyOps().size) {
 		ui.notice = "The notebook is busy. Try the check question again in a moment.";
 		render();
@@ -77440,20 +77530,34 @@ async function askCheck(stepId) {
 	}
 	render();
 }
-/** The current explanation step's link to its check question (it says how it stands). */
+/** The current explanation step's check question: where it stands, and the way to it (as an assessment's card has). */
 function checkLink(s) {
-	const c = s.activity.check, writing = checking.has(s.id);
-	const b = button(writing ? "Writing the check question…" : c?.passedAt ? "✓ Check question answered: see it" : c ? "Check question: answer it to finish this step ›" : "Check question ›", () => void askCheck(s.id), {
-		cls: `plan-check-link${c?.passedAt ? " plan-check-passed" : ""}`,
-		title: c ? "Open this step's check question in the notebook" : "Get a short question on this step in the notebook; answered right, the step is done"
-	});
-	b.disabled = writing;
-	return b;
+	const c = s.activity.check, box = el("div", "plan-check");
+	if (checking.has(s.id)) {
+		box.appendChild(el("div", "plan-guide-status", "Writing the check question…"));
+		return box;
+	}
+	if (c) box.appendChild(questionRows([{
+		cell: c.cell,
+		...c.notebook ? { notebook: c.notebook } : {},
+		pill: c.passedAt ? "✓ Check question answered" : c.missedAt ? "✗ Check question: not right yet" : "Check question: to answer",
+		tone: c.passedAt ? "passed" : c.missedAt ? "failed" : "pending",
+		...c.missedAt && !c.passedAt ? { link: "Answer it again" } : {}
+	}], render));
+	if (!c || !c.passedAt && questionGone(c.cell)) {
+		const row = el("div", "plan-tools");
+		row.appendChild(button("Ask the check question", () => void askCheck(s.id), {
+			cls: "plan-btn-primary",
+			title: "A short question on this step in the notebook; answered right, the step is done"
+		}));
+		box.appendChild(row);
+	}
+	return box;
 }
 /** A check question answered right: the step is done, and the plan goes on from it when it is the current one. */
 function onCheckJudged(a) {
-	if (a.source !== "notebook" || !a.cell || a.score < .7) return;
-	const cell = a.cell;
+	if (a.source !== "notebook" || !a.cell) return;
+	const cell = a.cell, right = a.score >= PASS_FROM;
 	let stepId = "";
 	for (const record of plans.values()) {
 		const find = (p) => p.steps.forEach((s) => {
@@ -77465,6 +77569,13 @@ function onCheckJudged(a) {
 		find(record);
 	}
 	if (!stepId) return;
+	if (!right) {
+		editExplain(stepId, (s) => {
+			s.activity.check.missedAt = now();
+		});
+		render();
+		return;
+	}
 	editExplain(stepId, (s) => {
 		s.activity.check.passedAt = now();
 		s.state = "done";

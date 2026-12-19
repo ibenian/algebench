@@ -24,7 +24,10 @@ import type { ObjectiveStanding } from '/plan-assess.js';
 import { nestedPlan } from '/plan-core.js';
 import type { AssessmentAttempt, AssessmentStep, LearningPlan, PlanObjective, PlanStep, RevisionOp } from '/plan-core.js';
 import { activitySource } from '/activity-chat.js';
-import { JUDGED_EVENT, activeNotebook, busyOps, nextQuestion, showNotebook } from '/notebook/ops.js';
+import { JUDGED_EVENT, busyOps, nextQuestion, showNotebook } from '/notebook/ops.js';
+import { questionGone, questionRows } from '/plan-questions.js';
+import type { QuestionRow } from '/plan-questions.js';
+import { PARTIAL_FROM, PASS_FROM } from '/plan-assess.js';
 import type { JudgedAnswer } from '/notebook/ops.js';
 import type { ViewState } from '/view-state.js';
 
@@ -286,15 +289,22 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
         line.appendChild(el('span', 'plan-muted', `${percent(last.score)}${step.activity.attempts.length > 1 ? ` · attempt ${step.activity.attempts.length}` : ''}`));
         box.appendChild(line);
         if (last.note) box.appendChild(elMath('div', 'plan-current-why', last.note));
+        // Its questions, each with a link to it in the notebook.
+        if (step.activity.mode === 'notebook') box.appendChild(questionRows(last.answers.map((a, i) => answeredRow(a.key, i, a.score)), host.render));
     }
     if (step.activity.run) {
         const done = step.activity.run.answers.length, open = openCell(step);
         box.appendChild(status(doing === 'question' ? `Writing question ${done + 1} of ${n}…` : `Question ${done + 1} of ${n}`));
+        if (step.activity.mode === 'notebook') {
+            // The questions answered so far, then the one waiting: each with a link to it.
+            const runRows = step.activity.run.answers.map((a, i) => answeredRow(a.key, i, a.score));
+            if (open) runRows.push({ cell: open, pill: `Question ${done + 1}`, tone: 'pending' });
+            if (runRows.length) box.appendChild(questionRows(runRows, host.render));
+        }
         if (doing !== 'question') {
             if (step.activity.mode === 'chat') {
                 row.appendChild(button('Ask me in the chat', () => quizInChat(step.id), { title: 'Ask the tutor for the remaining questions again' }));
             } else if (open) {
-                row.appendChild(button('Go to the question', () => showNotebook(open), { cls: 'plan-btn-primary', title: 'Show the question waiting for your answer in the notebook' }));
                 row.appendChild(button('Another one', () => void ask(step.id), { cls: 'plan-btn-ghost', title: 'Write a different question instead of this one' }));
             } else {
                 row.appendChild(button(done ? 'Next question' : 'Ask the question', () => void ask(step.id), { cls: 'plan-btn-primary', title: 'Write the next question of this assessment in the notebook' }));
@@ -319,8 +329,15 @@ export function assessmentCard(step: AssessmentStep): HTMLElement {
 function openCell(step: AssessmentStep): string | null {
     const id = step.activity.run?.cells[step.activity.run.cells.length - 1];
     if (!id || step.activity.run!.answers.some((a) => a.key === id)) return null;   // `!` — id came from it
-    const nb = activeNotebook();
-    return !nb || nb.cells.some((c) => c.id === id) ? id : null;
+    return questionGone(id) ? null : id;
+}
+
+const QUESTION_MARK = { passed: '✓', partial: '◐', failed: '✗' } as const;
+
+/** An answered question's row: its number, its score, and how that went. */
+function answeredRow(cell: string, i: number, score: number): QuestionRow {
+    const tone = score >= PASS_FROM ? 'passed' : score >= PARTIAL_FROM ? 'partial' : 'failed';
+    return { cell, pill: `${QUESTION_MARK[tone]} Question ${i + 1} · ${percent(score)}`, tone };
 }
 
 /** Whether this attempt already led to a proposal, decided or not. */

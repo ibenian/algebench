@@ -5645,10 +5645,14 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .plan-step-mark { position: relative; flex: none; width: 13px; height: 13px; align-self: center; color: var(--muted-color); border-radius: 50%; background: var(--plan-row-bg); box-shadow: 0 0 0 2px var(--plan-row-bg); }
 .plan-step-mark svg { display: block; }
 /* An explanation's check question: the step's link to it, and its mark in the list. */
-.plan-check-link { display: block; margin-top: 6px; padding: 0; border: none; background: none; font: inherit; font-size: 12px; color: var(--accent-color); cursor: pointer; text-align: left; }
-.plan-check-link:hover:not(:disabled) { text-decoration: underline; }
-.plan-check-link:disabled { color: var(--muted-color); cursor: default; }
-.plan-check-link.plan-check-passed { color: var(--plan-done); }
+.plan-check { margin-top: 6px; }
+.plan-check .plan-tools { margin-top: 6px; }
+/* A step's notebook questions: a pill saying how each stands, and its link. */
+.plan-questions { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.plan-question { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.plan-question-link { padding: 0; border: none; background: none; font: inherit; font-size: 12px; color: var(--muted-color); cursor: pointer; }
+.plan-question-link:hover { color: var(--text-color); text-decoration: underline; }
+.plan-question-broken { font-size: 12px; color: var(--plan-notyet, #e8806f); text-decoration: line-through; opacity: .8; cursor: help; }
 .plan-step-mark-check { cursor: pointer; }
 .plan-step-mark-check:hover { box-shadow: 0 0 0 2px var(--plan-row-bg), 0 0 0 3.5px currentColor; }
 .plan-step-mark-busy { animation: plan-mark-busy 1s ease-in-out infinite alternate; }
@@ -5678,6 +5682,8 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .plan-outcome-passed { color: var(--plan-done); }
 .plan-outcome-partial { color: var(--plan-partly, #e0a83c); }
 .plan-outcome-failed { color: var(--plan-notyet, #e8806f); }
+/* A question waiting for its answer: the accent, apart from the outcomes' colours. */
+.plan-outcome-pending { color: var(--accent-color); }
 html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #b23c2a; }
 .plan-assess { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
 .plan-assess-criterion { font-size: 12.5px; line-height: 1.5; }

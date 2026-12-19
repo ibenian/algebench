@@ -22,7 +22,8 @@ import { chatModeKeeper, suppressChatWelcome } from '/chat.js';
 import { activityChatContext, createActivityChat, setActivitySource } from '/activity-chat.js';
 import { beginVisual, dropVisuals, finishActivity, learnVisuals, running, setupVisualLearning, visualLearningCard, visualName } from '/plan-visual-ui.js';
 import { illustrationsShown, showIllustrations } from '/code-panel.js';
-import { JUDGED_EVENT, activeNotebook, busyOps, conceptLabel, nextQuestion, openNotebook, showNotebook } from '/notebook/ops.js';
+import { JUDGED_EVENT, activeNotebook, busyOps, conceptLabel, nextQuestion, showNotebook } from '/notebook/ops.js';
+import { openQuestion, questionGone, questionRows } from '/plan-questions.js';
 import type { JudgedAnswer } from '/notebook/ops.js';
 import { PASS_FROM, editPlanIn } from '/plan-assess.js';
 import { presenterOn, presenting, stopPresenting } from '/presenter.js';
@@ -1107,6 +1108,7 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
                 markEl.classList.add('plan-step-mark-check');
                 if (checking.has(s.id)) markEl.classList.add('plan-step-mark-busy');
                 markEl.title = c?.passedAt ? 'Check question answered: click to see it again'
+                    : c?.missedAt ? 'Check question answered wrong: answer it again to finish this step (click to see it)'
                     : c ? 'Check question: answer it to finish this step (click to see it)'
                     : 'Check question: click to get a short question on this step; answer it to finish the step';
                 markEl.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); void askCheck(s.id); });
@@ -1661,8 +1663,7 @@ async function askCheck(stepId: string): Promise<void> {
     if (!hit || checking.has(stepId)) return;
     const had = hit.step.activity.check;
     // Kept in the notebook it was written in: that one is opened for it.
-    if (had?.notebook && activeNotebook()?.id !== had.notebook) await openNotebook(had.notebook).catch(() => undefined);
-    if (had && activeNotebook()?.cells.some((c) => c.id === had.cell)) { showNotebook(had.cell); return; }
+    if (had && await openQuestion(had.cell, had.notebook)) return;
     // The notebook does one thing at a time.
     if (busyOps().size) { ui.notice = 'The notebook is busy. Try the check question again in a moment.'; render(); return; }
     const { step } = hit;
@@ -1684,22 +1685,28 @@ async function askCheck(stepId: string): Promise<void> {
     render();
 }
 
-/** The current explanation step's link to its check question (it says how it stands). */
+/** The current explanation step's check question: where it stands, and the way to it (as an assessment's card has). */
 function checkLink(s: ExplainStep): HTMLElement {
-    const c = s.activity.check, writing = checking.has(s.id);
-    const b = button(writing ? 'Writing the check question…' : c?.passedAt ? '✓ Check question answered: see it'
-        : c ? 'Check question: answer it to finish this step ›' : 'Check question ›', () => void askCheck(s.id), {
-        cls: `plan-check-link${c?.passedAt ? ' plan-check-passed' : ''}`,
-        title: c ? 'Open this step\'s check question in the notebook' : 'Get a short question on this step in the notebook; answered right, the step is done',
-    });
-    b.disabled = writing;
-    return b;
+    const c = s.activity.check, box = el('div', 'plan-check');
+    if (checking.has(s.id)) { box.appendChild(el('div', 'plan-guide-status', 'Writing the check question…')); return box; }
+    if (c) {
+        box.appendChild(questionRows([{ cell: c.cell, ...(c.notebook ? { notebook: c.notebook } : {}),
+            pill: c.passedAt ? '✓ Check question answered' : c.missedAt ? '✗ Check question: not right yet' : 'Check question: to answer',
+            tone: c.passedAt ? 'passed' : c.missedAt ? 'failed' : 'pending', ...(c.missedAt && !c.passedAt ? { link: 'Answer it again' } : {}) }], render));
+    }
+    // None yet, or its link broken and not answered: a new one can be asked.
+    if (!c || (!c.passedAt && questionGone(c.cell))) {
+        const row = el('div', 'plan-tools');
+        row.appendChild(button('Ask the check question', () => void askCheck(s.id), { cls: 'plan-btn-primary', title: 'A short question on this step in the notebook; answered right, the step is done' }));
+        box.appendChild(row);
+    }
+    return box;
 }
 
 /** A check question answered right: the step is done, and the plan goes on from it when it is the current one. */
 function onCheckJudged(a: JudgedAnswer): void {
-    if (a.source !== 'notebook' || !a.cell || a.score < PASS_FROM) return;
-    const cell = a.cell;
+    if (a.source !== 'notebook' || !a.cell) return;
+    const cell = a.cell, right = a.score >= PASS_FROM;
     let stepId = '';
     for (const record of plans.values()) {
         const find = (p: LearningPlan): void => p.steps.forEach((s) => {
@@ -1711,7 +1718,9 @@ function onCheckJudged(a: JudgedAnswer): void {
         find(record);
     }
     if (!stepId) return;
-    editExplain(stepId, (s) => { s.activity.check!.passedAt = now(); s.state = 'done'; });   // `!` — found by its check
+    // Answered wrong: said so on the step; it can be answered again.
+    if (!right) { editExplain(stepId, (s) => { s.activity.check!.missedAt = now(); });render();return; }   // `!` — found by its check
+    editExplain(stepId, (s) => { s.activity.check!.passedAt = now(); s.state = 'done'; });
     render();
     // The evaluation is read aloud (and the tutor may answer): the plan goes on once that is over, if the learner is
     // still on this step.
