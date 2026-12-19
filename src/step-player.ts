@@ -6,6 +6,7 @@ import { createNarrator } from '/state-narrator.js';
 import { DESCRIBE_PROBLEM, describeProblem, sceneHasCode } from '/describe-problem.js';
 import { presenterOn, presentQuestion, stopNarrating } from '/presenter.js';
 import { threadPlayback } from '/thread-playback.js';
+import { offerQuickCheck } from '/quick-check.js';
 import type { Scene, StepPlayback } from '/types/lesson.js';
 
 /** The presenter's brief for narrating one state of a run. */
@@ -76,9 +77,10 @@ export function setupStepPlayer(): void {
         // not pause playback (a plain chat turn might answer with a walk-through of its own, which does).
         const s=slider(),first=opening;opening=false;
         if(first&&s&&s.value<=s.min&&sceneHasCode())
-            return presenterOn()?()=>presentQuestion(DESCRIBE_PROBLEM.prompt,{narrating:true}).then(()=>true):describeProblem;
-        // With the presenter on, each state is a short walk-through: pointed at, and written on the scratchpad.
-        return presenterOn()?()=>presentQuestion(NARRATE_PRESENTING,{joinHistory:false,narrating:true}).then(()=>true):null;
+            return presenterOn()?()=>presentQuestion(DESCRIBE_PROBLEM.prompt,{narrating:true}).then(said=>{offerQuickCheck('',said??'');return true;}):describeProblem;
+        // With the presenter on, each state is a short walk-through: pointed at, and written on the scratchpad. Each
+        // one offers its Quick check (replacing the last state's).
+        return presenterOn()?()=>presentQuestion(NARRATE_PRESENTING,{joinHistory:false,narrating:true}).then(said=>{offerQuickCheck('',said??'');return true;}):null;
     });
     // opening: the next narration is the first since narration was turned on.
     let opening=false;

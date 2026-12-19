@@ -213,6 +213,24 @@ it stopped and shows what really happens, then the evaluation is read. Everythin
 - **Follow-ups:** each what-if (another isolation level, the operations in the other order) asks a new Next Move
   question on the same scenario with that one change (`varyNextMove`, the request's `vary`).
 
+### Quick Check after a presentation
+
+When a walk-through has played, a **Quick check** chip comes first in the suggested prompts
+(`src/quick-check.ts`). That is a walk-through the chat answered with (`present_walkthrough`), or one the presenter
+narrated as the lesson played (`step-player.ts`): each narrated state offers its own, replacing the last. Nothing is
+written in advance.
+
+- **Looks:** it reads as a learning plan step's question row (`plan-questions.ts`): a pill in the plan's colours and
+  the way to it. Before an answer the pill is the accent's (*Quick check · Ask it*, then *Quick check: to answer ·
+  Go to the question*); after, it says how it went: *✓ Quick check answered*, *◐ partly right* or *✗ not right yet ·
+  Answer it again* (`PASS_FROM` / `PARTIAL_FROM`).
+- **Asked:** a click writes one check question (`nextQuestion({kind: 'single', check: true})`, the same short kind a
+  learning plan step ends with), focused on what the walk-through said, with a spinner while it is written. Later
+  clicks open that same question; a new one is written only if it was deleted.
+- **Answered:** the notebook judges it as any question; a check question's feedback is one short sentence.
+- **Scope:** one Quick check at a time, for the latest presentation, shown only while its step is on screen.
+  Code-practice walk-throughs do not offer one.
+
 ## 7. Concept Progress Index
 
 Global (not per notebook), keyed by KG concept id, never written into the Knowledge Graph:

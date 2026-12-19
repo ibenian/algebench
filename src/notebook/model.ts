@@ -77,6 +77,8 @@ export interface Question {
      *  and on the chat's own. */
     objective?: string;
     pattern?: string;
+    /** A check question (a plan step's, or a presentation's Quick check): its feedback is one short sentence. */
+    check?: boolean;
     /** The answer key: never drawn before the question is evaluated, sent only to the evaluator. */
     key: {correct: string[]; answer: string; criteria: string; /** By option id: why it is right, or the misconception it stands for. */ why?: Record<string, string>;
         /** A graded question (several valid approaches): the known ones with their scores, and each option's credit. */

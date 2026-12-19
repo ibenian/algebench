@@ -3808,6 +3808,15 @@ body.rotating-axis-z, body.rotating-axis-z * {
     border-color: color-mix(in srgb, var(--accent-color) 40%, transparent);
     color: var(--text-color);
 }
+/* Quick check: after a presentation, one short question on it in the notebook. Its pill is a plan question's
+   (.plan-outcome), in the plan's colours. */
+.preset-quick-check { --plan-done: rgb(111, 214, 146); display: inline-flex; align-items: center; gap: 7px; padding-left: 6px; max-width: 320px; }
+html[data-theme*="light"] .preset-quick-check { --plan-done: #2f8a55; --plan-partly: #8f6400; --plan-notyet: #b23c2a; }
+.preset-quick-check .quick-check-link { display: inline-flex; align-items: center; gap: 5px; color: var(--muted-color); }
+.preset-quick-check:hover .quick-check-link { color: var(--text-color); text-decoration: underline; }
+.preset-quick-check.writing { cursor: progress; }
+.preset-quick-check.writing:hover .quick-check-link { text-decoration: none; }
+.quick-check-spin { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: lesson-refresh-spin .8s linear infinite; }
 /* More prompts: a small chip opening a menu of common prompts above the row. */
 .preset-more { position: relative; display: flex; }
 .preset-more-btn { padding: 4px 11px; font-size: 14px; line-height: 1; letter-spacing: 1px; }

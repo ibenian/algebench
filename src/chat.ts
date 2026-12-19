@@ -44,6 +44,7 @@ import { runVisuals, showVisuals } from '/visual-tools.js';
 import { structureContext } from '/structure/ask-message.js';
 import { animationsContext } from '/structure/animation-present.js';
 import { notebookContext, recordChatQuiz, runNotebookTool } from '/notebook/ops.js';
+import { offerQuickCheck, onQuickCheckChange, quickCheckChip } from '/quick-check.js';
 import { isQuizVerdict, VERDICT_SCORES } from '/notebook/progress.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
@@ -385,6 +386,8 @@ function usePrompt(text: string, e: MouseEvent, display?: string, takesOver = fa
     }
 }
 
+onQuickCheckChange(() => setPresetPrompts(_presetPrompts));
+
 function setPresetPrompts(prompts: string[] | null | undefined): void {
     _presetPrompts = prompts || [];
     const container = document.getElementById('preset-prompts');
@@ -392,6 +395,9 @@ function setPresetPrompts(prompts: string[] | null | undefined): void {
     container.innerHTML = '';
     // The row always shows: the More prompts chip is useful even when the scene sets no presets.
     container.classList.remove('hidden');
+    // A presentation just played: its Quick check comes first.
+    const quick = quickCheckChip();
+    if (quick) container.appendChild(quick);
     for (const text of _presetPrompts) {
         const btn = document.createElement('button');
         btn.className = 'preset-prompt-btn';
@@ -1665,7 +1671,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                         chatHistory.push(turn);
                         await lessonOpening;
                         return presentQuestion(question, { joinHistory: false, asked: text, code: codeMode(tc.args?.code), structure: codeMode(tc.args?.structure), onProgress: said => { turn.text = said; } }).then(said => {
-                            if (said) { turn.text = said;return; }
+                            if (said) { turn.text = said;offerQuickCheck(question, said);return; }
                             // No walk-through after all: the agent's own words, held back for it, are the answer.
                             // (Stopped before a word, said === null: the turn has moved past it, nothing to show.)
                             if (said === '' && reply.text) { addChatMessage('assistant', reply.text);turn.text = reply.text;return; }

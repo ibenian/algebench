@@ -458,7 +458,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         }
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
             options: q.options.map(o => ({id: o.id, text: o.text, ...withVisual(visualOf(r.shapes, o.id))})),
-            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), ...(move ?? {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {}),
+            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), ...(move ?? {}), objective: objective.id, pattern: pattern.id, ...(opts.check ? {check: true} : {}), key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {}),
                 ...(q.rubric?.length ? {rubric: q.rubric} : {}), ...(q.options.some(o => typeof o.score === 'number') ? {credit: Object.fromEntries(q.options.filter(o => typeof o.score === 'number').map(o => [o.id, o.score!]))} : {})}};
         if (!question.visual) delete question.visual;
         // Written on cells in scope: it links to them, and goes back to their code (the first one with code lines).
@@ -525,7 +525,7 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         const q = cell.question;
         const labels = q.concepts.map(id => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join('\n');
         const r = await call<EvaluateReply>('notebook_evaluate', {
-            question: questionText(q).slice(0, 7900), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${q.key.credit?.[id] !== undefined ? `[credit ${q.key.credit[id]}] ` : ''}${w}`).join('\n')}` : ''}${rubricText(q)}`.slice(0, 3900),
+            question: questionText(q).slice(0, 7900), answer_key: `${q.check ? 'A quick check: the feedback is one short sentence.\n' : ''}Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${q.key.credit?.[id] !== undefined ? `[credit ${q.key.credit[id]}] ` : ''}${w}`).join('\n')}` : ''}${rubricText(q)}`.slice(0, 3900),
             concepts: labels.slice(0, 3900), concept_ids: q.concepts.slice(0, 20),
             response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}`
                 : choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing').concat(text.trim() ? `\nReasoning: ${text.trim()}` : '').slice(0, 3900),
