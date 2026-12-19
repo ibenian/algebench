@@ -5561,6 +5561,39 @@ body.plan-dock-resizing iframe, body.plan-dock-resizing canvas { pointer-events:
 .plan-walk > .plan-top { flex: 1 1000 auto; min-height: 110px; overflow: hidden auto; display: flex; flex-direction: column; gap: 14px; }
 .plan-top > * { flex: none; }
 .plan-walk > .plan-steps { flex: 0 1 auto; max-height: 45%; min-height: 84px; }
+/* A height the learner dragged to wins over the natural cap; the card still gives way first. */
+.plan-walk > .plan-steps[style*="height"] { max-height: none; min-height: 60px; }
+/* The step list's header: its label folds the list, its top edge resizes it. */
+.plan-steps-head { position: relative; flex: none; display: flex; align-items: center; margin-bottom: -6px; }
+.plan-steps-toggle {
+    flex: 1 1 auto; display: flex; align-items: center; gap: 5px; margin: 0 -4px; padding: 3px 4px; border: 0; background: none; text-align: left;
+    border-radius: 4px; cursor: pointer; font-family: inherit;
+}
+.plan-steps-toggle:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 7%, transparent); }
+.plan-steps-toggle > svg { width: 12px; height: 12px; flex: none; margin-left: auto; }
+.plan-steps-count { font-weight: 500; letter-spacing: 0; opacity: .75; }
+/* Folded: the current step, in the bar. */
+.plan-steps-now {
+    display: inline-flex; align-items: center; gap: 5px; min-width: 0; margin-left: 4px;
+    text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500; color: var(--text-color);
+}
+.plan-steps-now .plan-step-mark { flex: none; }
+.plan-steps-now-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.plan-steps-toggle > span:first-child, .plan-steps-count { flex: none; }
+.plan-steps-resize {
+    position: absolute; left: 0; right: 0; top: -8px; height: 7px; z-index: 2;
+    cursor: ns-resize; background: transparent; border-radius: 2px; transition: background .15s;
+}
+.plan-steps-resize::after {
+    content: ''; position: absolute; left: 50%; top: 2px; width: 28px; height: 3px; margin-left: -14px;
+    border-radius: 2px; background: color-mix(in srgb, var(--text-color) 22%, transparent); opacity: 0; transition: opacity .15s;
+}
+.plan-walk:hover .plan-steps-resize::after { opacity: 1; }
+.plan-steps-resize:hover, .plan-steps-resize:focus-visible, .plan-steps-resize.dragging {
+    background: color-mix(in srgb, var(--accent-color, #6ea8fe) 35%, transparent); outline: none;
+}
+.plan-steps-head:has(.plan-steps-toggle[aria-expanded="false"]) .plan-steps-resize { display: none; }
+.plan-steps[hidden] { display: none; }
 .plan-switch { display: flex; justify-content: flex-start; min-width: 0; }
 .plan-back-btn { max-width: 100%; margin-left: -7px; }
 .plan-back-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

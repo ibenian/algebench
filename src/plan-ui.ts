@@ -123,6 +123,9 @@ const ui = {
     fullscreen: false,
     /** Docked and folded down to its header; remembered. */
     dockCollapsed: false,
+    /** The step list, walking a plan: folded away, and the height the learner gave it (null: natural); remembered. */
+    stepsCollapsed: false,
+    stepsHeight: null as number | null,
     /** True while the plan itself is navigating: its own jumps are not the learner moving. */
     driving: false,
     /**
@@ -1107,8 +1110,12 @@ function renderWalk(root: LearningPlan, body: HTMLElement): void {
 
     // Steps of the innermost plan.
     if (inner) {
-        body.appendChild(el('div', 'plan-section-label', inner === root ? 'Steps' : 'Steps in this sub-plan'));
         const list = el('ol', 'plan-steps');
+        const curIdx = cur ? inner.steps.findIndex((s) => s.id === cur.id) : -1;
+        body.appendChild(stepsHeader(list, inner === root ? 'Steps' : 'Steps in this sub-plan', inner.steps.length,
+            curIdx >= 0 ? { n: curIdx + 1, step: inner.steps[curIdx]! } : null));
+        if (ui.stepsCollapsed) list.hidden = true;
+        else if (ui.stepsHeight) list.style.height = `${ui.stepsHeight}px`;
         for (const s of inner.steps) {
             const shown = shownState(s);
             const isCur = !!cur && s.id === cur.id;
@@ -2029,6 +2036,81 @@ function setDockCollapsed(collapsed: boolean): void {
     refreshHeaderButtons();
 }
 
+const STEPS_COLLAPSED_KEY = 'algebench.planStepsCollapsed', STEPS_HEIGHT_KEY = 'algebench.planStepsHeight';
+const STEPS_MIN_PX = 60, STEPS_STEP_PX = 24;
+
+/**
+ * The step list's header: its label folds the list away (and back), and its top
+ * edge is a grip that gives the list more or less height, the step card above
+ * taking what is left. Double-click the grip for the list's natural height.
+ * Both are remembered.
+ */
+function stepsHeader(list: HTMLElement, label: string, count: number, current: { n: number; step: PlanStep } | null): HTMLElement {
+    const head = el('div', 'plan-steps-head');
+    const grip = el('div', 'plan-steps-resize');
+    grip.setAttribute('role', 'separator');
+    grip.setAttribute('aria-orientation', 'horizontal');
+    grip.setAttribute('aria-label', 'Resize the step list');
+    grip.title = 'Drag to resize the steps · double-click to reset';
+    grip.tabIndex = ui.stepsCollapsed ? -1 : 0;
+    const toggle = elHtml('button', 'plan-section-label plan-steps-toggle',
+        `<span>${label}</span><span class="plan-steps-count">${ui.stepsCollapsed && current ? `${current.n}/${count}` : count}</span>${ui.stepsCollapsed ? ICON_EXPAND : ICON_COLLAPSE}`);
+    // Folded, the bar still says where the learner is: the current step, by name.
+    if (ui.stepsCollapsed && current) {
+        const shown = shownState(current.step);
+        const now = el('span', `plan-steps-now plan-step-${shown}`);
+        now.appendChild(elHtml('span', 'plan-step-mark', STATE_MARK[shown] ?? STATE_MARK.todo!));
+        now.appendChild(stepTitle('plan-steps-now-title', current.step));
+        toggle.insertBefore(now, toggle.querySelector('svg'));
+    }
+    (toggle as HTMLButtonElement).type = 'button';
+    toggle.setAttribute('aria-expanded', String(!ui.stepsCollapsed));
+    toggle.title = ui.stepsCollapsed ? 'Show the steps' : 'Hide the steps';
+    toggle.addEventListener('click', () => {
+        ui.stepsCollapsed = !ui.stepsCollapsed;
+        try { localStorage.setItem(STEPS_COLLAPSED_KEY, ui.stepsCollapsed ? '1' : '0'); } catch { /* not remembered */ }
+        render();
+    });
+    const maxPx = (): number => {
+        const body = list.parentElement;
+        // Leave the step card some room above the list.
+        return Math.max(STEPS_MIN_PX, (body?.clientHeight ?? 400) - 200);
+    };
+    const setH = (h: number | null): void => {
+        ui.stepsHeight = h === null ? null : Math.round(Math.max(STEPS_MIN_PX, Math.min(maxPx(), h)));
+        list.style.height = ui.stepsHeight === null ? '' : `${ui.stepsHeight}px`;
+        try {
+            if (ui.stepsHeight === null) localStorage.removeItem(STEPS_HEIGHT_KEY);
+            else localStorage.setItem(STEPS_HEIGHT_KEY, String(ui.stepsHeight));
+        } catch { /* not remembered */ }
+    };
+    grip.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || ui.stepsCollapsed) return;
+        e.preventDefault();
+        const startY = e.clientY, startH = list.offsetHeight;
+        grip.classList.add('dragging');
+        document.body.classList.add('plan-dock-resizing');
+        const onMove = (m: MouseEvent): void => setH(startH - (m.clientY - startY));
+        const onUp = (): void => {
+            grip.classList.remove('dragging');
+            document.body.classList.remove('plan-dock-resizing');
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    });
+    grip.addEventListener('dblclick', () => { if (!ui.stepsCollapsed) setH(null); });
+    grip.addEventListener('keydown', (e) => {
+        if (ui.stepsCollapsed || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        e.preventDefault();
+        setH(list.offsetHeight + (e.key === 'ArrowUp' ? STEPS_STEP_PX : -STEPS_STEP_PX));
+    });
+    head.appendChild(grip);
+    head.appendChild(toggle);
+    return head;
+}
+
 /**
  * The divider between Doc/Chat and the docked plan: drag it (or focus it and
  * use the arrow keys) to give either more room; double-click to go back to
@@ -2265,6 +2347,11 @@ const FOLLOW_EVENTS = ['algebench:navchange', 'algebench:proofchange', 'algebenc
 export async function setupPlanUi(): Promise<void> {
     ui.docked = loadDocked();
     try { ui.dockCollapsed = localStorage.getItem(DOCK_COLLAPSED_KEY) === '1'; } catch { /* default open */ }
+    try {
+        ui.stepsCollapsed = localStorage.getItem(STEPS_COLLAPSED_KEY) === '1';
+        const h = Number(localStorage.getItem(STEPS_HEIGHT_KEY));
+        ui.stepsHeight = h >= STEPS_MIN_PX ? h : null;
+    } catch { /* defaults */ }
     ui.guide = loadGuide();
     window.addEventListener(JUDGED_EVENT, (e) => onCheckJudged((e as CustomEvent<JudgedAnswer>).detail));
     setupAssessments({
