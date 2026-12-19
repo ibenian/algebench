@@ -3787,6 +3787,14 @@ body.rotating-axis-z, body.rotating-axis-z * {
     background: var(--panel-bg);
 }
 #preset-prompts.hidden { display: none; }
+/* A row holds as many chips as fit at 140px each; each then grows up to its own width, sharing the row (a long one
+   cut with …), and a chip alone on its row may take the whole width. No fixed cap leaves room unused beside it. */
+#preset-prompts > .preset-prompt-btn { flex: 1 1 140px; max-width: max-content; }
+#preset-prompts > .preset-presentation-chip, #preset-prompts > .preset-more { flex: none; }
+/* More (⋯) always sits on the right, level with the last row, in a column of its own: never a row to itself. */
+#preset-prompts:has(> .preset-more) { position: relative; padding-right: 61px; }
+#preset-prompts > .preset-more { position: absolute; right: 14px; bottom: 8px; }
+#preset-prompts > .preset-presentation-chip { max-width: 100%; }
 
 .preset-prompt-btn {
     background: var(--btn-bg);
