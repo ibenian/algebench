@@ -185,6 +185,14 @@ Only steps after the assessment that haven't been started can be changed. This i
 the plan may have moved on meanwhile. A proposal that no longer fits is refused whole. Done steps, attempts and step ids
 stay as they are.
 
+## The plan's window
+
+The status bar's **Learning Plan** button (left of the Knowledge Graph's, and styled like it) opens and closes the
+plan. Its header has the Knowledge Graph's window buttons, in the same order and with the same icons, the current one
+pressed: **dock** (the bottom of the side panel, kept as a choice), **compact popup** (a floating panel, moved and sized
+by hand), **fullscreen** (the popup filling the window over a scrim; not kept: the plan opens compact again) and
+**close** (the plans stay saved). Docked, it also folds down to its header.
+
 ## Export, import, restart
 
 An export holds objectives, attempts and decided revisions. It leaves out the walk, an assessment under way and an

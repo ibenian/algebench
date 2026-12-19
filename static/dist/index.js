@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as PLAY_ICON, B as WINDOW_EXIT_FULLSCREEN_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, V as WINDOW_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_DOCK_ICON } from "./theme.js";
+import { A as PLAY_ICON, B as WINDOW_DOCK_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, H as WINDOW_FULLSCREEN_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_POPUP_ICON, V as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_CLOSE_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -8709,7 +8709,7 @@ function _clamp(v, lo, hi) {
 }
 /** Create a dockable panel. */
 function createDockablePanel(opts) {
-	const { persistKey, corner = "top-left", title = "", bodyEl, container, headerButtons = [], resizable = true, titleAlwaysVisible = false, minWidth = 120, minHeight = 36, opacity = 1, legacyMigrate = null, onCollapseChange = null } = opts;
+	const { persistKey, corner = "top-left", title = "", bodyEl, container, headerButtons = [], resizable = true, gripBottomRight = false, titleAlwaysVisible = false, minWidth = 120, minHeight = 36, opacity = 1, legacyMigrate = null, onCollapseChange = null } = opts;
 	const KEY = "dockable-panel-" + persistKey;
 	function loadGeom() {
 		try {
@@ -8779,6 +8779,7 @@ function createDockablePanel(opts) {
 		grip.title = "Resize";
 		grip.addEventListener("mousedown", beginResize);
 		el.appendChild(grip);
+		if (gripBottomRight) el.classList.add("dp-grip-br");
 	}
 	(container || document.body).appendChild(el);
 	function applyGeom() {
@@ -8889,6 +8890,27 @@ function createDockablePanel(opts) {
 		const capW = () => Math.min(window.innerWidth * .9, 1e3);
 		const capH = () => window.innerHeight * .9;
 		el.classList.add("resizing");
+		if (gripBottomRight) {
+			const box = (el.offsetParent ?? document.body).getBoundingClientRect();
+			const onMoveBR = (me) => {
+				const w = _clamp(startW + me.clientX - startX, minWidth, capW());
+				const ht = _clamp(startHt + me.clientY - startY, minHeight, capH());
+				geom.w = Math.round(w);
+				geom.ht = Math.round(ht);
+				geom.h = Math.round(isRight ? box.right - rect.left - w : rect.left - box.left);
+				geom.v = Math.round(isBottom ? box.bottom - rect.top - ht : rect.top - box.top);
+				applyGeom();
+			};
+			const onUpBR = () => {
+				el.classList.remove("resizing");
+				window.removeEventListener("mousemove", onMoveBR);
+				window.removeEventListener("mouseup", onUpBR);
+				saveGeom(geom);
+			};
+			window.addEventListener("mousemove", onMoveBR);
+			window.addEventListener("mouseup", onUpBR);
+			return;
+		}
 		const onMove = (me) => {
 			const dx = me.clientX - startX, dy = me.clientY - startY;
 			let newW = isRight ? startW - dx : startW + dx;
@@ -54176,10 +54198,10 @@ var ICON = {
 	overlay: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M2 9.5L12 5l10 4.5L12 14z\" fill=\"currentColor\" fill-opacity=\".35\"/><path d=\"M6.5 11.8V16c1.5 1.6 3.3 2.4 5.5 2.4s4-.8 5.5-2.4v-4.2M22 9.5V15\"/></svg>",
 	fit: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/></svg>",
 	layout: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"7.5\" stroke-dasharray=\"2.5 2.5\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"4.5\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"18.5\" cy=\"15.8\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"5.5\" cy=\"15.8\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/></svg>",
-	popup: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><rect x=\"11\" y=\"11\" width=\"8\" height=\"8\" rx=\"1\"/></svg>",
+	popup: WINDOW_POPUP_ICON,
 	full: WINDOW_FULLSCREEN_ICON,
 	dock: WINDOW_DOCK_ICON,
-	close: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>"
+	close: WINDOW_CLOSE_ICON
 };
 var MODE_META = {
 	embedded: {
@@ -75866,7 +75888,7 @@ var ICON_FORWARD = svg("M9 18l6-6-6-6");
 var ICON_ENTER = svg("M7 7l10 10M17 9v8H9");
 var ICON_OPEN = svg("M7 17L17 7M8 7h9v9");
 var ICON_FINISH = svg("M5 12.5l4.5 4.5L19 7.5");
-var ICON_CLOSE = svg("M6 6l12 12M18 6L6 18");
+svg("M6 6l12 12M18 6L6 18");
 var ICON_RESTART = svg("M3 12a9 9 0 1 0 3-6.7M3 4v5h5");
 var ICON_RETURN = svg("M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11");
 var ICON_COLLAPSE = svg("M6 9l6 6 6-6");
@@ -75922,6 +75944,8 @@ var ui = {
 	returnedFrom: null,
 	/** Docked at the bottom of the Doc tab instead of floating; remembered. */
 	docked: false,
+	/** Floating, filling the window (the Knowledge Graph's fullscreen); not kept: the plan opens compact again. */
+	fullscreen: false,
 	/** Docked and folded down to its header; remembered. */
 	dockCollapsed: false,
 	/** True while the plan itself is navigating: its own jumps are not the learner moving. */
@@ -77365,6 +77389,7 @@ function render() {
 	else renderList(body);
 	restoreWalkScroll(body, scrolled);
 	dom.btn?.classList.toggle("active", isOpen());
+	dom.btn?.setAttribute("aria-expanded", String(isOpen()));
 }
 var GUIDE_KEY = "algebench.planGuide";
 var guideTimer = null;
@@ -77777,36 +77802,50 @@ function saveShown(shown) {
 function isOpen() {
 	return !!(dom.panel || dom.dockEl);
 }
+var presentation = () => ui.docked ? "docked" : ui.fullscreen ? "fullscreen" : "popup";
+/** The window buttons, as the Knowledge Graph has them: dock · compact · fullscreen · close, the current one pressed. */
 function headerButtons() {
-	const dock = elHtml("button", "plan-head-btn plan-dock-btn", ui.docked ? UNDOCK_ICON : DOCK_BOTTOM_ICON);
-	dock.type = "button";
-	dock.title = ui.docked ? "Float the plan again" : "Dock the plan at the bottom of the side panel";
-	dock.setAttribute("aria-label", dock.title);
-	dock.setAttribute("aria-pressed", ui.docked ? "true" : "false");
-	dock.addEventListener("mousedown", (e) => e.stopPropagation());
-	dock.addEventListener("click", (e) => {
-		e.stopPropagation();
-		setDocked(!ui.docked);
-	});
-	const close = elHtml("button", "plan-head-btn plan-close", ICON_CLOSE);
-	close.type = "button";
-	close.title = "Close the plan (your plans stay saved)";
-	close.setAttribute("aria-label", "Close the learning plan");
-	close.addEventListener("mousedown", (e) => e.stopPropagation());
-	close.addEventListener("click", (e) => {
-		e.stopPropagation();
-		closePanel();
-	});
+	const cur = presentation();
+	const windowBtn = (icon, label, on, act, cls = "") => {
+		const b = elHtml("button", `plan-head-btn plan-mode-btn${on ? " active" : ""}${cls}`, icon);
+		b.type = "button";
+		b.title = on ? `${label} (current)` : label;
+		b.setAttribute("aria-label", b.title);
+		if (!cls) b.setAttribute("aria-pressed", String(on));
+		b.addEventListener("mousedown", (e) => e.stopPropagation());
+		b.addEventListener("click", (e) => {
+			e.stopPropagation();
+			if (!on) act();
+		});
+		return b;
+	};
+	const modes = [
+		windowBtn(WINDOW_DOCK_ICON, "Dock in the side panel", cur === "docked", () => setPresentation("docked")),
+		windowBtn(WINDOW_POPUP_ICON, "Compact popup", cur === "popup", () => setPresentation("popup")),
+		windowBtn(WINDOW_FULLSCREEN_ICON, "Expand to fullscreen", cur === "fullscreen", () => setPresentation("fullscreen")),
+		windowBtn(WINDOW_CLOSE_ICON, "Close the plan (your plans stay saved)", false, closePanel, " plan-close")
+	];
 	return ui.docked ? [
 		guideButton(),
 		collapseButton(),
-		dock,
-		close
-	] : [
-		guideButton(),
-		dock,
-		close
-	];
+		...modes
+	] : [guideButton(), ...modes];
+}
+/** Show the open plan docked, as a compact popup, or fullscreen, keeping what it shows. */
+function setPresentation(p) {
+	ui.fullscreen = p === "fullscreen";
+	if (p === "docked" !== ui.docked) {
+		setDocked(p === "docked");
+		return;
+	}
+	applyFullscreen();
+	refreshHeaderButtons();
+}
+/** The floating plan fills the window, or not (over a scrim, as the Knowledge Graph's fullscreen). */
+function applyFullscreen() {
+	const full = ui.fullscreen && !ui.docked;
+	dom.panel?.el.classList.toggle("plan-fullscreen", full);
+	document.getElementById("plan-layer")?.classList.toggle("plan-layer-full", full);
 }
 /** Docked only: fold the plan down to its header, leaving the side panel to Doc and Chat. */
 function collapseButton() {
@@ -77847,9 +77886,11 @@ function mountFloating(body) {
 		container: planLayer(),
 		headerButtons: [floatingHeaderButtons()],
 		titleAlwaysVisible: true,
+		gripBottomRight: true,
 		minWidth: 260
 	});
 	dom.panel.el.classList.add("plan-panel");
+	applyFullscreen();
 }
 /**
 * Pinned to the bottom of the right-hand panel, after its tab contents, so it
@@ -77887,6 +77928,7 @@ function dockChanged() {
 	window.dispatchEvent(new Event("algebench:plandock"));
 }
 function unmount() {
+	document.getElementById("plan-layer")?.classList.remove("plan-layer-full");
 	dom.panel?.destroy();
 	dom.panel = null;
 	dom.dockEl?.remove();
@@ -78021,7 +78063,9 @@ function planLayer() {
 }
 function closePanel() {
 	saveShown(false);
+	ui.fullscreen = false;
 	unmount();
+	applyFullscreen();
 	dom.body = null;
 	dom.btn?.classList.remove("active");
 }
@@ -78042,17 +78086,20 @@ function onPlanButton() {
 	}
 	closePanel();
 }
+/** The status bar's Plan button, beside (left of) the Knowledge Graph's and like it. */
 function buildButton$1() {
-	const toolbar = document.getElementById("toolbar");
-	if (!toolbar || document.getElementById("btn-plan")) return;
-	const btn = elHtml("button", "tb-btn", `${PLAN_ICON}<span class="plan-btn-label">Plan</span>`);
-	btn.id = "btn-plan";
+	if (document.getElementById("plan-status")) return;
+	const kg = document.getElementById("kg-status");
+	const bar = kg?.parentElement ?? document.getElementById("status-bar");
+	if (!bar) return;
+	const btn = elHtml("button", "", `${PLAN_ICON}<span class="plan-status-label">Learning Plan</span>`);
+	btn.id = "plan-status";
 	btn.type = "button";
 	btn.title = "Learning plans: a path to something you want to understand";
+	btn.setAttribute("aria-label", "Open the learning plan");
 	btn.addEventListener("click", onPlanButton);
-	const anchor = document.getElementById("btn-coach") ?? document.getElementById("explain-toggle");
-	if (anchor && anchor.parentElement === toolbar) toolbar.insertBefore(btn, anchor);
-	else toolbar.appendChild(btn);
+	if (kg) bar.insertBefore(btn, kg);
+	else bar.appendChild(btn);
 	dom.btn = btn;
 }
 var followTimer = null;

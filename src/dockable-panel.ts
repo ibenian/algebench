@@ -68,6 +68,9 @@ export interface DockablePanelOptions {
     headerButtons?: HTMLElement[];
     /** Enable the resize grip (default true). */
     resizable?: boolean;
+    /** The grip always on the bottom-right corner (as the Knowledge Graph popup's), whatever the anchor: resizing then
+     *  keeps the top-left corner where it is. Default: the corner opposite the anchor. */
+    gripBottomRight?: boolean;
     /** Show title even when expanded (default false). */
     titleAlwaysVisible?: boolean;
     minWidth?: number;
@@ -104,6 +107,7 @@ export function createDockablePanel(opts: DockablePanelOptions): DockablePanel {
         container,
         headerButtons = [],
         resizable = true,
+        gripBottomRight = false,
         titleAlwaysVisible = false,
         minWidth = 120,
         minHeight = 36,
@@ -187,6 +191,7 @@ export function createDockablePanel(opts: DockablePanelOptions): DockablePanel {
         grip.title = 'Resize';
         grip.addEventListener('mousedown', beginResize);
         el.appendChild(grip);
+        if (gripBottomRight) el.classList.add('dp-grip-br');
     }
 
     (container || document.body).appendChild(el);
@@ -317,6 +322,28 @@ export function createDockablePanel(opts: DockablePanelOptions): DockablePanel {
         const capW = () => Math.min(window.innerWidth * 0.9, 1000);
         const capH = () => window.innerHeight * 0.9;
         el.classList.add('resizing');
+        if (gripBottomRight) {
+            // The grip on the bottom-right: the top-left corner stays, the panel grows right and down; its offsets
+            // from its anchor corner follow.
+            const box = (el.offsetParent as HTMLElement | null ?? document.body).getBoundingClientRect();
+            const onMoveBR = (me: MouseEvent) => {
+                const w = _clamp(startW + me.clientX - startX, minWidth, capW());
+                const ht = _clamp(startHt + me.clientY - startY, minHeight, capH());
+                geom.w = Math.round(w); geom.ht = Math.round(ht);
+                geom.h = Math.round(isRight ? box.right - rect.left - w : rect.left - box.left);
+                geom.v = Math.round(isBottom ? box.bottom - rect.top - ht : rect.top - box.top);
+                applyGeom();
+            };
+            const onUpBR = () => {
+                el.classList.remove('resizing');
+                window.removeEventListener('mousemove', onMoveBR);
+                window.removeEventListener('mouseup', onUpBR);
+                saveGeom(geom);
+            };
+            window.addEventListener('mousemove', onMoveBR);
+            window.addEventListener('mouseup', onUpBR);
+            return;
+        }
 
         const onMove = (me: MouseEvent) => {
             const dx = me.clientX - startX, dy = me.clientY - startY;

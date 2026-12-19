@@ -5385,11 +5385,35 @@ body.tslider-scrubbing, body.tslider-scrubbing * { cursor: ew-resize !important;
 /* ============================================================
    Learning plan panel (src/plan-ui.ts)
    ============================================================ */
-#btn-plan.active { color: var(--accent-color); }
-#btn-plan svg { vertical-align: -2px; margin-right: 4px; }
+/* The status bar's Plan button: as the Knowledge Graph's beside it (#kg-status). */
+#plan-status {
+    display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 10px;
+    cursor: pointer; user-select: none; font: inherit; border: 1px solid var(--border-color); color: var(--text-color); background: none;
+}
+#plan-status svg { width: 12px; height: 12px; color: var(--accent-color); }
+#plan-status:hover, #plan-status:focus-visible { background: var(--chip-bg); outline: none; border-color: color-mix(in srgb, var(--accent-color) 45%, transparent); }
+#plan-status.active { background: var(--chip-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }
+.plan-status-label { font-size: 10px; font-weight: bold; letter-spacing: 0.3px; }
 /* Above the 3D view and its overlays, below modals (10000+) and the tour (99990). */
 #plan-layer { position: fixed; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1200; }
 #plan-layer .dockable-panel { pointer-events: auto; }
+/* Fullscreen, as the Knowledge Graph's: the plan fills the window over a scrim. */
+#plan-layer.plan-layer-full { pointer-events: auto; background: var(--scrim); }
+#plan-layer .dockable-panel.plan-fullscreen {
+    left: 12px !important; right: 12px !important; top: 12px !important; bottom: 30px !important;
+    width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; transform: none !important;
+    background: var(--panel-bg) !important;
+}
+.plan-mode-btn.active { color: var(--accent-color); background: var(--chip-bg); cursor: default; }
+/* The plan's resize grip, as the Knowledge Graph popup's (.kg-layer-resize): diagonal lines on the bottom-right
+   corner, whatever corner the panel is anchored to (dockable-panel's gripBottomRight). */
+.dockable-panel.dp-grip-br .dp-resize { left: auto; top: auto; right: 0; bottom: 0; cursor: nwse-resize; }
+.plan-panel .dp-resize { width: 16px; height: 16px; opacity: 0.7;
+    background: linear-gradient(135deg, transparent 0 45%, var(--muted-color) 45% 52%, transparent 52% 64%,
+                var(--muted-color) 64% 71%, transparent 71% 83%, var(--muted-color) 83% 90%, transparent 90%); }
+.plan-panel .dp-resize::after { display: none; }
+.plan-panel .dp-resize:hover { opacity: 1; }
+.plan-panel.plan-fullscreen .dp-resize { display: none; }
 .plan-panel { width: 320px; max-height: 70vh; }
 .plan-panel .dockable-panel-body { overflow-y: auto; }
 .plan-panel-body { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px 12px; font-size: 13px; color: var(--text-color); }

@@ -35,7 +35,7 @@ import { button, el, elHtml, elMath, quoted, QUOTED_NOTE } from '/plan-dom.js';
 import { assessmentCard, chatQuizLost, objectivesSection, objectivesSummary, proposalCard, resumeChatQuiz, setupAssessments, startAssessment } from '/plan-assess-ui.js';
 import { fetchLearningContext } from '/learning-context.js';
 import { showJson } from '/json-browser.js';
-import { BRACES_ICON, DOCK_BOTTOM_ICON, PLAN_ICON, SPEAKER_SVG, UNDOCK_ICON } from '/icons.js';
+import { BRACES_ICON, PLAN_ICON, SPEAKER_SVG, WINDOW_CLOSE_ICON, WINDOW_DOCK_ICON, WINDOW_FULLSCREEN_ICON, WINDOW_POPUP_ICON } from '/icons.js';
 import {
     back, breadcrumb, currentStep, enter, exportPlans, forward, forwardLesson, jumpTo, markComplete,
     hasPlace, leaveDeletedPlan, MAX_PLAN_DEPTH, mergeImport, parsePlanFile, viewShowsCurrentStep, PLAN_SCHEMA_VERSION, restartPlan, progress, recordView, refToView, reopen, returnUp,
@@ -119,6 +119,8 @@ const ui = {
     returnedFrom: null as null | { title: string; finished: boolean },
     /** Docked at the bottom of the Doc tab instead of floating; remembered. */
     docked: false,
+    /** Floating, filling the window (the Knowledge Graph's fullscreen); not kept: the plan opens compact again. */
+    fullscreen: false,
     /** Docked and folded down to its header; remembered. */
     dockCollapsed: false,
     /** True while the plan itself is navigating: its own jumps are not the learner moving. */
@@ -1452,6 +1454,7 @@ function render(): void {
     else renderList(body);
     restoreWalkScroll(body, scrolled);
     dom.btn?.classList.toggle('active', isOpen());
+    dom.btn?.setAttribute('aria-expanded', String(isOpen()));
 }
 
 // ----- AI guide -----
@@ -1857,21 +1860,45 @@ function isOpen(): boolean {
     return !!(dom.panel || dom.dockEl);
 }
 
+/** Where the plan shows: docked in the side panel, a compact popup, or fullscreen. */
+type PlanPresentation = 'docked' | 'popup' | 'fullscreen';
+const presentation = (): PlanPresentation => (ui.docked ? 'docked' : ui.fullscreen ? 'fullscreen' : 'popup');
+
+/** The window buttons, as the Knowledge Graph has them: dock · compact · fullscreen · close, the current one pressed. */
 function headerButtons(): HTMLElement[] {
-    const dock = elHtml('button', 'plan-head-btn plan-dock-btn', ui.docked ? UNDOCK_ICON : DOCK_BOTTOM_ICON);
-    dock.type = 'button';
-    dock.title = ui.docked ? 'Float the plan again' : 'Dock the plan at the bottom of the side panel';
-    dock.setAttribute('aria-label', dock.title);
-    dock.setAttribute('aria-pressed', ui.docked ? 'true' : 'false');
-    dock.addEventListener('mousedown', (e) => e.stopPropagation());   // not a drag start
-    dock.addEventListener('click', (e) => { e.stopPropagation(); setDocked(!ui.docked); });
-    const close = elHtml('button', 'plan-head-btn plan-close', ICON_CLOSE);
-    close.type = 'button';
-    close.title = 'Close the plan (your plans stay saved)';
-    close.setAttribute('aria-label', 'Close the learning plan');
-    close.addEventListener('mousedown', (e) => e.stopPropagation());
-    close.addEventListener('click', (e) => { e.stopPropagation(); closePanel(); });
-    return ui.docked ? [guideButton(), collapseButton(), dock, close] : [guideButton(), dock, close];
+    const cur = presentation();
+    const windowBtn = (icon: string, label: string, on: boolean, act: () => void, cls = ''): HTMLElement => {
+        const b = elHtml('button', `plan-head-btn plan-mode-btn${on ? ' active' : ''}${cls}`, icon);
+        b.type = 'button';
+        b.title = on ? `${label} (current)` : label;
+        b.setAttribute('aria-label', b.title);
+        if (!cls) b.setAttribute('aria-pressed', String(on));
+        b.addEventListener('mousedown', (e) => e.stopPropagation());   // not a drag start
+        b.addEventListener('click', (e) => { e.stopPropagation(); if (!on) act(); });
+        return b;
+    };
+    const modes = [
+        windowBtn(WINDOW_DOCK_ICON, 'Dock in the side panel', cur === 'docked', () => setPresentation('docked')),
+        windowBtn(WINDOW_POPUP_ICON, 'Compact popup', cur === 'popup', () => setPresentation('popup')),
+        windowBtn(WINDOW_FULLSCREEN_ICON, 'Expand to fullscreen', cur === 'fullscreen', () => setPresentation('fullscreen')),
+        windowBtn(WINDOW_CLOSE_ICON, 'Close the plan (your plans stay saved)', false, closePanel, ' plan-close'),
+    ];
+    return ui.docked ? [guideButton(), collapseButton(), ...modes] : [guideButton(), ...modes];
+}
+
+/** Show the open plan docked, as a compact popup, or fullscreen, keeping what it shows. */
+function setPresentation(p: PlanPresentation): void {
+    ui.fullscreen = p === 'fullscreen';
+    if ((p === 'docked') !== ui.docked) { setDocked(p === 'docked'); return; }
+    applyFullscreen();
+    refreshHeaderButtons();
+}
+
+/** The floating plan fills the window, or not (over a scrim, as the Knowledge Graph's fullscreen). */
+function applyFullscreen(): void {
+    const full = ui.fullscreen && !ui.docked;
+    dom.panel?.el.classList.toggle('plan-fullscreen', full);
+    document.getElementById('plan-layer')?.classList.toggle('plan-layer-full', full);
 }
 
 /** Docked only: fold the plan down to its header, leaving the side panel to Doc and Chat. */
@@ -1913,9 +1940,11 @@ function mountFloating(body: HTMLElement): void {
         container: planLayer(),
         headerButtons: [floatingHeaderButtons()],
         titleAlwaysVisible: true,
+        gripBottomRight: true,
         minWidth: 260,
     });
     dom.panel.el.classList.add('plan-panel');
+    applyFullscreen();
 }
 
 /**
@@ -1953,6 +1982,7 @@ function mountDocked(body: HTMLElement): void {
 function dockChanged(): void { window.dispatchEvent(new Event('algebench:plandock')); }
 
 function unmount(): void {
+    document.getElementById('plan-layer')?.classList.remove('plan-layer-full');
     dom.panel?.destroy();
     dom.panel = null;
     dom.dockEl?.remove();
@@ -2088,7 +2118,9 @@ function planLayer(): HTMLElement {
 
 function closePanel(): void {
     saveShown(false);
+    ui.fullscreen = false;
     unmount();
+    applyFullscreen();
     dom.body = null;
     dom.btn?.classList.remove('active');
 }
@@ -2104,17 +2136,20 @@ function onPlanButton(): void {
     closePanel();
 }
 
+/** The status bar's Plan button, beside (left of) the Knowledge Graph's and like it. */
 function buildButton(): void {
-    const toolbar = document.getElementById('toolbar');
-    if (!toolbar || document.getElementById('btn-plan')) return;
-    const btn = elHtml('button', 'tb-btn', `${PLAN_ICON}<span class="plan-btn-label">Plan</span>`);
-    btn.id = 'btn-plan';
+    if (document.getElementById('plan-status')) return;
+    const kg = document.getElementById('kg-status');
+    const bar = kg?.parentElement ?? document.getElementById('status-bar');
+    if (!bar) return;
+    const btn = elHtml('button', '', `${PLAN_ICON}<span class="plan-status-label">Learning Plan</span>`);
+    btn.id = 'plan-status';
     btn.type = 'button';
     btn.title = 'Learning plans: a path to something you want to understand';
+    btn.setAttribute('aria-label', 'Open the learning plan');
     btn.addEventListener('click', onPlanButton);
-    const anchor = document.getElementById('btn-coach') ?? document.getElementById('explain-toggle');
-    if (anchor && anchor.parentElement === toolbar) toolbar.insertBefore(btn, anchor);
-    else toolbar.appendChild(btn);
+    if (kg) bar.insertBefore(btn, kg);
+    else bar.appendChild(btn);
     dom.btn = btn;
 }
 
