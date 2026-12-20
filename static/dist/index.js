@@ -8251,7 +8251,7 @@ function flightPanel(panel, select) {
 	let active;
 	let home;
 	function show(objects) {
-		const choices = cameraChoices(objects);
+		const choices = cameraChoices(objects).sort((a, b) => Number(!!b.camera.follow) - Number(!!a.camera.follow));
 		const first = choices[0];
 		if (!first) return;
 		const initial = choices.find((c) => c.camera === home) ?? first;
@@ -8572,7 +8572,7 @@ function mountViewer({ state, unit }, objects, assets) {
 			camera.quaternion.slerp(source.quaternion, 1 - u);
 			camera.aspect = w / h;
 			camera.fov = 72;
-			camera.near = .035 * unit;
+			camera.near = (preset.near ?? .035) * unit;
 			camera.far = 5e3 * unit;
 			camera.updateProjectionMatrix();
 			camera.projectionMatrix.elements.forEach((v, i) => camera.projectionMatrix.elements[i] = v * u + (source.projectionMatrix.elements[i] ?? 0) * (1 - u));

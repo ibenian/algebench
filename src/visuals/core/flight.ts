@@ -5,6 +5,9 @@ import type { Vector3 } from "three";
 export type FlightCamera = {
   name: string;
   path(distance: number): { point: Vector3; up: Vector3; forward: Vector3 };
+  follow?: boolean;
+  /** Near clipping distance in model metres for cameras clear of the surface. */
+  near?: number;
   yaw?: number;
   pitch?: number;
   distance?: number;
@@ -43,7 +46,9 @@ export function flightPanel<T extends { flight?: FlightSet }>(
   let active: FlightCamera | undefined;
   let home: FlightCamera | undefined;
   function show(objects: readonly T[]) {
-    const choices = cameraChoices(objects);
+    const choices = cameraChoices(objects).sort(
+      (a, b) => Number(!!b.camera.follow) - Number(!!a.camera.follow),
+    );
     const first = choices[0];
     if (!first) return;
     const initial = choices.find((c) => c.camera === home) ?? first;

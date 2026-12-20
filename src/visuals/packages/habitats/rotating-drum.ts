@@ -1,3 +1,4 @@
+import { placeWalker } from "/visuals/packages/habitats/walker.js";
 import { drum } from "/visuals/packages/habitats/drum.js";
 import { release } from "/visuals/shared/parts.js";
 import { variantCache } from "/visuals/core/cache.js";
@@ -35,8 +36,7 @@ export function rotatingDrum(
       }
       const walk = observerAngle - spin;
       model.root.rotation.z = spin;
-      model.walker.rotation.z = walk;
-      model.walker.position.set(R * Math.cos(walk), R * Math.sin(walk), z);
+      placeWalker(model.walker, R, walk, z);
       model.ports.visible = showPorts;
       model.deck.visible = interior > 0.35;
       model.windows.visible = interior < 0.8;

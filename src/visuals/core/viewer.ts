@@ -398,7 +398,7 @@ export function mountViewer(
       camera.quaternion.slerp(source.quaternion, 1 - u);
       camera.aspect = w / h;
       camera.fov = 72;
-      camera.near = 0.035 * unit;
+      camera.near = (preset.near ?? 0.035) * unit;
       camera.far = 5000 * unit;
       camera.updateProjectionMatrix();
       camera.projectionMatrix.elements.forEach(

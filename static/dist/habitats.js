@@ -3,10 +3,11 @@ function batch(parent, geometry, material) {
 	const matrices = [], colors = [];
 	const part = new THREE.Object3D();
 	return {
-		add(angle, r, z, x, y, depth, color, tilt = 0) {
+		add(angle, r, z, x, y, depth, color, tilt = 0, roll = 0) {
 			part.position.set(r * Math.cos(angle), r * Math.sin(angle), z);
 			part.rotation.set(0, 0, angle);
 			part.rotateY(tilt);
+			if (roll) part.rotateX(roll);
 			part.scale.set(x, y, depth);
 			part.updateMatrix();
 			matrices.push(part.matrix.clone());
@@ -34,6 +35,21 @@ function release(root) {
 	});
 	resources.forEach((resource) => resource.dispose());
 	root.removeFromParent();
+}
+// src/visuals/packages/habitats/walker.ts
+function suitedWalker(box, glow) {
+	const walker = new THREE.Group();
+	const suit = batch(walker, box, glow);
+	suit.add(0, -1, 0, .66, .36, .55, 15199734);
+	suit.add(0, -1.56, 0, .43, .4, .4, 3754080);
+	suit.add(0, -1, -.19, .43, .26, .35, 14128962);
+	for (const side of [-1, 1]) suit.add(0, -.36, side * .15, .72, .2, .21, 2438480);
+	suit.finish();
+	return walker;
+}
+function placeWalker(walker, radius, angle, z) {
+	walker.rotation.z = angle;
+	walker.position.set(radius * Math.cos(angle), radius * Math.sin(angle), z);
 }
 // src/visuals/packages/habitats/drum.ts
 var tau = 2 * Math.PI;
@@ -181,13 +197,7 @@ function drum(R, surfaces, options = {}) {
 	}
 	furniture.finish();
 	leaves.finish();
-	const walker = new THREE.Group();
-	const suit = batch(walker, box, glow);
-	suit.add(0, -1, 0, .66, .36, .55, 15199734);
-	suit.add(0, -1.56, 0, .43, .4, .4, 3754080);
-	suit.add(0, -1, -.19, .43, .26, .35, 14128962);
-	for (const side of [-1, 1]) suit.add(0, -.36, side * .15, .72, .2, .21, 2438480);
-	suit.finish();
+	const walker = suitedWalker(box, glow);
 	deck.add(walker);
 	return {
 		root,
@@ -238,8 +248,7 @@ function rotatingDrum(surfaces, options) {
 			}
 			const walk = observerAngle - spin;
 			model.root.rotation.z = spin;
-			model.walker.rotation.z = walk;
-			model.walker.position.set(R * Math.cos(walk), R * Math.sin(walk), z);
+			placeWalker(model.walker, R, walk, z);
 			model.ports.visible = showPorts;
 			model.deck.visible = interior > .35;
 			model.windows.visible = interior < .8;
@@ -254,6 +263,457 @@ function promenade(R, angle, z, distance, height = 1.65) {
 		point: new THREE.Vector3(c * (R - height), b * (R - height), z),
 		up: new THREE.Vector3(-c, -b, 0),
 		forward: new THREE.Vector3(-b, c, 0)
+	};
+}
+// src/visuals/packages/habitats/depot.ts
+function rotatingDepot(surfaces) {
+	const root = new THREE.Group();
+	const worker = suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip());
+	root.add(worker);
+	const cache = variantCache(2, (key) => depot(JSON.parse(key), surfaces), (model) => release(model.root));
+	let current;
+	let lastKey = "";
+	return {
+		root,
+		update(layout, spin, selected, angle) {
+			const key = JSON.stringify(layout);
+			if (!current || key !== lastKey) {
+				current?.root.removeFromParent();
+				current = cache.get(key);
+				lastKey = key;
+				root.add(current.root);
+			}
+			placeWalker(worker, selected, angle, 12.5);
+			current.root.rotation.z = spin;
+			current.marker.scale.set(selected, selected, 1);
+		},
+		dispose() {
+			cache.dispose();
+			release(worker);
+		}
+	};
+}
+function depot({ inner, outer, levels }, surfaces) {
+	const root = new THREE.Group();
+	const metal = surfaces.paintedMetal();
+	metal.side = THREE.FrontSide;
+	const lining = surfaces.lightStrip();
+	lining.side = THREE.BackSide;
+	lining.color.setHex(4740971);
+	const amber = 16760392, steel = 9413556, graphite = 3424338;
+	const box = new THREE.BoxGeometry();
+	const parts = batch(root, box, surfaces.lightStrip());
+	const lights = batch(root, box, surfaces.lightStrip());
+	const coils = batch(root, new THREE.CylinderGeometry(.5, .5, 1, 12), surfaces.lightStrip());
+	const segments = 192;
+	function belt(radius, z, width, color, lit = false) {
+		const mat = lit ? surfaces.lightStrip() : metal.clone();
+		mat.side = THREE.DoubleSide;
+		mat.color.setHex(color);
+		const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, segments, 1, true).rotateX(Math.PI / 2), mat);
+		mesh.position.z = z;
+		root.add(mesh);
+	}
+	const spacing = (outer - inner) / levels;
+	const marker = new THREE.Group();
+	root.add(marker);
+	for (const side of [-1, 1]) {
+		const face = new THREE.Mesh(new THREE.RingGeometry(inner, outer, segments), metal);
+		if (side < 0) face.geometry.rotateY(Math.PI);
+		face.position.z = 23 * side;
+		root.add(face);
+		const liner = new THREE.Mesh(face.geometry, lining);
+		liner.position.z = face.position.z;
+		root.add(liner);
+		const highlight = surfaces.lightStrip();
+		highlight.color.setHex(8185087);
+		const band = new THREE.Mesh(new THREE.RingGeometry(.98, 1, segments), highlight);
+		band.position.z = 23.22 * side;
+		marker.add(band);
+	}
+	belt(inner, 0, 46, graphite, true);
+	for (let level = 1; level <= levels; level++) {
+		const R = inner + spacing * level;
+		belt(level === levels ? R - .01 : R, 0, 46, 5398641, true);
+		if (level === levels) belt(R, 0, 46, graphite);
+		for (const side of [-1, 1]) {
+			const trim = surfaces.lightStrip();
+			trim.color.setHex(amber);
+			const edge = new THREE.Mesh(new THREE.RingGeometry(R - .45, R, segments), trim);
+			edge.position.z = 23.1 * side;
+			root.add(edge);
+			belt(R - .02, side * 12.5, 4, graphite, true);
+			for (const lane of [10.6, 14.4]) belt(R - .04, side * lane, .12, amber, true);
+			belt(R - spacing + .06, side * 12.5, 1.6, 16772281, true);
+			const wall = new THREE.Mesh(new THREE.RingGeometry(R - spacing, R, segments), surfaces.lightStrip());
+			wall.material.color.setHex(3688024);
+			wall.position.z = 3 * side;
+			root.add(wall);
+		}
+		const count = 8 * Math.max(1, Math.floor(2 * Math.PI * (R - 6) / 56));
+		for (let i = 0; i < count; i++) {
+			const a = i * 2 * Math.PI / count;
+			for (const side of [-1, 1]) {
+				parts.add(a, R - spacing / 2, side * 23.04, spacing - 1.2, .34, .12, steel);
+				lights.add(a, R - 2, side * 23.06, .6, 3.6, .1, i % 4 ? 16768419 : 7242905);
+				const z = side * 19;
+				parts.add(a, R - .18, z, .36, 5, 7, graphite);
+				if (i % (count / 2) % 3 === 1) {
+					coils.add(a, R - 2, z, 3.3, 4, 3.3, steel);
+					coils.add(a, R - 2, z, 1.5, 4.1, 1.5, graphite);
+				} else {
+					parts.add(a, R - 2, z, 3.3, 4.6, 6.5, i % 2 ? 13198137 : 4226976);
+					for (const dz of [-2, 2]) parts.add(a, R - 2, z + dz, 3.4, 4.7, .2, amber);
+				}
+				const base = side * 6.8;
+				parts.add(a, R - .5, base, 1, 5, 5, graphite);
+				parts.add(a, R - 2, base, 2, 3.8, 3.5, amber);
+				coils.add(a, R - 3.2, base, 2, 3.2, 2, steel);
+				coils.add(a, R - 3.2, base, .9, 5, .9, graphite);
+				lights.add(a, R - 2, side * 8.6, .5, 1.2, .12, 6553567);
+				if (i % 2 === 0) {
+					for (const post of [3.8, 22.6]) parts.add(a, R - 3, side * post, 6, .6, .55, amber);
+					parts.add(a, R - 6, side * 13.2, .6, .8, 19.4, amber);
+					parts.add(a, R - 5.35, z, .85, 1.5, 1.8, graphite);
+					lights.add(a, R - 5.65, side * 12.5, .1, .5, 5, 16772543);
+				}
+			}
+		}
+	}
+	parts.finish();
+	lights.finish();
+	coils.finish();
+	return {
+		root,
+		marker
+	};
+}
+// src/visuals/packages/habitats/yard.ts
+function cargoYard(inner, outer, bore, surfaces) {
+	const root = new THREE.Group();
+	const parts = batch(root, new THREE.BoxGeometry(), surfaces.lightStrip());
+	const steel = 8952750, dark = 3491161, yellow = 16762189;
+	const gap = outer - inner, walk = outer - .5;
+	const segments = 384;
+	function rail(r, z, w, color) {
+		const mat = surfaces.lightStrip();
+		mat.color.setHex(color);
+		const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(Math.PI / 2), mat);
+		mesh.position.z = z;
+		root.add(mesh);
+	}
+	rail(walk, -7, 3, dark);
+	for (const z of [-8.38, -5.62]) {
+		rail(walk - .03, z, .14, yellow);
+		rail(walk - 1.05, z, .09, steel);
+		rail(walk - .52, z, .055, steel);
+	}
+	const n = 8 * Math.ceil(2 * Math.PI * walk / 32);
+	for (let j = 0; j < n; j++) {
+		const a = 2 * Math.PI * j / n;
+		parts.add(a, walk - .015, -7, .03, .07, 2.65, steel);
+		for (const z of [-8.38, -5.62]) parts.add(a, walk - .53, z, 1.06, .08, .08, steel);
+		if (j % 4 === 0) parts.add(a, walk + .23, -7, .52, .48, 3, steel);
+	}
+	for (let i = 0; i < 4; i++) {
+		const a = 3 * Math.PI / 8 + i * Math.PI / 2;
+		const size = bore * (i + 1);
+		const center = (inner + outer) / 2;
+		parts.add(a, center, -10, gap, 1.8, 1.6, steel);
+		for (const side of [-1, 1]) {
+			const r = center + side * gap / 4;
+			const color = side < 0 ? 4778975 : 16748871;
+			const collar = new THREE.Group();
+			collar.position.set(r * Math.cos(a), r * Math.sin(a), 0);
+			root.add(collar);
+			for (const [radius, z, length, tint] of [
+				[
+					size * .545,
+					-16,
+					11,
+					steel
+				],
+				[
+					size * .575,
+					-21.5,
+					1,
+					color
+				],
+				[
+					size * .5,
+					-21.95,
+					.12,
+					1055532
+				]
+			]) {
+				const mat = surfaces.lightStrip();
+				mat.color.setHex(tint);
+				const tube = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 48).rotateX(Math.PI / 2), mat);
+				tube.position.z = z;
+				collar.add(tube);
+			}
+			const rim = surfaces.lightStrip();
+			rim.color.setHex(color);
+			const lip = new THREE.Mesh(new THREE.RingGeometry(size * .5, size * .575, 48), rim);
+			lip.position.z = -22.08;
+			collar.add(lip);
+			for (const sign of [-1, 1]) parts.add(a, r + sign * size * .28, -22.04, .035 * size, size * .65, .04, color);
+			const crane = a + side * (size * .62 + 2.6) / r;
+			parts.add(crane, center, -11, gap - .55, .65, .76, yellow);
+			parts.add(crane, r, -15, .85, .88, 9, yellow);
+			parts.add(crane, r, -19, 1.2, 1.15, 1.7, steel);
+			parts.add(crane, r + 1, -19, 1.2, .2, .2, dark);
+			parts.add(crane, r + 1.55, -19, .28, 1, .4, color);
+		}
+		const stacks = Math.max(2, Math.floor(walk * Math.PI / 2 / 10) - 2);
+		for (let j = 0; j < stacks; j++) {
+			const b = a + Math.PI / 4 + (j - (stacks - 1) / 2) * 8 / walk;
+			const color = j % 2 ? 13397056 : 4554147;
+			parts.add(b, walk, -15, .42, 6.7, 13, steel);
+			parts.add(b, walk - 1.6, -15, 2.8, 5.4, 9, color);
+			for (const dz of [-3, 3]) parts.add(b, walk - 1.6, -15 + dz, 2.9, 5.55, .29, yellow);
+			for (const dz of [
+				-1.9,
+				0,
+				1.9
+			]) parts.add(b, walk - 3.03, -15 + dz, .12, 5.3, .14, dark);
+			parts.add(b, walk - 2.1, -10.45, .38, 3.7, .12, 16772539);
+		}
+	}
+	parts.finish();
+	return root;
+}
+// src/visuals/packages/habitats/terminal.ts
+function rotatingTerminal(surfaces) {
+	const root = new THREE.Group();
+	const workers = [0, 1].map(() => suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip()));
+	const outside = suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip());
+	root.add(...workers, outside);
+	let yard;
+	const cache = variantCache(3, (r) => terminal(r, surfaces), release);
+	let shell;
+	let radius = 0;
+	return {
+		root,
+		update(r, spin, workerAngle, outsideAngle, walkRadius, bore, storageRadius) {
+			if (r !== radius) {
+				shell?.removeFromParent();
+				shell = cache.get(r);
+				root.add(shell);
+				if (yard) release(yard);
+				yard = cargoYard(storageRadius, walkRadius + .5, bore, surfaces);
+				root.add(yard);
+				radius = r;
+			}
+			root.rotation.z = spin;
+			workers.forEach((worker, i) => placeWalker(worker, r, workerAngle + i * Math.PI, -35));
+			placeWalker(outside, walkRadius, outsideAngle, -7);
+		},
+		dispose() {
+			cache.dispose();
+			release(root);
+		}
+	};
+}
+function terminal(r, surfaces) {
+	const root = new THREE.Group();
+	const fittings = batch(root, new THREE.BoxGeometry(), surfaces.lightStrip());
+	const segments = 256;
+	const dark = 2634821, steel = 6583432;
+	for (const [radius, z, width, color] of [
+		[
+			r,
+			-35,
+			20,
+			steel
+		],
+		[
+			r - 4.5,
+			-35,
+			20,
+			dark
+		],
+		[
+			r - .03,
+			-35,
+			4,
+			dark
+		],
+		[
+			r - 4.42,
+			-35,
+			.8,
+			16773836
+		]
+	]) {
+		const material = surfaces.lightStrip();
+		material.color.setHex(color);
+		const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, segments, 1, true).rotateX(Math.PI / 2), material);
+		mesh.position.z = z;
+		root.add(mesh);
+	}
+	for (const z of [-25.35, -45]) {
+		const wall = surfaces.lightStrip();
+		wall.color.setHex(dark);
+		const face = new THREE.Mesh(new THREE.RingGeometry(r - 4.5, r, segments), wall);
+		face.position.z = z;
+		root.add(face);
+	}
+	const bays = 2 * Math.floor(Math.PI * (r - 4.5) / 8);
+	const step = 2 * Math.PI / bays;
+	for (let i = 0; i < bays; i++) {
+		const a = (i + .5) * step;
+		const inbound = i < bays / 2;
+		const color = inbound ? 4778975 : 16748871;
+		const direction = inbound ? 1 : -1;
+		const width = (r - 4.5) * step;
+		for (const z of [-32.94, -37.06]) fittings.add(a, r - .06, z, .08, r * step, .15, color);
+		for (const z of [-45.2, -44.8]) {
+			fittings.add(a, r - 2.1, z, 3.8, width * .78, .25, steel);
+			for (let j = 0; j < 5; j++) fittings.add(a, r - .7 - j * .65, z, .1, width * .74, .31, dark);
+			fittings.add(a, r - 4.1, z, .45, width * .87, .36, color);
+		}
+		for (const side of [-1, 1]) {
+			const post = a + side * step * .41;
+			fittings.add(post, r - 2.2, -45, 4, .32, .92, color);
+			fittings.add(post, r - 2.2, -38, 4.4, .32, .32, steel);
+			for (const z of [
+				-43,
+				-41,
+				-39,
+				-32,
+				-30,
+				-28
+			]) fittings.add(a + side * .66 / r, r - .11, z, .08, 1.7, .29, color, 0, -side * direction * .55);
+			const stack = a + side * step * .32;
+			for (const z of [-41, -29]) {
+				fittings.add(stack, r - .16, z, .32, 2.2, 5.4, dark);
+				fittings.add(stack, r - 1.32, z, 2, 2, 4.8, i % 2 ? 8558508 : 12162919);
+				for (const dz of [-1.6, 1.6]) fittings.add(stack, r - 1.32, z + dz, 2.08, 2.08, .18, color);
+			}
+		}
+		fittings.add(a, r - 4.18, -38, .35, width * .8, .38, color);
+		fittings.add(a, r - 4.18, -32, .35, width * .8, .38, color);
+	}
+	fittings.finish();
+	return root;
+}
+// src/visuals/packages/habitats/rail.ts
+var ice = 7728127;
+var gold = 16760662;
+var slate = 4215659;
+var white = 13886446;
+function freightRail(surfaces) {
+	const root = new THREE.Group(), line = new THREE.Group(), carrier = new THREE.Group();
+	root.add(line, carrier);
+	const body = batch(carrier, new THREE.BoxGeometry(), surfaces.lightStrip());
+	for (const [r, z, length, color] of [
+		[
+			3,
+			-1,
+			2,
+			ice
+		],
+		[
+			4,
+			-4,
+			5,
+			slate
+		],
+		[
+			5,
+			-12,
+			13,
+			white
+		],
+		[
+			5.4,
+			-18,
+			2,
+			gold
+		],
+		[
+			4,
+			-20,
+			3,
+			slate
+		]
+	]) {
+		const mat = surfaces.lightStrip();
+		mat.color.setHex(color);
+		const module = new THREE.Mesh(new THREE.CylinderGeometry(r, r, length, 32).rotateX(Math.PI / 2), mat);
+		module.position.z = z;
+		carrier.add(module);
+	}
+	for (let i = 0; i < 6; i++) {
+		const a = i * Math.PI / 3;
+		body.add(a, 5.1, -12, 1.5, 3, 9, i % 2 ? 12678985 : 6327466);
+		body.add(a, 3, -22, 1.6, 1.6, 2.8, slate);
+		body.add(a, 3, -23.45, 1.2, 1.2, .12, ice);
+	}
+	body.finish();
+	const cars = [0, Math.PI].map((a) => {
+		const pivot = new THREE.Group(), car = new THREE.Group();
+		pivot.rotation.z = a;
+		pivot.add(car);
+		line.add(pivot);
+		const boxes = batch(car, new THREE.BoxGeometry(), surfaces.lightStrip());
+		boxes.add(0, 0, 0, 6, 5, 1, slate);
+		boxes.add(0, 0, 1.9, 5.2, 4.4, 2.8, 12678720);
+		for (const x of [-2, 2]) {
+			boxes.add(0, x, 1.9, .3, 4.5, 3, gold);
+			boxes.add(0, x, -.5, 1.4, 5.2, .6, white);
+		}
+		boxes.add(0, 0, 3.38, 2.9, 3, .12, ice);
+		boxes.finish();
+		return car;
+	});
+	let track, span = 0;
+	const signal = new THREE.Group();
+	line.add(signal);
+	const lamps = batch(signal, new THREE.BoxGeometry(), surfaces.lightStrip());
+	lamps.add(0, 0, 31.4, 5, .65, .45, 8126370);
+	lamps.finish();
+	return {
+		root,
+		update(spin, stops, carRadius, nose, target) {
+			const end = Math.max(...stops);
+			if (end !== span) {
+				if (track) release(track);
+				span = end;
+				track = new THREE.Group();
+				line.add(track);
+				const beams = batch(track, new THREE.BoxGeometry(), surfaces.lightStrip());
+				for (const a of [0, Math.PI]) {
+					for (const offset of [-1.9, 1.9]) {
+						const rail = new THREE.Mesh(new THREE.BoxGeometry(end + 3, .45, .6), surfaces.lightStrip());
+						rail.material.color.setHex(ice);
+						rail.position.set((end + 3) / 2 * Math.cos(a), offset, 31);
+						track.add(rail);
+					}
+					for (let r = 4; r <= end; r += 4) beams.add(a, r, 30.45, .52, 5, .5, slate);
+					for (const r of stops) {
+						const base = r === stops[0] ? 14.5 : r < end / 6 - 1 ? 23 : 25;
+						beams.add(a, r, (30 + base) / 2, 4.5, 5, 30 - base, slate);
+						beams.add(a, r, 30, 7, 11, .6, gold);
+						for (const sign of [-1, 1]) {
+							const lamp = new THREE.Mesh(new THREE.BoxGeometry(6, .55, 1), surfaces.lightStrip());
+							lamp.material.color.setHex(gold);
+							lamp.position.set(r * Math.cos(a), sign * 5, 30.7);
+							track.add(lamp);
+						}
+					}
+				}
+				beams.finish();
+			}
+			line.rotation.z = spin;
+			carrier.position.z = nose;
+			for (const car of cars) car.position.set(carRadius, 0, 32);
+			signal.position.set(target, 5, 0);
+		},
+		dispose() {
+			release(root);
+		}
 	};
 }
 // src/visuals/packages/space/index.ts
@@ -394,6 +854,9 @@ var rings = {
 };
 function drumTemplate() {
 	const assets = /* @__PURE__ */ new Map();
+	let railway;
+	let terminal;
+	let cargo;
 	return {
 		mount({ declares, mesh, position, trajectory, unit }, surfaces) {
 			if (!declares("hull_shell") || !declares("strut_e_top")) return;
@@ -403,7 +866,7 @@ function drumTemplate() {
 				if (declares(prefix + "hull_shell") && declares(prefix + "strut_e_top")) levels.push(level);
 			}
 			levels.unshift(levels.length ? "outer" : "single");
-			return levels.map((level) => {
+			const objects = levels.map((level) => {
 				const { name, prefix, accent } = rings[level];
 				const model = assets.get(level) ?? rotatingDrum(surfaces, {
 					sharedHub: !!prefix,
@@ -436,6 +899,7 @@ function drumTemplate() {
 						name,
 						home: {
 							name: "Follow walker",
+							follow: true,
 							distance: -5,
 							path: (distance) => promenade(radius, angle, z, distance)
 						},
@@ -452,10 +916,213 @@ function drumTemplate() {
 					dispose: () => model.root.removeFromParent()
 				};
 			});
+			const polar = (role) => {
+				const [x = 0, y = 0] = position(role) ?? [];
+				return {
+					radius: Math.hypot(x, y),
+					angle: Math.atan2(y, x)
+				};
+			};
+			if (declares("depot_hull_shell")) {
+				const model = cargo ??= rotatingDepot(surfaces);
+				let spin = 0, selected = 0, workerAngle = 0;
+				const layout = {
+					inner: 0,
+					outer: 0,
+					levels: 0
+				};
+				const distance = (role) => {
+					const p = mesh(role)?.position;
+					return p ? Math.round(Math.hypot(p.x, p.y) / unit * 1e6) / 1e6 : 0;
+				};
+				objects.push({
+					root: model.root,
+					available() {
+						const strut = mesh("depot_strut_e_top");
+						if (!strut || !mesh("depot_hull_shell")) return false;
+						layout.inner = distance("depot_inner");
+						layout.outer = distance("depot_strut_e_top");
+						const pitch = distance("depot_first") - layout.inner;
+						layout.levels = Math.round((layout.outer - layout.inner) / pitch);
+						spin = Math.atan2(strut.position.y, strut.position.x);
+						return layout.inner >= 16 && layout.outer <= 1e3 && pitch >= 8 && layout.levels >= 1 && layout.levels <= 32;
+					},
+					update() {
+						const [x = 0, y = 0] = position("depot_marker") ?? position("depot_walker") ?? [];
+						selected = Math.hypot(x, y) || layout.outer;
+						workerAngle = polar("depot_walker").angle;
+						model.update(layout, spin, selected, workerAngle);
+					},
+					bounds: () => new THREE.Sphere(new THREE.Vector3(), Math.hypot(layout.outer + 1, 24)),
+					flight: {
+						name: "Storage",
+						home: {
+							name: "Follow walker",
+							follow: true,
+							distance: -5,
+							path: (distance) => promenade(selected, workerAngle, 12.5, distance)
+						},
+						others: [{
+							name: "Cargo aisle",
+							path: (distance) => promenade(selected, spin, 12.5, distance, 2.2)
+						}]
+					},
+					dispose: () => model.root.removeFromParent()
+				});
+			}
+			if (declares("terminal_floor") && declares("terminal_strut")) {
+				const model = terminal ??= rotatingTerminal(surfaces);
+				let radius = 0, spin = 0, workerAngle = 0, portAngle = 0, portRadius = 0, exitRadius = 0, outsideAngle = 0, walkRadius = 0;
+				const approach = (outbound) => (d) => {
+					const c = Math.cos(portAngle), s = Math.sin(portAngle);
+					const r = outbound ? exitRadius : portRadius;
+					return {
+						point: new THREE.Vector3(c * r, s * r, Math.min(-23, -58 + d)),
+						up: new THREE.Vector3(-c, -s, 0),
+						forward: new THREE.Vector3(0, 0, 1)
+					};
+				};
+				const aisle = (start) => (distance) => promenade(radius, start, -35, distance, 1.8);
+				objects.push({
+					root: model.root,
+					available() {
+						const p = mesh("terminal_strut")?.position;
+						if (!p || !mesh("terminal_floor")) return false;
+						radius = Math.round(Math.hypot(p.x, p.y) / unit * 1e6) / 1e6;
+						spin = Math.atan2(p.y, p.x);
+						return radius >= 30 && radius <= 1e3;
+					},
+					update() {
+						workerAngle = polar("receiving_walker").angle - spin;
+						const dock = polar("receiving_port");
+						portAngle = dock.angle - spin;
+						portRadius = dock.radius;
+						exitRadius = polar("dispatch_port").radius;
+						const outside = polar("yard_walker");
+						outsideAngle = outside.angle - spin;
+						walkRadius = outside.radius;
+						const storage = mesh("depot_strut_e_top")?.position;
+						if (storage) model.update(radius, spin, workerAngle, outsideAngle, walkRadius, (exitRadius - portRadius) / 6, Math.hypot(storage.x, storage.y) / unit);
+					},
+					bounds: () => new THREE.Sphere(new THREE.Vector3(0, 0, -35), Math.hypot(radius + 1, 11)),
+					flight: {
+						name: "Cargo",
+						home: {
+							name: "Receiving walker",
+							follow: true,
+							distance: -5,
+							path: (d) => aisle(workerAngle)(d)
+						},
+						others: [
+							{
+								name: "Dispatch walker",
+								follow: true,
+								distance: -5,
+								path: (d) => aisle(workerAngle + Math.PI)(d)
+							},
+							{
+								name: "Catwalk walker",
+								follow: true,
+								distance: -5,
+								path: (d) => promenade(walkRadius, outsideAngle, -7, d)
+							},
+							{
+								name: "Entry approach",
+								path: approach(false)
+							},
+							{
+								name: "Exit approach",
+								path: approach(true)
+							},
+							{
+								name: "Receiving",
+								path: aisle(Math.PI / 2)
+							},
+							{
+								name: "Dispatch",
+								path: aisle(-Math.PI / 2)
+							}
+						]
+					},
+					dispose: () => model.root.removeFromParent()
+				});
+			}
+			if (declares("rail_track_0")) {
+				const model = railway ??= freightRail(surfaces);
+				let car = 10, angle = 0, span = 0;
+				const radiusOf = (id) => {
+					const p = mesh(id)?.position;
+					return p ? Math.round(Math.hypot(p.x, p.y) / unit * 1e6) / 1e6 : 0;
+				};
+				let stops = [];
+				objects.push({
+					root: model.root,
+					available() {
+						if (!mesh("rail_track_0")) return false;
+						const end = radiusOf("rail_stop_4");
+						if (!end || end > 1e3) return false;
+						if (end !== span) {
+							const inner = radiusOf("depot_inner"), outer = radiusOf("depot_strut_e_top");
+							const pitch = radiusOf("depot_first") - inner;
+							if (pitch < 8 || outer <= inner) return false;
+							const count = Math.round((outer - inner) / pitch);
+							if (count < 1 || count > 32) return false;
+							stops = [
+								radiusOf("rail_stop_0"),
+								...Array.from({ length: count }, (_, i) => inner + (outer - inner) * (i + 1) / count),
+								radiusOf("rail_stop_2"),
+								radiusOf("rail_stop_3"),
+								end
+							];
+							span = end;
+						}
+						return true;
+					},
+					update() {
+						const shuttle = polar("rail_car_0");
+						car = shuttle.radius;
+						angle = shuttle.angle;
+						model.update(angle, stops, car, position("carrier_nose")?.[2] ?? -118, polar("rail_destination").radius);
+					},
+					bounds: () => new THREE.Sphere(new THREE.Vector3(), Math.hypot(span + 5, 35)),
+					flight: {
+						name: "Rail",
+						home: {
+							name: "Ride shuttle",
+							near: 5,
+							path: (d) => {
+								const c = Math.cos(angle), s = Math.sin(angle);
+								return {
+									point: new THREE.Vector3(c * (car - 15 + d), s * (car - 15 + d), 45),
+									up: new THREE.Vector3(0, 0, 1),
+									forward: new THREE.Vector3(c, s, -.5).normalize()
+								};
+							}
+						},
+						others: [{
+							name: "Center dock",
+							near: 3,
+							path: (d) => ({
+								point: new THREE.Vector3(43, 0, Math.min(-30, -70 + d)),
+								up: new THREE.Vector3(0, 1, 0),
+								forward: new THREE.Vector3(-1, 0, .42).normalize()
+							})
+						}]
+					},
+					dispose: () => model.root.removeFromParent()
+				});
+			}
+			return objects;
 		},
 		dispose: () => {
 			for (const asset of assets.values()) asset.dispose();
 			assets.clear();
+			railway?.dispose();
+			railway = void 0;
+			cargo?.dispose();
+			cargo = void 0;
+			terminal?.dispose();
+			terminal = void 0;
 		}
 	};
 }
