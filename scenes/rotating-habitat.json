@@ -1176,6 +1176,234 @@
           ]
         }
       ]
+    },
+    {
+      "id": "three-gravity-rings",
+      "title": "Three Gravity Rings",
+      "prompt": "Compare standing and walking loads at equal angular speed. Distinguish the nominal target fractions from the current readings and the exact center from the hub wall.",
+      "description": "Build three concentric decks around one weightless axis.",
+      "markdown": "## One spin, three gravity levels\n\nAll floors turn together at $\\omega=2\\pi n/60$. Standing load per unit mass is $\\omega^2r$, so the floors at $R$, $R/3$ and $R/6$ keep a fixed gravity ratio of $6:2:1$. The Earth, Mars and Moon labels describe design targets of 1, 1/3 and 1/6 g. Mars and Moon are approximations.\n\n**Manual** uses the RPM slider. **1 g lock** overrides it with $n=(30/\\pi)\\sqrt{9.81/R}$. Each marker walks at the same signed speed relative to its floor. The floor must supply inward acceleration $(\\omega r+v)^2/r$ for $r>0$. The second reading gives this load in units of $9.81$ m/s². The axis has no circular walking path.",
+      "functions": [
+        {"name":"ringOmega","args":[],"expr":"lockG == 1 ? sqrt(9.81/R) : 2*PI*rpm/60"},
+        {"name":"loadG","args":["rad","speed"],"expr":"pow(ringOmega()*rad+speed,2)/(rad*9.81)"}
+      ],
+      "range": [
+        [-1100,1100],
+        [-1100,1100],
+        [-100,100]
+      ],
+      "camera": {"position":[760,-1040,2050],"target":[0,0,0]},
+      "starfield": {"enabled":true,"count":1200,"radiusMin":21000,"radiusMax":47500,"size":1.8,"opacity":0.9,"color":"#d7e3ff","twinkle":0.35},
+      "views": [
+        {"name":"Overview","position":[760,-1040,2050],"target":[0,0,0]},
+        {"name":"Axial","position":[0,0,2190],"target":[0,0,0],"up":[0,1,0]},
+        {"name":"Hub","position":[42,-65,66],"target":[0,0,0]}
+      ],
+      "elements": [
+        {"id":"deep_space_bg","type":"skybox","style":"gradient","topColor":"#102040","bottomColor":"#01040b","starCount":1400,"starColor":"#dfe9ff","starMinSize":0.5,"starMaxSize":2.2}
+      ],
+      "steps": [
+        {
+          "id": "earth-ring",
+          "title": "Earth ring",
+          "description": "Build the outer floor at $R$. At 1,000 m and 0.90 RPM, a standing person feels about 0.905 g. Switch Spin control to 1 g lock to set $\\omega=\\sqrt{9.81/R}$ automatically.",
+          "sliders": [
+            {"id":"R","label":"$R$ — Outer floor (m)","min":300,"max":1000,"step":5,"default":1000},
+            {"id":"rpm","label":"$n$ — Manual spin (RPM)","min":0.1,"max":2,"step":0.01,"default":0.9,"valueExpr":"toFixed(rpm, 2)"},
+            {"id":"v_walk","label":"$v$ — Walk speed (m/s)","min":-4,"max":4,"step":0.1,"default":0},
+            {"id":"lockG","label":"Spin control","min":0,"max":1,"step":1,"default":0,"valueExpr":"lockG == 1 ? '1 g lock' : 'Manual'"}
+          ],
+          "add": [
+            {"id":"central_hub","type":"animated_cylinder","fromExpr":["0","0","-20"],"expr":["0","0","20"],"radius":13,"color":"#b2d1ec","openEnded":false},
+            {"id":"girder_0","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega())","(-R+6)*sin(t*ringOmega())","0"],"expr":["(R-6)*cos(t*ringOmega())","(R-6)*sin(t*ringOmega())","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"girder_1","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega()+1*PI/4)","(-R+6)*sin(t*ringOmega()+1*PI/4)","0"],"expr":["(R-6)*cos(t*ringOmega()+1*PI/4)","(R-6)*sin(t*ringOmega()+1*PI/4)","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"girder_2","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega()+2*PI/4)","(-R+6)*sin(t*ringOmega()+2*PI/4)","0"],"expr":["(R-6)*cos(t*ringOmega()+2*PI/4)","(R-6)*sin(t*ringOmega()+2*PI/4)","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"girder_3","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega()+3*PI/4)","(-R+6)*sin(t*ringOmega()+3*PI/4)","0"],"expr":["(R-6)*cos(t*ringOmega()+3*PI/4)","(R-6)*sin(t*ringOmega()+3*PI/4)","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"floor_edge","type":"parametric_curve","x":"R*cos(t)","y":"R*sin(t)","z":"25","samples":192,"width":2,"color":"#55dfff"},
+            {
+              "id": "hull_shell",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "R+10",
+              "color": "#55dfff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.24
+            },
+            {
+              "id": "floor",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "R",
+              "color": "#55dfff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.78
+            },
+            {"id":"strut_e_top","type":"animated_cylinder","fromExpr":["R*cos(t*ringOmega())","R*sin(t*ringOmega())","-25"],"expr":["R*cos(t*ringOmega())","R*sin(t*ringOmega())","25"],"radius":3,"color":"#55dfff"},
+            {"id":"person_walk","type":"animated_point","expr":["R*cos(t*ringOmega()+0+t*v_walk/R)","R*sin(t*ringOmega()+0+t*v_walk/R)","12.5"],"radius":6,"color":"#55dfff","label":"Earth"}
+          ],
+          "info": [
+            {
+              "id": "loads_0",
+              "position": "top-left",
+              "content": "### Standing  /  walking\\n{{toFixed(30*ringOmega()/PI,4)}} RPM  ·  {{toFixed(2*PI/ringOmega(),1)}} s per turn\\n---\\n**Earth**  {{toFixed(R,1)}} m  ·  {{toFixed(loadG(R,0),3)}} / {{toFixed(loadG(R,v_walk),3)}} g\\n---\\n1 g target  ·  {{toFixed(30*sqrt(9.81/R)/PI,4)}} RPM"
+            }
+          ]
+        },
+        {
+          "id": "mars-ring",
+          "title": "Add the Mars ring",
+          "description": "The orange floor shares the spokes and spin. At $R/3$ it delivers a third of the outer gravity. With the lock on, that is exactly $1/3$ g, a simplified Mars target.",
+          "add": [
+            {"id":"middle_floor_edge","type":"parametric_curve","x":"(R/3)*cos(t)","y":"(R/3)*sin(t)","z":"25","samples":192,"width":2,"color":"#ff805b"},
+            {
+              "id": "middle_hull_shell",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/3)+10",
+              "color": "#ff805b",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.24
+            },
+            {
+              "id": "middle_floor",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/3)",
+              "color": "#ff805b",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.78
+            },
+            {"id":"middle_strut_e_top","type":"animated_cylinder","fromExpr":["(R/3)*cos(t*ringOmega())","(R/3)*sin(t*ringOmega())","-25"],"expr":["(R/3)*cos(t*ringOmega())","(R/3)*sin(t*ringOmega())","25"],"radius":3,"color":"#ff805b"},
+            {"id":"middle_person_walk","type":"animated_point","expr":["(R/3)*cos(t*ringOmega()+2*PI/3+t*v_walk/(R/3))","(R/3)*sin(t*ringOmega()+2*PI/3+t*v_walk/(R/3))","12.5"],"radius":6,"color":"#ff805b","label":"Mars"}
+          ],
+          "info": [
+            {
+              "id": "loads_1",
+              "position": "top-left",
+              "content": "### Standing  /  walking\\n{{toFixed(30*ringOmega()/PI,4)}} RPM  ·  {{toFixed(2*PI/ringOmega(),1)}} s per turn\\n---\\n**Earth**  {{toFixed(R,1)}} m  ·  {{toFixed(loadG(R,0),3)}} / {{toFixed(loadG(R,v_walk),3)}} g\\n**Mars**  {{toFixed((R/3),1)}} m  ·  {{toFixed(loadG((R/3),0),3)}} / {{toFixed(loadG((R/3),v_walk),3)}} g\\n---\\n1 g target  ·  {{toFixed(30*sqrt(9.81/R)/PI,4)}} RPM"
+            }
+          ]
+        },
+        {
+          "id": "moon-ring",
+          "title": "Add the Moon ring",
+          "description": "At $R/6$ the violet floor has half the gravity of the orange floor. Try walking with the spin ($v>0$) or against it ($v<0$) and compare the loads.",
+          "add": [
+            {"id":"inner_floor_edge","type":"parametric_curve","x":"(R/6)*cos(t)","y":"(R/6)*sin(t)","z":"25","samples":192,"width":2,"color":"#ceb1ff"},
+            {
+              "id": "inner_hull_shell",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/6)+10",
+              "color": "#ceb1ff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.24
+            },
+            {
+              "id": "inner_floor",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/6)",
+              "color": "#ceb1ff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.78
+            },
+            {"id":"inner_strut_e_top","type":"animated_cylinder","fromExpr":["(R/6)*cos(t*ringOmega())","(R/6)*sin(t*ringOmega())","-25"],"expr":["(R/6)*cos(t*ringOmega())","(R/6)*sin(t*ringOmega())","25"],"radius":3,"color":"#ceb1ff"},
+            {"id":"inner_person_walk","type":"animated_point","expr":["(R/6)*cos(t*ringOmega()+4*PI/3+t*v_walk/(R/6))","(R/6)*sin(t*ringOmega()+4*PI/3+t*v_walk/(R/6))","12.5"],"radius":6,"color":"#ceb1ff","label":"Moon"}
+          ],
+          "info": [
+            {
+              "id": "loads_2",
+              "position": "top-left",
+              "content": "### Standing  /  walking\\n{{toFixed(30*ringOmega()/PI,4)}} RPM  ·  {{toFixed(2*PI/ringOmega(),1)}} s per turn\\n---\\n**Earth**  {{toFixed(R,1)}} m  ·  {{toFixed(loadG(R,0),3)}} / {{toFixed(loadG(R,v_walk),3)}} g\\n**Mars**  {{toFixed((R/3),1)}} m  ·  {{toFixed(loadG((R/3),0),3)}} / {{toFixed(loadG((R/3),v_walk),3)}} g\\n**Moon**  {{toFixed((R/6),1)}} m  ·  {{toFixed(loadG((R/6),0),3)}} / {{toFixed(loadG((R/6),v_walk),3)}} g\\n---\\n1 g target  ·  {{toFixed(30*sqrt(9.81/R)/PI,4)}} RPM"
+            }
+          ]
+        },
+        {
+          "id": "zero-g-hub",
+          "title": "Zero g at the hub",
+          "description": "Choose Hub to inspect the docking ports. At the center, $r=0$ and the spin produces no weight. Even the hub wall at 13 m has some gravity. Change $R$ with the lock on to keep all three standing loads at their targets.",
+          "add": [
+            {"id":"hub_port","type":"animated_cylinder","fromExpr":["0","0","20"],"expr":["0","0","28"],"radius":5,"color":"#6fffc4","openEnded":true},
+            {"id":"hub_aft","type":"animated_cylinder","fromExpr":["0","0","-20"],"expr":["0","0","-28"],"radius":5,"color":"#6fffc4","openEnded":true},
+            {"id":"spin_axis","type":"animated_cylinder","fromExpr":["0","0","-90"],"expr":["0","0","90"],"radius":2,"color":"#6fffc4"},
+            {"id":"axis_origin","type":"animated_point","expr":["0","0","0"],"radius":8,"color":"#6fffc4","label":"0 g"}
+          ],
+          "info": [
+            {
+              "id": "loads_3",
+              "position": "top-left",
+              "content": "### Standing  /  walking\\n{{toFixed(30*ringOmega()/PI,4)}} RPM  ·  {{toFixed(2*PI/ringOmega(),1)}} s per turn\\n---\\n**Earth**  {{toFixed(R,1)}} m  ·  {{toFixed(loadG(R,0),3)}} / {{toFixed(loadG(R,v_walk),3)}} g\\n**Mars**  {{toFixed((R/3),1)}} m  ·  {{toFixed(loadG((R/3),0),3)}} / {{toFixed(loadG((R/3),v_walk),3)}} g\\n**Moon**  {{toFixed((R/6),1)}} m  ·  {{toFixed(loadG((R/6),0),3)}} / {{toFixed(loadG((R/6),v_walk),3)}} g\\n**Axis**  0 m  ·  0 g\\nHub wall  ·  {{toFixed(loadG(13,0),4)}} g\\n---\\n1 g target  ·  {{toFixed(30*sqrt(9.81/R)/PI,4)}} RPM"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

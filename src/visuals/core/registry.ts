@@ -13,7 +13,7 @@ export type Template = {
   mount: (
     bindings: VisualBindings,
     surfaces: ReturnType<typeof surfaceLibrary>,
-  ) => VisualObject | undefined;
+  ) => VisualObject | VisualObject[] | undefined;
 };
 type Library = ReadonlyMap<string, () => Promise<Template>>;
 
@@ -74,8 +74,9 @@ export function visualRegistry(
         const template = await pending;
         if (token !== generation) return;
         scene ??= bindings();
-        const object = template.mount(scene, (surfaces ??= surfaceLibrary()));
-        if (object) {
+        const mounted = template.mount(scene, (surfaces ??= surfaceLibrary()));
+        if (!mounted) continue;
+        for (const object of [mounted].flat()) {
           objects.push(object);
           disposers.push(() => object.dispose());
         }

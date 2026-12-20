@@ -37,7 +37,7 @@ function release(root) {
 }
 // src/visuals/packages/habitats/drum.ts
 var tau = 2 * Math.PI;
-function drum(R, surfaces) {
+function drum(R, surfaces, options = {}) {
 	const root = new THREE.Group(), deck = new THREE.Group();
 	root.add(deck);
 	const metal = surfaces.paintedMetal(), glow = surfaces.lightStrip();
@@ -63,6 +63,14 @@ function drum(R, surfaces) {
 			face.position.z = 25 * sign;
 			root.add(face);
 		}
+		if (options.accent !== void 0) {
+			const trim = glow.clone();
+			trim.color.setHex(options.accent);
+			const band = new THREE.Mesh(new THREE.RingGeometry(R + 3, R + 7, segments), trim);
+			band.position.z = 25.2 * sign;
+			root.add(band);
+			ring(R + 10.5, sign * 19, 2, options.accent, true);
+		}
 		for (const z of [
 			2,
 			21,
@@ -86,66 +94,76 @@ function drum(R, surfaces) {
 		panels.add(a, R + 10.01, 0, .1, w, 5, dark);
 		for (const z of [-1, 1]) lights.add(a, R + 10.11, z, .12, w * .76, 1.35, i % 7 === 0 ? 6900279 : gold);
 	}
-	const hub = Math.min(13, R * .27), length = R - 6 - hub, bays = Math.ceil(length / 6);
-	for (let i = 0; i < 8; i++) {
-		const a = i * tau / 8;
-		for (const side of [-1, 1]) {
-			panels.add(a, hub + length / 2, side * 2, length, 1.1, .65, white);
-			for (let j = 0; j < bays; j++) {
-				const r = hub + (j + .5) * length / bays;
-				panels.add(a, r, 0, Math.hypot(length / bays, 4), .42, .38, 9676993, side * Math.atan2(4, length / bays));
-				if (side === 1) lights.add(a, r, 2.4, .5, .48, .1, gold);
+	const ports = new THREE.Group();
+	if (!options.sharedHub) {
+		if (options.accent !== void 0) {
+			root.add(ports);
+			for (const sign of [-1, 1]) {
+				ring(5, 24 * sign, 8, white, false, ports);
+				ring(5.1, 27 * sign, 1.6, 7339972, true, ports);
 			}
-			panels.add(a, R - 6, 0, 4, 4, 6, dark);
 		}
+		const hub = Math.min(13, R * .27), length = R - 6 - hub, bays = Math.ceil(length / 6);
+		for (let i = 0; i < 8; i++) {
+			const a = i * tau / 8;
+			for (const side of [-1, 1]) {
+				panels.add(a, hub + length / 2, side * 2, length, 1.1, .65, white);
+				for (let j = 0; j < bays; j++) {
+					const r = hub + (j + .5) * length / bays;
+					panels.add(a, r, 0, Math.hypot(length / bays, 4), .42, .38, 9676993, side * Math.atan2(4, length / bays));
+					if (side === 1) lights.add(a, r, 2.4, .5, .48, .1, gold);
+				}
+				panels.add(a, R - 6, 0, 4, 4, 6, dark);
+			}
+		}
+		for (const [r, z, w, c] of [
+			[
+				1,
+				0,
+				29,
+				white
+			],
+			[
+				.88,
+				0,
+				34,
+				dark
+			],
+			[
+				.72,
+				0,
+				36,
+				white
+			],
+			[
+				.56,
+				0,
+				39,
+				dark
+			],
+			[
+				.38,
+				0,
+				40,
+				5398905
+			]
+		]) {
+			const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(Math.PI / 2);
+			const mat = metal.clone();
+			mat.color.setHex(c);
+			const mesh = new THREE.Mesh(geo, mat);
+			mesh.position.z = z;
+			root.add(mesh);
+		}
+		for (let j = 0; j < 32; j++) panels.add(j * tau / 32, hub, 0, 1, hub * .16, 24, j % 4 ? white : dark);
 	}
-	for (const [r, z, w, c] of [
-		[
-			1,
-			0,
-			29,
-			white
-		],
-		[
-			.88,
-			0,
-			34,
-			dark
-		],
-		[
-			.72,
-			0,
-			36,
-			white
-		],
-		[
-			.56,
-			0,
-			39,
-			dark
-		],
-		[
-			.38,
-			0,
-			40,
-			5398905
-		]
-	]) {
-		const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(Math.PI / 2);
-		const mat = metal.clone();
-		mat.color.setHex(c);
-		const mesh = new THREE.Mesh(geo, mat);
-		mesh.position.z = z;
-		root.add(mesh);
-	}
-	for (let j = 0; j < 32; j++) panels.add(j * tau / 32, hub, 0, 1, hub * .16, 24, j % 4 ? white : dark);
 	panels.finish();
 	lights.finish();
 	const windows = glass.finish();
 	const furniture = batch(deck, box, glow), leaves = batch(deck, new THREE.DodecahedronGeometry(.5), new THREE.MeshLambertMaterial());
 	ring(R - .01, 12.5, 6, 12030832, true, deck);
 	for (const side of [-1, 1]) {
-		ring(R - .05, 12.5 + side * 2.8, .12, 16768408, true, deck);
+		ring(R - .05, 12.5 + side * 2.8, .12, options.accent ?? 16768408, true, deck);
 		ring(R - 5.88, 12.5 + side * 2, 1, 16772555, true, deck);
 		ring(R - 1.05, 12.5 + side * 3, .11, 13805426, true, deck);
 	}
@@ -175,7 +193,8 @@ function drum(R, surfaces) {
 		root,
 		deck,
 		walker,
-		windows
+		windows,
+		ports
 	};
 }
 // src/visuals/core/cache.ts
@@ -203,14 +222,14 @@ function variantCache(limit, build, release) {
 	};
 }
 // src/visuals/packages/habitats/rotating-drum.ts
-function rotatingDrum(surfaces) {
-	const models = variantCache(3, (radius) => drum(radius, surfaces), (model) => release(model.root));
+function rotatingDrum(surfaces, options) {
+	const models = variantCache(3, (radius) => drum(radius, surfaces, options), (model) => release(model.root));
 	const root = new THREE.Group();
 	let model;
 	let radius = 0;
 	return {
 		root,
-		update(R, spin, observerAngle, z, interior) {
+		update(R, spin, observerAngle, z, interior, showPorts = false) {
 			if (!model || radius !== R) {
 				model?.root.removeFromParent();
 				radius = R;
@@ -221,6 +240,7 @@ function rotatingDrum(surfaces) {
 			model.root.rotation.z = spin;
 			model.walker.rotation.z = walk;
 			model.walker.position.set(R * Math.cos(walk), R * Math.sin(walk), z);
+			model.ports.visible = showPorts;
 			model.deck.visible = interior > .35;
 			model.windows.visible = interior < .8;
 		},
@@ -350,54 +370,93 @@ function orbitalSky() {
 	};
 }
 // src/visuals/adapters/habitats.ts
+var rings = {
+	single: {
+		name: "Habitat",
+		prefix: "",
+		accent: void 0
+	},
+	outer: {
+		name: "Earth",
+		prefix: "",
+		accent: 5627903
+	},
+	middle: {
+		name: "Mars",
+		prefix: "middle_",
+		accent: 16744539
+	},
+	inner: {
+		name: "Moon",
+		prefix: "inner_",
+		accent: 13545983
+	}
+};
 function drumTemplate() {
-	let asset;
+	const assets = /* @__PURE__ */ new Map();
 	return {
 		mount({ declares, mesh, position, trajectory, unit }, surfaces) {
 			if (!declares("hull_shell") || !declares("strut_e_top")) return;
-			const model = asset ??= rotatingDrum(surfaces);
-			const preview = trajectory("person_walk");
-			let radius = 0, spin = 0, angle = 0, z = 0;
-			return {
-				root: model.root,
-				sky: orbitalSky,
-				xrayHint: "Rotating frame · apparent gravity outward\nInertial frame · centripetal acceleration inward",
-				available() {
-					const strut = mesh("strut_e_top");
-					if (!strut || !mesh("hull_shell")) return false;
-					const { x, y } = strut.position;
-					radius = Math.round(Math.hypot(x, y) / unit * 1e6) / 1e6;
-					spin = Math.atan2(y, x);
-					return radius >= 20 && radius <= 1e3;
-				},
-				update(interior) {
-					const [ox = 0, oy = 0, height = 12.5] = position("person_walk") ?? position("gravity_vec") ?? position("person_stat") ?? preview() ?? [];
-					angle = Math.atan2(oy, ox);
-					z = height;
-					model.update(radius, spin, angle, z, interior);
-				},
-				bounds: () => new THREE.Sphere(new THREE.Vector3(), Math.hypot(radius + 11, 26)),
-				flight: {
-					name: "Habitat",
-					home: {
-						name: "Follow walker",
-						distance: -5,
-						path: (distance) => promenade(radius, angle, z, distance)
+			const levels = [];
+			for (const level of ["middle", "inner"]) {
+				const { prefix } = rings[level];
+				if (declares(prefix + "hull_shell") && declares(prefix + "strut_e_top")) levels.push(level);
+			}
+			levels.unshift(levels.length ? "outer" : "single");
+			return levels.map((level) => {
+				const { name, prefix, accent } = rings[level];
+				const model = assets.get(level) ?? rotatingDrum(surfaces, {
+					sharedHub: !!prefix,
+					accent
+				});
+				assets.set(level, model);
+				const walker = prefix + "person_walk";
+				const preview = trajectory(walker);
+				let radius = 0, spin = 0, angle = 0, z = 0;
+				return {
+					root: model.root,
+					sky: orbitalSky,
+					xrayHint: "Rotating frame · apparent gravity outward\nInertial frame · centripetal acceleration inward",
+					available() {
+						const strut = mesh(prefix + "strut_e_top");
+						if (!strut || !mesh(prefix + "hull_shell")) return false;
+						const { x, y } = strut.position;
+						radius = Math.round(Math.hypot(x, y) / unit * 1e6) / 1e6;
+						spin = Math.atan2(y, x);
+						return radius >= 20 && radius <= 1e3;
 					},
-					others: [{
-						name: "Fixed deck",
-						path: (distance) => promenade(radius, spin + Math.PI, 12.5, distance)
-					}, {
-						name: "High angle",
-						distance: -5,
-						pitch: -.62,
-						path: (distance) => promenade(radius, angle, z, distance, 4.5)
-					}]
-				},
-				dispose: () => model.root.removeFromParent()
-			};
+					update(interior) {
+						const [ox = 0, oy = 0, height = 12.5] = position(walker) ?? position(prefix + "gravity_vec") ?? position(prefix + "person_stat") ?? preview() ?? [];
+						angle = Math.atan2(oy, ox);
+						z = height;
+						model.update(radius, spin, angle, z, interior, level === "outer" && !!mesh("hub_port"));
+					},
+					bounds: () => new THREE.Sphere(new THREE.Vector3(), Math.hypot(radius + 11, 26)),
+					flight: {
+						name,
+						home: {
+							name: "Follow walker",
+							distance: -5,
+							path: (distance) => promenade(radius, angle, z, distance)
+						},
+						others: prefix ? [] : [{
+							name: "Fixed deck",
+							path: (distance) => promenade(radius, spin + Math.PI, 12.5, distance)
+						}, {
+							name: "High angle",
+							distance: -5,
+							pitch: -.62,
+							path: (distance) => promenade(radius, angle, z, distance, 4.5)
+						}]
+					},
+					dispose: () => model.root.removeFromParent()
+				};
+			});
 		},
-		dispose: () => asset?.dispose()
+		dispose: () => {
+			for (const asset of assets.values()) asset.dispose();
+			assets.clear();
+		}
 	};
 }
 export { drumTemplate };

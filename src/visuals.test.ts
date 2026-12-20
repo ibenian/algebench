@@ -197,3 +197,26 @@ test("Fit respects the narrower field of view and model scale", () => {
   assert.ok(fitDistance(10, 90, 0.5) > wide);
   assert.equal(fitDistance(20, 90, 2), wide * 2);
 });
+
+test("a single template mounts multiple objects and releases each on navigation", async () => {
+  const disposed: string[] = [];
+  const objects = ["outer", "middle", "inner"].map(
+    (name) => ({ dispose: () => { disposed.push(name); } } as VisualObject),
+  );
+  const mounted: VisualObject[] = [];
+  const activate = visualRegistry(
+    new Map([["rings", async () => ({ mount: () => objects })]]),
+    () => ({
+      mount: (_scene, instances) => {
+        mounted.push(...instances);
+        return () => { disposed.push("viewer"); };
+      },
+      dispose: () => {},
+    }),
+  );
+  const bindings = () => ({}) as VisualBindings;
+  await activate(["rings"], bindings);
+  assert.deepEqual(mounted, objects);
+  await activate(undefined, bindings);
+  assert.deepEqual(disposed, ["viewer", "inner", "middle", "outer"]);
+});

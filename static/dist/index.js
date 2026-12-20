@@ -8740,8 +8740,9 @@ function visualRegistry(library, createSession = viewerSession) {
 				const template = await pending;
 				if (token !== generation) return;
 				scene ??= bindings();
-				const object = template.mount(scene, surfaces ??= surfaceLibrary());
-				if (object) {
+				const mounted = template.mount(scene, surfaces ??= surfaceLibrary());
+				if (!mounted) continue;
+				for (const object of [mounted].flat()) {
 					objects.push(object);
 					disposers.push(() => object.dispose());
 				}

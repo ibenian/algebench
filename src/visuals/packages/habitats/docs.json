@@ -11,6 +11,7 @@
         "strut_e_top": "Visible animated axial strut at radius R. Its centre in the XY plane determines radius and rotation."
       },
       "observer": "Use the first active position among person_walk, gravity_vec origin and person_stat. Before those steps, preview the authored person_walk trajectory. The deck is centred at z = 12.5 m.",
+      "concentric": "Optional middle_ and inner_ prefixes on hull_shell, strut_e_top and person_walk add independently visible floors. The outer drum owns the common hub and trusses. A visible hub_port adds the paired docking collars. Use the same rotation for every strut and keep the shells clear of each other and the hub.",
       "materials": [
         "paintedMetal",
         "warmGlass",

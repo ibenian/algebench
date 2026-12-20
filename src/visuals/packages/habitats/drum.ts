@@ -5,6 +5,7 @@ export function drum(
   surfaces: ReturnType<
     typeof import("/visuals/shared/materials.js").surfaceLibrary
   >,
+  options: { sharedHub?: boolean; accent?: number } = {},
 ) {
   const root = new THREE.Group(),
     deck = new THREE.Group();
@@ -52,6 +53,17 @@ export function drum(
       );
       face.position.z = 25 * sign;
       root.add(face);
+    }
+    if (options.accent !== undefined) {
+      const trim = glow.clone();
+      trim.color.setHex(options.accent);
+      const band = new THREE.Mesh(
+        new THREE.RingGeometry(R + 3, R + 7, segments),
+        trim,
+      );
+      band.position.z = 25.2 * sign;
+      root.add(band);
+      ring(R + 10.5, sign * 19, 2, options.accent, true);
     }
     for (const z of [2, 21, 24.6])
       ring(R + 10.04, z * sign, 0.46, z === 21 ? 0xb37632 : dark);
@@ -106,49 +118,67 @@ export function drum(
         i % 7 === 0 ? 0x694a37 : gold,
       );
   }
-  // Eight triangular lattice spans, with longitudinal rails and alternating braces.
-  const hub = Math.min(13, R * 0.27),
-    length = R - 6 - hub,
-    bays = Math.ceil(length / 6);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * tau) / 8;
-    for (const side of [-1, 1]) {
-      panels.add(a, hub + length / 2, side * 2, length, 1.1, 0.65, white);
-      for (let j = 0; j < bays; j++) {
-        const r = hub + ((j + 0.5) * length) / bays;
-        panels.add(
-          a,
-          r,
-          0,
-          Math.hypot(length / bays, 4),
-          0.42,
-          0.38,
-          0x93a8c1,
-          side * Math.atan2(4, length / bays),
-        );
-        if (side === 1) lights.add(a, r, 2.4, 0.5, 0.48, 0.1, gold);
+  const ports = new THREE.Group();
+  if (!options.sharedHub) {
+    if (options.accent !== undefined) {
+      root.add(ports);
+      for (const sign of [-1, 1]) {
+        ring(5, 24 * sign, 8, white, false, ports);
+        ring(5.1, 27 * sign, 1.6, 0x6fffc4, true, ports);
       }
-      panels.add(a, R - 6, 0, 4, 4, 6, dark);
     }
+    // Eight triangular lattice spans, with longitudinal rails and alternating braces.
+    const hub = Math.min(13, R * 0.27),
+      length = R - 6 - hub,
+      bays = Math.ceil(length / 6);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * tau) / 8;
+      for (const side of [-1, 1]) {
+        panels.add(a, hub + length / 2, side * 2, length, 1.1, 0.65, white);
+        for (let j = 0; j < bays; j++) {
+          const r = hub + ((j + 0.5) * length) / bays;
+          panels.add(
+            a,
+            r,
+            0,
+            Math.hypot(length / bays, 4),
+            0.42,
+            0.38,
+            0x93a8c1,
+            side * Math.atan2(4, length / bays),
+          );
+          if (side === 1) lights.add(a, r, 2.4, 0.5, 0.48, 0.1, gold);
+        }
+        panels.add(a, R - 6, 0, 4, 4, 6, dark);
+      }
+    }
+    for (const [r, z, w, c] of [
+      [1, 0, 29, white],
+      [0.88, 0, 34, dark],
+      [0.72, 0, 36, white],
+      [0.56, 0, 39, dark],
+      [0.38, 0, 40, 0x526179],
+    ] as const) {
+      const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(
+        Math.PI / 2,
+      );
+      const mat = metal.clone();
+      mat.color.setHex(c);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.z = z;
+      root.add(mesh);
+    }
+    for (let j = 0; j < 32; j++)
+      panels.add(
+        (j * tau) / 32,
+        hub,
+        0,
+        1,
+        hub * 0.16,
+        24,
+        j % 4 ? white : dark,
+      );
   }
-  for (const [r, z, w, c] of [
-    [1, 0, 29, white],
-    [0.88, 0, 34, dark],
-    [0.72, 0, 36, white],
-    [0.56, 0, 39, dark],
-    [0.38, 0, 40, 0x526179],
-  ] as const) {
-    const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(
-      Math.PI / 2,
-    );
-    const mat = metal.clone();
-    mat.color.setHex(c);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.z = z;
-    root.add(mesh);
-  }
-  for (let j = 0; j < 32; j++)
-    panels.add((j * tau) / 32, hub, 0, 1, hub * 0.16, 24, j % 4 ? white : dark);
   panels.finish();
   lights.finish();
   const windows = glass.finish();
@@ -163,7 +193,14 @@ export function drum(
     );
   ring(R - 0.01, 12.5, 6, 0xb79370, true, deck);
   for (const side of [-1, 1]) {
-    ring(R - 0.05, 12.5 + side * 2.8, 0.12, 0xffdd98, true, deck);
+    ring(
+      R - 0.05,
+      12.5 + side * 2.8,
+      0.12,
+      options.accent ?? 0xffdd98,
+      true,
+      deck,
+    );
     ring(R - 5.88, 12.5 + side * 2, 1, 0xffedcb, true, deck);
     ring(R - 1.05, 12.5 + side * 3, 0.11, 0xd2a772, true, deck);
   }
@@ -205,5 +242,6 @@ export function drum(
     deck,
     walker,
     windows,
+    ports,
   };
 }
