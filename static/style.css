@@ -1085,7 +1085,9 @@ body.rotating-axis-z, body.rotating-axis-z * {
     z-index: 50;
 }
 
-.cam-btn {
+#camera-buttons:has(.flight-cameras) > .cam-btn { display: none; }
+.flight-cameras { display: flex; flex-direction: column; gap: 4px; max-height: 45vh; overflow-y: auto; }
+.flight-cameras button, .cam-btn {
     background: var(--btn-bg);
     border: 1px solid var(--btn-border);
     color: var(--btn-fg);
@@ -1099,13 +1101,13 @@ body.rotating-axis-z, body.rotating-axis-z * {
     min-width: 50px;
 }
 
-.cam-btn:hover {
+.flight-cameras button:hover, .cam-btn:hover {
     background: var(--btn-hover);
     color: var(--text-color);
     border-color: color-mix(in srgb, var(--accent-color) 50%, transparent);
 }
 
-.cam-btn.active {
+.flight-cameras button[aria-pressed="true"], .cam-btn.active {
     background: var(--accent-color);
     color: var(--page-bg);   /* on-accent text; these float on the dark board */
     border-color: color-mix(in srgb, var(--accent-color) 60%, transparent);
@@ -1135,11 +1137,17 @@ body.rotating-axis-z, body.rotating-axis-z * {
 }
 
 /* Projection Toggle */
-#projection-toggle {
+#viewport-top-left:has(#visual-modes:not([hidden])) {
+    right: 80px; /* Leave the angle-lock and share buttons clear. */
+    flex-wrap: wrap;
+    pointer-events: none;
+}
+#viewport-top-left:has(#visual-modes) > * { pointer-events: auto; }
+#projection-toggle, #visual-modes:not([hidden]) {
     display: flex;
     gap: 2px;
 }
-.proj-btn {
+:is(.proj-btn, .visual-mode-btn) {
     background: var(--btn-bg);
     border: 1px solid var(--btn-border);
     color: var(--btn-fg);
@@ -1149,10 +1157,10 @@ body.rotating-axis-z, body.rotating-axis-z * {
     cursor: pointer;
     transition: all 0.2s;
 }
-.proj-btn:first-child { border-radius: 4px 0 0 4px; }
-.proj-btn:last-child { border-radius: 0 4px 4px 0; }
-.proj-btn:hover { background: var(--btn-hover); color: var(--text-color); }
-.proj-btn.active { background: var(--accent-color); color: var(--page-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }  /* floats on the dark board — needs a solid fill, not a wash */
+:is(.proj-btn, .visual-mode-btn):first-child { border-radius: 4px 0 0 4px; }
+:is(.proj-btn, .visual-mode-btn):last-child { border-radius: 0 4px 4px 0; }
+:is(.proj-btn, .visual-mode-btn):hover { background: var(--btn-hover); color: var(--text-color); }
+.proj-btn.active, .visual-mode-btn[aria-pressed="true"] { background: var(--accent-color); color: var(--page-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }  /* floats on the dark board — needs a solid fill, not a wash */
 
 /* Labels Overlay */
 #labels-container {
@@ -2416,6 +2424,7 @@ body.rotating-axis-z, body.rotating-axis-z * {
     position: absolute;
     top: 12px;
     right: 44px;
+    z-index: 60; /* Match #nav-share above the Realistic canvas. */
     box-sizing: border-box;
     width: 26px;
     height: 26px;
@@ -5947,3 +5956,39 @@ body:has(.push-array) #legend { display: none; }
     .kg-layer-panel { transition: none; }
     .kg-spinner { animation-duration: 2.4s; }
 }
+
+/* Keep the mode pair together and wrap the realistic tools as a group. */
+#visual-tools:not([hidden]) {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    font-size: 0.68em; font-weight: 600;
+}
+#visual-tools label, #visual-tools button:not([hidden]) {
+    display: flex; align-items: center; gap: 5px; white-space: nowrap;
+    background: var(--btn-bg); border: 1px solid var(--btn-border);
+    color: var(--btn-fg); border-radius: 4px; padding: 4px 6px;
+}
+#visual-tools button { font: inherit; cursor: pointer; }
+#visual-tools button:disabled { opacity: .55; cursor: default; }
+#visual-tools button:enabled:hover { background: var(--btn-hover); color: var(--text-color); }
+#visual-tools input { width: 72px; height: 13px; margin: 0; accent-color: var(--accent-color); }
+#mathbox-wrapper:has(#visual-tools) { container-type: inline-size; }
+#mathbox-wrapper:has(#visual-tools) #labels-container { opacity: var(--visual-label-opacity, 1); }
+#viewport-top-left:has(#visual-modes:not([hidden])) ~ #info-overlays .pos-top-left {
+    top: max(58px, var(--visual-controls-bottom, 0px));
+}
+#viewport-top-left:has(#visual-modes:not([hidden])) ~ #settings-panel {
+    top: max(48px, var(--visual-controls-bottom, 0px));
+}
+#visual-hint:not(:empty) {
+    position:absolute; top:max(55px, var(--visual-controls-bottom, 0px)); left:50%; transform:translateX(-50%); z-index:41;
+    white-space:pre-line; pointer-events:none; color:#e7f6ff; text-align:center;
+    background:#081522ee; border-radius:8px; padding:5px 10px; font:12px system-ui;
+}
+@container (max-width: 710px) {
+    #visual-hint:not(:empty) { top:max(25%, var(--visual-controls-bottom, 0px)); width:60%; }
+}
+@container (max-width: 430px) {
+    #visual-tools input { width: 44px; }
+    #visual-tools label, #visual-tools button { padding-inline: 4px; }
+}
+#viewport #mathbox-wrapper > canvas[hidden] { display: none; }

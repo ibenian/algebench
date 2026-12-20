@@ -239,6 +239,8 @@ export interface AppState {
     // ----- Animation -----
     animatedElementPos: Record<string, AnimPosEntry>;
     activeAnimUpdaters: AnimUpdater[];
+    visualCamera: Camera | null;
+    visualTime: number;
     sceneStartTime: number;
     activeAnimExprs: AnimExprEntry[];
 
@@ -361,6 +363,8 @@ export const state: AppState = {
     // that is how follow-cam.ts tells a vector from a point. See AnimPosEntry.
     animatedElementPos: {},
     activeAnimUpdaters: [],
+    visualCamera: null,
+    visualTime: 0,
     sceneStartTime: 0,
     activeAnimExprs: [],     // { exprStrings, animState, updateFns }
 

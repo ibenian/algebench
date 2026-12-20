@@ -1,0 +1,59 @@
+import { drum } from "/visuals/packages/habitats/drum.js";
+import { release } from "/visuals/shared/parts.js";
+import { variantCache } from "/visuals/core/cache.js";
+import type { surfaceLibrary } from "/visuals/shared/materials.js";
+
+// All distances are in metres. The spin axis is local Z.
+export function rotatingDrum(surfaces: ReturnType<typeof surfaceLibrary>) {
+  const models = variantCache(
+    3,
+    (radius: number) => drum(radius, surfaces),
+    (model) => release(model.root),
+  );
+
+  const root = new THREE.Group();
+  let model: ReturnType<typeof drum> | undefined;
+  let radius = 0;
+  return {
+    root,
+    update(
+      R: number,
+      spin: number,
+      observerAngle: number,
+      z: number,
+      interior: number,
+    ) {
+      if (!model || radius !== R) {
+        model?.root.removeFromParent();
+        radius = R;
+        model = models.get(R);
+        root.add(model.root);
+      }
+      const walk = observerAngle - spin;
+      model.root.rotation.z = spin;
+      model.walker.rotation.z = walk;
+      model.walker.position.set(R * Math.cos(walk), R * Math.sin(walk), z);
+      model.deck.visible = interior > 0.35;
+      model.windows.visible = interior < 0.8;
+    },
+    dispose: models.dispose,
+  };
+}
+
+// Sample the promenade at the requested height. Its inward normal points at the axle.
+export function promenade(
+  R: number,
+  angle: number,
+  z: number,
+  distance: number,
+  height = 1.65,
+) {
+  const a = angle + distance / R;
+  const c = Math.cos(a),
+    b = Math.sin(a);
+  return {
+    point: new THREE.Vector3(c * (R - height), b * (R - height), z),
+    up: new THREE.Vector3(-c, -b, 0),
+    forward: new THREE.Vector3(-b, c, 0),
+  };
+}
