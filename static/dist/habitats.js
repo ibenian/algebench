@@ -1,4 +1,4 @@
-//#region src/visuals/shared/parts.ts
+// src/visuals/shared/parts.ts
 function batch(parent, geometry, material) {
 	const matrices = [], colors = [];
 	const part = new THREE.Object3D();
@@ -35,8 +35,7 @@ function release(root) {
 	resources.forEach((resource) => resource.dispose());
 	root.removeFromParent();
 }
-//#endregion
-//#region src/visuals/packages/habitats/drum.ts
+// src/visuals/packages/habitats/drum.ts
 var tau = 2 * Math.PI;
 function drum(R, surfaces) {
 	const root = new THREE.Group(), deck = new THREE.Group();
@@ -179,8 +178,7 @@ function drum(R, surfaces) {
 		windows
 	};
 }
-//#endregion
-//#region src/visuals/core/cache.ts
+// src/visuals/core/cache.ts
 /** Bound memory for procedural variants driven by continuously changing sliders. */
 function variantCache(limit, build, release) {
 	const entries = /* @__PURE__ */ new Map();
@@ -204,8 +202,7 @@ function variantCache(limit, build, release) {
 		}
 	};
 }
-//#endregion
-//#region src/visuals/packages/habitats/rotating-drum.ts
+// src/visuals/packages/habitats/rotating-drum.ts
 function rotatingDrum(surfaces) {
 	const models = variantCache(3, (radius) => drum(radius, surfaces), (model) => release(model.root));
 	const root = new THREE.Group();
@@ -239,8 +236,7 @@ function promenade(R, angle, z, distance, height = 1.65) {
 		forward: new THREE.Vector3(-b, c, 0)
 	};
 }
-//#endregion
-//#region src/visuals/packages/space/index.ts
+// src/visuals/packages/space/index.ts
 function orbitalSky() {
 	const background = new THREE.Scene();
 	const backdrop = new THREE.WebGLRenderTarget(1, 1);
@@ -353,8 +349,7 @@ function orbitalSky() {
 		}
 	};
 }
-//#endregion
-//#region src/visuals/adapters/habitats.ts
+// src/visuals/adapters/habitats.ts
 function drumTemplate() {
 	let asset;
 	return {
@@ -405,7 +400,6 @@ function drumTemplate() {
 		dispose: () => asset?.dispose()
 	};
 }
-//#endregion
 export { drumTemplate };
 
 //# sourceMappingURL=habitats.js.map

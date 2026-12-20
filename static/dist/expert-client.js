@@ -1,4 +1,4 @@
-//#region src/expert-client.ts
+// src/expert-client.ts
 var ExpertError = class extends Error {
 	constructor(message, { status = 0, retryAfter = null, detail = null, timedOut = false } = {}) {
 		super(message);
@@ -54,7 +54,6 @@ async function invokeExpert(name, body, { timeoutMs = 0 } = {}) {
 	}
 	return data;
 }
-//#endregion
 export { ExpertError as n, invokeExpert as r, DERIVE_TIMEOUT_MS as t };
 
 //# sourceMappingURL=expert-client.js.map
