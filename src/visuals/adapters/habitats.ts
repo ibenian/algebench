@@ -270,7 +270,7 @@ export function drumTemplate(): Template {
         });
       }
       if (declares("rail_track_0")) {
-        const model = (railway ??= freightRail(surfaces));
+        const model = (railway ??= freightRail(surfaces, unit));
         let car = 10,
           angle = 0,
           span = 0;

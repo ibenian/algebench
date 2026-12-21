@@ -1,4 +1,5 @@
 import { batch, release } from "/visuals/shared/parts.js";
+import { beacons } from "/visuals/shared/beacons.js";
 import type { surfaceLibrary } from "/visuals/shared/materials.js";
 
 type Surfaces = ReturnType<typeof surfaceLibrary>;
@@ -9,7 +10,7 @@ const ice = 0x75ebff,
 
 // The forward rail sits above both the drum end plates and storage facade.
 // The carrier docks from the aft side, leaving the rail bridge unobstructed.
-export function freightRail(surfaces: Surfaces) {
+export function freightRail(surfaces: Surfaces, unit: number) {
   const root = new THREE.Group(),
     line = new THREE.Group(),
     carrier = new THREE.Group();
@@ -53,6 +54,14 @@ export function freightRail(surfaces: Surfaces) {
       boxes.add(0, x, -0.5, 1.4, 5.2, 0.6, white);
     }
     boxes.add(0, 0, 3.38, 2.9, 3, 0.12, ice);
+    const running = beacons(car);
+    running.add(0, 3.2, 0.6, ice);
+    running.finish();
+    // Two short-range lamps illuminate nearby rails without adding
+    // a light to the shading loop for every distant navigation marker.
+    const lamp = new THREE.PointLight(ice, 0.75, 10 * unit, 2);
+    lamp.position.set(3.2, 0, 0.6);
+    car.add(lamp);
     load.finish();
     boxes.finish();
     return car;

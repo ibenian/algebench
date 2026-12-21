@@ -25,6 +25,9 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
     );
   shader.fragmentShader =
     varyings +
+    // Use Three's ACES fit only on station surfaces. The procedural sky
+    // already produces display colours and shares this renderer.
+    "#include <tonemapping_pars_fragment>\n" +
     shader.fragmentShader
       .replace(
         "#include <color_fragment>",
@@ -84,6 +87,11 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
     float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
     float rim = grazing * grazing * grazing;
     #if NUM_DIR_LIGHTS > 0
+      // One stop for sunlit panels, two for glints. Keep values above
+      // white until ACES maps the combined radiance to the display.
+      // Local lamps and scattered light stay at their original levels.
+      reflectedLight.directDiffuse *= 2.0;
+      reflectedLight.directSpecular *= 4.0;
       // Approximate scattered sunlight from nearby surfaces. This term
       // follows the same source and disappears at zero brightness.
       vec3 sun = directionalLights[0].color;
@@ -116,18 +124,17 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
       totalEmissiveRadiance += diffuseColor.rgb * (0.075 + surfaceUV.y * 0.17)
         * pane * (1.0 - bevel) * (1.0 - 0.65 * rim);
     #endif
-    #ifdef LAMP
+    #ifdef RIM_LIGHT
+      float powered = step(0.5, diffuseColor.r);
+      totalEmissiveRadiance += powered * vec3(14.0, 6.0, 1.6) * (1.0 - 0.58 * bevel);
+    #elif defined(LAMP)
       totalEmissiveRadiance += diffuseColor.rgb * (0.61 - 0.34 * bevel);
     #endif`,
       )
       .replace(
         "#include <tonemapping_fragment>",
-        `// Filmic highlight shoulder, followed by display encoding. Leave the
-    // separately rendered space backdrop and scientific overlays untouched.
-    vec3 x = max(gl_FragColor.rgb, vec3(0.0));
-    vec3 film = (x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14);
-    gl_FragColor.rgb = pow(clamp(film, 0.0, 1.0), vec3(1.0/2.2));
-    #include <tonemapping_fragment>`,
+        `vec3 film = ACESFilmicToneMapping(max(gl_FragColor.rgb, vec3(0.0)));
+    gl_FragColor.rgb = pow(film, vec3(1.0/2.2));`,
       );
 };
 

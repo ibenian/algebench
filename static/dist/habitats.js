@@ -187,6 +187,75 @@ function ceilingStrips(radius, z, halfGap = 0, spacing = 0, workLights) {
 		return material;
 	};
 }
+// src/visuals/shared/beacons.ts
+function beacons(parent, strip = false) {
+	const fixtures = [];
+	return {
+		add(angle, radius, z, tint) {
+			fixtures.push([
+				radius * Math.cos(angle),
+				radius * Math.sin(angle),
+				z,
+				tint
+			]);
+		},
+		finish() {
+			const size = new THREE.Vector2();
+			const geometry = new THREE.PlaneGeometry(2, 2);
+			const material = new THREE.ShaderMaterial({
+				transparent: true,
+				depthWrite: false,
+				blending: THREE.AdditiveBlending,
+				uniforms: {
+					viewportSize: { value: size },
+					strip: { value: strip }
+				},
+				vertexShader: `
+          uniform vec2 viewportSize;
+          uniform bool strip;
+          varying vec3 glow;
+          varying vec2 offset;
+          void main() {
+            offset = position.xy;
+            vec4 center = modelViewMatrix * instanceMatrix[3];
+            gl_Position = projectionMatrix * center;
+            float pixelsPerMeter = 0.5 * viewportSize.y * length(modelMatrix[0].xyz)
+              * projectionMatrix[1][1] / max(gl_Position.w, 0.00001);
+            float radius = clamp(14.0 + pixelsPerMeter, 14.0, 42.0);
+            glow = instanceColor;
+            if (strip) {
+              // Neighboring emitters merge in the distance. Reduce the
+              // individual halo in proportion to projected panel spacing.
+              radius = clamp(4.8 * pixelsPerMeter, 5.0, 110.0);
+              glow *= min(1.0, 4.8 * pixelsPerMeter / radius);
+            }
+            gl_Position.xy += offset * (2.0 * radius / viewportSize) * gl_Position.w;
+          }`,
+				fragmentShader: `
+          uniform bool strip;
+          varying vec3 glow;
+          varying vec2 offset;
+          void main() {
+            float r2 = dot(offset,offset);
+            vec3 light = strip
+              ? glow * (0.44*exp(-4.0*r2) + 0.6*exp(-16.0*r2))
+              : glow * (0.62*exp(-4.0*r2) + 1.5*exp(-23.0*r2)) + vec3(exp(-55.0*r2));
+            gl_FragColor = vec4(light, 1.0);
+          }`
+			});
+			const mesh = new THREE.InstancedMesh(geometry, material, fixtures.length);
+			const translation = new THREE.Matrix4(), color = new THREE.Color();
+			fixtures.forEach(([x, y, z, tint], i) => {
+				mesh.setMatrixAt(i, translation.makeTranslation(x, y, z));
+				mesh.setColorAt(i, color.setHex(tint));
+			});
+			mesh.onBeforeRender = (renderer) => {
+				renderer.getDrawingBufferSize(size);
+			};
+			parent.add(mesh);
+		}
+	};
+}
 // src/visuals/packages/habitats/drum.ts
 var tau = 2 * Math.PI;
 function drum(R, surfaces, options = {}) {
@@ -198,6 +267,17 @@ function drum(R, surfaces, options = {}) {
 	const white = 12766166, dark = 2569287, gold = 16757844;
 	const N = Math.ceil(R * tau / 5 / 8) * 8, da = tau / N;
 	const segments = Math.max(256, N);
+	const markers = beacons(root);
+	const count = 8 * Math.max(1, Math.round(R / 250));
+	for (let i = 0; i < count; i++) {
+		const a = tau * i / count;
+		const color = i % 4 === 0 ? 16730404 : options.accent ?? 11987711;
+		for (const side of [-1, 1]) markers.add(a, R + 9, 25.8 * side, color);
+		if (i % 2 === 0) markers.add(a, R + 11, 0, color);
+	}
+	markers.finish();
+	const rimGlow = beacons(root, true);
+	glow.defines.RIM_LIGHT = 1;
 	const daylight = drumDaylight(R, N);
 	const strips = ceilingStrips(R - 5.88, 12.5, 2);
 	const indoor = (floor = false) => daylight.apply(strips(surfaces.interior(floor)));
@@ -248,16 +328,21 @@ function drum(R, surfaces, options = {}) {
 			if (i % 3 === 0) panels.add(a, R + 10.1, side * 16, .65, w * .6, 3, dark);
 		}
 		panels.add(a, R + 10.01, 0, .1, w, 5, dark);
+		if (i % 7 !== 0) rimGlow.add(a, R + 10.32, 0, 16753736);
 		for (const z of [-1, 1]) lights.add(a, R + 10.11, z, .12, w * .76, 1.35, i % 7 === 0 ? 6900279 : gold);
 	}
+	rimGlow.finish();
 	const ports = new THREE.Group();
 	if (!options.sharedHub) {
 		if (options.accent !== void 0) {
 			root.add(ports);
+			const guides = beacons(ports);
 			for (const sign of [-1, 1]) {
+				for (let i = 0; i < 4; i++) guides.add(i * tau / 4, 5.2, 28 * sign, 5767116);
 				ring(5, 24 * sign, 8, white, false, ports);
 				ring(5.1, 27 * sign, 1.6, 7339972, true, ports);
 			}
+			guides.finish();
 		}
 		const hub = Math.min(13, R * .27), length = R - 6 - hub, bays = Math.ceil(length / 6);
 		for (let i = 0; i < 8; i++) {
@@ -565,6 +650,7 @@ function cargoYard(inner, outer, bore, surfaces) {
 		for (const z of [-8.38, -5.62]) parts.add(a, walk - .53, z, 1.06, .08, .08, steel);
 		if (j % 4 === 0) parts.add(a, walk + .23, -7, .52, .48, 3, steel);
 	}
+	const approach = beacons(root);
 	for (let i = 0; i < 4; i++) {
 		const a = 3 * Math.PI / 8 + i * Math.PI / 2;
 		const size = bore * (i + 1);
@@ -573,6 +659,7 @@ function cargoYard(inner, outer, bore, surfaces) {
 		for (const side of [-1, 1]) {
 			const r = center + side * gap / 4;
 			const color = side < 0 ? 4778975 : 16748871;
+			approach.add(a, r, -22.3, color);
 			const collar = new THREE.Group();
 			collar.position.set(r * Math.cos(a), r * Math.sin(a), 0);
 			root.add(collar);
@@ -641,6 +728,7 @@ function cargoYard(inner, outer, bore, surfaces) {
 			lamps.add(b, walk - 3.12, -10.3, .14, 3.7, .08, 16772539);
 		}
 	}
+	approach.finish();
 	cargo.finish();
 	parts.finish();
 	lamps.finish();
@@ -792,7 +880,7 @@ var ice = 7728127;
 var gold = 16760662;
 var slate = 4215659;
 var white = 13886446;
-function freightRail(surfaces) {
+function freightRail(surfaces, unit) {
 	const root = new THREE.Group(), line = new THREE.Group(), carrier = new THREE.Group();
 	root.add(line, carrier);
 	const body = batch(carrier, new THREE.BoxGeometry(), surfaces.coatedMetal());
@@ -855,6 +943,12 @@ function freightRail(surfaces) {
 			boxes.add(0, x, -.5, 1.4, 5.2, .6, white);
 		}
 		boxes.add(0, 0, 3.38, 2.9, 3, .12, ice);
+		const running = beacons(car);
+		running.add(0, 3.2, .6, ice);
+		running.finish();
+		const lamp = new THREE.PointLight(ice, .75, 10 * unit, 2);
+		lamp.position.set(3.2, 0, .6);
+		car.add(lamp);
 		load.finish();
 		boxes.finish();
 		return car;
@@ -1248,7 +1342,7 @@ function drumTemplate() {
 				});
 			}
 			if (declares("rail_track_0")) {
-				const model = railway ??= freightRail(surfaces);
+				const model = railway ??= freightRail(surfaces, unit);
 				let car = 10, angle = 0, span = 0;
 				const radiusOf = (id) => {
 					const p = mesh(id)?.position;

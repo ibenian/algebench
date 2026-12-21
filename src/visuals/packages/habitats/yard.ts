@@ -1,6 +1,7 @@
 import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
 import { suitedWalker } from "/visuals/packages/habitats/walker.js";
 import { batch } from "/visuals/shared/parts.js";
+import { beacons } from "/visuals/shared/beacons.js";
 import type { surfaceLibrary } from "/visuals/shared/materials.js";
 
 // The aft approach is clear up to the dock mouths at z = -22. The
@@ -58,6 +59,7 @@ export function cargoYard(
   }
 
   // One matched pair of axial airlocks per size, fed by a radial lift.
+  const approach = beacons(root);
   for (let i = 0; i < 4; i++) {
     const a = (3 * Math.PI) / 8 + (i * Math.PI) / 2;
     const size = bore * (i + 1);
@@ -66,6 +68,7 @@ export function cargoYard(
     for (const side of [-1, 1]) {
       const r = center + (side * gap) / 4;
       const color = side < 0 ? 0x48ebdf : 0xff9147;
+      approach.add(a, r, -22.3, color);
       const collar = new THREE.Group();
       collar.position.set(r * Math.cos(a), r * Math.sin(a), 0);
       root.add(collar);
@@ -144,6 +147,7 @@ export function cargoYard(
       lamps.add(b, walk - 3.12, -10.3, 0.14, 3.7, 0.08, 0xffedbb);
     }
   }
+  approach.finish();
   cargo.finish();
   parts.finish();
   lamps.finish();

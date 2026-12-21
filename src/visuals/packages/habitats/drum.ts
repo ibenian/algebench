@@ -2,6 +2,7 @@ import { drumDaylight } from "/visuals/packages/habitats/daylight.js";
 import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
 import { suitedWalker } from "/visuals/packages/habitats/walker.js";
 import { batch } from "/visuals/shared/parts.js";
+import { beacons } from "/visuals/shared/beacons.js";
 const tau = 2 * Math.PI;
 export function drum(
   R: number,
@@ -25,6 +26,18 @@ export function drum(
   const N = Math.ceil((R * tau) / 5 / 8) * 8,
     da = tau / N;
   const segments = Math.max(256, N);
+  const markers = beacons(root);
+  const count = 8 * Math.max(1, Math.round(R / 250));
+  for (let i = 0; i < count; i++) {
+    const a = (tau * i) / count;
+    const color = i % 4 === 0 ? 0xff4924 : options.accent ?? 0xb6eaff;
+    for (const side of [-1, 1])
+      markers.add(a, R + 9, 25.8 * side, color);
+    if (i % 2 === 0) markers.add(a, R + 11, 0, color);
+  }
+  markers.finish();
+  const rimGlow = beacons(root, true);
+  glow.defines.RIM_LIGHT = 1;
   const daylight = drumDaylight(R, N);
   const strips = ceilingStrips(R - 5.88, 12.5, 2);
   const indoor = (floor = false) =>
@@ -123,6 +136,7 @@ export function drum(
         panels.add(a, R + 10.1, side * 16, 0.65, w * 0.6, 3, dark);
     }
     panels.add(a, R + 10.01, 0, 0.1, w, 5, dark);
+    if (i % 7 !== 0) rimGlow.add(a, R + 10.32, 0, 0xffa448);
     for (const z of [-1, 1])
       lights.add(
         a,
@@ -134,14 +148,19 @@ export function drum(
         i % 7 === 0 ? 0x694a37 : gold,
       );
   }
+  rimGlow.finish();
   const ports = new THREE.Group();
   if (!options.sharedHub) {
     if (options.accent !== undefined) {
       root.add(ports);
+      const guides = beacons(ports);
       for (const sign of [-1, 1]) {
+        for (let i = 0; i < 4; i++)
+          guides.add(i * tau / 4, 5.2, 28 * sign, 0x57ffcc);
         ring(5, 24 * sign, 8, white, false, ports);
         ring(5.1, 27 * sign, 1.6, 0x6fffc4, true, ports);
       }
+      guides.finish();
     }
     // Eight triangular lattice spans, with longitudinal rails and alternating braces.
     const hub = Math.min(13, R * 0.27),

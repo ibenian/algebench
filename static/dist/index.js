@@ -8193,7 +8193,7 @@ var shade = (shader) => {
         shadowWorldNormal * directionalLightShadows[0].shadowNormalBias, 0.0);
       if (biasStep.z > 0.0) vDirectionalShadowCoord[0] -= 2.0 * biasStep;
     #endif`);
-	shader.fragmentShader = varyings + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+	shader.fragmentShader = varyings + "#include <tonemapping_pars_fragment>\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
     // Presets and instance colours are authored in display RGB.
     diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(2.2));
     vec2 border = min(surfaceUV, 1.0 - surfaceUV);
@@ -8241,6 +8241,11 @@ var shade = (shader) => {
     float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
     float rim = grazing * grazing * grazing;
     #if NUM_DIR_LIGHTS > 0
+      // One stop for sunlit panels, two for glints. Keep values above
+      // white until ACES maps the combined radiance to the display.
+      // Local lamps and scattered light stay at their original levels.
+      reflectedLight.directDiffuse *= 2.0;
+      reflectedLight.directSpecular *= 4.0;
       // Approximate scattered sunlight from nearby surfaces. This term
       // follows the same source and disappears at zero brightness.
       vec3 sun = directionalLights[0].color;
@@ -8273,14 +8278,13 @@ var shade = (shader) => {
       totalEmissiveRadiance += diffuseColor.rgb * (0.075 + surfaceUV.y * 0.17)
         * pane * (1.0 - bevel) * (1.0 - 0.65 * rim);
     #endif
-    #ifdef LAMP
+    #ifdef RIM_LIGHT
+      float powered = step(0.5, diffuseColor.r);
+      totalEmissiveRadiance += powered * vec3(14.0, 6.0, 1.6) * (1.0 - 0.58 * bevel);
+    #elif defined(LAMP)
       totalEmissiveRadiance += diffuseColor.rgb * (0.61 - 0.34 * bevel);
-    #endif`).replace("#include <tonemapping_fragment>", `// Filmic highlight shoulder, followed by display encoding. Leave the
-    // separately rendered space backdrop and scientific overlays untouched.
-    vec3 x = max(gl_FragColor.rgb, vec3(0.0));
-    vec3 film = (x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14);
-    gl_FragColor.rgb = pow(clamp(film, 0.0, 1.0), vec3(1.0/2.2));
-    #include <tonemapping_fragment>`);
+    #endif`).replace("#include <tonemapping_fragment>", `vec3 film = ACESFilmicToneMapping(max(gl_FragColor.rgb, vec3(0.0)));
+    gl_FragColor.rgb = pow(film, vec3(1.0/2.2));`);
 };
 function surfaceLibrary() {
 	const textures = /* @__PURE__ */ new Map();
