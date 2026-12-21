@@ -13,7 +13,7 @@ export type Template = {
   mount: (
     bindings: VisualBindings,
     surfaces: ReturnType<typeof surfaceLibrary>,
-  ) => VisualObject | undefined;
+  ) => VisualObject | VisualObject[] | undefined;
 };
 type Library = ReadonlyMap<string, () => Promise<Template>>;
 
@@ -74,8 +74,9 @@ export function visualRegistry(
         const template = await pending;
         if (token !== generation) return;
         scene ??= bindings();
-        const object = template.mount(scene, (surfaces ??= surfaceLibrary()));
-        if (object) {
+        const mounted = template.mount(scene, (surfaces ??= surfaceLibrary()));
+        if (!mounted) continue;
+        for (const object of [mounted].flat()) {
           objects.push(object);
           disposers.push(() => object.dispose());
         }
@@ -84,9 +85,9 @@ export function visualRegistry(
         if (token !== generation) return;
       }
     }
-    if (scene && objects.length && token === generation) {
+    if (scene && surfaces && objects.length && token === generation) {
       try {
-        const detach = (session ??= createSession()).mount(scene, objects);
+        const detach = (session ??= createSession(surfaces)).mount(scene, objects);
         if (detach) disposers.push(detach);
       } catch (error) {
         console.warn("Optional viewer unavailable", error);
@@ -95,8 +96,8 @@ export function visualRegistry(
   };
 }
 
-function viewerSession() {
-  const viewer = createViewer();
+function viewerSession(surfaces: ReturnType<typeof surfaceLibrary>) {
+  const viewer = createViewer(surfaces.environment);
   return {
     mount: (scene: VisualBindings, objects: VisualObject[]) =>
       mountViewer(scene, objects, viewer),

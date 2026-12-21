@@ -1,4 +1,6 @@
 import type { VisualBindings } from "/visuals/core/bindings.js";
+import { createBloom } from "/visuals/core/bloom.js";
+import { detailRadius, shadowCamera, shadowSize } from "/visuals/core/shadows.js";
 import type {
   Camera,
   DirectionalLight,
@@ -11,12 +13,14 @@ import type {
 import {
   flightPanel,
   fitDistance,
+  enclosingBounds,
   type FlightCamera,
   type FlightSet,
 } from "/visuals/core/flight.js";
 
 type Sky = () => {
   texture: Texture;
+  environment?: Texture;
   update(
     renderer: WebGLRenderer,
     camera: Camera,
@@ -39,17 +43,33 @@ export type VisualObject = {
 };
 
 // One canvas, light and toolbar for all visible models in the scene.
-export function createViewer() {
+export function createViewer(environment: { value: Texture | null }) {
   const world = new THREE.Scene();
   const light = new THREE.DirectionalLight();
   const target = new THREE.Vector3();
-  world.add(light);
+  // Three associates a shadow camera with a light. The second camera
+  // supplies depth only and never adds illumination.
+  const wide = new THREE.DirectionalLight(0xffffff, 0);
+  const sun = new THREE.Vector3();
+  const project = shadowCamera();
+  for (const source of [light, wide]) {
+    world.add(source, source.target);
+    source.castShadow = true;
+    source.shadow.mapSize.set(shadowSize, shadowSize);
+    source.shadow.bias = -0.000004;
+  }
   let renderer: WebGLRenderer | undefined;
+  let bloom: ReturnType<typeof createBloom> | undefined;
   const skies = new Map<Sky, ReturnType<Sky>>();
   return {
     world,
     renderer() {
-      return (renderer ??= new THREE.WebGLRenderer({ antialias: true }));
+      if (!renderer) {
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      }
+      return renderer;
     },
     illuminate(
       sky: Sky | undefined,
@@ -66,14 +86,35 @@ export function createViewer() {
         light.color.copy(main.color);
       }
       world.background = null;
-      if (!sky) return;
-      const background = skies.get(sky) ?? sky();
-      skies.set(sky, background);
-      background.update(renderer, source, light, w, h);
-      world.background = background.texture;
+      environment.value = null;
+      if (sky) {
+        const background = skies.get(sky) ?? sky();
+        skies.set(sky, background);
+        background.update(renderer, source, light, w, h);
+        world.background = background.texture;
+        environment.value = background.environment ?? null;
+      }
+    },
+    // Move both ends together after the sky samples the unit sun direction.
+    focusShadows(
+      center: import("three").Vector3,
+      radius: number,
+      bounds: import("three").Vector3,
+      extent: number,
+    ) {
+      sun.copy(light.position);
+      project(light, sun, center, radius, 2 * extent + center.distanceTo(bounds));
+      project(wide, sun, bounds, extent * 1.01, 2 * extent);
+    },
+    bloom(w: number, h: number) {
+      if (renderer && THREE.FramebufferTexture)
+        (bloom ??= createBloom()).render(renderer, w, h);
     },
     dispose() {
+      bloom?.dispose();
       skies.forEach((sky) => sky.dispose());
+      light.shadow.dispose();
+      wide.shadow.dispose();
       renderer?.dispose();
     },
   };
@@ -142,6 +183,13 @@ export function mountViewer(
   host.append(hint);
   hint.id = "visual-hint";
   const { world } = assets;
+  function modelBounds(active: VisualObject[]) {
+    const { x, y, z, radius } = enclosingBounds(
+      active.map((o) => o.bounds().clone().applyMatrix4(o.root.matrixWorld)),
+    );
+    return { center: new THREE.Vector3(x, y, z), radius };
+  }
+  const focus = new THREE.Vector3();
   const models = new THREE.Group();
   models.scale.setScalar(unit);
   world.add(models);
@@ -262,17 +310,9 @@ export function mountViewer(
     const cam = state.camera;
     if (!cam || flight) return;
     models.updateMatrixWorld(true);
-    const spheres = objects
-      .filter((o) => o.root.visible)
-      .map((o) => o.bounds().clone().applyMatrix4(o.root.matrixWorld));
-    if (!spheres.length) return;
-    const box = new THREE.Box3();
-    for (const sphere of spheres)
-      box.union(sphere.getBoundingBox(new THREE.Box3()));
-    const center = box.getCenter(new THREE.Vector3());
-    const radius = Math.max(
-      ...spheres.map((s) => center.distanceTo(s.center) + s.radius),
-    );
+    const active = objects.filter((o) => o.root.visible);
+    if (!active.length) return;
+    const { center, radius } = modelBounds(active);
     if (!(radius > 0 && Number.isFinite(radius))) return;
     let distance = radius * 2;
     if (cam instanceof THREE.OrthographicCamera) {
@@ -398,7 +438,7 @@ export function mountViewer(
       camera.quaternion.slerp(source.quaternion, 1 - u);
       camera.aspect = w / h;
       camera.fov = 72;
-      camera.near = 0.035 * unit;
+      camera.near = (preset.near ?? 0.035) * unit;
       camera.far = 5000 * unit;
       camera.updateProjectionMatrix();
       camera.projectionMatrix.elements.forEach(
@@ -426,7 +466,42 @@ export function mountViewer(
       w,
       h,
     );
+    // Cached variants and rebuilt batches can enter the scene at any frame.
+    models.updateMatrixWorld(true);
+    // Keep the hull in the shadow pass. Gaps in the end plates admit
+    // sunlight only when the rotating windows face the shared light.
+    const interior = progress > 0.95 && preset?.interior;
+    models.traverseVisible((mesh) => {
+      if (!(mesh instanceof THREE.Mesh)) return;
+      mesh.receiveShadow = true;
+      mesh.castShadow = !mesh.material.transparent && mesh.material.userData?.castShadow !== false;
+    });
+    const shadowBounds = modelBounds(visible);
+    const extent = Math.max(unit, shadowBounds.radius);
+    focus.copy(state.controls?.target ?? shadowBounds.center);
+    const projection = source.projectionMatrix.elements;
+    let radius = detailRadius(extent, unit, source.position.distanceTo(focus),
+      projection[0] ?? 1, projection[5] ?? 1, projection[15] === 1);
+    if (radius >= extent) focus.copy(shadowBounds.center);
+    const reach = interior ? 32 : 90;
+    if (progress > 0) {
+      // Resolve sub-metre rail details without allocating a station-sized map.
+      const zoom = THREE.MathUtils.smoothstep(progress, 0.7, 1);
+      const orbitFocus = focus.clone();
+      focus
+        .set(0, 0, -(interior ? 12 : 40) * unit)
+        .applyMatrix4(source.matrixWorld)
+        .lerp(orbitFocus, 1 - zoom);
+      radius = THREE.MathUtils.lerp(radius, Math.min(extent, reach * unit), zoom);
+    }
+    assets.focusShadows(
+      focus,
+      radius,
+      shadowBounds.center, extent,
+    );
     renderer.render(world, camera);
+    assets.bloom(w, h);
+
     camera.matrixAutoUpdate = true;
   };
   scene.onAfterRender = function (...args) {

@@ -19,10 +19,12 @@ export function batch(
       depth: number,
       color: number,
       tilt = 0,
+      roll = 0,
     ) {
       part.position.set(r * Math.cos(angle), r * Math.sin(angle), z);
       part.rotation.set(0, 0, angle);
       part.rotateY(tilt);
+      if (roll) part.rotateX(roll);
       part.scale.set(x, y, depth);
       part.updateMatrix();
       matrices.push(part.matrix.clone());

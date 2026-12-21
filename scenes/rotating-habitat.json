@@ -1176,6 +1176,346 @@
           ]
         }
       ]
+    },
+    {
+      "id": "three-gravity-rings",
+      "title": "Three Gravity Rings",
+      "prompt": "Compare standing and walking loads at equal angular speed. Distinguish the nominal target fractions from the current readings and the exact center from the hub wall.",
+      "description": "Build three concentric decks around one weightless axis.",
+      "markdown": "## One spin, three gravity levels\n\nAll floors turn together at $\\omega=2\\pi n/60$. Standing load per unit mass is $\\omega^2r$, so the floors at $R$, $R/3$ and $R/6$ keep a fixed gravity ratio of $6:2:1$. The Earth, Mars and Moon labels describe design targets of 1, 1/3 and 1/6 g. Mars and Moon are approximations.\n\n**Manual** uses the RPM slider. **1 g lock** overrides it with $n=(30/\\pi)\\sqrt{9.81/R}$. Each marker walks at the same signed speed relative to its floor. The floor must supply inward acceleration $(\\omega r+v)^2/r$ for $r>0$. The second reading gives this load in units of $9.81$ m/s². Only the hub axis has zero spin gravity. Its 13 m wall still carries a load.\n\n## Freight and machinery\n\nThe enclosed cargo floors span the space from 19 m to the outer storage wall. A 6 m service gap separates the inner wall from the hub. The open gap to the Moon ceiling grows from 6 to 24 m as the habitat expands. Level 1 is closest to the axis. The number of levels adjusts to leave at least 9 m between floors. Each ceiling faces the axis.\n\nA secured load needs inward force $m\\omega^2r$. Heavy machinery needs less support on the inner levels. Its inertia stays the same. Use restraints and balance loads on opposite sides. The 10 tonne example treats cargo as a point mass at floor radius.\n\n## Outer cargo depot\n\nIn the rotating frame, up points toward the hub. Arrivals use the upper cyan ports on the storage side. Departures use the lower orange ports beside the Moon ring. Each of the four stations pairs an entry with an exit. At the 1 km setting the openings measure 2, 4, 6 and 8 m. They scale with the gap as you change the habitat radius.\n\nApproach along the spin axis from the aft side. A vehicle must match the chosen port’s tangential speed. Radial lifts and hoists serve the exterior freight platforms. A guarded catwalk runs behind the ports. The covered transfer floor sits 1 m above the Moon floor.\n\nThe walking speed drives all seven workers. Storage follows the selected floor. Receiving and dispatch workers turn back at the ends of their assigned sectors.\n\n## Hub freight rail\n\nThe carrier approaches the aft port along the axis. Cargo passes through the hub to two opposite rail cars at 10 m radius. The forward tracks stop at every freight floor and continue to the Moon, Mars and Earth rings. Leave departure at Hub for a carrier pickup or choose a direct trip between levels. For storage, set Freight level. The carrier continues its separate docking cycle on direct trips.\n\nThe 96 s demonstration shows approach, docking, loading, delivery and return. Trip preview at 0 runs automatically. Scrub to 15% for docking or 55% for delivery. Equal loads on opposite cars keep the pair balanced. The animation assumes a controlled spin rate and illustrates routing without simulating motor forces or the handoff inside the hub.",
+      "functions": [
+        {"name":"ringOmega","args":[],"expr":"lockG == 1 ? sqrt(9.81/R) : 2*PI*rpm/60"},
+        {"name":"loadG","args":["rad","speed"],"expr":"pow(ringOmega()*rad+speed,2)/(rad*9.81)"},
+        {"name":"dockGap","args":[],"expr":"6+18*(R-300)/700"},
+        {"name":"dockRadius","args":[],"expr":"R/6-6-dockGap()/2"},
+        {"name":"patrol","args":["secs"],"expr":"2*asin(sin(1.5*secs*v_walk/transferRadius()))/3"},
+        {"name":"bayCount","args":[],"expr":"floor((R/6-25-dockGap())/9)"},
+        {"name":"bayRadius","args":["idx"],"expr":"19+idx*(R/6-25-dockGap())/bayCount()"},
+        {"name":"transferRadius","args":[],"expr":"R/6-1"},
+        {"name":"entryRadius","args":[],"expr":"dockRadius()-dockGap()/4"},
+        {"name":"exitRadius","args":[],"expr":"dockRadius()+dockGap()/4"},
+        {"name":"dockBore","args":["idx"],"expr":"idx*dockGap()/12"},
+        {"name":"dockAngle","args":["idx"],"expr":"3*PI/8+(idx-1)*PI/2"},
+        {"name":"catwalkRadius","args":[],"expr":"R/6-6.5"},
+        {"name":"railStation","args":["stationId"],"expr":"stationId == 0 ? 10 : (stationId == 1 ? bayRadius(freightLevel) : (stationId == 2 ? R/6 : (stationId == 3 ? R/3 : R)))"},
+        {"name":"railTarget","args":[],"expr":"railStation(railDest)"},
+        {"name":"tripSec","args":["secs"],"expr":"tripPreview == 0 ? mod(secs,96) : 0.96*tripPreview"},
+        {"name":"ramp","args":["xval"],"expr":"(1-cos(PI*min(1,max(0,xval))))/2"},
+        {"name":"carrierNose","args":["secs"],"expr":"-118+90*(ramp(tripSec(secs)/12)-ramp((tripSec(secs)-25)/12))"},
+        {"name":"railCar","args":["secs"],"expr":"railStation(railOrigin)+(railTarget()-railStation(railOrigin))*(ramp((tripSec(secs)-18)/32)-ramp((tripSec(secs)-58)/32))"}
+      ],
+      "range": [
+        [-1100,1100],
+        [-1100,1100],
+        [-100,100]
+      ],
+      "camera": {"position":[760,-1040,2050],"target":[0,0,0]},
+      "starfield": {"enabled":true,"count":1200,"radiusMin":21000,"radiusMax":47500,"size":1.8,"opacity":0.9,"color":"#d7e3ff","twinkle":0.35},
+      "views": [
+        {"name":"Overview","position":[760,-1040,2050],"target":[0,0,0]},
+        {"name":"Axial","position":[0,0,2190],"target":[0,0,0],"up":[0,1,0]},
+        {"name":"Depot","position":[85,-120,255],"target":[0,0,0]},
+        {"name":"Hub","position":[42,-65,66],"target":[0,0,0]},
+        {"name":"Transfer","position":[65,-115,-310],"target":[0,0,-25],"up":[0,1,0]}
+      ],
+      "elements": [
+        {"id":"deep_space_bg","type":"skybox","style":"gradient","topColor":"#102040","bottomColor":"#01040b","starCount":1400,"starColor":"#dfe9ff","starMinSize":0.5,"starMaxSize":2.2},
+        {"id":"central_hub","type":"animated_cylinder","fromExpr":["0","0","-20"],"expr":["0","0","20"],"radius":13,"color":"#b2d1ec","openEnded":false},
+        {"id":"hub_port","type":"animated_cylinder","fromExpr":["0","0","20"],"expr":["0","0","28"],"radius":5,"color":"#6fffc4","openEnded":true},
+        {"id":"hub_aft","type":"animated_cylinder","fromExpr":["0","0","-20"],"expr":["0","0","-28"],"radius":5,"color":"#6fffc4","openEnded":true},
+        {"id":"spin_axis","type":"animated_cylinder","fromExpr":["0","0","-90"],"expr":["0","0","90"],"radius":2,"color":"#6fffc4"},
+        {"id":"axis_origin","type":"animated_point","expr":["0","0","0"],"radius":8,"color":"#6fffc4","label":"0 g"}
+      ],
+      "steps": [
+        {
+          "id": "earth-ring",
+          "title": "Earth ring",
+          "description": "Build the outer floor at $R$. At 1,000 m and 0.90 RPM, a standing person feels about 0.905 g. Switch Spin control to 1 g lock to set $\\omega=\\sqrt{9.81/R}$ automatically.",
+          "sliders": [
+            {"id":"R","label":"$R$ — Outer floor (m)","min":300,"max":1000,"step":5,"default":1000},
+            {"id":"rpm","label":"$n$ — Manual spin (RPM)","min":0.1,"max":2,"step":0.01,"default":0.9,"valueExpr":"toFixed(rpm, 2)"},
+            {"id":"v_walk","label":"$v$ — Walk speed (m/s)","min":-4,"max":4,"step":0.1,"default":0},
+            {"id":"lockG","label":"Spin control","min":0,"max":1,"step":1,"default":0,"valueExpr":"lockG == 1 ? '1 g lock' : 'Manual'"}
+          ],
+          "add": [
+            {"id":"girder_0","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega())","(-R+6)*sin(t*ringOmega())","0"],"expr":["(R-6)*cos(t*ringOmega())","(R-6)*sin(t*ringOmega())","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"girder_1","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega()+1*PI/4)","(-R+6)*sin(t*ringOmega()+1*PI/4)","0"],"expr":["(R-6)*cos(t*ringOmega()+1*PI/4)","(R-6)*sin(t*ringOmega()+1*PI/4)","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"girder_2","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega()+2*PI/4)","(-R+6)*sin(t*ringOmega()+2*PI/4)","0"],"expr":["(R-6)*cos(t*ringOmega()+2*PI/4)","(R-6)*sin(t*ringOmega()+2*PI/4)","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"girder_3","type":"animated_cylinder","fromExpr":["(-R+6)*cos(t*ringOmega()+3*PI/4)","(-R+6)*sin(t*ringOmega()+3*PI/4)","0"],"expr":["(R-6)*cos(t*ringOmega()+3*PI/4)","(R-6)*sin(t*ringOmega()+3*PI/4)","0"],"radius":3,"color":"#829bb9","openEnded":false},
+            {"id":"floor_edge","type":"parametric_curve","x":"R*cos(t)","y":"R*sin(t)","z":"25","samples":192,"width":2,"color":"#55dfff"},
+            {
+              "id": "hull_shell",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "R+10",
+              "color": "#55dfff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.24
+            },
+            {
+              "id": "floor",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "R",
+              "color": "#55dfff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.78
+            },
+            {"id":"strut_e_top","type":"animated_cylinder","fromExpr":["R*cos(t*ringOmega())","R*sin(t*ringOmega())","-25"],"expr":["R*cos(t*ringOmega())","R*sin(t*ringOmega())","25"],"radius":3,"color":"#55dfff"},
+            {"id":"person_walk","type":"animated_point","expr":["R*cos(t*ringOmega()+0+t*v_walk/R)","R*sin(t*ringOmega()+0+t*v_walk/R)","12.5"],"radius":6,"color":"#55dfff","label":"Earth"}
+          ],
+          "info": [
+            {
+              "id": "loads_0",
+              "position": "top-left",
+              "content": "### Standing  /  walking\\n{{toFixed(30*ringOmega()/PI,4)}} RPM  ·  {{toFixed(2*PI/ringOmega(),1)}} s per turn\\n---\\n**Earth**  {{toFixed(R,1)}} m  ·  {{toFixed(loadG(R,0),3)}} / {{toFixed(loadG(R,v_walk),3)}} g\\n---\\n1 g target  ·  {{toFixed(30*sqrt(9.81/R)/PI,4)}} RPM"
+            }
+          ]
+        },
+        {
+          "id": "mars-ring",
+          "title": "Add the Mars ring",
+          "description": "The orange floor shares the spokes and spin. At $R/3$ it delivers a third of the outer gravity. With the lock on, that is exactly $1/3$ g, a simplified Mars target.",
+          "add": [
+            {"id":"middle_floor_edge","type":"parametric_curve","x":"(R/3)*cos(t)","y":"(R/3)*sin(t)","z":"25","samples":192,"width":2,"color":"#ff805b"},
+            {
+              "id": "middle_hull_shell",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/3)+10",
+              "color": "#ff805b",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.24
+            },
+            {
+              "id": "middle_floor",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/3)",
+              "color": "#ff805b",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.78
+            },
+            {"id":"middle_strut_e_top","type":"animated_cylinder","fromExpr":["(R/3)*cos(t*ringOmega())","(R/3)*sin(t*ringOmega())","-25"],"expr":["(R/3)*cos(t*ringOmega())","(R/3)*sin(t*ringOmega())","25"],"radius":3,"color":"#ff805b"},
+            {"id":"middle_person_walk","type":"animated_point","expr":["(R/3)*cos(t*ringOmega()+2*PI/3+t*v_walk/(R/3))","(R/3)*sin(t*ringOmega()+2*PI/3+t*v_walk/(R/3))","12.5"],"radius":6,"color":"#ff805b","label":"Mars"}
+          ],
+          "info": [
+            {
+              "id": "loads_1",
+              "position": "top-left",
+              "content": "### Standing  /  walking\\n{{toFixed(30*ringOmega()/PI,4)}} RPM  ·  {{toFixed(2*PI/ringOmega(),1)}} s per turn\\n---\\n**Earth**  {{toFixed(R,1)}} m  ·  {{toFixed(loadG(R,0),3)}} / {{toFixed(loadG(R,v_walk),3)}} g\\n**Mars**  {{toFixed((R/3),1)}} m  ·  {{toFixed(loadG((R/3),0),3)}} / {{toFixed(loadG((R/3),v_walk),3)}} g\\n---\\n1 g target  ·  {{toFixed(30*sqrt(9.81/R)/PI,4)}} RPM"
+            }
+          ]
+        },
+        {
+          "id": "moon-ring",
+          "title": "Add the Moon ring",
+          "description": "At $R/6$ the violet floor has half the gravity of the orange floor. Try walking with the spin ($v>0$) or against it ($v<0$) and compare the loads.",
+          "add": [
+            {"id":"inner_floor_edge","type":"parametric_curve","x":"(R/6)*cos(t)","y":"(R/6)*sin(t)","z":"25","samples":192,"width":2,"color":"#ceb1ff"},
+            {
+              "id": "inner_hull_shell",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/6)+10",
+              "color": "#ceb1ff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.24
+            },
+            {
+              "id": "inner_floor",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "(R/6)",
+              "color": "#ceb1ff",
+              "openEnded": true,
+              "radialSegments": 192,
+              "shader": {"type":"phong","depthWrite":false,"shininess":25},
+              "opacity": 0.78
+            },
+            {"id":"inner_strut_e_top","type":"animated_cylinder","fromExpr":["(R/6)*cos(t*ringOmega())","(R/6)*sin(t*ringOmega())","-25"],"expr":["(R/6)*cos(t*ringOmega())","(R/6)*sin(t*ringOmega())","25"],"radius":3,"color":"#ceb1ff"},
+            {"id":"inner_person_walk","type":"animated_point","expr":["(R/6)*cos(t*ringOmega()+4*PI/3+t*v_walk/(R/6))","(R/6)*sin(t*ringOmega()+4*PI/3+t*v_walk/(R/6))","12.5"],"radius":6,"color":"#ceb1ff","label":"Moon"}
+          ],
+          "info": [
+            {
+              "id": "loads_2",
+              "position": "top-left",
+              "content": "### Standing  /  walking\\n{{toFixed(30*ringOmega()/PI,4)}} RPM  ·  {{toFixed(2*PI/ringOmega(),1)}} s per turn\\n---\\n**Earth**  {{toFixed(R,1)}} m  ·  {{toFixed(loadG(R,0),3)}} / {{toFixed(loadG(R,v_walk),3)}} g\\n**Mars**  {{toFixed((R/3),1)}} m  ·  {{toFixed(loadG((R/3),0),3)}} / {{toFixed(loadG((R/3),v_walk),3)}} g\\n**Moon**  {{toFixed((R/6),1)}} m  ·  {{toFixed(loadG((R/6),0),3)}} / {{toFixed(loadG((R/6),v_walk),3)}} g\\n---\\n1 g target  ·  {{toFixed(30*sqrt(9.81/R)/PI,4)}} RPM"
+            }
+          ]
+        },
+        {
+          "id": "freight-depot",
+          "title": "Multi-level freight depot",
+          "description": "Use Freight level to explore the enclosed decks. Level 1 is nearest the hub. In Realistic mode, choose Fly-through → Storage · Follow walker to inspect the selected level.",
+          "camera": {"position":[85,-120,255],"target":[0,0,0]},
+          "sliders": [
+            {"id":"freightLevel","label":"Freight level","min":1,"max":15,"maxExpr":"bayCount()","step":1,"default":1,"valueExpr":"toFixed(freightLevel,0)"}
+          ],
+          "add": [
+            {"id":"depot_hull_shell","type":"animated_cylinder","fromExpr":["0","0","-23"],"expr":["0","0","23"],"radiusExpr":"bayRadius(bayCount())","color":"#ffbe48","openEnded":true,"radialSegments":160,"opacity":0.32,"shader":{"type":"phong","depthWrite":false}},
+            {"id":"depot_roof","type":"animated_cylinder","fromExpr":["0","0","-23"],"expr":["0","0","23"],"radiusExpr":"bayRadius(0)","color":"#ffbe48","openEnded":true,"radialSegments":160,"opacity":0.45,"shader":{"type":"phong","depthWrite":false}},
+            {"id":"depot_floor","type":"animated_cylinder","fromExpr":["0","0","-23"],"expr":["0","0","23"],"radiusExpr":"bayRadius(freightLevel)","color":"#7ce4ff","openEnded":true,"radialSegments":160,"opacity":0.65,"shader":{"type":"phong","depthWrite":false}},
+            {"id":"depot_strut_e_top","type":"animated_cylinder","fromExpr":["bayRadius(bayCount())*cos(t*ringOmega())","bayRadius(bayCount())*sin(t*ringOmega())","-23"],"expr":["bayRadius(bayCount())*cos(t*ringOmega())","bayRadius(bayCount())*sin(t*ringOmega())","23"],"radius":0.4,"color":"#ffbe48"},
+            {"id":"depot_inner","type":"animated_cylinder","fromExpr":["bayRadius(0)*cos(t*ringOmega())","bayRadius(0)*sin(t*ringOmega())","-23"],"expr":["bayRadius(0)*cos(t*ringOmega())","bayRadius(0)*sin(t*ringOmega())","23"],"radius":0.4,"color":"#ffbe48"},
+            {"id":"depot_first","type":"animated_cylinder","fromExpr":["bayRadius(1)*cos(t*ringOmega())","bayRadius(1)*sin(t*ringOmega())","-23"],"expr":["bayRadius(1)*cos(t*ringOmega())","bayRadius(1)*sin(t*ringOmega())","23"],"radius":0.4,"color":"#ffbe48"},
+            {"id":"depot_edge_0","type":"parametric_curve","x":"bayRadius(0)*cos(t)","y":"bayRadius(0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_1","type":"parametric_curve","x":"bayRadius(1)*cos(t)","y":"bayRadius(1)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_2","type":"parametric_curve","x":"bayRadius(2)*cos(t)","y":"bayRadius(2)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_3","type":"parametric_curve","x":"(bayCount()>=3 ? bayRadius(3) : 0)*cos(t)","y":"(bayCount()>=3 ? bayRadius(3) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_4","type":"parametric_curve","x":"(bayCount()>=4 ? bayRadius(4) : 0)*cos(t)","y":"(bayCount()>=4 ? bayRadius(4) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_5","type":"parametric_curve","x":"(bayCount()>=5 ? bayRadius(5) : 0)*cos(t)","y":"(bayCount()>=5 ? bayRadius(5) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_6","type":"parametric_curve","x":"(bayCount()>=6 ? bayRadius(6) : 0)*cos(t)","y":"(bayCount()>=6 ? bayRadius(6) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_7","type":"parametric_curve","x":"(bayCount()>=7 ? bayRadius(7) : 0)*cos(t)","y":"(bayCount()>=7 ? bayRadius(7) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_8","type":"parametric_curve","x":"(bayCount()>=8 ? bayRadius(8) : 0)*cos(t)","y":"(bayCount()>=8 ? bayRadius(8) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_9","type":"parametric_curve","x":"(bayCount()>=9 ? bayRadius(9) : 0)*cos(t)","y":"(bayCount()>=9 ? bayRadius(9) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_10","type":"parametric_curve","x":"(bayCount()>=10 ? bayRadius(10) : 0)*cos(t)","y":"(bayCount()>=10 ? bayRadius(10) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_11","type":"parametric_curve","x":"(bayCount()>=11 ? bayRadius(11) : 0)*cos(t)","y":"(bayCount()>=11 ? bayRadius(11) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_12","type":"parametric_curve","x":"(bayCount()>=12 ? bayRadius(12) : 0)*cos(t)","y":"(bayCount()>=12 ? bayRadius(12) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_13","type":"parametric_curve","x":"(bayCount()>=13 ? bayRadius(13) : 0)*cos(t)","y":"(bayCount()>=13 ? bayRadius(13) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_14","type":"parametric_curve","x":"(bayCount()>=14 ? bayRadius(14) : 0)*cos(t)","y":"(bayCount()>=14 ? bayRadius(14) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_edge_15","type":"parametric_curve","x":"(bayCount()>=15 ? bayRadius(15) : 0)*cos(t)","y":"(bayCount()>=15 ? bayRadius(15) : 0)*sin(t)","z":"23","samples":96,"width":1.5,"color":"#ffbe48"},
+            {"id":"depot_marker","type":"animated_point","expr":["bayRadius(freightLevel)*cos(t*ringOmega()+PI/2)","bayRadius(freightLevel)*sin(t*ringOmega()+PI/2)","23"],"radius":1.2,"color":"#7ce4ff","label":"Depot"},
+            {"id":"depot_walker","type":"animated_point","expr":["bayRadius(freightLevel)*cos(t*ringOmega()+t*v_walk/bayRadius(freightLevel))","bayRadius(freightLevel)*sin(t*ringOmega()+t*v_walk/bayRadius(freightLevel))","12.5"],"radius":0.6,"color":"#ffffff"}
+          ],
+          "info": [
+            {"id":"depot_load","position":"top-left","content":"### Indoor freight depot\\n**Level {{freightLevel}} of {{toFixed(bayCount(),0)}}**  ·  {{toFixed(bayRadius(freightLevel),1)}} m radius\\n{{toFixed(bayRadius(1)-19,2)}} m floor spacing\\nHub gap 6 m · Space gap {{toFixed(dockGap(),1)}} m\\n---\\nOuter level  ·  {{toFixed(loadG(bayRadius(bayCount()),0),4)}} g\\n**Selected  ·  {{toFixed(loadG(bayRadius(freightLevel),0),4)}} g**\\nInner level  ·  {{toFixed(loadG(bayRadius(1),0),4)}} g\\n---\\n**10 t cargo · support force**\\nOuter habitat  ·  {{toFixed(98.1*loadG(R,0),3)}} kN\\nSelected level  ·  {{toFixed(98.1*loadG(bayRadius(freightLevel),0),3)}} kN"}
+          ]
+        },
+        {
+          "id": "outer-cargo-depot",
+          "title": "Outer cargo depot",
+          "description": "Choose a dock size, then use Entry approach or Exit approach in Fly-through. Cyan arrivals are above orange departures. Follow the Catwalk walker to inspect the outdoor cargo platforms.",
+          "camera": {"position":[65,-115,-310],"target":[0,0,-25],"up":[0,1,0]},
+          "sliders": [
+            {"id":"dockSize","label":"Dock size","min":1,"max":4,"step":1,"default":4,"valueExpr":"dockSize == 1 ? 'S' : (dockSize == 2 ? 'M' : (dockSize == 3 ? 'L' : 'XL'))"}
+          ],
+          "add": [
+            {"id":"terminal_floor","type":"animated_cylinder","fromExpr":["0","0","-45"],"expr":["0","0","-25"],"radiusExpr":"transferRadius()","color":"#94adbf","opacity":0.45,"radialSegments":160,"openEnded":true},
+            {"id":"terminal_strut","type":"animated_cylinder","fromExpr":["transferRadius()*cos(t*ringOmega()+0)","transferRadius()*sin(t*ringOmega()+0)","-45"],"expr":["transferRadius()*cos(t*ringOmega()+0)","transferRadius()*sin(t*ringOmega()+0)","-25"],"radius":0.6,"color":"#94adbf"},
+            {"id":"receiving_walker","type":"animated_point","expr":["transferRadius()*cos(t*ringOmega()+PI/2+patrol(t))","transferRadius()*sin(t*ringOmega()+PI/2+patrol(t))","-35"],"radius":0.6,"color":"#48ebdf"},
+            {"id":"dispatch_walker","type":"animated_point","expr":["transferRadius()*cos(t*ringOmega()+3*PI/2+patrol(t))","transferRadius()*sin(t*ringOmega()+3*PI/2+patrol(t))","-35"],"radius":0.6,"color":"#ff9147"},
+            {"id":"yard_catwalk","type":"animated_cylinder","fromExpr":["0","0","-8.5"],"expr":["0","0","-5.5"],"radiusExpr":"catwalkRadius()","color":"#ffce56","openEnded":true,"radialSegments":192},
+            {"id":"yard_walker","type":"animated_point","expr":["catwalkRadius()*cos(t*ringOmega()+PI/2+t*v_walk/catwalkRadius())","catwalkRadius()*sin(t*ringOmega()+PI/2+t*v_walk/catwalkRadius())","-7"],"radius":0.6,"color":"#ffffff"},
+            {"id":"receiving_port","type":"animated_point","expr":["entryRadius()*cos(t*ringOmega()+dockAngle(dockSize))","entryRadius()*sin(t*ringOmega()+dockAngle(dockSize))","-22"],"radius":0.5,"color":"#48ebdf"},
+            {"id":"receiving_flow","type":"animated_vector","fromExpr":["entryRadius()*cos(t*ringOmega()+dockAngle(dockSize))","entryRadius()*sin(t*ringOmega()+dockAngle(dockSize))","-47"],"expr":["entryRadius()*cos(t*ringOmega()+dockAngle(dockSize))","entryRadius()*sin(t*ringOmega()+dockAngle(dockSize))","-22"],"color":"#48ebdf","width":4,"label":"Entry"},
+            {"id":"receiving_collar_1","type":"animated_cylinder","fromExpr":["entryRadius()*cos(t*ringOmega()+dockAngle(1))","entryRadius()*sin(t*ringOmega()+dockAngle(1))","-22"],"expr":["entryRadius()*cos(t*ringOmega()+dockAngle(1))","entryRadius()*sin(t*ringOmega()+dockAngle(1))","-11"],"radiusExpr":"dockBore(1)/2","color":"#48ebdf","openEnded":true},
+            {"id":"receiving_collar_2","type":"animated_cylinder","fromExpr":["entryRadius()*cos(t*ringOmega()+dockAngle(2))","entryRadius()*sin(t*ringOmega()+dockAngle(2))","-22"],"expr":["entryRadius()*cos(t*ringOmega()+dockAngle(2))","entryRadius()*sin(t*ringOmega()+dockAngle(2))","-11"],"radiusExpr":"dockBore(2)/2","color":"#48ebdf","openEnded":true},
+            {"id":"receiving_collar_3","type":"animated_cylinder","fromExpr":["entryRadius()*cos(t*ringOmega()+dockAngle(3))","entryRadius()*sin(t*ringOmega()+dockAngle(3))","-22"],"expr":["entryRadius()*cos(t*ringOmega()+dockAngle(3))","entryRadius()*sin(t*ringOmega()+dockAngle(3))","-11"],"radiusExpr":"dockBore(3)/2","color":"#48ebdf","openEnded":true},
+            {"id":"receiving_collar_4","type":"animated_cylinder","fromExpr":["entryRadius()*cos(t*ringOmega()+dockAngle(4))","entryRadius()*sin(t*ringOmega()+dockAngle(4))","-22"],"expr":["entryRadius()*cos(t*ringOmega()+dockAngle(4))","entryRadius()*sin(t*ringOmega()+dockAngle(4))","-11"],"radiusExpr":"dockBore(4)/2","color":"#48ebdf","openEnded":true},
+            {"id":"dispatch_port","type":"animated_point","expr":["exitRadius()*cos(t*ringOmega()+dockAngle(dockSize))","exitRadius()*sin(t*ringOmega()+dockAngle(dockSize))","-22"],"radius":0.5,"color":"#ff9147"},
+            {"id":"dispatch_flow","type":"animated_vector","fromExpr":["exitRadius()*cos(t*ringOmega()+dockAngle(dockSize))","exitRadius()*sin(t*ringOmega()+dockAngle(dockSize))","-22"],"expr":["exitRadius()*cos(t*ringOmega()+dockAngle(dockSize))","exitRadius()*sin(t*ringOmega()+dockAngle(dockSize))","-47"],"color":"#ff9147","width":4,"label":"Exit"},
+            {"id":"dispatch_collar_1","type":"animated_cylinder","fromExpr":["exitRadius()*cos(t*ringOmega()+dockAngle(1))","exitRadius()*sin(t*ringOmega()+dockAngle(1))","-22"],"expr":["exitRadius()*cos(t*ringOmega()+dockAngle(1))","exitRadius()*sin(t*ringOmega()+dockAngle(1))","-11"],"radiusExpr":"dockBore(1)/2","color":"#ff9147","openEnded":true},
+            {"id":"dispatch_collar_2","type":"animated_cylinder","fromExpr":["exitRadius()*cos(t*ringOmega()+dockAngle(2))","exitRadius()*sin(t*ringOmega()+dockAngle(2))","-22"],"expr":["exitRadius()*cos(t*ringOmega()+dockAngle(2))","exitRadius()*sin(t*ringOmega()+dockAngle(2))","-11"],"radiusExpr":"dockBore(2)/2","color":"#ff9147","openEnded":true},
+            {"id":"dispatch_collar_3","type":"animated_cylinder","fromExpr":["exitRadius()*cos(t*ringOmega()+dockAngle(3))","exitRadius()*sin(t*ringOmega()+dockAngle(3))","-22"],"expr":["exitRadius()*cos(t*ringOmega()+dockAngle(3))","exitRadius()*sin(t*ringOmega()+dockAngle(3))","-11"],"radiusExpr":"dockBore(3)/2","color":"#ff9147","openEnded":true},
+            {"id":"dispatch_collar_4","type":"animated_cylinder","fromExpr":["exitRadius()*cos(t*ringOmega()+dockAngle(4))","exitRadius()*sin(t*ringOmega()+dockAngle(4))","-22"],"expr":["exitRadius()*cos(t*ringOmega()+dockAngle(4))","exitRadius()*sin(t*ringOmega()+dockAngle(4))","-11"],"radiusExpr":"dockBore(4)/2","color":"#ff9147","openEnded":true},
+            {"id":"lift_1","type":"animated_cylinder","fromExpr":["bayRadius(bayCount())*cos(t*ringOmega()+dockAngle(1))","bayRadius(bayCount())*sin(t*ringOmega()+dockAngle(1))","-10"],"expr":["(R/6-6)*cos(t*ringOmega()+dockAngle(1))","(R/6-6)*sin(t*ringOmega()+dockAngle(1))","-10"],"radius":0.8,"color":"#ffce56"},
+            {"id":"pod_1","type":"animated_cylinder","fromExpr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(1)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(1)+PI/4)","-19"],"expr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(1)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(1)+PI/4)","-11"],"radius":1.4,"color":"#c9a77b"},
+            {"id":"lift_2","type":"animated_cylinder","fromExpr":["bayRadius(bayCount())*cos(t*ringOmega()+dockAngle(2))","bayRadius(bayCount())*sin(t*ringOmega()+dockAngle(2))","-10"],"expr":["(R/6-6)*cos(t*ringOmega()+dockAngle(2))","(R/6-6)*sin(t*ringOmega()+dockAngle(2))","-10"],"radius":0.8,"color":"#ffce56"},
+            {"id":"pod_2","type":"animated_cylinder","fromExpr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(2)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(2)+PI/4)","-19"],"expr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(2)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(2)+PI/4)","-11"],"radius":1.4,"color":"#c9a77b"},
+            {"id":"lift_3","type":"animated_cylinder","fromExpr":["bayRadius(bayCount())*cos(t*ringOmega()+dockAngle(3))","bayRadius(bayCount())*sin(t*ringOmega()+dockAngle(3))","-10"],"expr":["(R/6-6)*cos(t*ringOmega()+dockAngle(3))","(R/6-6)*sin(t*ringOmega()+dockAngle(3))","-10"],"radius":0.8,"color":"#ffce56"},
+            {"id":"pod_3","type":"animated_cylinder","fromExpr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(3)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(3)+PI/4)","-19"],"expr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(3)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(3)+PI/4)","-11"],"radius":1.4,"color":"#c9a77b"},
+            {"id":"lift_4","type":"animated_cylinder","fromExpr":["bayRadius(bayCount())*cos(t*ringOmega()+dockAngle(4))","bayRadius(bayCount())*sin(t*ringOmega()+dockAngle(4))","-10"],"expr":["(R/6-6)*cos(t*ringOmega()+dockAngle(4))","(R/6-6)*sin(t*ringOmega()+dockAngle(4))","-10"],"radius":0.8,"color":"#ffce56"},
+            {"id":"pod_4","type":"animated_cylinder","fromExpr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(4)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(4)+PI/4)","-19"],"expr":["(catwalkRadius()-1.6)*cos(t*ringOmega()+dockAngle(4)+PI/4)","(catwalkRadius()-1.6)*sin(t*ringOmega()+dockAngle(4)+PI/4)","-11"],"radius":1.4,"color":"#c9a77b"}
+          ],
+          "info": [
+            {"id":"transfer_load","position":"top-left","content":"### Exterior cargo yard\\n**Dock {{dockSize}} · {{toFixed(dockBore(dockSize),2)}} m opening**\\nGap  ·  {{toFixed(dockGap(),1)}} m\\n---\\n**Entry · cyan · toward hub**\\n{{toFixed(entryRadius(),1)}} m radius  ·  {{toFixed(entryRadius()*ringOmega(),2)}} m/s\\n**Exit · orange · toward Moon**\\n{{toFixed(exitRadius(),1)}} m radius  ·  {{toFixed(exitRadius()*ringOmega(),2)}} m/s\\n---\\n**10 t cargo · support force**\\nTransfer floor  ·  {{toFixed(98.1*loadG(transferRadius(),0),3)}} kN\\nStorage level {{freightLevel}}  ·  {{toFixed(98.1*loadG(bayRadius(freightLevel),0),3)}} kN"}
+          ]
+        },
+        {
+          "id": "hub-freight-rail",
+          "remove": [{"id":"depot_marker"},{"id":"receiving_flow"},{"id":"dispatch_flow"}],
+          "title": "Hub freight rail",
+          "description": "Watch a carrier dock on the axis. Choose departure and destination, then choose Rail · Ride shuttle or Rail · Center dock in Fly-through. Set Trip preview to 0 for automatic trips.",
+          "camera": {"position":[760,-1040,2050],"target":[0,0,0]},
+          "sliders": [
+            {"id":"railOrigin","label":"Rail departure","min":0,"max":4,"step":1,"default":0,"valueExpr":"railOrigin == 0 ? 'Hub' : (railOrigin == 1 ? 'Storage' : (railOrigin == 2 ? 'Moon' : (railOrigin == 3 ? 'Mars' : 'Earth')))"},
+            {"id":"railDest","label":"Rail destination","min":1,"max":4,"step":1,"default":4,"valueExpr":"railDest == 1 ? 'Storage' : (railDest == 2 ? 'Moon' : (railDest == 3 ? 'Mars' : 'Earth'))"},
+            {"id":"tripPreview","label":"Trip preview (%)","min":0,"max":100,"step":1,"default":0,"valueExpr":"tripPreview == 0 ? 'Auto' : toFixed(tripPreview,0)"}
+          ],
+          "add": [
+            {"id":"rail_track_0","type":"animated_cylinder","fromExpr":["0*cos(t*ringOmega()+0)","0*sin(t*ringOmega()+0)","31"],"expr":["R*cos(t*ringOmega()+0)","R*sin(t*ringOmega()+0)","31"],"radius":1.7,"color":"#75ebff"},
+            {"id":"rail_car_0","type":"animated_point","expr":["railCar(t)*cos(t*ringOmega()+0)","railCar(t)*sin(t*ringOmega()+0)","32"],"radius":3,"color":"#ffbf56"},
+            {"id":"rail_track_1","type":"animated_cylinder","fromExpr":["0*cos(t*ringOmega()+PI)","0*sin(t*ringOmega()+PI)","31"],"expr":["R*cos(t*ringOmega()+PI)","R*sin(t*ringOmega()+PI)","31"],"radius":1.7,"color":"#75ebff"},
+            {"id":"rail_car_1","type":"animated_point","expr":["railCar(t)*cos(t*ringOmega()+PI)","railCar(t)*sin(t*ringOmega()+PI)","32"],"radius":3,"color":"#ffbf56"},
+            {"id":"rail_stop_0","type":"animated_cylinder","fromExpr":["10*cos(t*ringOmega()+0)","10*sin(t*ringOmega()+0)","14"],"expr":["10*cos(t*ringOmega()+0)","10*sin(t*ringOmega()+0)","31"],"radius":2,"color":"#ffbf56"},
+            {"id":"rail_stop_1","type":"animated_cylinder","fromExpr":["bayRadius(freightLevel)*cos(t*ringOmega()+0)","bayRadius(freightLevel)*sin(t*ringOmega()+0)","23"],"expr":["bayRadius(freightLevel)*cos(t*ringOmega()+0)","bayRadius(freightLevel)*sin(t*ringOmega()+0)","31"],"radius":2,"color":"#ffbf56"},
+            {"id":"rail_stop_2","type":"animated_cylinder","fromExpr":["(R/6)*cos(t*ringOmega()+0)","(R/6)*sin(t*ringOmega()+0)","23"],"expr":["(R/6)*cos(t*ringOmega()+0)","(R/6)*sin(t*ringOmega()+0)","31"],"radius":2,"color":"#ffbf56"},
+            {"id":"rail_stop_3","type":"animated_cylinder","fromExpr":["(R/3)*cos(t*ringOmega()+0)","(R/3)*sin(t*ringOmega()+0)","23"],"expr":["(R/3)*cos(t*ringOmega()+0)","(R/3)*sin(t*ringOmega()+0)","31"],"radius":2,"color":"#ffbf56"},
+            {"id":"rail_stop_4","type":"animated_cylinder","fromExpr":["R*cos(t*ringOmega()+0)","R*sin(t*ringOmega()+0)","23"],"expr":["R*cos(t*ringOmega()+0)","R*sin(t*ringOmega()+0)","31"],"radius":2,"color":"#ffbf56"},
+            {"id":"rail_destination","type":"animated_point","expr":["railTarget()*cos(t*ringOmega()+0)","railTarget()*sin(t*ringOmega()+0)","32"],"radius":3.5,"color":"#7bffa2","label":"Delivery"},
+            {"id":"carrier_body","type":"animated_cylinder","fromExpr":["0","0","carrierNose(t)-23"],"expr":["0","0","carrierNose(t)"],"radius":5,"color":"#d3e3ee"},
+            {"id":"carrier_nose","type":"animated_point","expr":["0","0","carrierNose(t)"],"radius":2.5,"color":"#75ebff"}
+          ],
+          "info": [
+            {"id":"rail_info","position":"top-left","content":"### Hub freight rail\\n**{{railDest == 1 ? 'Storage' : (railDest == 2 ? 'Moon' : (railDest == 3 ? 'Mars' : 'Earth'))}}** · {{toFixed(railTarget(),1)}} m radius\\nTrip  ·  {{toFixed(abs(railTarget()-railStation(railOrigin)),1)}} m\\n---\\nStorage  ·  level {{freightLevel}} of {{toFixed(bayCount(),0)}}\\nMoon  ·  {{toFixed(R/6,1)}} m\\nMars  ·  {{toFixed(R/3,1)}} m\\nEarth  ·  {{R}} m\\n---\\nSpin gravity at stop · {{toFixed(loadG(railTarget(),0),3)}} g"}
+          ]
+        }
+      ]
     }
   ]
 }

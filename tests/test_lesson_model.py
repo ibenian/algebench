@@ -80,6 +80,18 @@ def test_the_comparison_can_see_numeric_type() -> None:
     assert identical({"p": [0, 1]}, {"p": [0, 1]})
 
 
+@pytest.mark.parametrize("bound", ["minExpr", "maxExpr"])
+def test_dynamic_slider_bounds_are_scalar_only(bound: str) -> None:
+    from pydantic import ValidationError
+
+    from backend.model.lesson import Slider
+
+    spec = {"id": "level", "min": 1, "max": 32, bound: "bayCount()"}
+    assert Slider.model_validate(spec).model_dump(exclude_unset=True) == spec
+    with pytest.raises(ValidationError, match="dynamic bounds"):
+        Slider.model_validate({**spec, "kind": "tensor", "shape": [2]})
+
+
 def test_size_tuple_is_chart_only() -> None:
     """The schema's type conditional: `[w, h]` on a chart, a number elsewhere."""
     from pydantic import ValidationError

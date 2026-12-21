@@ -1,6 +1,8 @@
+import { detailRadius, shadowSize } from "/visuals/core/shadows.js";
 import {
   cameraChoices,
   fitDistance,
+  enclosingBounds,
   type FlightSet,
 } from "/visuals/core/flight.js";
 import { variantCache } from "/visuals/core/cache.js";
@@ -196,4 +198,66 @@ test("Fit respects the narrower field of view and model scale", () => {
   assert.ok(Math.abs(wide - 11 * Math.SQRT2) < 1e-9);
   assert.ok(fitDistance(10, 90, 0.5) > wide);
   assert.equal(fitDistance(20, 90, 2), wide * 2);
+});
+
+test("a single template mounts multiple objects and releases each on navigation", async () => {
+  const disposed: string[] = [];
+  const objects = ["outer", "middle", "inner"].map(
+    (name) => ({ dispose: () => { disposed.push(name); } } as VisualObject),
+  );
+  const mounted: VisualObject[] = [];
+  const activate = visualRegistry(
+    new Map([["rings", async () => ({ mount: () => objects })]]),
+    () => ({
+      mount: (_scene, instances) => {
+        mounted.push(...instances);
+        return () => { disposed.push("viewer"); };
+      },
+      dispose: () => {},
+    }),
+  );
+  const bindings = () => ({}) as VisualBindings;
+  await activate(["rings"], bindings);
+  assert.deepEqual(mounted, objects);
+  await activate(undefined, bindings);
+  assert.deepEqual(disposed, ["viewer", "inner", "middle", "outer"]);
+});
+
+test("the full shadow map encloses concentric rings and an offset loading dock", () => {
+  const unit = 1 / 1100;
+  const center = { x: 0, y: 0, z: 0 };
+  const rings = [1000, 1000 / 3, 1000 / 6].map((radius) => ({
+    center,
+    radius: radius * unit,
+  }));
+  const dock = { center: { x: 0, y: 0, z: -35 * unit }, radius: 165 * unit };
+  for (const objects of [
+    rings,
+    [dock, ...rings],
+    [...rings.slice().reverse(), dock],
+  ]) {
+    assert.deepEqual(enclosingBounds(objects), {
+      ...center,
+      radius: 1000 * unit,
+    });
+  }
+  assert.deepEqual(
+    enclosingBounds([
+      { center, radius: 2 },
+      { center: { ...center, x: 6 }, radius: 2 },
+    ]),
+    { ...center, x: 3, radius: 5 },
+  );
+});
+
+test("orbit shadows resolve rail widths and stabilize across small zoom changes", () => {
+  const radius = (distance: number) => detailRadius(1011, 1, distance, 1, 1.3, false);
+  assert.ok(0.45 / (2 * radius(2200) / shadowSize) > 2);
+  assert.ok(0.45 / (2 * radius(130) / shadowSize) > 2.5);
+  assert.equal(radius(130), radius(132));
+  assert.ok(radius(60) < radius(130));
+  assert.equal(radius(10), 32);
+  assert.equal(detailRadius(20, 1, 80, 1, 1, false), 20);
+  assert.equal(detailRadius(1.011, 0.001, 0.06, 1, 1.3, false), 0.064);
+  assert.equal(detailRadius(1011, 1, 2000, 1/60, 1/50, true), 64);
 });

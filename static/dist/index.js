@@ -8179,8 +8179,204 @@ function setupStepPlayer() {
 	pause();
 	refresh();
 }
+// src/visuals/core/shadows.ts
+var shadowSize = 2048;
+function detailRadius(extent, unit, distance, projectionX, projectionY, parallel) {
+	const half = (parallel ? 1 : distance) / Math.min(Math.abs(projectionX), Math.abs(projectionY));
+	const step = Math.ceil(2 * Math.log2(Math.max(1, half / (32 * unit))));
+	return Math.min(extent, unit * Math.min(208, 32 * 2 ** (step / 2)));
+}
+function shadowCamera() {
+	const x = new THREE.Vector3(), y = new THREE.Vector3();
+	return (light, sun, center, radius, depth) => {
+		const cam = light.shadow.camera;
+		const texel = 2 * radius / shadowSize;
+		x.crossVectors(cam.up, sun);
+		if (x.lengthSq() === 0) x.set(1, 0, 0);
+		x.normalize();
+		y.crossVectors(sun, x);
+		const target = light.target.position.copy(center);
+		for (const axis of [x, y]) {
+			const value = center.dot(axis);
+			target.addScaledVector(axis, Math.round(value / texel) * texel - value);
+		}
+		light.position.copy(target).addScaledVector(sun, depth);
+		cam.left = cam.bottom = -radius;
+		cam.right = cam.top = radius;
+		cam.near = depth * .001;
+		cam.far = depth * 2;
+		light.shadow.normalBias = 1.65 * texel;
+		cam.updateProjectionMatrix();
+	};
+}
+function adaptiveLighting(chunk) {
+	return chunk.replace(/directLight\.color \*= [^;]*getShadow\( directionalShadowMap\[ i \][^;]*;/, (original) => `
+      #if NUM_DIR_LIGHT_SHADOWS == 2 && !defined(INTERIOR)
+        #if UNROLLED_LOOP_INDEX == 0
+          if (receiveShadow && directLight.visible) {
+            vec2 edge = abs(2.0 * vDirectionalShadowCoord[0].xy - 1.0);
+            float blend = smoothstep(0.78, 0.98, max(edge.x,edge.y));
+            float detail = 1.0;
+            float wide = 1.0;
+            if (blend < 1.0) {
+              detail = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize,
+                directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius,
+                vDirectionalShadowCoord[0]);
+            }
+            if (blend > 0.0) {
+              wide = getShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize,
+                directionalLightShadows[1].shadowBias, directionalLightShadows[1].shadowRadius,
+                vDirectionalShadowCoord[1]);
+            }
+            directLight.color *= mix(detail,wide,blend);
+          }
+        #endif
+      #else
+        ${original}
+      #endif`);
+}
 // src/visuals/shared/materials.ts
+var shade = (shader) => {
+	const varyings = "varying vec2 surfaceUV; varying vec3 surfacePoint;\n";
+	shader.vertexShader = varyings + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+    surfaceUV = uv;
+    surfacePoint = position;`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
+    #if defined(DOUBLE_SIDED) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      // The shadow camera looks away from the Sun. On the inside of a
+      // cylinder Three's outward normal pushes the lookup behind the wall.
+      // Reverse just the bias when it increases light-space depth.
+      vec4 biasStep = directionalShadowMatrix[0] * vec4(
+        shadowWorldNormal * directionalLightShadows[0].shadowNormalBias, 0.0);
+      if (biasStep.z > 0.0) vDirectionalShadowCoord[0] -= 2.0 * biasStep;
+      #if NUM_DIR_LIGHT_SHADOWS > 1
+        biasStep = directionalShadowMatrix[1] * vec4(
+          shadowWorldNormal * directionalLightShadows[1].shadowNormalBias, 0.0);
+        if (biasStep.z > 0.0) vDirectionalShadowCoord[1] -= 2.0 * biasStep;
+      #endif
+    #endif`);
+	shader.fragmentShader = varyings + "uniform sampler2D reflectionSky;\n" + "#include <tonemapping_pars_fragment>\n" + shader.fragmentShader.replace("#include <lights_fragment_begin>", adaptiveLighting(THREE.ShaderChunk.lights_fragment_begin)).replace("#include <color_fragment>", `#include <color_fragment>
+    // Presets and instance colours are authored in display RGB.
+    diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(2.2));
+    vec2 border = min(surfaceUV, 1.0 - surfaceUV);
+    float edge = min(border.x, border.y);
+    vec2 pixel = fwidth(surfaceUV);
+    float aa = max(border.x < border.y ? pixel.x : pixel.y, 0.0001);
+    float bevel = (1.0 - smoothstep(0.0, 0.035 + aa, edge))
+                 * (1.0 - smoothstep(0.025, 0.15, aa));
+    #ifdef WALKWAY
+      // Fine anti-slip grooves fixed in deck space, filtered with distance.
+      float groove = surfacePoint.z * 90.0;
+      float grain = sin(groove) * (1.0 - smoothstep(0.4, 2.7, fwidth(groove)));
+      diffuseColor.rgb *= 1.0 + 0.018 * grain;
+    #endif
+    #ifdef PANEL
+      #ifdef USE_INSTANCING
+        // Recessed rim and brushed inset on individual painted panels.
+        diffuseColor.rgb *= 1.0 - 0.38 * bevel;
+      #else
+        // Metre-scale seams on large end plates and cylindrical shells.
+        float radius = length(surfacePoint.xy);
+        float arc = atan(surfacePoint.y, surfacePoint.x) / 6.2831853;
+        vec2 tile = vec2(arc * max(8.0, floor(radius / 4.0) * 4.0),
+                         (radius + surfacePoint.z) / 4.0);
+        vec2 footprint = max(fwidth(tile), vec2(0.0001));
+        vec2 seam = (1.0 - smoothstep(vec2(0.0), footprint + 0.012,
+                         abs(fract(tile + 0.5) - 0.5)))
+                    * (1.0 - smoothstep(vec2(0.02), vec2(0.12), footprint));
+        diffuseColor.rgb *= 1.0 - 0.38 * max(seam.x, seam.y);
+      #endif
+    #endif`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    #if defined(USE_INSTANCING) && (defined(PANEL) || defined(HULL))
+      // Round narrow panel edges in shading. Derivatives follow each
+      // instance's UV orientation and fade the bevel below pixel size.
+      vec2 inset = min(surfaceUV, 1.0 - surfaceUV);
+      vec2 slope = (1.0 - smoothstep(vec2(0.0), vec2(0.024), inset))
+                 * sign(surfaceUV - 0.5) * (1.0 - smoothstep(vec2(0.01),vec2(0.06),pixel));
+      vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+      vec3 t = cross(dy,normal), b = cross(normal,dx);
+      vec3 uDir = t * dFdx(surfaceUV.x) + b * dFdy(surfaceUV.x);
+      vec3 vDir = t * dFdx(surfaceUV.y) + b * dFdy(surfaceUV.y);
+      normal = normalize(normal + 0.34 * (slope.x * uDir / max(length(uDir),1e-12)
+                                       + slope.y * vDir / max(length(vDir),1e-12)));
+    #endif`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+    float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+    float rim = grazing * grazing * grazing;
+    #if NUM_DIR_LIGHTS > 0
+      // One stop for sunlit panels, two for glints. Keep values above
+      // white until ACES maps the combined radiance to the display.
+      // Local lamps and scattered light stay at their original levels.
+      reflectedLight.directDiffuse *= 2.0;
+      reflectedLight.directSpecular *= 4.0;
+      // Approximate scattered sunlight from nearby surfaces. This term
+      // follows the same source and disappears at zero brightness.
+      vec3 sun = directionalLights[0].color;
+      float wrap = 0.5 + 0.5 * dot(normal, directionalLights[0].direction);
+      reflectedLight.indirectDiffuse += sun * diffuseColor.rgb *
+        (vec3(0.018, 0.024, 0.038) + 0.028 * wrap * wrap);
+      #ifndef HULL
+      reflectedLight.indirectSpecular += sun * metalness * vec3(0.34, 0.55, 0.76) *
+        (rim * (1.0 - roughness) * 0.095 + bevel * metalness * 0.032);
+      #endif
+      #ifdef INTERIOR
+        // Interior exposure preserves the contrast of grazing sunlight.
+        reflectedLight.directDiffuse *= 2.1;
+        reflectedLight.directSpecular *= 1.45;
+        #if defined(USE_SHADOWMAP) && !defined(WINDOWED)
+          // No direct sunlight beyond the shadow map in closed bays.
+          vec2 mapEdge = abs(2.0 * vDirectionalShadowCoord[0].xy / vDirectionalShadowCoord[0].w - 1.0);
+          float coverage = 1.0 - smoothstep(0.88, 1.0, max(mapEdge.x, mapEdge.y));
+          reflectedLight.directDiffuse *= coverage;
+          reflectedLight.directSpecular *= coverage;
+        #endif
+      #endif
+      #ifdef WALKWAY
+        float openness = smoothstep(0.0, 0.31, border.y);
+        reflectedLight.indirectDiffuse *= 0.48 + 0.52 * openness;
+      #endif
+    #endif
+    #if defined(HULL) || defined(GLAZING) || (defined(EXPOSED_METAL) && !defined(CEILING_STRIPS))
+      // The reflected ray must stay fixed relative to the sky as the
+      // camera moves. Rougher finishes sample a wider region of the map.
+      vec3 bounce = inverseTransformDirection(reflect(-geometry.viewDir, normal), viewMatrix);
+      vec2 skyUV = vec2(atan(bounce.z,bounce.x) / 6.2831853,
+                        asin(clamp(bounce.y,-1.,1.)) / 3.14159265) + 0.5;
+      float fresnel = pow(1.0 - clamp(dot(normal,geometry.viewDir),0.,1.),5.);
+      #if defined(HULL)
+        float spread = 3.2;
+        vec3 response = vec3(0.32 + 0.55*fresnel);
+      #elif defined(GLAZING)
+        float spread = 1.0;
+        vec3 response = vec3(0.14 + 0.81*fresnel);
+      #else
+        float spread = 1.0 + 6.0*roughness;
+        vec3 response = mix(mix(vec3(0.04), diffuseColor.rgb, metalness),vec3(1.),fresnel);
+      #endif
+      #if __VERSION__ >= 300
+        vec3 environmentLight = textureLod(reflectionSky,skyUV,spread).rgb;
+      #else
+        vec3 environmentLight = texture2D(reflectionSky,skyUV,spread).rgb;
+      #endif
+      reflectedLight.indirectSpecular += response * environmentLight;
+    #endif
+    #ifdef GLAZING
+      float pane = smoothstep(0.012, 0.028 + aa, abs(surfaceUV.x - 0.5));
+      totalEmissiveRadiance += diffuseColor.rgb * (0.075 + surfaceUV.y * 0.17)
+        * pane * (1.0 - bevel) * (1.0 - 0.65 * rim);
+    #endif
+    #ifdef RIM_LIGHT
+      float powered = step(0.5, diffuseColor.r);
+      totalEmissiveRadiance += powered * vec3(14.0, 6.0, 1.6) * (1.0 - 0.58 * bevel);
+    #elif defined(LAMP)
+      totalEmissiveRadiance += diffuseColor.rgb * (0.61 - 0.34 * bevel);
+    #endif`).replace("#include <tonemapping_fragment>", `vec3 film = ACESFilmicToneMapping(max(gl_FragColor.rgb, vec3(0.0)));
+    gl_FragColor.rgb = pow(film, vec3(1.0/2.2));`);
+};
 function surfaceLibrary() {
+	const environment = { value: null };
+	const compile = (shader, renderer) => {
+		shader.uniforms.reflectionSky = environment;
+		shade(shader, renderer);
+	};
 	const textures = /* @__PURE__ */ new Map();
 	function map(name, paint) {
 		const existing = textures.get(name);
@@ -8194,39 +8390,181 @@ function surfaceLibrary() {
 		textures.set(name, texture);
 		return texture;
 	}
+	function finish(roughness, metalness, feature) {
+		const material = new THREE.MeshStandardMaterial({
+			roughness,
+			metalness,
+			side: THREE.DoubleSide
+		});
+		if (feature) material.defines[feature] = 1;
+		if (metalness > .5) material.defines.EXPOSED_METAL = 1;
+		material.onBeforeCompile = compile;
+		return material;
+	}
 	return {
-		paintedMetal: () => new THREE.MeshPhongMaterial({
-			shininess: 36,
-			specular: 8879218,
-			side: THREE.DoubleSide,
-			map: map("painted-metal", (ctx) => {
-				ctx.fillStyle = "#eeeef1";
-				ctx.fillRect(0, 0, 128, 128);
-				ctx.strokeStyle = "#747882";
-				ctx.lineWidth = 2;
-				ctx.strokeRect(1, 1, 126, 126);
-				ctx.fillStyle = "#636873";
-				for (const x of [6, 120]) for (const y of [6, 120]) ctx.fillRect(x, y, 2, 2);
-			})
-		}),
-		warmGlass: () => new THREE.MeshBasicMaterial({
-			transparent: true,
-			opacity: .92,
-			map: map("warm-glass", (ctx) => {
-				const g = ctx.createLinearGradient(0, 0, 0, 128);
-				g.addColorStop(0, "#735444");
-				g.addColorStop(.5, "#ffffef");
-				g.addColorStop(1, "#ffaca1");
-				ctx.fillStyle = g;
-				ctx.fillRect(0, 0, 128, 128);
-				ctx.fillStyle = "#373942";
-				ctx.fillRect(62, 0, 4, 128);
-			})
-		}),
-		lightStrip: () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+		environment,
+		paintedMetal: () => {
+			const material = new THREE.MeshPhongMaterial({
+				shininess: 36,
+				specular: 8879218,
+				side: THREE.DoubleSide,
+				map: map("painted-metal", (ctx) => {
+					ctx.fillStyle = "#eeeef1";
+					ctx.fillRect(0, 0, 128, 128);
+					ctx.strokeStyle = "#747882";
+					ctx.lineWidth = 2;
+					ctx.strokeRect(1, 1, 126, 126);
+					ctx.fillStyle = "#636873";
+					for (const x of [6, 120]) for (const y of [6, 120]) ctx.fillRect(x, y, 2, 2);
+				})
+			});
+			material.onBeforeCompile = compile;
+			material.defines = {
+				...material.defines,
+				HULL: 1
+			};
+			return material;
+		},
+		coatedMetal: () => finish(.29, .73, "PANEL"),
+		brushedSteel: () => finish(.23, .84),
+		matte: () => finish(.89, .01),
+		interior: (walkway = false) => {
+			const mat = finish(walkway ? .32 : .66, walkway ? .12 : .01);
+			mat.defines.INTERIOR = 1;
+			if (walkway) mat.defines.WALKWAY = 1;
+			return mat;
+		},
+		warmGlass: () => {
+			const glass = finish(.16, .24, "GLAZING");
+			glass.transparent = true;
+			glass.opacity = .92;
+			return glass;
+		},
+		lightStrip: () => {
+			const strip = finish(.6, .05, "LAMP");
+			strip.userData.castShadow = false;
+			return strip;
+		},
 		dispose() {
 			textures.forEach((t) => t.dispose());
 			textures.clear();
+		}
+	};
+}
+// src/visuals/core/bloom.ts
+function createBloom() {
+	const origin = new THREE.Vector2();
+	const texel = new THREE.Vector2();
+	const direction = new THREE.Vector2();
+	const scene = new THREE.Scene();
+	const camera = new THREE.Camera();
+	const geometry = new THREE.PlaneGeometry(2, 2);
+	const target = () => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+	const bright = target(), horizontal = target(), blurred = target();
+	let frame;
+	const input = { value: null };
+	function pass(body, add = false) {
+		return new THREE.ShaderMaterial({
+			depthWrite: false,
+			depthTest: false,
+			transparent: add,
+			blending: add ? THREE.CustomBlending : THREE.NoBlending,
+			blendSrc: THREE.OneMinusDstColorFactor,
+			blendDst: THREE.OneFactor,
+			uniforms: {
+				source: input,
+				texel: { value: texel },
+				direction: { value: direction }
+			},
+			vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0., 1.);
+        }`,
+			fragmentShader: `
+        varying vec2 vUv;
+        uniform sampler2D source;
+        uniform vec2 texel, direction;
+        ${body}`
+		});
+	}
+	const extract = pass(`
+    vec3 highlight(vec2 p) {
+      vec3 c = texture2D(source,p).rgb;
+      float peak = max(c.r,max(c.g,c.b));
+      return c*c * smoothstep(0.88, 1.0, peak);
+    }
+    void main() {
+      vec2 d = 0.5 * texel;
+      vec3 sum = highlight(vUv+d) + highlight(vUv-d)
+        + highlight(vUv+vec2(d.x,-d.y)) + highlight(vUv+vec2(-d.x,d.y));
+      gl_FragColor = vec4(0.25*sum,1.);
+    }`);
+	const blur = pass(`
+    void main() {
+      vec3 sum = texture2D(source,vUv).rgb * 0.227027;
+      for (int i=0; i<2; i++) {
+        vec2 d = direction * (i == 0 ? 1.384615 : 3.230769);
+        sum += (texture2D(source,vUv+d).rgb + texture2D(source,vUv-d).rgb)
+          * (i == 0 ? 0.316216 : 0.070270);
+      }
+      gl_FragColor = vec4(sum,1.);
+    }`);
+	const composite = pass(`
+    void main() {
+      gl_FragColor = vec4(0.48 * texture2D(source,vUv).rgb, 1.);
+    }`, true);
+	const quad = new THREE.Mesh(geometry, extract);
+	quad.frustumCulled = false;
+	scene.add(quad);
+	return {
+		render(renderer, w, h) {
+			if (!frame || frame.image.width !== w || frame.image.height !== h) {
+				frame?.dispose();
+				frame = new THREE.FramebufferTexture(w, h, THREE.RGBAFormat);
+				texel.set(1 / w, 1 / h);
+				bright.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+				horizontal.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
+				blurred.setSize(horizontal.width, horizontal.height);
+			}
+			renderer.copyFramebufferToTexture(origin, frame);
+			const clear = renderer.autoClear;
+			try {
+				input.value = frame;
+				quad.material = extract;
+				renderer.setRenderTarget(bright);
+				renderer.render(scene, camera);
+				quad.material = blur;
+				input.value = bright.texture;
+				direction.set(1 / horizontal.width, 0);
+				renderer.setRenderTarget(horizontal);
+				renderer.render(scene, camera);
+				input.value = horizontal.texture;
+				direction.set(0, 1 / horizontal.height);
+				renderer.setRenderTarget(blurred);
+				renderer.render(scene, camera);
+				input.value = blurred.texture;
+				quad.material = composite;
+				renderer.setRenderTarget(null);
+				renderer.autoClear = false;
+				renderer.render(scene, camera);
+			} finally {
+				renderer.autoClear = clear;
+				renderer.setRenderTarget(null);
+			}
+		},
+		dispose() {
+			frame?.dispose();
+			for (const resource of [
+				geometry,
+				extract,
+				blur,
+				composite,
+				bright,
+				horizontal,
+				blurred
+			]) resource.dispose();
 		}
 	};
 }
@@ -8251,7 +8589,7 @@ function flightPanel(panel, select) {
 	let active;
 	let home;
 	function show(objects) {
-		const choices = cameraChoices(objects);
+		const choices = cameraChoices(objects).sort((a, b) => Number(!!b.camera.follow) - Number(!!a.camera.follow));
 		const first = choices[0];
 		if (!first) return;
 		const initial = choices.find((c) => c.camera === home) ?? first;
@@ -8293,18 +8631,57 @@ function fitDistance(radius, verticalFov, aspect) {
 	const halfAngle = Math.atan(Math.tan(verticalFov * Math.PI / 360) * Math.min(1, aspect));
 	return radius * 1.1 / Math.sin(halfAngle);
 }
+function enclosingBounds(spheres) {
+	if (!spheres.length) return {
+		x: 0,
+		y: 0,
+		z: 0,
+		radius: 0
+	};
+	function midpoint(axis) {
+		let lo = Infinity, hi = -Infinity;
+		for (const { center, radius } of spheres) {
+			lo = Math.min(lo, center[axis] - radius);
+			hi = Math.max(hi, center[axis] + radius);
+		}
+		return (lo + hi) / 2;
+	}
+	const x = midpoint("x"), y = midpoint("y"), z = midpoint("z");
+	let radius = 0;
+	for (const s of spheres) radius = Math.max(radius, Math.hypot(x - s.center.x, y - s.center.y, z - s.center.z) + s.radius);
+	return {
+		x,
+		y,
+		z,
+		radius
+	};
+}
 // src/visuals/core/viewer.ts
-function createViewer() {
+function createViewer(environment) {
 	const world = new THREE.Scene();
 	const light = new THREE.DirectionalLight();
 	const target = new THREE.Vector3();
-	world.add(light);
+	const wide = new THREE.DirectionalLight(16777215, 0);
+	const sun = new THREE.Vector3();
+	const project = shadowCamera();
+	for (const source of [light, wide]) {
+		world.add(source, source.target);
+		source.castShadow = true;
+		source.shadow.mapSize.set(shadowSize, shadowSize);
+		source.shadow.bias = -4e-6;
+	}
 	let renderer;
+	let bloom;
 	const skies = /* @__PURE__ */ new Map();
 	return {
 		world,
 		renderer() {
-			return renderer ??= new THREE.WebGLRenderer({ antialias: true });
+			if (!renderer) {
+				renderer = new THREE.WebGLRenderer({ antialias: true });
+				renderer.shadowMap.enabled = true;
+				renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+			}
+			return renderer;
 		},
 		illuminate(sky, renderer, source, main, w, h) {
 			light.intensity = main?.visible ? main.intensity : 0;
@@ -8314,14 +8691,28 @@ function createViewer() {
 				light.color.copy(main.color);
 			}
 			world.background = null;
-			if (!sky) return;
-			const background = skies.get(sky) ?? sky();
-			skies.set(sky, background);
-			background.update(renderer, source, light, w, h);
-			world.background = background.texture;
+			environment.value = null;
+			if (sky) {
+				const background = skies.get(sky) ?? sky();
+				skies.set(sky, background);
+				background.update(renderer, source, light, w, h);
+				world.background = background.texture;
+				environment.value = background.environment ?? null;
+			}
+		},
+		focusShadows(center, radius, bounds, extent) {
+			sun.copy(light.position);
+			project(light, sun, center, radius, 2 * extent + center.distanceTo(bounds));
+			project(wide, sun, bounds, extent * 1.01, 2 * extent);
+		},
+		bloom(w, h) {
+			if (renderer && THREE.FramebufferTexture) (bloom ??= createBloom()).render(renderer, w, h);
 		},
 		dispose() {
+			bloom?.dispose();
 			skies.forEach((sky) => sky.dispose());
+			light.shadow.dispose();
+			wide.shadow.dispose();
 			renderer?.dispose();
 		}
 	};
@@ -8374,6 +8765,14 @@ function mountViewer({ state, unit }, objects, assets) {
 	host.append(hint);
 	hint.id = "visual-hint";
 	const { world } = assets;
+	function modelBounds(active) {
+		const { x, y, z, radius } = enclosingBounds(active.map((o) => o.bounds().clone().applyMatrix4(o.root.matrixWorld)));
+		return {
+			center: new THREE.Vector3(x, y, z),
+			radius
+		};
+	}
+	const focus = new THREE.Vector3();
 	const models = new THREE.Group();
 	models.scale.setScalar(unit);
 	world.add(models);
@@ -8478,12 +8877,9 @@ function mountViewer({ state, unit }, objects, assets) {
 		const cam = state.camera;
 		if (!cam || flight) return;
 		models.updateMatrixWorld(true);
-		const spheres = objects.filter((o) => o.root.visible).map((o) => o.bounds().clone().applyMatrix4(o.root.matrixWorld));
-		if (!spheres.length) return;
-		const box = new THREE.Box3();
-		for (const sphere of spheres) box.union(sphere.getBoundingBox(new THREE.Box3()));
-		const center = box.getCenter(new THREE.Vector3());
-		const radius = Math.max(...spheres.map((s) => center.distanceTo(s.center) + s.radius));
+		const active = objects.filter((o) => o.root.visible);
+		if (!active.length) return;
+		const { center, radius } = modelBounds(active);
 		if (!(radius > 0 && Number.isFinite(radius))) return;
 		let distance = radius * 2;
 		if (cam instanceof THREE.OrthographicCamera) {
@@ -8572,7 +8968,7 @@ function mountViewer({ state, unit }, objects, assets) {
 			camera.quaternion.slerp(source.quaternion, 1 - u);
 			camera.aspect = w / h;
 			camera.fov = 72;
-			camera.near = .035 * unit;
+			camera.near = (preset.near ?? .035) * unit;
 			camera.far = 5e3 * unit;
 			camera.updateProjectionMatrix();
 			camera.projectionMatrix.elements.forEach((v, i) => camera.projectionMatrix.elements[i] = v * u + (source.projectionMatrix.elements[i] ?? 0) * (1 - u));
@@ -8589,7 +8985,29 @@ function mountViewer({ state, unit }, objects, assets) {
 		camera.matrixWorldNeedsUpdate = true;
 		camera.projectionMatrix.copy(source.projectionMatrix);
 		assets.illuminate(visible.find((o) => o.sky)?.sky, renderer, source, state.mainDirLight ?? void 0, w, h);
+		models.updateMatrixWorld(true);
+		const interior = progress > .95 && preset?.interior;
+		models.traverseVisible((mesh) => {
+			if (!(mesh instanceof THREE.Mesh)) return;
+			mesh.receiveShadow = true;
+			mesh.castShadow = !mesh.material.transparent && mesh.material.userData?.castShadow !== false;
+		});
+		const shadowBounds = modelBounds(visible);
+		const extent = Math.max(unit, shadowBounds.radius);
+		focus.copy(state.controls?.target ?? shadowBounds.center);
+		const projection = source.projectionMatrix.elements;
+		let radius = detailRadius(extent, unit, source.position.distanceTo(focus), projection[0] ?? 1, projection[5] ?? 1, projection[15] === 1);
+		if (radius >= extent) focus.copy(shadowBounds.center);
+		const reach = interior ? 32 : 90;
+		if (progress > 0) {
+			const zoom = THREE.MathUtils.smoothstep(progress, .7, 1);
+			const orbitFocus = focus.clone();
+			focus.set(0, 0, -(interior ? 12 : 40) * unit).applyMatrix4(source.matrixWorld).lerp(orbitFocus, 1 - zoom);
+			radius = THREE.MathUtils.lerp(radius, Math.min(extent, reach * unit), zoom);
+		}
+		assets.focusShadows(focus, radius, shadowBounds.center, extent);
 		renderer.render(world, camera);
+		assets.bloom(w, h);
 		camera.matrixAutoUpdate = true;
 	};
 	scene.onAfterRender = function(...args) {
@@ -8740,8 +9158,9 @@ function visualRegistry(library, createSession = viewerSession) {
 				const template = await pending;
 				if (token !== generation) return;
 				scene ??= bindings();
-				const object = template.mount(scene, surfaces ??= surfaceLibrary());
-				if (object) {
+				const mounted = template.mount(scene, surfaces ??= surfaceLibrary());
+				if (!mounted) continue;
+				for (const object of [mounted].flat()) {
 					objects.push(object);
 					disposers.push(() => object.dispose());
 				}
@@ -8750,16 +9169,16 @@ function visualRegistry(library, createSession = viewerSession) {
 				if (token !== generation) return;
 			}
 		}
-		if (scene && objects.length && token === generation) try {
-			const detach = (session ??= createSession()).mount(scene, objects);
+		if (scene && surfaces && objects.length && token === generation) try {
+			const detach = (session ??= createSession(surfaces)).mount(scene, objects);
 			if (detach) disposers.push(detach);
 		} catch (error) {
 			console.warn("Optional viewer unavailable", error);
 		}
 	};
 }
-function viewerSession() {
-	const viewer = createViewer();
+function viewerSession(surfaces) {
+	const viewer = createViewer(surfaces.environment);
 	return {
 		mount: (scene, objects) => mountViewer(scene, objects, viewer),
 		dispose: viewer.dispose

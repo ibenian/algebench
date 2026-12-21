@@ -1,10 +1,16 @@
+import { drumDaylight } from "/visuals/packages/habitats/daylight.js";
+import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
+import { suitedWalker } from "/visuals/packages/habitats/walker.js";
 import { batch } from "/visuals/shared/parts.js";
+import { beacons } from "/visuals/shared/beacons.js";
+import { rimLighting } from "/visuals/packages/habitats/rim-light.js";
 const tau = 2 * Math.PI;
 export function drum(
   R: number,
   surfaces: ReturnType<
     typeof import("/visuals/shared/materials.js").surfaceLibrary
   >,
+  options: { sharedHub?: boolean; accent?: number } = {},
 ) {
   const root = new THREE.Group(),
     deck = new THREE.Group();
@@ -21,6 +27,23 @@ export function drum(
   const N = Math.ceil((R * tau) / 5 / 8) * 8,
     da = tau / N;
   const segments = Math.max(256, N);
+  const markers = beacons(root);
+  const count = 8 * Math.max(1, Math.round(R / 250));
+  for (let i = 0; i < count; i++) {
+    const a = (tau * i) / count;
+    const color = i % 4 === 0 ? 0xff4924 : options.accent ?? 0xb6eaff;
+    for (const side of [-1, 1])
+      markers.add(a, R + 9, 25.8 * side, color);
+    if (i % 2 === 0) markers.add(a, R + 11, 0, color);
+  }
+  markers.finish();
+  const illumination = rimLighting(R + 10, N, count, options.accent ?? 0xb6eaff);
+  illumination.apply(metal);
+  glow.defines.RIM_LIGHT = 1;
+  const daylight = drumDaylight(R, N);
+  const strips = ceilingStrips(R - 5.88, 12.5, 2);
+  const indoor = (floor = false) =>
+    daylight.apply(strips(surfaces.interior(floor)));
   function ring(
     r: number,
     z: number,
@@ -32,7 +55,16 @@ export function drum(
     const geo = new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(
       Math.PI / 2,
     );
-    const mat = (lit ? glow : metal).clone();
+    const mat = lit
+      ? surfaces.lightStrip()
+      : parent === deck
+        ? indoor(r > R - 1)
+        : r === R
+          ? indoor()
+          : r >= R + 10 ? illumination.apply(surfaces.paintedMetal()) : surfaces.paintedMetal();
+    // The solid floor blocks light from outside. Keep its sun-facing
+    // interior out of the depth pass to prevent grazing-angle self-shadow.
+    if (r === R || (parent === deck && r > R - 0.1)) mat.shadowSide = THREE.FrontSide;
     mat.color.setHex(c);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.z = z;
@@ -52,6 +84,17 @@ export function drum(
       );
       face.position.z = 25 * sign;
       root.add(face);
+    }
+    if (options.accent !== undefined) {
+      const trim = surfaces.lightStrip();
+      trim.color.setHex(options.accent);
+      const band = new THREE.Mesh(
+        new THREE.RingGeometry(R + 3, R + 7, segments),
+        trim,
+      );
+      band.position.z = 25.2 * sign;
+      root.add(band);
+      ring(R + 10.5, sign * 19, 2, options.accent, true);
     }
     for (const z of [2, 21, 24.6])
       ring(R + 10.04, z * sign, 0.46, z === 21 ? 0xb37632 : dark);
@@ -106,64 +149,90 @@ export function drum(
         i % 7 === 0 ? 0x694a37 : gold,
       );
   }
-  // Eight triangular lattice spans, with longitudinal rails and alternating braces.
-  const hub = Math.min(13, R * 0.27),
-    length = R - 6 - hub,
-    bays = Math.ceil(length / 6);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * tau) / 8;
-    for (const side of [-1, 1]) {
-      panels.add(a, hub + length / 2, side * 2, length, 1.1, 0.65, white);
-      for (let j = 0; j < bays; j++) {
-        const r = hub + ((j + 0.5) * length) / bays;
-        panels.add(
-          a,
-          r,
-          0,
-          Math.hypot(length / bays, 4),
-          0.42,
-          0.38,
-          0x93a8c1,
-          side * Math.atan2(4, length / bays),
-        );
-        if (side === 1) lights.add(a, r, 2.4, 0.5, 0.48, 0.1, gold);
+  const ports = new THREE.Group();
+  if (!options.sharedHub) {
+    if (options.accent !== undefined) {
+      root.add(ports);
+      const guides = beacons(ports);
+      for (const sign of [-1, 1]) {
+        for (let i = 0; i < 4; i++)
+          guides.add(i * tau / 4, 5.2, 28 * sign, 0x57ffcc);
+        ring(5, 24 * sign, 8, white, false, ports);
+        ring(5.1, 27 * sign, 1.6, 0x6fffc4, true, ports);
       }
-      panels.add(a, R - 6, 0, 4, 4, 6, dark);
+      guides.finish();
     }
+    // Eight triangular lattice spans, with longitudinal rails and alternating braces.
+    const hub = Math.min(13, R * 0.27),
+      length = R - 6 - hub,
+      bays = Math.ceil(length / 6);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * tau) / 8;
+      for (const side of [-1, 1]) {
+        panels.add(a, hub + length / 2, side * 2, length, 1.1, 0.65, white);
+        for (let j = 0; j < bays; j++) {
+          const r = hub + ((j + 0.5) * length) / bays;
+          panels.add(
+            a,
+            r,
+            0,
+            Math.hypot(length / bays, 4),
+            0.42,
+            0.38,
+            0x93a8c1,
+            side * Math.atan2(4, length / bays),
+          );
+          if (side === 1) lights.add(a, r, 2.4, 0.5, 0.48, 0.1, gold);
+        }
+        panels.add(a, R - 6, 0, 4, 4, 6, dark);
+      }
+    }
+    for (const [r, z, w, c] of [
+      [1, 0, 29, white],
+      [0.88, 0, 34, dark],
+      [0.72, 0, 36, white],
+      [0.56, 0, 39, dark],
+      [0.38, 0, 40, 0x526179],
+    ] as const) {
+      const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(
+        Math.PI / 2,
+      );
+      const mat = surfaces.paintedMetal();
+      mat.color.setHex(c);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.z = z;
+      root.add(mesh);
+    }
+    for (let j = 0; j < 32; j++)
+      panels.add(
+        (j * tau) / 32,
+        hub,
+        0,
+        1,
+        hub * 0.16,
+        24,
+        j % 4 ? white : dark,
+      );
   }
-  for (const [r, z, w, c] of [
-    [1, 0, 29, white],
-    [0.88, 0, 34, dark],
-    [0.72, 0, 36, white],
-    [0.56, 0, 39, dark],
-    [0.38, 0, 40, 0x526179],
-  ] as const) {
-    const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(
-      Math.PI / 2,
-    );
-    const mat = metal.clone();
-    mat.color.setHex(c);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.z = z;
-    root.add(mesh);
-  }
-  for (let j = 0; j < 32; j++)
-    panels.add((j * tau) / 32, hub, 0, 1, hub * 0.16, 24, j % 4 ? white : dark);
   panels.finish();
   lights.finish();
   const windows = glass.finish();
 
   // Promenade on the walker's +Z deck. The hull glazing is replaced with
   // open sight lines when aboard.
-  const furniture = batch(deck, box, glow),
-    leaves = batch(
-      deck,
-      new THREE.DodecahedronGeometry(0.5),
-      new THREE.MeshLambertMaterial(),
-    );
-  ring(R - 0.01, 12.5, 6, 0xb79370, true, deck);
+  const furniture = batch(deck, box, indoor()),
+    leaves = batch(deck, new THREE.DodecahedronGeometry(0.5), indoor());
+  ring(R - 5.96, 12.5, 24, 0x8792a2, false, deck);
+  ring(R - 0.01, 12.5, 6, 0xb79370, false, deck);
   for (const side of [-1, 1]) {
-    ring(R - 0.05, 12.5 + side * 2.8, 0.12, 0xffdd98, true, deck);
+    ring(
+      R - 0.05,
+      12.5 + side * 2.8,
+      0.12,
+      options.accent ?? 0xffdd98,
+      true,
+      deck,
+    );
     ring(R - 5.88, 12.5 + side * 2, 1, 0xffedcb, true, deck);
     ring(R - 1.05, 12.5 + side * 3, 0.11, 0xd2a772, true, deck);
   }
@@ -191,19 +260,15 @@ export function drum(
   }
   furniture.finish();
   leaves.finish();
-  const walker = new THREE.Group();
-  const suit = batch(walker, box, glow);
-  suit.add(0, -1, 0, 0.66, 0.36, 0.55, 0xe7edf6);
-  suit.add(0, -1.56, 0, 0.43, 0.4, 0.4, 0x394860);
-  suit.add(0, -1, -0.19, 0.43, 0.26, 0.35, 0xd79742);
-  for (const side of [-1, 1])
-    suit.add(0, -0.36, side * 0.15, 0.72, 0.2, 0.21, 0x253550);
-  suit.finish();
+  const walker = suitedWalker(box, indoor());
   deck.add(walker);
   return {
     root,
     deck,
     walker,
+    daylight,
+    illumination,
     windows,
+    ports,
   };
 }

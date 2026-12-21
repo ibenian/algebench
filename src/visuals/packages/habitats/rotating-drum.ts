@@ -1,13 +1,17 @@
+import { placeWalker } from "/visuals/packages/habitats/walker.js";
 import { drum } from "/visuals/packages/habitats/drum.js";
 import { release } from "/visuals/shared/parts.js";
 import { variantCache } from "/visuals/core/cache.js";
 import type { surfaceLibrary } from "/visuals/shared/materials.js";
 
 // All distances are in metres. The spin axis is local Z.
-export function rotatingDrum(surfaces: ReturnType<typeof surfaceLibrary>) {
+export function rotatingDrum(
+  surfaces: ReturnType<typeof surfaceLibrary>,
+  options?: Parameters<typeof drum>[2],
+) {
   const models = variantCache(
     3,
-    (radius: number) => drum(radius, surfaces),
+    (radius: number) => drum(radius, surfaces, options),
     (model) => release(model.root),
   );
 
@@ -22,6 +26,7 @@ export function rotatingDrum(surfaces: ReturnType<typeof surfaceLibrary>) {
       observerAngle: number,
       z: number,
       interior: number,
+      showPorts = false,
     ) {
       if (!model || radius !== R) {
         model?.root.removeFromParent();
@@ -31,8 +36,10 @@ export function rotatingDrum(surfaces: ReturnType<typeof surfaceLibrary>) {
       }
       const walk = observerAngle - spin;
       model.root.rotation.z = spin;
-      model.walker.rotation.z = walk;
-      model.walker.position.set(R * Math.cos(walk), R * Math.sin(walk), z);
+      model.daylight.update(spin);
+      model.illumination.update(spin);
+      placeWalker(model.walker, R, walk, z);
+      model.ports.visible = showPorts;
       model.deck.visible = interior > 0.35;
       model.windows.visible = interior < 0.8;
     },
