@@ -19,6 +19,7 @@ import {
 
 type Sky = () => {
   texture: Texture;
+  environment?: Texture;
   update(
     renderer: WebGLRenderer,
     camera: Camera,
@@ -41,7 +42,7 @@ export type VisualObject = {
 };
 
 // One canvas, light and toolbar for all visible models in the scene.
-export function createViewer() {
+export function createViewer(environment: { value: Texture | null }) {
   const world = new THREE.Scene();
   const light = new THREE.DirectionalLight();
   const target = new THREE.Vector3();
@@ -77,11 +78,13 @@ export function createViewer() {
         light.color.copy(main.color);
       }
       world.background = null;
+      environment.value = null;
       if (sky) {
         const background = skies.get(sky) ?? sky();
         skies.set(sky, background);
         background.update(renderer, source, light, w, h);
         world.background = background.texture;
+        environment.value = background.environment ?? null;
       }
     },
     // Move both ends together after the sky samples the unit sun direction.

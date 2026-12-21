@@ -25,6 +25,7 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
     );
   shader.fragmentShader =
     varyings +
+    "uniform sampler2D reflectionSky;\n" +
     // Use Three's ACES fit only on station surfaces. The procedural sky
     // already produces display colours and shares this renderer.
     "#include <tonemapping_pars_fragment>\n" +
@@ -119,6 +120,30 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
         reflectedLight.indirectDiffuse *= 0.48 + 0.52 * openness;
       #endif
     #endif
+    #if defined(HULL) || defined(GLAZING) || (defined(EXPOSED_METAL) && !defined(CEILING_STRIPS))
+      // The reflected ray must stay fixed relative to the sky as the
+      // camera moves. Rougher finishes sample a wider region of the map.
+      vec3 bounce = inverseTransformDirection(reflect(-geometry.viewDir, normal), viewMatrix);
+      vec2 skyUV = vec2(atan(bounce.z,bounce.x) / 6.2831853,
+                        asin(clamp(bounce.y,-1.,1.)) / 3.14159265) + 0.5;
+      float fresnel = pow(1.0 - clamp(dot(normal,geometry.viewDir),0.,1.),5.);
+      #if defined(HULL)
+        float spread = 3.2;
+        vec3 response = vec3(0.32 + 0.55*fresnel);
+      #elif defined(GLAZING)
+        float spread = 1.0;
+        vec3 response = vec3(0.14 + 0.81*fresnel);
+      #else
+        float spread = 1.0 + 6.0*roughness;
+        vec3 response = mix(mix(vec3(0.04), diffuseColor.rgb, metalness),vec3(1.),fresnel);
+      #endif
+      #if __VERSION__ >= 300
+        vec3 environmentLight = textureLod(reflectionSky,skyUV,spread).rgb;
+      #else
+        vec3 environmentLight = texture2D(reflectionSky,skyUV,spread).rgb;
+      #endif
+      reflectedLight.indirectSpecular += response * environmentLight;
+    #endif
     #ifdef GLAZING
       float pane = smoothstep(0.012, 0.028 + aa, abs(surfaceUV.x - 0.5));
       totalEmissiveRadiance += diffuseColor.rgb * (0.075 + surfaceUV.y * 0.17)
@@ -141,6 +166,11 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
 // Per-lesson cache. Radius changes replace geometry and materials but keep
 // their maps alive until the lesson is unloaded.
 export function surfaceLibrary() {
+  const environment: { value: import("three").Texture | null } = { value: null };
+  const compile: MeshStandardMaterial["onBeforeCompile"] = (shader, renderer) => {
+    shader.uniforms.reflectionSky = environment;
+    shade(shader, renderer);
+  };
   const textures = new Map<string, import("three").CanvasTexture>();
   function map(name: string, paint: (ctx: CanvasRenderingContext2D) => void) {
     const existing = textures.get(name);
@@ -161,10 +191,12 @@ export function surfaceLibrary() {
       side: THREE.DoubleSide,
     });
     if (feature) material.defines[feature] = 1;
-    material.onBeforeCompile = shade;
+    if (metalness > 0.5) material.defines.EXPOSED_METAL = 1;
+    material.onBeforeCompile = compile;
     return material;
   }
   return {
+    environment,
     paintedMetal: () => {
       const material = new THREE.MeshPhongMaterial({
         shininess: 36,
@@ -181,7 +213,7 @@ export function surfaceLibrary() {
             for (const y of [6, 120]) ctx.fillRect(x, y, 2, 2);
         }),
       });
-      material.onBeforeCompile = shade;
+      material.onBeforeCompile = compile;
       material.defines = { ...material.defines, HULL: 1 };
       return material;
     },

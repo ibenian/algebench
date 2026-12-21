@@ -85,9 +85,9 @@ export function visualRegistry(
         if (token !== generation) return;
       }
     }
-    if (scene && objects.length && token === generation) {
+    if (scene && surfaces && objects.length && token === generation) {
       try {
-        const detach = (session ??= createSession()).mount(scene, objects);
+        const detach = (session ??= createSession(surfaces)).mount(scene, objects);
         if (detach) disposers.push(detach);
       } catch (error) {
         console.warn("Optional viewer unavailable", error);
@@ -96,8 +96,8 @@ export function visualRegistry(
   };
 }
 
-function viewerSession() {
-  const viewer = createViewer();
+function viewerSession(surfaces: ReturnType<typeof surfaceLibrary>) {
+  const viewer = createViewer(surfaces.environment);
   return {
     mount: (scene: VisualBindings, objects: VisualObject[]) =>
       mountViewer(scene, objects, viewer),

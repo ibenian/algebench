@@ -1077,6 +1077,13 @@ function freightRail(surfaces, unit) {
 function orbitalSky() {
 	const background = new THREE.Scene();
 	const backdrop = new THREE.WebGLRenderTarget(1, 1);
+	const panorama = new THREE.WebGLRenderTarget(1024, 512, {
+		depthBuffer: false,
+		wrapS: THREE.RepeatWrapping,
+		minFilter: THREE.LinearMipmapLinearFilter,
+		generateMipmaps: true
+	});
+	let captured = false;
 	const direction = new THREE.Vector3();
 	const radiance = new THREE.Color();
 	const rotation = new THREE.Matrix4();
@@ -1084,6 +1091,7 @@ function orbitalSky() {
 	const nextRotation = new THREE.Matrix4();
 	const skyCamera = new THREE.Camera();
 	const uniforms = {
+		capture: { value: false },
 		skyRotation: { value: rotation },
 		inverseProjection: { value: new THREE.Matrix4() },
 		sunDirection: { value: direction },
@@ -1097,16 +1105,20 @@ function orbitalSky() {
 		uniforms,
 		vertexShader: `
       varying vec3 ray;
+      varying vec2 sphereAngle;
       uniform mat4 skyRotation, inverseProjection;
       void main(){
         vec4 view = inverseProjection * vec4(position.xy, 0., 1.);
         ray = mat3(skyRotation) * view.xyz;
+        sphereAngle = position.xy * vec2(3.14159265,1.57079633);
         gl_Position = vec4(position.xy, 1., 1.);
       }`,
 		fragmentShader: `
  uniform vec3 sunDirection, sunlightColor, earthCenter;
  uniform float earthRadius;
  varying vec3 ray;
+ varying vec2 sphereAngle;
+ uniform bool capture;
  float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  float noise(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -1124,6 +1136,10 @@ function orbitalSky() {
  }
  void main(){
    vec3 d=normalize(ray);
+   if(capture) {
+     vec2 a=sphereAngle;
+     d=vec3(cos(a.x)*cos(a.y),sin(a.y),sin(a.x)*cos(a.y));
+   }
    // Chord distance distinguishes a source ahead from its antipode.
    float sun=length(d-sunDirection);
    vec3 c=vec3(.012,.022,.048);
@@ -1149,7 +1165,8 @@ function orbitalSky() {
      vec3 air=vec3(.24,.54,1.)*exp(-abs(disc)*75.)+vec3(.6,.8,1.)*exp(-abs(disc)*380.);
      c+=air*(.055+sunlightColor*smoothstep(-.15,.45,cosine));
    }
-   gl_FragColor=vec4(c,1.);
+   // Store linear light so rough reflections average radiance.
+   gl_FragColor=vec4(capture ? pow(max(c,vec3(0.)),vec3(2.2)) : c,1.);
  }`
 	});
 	const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
@@ -1157,11 +1174,13 @@ function orbitalSky() {
 	background.add(sky);
 	return {
 		texture: backdrop.texture,
+		environment: panorama.texture,
 		update(renderer, camera, light, width, height) {
 			const color = uniforms.sunlightColor.value;
 			const power = light.intensity;
+			const refresh = !captured || !direction.equals(light.position) || color.r !== light.color.r * power || color.g !== light.color.g * power || color.b !== light.color.b * power;
 			nextRotation.extractRotation(camera.matrixWorld);
-			if (backdrop.width === width && backdrop.height === height && rotation.equals(nextRotation) && projection.equals(camera.projectionMatrix) && direction.equals(light.position) && color.r === light.color.r * power && color.g === light.color.g * power && color.b === light.color.b * power) return;
+			if (backdrop.width === width && backdrop.height === height && rotation.equals(nextRotation) && projection.equals(camera.projectionMatrix) && !refresh) return;
 			direction.copy(light.position);
 			radiance.copy(light.color).multiplyScalar(power);
 			rotation.copy(nextRotation);
@@ -1173,16 +1192,25 @@ function orbitalSky() {
 			} else inverse.copy(projection).invert();
 			backdrop.setSize(width, height);
 			const previous = renderer.getRenderTarget();
-			renderer.setRenderTarget(backdrop);
 			try {
+				if (refresh) {
+					uniforms.capture.value = true;
+					renderer.setRenderTarget(panorama);
+					renderer.render(background, skyCamera);
+					captured = true;
+				}
+				uniforms.capture.value = false;
+				renderer.setRenderTarget(backdrop);
 				renderer.render(background, skyCamera);
 			} finally {
+				uniforms.capture.value = false;
 				renderer.setRenderTarget(previous);
 			}
 		},
 		dispose() {
 			release(background);
 			backdrop.dispose();
+			panorama.dispose();
 		}
 	};
 }

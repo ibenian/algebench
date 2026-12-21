@@ -8193,7 +8193,7 @@ var shade = (shader) => {
         shadowWorldNormal * directionalLightShadows[0].shadowNormalBias, 0.0);
       if (biasStep.z > 0.0) vDirectionalShadowCoord[0] -= 2.0 * biasStep;
     #endif`);
-	shader.fragmentShader = varyings + "#include <tonemapping_pars_fragment>\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+	shader.fragmentShader = varyings + "uniform sampler2D reflectionSky;\n" + "#include <tonemapping_pars_fragment>\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
     // Presets and instance colours are authored in display RGB.
     diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(2.2));
     vec2 border = min(surfaceUV, 1.0 - surfaceUV);
@@ -8273,6 +8273,30 @@ var shade = (shader) => {
         reflectedLight.indirectDiffuse *= 0.48 + 0.52 * openness;
       #endif
     #endif
+    #if defined(HULL) || defined(GLAZING) || (defined(EXPOSED_METAL) && !defined(CEILING_STRIPS))
+      // The reflected ray must stay fixed relative to the sky as the
+      // camera moves. Rougher finishes sample a wider region of the map.
+      vec3 bounce = inverseTransformDirection(reflect(-geometry.viewDir, normal), viewMatrix);
+      vec2 skyUV = vec2(atan(bounce.z,bounce.x) / 6.2831853,
+                        asin(clamp(bounce.y,-1.,1.)) / 3.14159265) + 0.5;
+      float fresnel = pow(1.0 - clamp(dot(normal,geometry.viewDir),0.,1.),5.);
+      #if defined(HULL)
+        float spread = 3.2;
+        vec3 response = vec3(0.32 + 0.55*fresnel);
+      #elif defined(GLAZING)
+        float spread = 1.0;
+        vec3 response = vec3(0.14 + 0.81*fresnel);
+      #else
+        float spread = 1.0 + 6.0*roughness;
+        vec3 response = mix(mix(vec3(0.04), diffuseColor.rgb, metalness),vec3(1.),fresnel);
+      #endif
+      #if __VERSION__ >= 300
+        vec3 environmentLight = textureLod(reflectionSky,skyUV,spread).rgb;
+      #else
+        vec3 environmentLight = texture2D(reflectionSky,skyUV,spread).rgb;
+      #endif
+      reflectedLight.indirectSpecular += response * environmentLight;
+    #endif
     #ifdef GLAZING
       float pane = smoothstep(0.012, 0.028 + aa, abs(surfaceUV.x - 0.5));
       totalEmissiveRadiance += diffuseColor.rgb * (0.075 + surfaceUV.y * 0.17)
@@ -8287,6 +8311,11 @@ var shade = (shader) => {
     gl_FragColor.rgb = pow(film, vec3(1.0/2.2));`);
 };
 function surfaceLibrary() {
+	const environment = { value: null };
+	const compile = (shader, renderer) => {
+		shader.uniforms.reflectionSky = environment;
+		shade(shader, renderer);
+	};
 	const textures = /* @__PURE__ */ new Map();
 	function map(name, paint) {
 		const existing = textures.get(name);
@@ -8307,10 +8336,12 @@ function surfaceLibrary() {
 			side: THREE.DoubleSide
 		});
 		if (feature) material.defines[feature] = 1;
-		material.onBeforeCompile = shade;
+		if (metalness > .5) material.defines.EXPOSED_METAL = 1;
+		material.onBeforeCompile = compile;
 		return material;
 	}
 	return {
+		environment,
 		paintedMetal: () => {
 			const material = new THREE.MeshPhongMaterial({
 				shininess: 36,
@@ -8326,7 +8357,7 @@ function surfaceLibrary() {
 					for (const x of [6, 120]) for (const y of [6, 120]) ctx.fillRect(x, y, 2, 2);
 				})
 			});
-			material.onBeforeCompile = shade;
+			material.onBeforeCompile = compile;
 			material.defines = {
 				...material.defines,
 				HULL: 1
@@ -8565,7 +8596,7 @@ function enclosingBounds(spheres) {
 	};
 }
 // src/visuals/core/viewer.ts
-function createViewer() {
+function createViewer(environment) {
 	const world = new THREE.Scene();
 	const light = new THREE.DirectionalLight();
 	const target = new THREE.Vector3();
@@ -8594,11 +8625,13 @@ function createViewer() {
 				light.color.copy(main.color);
 			}
 			world.background = null;
+			environment.value = null;
 			if (sky) {
 				const background = skies.get(sky) ?? sky();
 				skies.set(sky, background);
 				background.update(renderer, source, light, w, h);
 				world.background = background.texture;
+				environment.value = background.environment ?? null;
 			}
 		},
 		focusShadows(center, radius, depth) {
@@ -9072,16 +9105,16 @@ function visualRegistry(library, createSession = viewerSession) {
 				if (token !== generation) return;
 			}
 		}
-		if (scene && objects.length && token === generation) try {
-			const detach = (session ??= createSession()).mount(scene, objects);
+		if (scene && surfaces && objects.length && token === generation) try {
+			const detach = (session ??= createSession(surfaces)).mount(scene, objects);
 			if (detach) disposers.push(detach);
 		} catch (error) {
 			console.warn("Optional viewer unavailable", error);
 		}
 	};
 }
-function viewerSession() {
-	const viewer = createViewer();
+function viewerSession(surfaces) {
+	const viewer = createViewer(surfaces.environment);
 	return {
 		mount: (scene, objects) => mountViewer(scene, objects, viewer),
 		dispose: viewer.dispose
