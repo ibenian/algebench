@@ -1064,6 +1064,11 @@ DRAW_DIAGRAM_TOOL_DECL = types.FunctionDeclaration(
             "code": types.Schema(type="BOOLEAN", description=(
                 "true when the diagram is about the lesson's code (Active Code in the context): its data structures, "
                 "named as the code names them; false for an idea on its own.")),
+            "diagram": types.Schema(type="STRING", description=(
+                "The kind of diagram, only when the user names one or one clearly fits, one of: "
+                + ", ".join(activity_chat.DIAGRAM_KINDS) + ". \"Cheat sheet\" is a one-page infographic of every case "
+                "the scene teaches, a panel each (asked for as a cheat sheet, an infographic, a summary of all the "
+                "cases). Leave it out otherwise.")),
         },
         required=["topic"],
     ),

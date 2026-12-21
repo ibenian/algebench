@@ -41,3 +41,13 @@ def test_a_shape_that_fails_its_kind_says_why_not_which_kinds_it_is_not():
                       "items": [{"kind": "group", "id": "p1", "gap": "xs", "items": [{"kind": "text", "text": "x"}]}]}]}
     problems = handler.problems_of(bad)
     assert problems and problems[0].startswith("items/0/items/0/gap: 'xs' is not one of"), problems
+
+
+def test_the_tutor_can_name_every_illustration_kind_the_app_has():
+    import re
+    from pathlib import Path
+
+    from backend import activity_chat
+    ts = (Path(__file__).resolve().parents[1] / "src" / "illustration-prompts.ts").read_text()
+    labels = re.findall(r"\{label: '([^']+)'", ts)
+    assert "Cheat sheet" in labels and list(activity_chat.DIAGRAM_KINDS) == labels

@@ -21,7 +21,7 @@ DIAGRAM_KINDS = (
     "Sequence diagram", "Activity diagram", "Collaboration diagram", "Entity relationship diagram", "Class diagram",
     "State machine diagram", "Use case diagram", "Component diagram", "System diagram", "Dependency diagram",
     "Approach decision tree", "Optimization paths", "Compare alternatives", "What if", "Bottleneck analysis",
-    "Recognizing similar problems", "Generate mnemonic", "Flow diagram",
+    "Recognizing similar problems", "Generate mnemonic", "Cheat sheet", "Flow diagram",
 )
 
 VISUALS_TOOL_DECL = types.FunctionDeclaration(

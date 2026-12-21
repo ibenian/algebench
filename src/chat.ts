@@ -37,6 +37,7 @@ import { createTeachContinuation, teachNextPrompt } from '/teach-continuation.js
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
 import { diagramCard, requestDiagram } from '/structure/diagram-card.js';
+import { illustrationPreset, sceneDigest, visualTopic } from '/illustration-prompts.js';
 import { activitySource, type ChatModeKeeper } from '/activity-chat.js';
 import { generatedVisuals } from '/visual-identity.js';
 import { MAX_AUTO_TURNS, visualCall, visualsTurn, type VisualCall } from '/visual-request.js';
@@ -1349,7 +1350,7 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
     answeredAgain.add(earlier);
     // This question's bubble shows now; its place in the history comes after the earlier one's answer.
     setChatSending(true);
-    addChatMessage('user', opts.display ?? text);
+    learnerBubble(text, opts.display);
     chatHistory.pop();
     await _runTurn(earlier, { silent: false, noTools: false, replay: true }, true);
     setChatSending(true);
@@ -1379,7 +1380,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
     turnAbort = dropped;
     if (!silent && shown) chatHistory.push({ role: 'user', text });
     else if (!silent) {
-        addChatMessage('user', display ?? text);
+        learnerBubble(text, display);
         // The bubble shows `display`; the history the tutor reads keeps the full request.
         if (display) chatHistory[chatHistory.length - 1]!.text = text;
     }
@@ -1679,10 +1680,10 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                         });
                     };
                 } else if (tc.name === 'draw_diagram') {
-                    const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true;
+                    const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true, kind = String(tc.args?.diagram ?? '').trim();
                     // In a learning plan's visual activity, what is drawn goes where its other visuals are, not in a card.
-                    if (activitySource().about()) visualsAfter.push({ action: 'create', kind: 'illustration', topic, diagram: '', code: aboutCode });
-                    else diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
+                    if (activitySource().about()) visualsAfter.push({ action: 'create', kind: 'illustration', topic, diagram: kind, code: aboutCode });
+                    else diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode, kind));
                 } else if (tc.name === 'visuals') {
                     const call = visualCall(tc.args as Record<string, unknown> | undefined);
                     if (call) visualsAfter.push(call);
@@ -1850,6 +1851,34 @@ window.algebenchStopSpeech = function(): void {
 };
 
 // ----- Message Rendering -----
+const ICON_HIDDEN_PROMPT = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
+
+/** A learner's bubble whose words stand for a longer request (a chip, a preset, a button): a small icon in it shows the
+ *  request the tutor was sent, in small type, and hides it again. */
+function showsHiddenPrompt(msg: HTMLElement, prompt: string): void {
+    const body = msg.querySelector<HTMLElement>('.msg-body');
+    if (!body) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';btn.className = 'msg-hidden-prompt-btn';btn.innerHTML = ICON_HIDDEN_PROMPT;
+    const TITLE = 'Show the full request the tutor was sent';
+    btn.title = TITLE;btn.setAttribute('aria-label', TITLE);btn.setAttribute('aria-expanded', 'false');
+    const full = document.createElement('div');
+    full.className = 'msg-hidden-prompt';full.hidden = true;full.textContent = prompt;
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        full.hidden = !full.hidden;
+        btn.setAttribute('aria-expanded', String(!full.hidden));
+        btn.title = full.hidden ? TITLE : 'Hide the full request';
+    });
+    body.append(btn, full);
+}
+
+/** The learner's bubble: `display` when the request has words of its own to show, with the request behind an icon. */
+function learnerBubble(text: string, display?: string): void {
+    const bubble = addChatMessage('user', display ?? text);
+    if (display && display.trim() !== text.trim()) showsHiddenPrompt(bubble, text);
+}
+
 function addChatMessage(role: string, content: string, toolCalls?: AlgeBenchChatToolCall[]): ChatMessageElement {
     const messagesEl = document.getElementById('chat-messages')!;
     const msgDiv = document.createElement('div') as ChatMessageElement;
@@ -2838,19 +2867,21 @@ async function visualsInChat(calls: VisualCall[]): Promise<void> {
  * A diagram the agent asked for (draw_diagram): drawn by the structure_diagram expert into a bubble of its own, as a
  * card that can go to the Structure tab or the notebook. About the code, it gets the open file's lines and diagram.
  */
-async function drawDiagramInChat(topic: string, aboutCode: boolean): Promise<void> {
+async function drawDiagramInChat(asked: string, aboutCode: boolean, kind = ''): Promise<void> {
     const msg = window.addChatMessage('assistant', '');
     const body = (msg.querySelector('.msg-body') ?? msg) as HTMLElement;
     body.innerHTML = '<div class="chat-loading"><span></span><span></span><span></span></div>';
     const file = codeView()?.file;
     const spec = typeof lessonSpec !== 'undefined' ? lessonSpec : null;
-    const scene = spec?.scenes?.[typeof currentSceneIndex !== 'undefined' ? currentSceneIndex : 0] as {title?: string} | undefined;
-    const context = [`Lesson: ${spec?.title ?? ''}`, `Scene: ${scene?.title ?? ''}`].join('\n');
+    const scene = spec?.scenes?.[typeof currentSceneIndex !== 'undefined' ? currentSceneIndex : 0] as Parameters<typeof sceneDigest>[0];
+    // A kind named (`diagram`) is drawn as its preset asks; a cheat sheet sums up the scene, so its text and steps go too.
+    const preset = illustrationPreset(kind), topic = preset ? visualTopic(asked, preset, aboutCode && !!file) : asked;
+    const context = [`Lesson: ${spec?.title ?? ''}`, `Scene: ${scene?.title ?? ''}`, ...(preset?.wholeScene ? [sceneDigest(scene)] : [])].join('\n');
     const made = await requestDiagram({topic, context, ...(aboutCode && file ? {code: {path: file.path, lines: file.source.split('\n')}, structure: file.structure} : {})});
     if ('reason' in made) { body.textContent = `I couldn't draw that diagram: ${made.reason}`;return; }
     body.replaceChildren(diagramCard(made, {path: file?.path}));
     // The next turns know what was drawn, as they know what was said.
-    chatHistory.push({role: 'assistant', text: `[Drew a diagram: ${String(made.diagram.title ?? topic)}. ${made.takeaway}]`});
+    chatHistory.push({role: 'assistant', text: `[Drew a diagram: ${String(made.diagram.title ?? asked)}. ${made.takeaway}]`});
 }
 
 // `setPresetPrompts` likewise (src/scene-loader.js), and `window.*`-qualified

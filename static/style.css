@@ -3588,6 +3588,26 @@ body.rotating-axis-z, body.rotating-axis-z * {
 .msg-body strong { color: var(--text-color); }
 .msg-body .katex { color: var(--math-fg); font-size: 1.3em; }
 
+/* A learner's bubble that stands for a longer request: the icon shows that request, in small type. */
+.msg-hidden-prompt-btn {
+    display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+    width: 18px; height: 18px; margin-left: 6px; padding: 0;
+    background: none; border: 1px solid transparent; border-radius: 4px;
+    color: var(--muted-color); cursor: pointer; opacity: 0.75;
+}
+.msg-hidden-prompt-btn:hover, .msg-hidden-prompt-btn[aria-expanded="true"] {
+    opacity: 1; color: var(--text-color); border-color: var(--border-color);
+    background: color-mix(in srgb, var(--accent-color) 15%, transparent);
+}
+.msg-hidden-prompt {
+    margin-top: 8px; padding-top: 6px;
+    border-top: 1px dashed var(--border-color);
+    font-size: 11px; line-height: 1.5; color: var(--muted-color);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    max-height: 240px; overflow-y: auto;
+}
+.msg-hidden-prompt[hidden] { display: none; }
+
 /* Per-message speak button */
 .msg-speak-btn {
     flex-shrink: 0;

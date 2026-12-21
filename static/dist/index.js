@@ -60125,9 +60125,11 @@ async function make(call, about) {
 		} : got.reason ?? "no animation came back";
 	}
 	const preset = illustrationPreset(call.diagram);
+	const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+	const ctx = preset?.wholeScene ? [context, sceneDigest(scene)].filter(Boolean).join("\n") : context;
 	const got = await requestDiagram({
 		topic: visualTopic(call.topic, preset, !!file),
-		context,
+		context: ctx,
 		...code,
 		...preset ? {} : { kinds: ILLUSTRATION_KINDS }
 	});
@@ -66152,7 +66154,7 @@ async function _sendTurn(text, opts) {
 	if (answeredAgain.has(earlier)) return _runTurn(text, opts, false);
 	answeredAgain.add(earlier);
 	setChatSending(true);
-	addChatMessage("user", opts.display ?? text);
+	learnerBubble(text, opts.display);
 	chatHistory.pop();
 	await _runTurn(earlier, {
 		silent: false,
@@ -66183,7 +66185,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 		text
 	});
 	else if (!silent) {
-		addChatMessage("user", display ?? text);
+		learnerBubble(text, display);
 		if (display) chatHistory[chatHistory.length - 1].text = text;
 	}
 	const loadingEl = addChatLoading();
@@ -66414,15 +66416,15 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 					});
 				};
 			} else if (tc.name === "draw_diagram") {
-				const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true;
+				const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true, kind = String(tc.args?.diagram ?? "").trim();
 				if (activitySource().about()) visualsAfter.push({
 					action: "create",
 					kind: "illustration",
 					topic,
-					diagram: "",
+					diagram: kind,
 					code: aboutCode
 				});
-				else diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
+				else diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode, kind));
 			} else if (tc.name === "visuals") {
 				const call = visualCall(tc.args);
 				if (call) visualsAfter.push(call);
@@ -66559,6 +66561,37 @@ window.algebenchStopSpeech = function() {
 	window.algebenchStopTTS?.();
 	setSpeaking(null);
 };
+var ICON_HIDDEN_PROMPT = "<svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z\"/><path d=\"M14 3v6h6M8 13h8M8 17h5\"/></svg>";
+/** A learner's bubble whose words stand for a longer request (a chip, a preset, a button): a small icon in it shows the
+*  request the tutor was sent, in small type, and hides it again. */
+function showsHiddenPrompt(msg, prompt) {
+	const body = msg.querySelector(".msg-body");
+	if (!body) return;
+	const btn = document.createElement("button");
+	btn.type = "button";
+	btn.className = "msg-hidden-prompt-btn";
+	btn.innerHTML = ICON_HIDDEN_PROMPT;
+	const TITLE = "Show the full request the tutor was sent";
+	btn.title = TITLE;
+	btn.setAttribute("aria-label", TITLE);
+	btn.setAttribute("aria-expanded", "false");
+	const full = document.createElement("div");
+	full.className = "msg-hidden-prompt";
+	full.hidden = true;
+	full.textContent = prompt;
+	btn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		full.hidden = !full.hidden;
+		btn.setAttribute("aria-expanded", String(!full.hidden));
+		btn.title = full.hidden ? TITLE : "Hide the full request";
+	});
+	body.append(btn, full);
+}
+/** The learner's bubble: `display` when the request has words of its own to show, with the request behind an icon. */
+function learnerBubble(text, display) {
+	const bubble = addChatMessage("user", display ?? text);
+	if (display && display.trim() !== text.trim()) showsHiddenPrompt(bubble, text);
+}
 function addChatMessage(role, content, toolCalls) {
 	const messagesEl = document.getElementById("chat-messages");
 	const msgDiv = document.createElement("div");
@@ -67447,16 +67480,21 @@ async function visualsInChat(calls) {
 * A diagram the agent asked for (draw_diagram): drawn by the structure_diagram expert into a bubble of its own, as a
 * card that can go to the Structure tab or the notebook. About the code, it gets the open file's lines and diagram.
 */
-async function drawDiagramInChat(topic, aboutCode) {
+async function drawDiagramInChat(asked, aboutCode, kind = "") {
 	const msg = window.addChatMessage("assistant", "");
 	const body = msg.querySelector(".msg-body") ?? msg;
 	body.innerHTML = "<div class=\"chat-loading\"><span></span><span></span><span></span></div>";
 	const file = codeView()?.file;
 	const spec = typeof lessonSpec !== "undefined" ? lessonSpec : null;
 	const scene = spec?.scenes?.[typeof currentSceneIndex !== "undefined" ? currentSceneIndex : 0];
+	const preset = illustrationPreset(kind);
 	const made = await requestDiagram({
-		topic,
-		context: [`Lesson: ${spec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n"),
+		topic: preset ? visualTopic(asked, preset, aboutCode && !!file) : asked,
+		context: [
+			`Lesson: ${spec?.title ?? ""}`,
+			`Scene: ${scene?.title ?? ""}`,
+			...preset?.wholeScene ? [sceneDigest(scene)] : []
+		].join("\n"),
 		...aboutCode && file ? {
 			code: {
 				path: file.path,
@@ -67472,7 +67510,7 @@ async function drawDiagramInChat(topic, aboutCode) {
 	body.replaceChildren(diagramCard(made, { path: file?.path }));
 	chatHistory.push({
 		role: "assistant",
-		text: `[Drew a diagram: ${String(made.diagram.title ?? topic)}. ${made.takeaway}]`
+		text: `[Drew a diagram: ${String(made.diagram.title ?? asked)}. ${made.takeaway}]`
 	});
 }
 window._escHtml = _escHtml;

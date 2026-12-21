@@ -4,7 +4,7 @@
  * back by its id with resolveVisual(), wherever it is kept.
  */
 import { codeView, illustrationsShown, showIllustrations } from '/code-panel.js';
-import { ILLUSTRATION_KINDS, illustrationPreset, visualTopic } from '/illustration-prompts.js';
+import { ILLUSTRATION_KINDS, illustrationPreset, sceneDigest, visualTopic } from '/illustration-prompts.js';
 import { state } from '/state.js';
 import { requestDiagram } from '/structure/diagram-card.js';
 import { animationPlaceNow, dockAnimation, openAnimationOverlay, placeInView, replayAnimation, requestAnimation } from '/structure/animation-present.js';
@@ -74,7 +74,10 @@ async function make(call: Extract<VisualCall, { action: 'create' }>, about: stri
         return content ? { id: String(content.id), kind: 'animation', content } : got.reason ?? 'no animation came back';
     }
     const preset = illustrationPreset(call.diagram);
-    const got = await requestDiagram({ topic: visualTopic(call.topic, preset, !!file), context, ...code, ...(preset ? {} : { kinds: ILLUSTRATION_KINDS }) });
+    // A kind that sums up the whole scene (a cheat sheet) is drawn from the scene's text and steps.
+    const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex] as Parameters<typeof sceneDigest>[0];
+    const ctx = preset?.wholeScene ? [context, sceneDigest(scene)].filter(Boolean).join('\n') : context;
+    const got = await requestDiagram({ topic: visualTopic(call.topic, preset, !!file), context: ctx, ...code, ...(preset ? {} : { kinds: ILLUSTRATION_KINDS }) });
     return 'reason' in got ? got.reason : { id: got.diagram.id, kind: 'illustration', content: got.diagram, takeaway: got.takeaway };
 }
 
