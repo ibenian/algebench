@@ -160,6 +160,8 @@ class Slider(BaseModel):
     id: str
     min: Num
     max: Num
+    minExpr: Optional[str] = None
+    maxExpr: Optional[str] = None
     label: Optional[str] = None
     step: Optional[Num] = None
     #: `$defs.slider` says `if kind == "tensor" then default: array, shape
@@ -185,6 +187,8 @@ class Slider(BaseModel):
                 raise ValueError("a tensor slider cannot animate")
             if self.valueExpr is not None:
                 raise ValueError("a tensor slider has no valueExpr")
+            if self.model_fields_set.intersection({"minExpr", "maxExpr"}):
+                raise ValueError("only a scalar slider can have dynamic bounds")
         else:
             if isinstance(self.default, list):
                 raise ValueError("only a tensor slider takes a table as default")
