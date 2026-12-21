@@ -1,3 +1,4 @@
+import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
 import {
   suitedWalker,
   placeWalker,
@@ -10,7 +11,7 @@ type Layout = { inner: number; outer: number; levels: number };
 
 export function rotatingDepot(surfaces: ReturnType<typeof surfaceLibrary>) {
   const root = new THREE.Group();
-  const worker = suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip());
+  const worker = suitedWalker(new THREE.BoxGeometry(), surfaces.matte());
   root.add(worker);
   const cache = variantCache(
     2,
@@ -51,19 +52,21 @@ function depot(
   // A single boundary with opposite-facing finishes prevents the inner
   // lining from competing with the hull at distant, grazing angles.
   metal.side = THREE.FrontSide;
-  const lining = surfaces.lightStrip();
+  const spacing = (outer - inner) / levels;
+  const strips = ceilingStrips(inner + 0.06, 12.5, 0, spacing, { power: 5 });
+  const lining = strips(surfaces.interior());
   lining.side = THREE.BackSide;
   lining.color.setHex(0x48576b);
   const amber = 0xffbe48,
     steel = 0x8fa3b4,
     graphite = 0x344052;
   const box = new THREE.BoxGeometry();
-  const parts = batch(root, box, surfaces.lightStrip());
+  const parts = batch(root, box, strips(surfaces.interior()));
   const lights = batch(root, box, surfaces.lightStrip());
   const coils = batch(
     root,
     new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
-    surfaces.lightStrip(),
+    strips(surfaces.brushedSteel()),
   );
   const segments = 192;
   function belt(
@@ -73,8 +76,11 @@ function depot(
     color: number,
     lit = false,
   ) {
-    const mat = lit ? surfaces.lightStrip() : metal.clone();
-    mat.side = THREE.DoubleSide;
+    const mat = lit
+      ? surfaces.lightStrip()
+      : radius === outer || radius === inner
+        ? surfaces.paintedMetal()
+        : strips(surfaces.interior(width === 4));
     mat.color.setHex(color);
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(
@@ -90,7 +96,6 @@ function depot(
     mesh.position.z = z;
     root.add(mesh);
   }
-  const spacing = (outer - inner) / levels;
   const marker = new THREE.Group();
   root.add(marker);
   for (const side of [-1, 1]) {
@@ -113,10 +118,10 @@ function depot(
     band.position.z = 23.22 * side;
     marker.add(band);
   }
-  belt(inner, 0, 46, graphite, true);
+  belt(inner, 0, 46, graphite);
   for (let level = 1; level <= levels; level++) {
     const R = inner + spacing * level;
-    belt(level === levels ? R - 0.01 : R, 0, 46, 0x526071, true);
+    belt(level === levels ? R - 0.01 : R, 0, 46, 0x526071);
     if (level === levels) belt(R, 0, 46, graphite);
     for (const side of [-1, 1]) {
       const trim = surfaces.lightStrip();
@@ -127,13 +132,13 @@ function depot(
       );
       edge.position.z = 23.1 * side;
       root.add(edge);
-      belt(R - 0.02, side * 12.5, 4, graphite, true);
+      belt(R - 0.02, side * 12.5, 4, graphite);
       for (const lane of [10.6, 14.4])
         belt(R - 0.04, side * lane, 0.12, amber, true);
       belt(R - spacing + 0.06, side * 12.5, 1.6, 0xffecb9, true);
       const wall = new THREE.Mesh(
         new THREE.RingGeometry(R - spacing, R, segments),
-        surfaces.lightStrip(),
+        strips(surfaces.interior()),
       );
       wall.material.color.setHex(0x384658);
       wall.position.z = 3 * side;

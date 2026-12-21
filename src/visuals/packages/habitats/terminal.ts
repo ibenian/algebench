@@ -1,3 +1,4 @@
+import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
 import { cargoYard } from "/visuals/packages/habitats/yard.js";
 import {
   suitedWalker,
@@ -11,13 +12,13 @@ import type { surfaceLibrary } from "/visuals/shared/materials.js";
 // leads out to the loading doors. The center aisle circles both sectors.
 export function rotatingTerminal(surfaces: ReturnType<typeof surfaceLibrary>) {
   const root = new THREE.Group();
-  const workers = [0, 1].map(() =>
-    suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip()),
-  );
-  const outside = suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip());
-  root.add(...workers, outside);
+
   let yard: ReturnType<typeof cargoYard> | undefined;
-  const cache = variantCache(3, (r: number) => terminal(r, surfaces), release);
+  const cache = variantCache(
+    3,
+    (r: number) => terminal(r, surfaces),
+    (model) => release(model.root),
+  );
   let shell: ReturnType<typeof terminal> | undefined;
   let radius = 0;
   return {
@@ -32,19 +33,19 @@ export function rotatingTerminal(surfaces: ReturnType<typeof surfaceLibrary>) {
       storageRadius: number,
     ) {
       if (r !== radius) {
-        shell?.removeFromParent();
+        shell?.root.removeFromParent();
         shell = cache.get(r);
-        root.add(shell);
-        if (yard) release(yard);
+        root.add(shell.root);
+        if (yard) release(yard.root);
         yard = cargoYard(storageRadius, walkRadius + 0.5, bore, surfaces);
-        root.add(yard);
+        root.add(yard.root);
         radius = r;
       }
       root.rotation.z = spin;
-      workers.forEach((worker, i) =>
+      shell?.workers.forEach((worker, i) =>
         placeWalker(worker, r, workerAngle + i * Math.PI, -35),
       );
-      placeWalker(outside, walkRadius, outsideAngle, -7);
+      if (yard) placeWalker(yard.worker, walkRadius, outsideAngle, -7);
     },
     dispose() {
       cache.dispose();
@@ -56,7 +57,15 @@ export function rotatingTerminal(surfaces: ReturnType<typeof surfaceLibrary>) {
 function terminal(r: number, surfaces: ReturnType<typeof surfaceLibrary>) {
   const root = new THREE.Group();
   const box = new THREE.BoxGeometry();
-  const fittings = batch(root, box, surfaces.lightStrip());
+  const strips = ceilingStrips(r - 4.42, -35, 0, 0, {
+    power: 4.2,
+    sideOffset: 5,
+  });
+  const workers = [0, 1].map(() => suitedWalker(box, strips(surfaces.matte())));
+  root.add(...workers);
+  const cargo = batch(root, box, strips(surfaces.interior()));
+  const lamps = batch(root, box, surfaces.lightStrip());
+  const fittings = batch(root, box, strips(surfaces.coatedMetal()));
   const segments = 256;
   const dark = 0x283445,
     steel = 0x647488;
@@ -65,9 +74,14 @@ function terminal(r: number, surfaces: ReturnType<typeof surfaceLibrary>) {
     [r - 4.5, -35, 20, dark],
     [r - 0.03, -35, 4, dark],
     [r - 4.42, -35, 0.8, 0xfff2cc],
+    [r - 4.42, -40, 0.38, 0xffe6ae],
+    [r - 4.42, -30, 0.38, 0xffe6ae],
   ] as const) {
-    const material = surfaces.lightStrip();
-    material.color.setHex(color);
+    const material =
+      width < 1
+        ? surfaces.lightStrip()
+        : strips(surfaces.interior(width === 4));
+    material.color.setHex(width === 4 ? 0x53647a : color);
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(
         radius,
@@ -83,7 +97,7 @@ function terminal(r: number, surfaces: ReturnType<typeof surfaceLibrary>) {
     root.add(mesh);
   }
   for (const z of [-25.35, -45]) {
-    const wall = surfaces.lightStrip();
+    const wall = strips(surfaces.interior());
     wall.color.setHex(dark);
     const face = new THREE.Mesh(
       new THREE.RingGeometry(r - 4.5, r, segments),
@@ -110,7 +124,7 @@ function terminal(r: number, surfaces: ReturnType<typeof surfaceLibrary>) {
       fittings.add(a, r - 2.1, z, 3.8, width * 0.78, 0.25, steel);
       for (let j = 0; j < 5; j++)
         fittings.add(a, r - 0.7 - j * 0.65, z, 0.1, width * 0.74, 0.31, dark);
-      fittings.add(a, r - 4.1, z, 0.45, width * 0.87, 0.36, color);
+      lamps.add(a, r - 4.1, z, 0.45, width * 0.87, 0.36, color);
     }
     for (const side of [-1, 1]) {
       const post = a + side * step * 0.41;
@@ -132,23 +146,17 @@ function terminal(r: number, surfaces: ReturnType<typeof surfaceLibrary>) {
       }
       const stack = a + side * step * 0.32;
       for (const z of [-41, -29]) {
-        fittings.add(stack, r - 0.16, z, 0.32, 2.2, 5.4, dark);
-        fittings.add(
-          stack,
-          r - 1.32,
-          z,
-          2,
-          2,
-          4.8,
-          i % 2 ? 0x8297ac : 0xb99767,
-        );
+        cargo.add(stack, r - 0.16, z, 0.32, 2.2, 5.4, dark);
+        cargo.add(stack, r - 1.32, z, 2, 2, 4.8, i % 2 ? 0x8297ac : 0xb99767);
         for (const dz of [-1.6, 1.6])
-          fittings.add(stack, r - 1.32, z + dz, 2.08, 2.08, 0.18, color);
+          cargo.add(stack, r - 1.32, z + dz, 2.08, 2.08, 0.18, color);
       }
     }
     fittings.add(a, r - 4.18, -38, 0.35, width * 0.8, 0.38, color);
     fittings.add(a, r - 4.18, -32, 0.35, width * 0.8, 0.38, color);
   }
+  cargo.finish();
   fittings.finish();
-  return root;
+  lamps.finish();
+  return { root, workers };
 }

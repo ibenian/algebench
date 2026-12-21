@@ -14,7 +14,7 @@ export function freightRail(surfaces: Surfaces) {
     line = new THREE.Group(),
     carrier = new THREE.Group();
   root.add(line, carrier);
-  const body = batch(carrier, new THREE.BoxGeometry(), surfaces.lightStrip());
+  const body = batch(carrier, new THREE.BoxGeometry(), surfaces.coatedMetal());
   for (const [r, z, length, color] of [
     [3, -1, 2, ice],
     [4, -4, 5, slate],
@@ -22,7 +22,7 @@ export function freightRail(surfaces: Surfaces) {
     [5.4, -18, 2, gold],
     [4, -20, 3, slate],
   ] as const) {
-    const mat = surfaces.lightStrip();
+    const mat = color === ice ? surfaces.lightStrip() : surfaces.brushedSteel();
     mat.color.setHex(color);
     const module = new THREE.Mesh(
       new THREE.CylinderGeometry(r, r, length, 32).rotateX(Math.PI / 2),
@@ -44,14 +44,16 @@ export function freightRail(surfaces: Surfaces) {
     pivot.rotation.z = a;
     pivot.add(car);
     line.add(pivot);
-    const boxes = batch(car, new THREE.BoxGeometry(), surfaces.lightStrip());
+    const boxes = batch(car, new THREE.BoxGeometry(), surfaces.coatedMetal());
     boxes.add(0, 0, 0, 6, 5, 1, slate);
-    boxes.add(0, 0, 1.9, 5.2, 4.4, 2.8, 0xc17640);
+    const load = batch(car, new THREE.BoxGeometry(), surfaces.matte());
+    load.add(0, 0, 1.9, 5.2, 4.4, 2.8, 0xc17640);
     for (const x of [-2, 2]) {
       boxes.add(0, x, 1.9, 0.3, 4.5, 3, gold);
       boxes.add(0, x, -0.5, 1.4, 5.2, 0.6, white);
     }
     boxes.add(0, 0, 3.38, 2.9, 3, 0.12, ice);
+    load.finish();
     boxes.finish();
     return car;
   });
@@ -80,13 +82,13 @@ export function freightRail(surfaces: Surfaces) {
         const beams = batch(
           track,
           new THREE.BoxGeometry(),
-          surfaces.lightStrip(),
+          surfaces.coatedMetal(),
         );
         for (const a of [0, Math.PI]) {
           for (const offset of [-1.9, 1.9]) {
             const rail = new THREE.Mesh(
               new THREE.BoxGeometry(end + 3, 0.45, 0.6),
-              surfaces.lightStrip(),
+              surfaces.brushedSteel(),
             );
             rail.material.color.setHex(ice);
             rail.position.set(((end + 3) / 2) * Math.cos(a), offset, 31);

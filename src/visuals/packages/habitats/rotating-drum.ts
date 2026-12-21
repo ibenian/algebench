@@ -36,6 +36,7 @@ export function rotatingDrum(
       }
       const walk = observerAngle - spin;
       model.root.rotation.z = spin;
+      model.daylight.update(spin);
       placeWalker(model.walker, R, walk, z);
       model.ports.visible = showPorts;
       model.deck.visible = interior > 0.35;

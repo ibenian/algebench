@@ -6,6 +6,8 @@ export type FlightCamera = {
   name: string;
   path(distance: number): { point: Vector3; up: Vector3; forward: Vector3 };
   follow?: boolean;
+  /** Focus shadow resolution on nearby surfaces inside an enclosed model. */
+  interior?: boolean;
   /** Near clipping distance in model metres for cameras clear of the surface. */
   near?: number;
   yaw?: number;
@@ -103,4 +105,34 @@ export function fitDistance(
     Math.tan((verticalFov * Math.PI) / 360) * Math.min(1, aspect),
   );
   return (radius * 1.1) / Math.sin(halfAngle);
+}
+
+// Keep both Fit and the shadow camera centred on the same volume. Growing
+// an empty Three r137 Sphere via union loses the radius of concentric rings.
+export function enclosingBounds(
+  spheres: readonly {
+    center: Pick<Vector3, "x" | "y" | "z">;
+    radius: number;
+  }[],
+) {
+  if (!spheres.length) return { x: 0, y: 0, z: 0, radius: 0 };
+  function midpoint(axis: "x" | "y" | "z") {
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const { center, radius } of spheres) {
+      lo = Math.min(lo, center[axis] - radius);
+      hi = Math.max(hi, center[axis] + radius);
+    }
+    return (lo + hi) / 2;
+  }
+  const x = midpoint("x"),
+    y = midpoint("y"),
+    z = midpoint("z");
+  let radius = 0;
+  for (const s of spheres)
+    radius = Math.max(
+      radius,
+      Math.hypot(x - s.center.x, y - s.center.y, z - s.center.z) + s.radius,
+    );
+  return { x, y, z, radius };
 }

@@ -1,3 +1,5 @@
+import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
+import { suitedWalker } from "/visuals/packages/habitats/walker.js";
 import { batch } from "/visuals/shared/parts.js";
 import type { surfaceLibrary } from "/visuals/shared/materials.js";
 
@@ -11,15 +13,24 @@ export function cargoYard(
 ) {
   const root = new THREE.Group();
   const box = new THREE.BoxGeometry();
-  const parts = batch(root, box, surfaces.lightStrip());
+
   const steel = 0x889bae,
     dark = 0x354559,
     yellow = 0xffc54d;
   const gap = outer - inner,
     walk = outer - 0.5;
   const segments = 384;
-  function rail(r: number, z: number, w: number, color: number) {
-    const mat = surfaces.lightStrip();
+  const handrail = ceilingStrips(walk - 0.96, -7, 1.38, 0, { power: 1.35 });
+  const loading = ceilingStrips(walk - 3.12, -10.3, 0, 0, { power: 2.8 });
+  const cargo = batch(root, box, loading(surfaces.matte()));
+  const parts = batch(root, box, handrail(surfaces.coatedMetal()));
+  const lamps = batch(root, box, surfaces.lightStrip());
+  const worker = suitedWalker(box, handrail(surfaces.matte()));
+  root.add(worker);
+  function rail(r: number, z: number, w: number, color: number, lit = false) {
+    const mat = lit
+      ? surfaces.lightStrip()
+      : handrail(r === walk ? surfaces.matte() : surfaces.brushedSteel());
     mat.color.setHex(color);
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(
@@ -33,6 +44,7 @@ export function cargoYard(
   rail(walk, -7, 3, dark);
   for (const z of [-8.38, -5.62]) {
     rail(walk - 0.03, z, 0.14, yellow);
+    rail(walk - 0.96, z, 0.075, 0xffdd9a, true);
     rail(walk - 1.05, z, 0.09, steel);
     rail(walk - 0.52, z, 0.055, steel);
   }
@@ -62,7 +74,23 @@ export function cargoYard(
         [size * 0.575, -21.5, 1, color],
         [size * 0.5, -21.95, 0.12, 0x101b2c],
       ] as const) {
-        const mat = surfaces.lightStrip();
+        const mat = surfaces.brushedSteel();
+        // The collar light spills across the shutter from its circumference.
+        const base = mat.onBeforeCompile;
+        mat.onBeforeCompile = function (shader, renderer) {
+          base.call(mat, shader, renderer);
+          shader.uniforms.collarTint = { value: new THREE.Color(color) };
+          shader.uniforms.rimRadius = { value: size * 0.5 };
+          shader.fragmentShader =
+            "uniform vec3 collarTint; uniform float rimRadius;\n" +
+            shader.fragmentShader.replace(
+              "#include <lights_fragment_end>",
+              `#include <lights_fragment_end>
+            float inset = abs(length(surfacePoint.xy) / rimRadius - 1.0);
+            float spill = 0.055 + 0.38 * exp(-4.0 * inset);
+            reflectedLight.indirectDiffuse += collarTint * (diffuseColor.rgb + 0.15) * spill;`,
+            );
+        };
         mat.color.setHex(tint);
         const tube = new THREE.Mesh(
           new THREE.CylinderGeometry(radius, radius, length, 48).rotateX(
@@ -83,7 +111,7 @@ export function cargoYard(
       lip.position.z = -22.08;
       collar.add(lip);
       for (const sign of [-1, 1]) {
-        parts.add(
+        lamps.add(
           a,
           r + sign * size * 0.28,
           -22.04,
@@ -99,7 +127,7 @@ export function cargoYard(
       parts.add(crane, r, -15, 0.85, 0.88, 9, yellow);
       parts.add(crane, r, -19, 1.2, 1.15, 1.7, steel);
       parts.add(crane, r + 1, -19, 1.2, 0.2, 0.2, dark);
-      parts.add(crane, r + 1.55, -19, 0.28, 1, 0.4, color);
+      lamps.add(crane, r + 1.55, -19, 0.28, 1, 0.4, color);
     }
     // Tie-down platforms and exposed freight pods between docking pairs.
     const stacks = Math.max(2, Math.floor((walk * Math.PI) / 2 / 10) - 2);
@@ -107,14 +135,17 @@ export function cargoYard(
       const b = a + Math.PI / 4 + ((j - (stacks - 1) / 2) * 8) / walk;
       const color = j % 2 ? 0xcc6c40 : 0x457da3;
       parts.add(b, walk, -15, 0.42, 6.7, 13, steel);
-      parts.add(b, walk - 1.6, -15, 2.8, 5.4, 9, color);
+      cargo.add(b, walk - 1.6, -15, 2.8, 5.4, 9, color);
       for (const dz of [-3, 3])
-        parts.add(b, walk - 1.6, -15 + dz, 2.9, 5.55, 0.29, yellow);
+        cargo.add(b, walk - 1.6, -15 + dz, 2.9, 5.55, 0.29, yellow);
       for (const dz of [-1.9, 0, 1.9])
-        parts.add(b, walk - 3.03, -15 + dz, 0.12, 5.3, 0.14, dark);
-      parts.add(b, walk - 2.1, -10.45, 0.38, 3.7, 0.12, 0xffedbb);
+        cargo.add(b, walk - 3.03, -15 + dz, 0.12, 5.3, 0.14, dark);
+      parts.add(b, walk - 3.05, -10.49, 0.28, 4, 0.36, dark);
+      lamps.add(b, walk - 3.12, -10.3, 0.14, 3.7, 0.08, 0xffedbb);
     }
   }
+  cargo.finish();
   parts.finish();
-  return root;
+  lamps.finish();
+  return { root, worker };
 }

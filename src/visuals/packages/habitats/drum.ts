@@ -1,3 +1,5 @@
+import { drumDaylight } from "/visuals/packages/habitats/daylight.js";
+import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
 import { suitedWalker } from "/visuals/packages/habitats/walker.js";
 import { batch } from "/visuals/shared/parts.js";
 const tau = 2 * Math.PI;
@@ -23,6 +25,10 @@ export function drum(
   const N = Math.ceil((R * tau) / 5 / 8) * 8,
     da = tau / N;
   const segments = Math.max(256, N);
+  const daylight = drumDaylight(R, N);
+  const strips = ceilingStrips(R - 5.88, 12.5, 2);
+  const indoor = (floor = false) =>
+    daylight.apply(strips(surfaces.interior(floor)));
   function ring(
     r: number,
     z: number,
@@ -34,7 +40,16 @@ export function drum(
     const geo = new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(
       Math.PI / 2,
     );
-    const mat = (lit ? glow : metal).clone();
+    const mat = lit
+      ? surfaces.lightStrip()
+      : parent === deck
+        ? indoor(r > R - 1)
+        : r === R
+          ? indoor()
+          : surfaces.paintedMetal();
+    // The solid floor blocks light from outside. Keep its sun-facing
+    // interior out of the depth pass to prevent grazing-angle self-shadow.
+    if (r === R || (parent === deck && r > R - 0.1)) mat.shadowSide = THREE.FrontSide;
     mat.color.setHex(c);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.z = z;
@@ -56,7 +71,7 @@ export function drum(
       root.add(face);
     }
     if (options.accent !== undefined) {
-      const trim = glow.clone();
+      const trim = surfaces.lightStrip();
       trim.color.setHex(options.accent);
       const band = new THREE.Mesh(
         new THREE.RingGeometry(R + 3, R + 7, segments),
@@ -163,7 +178,7 @@ export function drum(
       const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(
         Math.PI / 2,
       );
-      const mat = metal.clone();
+      const mat = surfaces.paintedMetal();
       mat.color.setHex(c);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.z = z;
@@ -186,13 +201,10 @@ export function drum(
 
   // Promenade on the walker's +Z deck. The hull glazing is replaced with
   // open sight lines when aboard.
-  const furniture = batch(deck, box, glow),
-    leaves = batch(
-      deck,
-      new THREE.DodecahedronGeometry(0.5),
-      new THREE.MeshLambertMaterial(),
-    );
-  ring(R - 0.01, 12.5, 6, 0xb79370, true, deck);
+  const furniture = batch(deck, box, indoor()),
+    leaves = batch(deck, new THREE.DodecahedronGeometry(0.5), indoor());
+  ring(R - 5.96, 12.5, 24, 0x8792a2, false, deck);
+  ring(R - 0.01, 12.5, 6, 0xb79370, false, deck);
   for (const side of [-1, 1]) {
     ring(
       R - 0.05,
@@ -229,12 +241,13 @@ export function drum(
   }
   furniture.finish();
   leaves.finish();
-  const walker = suitedWalker(box, glow);
+  const walker = suitedWalker(box, indoor());
   deck.add(walker);
   return {
     root,
     deck,
     walker,
+    daylight,
     windows,
     ports,
   };

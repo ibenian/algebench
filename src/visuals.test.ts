@@ -1,6 +1,7 @@
 import {
   cameraChoices,
   fitDistance,
+  enclosingBounds,
   type FlightSet,
 } from "/visuals/core/flight.js";
 import { variantCache } from "/visuals/core/cache.js";
@@ -219,4 +220,31 @@ test("a single template mounts multiple objects and releases each on navigation"
   assert.deepEqual(mounted, objects);
   await activate(undefined, bindings);
   assert.deepEqual(disposed, ["viewer", "inner", "middle", "outer"]);
+});
+
+test("the full shadow map encloses concentric rings and an offset loading dock", () => {
+  const unit = 1 / 1100;
+  const center = { x: 0, y: 0, z: 0 };
+  const rings = [1000, 1000 / 3, 1000 / 6].map((radius) => ({
+    center,
+    radius: radius * unit,
+  }));
+  const dock = { center: { x: 0, y: 0, z: -35 * unit }, radius: 165 * unit };
+  for (const objects of [
+    rings,
+    [dock, ...rings],
+    [...rings.slice().reverse(), dock],
+  ]) {
+    assert.deepEqual(enclosingBounds(objects), {
+      ...center,
+      radius: 1000 * unit,
+    });
+  }
+  assert.deepEqual(
+    enclosingBounds([
+      { center, radius: 2 },
+      { center: { ...center, x: 6 }, radius: 2 },
+    ]),
+    { ...center, x: 3, radius: 5 },
+  );
 });

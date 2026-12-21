@@ -37,19 +37,155 @@ function release(root) {
 	root.removeFromParent();
 }
 // src/visuals/packages/habitats/walker.ts
-function suitedWalker(box, glow) {
+function suitedWalker(box, material) {
 	const walker = new THREE.Group();
-	const suit = batch(walker, box, glow);
+	const suit = batch(walker, box, material);
 	suit.add(0, -1, 0, .66, .36, .55, 15199734);
 	suit.add(0, -1.56, 0, .43, .4, .4, 3754080);
 	suit.add(0, -1, -.19, .43, .26, .35, 14128962);
 	for (const side of [-1, 1]) suit.add(0, -.36, side * .15, .72, .2, .21, 2438480);
 	suit.finish();
+	const contact = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.6).rotateY(-Math.PI / 2), new THREE.ShaderMaterial({
+		transparent: true,
+		depthWrite: false,
+		vertexShader: `
+        varying vec2 foot;
+        void main() {
+          foot = uv - 0.5;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        }`,
+		fragmentShader: `
+        varying vec2 foot;
+        void main() {
+          vec2 p = vec2(foot.x, abs(foot.y) - 0.094);
+          float shade = 0.54 * exp(-82. * dot(p,p)) + 0.28 * exp(-24. * dot(foot,foot));
+          gl_FragColor = vec4(0.,0.,0.,shade);
+        }`
+	}));
+	contact.position.x = -.055;
+	walker.add(contact);
 	return walker;
 }
 function placeWalker(walker, radius, angle, z) {
 	walker.rotation.z = angle;
 	walker.position.set(radius * Math.cos(angle), radius * Math.sin(angle), z);
+}
+// src/visuals/packages/habitats/daylight.ts
+function drumDaylight(radius, bays) {
+	const opening = new THREE.Vector3(radius, bays, 0);
+	return {
+		update(spin) {
+			opening.z = spin;
+		},
+		apply(material) {
+			material.defines.WINDOWED = 1;
+			const base = material.onBeforeCompile;
+			material.onBeforeCompile = function(shader, renderer) {
+				base.call(material, shader, renderer);
+				shader.uniforms.drumOpening = { value: opening };
+				shader.vertexShader = `varying vec3 drumPoint;\n` + shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+          vec4 local = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            local = instanceMatrix * local;
+          #endif
+          drumPoint = (modelMatrix * local).xyz / length(modelMatrix[0].xyz);`);
+				shader.fragmentShader = `varying vec3 drumPoint;
+        uniform vec3 drumOpening;\n` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+          #if NUM_DIR_LIGHTS > 0 && defined(USE_SHADOWMAP)
+            vec2 uvShadow = vDirectionalShadowCoord[0].xy / vDirectionalShadowCoord[0].w;
+            vec2 edgeShadow = abs(uvShadow * 2.0 - 1.0);
+            float distant = smoothstep(0.96, 1.0, max(edgeShadow.x,edgeShadow.y));
+            if (distant > 0.0) {
+              vec3 dir = inverseTransformDirection(directionalLights[0].direction, viewMatrix);
+              // Intersect the ray with the sunward end plate, then check the
+              // nearest approach to the cylindrical ceiling along the segment.
+              float travel = (25.0 - sign(dir.z) * drumPoint.z) / max(abs(dir.z), 0.0001);
+              vec2 hit = drumPoint.xy + travel * dir.xy;
+              float nearest = clamp(-dot(drumPoint.xy, dir.xy) /
+                max(dot(dir.xy, dir.xy), 0.000001), 0.0, travel);
+              float gap = length(drumPoint.xy + nearest * dir.xy) - (drumOpening.x - 6.0);
+              float inset = drumOpening.x - length(hit);
+              // Round the penumbra over the Sun's approximate angular radius.
+              float blur = clamp(0.00465 * travel, 0.025, 0.48);
+              float clear = smoothstep(-blur, blur, min(min(inset - 0.7, 4.0 - inset), gap));
+              float section = (atan(hit.y, hit.x) - drumOpening.z) * drumOpening.y / 6.2831853;
+              float post = abs(fract(section + 0.5) - 0.5) * 6.2831853 * length(hit) / drumOpening.y;
+              clear *= smoothstep(0.25 - blur, 0.25 + blur, post);
+              // Outside the local map, test the same openings analytically.
+              reflectedLight.directDiffuse *= mix(1.0, clear, distant);
+              reflectedLight.directSpecular *= mix(1.0, clear, distant);
+            }
+          #endif`);
+			};
+			return material;
+		}
+	};
+}
+// src/visuals/packages/habitats/strips.ts
+function ceilingStrips(radius, z, halfGap = 0, spacing = 0, workLights) {
+	const layout = new THREE.Vector4(radius, z, halfGap, spacing);
+	return function illuminate(material) {
+		const base = material.onBeforeCompile;
+		material.defines.CEILING_STRIPS = 1;
+		if (workLights) material.defines.WORK_LIGHTS = 1;
+		if (workLights?.sideOffset) material.defines.SIDE_LIGHTS = 1;
+		material.onBeforeCompile = function(shader, renderer) {
+			base.call(material, shader, renderer);
+			shader.uniforms.stripPower = { value: workLights?.power ?? 1 };
+			shader.uniforms.sideOffset = { value: workLights?.sideOffset ?? 0 };
+			shader.uniforms.stripLayout = { value: layout };
+			shader.vertexShader = `varying vec3 stripPoint;\n` + shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 stripLocal = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          stripLocal = instanceMatrix * stripLocal;
+        #endif
+        stripPoint = (modelMatrix * stripLocal).xyz / length(modelMatrix[0].xyz);`);
+			shader.fragmentShader = `varying vec3 stripPoint;
+        uniform vec4 stripLayout; uniform float stripPower, sideOffset;\n` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+        float height = length(stripPoint.xy) - stripLayout.x;
+        float aisle = stripLayout.y;
+        if (stripLayout.w > 0.0) {
+          height = mod(height, stripLayout.w);
+          aisle *= sign(stripPoint.z);
+        }
+        vec3 up = normalize(mat3(viewMatrix) * vec3(-stripPoint.xy, 0.0));
+        vec3 axis = viewMatrix[2].xyz;
+        vec3 reflected = reflect(-normalize(vViewPosition), normal);
+        float rise = dot(reflected, up);
+        vec3 lampColor = vec3(1.0, 0.84, 0.65) * 0.25;
+        #ifdef SIDE_LIGHTS
+          const int count = 3;
+        #else
+          const int count = 2;
+        #endif
+        for (int i = 0; i < count; ++i) {
+          float offset = (i == 0 ? -stripLayout.z : stripLayout.z);
+          #ifdef SIDE_LIGHTS
+            offset = float(i - 1) * sideOffset;
+          #else
+            if (i == 1 && stripLayout.z == 0.0) break;
+          #endif
+          float dz = aisle + offset - stripPoint.z;
+          vec3 delta = up * height + axis * dz;
+          float distance2 = dot(delta, delta);
+          float incidence = max(0.0, dot(normal, delta)) * inversesqrt(max(distance2, 0.001));
+          float falloff = smoothstep(0.0, 0.6, height) / (1.0 + 0.065 * distance2);
+          #ifdef WORK_LIGHTS
+            // Low-mounted work lights spill sideways onto people and freight.
+            // A long source also lights faces parallel to the nearest ray.
+            float tangent = abs(dot(normal, cross(up, axis)));
+            incidence = max(incidence, 0.36 * tangent);
+            falloff = stripPower / (1.0 + 0.12 * distance2);
+          #endif
+          float miss = height * dot(reflected, axis) / max(0.04, rise) - dz;
+          float width = 0.4 + roughness * abs(height) * 0.32;
+          float sheen = exp(-miss * miss / (width * width)) * smoothstep(0.04, 0.32, rise);
+          reflectedLight.indirectDiffuse += lampColor * diffuseColor.rgb * (0.32 * incidence * falloff);
+          reflectedLight.indirectSpecular += lampColor * (0.12 * sheen * falloff * (1.0 - roughness));
+        }`);
+		};
+		return material;
+	};
 }
 // src/visuals/packages/habitats/drum.ts
 var tau = 2 * Math.PI;
@@ -62,9 +198,13 @@ function drum(R, surfaces, options = {}) {
 	const white = 12766166, dark = 2569287, gold = 16757844;
 	const N = Math.ceil(R * tau / 5 / 8) * 8, da = tau / N;
 	const segments = Math.max(256, N);
+	const daylight = drumDaylight(R, N);
+	const strips = ceilingStrips(R - 5.88, 12.5, 2);
+	const indoor = (floor = false) => daylight.apply(strips(surfaces.interior(floor)));
 	function ring(r, z, w, c, lit = false, parent = root) {
 		const geo = new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(Math.PI / 2);
-		const mat = (lit ? glow : metal).clone();
+		const mat = lit ? surfaces.lightStrip() : parent === deck ? indoor(r > R - 1) : r === R ? indoor() : surfaces.paintedMetal();
+		if (r === R || parent === deck && r > R - .1) mat.shadowSide = THREE.FrontSide;
 		mat.color.setHex(c);
 		const mesh = new THREE.Mesh(geo, mat);
 		mesh.position.z = z;
@@ -80,7 +220,7 @@ function drum(R, surfaces, options = {}) {
 			root.add(face);
 		}
 		if (options.accent !== void 0) {
-			const trim = glow.clone();
+			const trim = surfaces.lightStrip();
 			trim.color.setHex(options.accent);
 			const band = new THREE.Mesh(new THREE.RingGeometry(R + 3, R + 7, segments), trim);
 			band.position.z = 25.2 * sign;
@@ -165,7 +305,7 @@ function drum(R, surfaces, options = {}) {
 			]
 		]) {
 			const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64).rotateX(Math.PI / 2);
-			const mat = metal.clone();
+			const mat = surfaces.paintedMetal();
 			mat.color.setHex(c);
 			const mesh = new THREE.Mesh(geo, mat);
 			mesh.position.z = z;
@@ -176,8 +316,9 @@ function drum(R, surfaces, options = {}) {
 	panels.finish();
 	lights.finish();
 	const windows = glass.finish();
-	const furniture = batch(deck, box, glow), leaves = batch(deck, new THREE.DodecahedronGeometry(.5), new THREE.MeshLambertMaterial());
-	ring(R - .01, 12.5, 6, 12030832, true, deck);
+	const furniture = batch(deck, box, indoor()), leaves = batch(deck, new THREE.DodecahedronGeometry(.5), indoor());
+	ring(R - 5.96, 12.5, 24, 8884898, false, deck);
+	ring(R - .01, 12.5, 6, 12030832, false, deck);
 	for (const side of [-1, 1]) {
 		ring(R - .05, 12.5 + side * 2.8, .12, options.accent ?? 16768408, true, deck);
 		ring(R - 5.88, 12.5 + side * 2, 1, 16772555, true, deck);
@@ -197,12 +338,13 @@ function drum(R, surfaces, options = {}) {
 	}
 	furniture.finish();
 	leaves.finish();
-	const walker = suitedWalker(box, glow);
+	const walker = suitedWalker(box, indoor());
 	deck.add(walker);
 	return {
 		root,
 		deck,
 		walker,
+		daylight,
 		windows,
 		ports
 	};
@@ -248,6 +390,7 @@ function rotatingDrum(surfaces, options) {
 			}
 			const walk = observerAngle - spin;
 			model.root.rotation.z = spin;
+			model.daylight.update(spin);
 			placeWalker(model.walker, R, walk, z);
 			model.ports.visible = showPorts;
 			model.deck.visible = interior > .35;
@@ -268,7 +411,7 @@ function promenade(R, angle, z, distance, height = 1.65) {
 // src/visuals/packages/habitats/depot.ts
 function rotatingDepot(surfaces) {
 	const root = new THREE.Group();
-	const worker = suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip());
+	const worker = suitedWalker(new THREE.BoxGeometry(), surfaces.matte());
 	root.add(worker);
 	const cache = variantCache(2, (key) => depot(JSON.parse(key), surfaces), (model) => release(model.root));
 	let current;
@@ -297,24 +440,24 @@ function depot({ inner, outer, levels }, surfaces) {
 	const root = new THREE.Group();
 	const metal = surfaces.paintedMetal();
 	metal.side = THREE.FrontSide;
-	const lining = surfaces.lightStrip();
+	const spacing = (outer - inner) / levels;
+	const strips = ceilingStrips(inner + .06, 12.5, 0, spacing, { power: 5 });
+	const lining = strips(surfaces.interior());
 	lining.side = THREE.BackSide;
 	lining.color.setHex(4740971);
 	const amber = 16760392, steel = 9413556, graphite = 3424338;
 	const box = new THREE.BoxGeometry();
-	const parts = batch(root, box, surfaces.lightStrip());
+	const parts = batch(root, box, strips(surfaces.interior()));
 	const lights = batch(root, box, surfaces.lightStrip());
-	const coils = batch(root, new THREE.CylinderGeometry(.5, .5, 1, 12), surfaces.lightStrip());
+	const coils = batch(root, new THREE.CylinderGeometry(.5, .5, 1, 12), strips(surfaces.brushedSteel()));
 	const segments = 192;
 	function belt(radius, z, width, color, lit = false) {
-		const mat = lit ? surfaces.lightStrip() : metal.clone();
-		mat.side = THREE.DoubleSide;
+		const mat = lit ? surfaces.lightStrip() : radius === outer || radius === inner ? surfaces.paintedMetal() : strips(surfaces.interior(width === 4));
 		mat.color.setHex(color);
 		const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, segments, 1, true).rotateX(Math.PI / 2), mat);
 		mesh.position.z = z;
 		root.add(mesh);
 	}
-	const spacing = (outer - inner) / levels;
 	const marker = new THREE.Group();
 	root.add(marker);
 	for (const side of [-1, 1]) {
@@ -331,10 +474,10 @@ function depot({ inner, outer, levels }, surfaces) {
 		band.position.z = 23.22 * side;
 		marker.add(band);
 	}
-	belt(inner, 0, 46, graphite, true);
+	belt(inner, 0, 46, graphite);
 	for (let level = 1; level <= levels; level++) {
 		const R = inner + spacing * level;
-		belt(level === levels ? R - .01 : R, 0, 46, 5398641, true);
+		belt(level === levels ? R - .01 : R, 0, 46, 5398641);
 		if (level === levels) belt(R, 0, 46, graphite);
 		for (const side of [-1, 1]) {
 			const trim = surfaces.lightStrip();
@@ -342,10 +485,10 @@ function depot({ inner, outer, levels }, surfaces) {
 			const edge = new THREE.Mesh(new THREE.RingGeometry(R - .45, R, segments), trim);
 			edge.position.z = 23.1 * side;
 			root.add(edge);
-			belt(R - .02, side * 12.5, 4, graphite, true);
+			belt(R - .02, side * 12.5, 4, graphite);
 			for (const lane of [10.6, 14.4]) belt(R - .04, side * lane, .12, amber, true);
 			belt(R - spacing + .06, side * 12.5, 1.6, 16772281, true);
-			const wall = new THREE.Mesh(new THREE.RingGeometry(R - spacing, R, segments), surfaces.lightStrip());
+			const wall = new THREE.Mesh(new THREE.RingGeometry(R - spacing, R, segments), strips(surfaces.interior()));
 			wall.material.color.setHex(3688024);
 			wall.position.z = 3 * side;
 			root.add(wall);
@@ -391,12 +534,18 @@ function depot({ inner, outer, levels }, surfaces) {
 // src/visuals/packages/habitats/yard.ts
 function cargoYard(inner, outer, bore, surfaces) {
 	const root = new THREE.Group();
-	const parts = batch(root, new THREE.BoxGeometry(), surfaces.lightStrip());
+	const box = new THREE.BoxGeometry();
 	const steel = 8952750, dark = 3491161, yellow = 16762189;
 	const gap = outer - inner, walk = outer - .5;
 	const segments = 384;
-	function rail(r, z, w, color) {
-		const mat = surfaces.lightStrip();
+	const handrail = ceilingStrips(walk - .96, -7, 1.38, 0, { power: 1.35 });
+	const cargo = batch(root, box, ceilingStrips(walk - 3.12, -10.3, 0, 0, { power: 2.8 })(surfaces.matte()));
+	const parts = batch(root, box, handrail(surfaces.coatedMetal()));
+	const lamps = batch(root, box, surfaces.lightStrip());
+	const worker = suitedWalker(box, handrail(surfaces.matte()));
+	root.add(worker);
+	function rail(r, z, w, color, lit = false) {
+		const mat = lit ? surfaces.lightStrip() : handrail(r === walk ? surfaces.matte() : surfaces.brushedSteel());
 		mat.color.setHex(color);
 		const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(Math.PI / 2), mat);
 		mesh.position.z = z;
@@ -405,6 +554,7 @@ function cargoYard(inner, outer, bore, surfaces) {
 	rail(walk, -7, 3, dark);
 	for (const z of [-8.38, -5.62]) {
 		rail(walk - .03, z, .14, yellow);
+		rail(walk - .96, z, .075, 16768410, true);
 		rail(walk - 1.05, z, .09, steel);
 		rail(walk - .52, z, .055, steel);
 	}
@@ -446,7 +596,17 @@ function cargoYard(inner, outer, bore, surfaces) {
 					1055532
 				]
 			]) {
-				const mat = surfaces.lightStrip();
+				const mat = surfaces.brushedSteel();
+				const base = mat.onBeforeCompile;
+				mat.onBeforeCompile = function(shader, renderer) {
+					base.call(mat, shader, renderer);
+					shader.uniforms.collarTint = { value: new THREE.Color(color) };
+					shader.uniforms.rimRadius = { value: size * .5 };
+					shader.fragmentShader = "uniform vec3 collarTint; uniform float rimRadius;\n" + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+            float inset = abs(length(surfacePoint.xy) / rimRadius - 1.0);
+            float spill = 0.055 + 0.38 * exp(-4.0 * inset);
+            reflectedLight.indirectDiffuse += collarTint * (diffuseColor.rgb + 0.15) * spill;`);
+				};
 				mat.color.setHex(tint);
 				const tube = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 48).rotateX(Math.PI / 2), mat);
 				tube.position.z = z;
@@ -457,57 +617,60 @@ function cargoYard(inner, outer, bore, surfaces) {
 			const lip = new THREE.Mesh(new THREE.RingGeometry(size * .5, size * .575, 48), rim);
 			lip.position.z = -22.08;
 			collar.add(lip);
-			for (const sign of [-1, 1]) parts.add(a, r + sign * size * .28, -22.04, .035 * size, size * .65, .04, color);
+			for (const sign of [-1, 1]) lamps.add(a, r + sign * size * .28, -22.04, .035 * size, size * .65, .04, color);
 			const crane = a + side * (size * .62 + 2.6) / r;
 			parts.add(crane, center, -11, gap - .55, .65, .76, yellow);
 			parts.add(crane, r, -15, .85, .88, 9, yellow);
 			parts.add(crane, r, -19, 1.2, 1.15, 1.7, steel);
 			parts.add(crane, r + 1, -19, 1.2, .2, .2, dark);
-			parts.add(crane, r + 1.55, -19, .28, 1, .4, color);
+			lamps.add(crane, r + 1.55, -19, .28, 1, .4, color);
 		}
 		const stacks = Math.max(2, Math.floor(walk * Math.PI / 2 / 10) - 2);
 		for (let j = 0; j < stacks; j++) {
 			const b = a + Math.PI / 4 + (j - (stacks - 1) / 2) * 8 / walk;
 			const color = j % 2 ? 13397056 : 4554147;
 			parts.add(b, walk, -15, .42, 6.7, 13, steel);
-			parts.add(b, walk - 1.6, -15, 2.8, 5.4, 9, color);
-			for (const dz of [-3, 3]) parts.add(b, walk - 1.6, -15 + dz, 2.9, 5.55, .29, yellow);
+			cargo.add(b, walk - 1.6, -15, 2.8, 5.4, 9, color);
+			for (const dz of [-3, 3]) cargo.add(b, walk - 1.6, -15 + dz, 2.9, 5.55, .29, yellow);
 			for (const dz of [
 				-1.9,
 				0,
 				1.9
-			]) parts.add(b, walk - 3.03, -15 + dz, .12, 5.3, .14, dark);
-			parts.add(b, walk - 2.1, -10.45, .38, 3.7, .12, 16772539);
+			]) cargo.add(b, walk - 3.03, -15 + dz, .12, 5.3, .14, dark);
+			parts.add(b, walk - 3.05, -10.49, .28, 4, .36, dark);
+			lamps.add(b, walk - 3.12, -10.3, .14, 3.7, .08, 16772539);
 		}
 	}
+	cargo.finish();
 	parts.finish();
-	return root;
+	lamps.finish();
+	return {
+		root,
+		worker
+	};
 }
 // src/visuals/packages/habitats/terminal.ts
 function rotatingTerminal(surfaces) {
 	const root = new THREE.Group();
-	const workers = [0, 1].map(() => suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip()));
-	const outside = suitedWalker(new THREE.BoxGeometry(), surfaces.lightStrip());
-	root.add(...workers, outside);
 	let yard;
-	const cache = variantCache(3, (r) => terminal(r, surfaces), release);
+	const cache = variantCache(3, (r) => terminal(r, surfaces), (model) => release(model.root));
 	let shell;
 	let radius = 0;
 	return {
 		root,
 		update(r, spin, workerAngle, outsideAngle, walkRadius, bore, storageRadius) {
 			if (r !== radius) {
-				shell?.removeFromParent();
+				shell?.root.removeFromParent();
 				shell = cache.get(r);
-				root.add(shell);
-				if (yard) release(yard);
+				root.add(shell.root);
+				if (yard) release(yard.root);
 				yard = cargoYard(storageRadius, walkRadius + .5, bore, surfaces);
-				root.add(yard);
+				root.add(yard.root);
 				radius = r;
 			}
 			root.rotation.z = spin;
-			workers.forEach((worker, i) => placeWalker(worker, r, workerAngle + i * Math.PI, -35));
-			placeWalker(outside, walkRadius, outsideAngle, -7);
+			shell?.workers.forEach((worker, i) => placeWalker(worker, r, workerAngle + i * Math.PI, -35));
+			if (yard) placeWalker(yard.worker, walkRadius, outsideAngle, -7);
 		},
 		dispose() {
 			cache.dispose();
@@ -517,7 +680,16 @@ function rotatingTerminal(surfaces) {
 }
 function terminal(r, surfaces) {
 	const root = new THREE.Group();
-	const fittings = batch(root, new THREE.BoxGeometry(), surfaces.lightStrip());
+	const box = new THREE.BoxGeometry();
+	const strips = ceilingStrips(r - 4.42, -35, 0, 0, {
+		power: 4.2,
+		sideOffset: 5
+	});
+	const workers = [0, 1].map(() => suitedWalker(box, strips(surfaces.matte())));
+	root.add(...workers);
+	const cargo = batch(root, box, strips(surfaces.interior()));
+	const lamps = batch(root, box, surfaces.lightStrip());
+	const fittings = batch(root, box, strips(surfaces.coatedMetal()));
 	const segments = 256;
 	const dark = 2634821, steel = 6583432;
 	for (const [radius, z, width, color] of [
@@ -544,16 +716,28 @@ function terminal(r, surfaces) {
 			-35,
 			.8,
 			16773836
+		],
+		[
+			r - 4.42,
+			-40,
+			.38,
+			16770734
+		],
+		[
+			r - 4.42,
+			-30,
+			.38,
+			16770734
 		]
 	]) {
-		const material = surfaces.lightStrip();
-		material.color.setHex(color);
+		const material = width < 1 ? surfaces.lightStrip() : strips(surfaces.interior(width === 4));
+		material.color.setHex(width === 4 ? 5465210 : color);
 		const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, segments, 1, true).rotateX(Math.PI / 2), material);
 		mesh.position.z = z;
 		root.add(mesh);
 	}
 	for (const z of [-25.35, -45]) {
-		const wall = surfaces.lightStrip();
+		const wall = strips(surfaces.interior());
 		wall.color.setHex(dark);
 		const face = new THREE.Mesh(new THREE.RingGeometry(r - 4.5, r, segments), wall);
 		face.position.z = z;
@@ -571,7 +755,7 @@ function terminal(r, surfaces) {
 		for (const z of [-45.2, -44.8]) {
 			fittings.add(a, r - 2.1, z, 3.8, width * .78, .25, steel);
 			for (let j = 0; j < 5; j++) fittings.add(a, r - .7 - j * .65, z, .1, width * .74, .31, dark);
-			fittings.add(a, r - 4.1, z, .45, width * .87, .36, color);
+			lamps.add(a, r - 4.1, z, .45, width * .87, .36, color);
 		}
 		for (const side of [-1, 1]) {
 			const post = a + side * step * .41;
@@ -587,16 +771,21 @@ function terminal(r, surfaces) {
 			]) fittings.add(a + side * .66 / r, r - .11, z, .08, 1.7, .29, color, 0, -side * direction * .55);
 			const stack = a + side * step * .32;
 			for (const z of [-41, -29]) {
-				fittings.add(stack, r - .16, z, .32, 2.2, 5.4, dark);
-				fittings.add(stack, r - 1.32, z, 2, 2, 4.8, i % 2 ? 8558508 : 12162919);
-				for (const dz of [-1.6, 1.6]) fittings.add(stack, r - 1.32, z + dz, 2.08, 2.08, .18, color);
+				cargo.add(stack, r - .16, z, .32, 2.2, 5.4, dark);
+				cargo.add(stack, r - 1.32, z, 2, 2, 4.8, i % 2 ? 8558508 : 12162919);
+				for (const dz of [-1.6, 1.6]) cargo.add(stack, r - 1.32, z + dz, 2.08, 2.08, .18, color);
 			}
 		}
 		fittings.add(a, r - 4.18, -38, .35, width * .8, .38, color);
 		fittings.add(a, r - 4.18, -32, .35, width * .8, .38, color);
 	}
+	cargo.finish();
 	fittings.finish();
-	return root;
+	lamps.finish();
+	return {
+		root,
+		workers
+	};
 }
 // src/visuals/packages/habitats/rail.ts
 var ice = 7728127;
@@ -606,7 +795,7 @@ var white = 13886446;
 function freightRail(surfaces) {
 	const root = new THREE.Group(), line = new THREE.Group(), carrier = new THREE.Group();
 	root.add(line, carrier);
-	const body = batch(carrier, new THREE.BoxGeometry(), surfaces.lightStrip());
+	const body = batch(carrier, new THREE.BoxGeometry(), surfaces.coatedMetal());
 	for (const [r, z, length, color] of [
 		[
 			3,
@@ -639,7 +828,7 @@ function freightRail(surfaces) {
 			slate
 		]
 	]) {
-		const mat = surfaces.lightStrip();
+		const mat = color === ice ? surfaces.lightStrip() : surfaces.brushedSteel();
 		mat.color.setHex(color);
 		const module = new THREE.Mesh(new THREE.CylinderGeometry(r, r, length, 32).rotateX(Math.PI / 2), mat);
 		module.position.z = z;
@@ -657,14 +846,16 @@ function freightRail(surfaces) {
 		pivot.rotation.z = a;
 		pivot.add(car);
 		line.add(pivot);
-		const boxes = batch(car, new THREE.BoxGeometry(), surfaces.lightStrip());
+		const boxes = batch(car, new THREE.BoxGeometry(), surfaces.coatedMetal());
 		boxes.add(0, 0, 0, 6, 5, 1, slate);
-		boxes.add(0, 0, 1.9, 5.2, 4.4, 2.8, 12678720);
+		const load = batch(car, new THREE.BoxGeometry(), surfaces.matte());
+		load.add(0, 0, 1.9, 5.2, 4.4, 2.8, 12678720);
 		for (const x of [-2, 2]) {
 			boxes.add(0, x, 1.9, .3, 4.5, 3, gold);
 			boxes.add(0, x, -.5, 1.4, 5.2, .6, white);
 		}
 		boxes.add(0, 0, 3.38, 2.9, 3, .12, ice);
+		load.finish();
 		boxes.finish();
 		return car;
 	});
@@ -683,10 +874,10 @@ function freightRail(surfaces) {
 				span = end;
 				track = new THREE.Group();
 				line.add(track);
-				const beams = batch(track, new THREE.BoxGeometry(), surfaces.lightStrip());
+				const beams = batch(track, new THREE.BoxGeometry(), surfaces.coatedMetal());
 				for (const a of [0, Math.PI]) {
 					for (const offset of [-1.9, 1.9]) {
-						const rail = new THREE.Mesh(new THREE.BoxGeometry(end + 3, .45, .6), surfaces.lightStrip());
+						const rail = new THREE.Mesh(new THREE.BoxGeometry(end + 3, .45, .6), surfaces.brushedSteel());
 						rail.material.color.setHex(ice);
 						rail.position.set((end + 3) / 2 * Math.cos(a), offset, 31);
 						track.add(rail);
@@ -899,15 +1090,18 @@ function drumTemplate() {
 						name,
 						home: {
 							name: "Follow walker",
+							interior: true,
 							follow: true,
 							distance: -5,
 							path: (distance) => promenade(radius, angle, z, distance)
 						},
 						others: prefix ? [] : [{
 							name: "Fixed deck",
+							interior: true,
 							path: (distance) => promenade(radius, spin + Math.PI, 12.5, distance)
 						}, {
 							name: "High angle",
+							interior: true,
 							distance: -5,
 							pitch: -.62,
 							path: (distance) => promenade(radius, angle, z, distance, 4.5)
@@ -958,12 +1152,14 @@ function drumTemplate() {
 						name: "Storage",
 						home: {
 							name: "Follow walker",
+							interior: true,
 							follow: true,
 							distance: -5,
 							path: (distance) => promenade(selected, workerAngle, 12.5, distance)
 						},
 						others: [{
 							name: "Cargo aisle",
+							interior: true,
 							path: (distance) => promenade(selected, spin, 12.5, distance, 2.2)
 						}]
 					},
@@ -1009,6 +1205,7 @@ function drumTemplate() {
 						name: "Cargo",
 						home: {
 							name: "Receiving walker",
+							interior: true,
 							follow: true,
 							distance: -5,
 							path: (d) => aisle(workerAngle)(d)
@@ -1016,6 +1213,7 @@ function drumTemplate() {
 						others: [
 							{
 								name: "Dispatch walker",
+								interior: true,
 								follow: true,
 								distance: -5,
 								path: (d) => aisle(workerAngle + Math.PI)(d)
@@ -1036,10 +1234,12 @@ function drumTemplate() {
 							},
 							{
 								name: "Receiving",
+								interior: true,
 								path: aisle(Math.PI / 2)
 							},
 							{
 								name: "Dispatch",
+								interior: true,
 								path: aisle(-Math.PI / 2)
 							}
 						]

@@ -8180,6 +8180,108 @@ function setupStepPlayer() {
 	refresh();
 }
 // src/visuals/shared/materials.ts
+var shade = (shader) => {
+	const varyings = "varying vec2 surfaceUV; varying vec3 surfacePoint;\n";
+	shader.vertexShader = varyings + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+    surfaceUV = uv;
+    surfacePoint = position;`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
+    #if defined(DOUBLE_SIDED) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      // The shadow camera looks away from the Sun. On the inside of a
+      // cylinder Three's outward normal pushes the lookup behind the wall.
+      // Reverse just the bias when it increases light-space depth.
+      vec4 biasStep = directionalShadowMatrix[0] * vec4(
+        shadowWorldNormal * directionalLightShadows[0].shadowNormalBias, 0.0);
+      if (biasStep.z > 0.0) vDirectionalShadowCoord[0] -= 2.0 * biasStep;
+    #endif`);
+	shader.fragmentShader = varyings + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+    // Presets and instance colours are authored in display RGB.
+    diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(2.2));
+    vec2 border = min(surfaceUV, 1.0 - surfaceUV);
+    float edge = min(border.x, border.y);
+    vec2 pixel = fwidth(surfaceUV);
+    float aa = max(border.x < border.y ? pixel.x : pixel.y, 0.0001);
+    float bevel = (1.0 - smoothstep(0.0, 0.035 + aa, edge))
+                 * (1.0 - smoothstep(0.025, 0.15, aa));
+    #ifdef WALKWAY
+      // Fine anti-slip grooves fixed in deck space, filtered with distance.
+      float groove = surfacePoint.z * 90.0;
+      float grain = sin(groove) * (1.0 - smoothstep(0.4, 2.7, fwidth(groove)));
+      diffuseColor.rgb *= 1.0 + 0.018 * grain;
+    #endif
+    #ifdef PANEL
+      #ifdef USE_INSTANCING
+        // Recessed rim and brushed inset on individual painted panels.
+        diffuseColor.rgb *= 1.0 - 0.38 * bevel;
+      #else
+        // Metre-scale seams on large end plates and cylindrical shells.
+        float radius = length(surfacePoint.xy);
+        float arc = atan(surfacePoint.y, surfacePoint.x) / 6.2831853;
+        vec2 tile = vec2(arc * max(8.0, floor(radius / 4.0) * 4.0),
+                         (radius + surfacePoint.z) / 4.0);
+        vec2 footprint = max(fwidth(tile), vec2(0.0001));
+        vec2 seam = (1.0 - smoothstep(vec2(0.0), footprint + 0.012,
+                         abs(fract(tile + 0.5) - 0.5)))
+                    * (1.0 - smoothstep(vec2(0.02), vec2(0.12), footprint));
+        diffuseColor.rgb *= 1.0 - 0.38 * max(seam.x, seam.y);
+      #endif
+    #endif`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    #if defined(USE_INSTANCING) && (defined(PANEL) || defined(HULL))
+      // Round narrow panel edges in shading. Derivatives follow each
+      // instance's UV orientation and fade the bevel below pixel size.
+      vec2 inset = min(surfaceUV, 1.0 - surfaceUV);
+      vec2 slope = (1.0 - smoothstep(vec2(0.0), vec2(0.024), inset))
+                 * sign(surfaceUV - 0.5) * (1.0 - smoothstep(vec2(0.01),vec2(0.06),pixel));
+      vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+      vec3 t = cross(dy,normal), b = cross(normal,dx);
+      vec3 uDir = t * dFdx(surfaceUV.x) + b * dFdy(surfaceUV.x);
+      vec3 vDir = t * dFdx(surfaceUV.y) + b * dFdy(surfaceUV.y);
+      normal = normalize(normal + 0.34 * (slope.x * uDir / max(length(uDir),1e-12)
+                                       + slope.y * vDir / max(length(vDir),1e-12)));
+    #endif`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+    float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+    float rim = grazing * grazing * grazing;
+    #if NUM_DIR_LIGHTS > 0
+      // Approximate scattered sunlight from nearby surfaces. This term
+      // follows the same source and disappears at zero brightness.
+      vec3 sun = directionalLights[0].color;
+      float wrap = 0.5 + 0.5 * dot(normal, directionalLights[0].direction);
+      reflectedLight.indirectDiffuse += sun * diffuseColor.rgb *
+        (vec3(0.018, 0.024, 0.038) + 0.028 * wrap * wrap);
+      #ifndef HULL
+      reflectedLight.indirectSpecular += sun * metalness * vec3(0.34, 0.55, 0.76) *
+        (rim * (1.0 - roughness) * 0.095 + bevel * metalness * 0.032);
+      #endif
+      #ifdef INTERIOR
+        // Interior exposure preserves the contrast of grazing sunlight.
+        reflectedLight.directDiffuse *= 2.1;
+        reflectedLight.directSpecular *= 1.45;
+        #if defined(USE_SHADOWMAP) && !defined(WINDOWED)
+          // No direct sunlight beyond the shadow map in closed bays.
+          vec2 mapEdge = abs(2.0 * vDirectionalShadowCoord[0].xy / vDirectionalShadowCoord[0].w - 1.0);
+          float coverage = 1.0 - smoothstep(0.88, 1.0, max(mapEdge.x, mapEdge.y));
+          reflectedLight.directDiffuse *= coverage;
+          reflectedLight.directSpecular *= coverage;
+        #endif
+      #endif
+      #ifdef WALKWAY
+        float openness = smoothstep(0.0, 0.31, border.y);
+        reflectedLight.indirectDiffuse *= 0.48 + 0.52 * openness;
+      #endif
+    #endif
+    #ifdef GLAZING
+      float pane = smoothstep(0.012, 0.028 + aa, abs(surfaceUV.x - 0.5));
+      totalEmissiveRadiance += diffuseColor.rgb * (0.075 + surfaceUV.y * 0.17)
+        * pane * (1.0 - bevel) * (1.0 - 0.65 * rim);
+    #endif
+    #ifdef LAMP
+      totalEmissiveRadiance += diffuseColor.rgb * (0.61 - 0.34 * bevel);
+    #endif`).replace("#include <tonemapping_fragment>", `// Filmic highlight shoulder, followed by display encoding. Leave the
+    // separately rendered space backdrop and scientific overlays untouched.
+    vec3 x = max(gl_FragColor.rgb, vec3(0.0));
+    vec3 film = (x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14);
+    gl_FragColor.rgb = pow(clamp(film, 0.0, 1.0), vec3(1.0/2.2));
+    #include <tonemapping_fragment>`);
+};
 function surfaceLibrary() {
 	const textures = /* @__PURE__ */ new Map();
 	function map(name, paint) {
@@ -8194,36 +8296,59 @@ function surfaceLibrary() {
 		textures.set(name, texture);
 		return texture;
 	}
+	function finish(roughness, metalness, feature) {
+		const material = new THREE.MeshStandardMaterial({
+			roughness,
+			metalness,
+			side: THREE.DoubleSide
+		});
+		if (feature) material.defines[feature] = 1;
+		material.onBeforeCompile = shade;
+		return material;
+	}
 	return {
-		paintedMetal: () => new THREE.MeshPhongMaterial({
-			shininess: 36,
-			specular: 8879218,
-			side: THREE.DoubleSide,
-			map: map("painted-metal", (ctx) => {
-				ctx.fillStyle = "#eeeef1";
-				ctx.fillRect(0, 0, 128, 128);
-				ctx.strokeStyle = "#747882";
-				ctx.lineWidth = 2;
-				ctx.strokeRect(1, 1, 126, 126);
-				ctx.fillStyle = "#636873";
-				for (const x of [6, 120]) for (const y of [6, 120]) ctx.fillRect(x, y, 2, 2);
-			})
-		}),
-		warmGlass: () => new THREE.MeshBasicMaterial({
-			transparent: true,
-			opacity: .92,
-			map: map("warm-glass", (ctx) => {
-				const g = ctx.createLinearGradient(0, 0, 0, 128);
-				g.addColorStop(0, "#735444");
-				g.addColorStop(.5, "#ffffef");
-				g.addColorStop(1, "#ffaca1");
-				ctx.fillStyle = g;
-				ctx.fillRect(0, 0, 128, 128);
-				ctx.fillStyle = "#373942";
-				ctx.fillRect(62, 0, 4, 128);
-			})
-		}),
-		lightStrip: () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+		paintedMetal: () => {
+			const material = new THREE.MeshPhongMaterial({
+				shininess: 36,
+				specular: 8879218,
+				side: THREE.DoubleSide,
+				map: map("painted-metal", (ctx) => {
+					ctx.fillStyle = "#eeeef1";
+					ctx.fillRect(0, 0, 128, 128);
+					ctx.strokeStyle = "#747882";
+					ctx.lineWidth = 2;
+					ctx.strokeRect(1, 1, 126, 126);
+					ctx.fillStyle = "#636873";
+					for (const x of [6, 120]) for (const y of [6, 120]) ctx.fillRect(x, y, 2, 2);
+				})
+			});
+			material.onBeforeCompile = shade;
+			material.defines = {
+				...material.defines,
+				HULL: 1
+			};
+			return material;
+		},
+		coatedMetal: () => finish(.29, .73, "PANEL"),
+		brushedSteel: () => finish(.23, .84),
+		matte: () => finish(.89, .01),
+		interior: (walkway = false) => {
+			const mat = finish(walkway ? .32 : .66, walkway ? .12 : .01);
+			mat.defines.INTERIOR = 1;
+			if (walkway) mat.defines.WALKWAY = 1;
+			return mat;
+		},
+		warmGlass: () => {
+			const glass = finish(.16, .24, "GLAZING");
+			glass.transparent = true;
+			glass.opacity = .92;
+			return glass;
+		},
+		lightStrip: () => {
+			const strip = finish(.6, .05, "LAMP");
+			strip.userData.castShadow = false;
+			return strip;
+		},
 		dispose() {
 			textures.forEach((t) => t.dispose());
 			textures.clear();
@@ -8293,18 +8418,51 @@ function fitDistance(radius, verticalFov, aspect) {
 	const halfAngle = Math.atan(Math.tan(verticalFov * Math.PI / 360) * Math.min(1, aspect));
 	return radius * 1.1 / Math.sin(halfAngle);
 }
+function enclosingBounds(spheres) {
+	if (!spheres.length) return {
+		x: 0,
+		y: 0,
+		z: 0,
+		radius: 0
+	};
+	function midpoint(axis) {
+		let lo = Infinity, hi = -Infinity;
+		for (const { center, radius } of spheres) {
+			lo = Math.min(lo, center[axis] - radius);
+			hi = Math.max(hi, center[axis] + radius);
+		}
+		return (lo + hi) / 2;
+	}
+	const x = midpoint("x"), y = midpoint("y"), z = midpoint("z");
+	let radius = 0;
+	for (const s of spheres) radius = Math.max(radius, Math.hypot(x - s.center.x, y - s.center.y, z - s.center.z) + s.radius);
+	return {
+		x,
+		y,
+		z,
+		radius
+	};
+}
 // src/visuals/core/viewer.ts
 function createViewer() {
 	const world = new THREE.Scene();
 	const light = new THREE.DirectionalLight();
 	const target = new THREE.Vector3();
-	world.add(light);
+	world.add(light, light.target);
+	light.castShadow = true;
+	light.shadow.mapSize.set(2048, 2048);
+	light.shadow.bias = -4e-6;
 	let renderer;
 	const skies = /* @__PURE__ */ new Map();
 	return {
 		world,
 		renderer() {
-			return renderer ??= new THREE.WebGLRenderer({ antialias: true });
+			if (!renderer) {
+				renderer = new THREE.WebGLRenderer({ antialias: true });
+				renderer.shadowMap.enabled = true;
+				renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+			}
+			return renderer;
 		},
 		illuminate(sky, renderer, source, main, w, h) {
 			light.intensity = main?.visible ? main.intensity : 0;
@@ -8314,14 +8472,27 @@ function createViewer() {
 				light.color.copy(main.color);
 			}
 			world.background = null;
-			if (!sky) return;
-			const background = skies.get(sky) ?? sky();
-			skies.set(sky, background);
-			background.update(renderer, source, light, w, h);
-			world.background = background.texture;
+			if (sky) {
+				const background = skies.get(sky) ?? sky();
+				skies.set(sky, background);
+				background.update(renderer, source, light, w, h);
+				world.background = background.texture;
+			}
+		},
+		focusShadows(center, radius, depth) {
+			light.target.position.copy(center);
+			light.position.multiplyScalar(depth).add(center);
+			const cam = light.shadow.camera;
+			cam.left = cam.bottom = -radius;
+			cam.right = cam.top = radius;
+			cam.near = depth * .001;
+			cam.far = depth * 2;
+			light.shadow.normalBias = 1.65 * radius / 1024;
+			cam.updateProjectionMatrix();
 		},
 		dispose() {
 			skies.forEach((sky) => sky.dispose());
+			light.shadow.dispose();
 			renderer?.dispose();
 		}
 	};
@@ -8374,6 +8545,14 @@ function mountViewer({ state, unit }, objects, assets) {
 	host.append(hint);
 	hint.id = "visual-hint";
 	const { world } = assets;
+	function modelBounds(active) {
+		const { x, y, z, radius } = enclosingBounds(active.map((o) => o.bounds().clone().applyMatrix4(o.root.matrixWorld)));
+		return {
+			center: new THREE.Vector3(x, y, z),
+			radius
+		};
+	}
+	const focus = new THREE.Vector3();
 	const models = new THREE.Group();
 	models.scale.setScalar(unit);
 	world.add(models);
@@ -8478,12 +8657,9 @@ function mountViewer({ state, unit }, objects, assets) {
 		const cam = state.camera;
 		if (!cam || flight) return;
 		models.updateMatrixWorld(true);
-		const spheres = objects.filter((o) => o.root.visible).map((o) => o.bounds().clone().applyMatrix4(o.root.matrixWorld));
-		if (!spheres.length) return;
-		const box = new THREE.Box3();
-		for (const sphere of spheres) box.union(sphere.getBoundingBox(new THREE.Box3()));
-		const center = box.getCenter(new THREE.Vector3());
-		const radius = Math.max(...spheres.map((s) => center.distanceTo(s.center) + s.radius));
+		const active = objects.filter((o) => o.root.visible);
+		if (!active.length) return;
+		const { center, radius } = modelBounds(active);
 		if (!(radius > 0 && Number.isFinite(radius))) return;
 		let distance = radius * 2;
 		if (cam instanceof THREE.OrthographicCamera) {
@@ -8589,6 +8765,24 @@ function mountViewer({ state, unit }, objects, assets) {
 		camera.matrixWorldNeedsUpdate = true;
 		camera.projectionMatrix.copy(source.projectionMatrix);
 		assets.illuminate(visible.find((o) => o.sky)?.sky, renderer, source, state.mainDirLight ?? void 0, w, h);
+		models.updateMatrixWorld(true);
+		const interior = progress > .95 && preset?.interior;
+		models.traverseVisible((mesh) => {
+			if (!(mesh instanceof THREE.Mesh)) return;
+			mesh.receiveShadow = true;
+			mesh.castShadow = !mesh.material.transparent && mesh.material.userData?.castShadow !== false;
+		});
+		const shadowBounds = modelBounds(visible);
+		const extent = Math.max(unit, shadowBounds.radius);
+		focus.copy(shadowBounds.center);
+		let radius = extent;
+		const reach = interior ? 32 : 90;
+		if (progress > 0 && extent > reach * unit) {
+			const zoom = THREE.MathUtils.smoothstep(progress, .7, 1);
+			focus.set(0, 0, -(interior ? 12 : 40) * unit).applyMatrix4(source.matrixWorld).lerp(shadowBounds.center, 1 - zoom);
+			radius = THREE.MathUtils.lerp(extent, reach * unit, zoom);
+		}
+		assets.focusShadows(focus, radius, 2 * extent + focus.distanceTo(shadowBounds.center));
 		renderer.render(world, camera);
 		camera.matrixAutoUpdate = true;
 	};

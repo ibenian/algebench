@@ -86,6 +86,7 @@ export function drumTemplate(): Template {
             name,
             home: {
               name: "Follow walker",
+              interior: true,
               follow: true,
               distance: -5,
               path: (distance) => promenade(radius, angle, z, distance),
@@ -95,11 +96,13 @@ export function drumTemplate(): Template {
               : [
                   {
                     name: "Fixed deck",
+                    interior: true,
                     path: (distance) =>
                       promenade(radius, spin + Math.PI, 12.5, distance),
                   },
                   {
                     name: "High angle",
+                    interior: true,
                     distance: -5,
                     pitch: -0.62,
                     path: (distance) =>
@@ -158,6 +161,7 @@ export function drumTemplate(): Template {
             name: "Storage",
             home: {
               name: "Follow walker",
+              interior: true,
               follow: true,
               distance: -5,
               path: (distance) =>
@@ -166,6 +170,7 @@ export function drumTemplate(): Template {
             others: [
               {
                 name: "Cargo aisle",
+                interior: true,
                 path: (distance) =>
                   promenade(selected, spin, 12.5, distance, 2.2),
               },
@@ -236,6 +241,7 @@ export function drumTemplate(): Template {
             name: "Cargo",
             home: {
               name: "Receiving walker",
+              interior: true,
               follow: true,
               distance: -5,
               path: (d) => aisle(workerAngle)(d),
@@ -243,6 +249,7 @@ export function drumTemplate(): Template {
             others: [
               {
                 name: "Dispatch walker",
+                interior: true,
                 follow: true,
                 distance: -5,
                 path: (d) => aisle(workerAngle + Math.PI)(d),
@@ -255,8 +262,8 @@ export function drumTemplate(): Template {
               },
               { name: "Entry approach", path: approach(false) },
               { name: "Exit approach", path: approach(true) },
-              { name: "Receiving", path: aisle(Math.PI / 2) },
-              { name: "Dispatch", path: aisle(-Math.PI / 2) },
+              { name: "Receiving", interior: true, path: aisle(Math.PI / 2) },
+              { name: "Dispatch", interior: true, path: aisle(-Math.PI / 2) },
             ],
           },
           dispose: () => model.root.removeFromParent(),
