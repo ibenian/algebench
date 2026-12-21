@@ -1,5 +1,6 @@
 import type { VisualBindings } from "/visuals/core/bindings.js";
 import { createBloom } from "/visuals/core/bloom.js";
+import { detailRadius, shadowCamera, shadowSize } from "/visuals/core/shadows.js";
 import type {
   Camera,
   DirectionalLight,
@@ -46,10 +47,17 @@ export function createViewer(environment: { value: Texture | null }) {
   const world = new THREE.Scene();
   const light = new THREE.DirectionalLight();
   const target = new THREE.Vector3();
-  world.add(light, light.target);
-  light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
-  light.shadow.bias = -0.000004;
+  // Three associates a shadow camera with a light. The second camera
+  // supplies depth only and never adds illumination.
+  const wide = new THREE.DirectionalLight(0xffffff, 0);
+  const sun = new THREE.Vector3();
+  const project = shadowCamera();
+  for (const source of [light, wide]) {
+    world.add(source, source.target);
+    source.castShadow = true;
+    source.shadow.mapSize.set(shadowSize, shadowSize);
+    source.shadow.bias = -0.000004;
+  }
   let renderer: WebGLRenderer | undefined;
   let bloom: ReturnType<typeof createBloom> | undefined;
   const skies = new Map<Sky, ReturnType<Sky>>();
@@ -91,17 +99,12 @@ export function createViewer(environment: { value: Texture | null }) {
     focusShadows(
       center: import("three").Vector3,
       radius: number,
-      depth: number,
+      bounds: import("three").Vector3,
+      extent: number,
     ) {
-      light.target.position.copy(center);
-      light.position.multiplyScalar(depth).add(center);
-      const cam = light.shadow.camera;
-      cam.left = cam.bottom = -radius;
-      cam.right = cam.top = radius;
-      cam.near = depth * 0.001;
-      cam.far = depth * 2;
-      light.shadow.normalBias = (1.65 * radius) / 1024;
-      cam.updateProjectionMatrix();
+      sun.copy(light.position);
+      project(light, sun, center, radius, 2 * extent + center.distanceTo(bounds));
+      project(wide, sun, bounds, extent * 1.01, 2 * extent);
     },
     bloom(w: number, h: number) {
       if (renderer && THREE.FramebufferTexture)
@@ -111,6 +114,7 @@ export function createViewer(environment: { value: Texture | null }) {
       bloom?.dispose();
       skies.forEach((sky) => sky.dispose());
       light.shadow.dispose();
+      wide.shadow.dispose();
       renderer?.dispose();
     },
   };
@@ -474,22 +478,26 @@ export function mountViewer(
     });
     const shadowBounds = modelBounds(visible);
     const extent = Math.max(unit, shadowBounds.radius);
-    focus.copy(shadowBounds.center);
-    let radius = extent;
+    focus.copy(state.controls?.target ?? shadowBounds.center);
+    const projection = source.projectionMatrix.elements;
+    let radius = detailRadius(extent, unit, source.position.distanceTo(focus),
+      projection[0] ?? 1, projection[5] ?? 1, projection[15] === 1);
+    if (radius >= extent) focus.copy(shadowBounds.center);
     const reach = interior ? 32 : 90;
-    if (progress > 0 && extent > reach * unit) {
+    if (progress > 0) {
       // Resolve sub-metre rail details without allocating a station-sized map.
       const zoom = THREE.MathUtils.smoothstep(progress, 0.7, 1);
+      const orbitFocus = focus.clone();
       focus
         .set(0, 0, -(interior ? 12 : 40) * unit)
         .applyMatrix4(source.matrixWorld)
-        .lerp(shadowBounds.center, 1 - zoom);
-      radius = THREE.MathUtils.lerp(extent, reach * unit, zoom);
+        .lerp(orbitFocus, 1 - zoom);
+      radius = THREE.MathUtils.lerp(radius, Math.min(extent, reach * unit), zoom);
     }
     assets.focusShadows(
       focus,
       radius,
-      2 * extent + focus.distanceTo(shadowBounds.center),
+      shadowBounds.center, extent,
     );
     renderer.render(world, camera);
     assets.bloom(w, h);

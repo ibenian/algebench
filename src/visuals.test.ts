@@ -1,3 +1,4 @@
+import { detailRadius, shadowSize } from "/visuals/core/shadows.js";
 import {
   cameraChoices,
   fitDistance,
@@ -247,4 +248,16 @@ test("the full shadow map encloses concentric rings and an offset loading dock",
     ]),
     { ...center, x: 3, radius: 5 },
   );
+});
+
+test("orbit shadows resolve rail widths and stabilize across small zoom changes", () => {
+  const radius = (distance: number) => detailRadius(1011, 1, distance, 1, 1.3, false);
+  assert.ok(0.45 / (2 * radius(2200) / shadowSize) > 2);
+  assert.ok(0.45 / (2 * radius(130) / shadowSize) > 2.5);
+  assert.equal(radius(130), radius(132));
+  assert.ok(radius(60) < radius(130));
+  assert.equal(radius(10), 32);
+  assert.equal(detailRadius(20, 1, 80, 1, 1, false), 20);
+  assert.equal(detailRadius(1.011, 0.001, 0.06, 1, 1.3, false), 0.064);
+  assert.equal(detailRadius(1011, 1, 2000, 1/60, 1/50, true), 64);
 });

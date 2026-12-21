@@ -1,4 +1,5 @@
 import type { MeshStandardMaterial } from "three";
+import { adaptiveLighting } from "/visuals/core/shadows.js";
 
 // Keep Three's instancing, normal transforms and physical lighting. Add
 // object-local surface detail so it stays attached through spin and travel.
@@ -21,6 +22,11 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
       vec4 biasStep = directionalShadowMatrix[0] * vec4(
         shadowWorldNormal * directionalLightShadows[0].shadowNormalBias, 0.0);
       if (biasStep.z > 0.0) vDirectionalShadowCoord[0] -= 2.0 * biasStep;
+      #if NUM_DIR_LIGHT_SHADOWS > 1
+        biasStep = directionalShadowMatrix[1] * vec4(
+          shadowWorldNormal * directionalLightShadows[1].shadowNormalBias, 0.0);
+        if (biasStep.z > 0.0) vDirectionalShadowCoord[1] -= 2.0 * biasStep;
+      #endif
     #endif`,
     );
   shader.fragmentShader =
@@ -30,6 +36,7 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
     // already produces display colours and shares this renderer.
     "#include <tonemapping_pars_fragment>\n" +
     shader.fragmentShader
+      .replace("#include <lights_fragment_begin>", adaptiveLighting(THREE.ShaderChunk.lights_fragment_begin))
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
