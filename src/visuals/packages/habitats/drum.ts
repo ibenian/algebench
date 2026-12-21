@@ -3,6 +3,7 @@ import { ceilingStrips } from "/visuals/packages/habitats/strips.js";
 import { suitedWalker } from "/visuals/packages/habitats/walker.js";
 import { batch } from "/visuals/shared/parts.js";
 import { beacons } from "/visuals/shared/beacons.js";
+import { rimLighting } from "/visuals/packages/habitats/rim-light.js";
 const tau = 2 * Math.PI;
 export function drum(
   R: number,
@@ -36,7 +37,8 @@ export function drum(
     if (i % 2 === 0) markers.add(a, R + 11, 0, color);
   }
   markers.finish();
-  const rimGlow = beacons(root, true);
+  const illumination = rimLighting(R + 10, N, count, options.accent ?? 0xb6eaff);
+  illumination.apply(metal);
   glow.defines.RIM_LIGHT = 1;
   const daylight = drumDaylight(R, N);
   const strips = ceilingStrips(R - 5.88, 12.5, 2);
@@ -59,7 +61,7 @@ export function drum(
         ? indoor(r > R - 1)
         : r === R
           ? indoor()
-          : surfaces.paintedMetal();
+          : r >= R + 10 ? illumination.apply(surfaces.paintedMetal()) : surfaces.paintedMetal();
     // The solid floor blocks light from outside. Keep its sun-facing
     // interior out of the depth pass to prevent grazing-angle self-shadow.
     if (r === R || (parent === deck && r > R - 0.1)) mat.shadowSide = THREE.FrontSide;
@@ -136,7 +138,6 @@ export function drum(
         panels.add(a, R + 10.1, side * 16, 0.65, w * 0.6, 3, dark);
     }
     panels.add(a, R + 10.01, 0, 0.1, w, 5, dark);
-    if (i % 7 !== 0) rimGlow.add(a, R + 10.32, 0, 0xffa448);
     for (const z of [-1, 1])
       lights.add(
         a,
@@ -148,7 +149,6 @@ export function drum(
         i % 7 === 0 ? 0x694a37 : gold,
       );
   }
-  rimGlow.finish();
   const ports = new THREE.Group();
   if (!options.sharedHub) {
     if (options.accent !== undefined) {
@@ -267,6 +267,7 @@ export function drum(
     deck,
     walker,
     daylight,
+    illumination,
     windows,
     ports,
   };

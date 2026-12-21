@@ -1,4 +1,5 @@
 import type { VisualBindings } from "/visuals/core/bindings.js";
+import { createBloom } from "/visuals/core/bloom.js";
 import type {
   Camera,
   DirectionalLight,
@@ -49,6 +50,7 @@ export function createViewer() {
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.bias = -0.000004;
   let renderer: WebGLRenderer | undefined;
+  let bloom: ReturnType<typeof createBloom> | undefined;
   const skies = new Map<Sky, ReturnType<Sky>>();
   return {
     world,
@@ -98,7 +100,12 @@ export function createViewer() {
       light.shadow.normalBias = (1.65 * radius) / 1024;
       cam.updateProjectionMatrix();
     },
+    bloom(w: number, h: number) {
+      if (renderer && THREE.FramebufferTexture)
+        (bloom ??= createBloom()).render(renderer, w, h);
+    },
     dispose() {
+      bloom?.dispose();
       skies.forEach((sky) => sky.dispose());
       light.shadow.dispose();
       renderer?.dispose();
@@ -482,6 +489,7 @@ export function mountViewer(
       2 * extent + focus.distanceTo(shadowBounds.center),
     );
     renderer.render(world, camera);
+    assets.bloom(w, h);
 
     camera.matrixAutoUpdate = true;
   };

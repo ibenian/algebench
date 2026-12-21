@@ -188,7 +188,7 @@ function ceilingStrips(radius, z, halfGap = 0, spacing = 0, workLights) {
 	};
 }
 // src/visuals/shared/beacons.ts
-function beacons(parent, strip = false) {
+function beacons(parent) {
 	const fixtures = [];
 	return {
 		add(angle, radius, z, tint) {
@@ -206,13 +206,9 @@ function beacons(parent, strip = false) {
 				transparent: true,
 				depthWrite: false,
 				blending: THREE.AdditiveBlending,
-				uniforms: {
-					viewportSize: { value: size },
-					strip: { value: strip }
-				},
+				uniforms: { viewportSize: { value: size } },
 				vertexShader: `
           uniform vec2 viewportSize;
-          uniform bool strip;
           varying vec3 glow;
           varying vec2 offset;
           void main() {
@@ -221,25 +217,16 @@ function beacons(parent, strip = false) {
             gl_Position = projectionMatrix * center;
             float pixelsPerMeter = 0.5 * viewportSize.y * length(modelMatrix[0].xyz)
               * projectionMatrix[1][1] / max(gl_Position.w, 0.00001);
-            float radius = clamp(14.0 + pixelsPerMeter, 14.0, 42.0);
+            float radius = clamp(0.26 * pixelsPerMeter, 1.35, 18.0);
             glow = instanceColor;
-            if (strip) {
-              // Neighboring emitters merge in the distance. Reduce the
-              // individual halo in proportion to projected panel spacing.
-              radius = clamp(4.8 * pixelsPerMeter, 5.0, 110.0);
-              glow *= min(1.0, 4.8 * pixelsPerMeter / radius);
-            }
             gl_Position.xy += offset * (2.0 * radius / viewportSize) * gl_Position.w;
           }`,
 				fragmentShader: `
-          uniform bool strip;
           varying vec3 glow;
           varying vec2 offset;
           void main() {
             float r2 = dot(offset,offset);
-            vec3 light = strip
-              ? glow * (0.44*exp(-4.0*r2) + 0.6*exp(-16.0*r2))
-              : glow * (0.62*exp(-4.0*r2) + 1.5*exp(-23.0*r2)) + vec3(exp(-55.0*r2));
+            vec3 light = (glow + vec3(0.22)) * (1.0 - smoothstep(0.15,1.0,r2));
             gl_FragColor = vec4(light, 1.0);
           }`
 			});
@@ -253,6 +240,90 @@ function beacons(parent, strip = false) {
 				renderer.getDrawingBufferSize(size);
 			};
 			parent.add(mesh);
+		}
+	};
+}
+// src/visuals/packages/habitats/rim-light.ts
+function rimLighting(radius, bays, count, tint) {
+	const layout = new THREE.Vector4(radius, bays, count, 0);
+	const color = new THREE.Color(tint);
+	return {
+		update(spin) {
+			layout.w = spin;
+		},
+		apply(surface) {
+			const base = surface.onBeforeCompile;
+			surface.defines = {
+				...surface.defines,
+				RIM_RECEIVER: 1
+			};
+			surface.onBeforeCompile = function(shader, renderer) {
+				base.call(surface, shader, renderer);
+				shader.uniforms.rimLayout = { value: layout };
+				shader.uniforms.markerColor = { value: color };
+				shader.vertexShader = "varying vec3 hullPoint;\n" + shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+          vec4 hullLocal = vec4(transformed,1.);
+          #ifdef USE_INSTANCING
+            hullLocal = instanceMatrix * hullLocal;
+          #endif
+          hullPoint = (modelMatrix * hullLocal).xyz / length(modelMatrix[0].xyz);`);
+				shader.fragmentShader = `
+          varying vec3 hullPoint;
+          uniform vec4 rimLayout;
+          uniform vec3 markerColor;
+          // Incident light from a small fixture with a finite emitting area.
+          vec3 spill(vec3 sourcePoint, vec3 radiance, vec3 n, vec3 eye, vec3 albedo) {
+            vec3 delta = sourcePoint - hullPoint;
+            float d2 = dot(delta,delta);
+            vec3 l = mat3(viewMatrix) * delta * inversesqrt(max(d2,0.0001));
+            float cosine = max(0.,dot(n,l));
+            float gloss = pow(max(0.,dot(reflect(-l,n),eye)),36.);
+            return radiance * cosine * (albedo + 0.42*gloss) *
+              (1.-smoothstep(36.,100.,d2)) / (1.+d2);
+          }
+        ` + shader.fragmentShader.replace("#include <lights_fragment_end>", `
+          #include <lights_fragment_end>
+          float shell = rimLayout.x;
+          float radial = length(hullPoint.xy);
+          float height = abs(hullPoint.z);
+          if (radial > shell - 11.) {
+            float angle = mod(atan(hullPoint.y,hullPoint.x)-rimLayout.w, 6.283185307);
+            vec3 eye = normalize(vViewPosition);
+            if (height < 11. && radial > shell - 0.5) {
+              // The two rows are short linear sources. Sample the closest
+              // point along each lit bar, including the gap every seventh bay.
+              float pitch = 6.283185307 / rimLayout.y;
+              float index = floor(angle/pitch + 0.5);
+              for (int k=-1; k<=1; k++) {
+                float bay = mod(index+float(k),rimLayout.y);
+                if (mod(bay,7.) < 0.5) continue;
+                float a = bay*pitch + rimLayout.w;
+                vec2 axis = vec2(cos(a),sin(a));
+                vec2 along = vec2(-axis.y,axis.x);
+                float extent = 0.38*shell*pitch;
+                vec2 bar = (shell+0.17)*axis + along*clamp(dot(hullPoint.xy,along),-extent,extent);
+                for (int row=-1; row<=1; row+=2) {
+                  vec3 sourcePoint = vec3(bar,float(row));
+                  reflectedLight.indirectDiffuse += spill(sourcePoint,vec3(9.,4.1,1.25),
+                    normal,eye,diffuseColor.rgb);
+                }
+              }
+            }
+            if (height > 24.8 || (height < 10. && radial > shell-0.5)) {
+              float stepAngle = 6.283185307 / rimLayout.z;
+              float index = floor(angle/stepAngle+0.5);
+              float a = index*stepAngle + rimLayout.w;
+              bool side = height > 24.8;
+              if (side || mod(index,2.) < 0.5) {
+                vec3 lamp = vec3(vec2(cos(a),sin(a))*(side ? shell-1. : shell+1.),
+                                 side ? sign(hullPoint.z)*25.8 : 0.);
+                vec3 tint = mod(index,4.) < 0.5 ? vec3(1.,0.286,0.14) : markerColor;
+                reflectedLight.indirectDiffuse += spill(lamp, 6.*tint*tint, normal,eye,diffuseColor.rgb);
+              }
+            }
+          }`);
+			};
+			return surface;
 		}
 	};
 }
@@ -276,14 +347,15 @@ function drum(R, surfaces, options = {}) {
 		if (i % 2 === 0) markers.add(a, R + 11, 0, color);
 	}
 	markers.finish();
-	const rimGlow = beacons(root, true);
+	const illumination = rimLighting(R + 10, N, count, options.accent ?? 11987711);
+	illumination.apply(metal);
 	glow.defines.RIM_LIGHT = 1;
 	const daylight = drumDaylight(R, N);
 	const strips = ceilingStrips(R - 5.88, 12.5, 2);
 	const indoor = (floor = false) => daylight.apply(strips(surfaces.interior(floor)));
 	function ring(r, z, w, c, lit = false, parent = root) {
 		const geo = new THREE.CylinderGeometry(r, r, w, segments, 1, true).rotateX(Math.PI / 2);
-		const mat = lit ? surfaces.lightStrip() : parent === deck ? indoor(r > R - 1) : r === R ? indoor() : surfaces.paintedMetal();
+		const mat = lit ? surfaces.lightStrip() : parent === deck ? indoor(r > R - 1) : r === R ? indoor() : r >= R + 10 ? illumination.apply(surfaces.paintedMetal()) : surfaces.paintedMetal();
 		if (r === R || parent === deck && r > R - .1) mat.shadowSide = THREE.FrontSide;
 		mat.color.setHex(c);
 		const mesh = new THREE.Mesh(geo, mat);
@@ -328,10 +400,8 @@ function drum(R, surfaces, options = {}) {
 			if (i % 3 === 0) panels.add(a, R + 10.1, side * 16, .65, w * .6, 3, dark);
 		}
 		panels.add(a, R + 10.01, 0, .1, w, 5, dark);
-		if (i % 7 !== 0) rimGlow.add(a, R + 10.32, 0, 16753736);
 		for (const z of [-1, 1]) lights.add(a, R + 10.11, z, .12, w * .76, 1.35, i % 7 === 0 ? 6900279 : gold);
 	}
-	rimGlow.finish();
 	const ports = new THREE.Group();
 	if (!options.sharedHub) {
 		if (options.accent !== void 0) {
@@ -430,6 +500,7 @@ function drum(R, surfaces, options = {}) {
 		deck,
 		walker,
 		daylight,
+		illumination,
 		windows,
 		ports
 	};
@@ -476,6 +547,7 @@ function rotatingDrum(surfaces, options) {
 			const walk = observerAngle - spin;
 			model.root.rotation.z = spin;
 			model.daylight.update(spin);
+			model.illumination.update(spin);
 			placeWalker(model.walker, R, walk, z);
 			model.ports.visible = showPorts;
 			model.deck.visible = interior > .35;
