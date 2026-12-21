@@ -10,6 +10,8 @@ export interface IllustrationPrompt {
     description: string;
     /** The request sent to the diagram expert (hidden from the learner). */
     prompt: string;
+    /** It sums up the whole scene, not the open file: the scene's text and every step go with it (`sceneDigest`). */
+    wholeScene?: boolean;
 }
 
 /** The key on an illustration made in the Code panel holding the request it was drawn from (its topic, then the
@@ -51,6 +53,8 @@ export const ILLUSTRATION_PROMPTS: IllustrationPrompt[] = [
         prompt: 'A "recognizing similar problems" diagram, as one item of kind "decision" read top down. The root is this problem, its question naming it and its core in at most about 70 characters ("Rate limiter: at most k events in any window"). Under it, one question node per underlying pattern, technique or structural property it rests on (at most two), naming the pattern and what stays invariant wherever it appears ("Sliding window · invariant: only the last W matter"). Each branch from a pattern is labelled with the clue that gives the pattern away in another problem ("\'in the last k\'", "events in time order"), and leads to a leaf for that other problem, ideally from a different domain: "choose" its name (a well-known problem, with its LeetCode number when it has one), "time" and "space" of the solution there, and "why" in about eight words what changes and how the technique is adapted. Use the "good" tone for a leaf solved by the technique almost unchanged and the "warn" tone for one that needs a real adaptation; say so in the caption. Four or five leaves in all, every label short: the diagram must fit a narrow panel.'},
     {label: 'Generate mnemonic', description: 'The recipe\'s key steps as plain questions to ask yourself, to recall it',
         prompt: 'A mnemonic card for this code\'s recipe, in the plainest first-principles words. One group with "frame": true and "layout": "column", titled with the problem\'s name. First a "text" item of size "lg": a short hook in everyday words ("Too fast? Refuse. Otherwise go."). Under it, one box per key step, in order, three to six, each a simple question a beginner asks themselves. Ask about the meaning, never the mechanics: what the step is for in the world the code models, not which number is compared with which. "Has this user used up their burst?", not "Does the difference exceed the tolerance?"; "Which item has gone unused longest?", not "What is at the list\'s tail?". Its title the question in at most about eight words; its text the answer, saying what it means and, after it, the value that tells it by the code\'s own name, at most about 60 characters ("Yes if they are a full burst ahead: refuse", "The one at the tail of the list"). Words only, never an expression or a function call; no jargon: as you would explain it to a friend. Give the step easiest to get wrong the "warn" tone. Every label short: the card must fit a narrow panel.'},
+    {label: 'Cheat sheet', wholeScene: true, description: 'A one-page infographic: each case of the topic in its own panel, side by side',
+        prompt: 'A cheat sheet (infographic): every case of the topic in its own panel, side by side, to compare at a glance. "layout": "column": a "text" of size "lg" (title and hook), a "text" of size "sm" (what the sheet shows), then a group with "layout": "grid", "columns": 3 of four to six panels. A panel is a group with "frame": true, "layout": "column", "title" numbering and naming the case ("1. Dirty write (WW)"), holding: a "text" of size "sm" with what happens; the same small example in every panel (two actors on shared data: a "row" group of the first actor\'s steps as a column of boxes numbered in the order they happen across both ("1. W A=10"), the shared data in the middle with the conflicting cell in the "bad" tone, the second actor\'s steps on the right, links from a step to the data it touches); a "row" group of two boxes, "Result" (what went wrong, with the values) in the "bad" tone and "Prevented by" in the "good" tone. Below the grid, at most three framed summary items (a table, a small graph, an ordered scale). Ids unique on the sheet (prefix with the panel: "p1-a"). Short words: a step a few characters, a box text at most about 60.'},
     {label: 'Flow diagram', description: 'The control flow: the branches and loops, step by step',
         prompt: 'A flow diagram (flowchart) of this code: its control flow from start to end. Each step is a box with what it does, each decision a pill box with its condition and labelled yes/no edges, each loop an edge back to where it starts. Use a directed graph or boxes in a column with links, top to bottom, with the code\'s own names.'},
 ];
@@ -78,7 +82,22 @@ export function illustrationTopic(path: string, ask: string): string {
         : `An illustration of ${path}: the one idea that makes this code work, as the kind of diagram that shows it best.`;
 }
 
+/** A scene as the expert reads it: its text, then each step's title and description, in at most `max` characters
+ *  (the text gets the room the steps leave). For a preset that sums up the whole scene (`wholeScene`). */
+export function sceneDigest(scene: {title?: string; markdown?: string; description?: string; steps?: {title?: string; description?: string}[]} | undefined, max = 7000): string {
+    if (!scene) return '';
+    const flat = (s: string | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
+    const steps = (scene.steps ?? []).map((st, i) => `${i + 1}. ${flat(st.title)}${st.description ? `: ${flat(st.description).slice(0, 300)}` : ''}`);
+    let list = steps.join('\n');
+    if (list.length > max / 2) list = list.slice(0, max / 2);
+    const text = flat(scene.markdown || scene.description).slice(0, Math.max(0, max - list.length - 40));
+    return [text && `The scene's text:\n${text}`, list && `Its steps:\n${list}`].filter(Boolean).join('\n\n');
+}
+
 /** The topic sent to the diagram expert for a preset: its request, focused by what the learner asked (if anything). */
 export function illustrationPresetTopic(preset: IllustrationPrompt, path: string, ask: string): string {
-    return `${preset.prompt}${ask ? ` Focus on: ${ask}.` : ''} It is of ${path}: use its own names, data and steps.`;
+    const of = preset.wholeScene
+        ? `It sums up the scene in the context, every case it teaches, with the scene's own examples and claims; ${path} is the code of one of them.`
+        : `It is of ${path}: use its own names, data and steps.`;
+    return `${preset.prompt}${ask ? ` Focus on: ${ask}.` : ''} ${of}`;
 }

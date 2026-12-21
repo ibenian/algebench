@@ -47,7 +47,7 @@ import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODE
 import type { CodeSection, StructureMode, SectionMap } from '/code-sections.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
 import { rememberVisual } from '/visual-identity.js';
-import { ILLUSTRATION_PROMPTS, ILLUSTRATION_KINDS, ILLUSTRATION_PROMPT_KEY, illustrationPresetTopic, illustrationTopic, type IllustrationPrompt } from '/illustration-prompts.js';
+import { ILLUSTRATION_PROMPTS, ILLUSTRATION_KINDS, ILLUSTRATION_PROMPT_KEY, illustrationPresetTopic, illustrationTopic, sceneDigest, type IllustrationPrompt } from '/illustration-prompts.js';
 import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
@@ -470,7 +470,7 @@ export function setupCodePanel(): void {
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         try{
             const topic=preset?illustrationPresetTopic(preset,file.path,ask):illustrationTopic(file.path,ask);
-            const context=[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`].join('\n');
+            const context=[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,...(preset?.wholeScene?[sceneDigest(scene as Parameters<typeof sceneDigest>[0])]:[])].join('\n');
             const made=await requestDiagram({topic,context,code:{path:file.path,lines:file.source.split('\n')},structure:file.structure,...(preset?{}:{kinds:ILLUSTRATION_KINDS})});
             if('reason' in made){label.textContent=`No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;dots.remove();return;}
             pending.remove();

@@ -25,6 +25,8 @@ NOTHING = "I couldn't draw a diagram of that."
 SCHEMA_PATH = Path(__file__).resolve().parents[4] / "schemas" / "lesson.schema.json"
 #: Problems told back to the model, at most this many.
 MAX_PROBLEMS = 12
+#: The longest text the renderer draws whole (src/structure/model.ts LIMITS.text): longer is cut with an ellipsis.
+MAX_TEXT = 160
 
 
 @cache
@@ -65,14 +67,36 @@ def _shape_ids(items) -> set[str]:
     return ids
 
 
+def _causes(e) -> list:
+    """The errors under a schema error that say what is wrong. A shape fails `oneOf` once per kind; the branch of its own
+    kind (the one whose `kind` matched) holds the real reason, looked into in turn."""
+    if e.validator != "oneOf" or not e.context:
+        return [e]
+    branches: dict = {}
+    for sub in e.context:
+        branches.setdefault(sub.relative_schema_path[0], []).append(sub)
+    own = [errs for errs in branches.values()
+           if not any(s.validator == "const" and list(s.relative_path) == ["kind"] for s in errs)]
+    return [c for sub in own[0] for c in _causes(sub)] if len(own) == 1 else [e]
+
+
+def _long_texts(value, where: str = "") -> list[str]:
+    """Every text too long to be drawn whole, by where it is."""
+    if isinstance(value, str):
+        return [f"{where or 'the diagram'}: {len(value)} characters, the most is {MAX_TEXT}: say it shorter"] if len(value) > MAX_TEXT else []
+    items = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+    return [p for k, v in items for p in _long_texts(v, f"{where}/{k}" if where else str(k))]
+
+
 def problems_of(diagram: dict) -> list[str]:
-    """What is wrong: the schema's complaints, then connections whose address names no shape."""
+    """What is wrong: the schema's complaints, texts too long to draw, then connections whose address names no shape."""
     out: list[str] = []
     v = _validator()
     if v is not None:
-        for e in sorted(v.iter_errors(diagram), key=lambda e: list(e.absolute_path))[:MAX_PROBLEMS]:
+        for e in [c for e in sorted(v.iter_errors(diagram), key=lambda e: list(e.absolute_path)) for c in _causes(e)][:MAX_PROBLEMS]:
             where = "/".join(str(p) for p in e.absolute_path) or "the diagram"
             out.append(f"{where}: {e.message[:200]}")
+    out += _long_texts(diagram)
     if not isinstance(diagram.get("items"), list) or not diagram["items"]:
         out.append("items: the diagram draws nothing")
     ids = _shape_ids(diagram.get("items"))

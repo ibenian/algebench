@@ -120,6 +120,10 @@ class StructureDiagramSig(dspy.Signature):
     - The `caption` states the takeaway in words with the figure's own values (under 160 characters); the `title`
       names what is drawn in a few words.
 
+    A cheat sheet, when that is the kind asked for, is the one exception to "one idea" and to the narrow width:
+    several small panels on one theme in a grid, each panel minimal by the rules above, the same structure in every
+    panel so they compare; its request says how. Draw one only when it is asked for by name or as an infographic.
+
     When `kinds` is given, first choose the ONE kind of diagram that fits the topic best (`kind`), then draw it as its
     request there says:
     - The topic asks for a kind, by name or by what it is for, in any language: that kind, always. "durum makinesi" is
