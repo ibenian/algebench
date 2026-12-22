@@ -402,7 +402,7 @@ QUESTIONS = [
                            step('evaluation', 'Deep dive: evaluation', 'Offline question sets, grounding checks, and online feedback.'))},
 
     # ── Skim or skip ──
-    {'id': 'skim', 'short': 'Skim or skip', 'title': 'Skim or skip', 'tier': 'skim', 'lc': [(70, 'Climbing Stairs'), (67, 'Add Binary'), (283, 'Move Zeroes')], 'difficulty': 'Easy to Hard',
+    {'id': 'skim', 'short': 'Skim or skip', 'title': 'Skim or skip', 'tier': 'skim', 'lc': [(70, 'Climbing Stairs'), (67, 'Add Binary'), (283, 'Move Zeroes'), (121, 'Best Time to Buy and Sell Stock')], 'difficulty': 'Easy to Hard',
      'pattern': 'Warm-ups, one-offs, online assessments', 'why': 'In the research but poor value per hour: easy warm-ups, single-company puzzles, OA questions and prep-site prompts about one product.',
      'follow_ups': [],
      'asked': [asked('Meta', 'Warm-ups: Climbing Stairs, Add Binary, Move Zeroes', '~E3–E4', 'Phone screen / warm-up', '2026', 'Frequency list'),
@@ -411,6 +411,7 @@ QUESTIONS = [
                asked('Apple', 'Product prompts: FaceTime handshake, Siri cache, Photos batches', 'ICT3', 'Phone screen / onsite', 'Jan 2026', 'Prep-site sample')],
      'study': [], 'builds_on': [],
      'steps': [step('warm-ups', 'Warm-ups: review, don\'t drill', 'Climbing Stairs, Add Binary, Move Zeroes: solve each once to be fluent.'),
+               step('buy-sell-stock', 'Warm-up: Best Time to Buy and Sell Stock', 'Given a price for each day, buy on one day and sell on a later one: the largest profit, or 0 when there is none.'),
                step('one-offs', 'One-offs: little reuse', 'Puzzles asked once at one company; their patterns are covered by the core list.'),
                step('weak-evidence', 'Weak evidence', 'Prep-site prompts about one product read as invented examples; practise the pattern they name instead.')]},
 ]
