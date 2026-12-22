@@ -213,6 +213,25 @@ it stopped and shows what really happens, then the evaluation is read. Everythin
 - **Follow-ups:** each what-if (another isolation level, the operations in the other order) asks a new Next Move
   question on the same scenario with that one change (`varyNextMove`, the request's `vary`).
 
+### Real question (interview questions)
+
+A Pattern recognition pattern in the other direction: from an established interview problem to its pattern. The student
+discovers the approach by talking it through in the chat, with the tutor as interviewer; no code is asked for.
+
+- **Asked for:** the objective's *Real question* pattern (`kind: 'interview'` on it), chosen in the picker, taken in
+  turn, or by name from the chat (`next_question`, kind `interview`). Never for a plan's assessment or a check, which
+  must be about their own concepts; with cells in scope or a focus, only when the student chose the pattern.
+- **Made:** `notebook_question` with kind `interview` runs `RealQuestionSig`: the question program with its own rules
+  (the problem comes from the model's knowledge of interviews, and the scope only tells the student's level; nothing
+  hints at the pattern). It is stored as a `free` question; its pattern makes it an interview (`isInterview`).
+- **Talked through:** while it is the working cell and not assessed (`openInterview`), `runtime.notebook.working` says
+  `interview`, and the chat's prompt carries `INTERVIEWER_RULES`. The agent isn't given the answer key. Each exchange is
+  kept in the cell's `discussion` (`interviewTurn`), so a reload or a trimmed chat loses nothing.
+- **Assessed:** by *Finish and assess*, or by the interviewer closing (`notebook` action `assess`). `notebook_evaluate`
+  with `interview` runs `InterviewEvaluateSig`: the usual evaluation, on the conversation, plus a score for each skill
+  (comprehension, discovery, reduction, strategy, correctness and efficiency, complexity), whether the solution was
+  found independently or with guidance, and how much help it took.
+
 ### After a presentation: Quick check and Animation
 
 When a walk-through has played, two chips come first in the suggested prompts (`src/presentation-chips.ts`). That is a

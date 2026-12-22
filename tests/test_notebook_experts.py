@@ -150,7 +150,7 @@ def test_the_chat_gets_the_notebooks_working_context_as_a_compact_section_of_its
                      "visual": {"title": "Recipe", "items": [{"kind": "box", "id": "s0", "title": "Start"}]}}
     block = notebook_section(nb)
     assert '### Working cell (in full)' in block and 'def f(x):\n    return x + 1' in block and '"title":"Start"' in block
-    assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question", "note", "ask", "keep", "animate", "scope"}
+    assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question", "note", "ask", "keep", "animate", "assess", "scope"}
     assert NOTEBOOK_TOOL_DECL.parameters.properties["scope"].enum == ["lesson", "global", "graph"]
 
 
@@ -281,3 +281,55 @@ def test_a_next_move_needs_a_key_and_an_animation(stub, monkeypatch):
     stub.program("next_move", _move_out())
     monkeypatch.setattr(h, "run_animation", lambda **kw: _anim("only", "two"))
     assert h.notebook_question(NotebookQuestionRequest(kind="next-move")) == {"reason": h.NO_ANIMATION}
+
+
+def test_a_real_question_is_its_own_program_and_always_talked_through_in_words(stub, monkeypatch):
+    monkeypatch.setattr(h.intent, "next_question", lambda **_: pytest.fail("the usual program ran"))
+    stub.program("real_question", SimpleNamespace(
+        question_kind="single", prompt="How much water is trapped?", options=[QOption(id="A", text="stack"), QOption(id="B", text="sort")],
+        correct="A", reasoning="none", answer="Two pointers.", criteria="the lower wall bounds it", concepts="made.up", difficulty="Hard", shapes=[],
+        solutions=[Solution(approach="two pointers", complexity="O(n)", verdict="optimal", score=1)]))
+    q = h.notebook_question(NotebookQuestionRequest(kind="interview", scope_ids=["dsa.stack"]))["result"]["question"]
+    assert set(stub.seen["real_question"]) == set(QUESTION_FIELDS) and stub.seen["real_question"]["kind"] == "free"
+    assert (q["kind"], q["options"], q["correct"], q["reasoning"], q["concepts"]) == ("free", [], [], "required", [])
+    assert q["rubric"][0]["approach"] == "two pointers"
+
+
+def test_an_interview_is_assessed_on_its_conversation_and_tells_discovery_from_guidance(stub, monkeypatch):
+    from backend.experts.modules.notebook.signature import INTERVIEW_EVALUATE_FIELDS, InterviewSkill
+    monkeypatch.setattr(h.intent, "evaluate", lambda **_: pytest.fail("the usual program ran"))
+    stub.program("evaluate_interview", SimpleNamespace(
+        verdict="correct", score=0.7, feedback="Sound.", concept_scores=[], shapes=[], animate="", correctness="correct", efficiency="optimal",
+        discovery="Guided", assistance="very", skills=[
+            InterviewSkill(skill="complexity", score=-1, note="never came up"), InterviewSkill(skill="Discovery", score=0.4, note="after a hint"),
+            InterviewSkill(skill="comprehension", score=2), InterviewSkill(skill="charm", score=1)]))
+    r = h.notebook_evaluate(NotebookEvaluateRequest(question="Q", response="No written summary", interview=True,
+                                                    conversation="Student: the lower wall bounds it"))["result"]
+    assert set(stub.seen["evaluate_interview"]) == set(INTERVIEW_EVALUATE_FIELDS)
+    assert stub.seen["evaluate_interview"]["conversation"] == "Student: the lower wall bounds it"
+    assert r["interview"] == {"discovery": "guided", "assistance": "moderate", "skills": [
+        {"skill": "comprehension", "score": 1.0, "note": ""}, {"skill": "discovery", "score": 0.4, "note": "after a hint"}]}
+
+
+def test_only_the_real_question_programs_carry_the_interview_rules():
+    from backend.experts.modules.notebook import signature as s
+    assert s.REAL_QUESTION in s.RealQuestionSig.instructions and s.REAL_QUESTION not in s.NextQuestionSig.instructions
+    assert s.INTERVIEW_ASSESSMENT in s.InterviewEvaluateSig.instructions and s.INTERVIEW_ASSESSMENT not in s.EvaluateSig.instructions
+    assert set(s.InterviewEvaluateSig.output_fields) - set(s.EvaluateSig.output_fields) == {"skills", "discovery", "assistance"}
+
+
+def test_the_chat_is_the_interviewer_only_while_an_interview_question_is_open():
+    from backend.agent_tools import INTERVIEWER_RULES, notebook_section
+    nb = {"id": "nb-1", "name": "N", "cells": [], "total": 1, "working": {"id": "c", "type": "question", "text": "Question (free): Q", "interview": True}}
+    assert INTERVIEWER_RULES in notebook_section(nb)
+    del nb["working"]["interview"]
+    assert INTERVIEWER_RULES not in notebook_section(nb)
+
+
+def test_the_interview_skills_are_the_ones_the_app_shows():
+    import pathlib
+    import re
+    from backend.experts.modules.notebook.signature import INTERVIEW_SKILLS
+    ts = (pathlib.Path(__file__).parents[1] / "src/notebook/model.ts").read_text()
+    body = re.search(r"INTERVIEW_SKILLS = \{(.*?)\} as const", ts, re.S).group(1)
+    assert tuple(re.findall(r"(\w+): '", body)) == INTERVIEW_SKILLS

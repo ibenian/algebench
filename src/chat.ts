@@ -44,7 +44,7 @@ import { MAX_AUTO_TURNS, visualCall, visualsTurn, type VisualCall } from '/visua
 import { runVisuals, showVisuals } from '/visual-tools.js';
 import { structureContext } from '/structure/ask-message.js';
 import { animationsContext } from '/structure/animation-present.js';
-import { notebookContext, recordChatQuiz, runNotebookTool } from '/notebook/ops.js';
+import { interviewTurn, notebookContext, recordChatQuiz, runNotebookTool } from '/notebook/ops.js';
 import { offerPresentationChips, onPresentationChipsChange, presentationChips } from '/presentation-chips.js';
 import { isQuizVerdict, VERDICT_SCORES } from '/notebook/progress.js';
 import type { LessonFormat } from '/types/lesson.js';
@@ -1391,6 +1391,8 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
     // A lesson the tutor opened (open_lesson) loads asynchronously: what plays over the view waits for it, or the
     // load would cut the walk-through off before its first word.
     let lessonOpening: Promise<unknown> = Promise.resolve();
+    // The interviewer closed the interview (the notebook tool's `assess`): assessed after the reply.
+    let assessInterview = false;
     // Diagrams asked for (draw_diagram): each drawn after the reply, into a card of its own.
     const diagramsAfter: (() => Promise<void>)[] = [];
     // Visuals asked for (visuals): made or shown after the reply, all its calls together.
@@ -1693,7 +1695,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                 } else if (tc.name === 'notebook') {
                     // The notebook's own operation, the one its buttons run (notebook/ops.ts): its result lands in the
                     // notebook, not in this reply.
-                    void runNotebookTool(tc.args ?? {});
+                    // An interview closed: assessed once this exchange is part of its record (below).
+                    if (tc.args?.action === 'assess') assessInterview = true;
+                    else void runNotebookTool(tc.args ?? {});
                 } else if (tc.name === 'set_learning_mode') {
                     // A Learning Mode started, switched or ended by the tutor (the learner asked for it): the pill follows.
                     if (modesAt === chatModeVersion) {
@@ -1740,6 +1744,8 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         // A walk-through files what it said as the reply (presentAfter), in place of the unshown text.
         if (!presentAfter) chatHistory.push({ role: 'assistant', text: segments ? markedText(segments) : reply.text });
         for (const said of builderTurns) chatHistory.push({ role: 'assistant', text: said });
+        // An interview question open in the notebook: what the learner said, and the reply, are its record.
+        if (!silent) void interviewTurn(display ?? text, presentAfter ? '' : segments ? markedText(segments) : reply.text, assessInterview).catch(e => console.warn('[chat] interview:', e));
         for (const draw of diagramsAfter) void draw().catch(e => console.warn('[chat] diagram failed:', e));
         if (visualsAfter.length) void visualsInChat(visualsAfter).catch(e => console.warn('[chat] visuals failed:', e));
         if (presentAfter) {
@@ -2195,7 +2201,7 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
         friendlyText = '🗂️ ' + ({met: 'Activity: you got it', partial: 'Activity: partly there', not_met: 'Activity: not there yet'} as Record<string, string>)[String(tc.args.result)];
     } else if (tc.name === 'notebook') {
         const what = ({explain: 'explaining', next_question: 'next question', card: 'cheat-sheet card', record_question: 'your question',
-            note: 'note', ask: 'question', keep: 'kept from the screen', animate: 'animating'} as Record<string, string>)[String(tc.args.action)] ?? String(tc.args.action || '');
+            note: 'note', ask: 'question', keep: 'kept from the screen', animate: 'animating', assess: 'assessing the interview'} as Record<string, string>)[String(tc.args.action)] ?? String(tc.args.action || '');
         friendlyText = '📓 Notebook: ' + e(what) + (tc.args.text ? ' — ' + e(String(tc.args.text).slice(0, 80)) : '');
     } else if (tc.name === 'control_coach') {
         const action = tc.args.action || 'status';

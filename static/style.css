@@ -8216,6 +8216,16 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-eval.correct .nb-verdict { color: #4fb39a; }
 .nb-eval.partial .nb-verdict { color: #e3b04f; }
 .nb-eval.incorrect .nb-verdict { color: #e07a6e; }
+.nb-interview { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.nb-interview-said { font-size: .846em; color: var(--text-muted, #9aa3ad); }
+.nb-interview-result { margin-top: 6px; font-size: .923em; }
+.nb-interview-found { font-weight: 600; }
+.nb-interview-found.independent { color: #4fb39a; }
+.nb-interview-found.guided { color: #e3b04f; }
+.nb-interview-skills { list-style: none; margin: 4px 0 0; padding: 0; }
+.nb-interview-skills li { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; padding: 2px 0; }
+.nb-interview-note { grid-column: 1 / -1; font-size: .923em; color: var(--text-muted, #9aa3ad); }
+.nb-interview-note p { margin: 0; }
 .nb-key { margin-top: 4px; font-size: .923em; }
 .nb-key summary { cursor: pointer; color: var(--text-muted, #9aa3ad); }
 .nb-eval-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }

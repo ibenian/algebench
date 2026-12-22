@@ -126,3 +126,12 @@ test('code completion is offered on the patterns about writing the key line, and
     assert.match(patternBrief(objectiveById('invariant_reasoning')!, patternById('invariant_reasoning.reconstruct')!), /Code completion fits this pattern/);
     assert.doesNotMatch(patternBrief(objectiveById('pattern_recognition')!, patternById('pattern_recognition.pattern_in_disguise')!), /Code completion/);
 });
+
+test('Real question goes from an established problem to its pattern, asked as an interview, without hinting at it', () => {
+    const q = patternById('pattern_recognition.real_question')!;
+    assert.ok(objectiveById('pattern_recognition')!.patterns.includes(q));
+    assert.equal(OBJECTIVES.length, 8);
+    assert.equal(q.kind, 'interview');
+    assert.match(q.instruction, /established coding interview problem/);
+    assert.match(q.instruction, /names or hints at the pattern/);
+});

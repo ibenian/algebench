@@ -19,8 +19,9 @@ export interface QuestionPattern {
     criterion?: string;
     /** Answer types this pattern suits besides the usual ones: `code`, the student completes a line or two of code. */
     answers?: 'code'[];
-    /** A pattern asked as its own kind of question: `next-move`, an animated scenario paused for a prediction. */
-    kind?: 'next-move';
+    /** A pattern asked as its own kind of question: `next-move`, an animated scenario paused for a prediction;
+     *  `interview`, an established interview problem talked through in the chat (a written answer otherwise). */
+    kind?: 'next-move' | 'interview';
 }
 
 export interface LearningObjective {
@@ -76,6 +77,18 @@ export const OBJECTIVES: LearningObjective[] = [
             'The key names the underlying pattern and maps the new problem onto it (what plays the role of what), what '
             + 'the disguise preserved, and why the approach works, so the feedback teaches the transfer, not just the '
             + 'verdict.'),
+        // The other direction: the problem first, its pattern for the student to discover, talked through in the chat.
+        {...p('pattern_recognition', 'real_question', 'Real question',
+            'Pose an established coding interview problem, of the kind asked at large technology companies, as an '
+            + 'interviewer states it: a fundamental problem, a common variation of one, or a harder one. The student goes '
+            + 'from the problem to its pattern: they discover the principle and a strategy by reasoning aloud, without '
+            + 'writing code. Give a clear statement, one or two worked examples (input, output) and the constraints that '
+            + 'matter. Nothing in the title, wording, examples or constraints names or hints at the pattern, the technique '
+            + 'or the data structure to use.',
+            'Given the heights of bars of width 1, how much rain water is trapped between them? With an example and the '
+            + 'size limits, and nothing about how to approach it.',
+            'A known problem, not an invented scenario, complete enough to solve without asking anything, whose key '
+            + 'names the pattern, the reduction that leads to it, the invariant and the complexity.'), kind: 'interview'},
     ]},
     {id: 'algorithm_selection', name: 'Algorithm selection', summary: 'Choose the right approach for a problem and its constraints.', patterns: [
         p('algorithm_selection', 'problem_mapping', 'Problem-to-algorithm mapping',

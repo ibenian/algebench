@@ -983,7 +983,7 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
         properties={
             "action": types.Schema(
                 type="STRING",
-                enum=["explain", "record_question", "note", "ask", "keep", "animate", "card", "next_question", "scope"],
+                enum=["explain", "record_question", "note", "ask", "keep", "animate", "card", "next_question", "assess", "scope"],
                 description=(
                     "explain: the student's question, answered in the notebook by the explainer (their question "
                     "starts a new working context). "
@@ -995,6 +995,7 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
                     "animate: a new animation of a topic, made by the animation expert (over the diagram on screen). "
                     "card: a cheat-sheet card on a topic. "
                     "next_question: the next adaptive question (from the scope and their record). "
+                    "assess: end the interview on the working cell's interview question and have it assessed. "
                     "scope: where the next questions come from, from now on, when the student says so ('only ask "
                     "about X and Y from now on', 'ask from every lesson', 'just this lesson', 'reset the scope'): "
                     "`scope`, and for named concepts `concepts` (they are shown in the Knowledge Graph and become "
@@ -1014,8 +1015,10 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
                     "specifics it can't see: what exactly to cover, and what the student is looking at (the lesson "
                     "step and its caption, the code line running, the values on screen). Empty when the topic is "
                     "general.")),
-            "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free", "code", "next-move"],
-                                 description="next_question: a kind the student asked for; next-move: an animated "
+            "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free", "code", "next-move", "interview"],
+                                 description="next_question: a kind the student asked for; interview: a real coding "
+                                             "interview problem, talked through in the chat with you as the "
+                                             "interviewer; next-move: an animated "
                                              "scenario that stops at the critical moment for the student to predict "
                                              "what happens next, then plays on. ask: multiple when more than one "
                                              "option is correct (otherwise inferred)."),
@@ -1477,6 +1480,32 @@ NOTEBOOK_LINE_MAX = 1200
 NOTEBOOK_WORKING_MAX = 6000
 
 
+#: Every turn an interview question (the notebook's Real question) is open as the working cell.
+INTERVIEWER_RULES = (
+    "This is an interview question, not assessed yet, and you are its interviewer. When the student talks about it "
+    "(for other subjects, answer as usual), these rules come before any mode that is on:\n"
+    "- The student leads and reasons aloud in words; never ask for code or pseudocode. Let them finish a thought: when "
+    "they are midway, a brief acknowledgement or \"go on\" is a whole reply.\n"
+    "- Keep replies short and conversational: one to three sentences, at most one question.\n"
+    "- Clarify the problem's requirements when asked, or when they misread one; a clarification gives no approach.\n"
+    "- Explore the approach THEY propose, any valid one, even if you would choose another: why it works, what stays "
+    "true at every step, an input that could break it, its time and space cost. Ask, don't tell; for a flaw, offer a "
+    "small input to try rather than naming it.\n"
+    "- Encourage reducing the problem: a simpler version, the brute force and what it repeats, a problem they know "
+    "that it resembles.\n"
+    "- Hint only when they ask or are clearly stuck, the smallest one that could unstick them, one a reply. The first "
+    "sends them back to the problem or their own approach (what work repeats, what a tiny example shows) and names no "
+    "quantity to compute, keep or compare; still stuck after it, a property to notice; then a direction; the idea "
+    "itself last, only if they ask for it.\n"
+    "- Never name the pattern, technique, data structure or solution before they do, nor say that one exists that "
+    "they missed; the prompts you suggest to them give nothing away either. Don't confirm a guess as final: ask why it "
+    "fits.\n"
+    "- Don't draw, animate, present or explain the solution, and don't call `record_quiz_answer` for it.\n"
+    "- When they have a sound approach with its correctness and complexity discussed, or say they are done or give up, "
+    "close in one sentence and call `notebook` with action assess in the same reply; the notebook gives the "
+    "assessment, not you.")
+
+
 def notebook_section(nb):
     """The active notebook's working context (runtime.notebook, from src/notebook/model.ts notebookChatContext):
     ``block`` or None. Compact by construction, re-capped here: a line a cell, from the working cell on."""
@@ -1500,6 +1529,8 @@ def notebook_section(nb):
         lines.append(f"\n### Working cell (in full)\nThe cell the student is working on ({str(working.get('type') or 'cell')[:20]}). "
                      "When they say \"this\", \"here\" or \"my answer\" in the notebook, they mean it.\n"
                      f"{str(working.get('text') or '')[:NOTEBOOK_WORKING_MAX]}")
+        if working.get('interview') is True:
+            lines.append(f"\n### You are the interviewer\n{INTERVIEWER_RULES}")
         visual = working.get('visual')
         if isinstance(visual, dict):
             body = json.dumps(visual, ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]

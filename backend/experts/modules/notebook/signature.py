@@ -224,6 +224,21 @@ class EvaluateSig(dspy.Signature):
     animate: str = dspy.OutputField(desc="what an animation should show, or empty")
 
 
+#: What an interview assessment scores, one by one (src/notebook/model.ts INTERVIEW_SKILLS).
+INTERVIEW_SKILLS = ("comprehension", "discovery", "reduction", "strategy", "correctness", "complexity")
+
+
+class InterviewSkill(BaseModel):
+    """One skill of an interview, scored."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    skill: str = Field(description="comprehension, discovery, reduction, strategy, correctness or complexity")
+    score: float = Field(description="0 to 1 for what the student showed; -1 when the interview never reached it")
+    note: str = Field(default="", description="what they said that shows it, or what was missing, in one short "
+                                              "sentence, to the student")
+
+
 class ExplainSig(dspy.Signature):
     """You answer a student's question in their exploration notebook (or make a cheat-sheet card on a topic): a
     concise explanation that stays in the notebook as a reference.
@@ -306,7 +321,52 @@ EXPLAIN_FIELDS = tuple(ExplainSig.input_fields)
 NEXT_MOVE_FIELDS = tuple(NextMoveSig.input_fields)
 
 
+REAL_QUESTION = """This question is a Real question: an interview problem the student talks through, from the problem to
+its pattern. Where these rules differ from the above, these win.
+- Take the problem from your own broad knowledge of coding interviews (arrays, strings, linked lists, trees, graphs,
+  heaps, search, intervals, greedy, dynamic programming, design, ...): fundamental problems, their common variations and
+  harder ones. Choose an established problem, stated as an interviewer states it; don't invent a scenario or disguise
+  one. Range widely: not the most famous one each time, and never one in the history or a close variation of it.
+- `scope`, `working_context` and `progress` only tell the student's level and what they have met; the problem need not
+  come from them. Follow the `direction` (a topic, a difficulty) when given.
+- `prompt`: a plain title that gives nothing away, the statement, one or two examples with input and output, and the
+  constraints. No pattern, technique, data structure or target complexity named or hinted at; no company, platform or
+  problem number; no source. Close by inviting the student to talk through how they would approach it, no code needed.
+- `question_kind` is free: no options and no snippet. Draw `shapes` only for an example's input, never its solution.
+- `answer`: the pattern, the reduction that leads to it, the invariant and the complexity. `solutions`: every sound
+  strategy a strong candidate may give, and the tempting wrong ones. `criteria`: what a full answer explains, in words.
+- `concepts`: the ids from `scope` the solution truly uses; empty when none fits."""
+
+INTERVIEW_ASSESSMENT = """This was an interview: the student reasoned aloud in `conversation` with an interviewer, toward a
+solution in words (no code is expected, and none missing counts against them). Judge what the student said, and only
+that: an idea the interviewer said first is not the student's, even when they then agree with it or use it. Messages
+about other things don't count either way.
+- `skills`: one each for comprehension (understood the input, output and constraints, asked or checked what matters),
+  discovery (found the pattern or key insight by themselves), reduction (simplified the problem, or linked it to one
+  they know), strategy (a complete, sound approach; any valid one counts, not only the key's), correctness (why it
+  works: the invariant, the edge cases; and whether it is efficient enough), complexity (time and space, justified).
+- `discovery`: independent when the student reached the key insight before any hint pointed at it (a clarified
+  requirement or a neutral question such as "why?" is not a hint); guided when a hint led to it; not_reached otherwise.
+  The discovery skill's score follows it: high only when independent, lower the more the hints gave away.
+- `assistance`: none; light (a nudge that named nothing); moderate (hints that pointed at the idea); heavy (the
+  interviewer gave the idea or most steps).
+- `score` weighs the skills together: a sound solution reached with guidance is worth less than one found alone.
+- `feedback` says what in their reasoning worked, whether the insight was theirs or came from a hint, and the one habit
+  to practise next."""
+
+
 # The visual rules go after each docstring (a docstring must be a plain literal to be one, so they are added here).
 NextQuestionSig = NextQuestionSig.with_instructions(f"{NextQuestionSig.instructions}\n\n{VISUAL_RULES}")
 EvaluateSig = EvaluateSig.with_instructions(f"{EvaluateSig.instructions}\n\n{VISUAL_RULES}")
 ExplainSig = ExplainSig.with_instructions(f"{ExplainSig.instructions}\n\n{VISUAL_RULES}")
+
+# A Real question is written and assessed by the same programs, with its own rules (and, assessed, the interview).
+RealQuestionSig = NextQuestionSig.with_instructions(f"{NextQuestionSig.instructions}\n\n{REAL_QUESTION}")
+InterviewEvaluateSig = (
+    EvaluateSig.with_instructions(f"{EvaluateSig.instructions}\n\n{INTERVIEW_ASSESSMENT}")
+    .append("conversation", dspy.InputField(desc="the interview, a line a message (`Student:` or `Interviewer:`), in "
+                                                 "order; may be `none` (then judge the written response alone)"), str)
+    .append("skills", dspy.OutputField(desc="one per skill"), list[InterviewSkill])
+    .append("discovery", dspy.OutputField(desc="independent, guided or not_reached"), str)
+    .append("assistance", dspy.OutputField(desc="none, light, moderate or heavy"), str))
+INTERVIEW_EVALUATE_FIELDS = tuple(InterviewEvaluateSig.input_fields)

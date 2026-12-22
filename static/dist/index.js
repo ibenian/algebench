@@ -57801,6 +57801,195 @@ function setupKnowledgeGraph() {
 	};
 }
 //#endregion
+//#region src/notebook/objectives.ts
+var p = (objective, id, name, instruction, example, criterion) => ({
+	id: `${objective}.${id}`,
+	name,
+	instruction,
+	example,
+	...criterion ? { criterion } : {}
+});
+/** The patterns whose activity is writing the key line: code completion suits them. */
+var CODE_COMPLETION = /* @__PURE__ */ new Set([
+	"invariant_reasoning.reconstruct",
+	"invariant_reasoning.broken_invariant",
+	"conceptual_transfer.missing_insight",
+	"misconception_detection.incorrect_solution",
+	"complexity_analysis.improvement"
+]);
+var OBJECTIVES = [
+	{
+		id: "pattern_recognition",
+		name: "Pattern recognition",
+		summary: "See the reusable principle behind problems and algorithms.",
+		patterns: [
+			p("pattern_recognition", "shared_principle", "Shared principle", "Present two or more problems or algorithms and ask for the principle they have in common.", "What common principle connects Sliding Window Maximum and Next Greater Element?", "The answer names the mechanism they share, not a surface feature such as \"both use arrays\"."),
+			p("pattern_recognition", "hidden_pattern", "Hidden pattern", "Describe a problem without naming its algorithmic pattern and ask which reusable pattern it calls for.", "A log service must report, every second, the most frequent error code over the last five minutes. Which reusable pattern does this need?", "The question must not name or hint at the pattern."),
+			p("pattern_recognition", "code_pattern", "Code pattern recognition", "Show two compact code snippets from different problems and ask for the algorithmic structure they share.", "One snippet merges two sorted lists; the other checks whether a string is a subsequence of another. What structure do both loops share?"),
+			p("pattern_recognition", "generalization", "Generalization", "Present a solution and ask which broader family of problems the same principle solves.", "Binary search finds a value in a sorted array. Which other problems can be solved by \"binary search on the answer\"?"),
+			p("pattern_recognition", "structural_analogy", "Structural analogy", "Present problems from apparently different domains that share a computational structure, and ask for the analogy.", "How is matching HTML tags like evaluating a postfix expression?"),
+			p("pattern_recognition", "pattern_in_disguise", "Pattern in disguise", "Take a problem or algorithm from the scope the student has met, and pose it as a genuinely new, standalone problem: change its domain, entities, terminology and narrative, and how the question is put (not a paraphrase; the same quantity under a new name, days become stations but still temperatures, is no disguise), while keeping its algorithmic relationships, invariants and solution principle intact. Never name the original problem, the algorithm or the pattern in the problem, nor hint at it in the wording (options may name candidate approaches, the right one among plausible others). Vary how deep the disguise goes. A small diagram, code snippet, formula or animation of the new problem may help when it supports reasoning without giving the pattern away. Ask which approach solves it efficiently, or why.", "From Subarray Sum Equals K: a spacecraft logs its net energy gain or loss each hour (positive gained, negative consumed). How many uninterrupted operating periods had a net change of exactly 50 units, and which approach finds them without examining every period? (Prefix sum + hash map, never named.)", "The key names the underlying pattern and maps the new problem onto it (what plays the role of what), what the disguise preserved, and why the approach works, so the feedback teaches the transfer, not just the verdict."),
+			{
+				...p("pattern_recognition", "real_question", "Real question", "Pose an established coding interview problem, of the kind asked at large technology companies, as an interviewer states it: a fundamental problem, a common variation of one, or a harder one. The student goes from the problem to its pattern: they discover the principle and a strategy by reasoning aloud, without writing code. Give a clear statement, one or two worked examples (input, output) and the constraints that matter. Nothing in the title, wording, examples or constraints names or hints at the pattern, the technique or the data structure to use.", "Given the heights of bars of width 1, how much rain water is trapped between them? With an example and the size limits, and nothing about how to approach it.", "A known problem, not an invented scenario, complete enough to solve without asking anything, whose key names the pattern, the reduction that leads to it, the invariant and the complexity."),
+				kind: "interview"
+			}
+		]
+	},
+	{
+		id: "algorithm_selection",
+		name: "Algorithm selection",
+		summary: "Choose the right approach for a problem and its constraints.",
+		patterns: [
+			p("algorithm_selection", "problem_mapping", "Problem-to-algorithm mapping", "Present a problem and its constraints, then ask which approach fits best and why.", "Given up to 10^5 meeting intervals, find the minimum number of rooms. Which approach fits, and why does it meet the constraint?", "The answer justifies the choice from the constraints, not from familiarity."),
+			p("algorithm_selection", "constraint_mutation", "Constraint mutation", "Change one important condition of a known problem and ask whether the original solution still works.", "A variable-size sliding window finds the shortest subarray with sum at least K when numbers are non-negative. What breaks when negatives are allowed?"),
+			p("algorithm_selection", "approach_elimination", "Approach elimination", "Present several plausible approaches and ask why some of them are unsuitable.", "To detect a cycle in a directed dependency graph, why is union-find the wrong tool while DFS with colours works?"),
+			p("algorithm_selection", "prerequisites", "Algorithm prerequisites", "Ask which properties of the input or problem must hold for an algorithm to apply.", "What must be true of edge weights for Dijkstra's algorithm to return shortest paths?"),
+			p("algorithm_selection", "reverse_selection", "Reverse selection", "Present an approach and ask for the kinds of problems it is the right choice for.", "For what kinds of problems is a union-find structure the natural choice?"),
+			p("algorithm_selection", "solution_composer", "Solution composer", "Present a problem and, as a `multiple` question, five to seven candidate techniques (hash map, two pointers, sorting, heap, prefix sum, ...), plausible distractors among them. Ask for the combination that forms the most efficient valid solution. Grade it: `solutions` lists combinations (the best one, a valid but slower one, a tempting wrong one) with their cost and score; `correct` is the best combination's techniques.", "Find whether any two meeting times overlap. Techniques: sorting, hash map, heap, two pointers, prefix sum, binary search. (Sorting alone, then one pass over neighbours: O(n log n). Hash map: no help.)", "The selected techniques are judged together, as one solution: a valid but slower combination earns part of the credit.")
+		]
+	},
+	{
+		id: "invariant_reasoning",
+		name: "Invariant reasoning",
+		summary: "Know what an algorithm keeps true, and why that makes it correct.",
+		patterns: [
+			p("invariant_reasoning", "identify_invariant", "Identify the invariant", "Present an algorithm or snippet and ask which property it maintains throughout execution.", "In the two-pointer partition step of quicksort, what holds for every element left of i at each iteration?"),
+			p("invariant_reasoning", "explain_correctness", "Explain correctness", "Ask why a particular invariant makes an algorithm correct.", "Why is it safe for a monotonic deque to discard smaller elements from its back?", "The answer connects the invariant to the result, not just restates it."),
+			p("invariant_reasoning", "broken_invariant", "Broken invariant", "Present a modified implementation that violates an important invariant and ask what goes wrong.", "A binary search updates `lo = mid` instead of `lo = mid + 1`. Which invariant does this break, and what happens?"),
+			p("invariant_reasoning", "predict_next", "Predict before reveal", "Present an intermediate state and ask which operation must come next to keep the invariant, and why.", "A min-heap has just had a new element appended at the bottom, smaller than its parent. What must happen next, and why?"),
+			p("invariant_reasoning", "reconstruct", "Solution reconstruction", "State the invariant, omit a critical part of the implementation, and ask the student to reconstruct it.", "Kadane's algorithm keeps \"best sum of a subarray ending here\". Write the update that keeps it true.")
+		]
+	},
+	{
+		id: "conceptual_transfer",
+		name: "Conceptual transfer",
+		summary: "Carry an idea to new problems, reductions and generalizations.",
+		patterns: [
+			p("conceptual_transfer", "problem_reduction", "Problem reduction", "Present a problem and ask how to transform it into a known problem or formulation.", "How can Subarray Sum Equals K be turned into a relationship between two prefix sums?"),
+			p("conceptual_transfer", "cross_problem", "Cross-problem transfer", "Ask the student to apply a principle learned in one problem to a different problem.", "The \"fast and slow pointer\" finds a cycle in a linked list. How can the same idea find a repeated number in an array of n+1 values in 1..n?"),
+			p("conceptual_transfer", "constraint_adaptation", "Constraint mutation", "Change a constraint of a problem and ask how the original solution must be adapted.", "Two Sum on a sorted array uses two pointers. How does the solution change when the array is unsorted and must not be modified?"),
+			p("conceptual_transfer", "missing_insight", "Missing insight", "Present most of a solution but leave out its key conceptual leap; ask for the missing idea.", "To count inversions in O(n log n), we sort the array with merge sort and... what is the idea that turns sorting into counting?"),
+			p("conceptual_transfer", "generalization", "Generalization", "Ask how a technique extends to a broader family, a higher dimension or a different representation.", "How does one-dimensional prefix sum extend to two-dimensional range-sum queries?")
+		]
+	},
+	{
+		id: "complexity_analysis",
+		name: "Complexity analysis",
+		summary: "Reason about operations, bounds and inputs, not recall Big-O.",
+		patterns: [
+			p("complexity_analysis", "code_analysis", "Code analysis", "Present a compact code snippet and ask the student to derive its time or space complexity.", "A loop doubles i from 1 to n, and inside it a loop runs i times. What is the total work, and why?", "Require reasoning about the number of operations, not just a Big-O value."),
+			p("complexity_analysis", "conceptual", "Conceptual complexity", "Ask why an algorithm has its complexity.", "Why does building a heap bottom-up take O(n) rather than O(n log n)?", "Require reasoning about the number of operations, not just a Big-O value."),
+			p("complexity_analysis", "amortized", "Amortized analysis", "Present repeated operations that look expensive individually and ask about their total cost.", "A dynamic array doubles its capacity when full. Why is appending n items O(n) in total?", "The answer counts work across all operations (each element moved a bounded number of times)."),
+			p("complexity_analysis", "worst_case", "Worst-case reasoning", "Ask the student to identify or construct an input that triggers worst-case behaviour.", "Which input makes quicksort with a first-element pivot take quadratic time, and why?"),
+			p("complexity_analysis", "comparison", "Complexity comparison", "Present two approaches and ask the student to compare their costs.", "Checking a word against a dictionary: compare a hash set and a trie in time and memory."),
+			p("complexity_analysis", "improvement", "Complexity improvement", "Present an inefficient solution and ask which conceptual change would improve its complexity.", "A solution recomputes the sum of each length-k window from scratch. What change makes it linear?")
+		]
+	},
+	{
+		id: "tradeoff_analysis",
+		name: "Trade-off analysis",
+		summary: "Weigh approaches against resources and requirements.",
+		patterns: [
+			p("tradeoff_analysis", "compare_approaches", "Compare approaches", "Present two valid solutions and ask for the advantages and disadvantages of each.", "Memoized recursion or bottom-up tabulation for edit distance: what does each give up?"),
+			p("tradeoff_analysis", "resource_constraints", "Resource constraints", "Introduce a memory, latency, throughput or compute constraint and ask which approach becomes preferable.", "Counting distinct visitors over a billion events with 1 MB of memory: exact set or a probabilistic sketch?"),
+			p("tradeoff_analysis", "requirement_change", "Constraint mutation", "Change an operational requirement and ask whether the original design decision still holds.", "A sorted array serves fast lookups. Now inserts arrive as often as lookups: is it still the right structure?"),
+			p("tradeoff_analysis", "predictability", "Predictability vs. average performance", "Compare approaches with different average-case and worst-case guarantees.", "When might a heap be preferable to Quickselect for a Top-K problem?"),
+			p("tradeoff_analysis", "representation", "Representation trade-off", "Ask how changing a data structure or representation affects cost, simplicity or flexibility.", "A graph stored as an adjacency matrix or adjacency lists: which operations get faster or slower, and when does it matter?")
+		]
+	},
+	{
+		id: "misconception_detection",
+		name: "Misconception detection",
+		summary: "Spot what is plausible but wrong, and why.",
+		patterns: [
+			p("misconception_detection", "false_claim", "False claim", "Present a plausible but incorrect statement and ask why it is wrong.", "\"Every algorithm containing nested loops has O(n²) time complexity.\" Why is this false?", "The answer explains the flaw, ideally with a counterexample."),
+			p("misconception_detection", "counterexample", "Counterexample to a claim", "Ask the student to construct the smallest practical counterexample to an incorrect claim.", "\"Greedily taking the largest coin always gives the fewest coins.\" Give the smallest coin system and amount that disprove it."),
+			p("misconception_detection", "incorrect_solution", "Incorrect solution", "Present a plausible but incorrect algorithm and ask for its conceptual flaw.", "To check if a binary tree is a BST, a solution compares each node only with its two children. What does it miss?"),
+			p("misconception_detection", "boundary_violation", "Boundary violation", "Present an algorithm applied outside its valid conditions and ask why it fails.", "Why does binary search give wrong answers on a rotated sorted array if applied unchanged?"),
+			p("misconception_detection", "missing_assumption", "Missing assumption", "Present an argument or solution that relies on an unstated assumption and ask for it.", "A topological sort is used to schedule build steps. Which assumption about the dependencies does it rely on?")
+		]
+	},
+	{
+		id: "algorithm_execution",
+		name: "Dry run",
+		summary: "Trace what an algorithm does on a small input.",
+		weight: .5,
+		patterns: [
+			p("algorithm_execution", "intermediate_state", "Intermediate state", "Ask for an intermediate state of an algorithm on a small input.", "Running Dijkstra from A on a five-node graph: what are the tentative distances after the second node is settled?", "Keep the input small; the state must follow from understanding the step, not tedious arithmetic."),
+			p("algorithm_execution", "operation_trace", "Operation trace", "Ask for the sequence of operations an algorithm performs.", "Inserting 5, 3, 8, 1 into an empty AVL tree: which rotations happen, and when?"),
+			p("algorithm_execution", "state_prediction", "State prediction", "Show a data structure's state and ask for its next state after one operation.", "A queue-based BFS has just dequeued node C. What is the queue after C's neighbours are processed?"),
+			p("algorithm_execution", "output_prediction", "Output prediction", "Present a compact input and ask for the final result.", "What does a stack-based evaluator return for the postfix expression 3 4 + 2 *?", "Keep the input compact; avoid long mechanical calculations."),
+			{
+				...p("algorithm_execution", "next_move", "Next move", "Animate a small scenario up to its critical moment and ask what happens next; then it plays on and shows it.", "T1 has updated a row and not committed; at Read Committed, T2 reads that row. What does T2 get?", "The outcome follows from the rules (the isolation level, the locks, the order), never from luck."),
+				kind: "next-move"
+			},
+			p("algorithm_execution", "minimal_counterexample", "Minimal counterexample", "Present a plausible but flawed algorithm or short implementation (in a code block) and ask, as a `free` question, for the smallest valid input on which it returns a wrong result, with what it returns and what it should. State the size criterion in the prompt (e.g. fewest elements, then smallest values) and the input's constraints. Grade it: `solutions` lists a minimal counterexample (score 1), a valid but larger one (part credit), and an input that does not expose the flaw (0).", "A \"find the maximum\" loop starts with best = 0. Give the smallest list on which it returns a wrong maximum. (Minimal: one element, a negative number: [-1] returns 0.)", "Any input that is valid, exposes the flaw and is minimal by the stated criterion is right, not only the key's; a valid, exposing but larger one is correct but not minimal: say how it could shrink.")
+		]
+	}
+];
+for (const ob of OBJECTIVES) for (const q of ob.patterns) if (CODE_COMPLETION.has(q.id)) q.answers = ["code"];
+var RANDOM = "random";
+function objectiveById(id) {
+	return OBJECTIVES.find((o) => o.id === id);
+}
+function patternById(id) {
+	for (const o of OBJECTIVES) {
+		const q = o.patterns.find((x) => x.id === id);
+		if (q) return q;
+	}
+}
+/**
+* The objective for the next question: the chosen one, or for Random the least used recently (weighted, so a
+* low-weight objective such as dry-run comes up less), never the previous question's when there is another; ties are
+* broken by `rand`. Simple on purpose: an adaptive choice (by mastery per objective) can replace it later.
+*/
+function chooseObjective(choice, history, rand = Math.random) {
+	const chosen = objectiveById(choice);
+	if (chosen) return chosen;
+	const recent = history.slice(-12);
+	const last = recent.at(-1)?.objective;
+	const cost = (o) => recent.filter((a) => a.objective === o.id).length / (o.weight ?? 1) + (1 / (o.weight ?? 1) - 1) + (o.id === last ? 100 : 0);
+	return pickMin(OBJECTIVES, cost, rand);
+}
+/**
+* The pattern choice kept when the objective changes to `objectiveId`: the same pattern if the objective has it, else
+* the one it has under the same name (Constraint mutation, Generalization are under several), else All patterns. An
+* objective with no patterns to pick from (Random) always takes All patterns.
+*/
+function carryPattern(choice, objectiveId) {
+	const objective = objectiveById(objectiveId), current = patternById(choice);
+	if (!objective || !current) return "all";
+	return (objective.patterns.find((q) => q.id === current.id) ?? objective.patterns.find((q) => q.name === current.name))?.id ?? "all";
+}
+/** The pattern for the next question: the one the student chose when the objective has it (no rotation overrides it);
+*  otherwise, of the objective's patterns, the one used longest ago (never used first); ties are broken by `rand`. */
+function choosePattern(objective, history, rand = Math.random, choice = "all") {
+	const chosen = objective.patterns.find((q) => q.id === choice);
+	if (chosen) return chosen;
+	const lastUse = (q) => {
+		for (let i = history.length - 1; i >= 0; i--) if (history[i]?.pattern === q.id) return i;
+		return -1;
+	};
+	return pickMin(objective.patterns, lastUse, rand);
+}
+function pickMin(xs, cost, rand) {
+	const costs = xs.map(cost);
+	const min = Math.min(...costs);
+	const best = xs.filter((_, i) => Math.abs((costs[i] ?? 0) - min) < 1e-9);
+	return best[Math.min(best.length - 1, Math.floor(rand() * best.length))] ?? xs[0];
+}
+/** The brief the question expert receives: the objective, the pattern, its example and criterion. */
+function patternBrief(objective, pattern, chosen = false) {
+	return [
+		`Learning objective: ${objective.name}: ${objective.summary}`,
+		`Question pattern: ${pattern.name}: ${pattern.instruction}`,
+		`Example of the reasoning (guidance only, never to reproduce): ${pattern.example}`,
+		...pattern.criterion ? [`Quality criterion: ${pattern.criterion}`] : [],
+		...pattern.answers?.includes("code") ? ["Code completion fits this pattern: when the subject has code, the question may be kind `code`, the student writing the one or two key lines of a short snippet."] : [],
+		...chosen ? ["The student chose this pattern to practise it: use it. The history may hold earlier questions with it; make this one differ from them in its problem, domain and the reasoning step it asks for."] : []
+	].join("\n");
+}
+//#endregion
 //#region src/notebook/model.ts
 /** The first outcome step's words begin with this mark (backend notebook handler). */
 var NEXT_MARK = /^\s*NEXT\s*:\s*/i;
@@ -57835,6 +58024,15 @@ function snippetText(code, wrote = []) {
 		return `${indent}${w ? `${w}   # <- the student's line ${n}` : `[missing line ${n}]`}`;
 	}).join("\n");
 }
+/** What an interview assessment tells apart, in the order shown (backend INTERVIEW_SKILLS). */
+var INTERVIEW_SKILLS = {
+	comprehension: "Problem comprehension",
+	discovery: "Independent pattern discovery",
+	reduction: "Problem reduction",
+	strategy: "Solution strategy",
+	correctness: "Correctness and efficiency",
+	complexity: "Complexity analysis"
+};
 var newId$1 = (prefix, now = Date.now()) => `${prefix}-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 function newNotebook(name, now = Date.now()) {
 	return {
@@ -57955,6 +58153,33 @@ function searchNotebooks(all, query) {
 	const q = query.trim().toLowerCase();
 	return all.filter((n) => !q || n.name.toLowerCase().includes(q)).sort((a, b) => b.updatedAt - a.updatedAt);
 }
+/** A question talked through in the chat, its tutor the interviewer. */
+var isInterview = (q) => q.kind === "free" && patternById(q.pattern)?.kind === "interview";
+/** The interview under way: the working cell, when it is an interview question not assessed yet. */
+function openInterview(nb) {
+	const c = nb?.cells.find((x) => x.id === nb.workingCellId);
+	return c?.type === "question" && !c.evaluation && isInterview(c.question) ? c : null;
+}
+/** The learner's words that open an interview or go on with it (its button): requests, not part of their reasoning. */
+var INTERVIEW_OPENING = "Let's talk through this interview question";
+var INTERVIEW_RESUME = "Let's continue the interview";
+var INTERVIEW_LINE_MAX = 2e3;
+/** An exchange in the chat added to the interview's record. */
+function addExchange(c, said, reply) {
+	const line = (who, text) => text.trim() ? [{
+		who,
+		text: text.trim().slice(0, INTERVIEW_LINE_MAX)
+	}] : [];
+	const added = [...["Let's talk through this interview question", "Let's continue the interview"].includes(said.trim()) ? [] : line("student", said), ...line("interviewer", reply)];
+	return added.length ? {
+		...c,
+		discussion: [...c.discussion ?? [], ...added].slice(-120)
+	} : c;
+}
+/** Whether the student has said anything in the interview: enough to assess without a written summary. */
+var hasSpoken = (c) => !!c.discussion?.some((l) => l.who === "student");
+/** The interview as the evaluator reads it, the most recent kept when it is long. */
+var interviewText = (c, budget = 13500) => fitLines((c.discussion ?? []).map((l) => `${l.who === "student" ? "Student" : "Interviewer"}: ${l.text}`), budget, "last", 2020);
 var clip$2 = (s, n) => {
 	const t = String(s ?? "").replace(/\s+/g, " ").trim();
 	return t.length > n ? `${t.slice(0, n - 1)}…` : t;
@@ -57992,6 +58217,11 @@ function sourceSummary(s) {
 	].filter(Boolean);
 	return parts.length ? `from ${parts.join(", ")}` : "";
 }
+var DISCOVERY_WORDS = {
+	independent: "found independently",
+	guided: "reached with guidance",
+	not_reached: "not reached"
+};
 /** One line for a cell: what it is and says, compact and deterministic (no diagram JSON, no frames). */
 function cellLine(c, opts = {}) {
 	const src = sourceSummary(c.source);
@@ -58011,7 +58241,7 @@ function cellLine(c, opts = {}) {
 			if (q.code) parts.push(`snippet (${q.code.language}): ${clip$2(snippetText(q.code).replace(/\n/g, " ⏎ "), opts.key ? 600 : 240)}`);
 			if (c.response) parts.push(q.kind === "code" ? `student wrote: ${c.response.choices.map((l) => clip$2(l, 100)).join(" | ") || "-"}${c.response.text ? `, reasoning: ${clip$2(c.response.text, 160)}` : ""}` : `student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$2(c.response.text, 160)}` : ""}`);
 			else parts.push("not answered yet");
-			if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)}): ${clip$2(c.evaluation.feedback, 200)}`);
+			if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)})${c.evaluation.interview ? `, solution ${DISCOVERY_WORDS[c.evaluation.interview.discovery]}, help given: ${c.evaluation.interview.assistance}` : ""}: ${clip$2(c.evaluation.feedback, 200)}`);
 			if (c.attempts?.length) parts.push(`earlier attempts: ${c.attempts.map((a) => `${a.response.choices.join(", ") || "-"} ${a.evaluation.verdict}`).join("; ")}`);
 			if (opts2) parts.push(`options: ${opts2}`);
 			if (q.visual) parts.push(`shows ${visualSummary(q.visual)}`);
@@ -58044,7 +58274,10 @@ function notebookChatContext(nb) {
 			working: c.id === nb.workingCellId,
 			line: cellLine(c)
 		})),
-		...working ? { working: workingCellDetail(working) } : {}
+		...working ? { working: {
+			...workingCellDetail(working),
+			...openInterview(nb) ? { interview: true } : {}
+		} } : {}
 	};
 }
 /** What one cell holds, in full (within WORKING_TEXT_MAX): its text, a question with the student's work on it (its
@@ -58296,191 +58529,6 @@ function progressLines(scope, index) {
 	});
 }
 //#endregion
-//#region src/notebook/objectives.ts
-var p = (objective, id, name, instruction, example, criterion) => ({
-	id: `${objective}.${id}`,
-	name,
-	instruction,
-	example,
-	...criterion ? { criterion } : {}
-});
-/** The patterns whose activity is writing the key line: code completion suits them. */
-var CODE_COMPLETION = /* @__PURE__ */ new Set([
-	"invariant_reasoning.reconstruct",
-	"invariant_reasoning.broken_invariant",
-	"conceptual_transfer.missing_insight",
-	"misconception_detection.incorrect_solution",
-	"complexity_analysis.improvement"
-]);
-var OBJECTIVES = [
-	{
-		id: "pattern_recognition",
-		name: "Pattern recognition",
-		summary: "See the reusable principle behind problems and algorithms.",
-		patterns: [
-			p("pattern_recognition", "shared_principle", "Shared principle", "Present two or more problems or algorithms and ask for the principle they have in common.", "What common principle connects Sliding Window Maximum and Next Greater Element?", "The answer names the mechanism they share, not a surface feature such as \"both use arrays\"."),
-			p("pattern_recognition", "hidden_pattern", "Hidden pattern", "Describe a problem without naming its algorithmic pattern and ask which reusable pattern it calls for.", "A log service must report, every second, the most frequent error code over the last five minutes. Which reusable pattern does this need?", "The question must not name or hint at the pattern."),
-			p("pattern_recognition", "code_pattern", "Code pattern recognition", "Show two compact code snippets from different problems and ask for the algorithmic structure they share.", "One snippet merges two sorted lists; the other checks whether a string is a subsequence of another. What structure do both loops share?"),
-			p("pattern_recognition", "generalization", "Generalization", "Present a solution and ask which broader family of problems the same principle solves.", "Binary search finds a value in a sorted array. Which other problems can be solved by \"binary search on the answer\"?"),
-			p("pattern_recognition", "structural_analogy", "Structural analogy", "Present problems from apparently different domains that share a computational structure, and ask for the analogy.", "How is matching HTML tags like evaluating a postfix expression?"),
-			p("pattern_recognition", "pattern_in_disguise", "Pattern in disguise", "Take a problem or algorithm from the scope the student has met, and pose it as a genuinely new, standalone problem: change its domain, entities, terminology and narrative, and how the question is put (not a paraphrase; the same quantity under a new name, days become stations but still temperatures, is no disguise), while keeping its algorithmic relationships, invariants and solution principle intact. Never name the original problem, the algorithm or the pattern in the problem, nor hint at it in the wording (options may name candidate approaches, the right one among plausible others). Vary how deep the disguise goes. A small diagram, code snippet, formula or animation of the new problem may help when it supports reasoning without giving the pattern away. Ask which approach solves it efficiently, or why.", "From Subarray Sum Equals K: a spacecraft logs its net energy gain or loss each hour (positive gained, negative consumed). How many uninterrupted operating periods had a net change of exactly 50 units, and which approach finds them without examining every period? (Prefix sum + hash map, never named.)", "The key names the underlying pattern and maps the new problem onto it (what plays the role of what), what the disguise preserved, and why the approach works, so the feedback teaches the transfer, not just the verdict.")
-		]
-	},
-	{
-		id: "algorithm_selection",
-		name: "Algorithm selection",
-		summary: "Choose the right approach for a problem and its constraints.",
-		patterns: [
-			p("algorithm_selection", "problem_mapping", "Problem-to-algorithm mapping", "Present a problem and its constraints, then ask which approach fits best and why.", "Given up to 10^5 meeting intervals, find the minimum number of rooms. Which approach fits, and why does it meet the constraint?", "The answer justifies the choice from the constraints, not from familiarity."),
-			p("algorithm_selection", "constraint_mutation", "Constraint mutation", "Change one important condition of a known problem and ask whether the original solution still works.", "A variable-size sliding window finds the shortest subarray with sum at least K when numbers are non-negative. What breaks when negatives are allowed?"),
-			p("algorithm_selection", "approach_elimination", "Approach elimination", "Present several plausible approaches and ask why some of them are unsuitable.", "To detect a cycle in a directed dependency graph, why is union-find the wrong tool while DFS with colours works?"),
-			p("algorithm_selection", "prerequisites", "Algorithm prerequisites", "Ask which properties of the input or problem must hold for an algorithm to apply.", "What must be true of edge weights for Dijkstra's algorithm to return shortest paths?"),
-			p("algorithm_selection", "reverse_selection", "Reverse selection", "Present an approach and ask for the kinds of problems it is the right choice for.", "For what kinds of problems is a union-find structure the natural choice?"),
-			p("algorithm_selection", "solution_composer", "Solution composer", "Present a problem and, as a `multiple` question, five to seven candidate techniques (hash map, two pointers, sorting, heap, prefix sum, ...), plausible distractors among them. Ask for the combination that forms the most efficient valid solution. Grade it: `solutions` lists combinations (the best one, a valid but slower one, a tempting wrong one) with their cost and score; `correct` is the best combination's techniques.", "Find whether any two meeting times overlap. Techniques: sorting, hash map, heap, two pointers, prefix sum, binary search. (Sorting alone, then one pass over neighbours: O(n log n). Hash map: no help.)", "The selected techniques are judged together, as one solution: a valid but slower combination earns part of the credit.")
-		]
-	},
-	{
-		id: "invariant_reasoning",
-		name: "Invariant reasoning",
-		summary: "Know what an algorithm keeps true, and why that makes it correct.",
-		patterns: [
-			p("invariant_reasoning", "identify_invariant", "Identify the invariant", "Present an algorithm or snippet and ask which property it maintains throughout execution.", "In the two-pointer partition step of quicksort, what holds for every element left of i at each iteration?"),
-			p("invariant_reasoning", "explain_correctness", "Explain correctness", "Ask why a particular invariant makes an algorithm correct.", "Why is it safe for a monotonic deque to discard smaller elements from its back?", "The answer connects the invariant to the result, not just restates it."),
-			p("invariant_reasoning", "broken_invariant", "Broken invariant", "Present a modified implementation that violates an important invariant and ask what goes wrong.", "A binary search updates `lo = mid` instead of `lo = mid + 1`. Which invariant does this break, and what happens?"),
-			p("invariant_reasoning", "predict_next", "Predict before reveal", "Present an intermediate state and ask which operation must come next to keep the invariant, and why.", "A min-heap has just had a new element appended at the bottom, smaller than its parent. What must happen next, and why?"),
-			p("invariant_reasoning", "reconstruct", "Solution reconstruction", "State the invariant, omit a critical part of the implementation, and ask the student to reconstruct it.", "Kadane's algorithm keeps \"best sum of a subarray ending here\". Write the update that keeps it true.")
-		]
-	},
-	{
-		id: "conceptual_transfer",
-		name: "Conceptual transfer",
-		summary: "Carry an idea to new problems, reductions and generalizations.",
-		patterns: [
-			p("conceptual_transfer", "problem_reduction", "Problem reduction", "Present a problem and ask how to transform it into a known problem or formulation.", "How can Subarray Sum Equals K be turned into a relationship between two prefix sums?"),
-			p("conceptual_transfer", "cross_problem", "Cross-problem transfer", "Ask the student to apply a principle learned in one problem to a different problem.", "The \"fast and slow pointer\" finds a cycle in a linked list. How can the same idea find a repeated number in an array of n+1 values in 1..n?"),
-			p("conceptual_transfer", "constraint_adaptation", "Constraint mutation", "Change a constraint of a problem and ask how the original solution must be adapted.", "Two Sum on a sorted array uses two pointers. How does the solution change when the array is unsorted and must not be modified?"),
-			p("conceptual_transfer", "missing_insight", "Missing insight", "Present most of a solution but leave out its key conceptual leap; ask for the missing idea.", "To count inversions in O(n log n), we sort the array with merge sort and... what is the idea that turns sorting into counting?"),
-			p("conceptual_transfer", "generalization", "Generalization", "Ask how a technique extends to a broader family, a higher dimension or a different representation.", "How does one-dimensional prefix sum extend to two-dimensional range-sum queries?")
-		]
-	},
-	{
-		id: "complexity_analysis",
-		name: "Complexity analysis",
-		summary: "Reason about operations, bounds and inputs, not recall Big-O.",
-		patterns: [
-			p("complexity_analysis", "code_analysis", "Code analysis", "Present a compact code snippet and ask the student to derive its time or space complexity.", "A loop doubles i from 1 to n, and inside it a loop runs i times. What is the total work, and why?", "Require reasoning about the number of operations, not just a Big-O value."),
-			p("complexity_analysis", "conceptual", "Conceptual complexity", "Ask why an algorithm has its complexity.", "Why does building a heap bottom-up take O(n) rather than O(n log n)?", "Require reasoning about the number of operations, not just a Big-O value."),
-			p("complexity_analysis", "amortized", "Amortized analysis", "Present repeated operations that look expensive individually and ask about their total cost.", "A dynamic array doubles its capacity when full. Why is appending n items O(n) in total?", "The answer counts work across all operations (each element moved a bounded number of times)."),
-			p("complexity_analysis", "worst_case", "Worst-case reasoning", "Ask the student to identify or construct an input that triggers worst-case behaviour.", "Which input makes quicksort with a first-element pivot take quadratic time, and why?"),
-			p("complexity_analysis", "comparison", "Complexity comparison", "Present two approaches and ask the student to compare their costs.", "Checking a word against a dictionary: compare a hash set and a trie in time and memory."),
-			p("complexity_analysis", "improvement", "Complexity improvement", "Present an inefficient solution and ask which conceptual change would improve its complexity.", "A solution recomputes the sum of each length-k window from scratch. What change makes it linear?")
-		]
-	},
-	{
-		id: "tradeoff_analysis",
-		name: "Trade-off analysis",
-		summary: "Weigh approaches against resources and requirements.",
-		patterns: [
-			p("tradeoff_analysis", "compare_approaches", "Compare approaches", "Present two valid solutions and ask for the advantages and disadvantages of each.", "Memoized recursion or bottom-up tabulation for edit distance: what does each give up?"),
-			p("tradeoff_analysis", "resource_constraints", "Resource constraints", "Introduce a memory, latency, throughput or compute constraint and ask which approach becomes preferable.", "Counting distinct visitors over a billion events with 1 MB of memory: exact set or a probabilistic sketch?"),
-			p("tradeoff_analysis", "requirement_change", "Constraint mutation", "Change an operational requirement and ask whether the original design decision still holds.", "A sorted array serves fast lookups. Now inserts arrive as often as lookups: is it still the right structure?"),
-			p("tradeoff_analysis", "predictability", "Predictability vs. average performance", "Compare approaches with different average-case and worst-case guarantees.", "When might a heap be preferable to Quickselect for a Top-K problem?"),
-			p("tradeoff_analysis", "representation", "Representation trade-off", "Ask how changing a data structure or representation affects cost, simplicity or flexibility.", "A graph stored as an adjacency matrix or adjacency lists: which operations get faster or slower, and when does it matter?")
-		]
-	},
-	{
-		id: "misconception_detection",
-		name: "Misconception detection",
-		summary: "Spot what is plausible but wrong, and why.",
-		patterns: [
-			p("misconception_detection", "false_claim", "False claim", "Present a plausible but incorrect statement and ask why it is wrong.", "\"Every algorithm containing nested loops has O(n²) time complexity.\" Why is this false?", "The answer explains the flaw, ideally with a counterexample."),
-			p("misconception_detection", "counterexample", "Counterexample to a claim", "Ask the student to construct the smallest practical counterexample to an incorrect claim.", "\"Greedily taking the largest coin always gives the fewest coins.\" Give the smallest coin system and amount that disprove it."),
-			p("misconception_detection", "incorrect_solution", "Incorrect solution", "Present a plausible but incorrect algorithm and ask for its conceptual flaw.", "To check if a binary tree is a BST, a solution compares each node only with its two children. What does it miss?"),
-			p("misconception_detection", "boundary_violation", "Boundary violation", "Present an algorithm applied outside its valid conditions and ask why it fails.", "Why does binary search give wrong answers on a rotated sorted array if applied unchanged?"),
-			p("misconception_detection", "missing_assumption", "Missing assumption", "Present an argument or solution that relies on an unstated assumption and ask for it.", "A topological sort is used to schedule build steps. Which assumption about the dependencies does it rely on?")
-		]
-	},
-	{
-		id: "algorithm_execution",
-		name: "Dry run",
-		summary: "Trace what an algorithm does on a small input.",
-		weight: .5,
-		patterns: [
-			p("algorithm_execution", "intermediate_state", "Intermediate state", "Ask for an intermediate state of an algorithm on a small input.", "Running Dijkstra from A on a five-node graph: what are the tentative distances after the second node is settled?", "Keep the input small; the state must follow from understanding the step, not tedious arithmetic."),
-			p("algorithm_execution", "operation_trace", "Operation trace", "Ask for the sequence of operations an algorithm performs.", "Inserting 5, 3, 8, 1 into an empty AVL tree: which rotations happen, and when?"),
-			p("algorithm_execution", "state_prediction", "State prediction", "Show a data structure's state and ask for its next state after one operation.", "A queue-based BFS has just dequeued node C. What is the queue after C's neighbours are processed?"),
-			p("algorithm_execution", "output_prediction", "Output prediction", "Present a compact input and ask for the final result.", "What does a stack-based evaluator return for the postfix expression 3 4 + 2 *?", "Keep the input compact; avoid long mechanical calculations."),
-			{
-				...p("algorithm_execution", "next_move", "Next move", "Animate a small scenario up to its critical moment and ask what happens next; then it plays on and shows it.", "T1 has updated a row and not committed; at Read Committed, T2 reads that row. What does T2 get?", "The outcome follows from the rules (the isolation level, the locks, the order), never from luck."),
-				kind: "next-move"
-			},
-			p("algorithm_execution", "minimal_counterexample", "Minimal counterexample", "Present a plausible but flawed algorithm or short implementation (in a code block) and ask, as a `free` question, for the smallest valid input on which it returns a wrong result, with what it returns and what it should. State the size criterion in the prompt (e.g. fewest elements, then smallest values) and the input's constraints. Grade it: `solutions` lists a minimal counterexample (score 1), a valid but larger one (part credit), and an input that does not expose the flaw (0).", "A \"find the maximum\" loop starts with best = 0. Give the smallest list on which it returns a wrong maximum. (Minimal: one element, a negative number: [-1] returns 0.)", "Any input that is valid, exposes the flaw and is minimal by the stated criterion is right, not only the key's; a valid, exposing but larger one is correct but not minimal: say how it could shrink.")
-		]
-	}
-];
-for (const ob of OBJECTIVES) for (const q of ob.patterns) if (CODE_COMPLETION.has(q.id)) q.answers = ["code"];
-var RANDOM = "random";
-function objectiveById(id) {
-	return OBJECTIVES.find((o) => o.id === id);
-}
-function patternById(id) {
-	for (const o of OBJECTIVES) {
-		const q = o.patterns.find((x) => x.id === id);
-		if (q) return q;
-	}
-}
-/**
-* The objective for the next question: the chosen one, or for Random the least used recently (weighted, so a
-* low-weight objective such as dry-run comes up less), never the previous question's when there is another; ties are
-* broken by `rand`. Simple on purpose: an adaptive choice (by mastery per objective) can replace it later.
-*/
-function chooseObjective(choice, history, rand = Math.random) {
-	const chosen = objectiveById(choice);
-	if (chosen) return chosen;
-	const recent = history.slice(-12);
-	const last = recent.at(-1)?.objective;
-	const cost = (o) => recent.filter((a) => a.objective === o.id).length / (o.weight ?? 1) + (1 / (o.weight ?? 1) - 1) + (o.id === last ? 100 : 0);
-	return pickMin(OBJECTIVES, cost, rand);
-}
-/**
-* The pattern choice kept when the objective changes to `objectiveId`: the same pattern if the objective has it, else
-* the one it has under the same name (Constraint mutation, Generalization are under several), else All patterns. An
-* objective with no patterns to pick from (Random) always takes All patterns.
-*/
-function carryPattern(choice, objectiveId) {
-	const objective = objectiveById(objectiveId), current = patternById(choice);
-	if (!objective || !current) return "all";
-	return (objective.patterns.find((q) => q.id === current.id) ?? objective.patterns.find((q) => q.name === current.name))?.id ?? "all";
-}
-/** The pattern for the next question: the one the student chose when the objective has it (no rotation overrides it);
-*  otherwise, of the objective's patterns, the one used longest ago (never used first); ties are broken by `rand`. */
-function choosePattern(objective, history, rand = Math.random, choice = "all") {
-	const chosen = objective.patterns.find((q) => q.id === choice);
-	if (chosen) return chosen;
-	const lastUse = (q) => {
-		for (let i = history.length - 1; i >= 0; i--) if (history[i]?.pattern === q.id) return i;
-		return -1;
-	};
-	return pickMin(objective.patterns, lastUse, rand);
-}
-function pickMin(xs, cost, rand) {
-	const costs = xs.map(cost);
-	const min = Math.min(...costs);
-	const best = xs.filter((_, i) => Math.abs((costs[i] ?? 0) - min) < 1e-9);
-	return best[Math.min(best.length - 1, Math.floor(rand() * best.length))] ?? xs[0];
-}
-/** The brief the question expert receives: the objective, the pattern, its example and criterion. */
-function patternBrief(objective, pattern, chosen = false) {
-	return [
-		`Learning objective: ${objective.name}: ${objective.summary}`,
-		`Question pattern: ${pattern.name}: ${pattern.instruction}`,
-		`Example of the reasoning (guidance only, never to reproduce): ${pattern.example}`,
-		...pattern.criterion ? [`Quality criterion: ${pattern.criterion}`] : [],
-		...pattern.answers?.includes("code") ? ["Code completion fits this pattern: when the subject has code, the question may be kind `code`, the student writing the one or two key lines of a short snippet."] : [],
-		...chosen ? ["The student chose this pattern to practise it: use it. The history may hold earlier questions with it; make this one differ from them in its problem, domain and the reasoning step it asks for."] : []
-	].join("\n");
-}
-//#endregion
 //#region src/notebook/ops.ts
 /**
 * The Notebook's operations (docs/notebook.md §2): the one implementation both the Notebook tab's buttons and the
@@ -58627,10 +58675,12 @@ var resetAnswer = (cellId) => active$2 ? mutate(active$2.id, (nb) => updateCell(
 	...c,
 	attempts: [...c.attempts ?? [], {
 		response: c.response,
-		evaluation: c.evaluation
+		evaluation: c.evaluation,
+		...c.discussion ? { discussion: c.discussion } : {}
 	}],
 	response: void 0,
-	evaluation: void 0
+	evaluation: void 0,
+	discussion: void 0
 } : c)) : Promise.resolve(null);
 /** Put a cell in the scope (what Next question works on, beside the concepts in scope), or take it out. */
 var toggleCellScope = (cellId) => active$2 ? mutate(active$2.id, (nb) => toggleScopeCell(nb, cellId)) : Promise.resolve(null);
@@ -58930,6 +58980,11 @@ var visualOf = (shapes, owner, animation) => {
 *  `objective` replace the student's chosen scope and objective for this one question (an assessment asks for its own). */
 /** What a check question assesses (a learning plan step's): in place of an objective's pattern. */
 var CHECK_BRIEF = "Check understanding: one very short question (a single sentence, short options) on the one idea the focus names, and nothing beyond it: did the student get it? No code, no tricks, no long scenario.";
+/** Kinds asked for by name that are a pattern's own: the pattern each is. */
+var KIND_PATTERN = {
+	"next-move": "algorithm_execution.next_move",
+	interview: "pattern_recognition.real_question"
+};
 function nextQuestion(opts = {}) {
 	return run$1("question", "Writing the next question…", async () => {
 		const nb = await ensureNotebook();
@@ -58946,15 +59001,22 @@ function nextQuestion(opts = {}) {
 			objective: c.question.objective,
 			pattern: c.question.pattern
 		}] : []);
-		const objective = chooseObjective(opts.kind === "next-move" ? "algorithm_execution" : opts.objective ?? objectiveChoice, asked);
-		const pattern = choosePattern(objective, asked, Math.random, opts.kind === "next-move" ? "algorithm_execution.next_move" : patternChoice);
+		const named = KIND_PATTERN[opts.kind ?? ""];
+		const objective = chooseObjective(named ? named.split(".")[0] : opts.objective ?? objectiveChoice, asked);
+		const about = !!own || !!opts.objective || !!opts.check, narrowed = about || !!opts.focus || !!nb.scopeCells?.length;
+		const suits = (q) => q.kind !== "interview" || q.id === named || !about && (!narrowed || q.id === patternChoice);
+		const pattern = choosePattern({
+			...objective,
+			patterns: objective.patterns.filter(suits)
+		}, asked, Math.random, named ?? patternChoice);
 		const kind = opts.kind && opts.kind !== "any" ? opts.kind : pattern.kind ?? "any";
+		const interview = kind === "interview";
 		const r = await call("notebook_question", {
 			objective: opts.check ? CHECK_BRIEF : patternBrief(objective, pattern, pattern.id === patternChoice),
 			scope: scope.text,
 			scope_ids: scope.ids,
 			working_context: workingContextText(nb),
-			material: own ? "" : scopeMaterialText(nb),
+			material: own || interview ? "" : scopeMaterialText(nb),
 			history: opts.check ? "none" : questionHistoryText(nb),
 			progress: fitLines(progressLines(ids, idx), 5500, "first", 200),
 			direction: (opts.direction ?? "").slice(0, 1e3),
@@ -59004,7 +59066,7 @@ function nextQuestion(opts = {}) {
 			}
 		};
 		if (!question.visual) delete question.visual;
-		const basedOn = own ? [] : (nb.scopeCells ?? []).filter((id) => nb.cells.some((c) => c.id === id));
+		const basedOn = own || interview ? [] : (nb.scopeCells ?? []).filter((id) => nb.cells.some((c) => c.id === id));
 		return addCell({
 			type: "question",
 			question,
@@ -59112,7 +59174,11 @@ function submitAnswer(cellId, choices, text) {
 			answer_key: `${q.check ? "A quick check: the feedback is one short sentence.\n" : ""}Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${q.key.credit?.[id] !== void 0 ? `[credit ${q.key.credit[id]}] ` : ""}${w}`).join("\n")}` : ""}${rubricText(q)}`.slice(0, 3900),
 			concepts: labels.slice(0, 3900),
 			concept_ids: q.concepts.slice(0, 20),
-			response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}` : choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing").concat(text.trim() ? `\nReasoning: ${text.trim()}` : "").slice(0, 3900),
+			...isInterview(q) ? {
+				interview: true,
+				conversation: interviewText(cell)
+			} : {},
+			response: (isInterview(q) ? text.trim() ? "Their written summary:" : "No written summary: judge the conversation." : q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}` : choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing").concat(text.trim() ? `\n${isInterview(q) ? "" : "Reasoning: "}${text.trim()}` : "").slice(0, 3900),
 			...q.visual?.diagram ? { structure: withoutIdentity(q.visual.diagram) } : {}
 		});
 		const animation = animationOf(r.animation, q.visual?.diagram);
@@ -59125,6 +59191,7 @@ function submitAnswer(cellId, choices, text) {
 			at: Date.now(),
 			...r.correctness ? { correctness: r.correctness } : {},
 			...r.efficiency ? { efficiency: r.efficiency } : {},
+			...r.interview ? { interview: r.interview } : {},
 			...withVisual(visualOf(r.shapes, "feedback", animation))
 		};
 		await mutate(nbId, (nb) => updateCell(nb, cellId, (c) => c.type === "question" ? {
@@ -59144,6 +59211,18 @@ function submitAnswer(cellId, choices, text) {
 		});
 		return evaluation;
 	});
+}
+/**
+* A turn of the chat while an interview question is open: the exchange joins its record, and when the interviewer closed
+* it (the `notebook` tool's `assess`), it is assessed, this last exchange included.
+*/
+async function interviewTurn(said, reply, assess = false) {
+	const nb = active$2, open = openInterview(nb);
+	if (!nb || !open || busy$1.has(`eval:${open.id}`)) return;
+	await mutate(nb.id, (cur) => updateCell(cur, open.id, (c) => c.type === "question" && !c.evaluation ? addExchange(c, said, reply) : c));
+	if (!assess || active$2?.id !== nb.id) return;
+	showNotebook(open.id);
+	await submitAnswer(open.id, [], "");
 }
 /**
 * Animate Explanation: the existing structure-animation expert, one request. On an evaluated question the animation
@@ -59301,7 +59380,8 @@ async function runNotebookTool(args) {
 		"multiple",
 		"free",
 		"code",
-		"next-move"
+		"next-move",
+		"interview"
 	].includes(String(args.kind)) ? args.kind : "any";
 	const focus = String(args.prompt ?? "").trim().slice(0, 4e3);
 	showNotebook();
@@ -61947,6 +62027,35 @@ function moveVisual(q, answered) {
 	} catch {}
 	return box;
 }
+/** How an interview went: whether the solution was the student's own, the help it took, and each skill's score. */
+function interviewResult(a) {
+	const box = h("div", "nb-interview-result");
+	const found = {
+		independent: "💡 You found the solution yourself",
+		guided: "🧭 Reached with guidance",
+		not_reached: "○ Solution not reached yet"
+	}[a.discovery];
+	const help = {
+		none: "no help",
+		light: "light help",
+		moderate: "some help",
+		heavy: "a lot of help"
+	}[a.assistance];
+	box.append(h("div", `nb-interview-found ${a.discovery}`, `${found} · ${help}`));
+	const list = h("ul", "nb-interview-skills");
+	for (const s of a.skills) {
+		const li = h("li");
+		li.append(h("span", "nb-interview-skill", INTERVIEW_SKILLS[s.skill]), h("span", "nb-interview-score", `${Math.round(s.score * 100)}%`));
+		if (s.note) {
+			const note = markdown(s.note);
+			note.classList.add("nb-interview-note");
+			li.append(note);
+		}
+		list.append(li);
+	}
+	if (a.skills.length) box.append(list);
+	return box;
+}
 function drawQuestion(body, c) {
 	const q = c.question;
 	const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
@@ -61955,8 +62064,9 @@ function drawQuestion(body, c) {
 		choices: c.response?.choices ?? [],
 		text: c.response?.text ?? ""
 	};
+	const interview = isInterview(q);
 	const meta = [
-		q.kind === "next-move" ? "🎬 Predict the next move" : q.kind === "single" ? "One answer" : q.kind === "multiple" ? "Select all that apply" : q.kind === "code" ? "Complete the code" : "Written answer",
+		interview ? "💬 Interview question" : q.kind === "next-move" ? "🎬 Predict the next move" : q.kind === "single" ? "One answer" : q.kind === "multiple" ? "Select all that apply" : q.kind === "code" ? "Complete the code" : "Written answer",
 		objectiveById(q.objective)?.name,
 		q.difficulty
 	].filter(Boolean).join(" · ");
@@ -61974,13 +62084,30 @@ function drawQuestion(body, c) {
 		body.append(metaRow, markdown(q.prompt));
 		if (q.visual) body.append(visual(q.visual));
 	}
+	if (interview && !locked) {
+		const row = h("div", "nb-interview");
+		const said = c.discussion?.filter((l) => l.who === "student").length ?? 0;
+		row.append(button$1("nb-link", said ? "💬 Continue in the chat" : "💬 Talk it through", "Reason about it aloud with the tutor as your interviewer: no code needed (⌘-click to edit the request first)", (e) => sendAiPrompt(said ? {
+			text: "Let's go on with the interview question in my notebook, from where we left it. Don't give anything away.",
+			display: INTERVIEW_RESUME
+		} : {
+			text: `${INTERVIEW_OPENING}, the one in my notebook: "${q.prompt}" You are the interviewer. Open briefly and let me lead; no hint yet, and don't name an approach.`,
+			display: INTERVIEW_OPENING
+		}, e)));
+		if (said) row.append(h("span", "nb-interview-said", `${said} ${said === 1 ? "message" : "messages"} from you so far`));
+		body.append(row);
+	}
 	const submitKey = q.kind === "free" || q.reasoning !== "none" ? "Enter on a choice, or ⌘/Ctrl+Enter in your answer" : "Enter";
-	const submit = button$1("nb-submit nb-submit-default", evaluating ? "Evaluating…" : "Submit answer", `Submit your answer to be evaluated (${submitKey})`, () => {
+	const submit = button$1("nb-submit nb-submit-default", evaluating ? "Evaluating…" : interview ? "Finish and assess" : "Submit answer", `${interview ? "End the interview: what you said in the chat, and your summary if any, are assessed" : "Submit your answer to be evaluated"} (${submitKey})`, () => {
 		drafts.delete(c.id);
 		submitAnswer(c.id, draft.choices, draft.text);
 	});
 	if (!evaluating) submit.append(h("kbd", "nb-submit-key", "↵"));
 	const ready = () => {
+		if (interview) {
+			submit.disabled = locked || !draft.text.trim() && !hasSpoken(c);
+			return;
+		}
 		submit.disabled = locked || (q.kind === "free" ? !draft.text.trim() : q.code ? q.code.blanks.some((_, n) => !draft.choices[n]?.trim()) : !draft.choices.length) || q.reasoning === "required" && !draft.text.trim();
 	};
 	if (q.code) {
@@ -62033,7 +62160,7 @@ function drawQuestion(body, c) {
 	}
 	if (q.kind === "free" || q.reasoning !== "none") {
 		const ta = h("textarea", "nb-reasoning");
-		ta.placeholder = q.kind === "free" ? "Your answer" : q.reasoning === "required" ? "Your reasoning (needed)" : "Your reasoning (optional)";
+		ta.placeholder = interview ? "Your solution in words (optional if you talked it through)" : q.kind === "free" ? "Your answer" : q.reasoning === "required" ? "Your reasoning (needed)" : "Your reasoning (optional)";
 		ta.value = draft.text;
 		ta.disabled = locked;
 		ta.rows = q.kind === "free" ? 3 : 2;
@@ -62076,6 +62203,7 @@ function drawQuestion(body, c) {
 	sp.innerHTML = SPEAKER_SVG;
 	head.querySelector(".nb-score")?.after(sp);
 	box.append(head, markdown(feedbackBody(ev.feedback)));
+	if (ev.interview) box.append(interviewResult(ev.interview));
 	if (q.key.answer) {
 		const key = h("details", "nb-key");
 		key.append(h("summary", "", "The reference answer"), markdown(q.code ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, "")}\n\`\`\`` : `${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}` + (q.key.why ? `\n\n${q.options.filter((o) => q.key.why?.[o.id]).map((o) => `- **${o.id}**${q.key.credit?.[o.id] !== void 0 ? ` (${Math.round(q.key.credit[o.id] * 100)}%)` : ""}: ${q.key.why[o.id]}`).join("\n")}` : "")));
@@ -66191,6 +66319,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 	const loadingEl = addChatLoading();
 	let presentAfter = null;
 	let lessonOpening = Promise.resolve();
+	let assessInterview = false;
 	const diagramsAfter = [];
 	const visualsAfter = [];
 	const context = buildChatContext();
@@ -66429,8 +66558,10 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 				const call = visualCall(tc.args);
 				if (call) visualsAfter.push(call);
 			} else if (tc.name === "finish_activity") activitySource().finish(tc.args?.result, tc.args?.summary);
-			else if (tc.name === "notebook") runNotebookTool(tc.args ?? {});
-			else if (tc.name === "set_learning_mode") {
+			else if (tc.name === "notebook") {
+				if (tc.args?.action === "assess") assessInterview = true;
+				else runNotebookTool(tc.args ?? {});
+			} else if (tc.name === "set_learning_mode") {
 				if (modesAt === chatModeVersion) {
 					setLearningMode(learningModeOf(tc.args?.mode), learningSourceOf(tc.args?.source), typeof tc.args?.topic === "string" ? tc.args.topic : void 0, tc.args?.plan);
 					modesAt = chatModeVersion;
@@ -66464,6 +66595,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 			role: "assistant",
 			text: said
 		});
+		if (!silent) interviewTurn(display ?? text, presentAfter ? "" : segments ? markedText(segments) : reply.text, assessInterview).catch((e) => console.warn("[chat] interview:", e));
 		for (const draw of diagramsAfter) draw().catch((e) => console.warn("[chat] diagram failed:", e));
 		if (visualsAfter.length) visualsInChat(visualsAfter).catch((e) => console.warn("[chat] visuals failed:", e));
 		if (presentAfter) {
@@ -66895,7 +67027,8 @@ function renderToolCallChip(tc) {
 		note: "note",
 		ask: "question",
 		keep: "kept from the screen",
-		animate: "animating"
+		animate: "animating",
+		assess: "assessing the interview"
 	}[String(tc.args.action)] ?? String(tc.args.action || "")) + (tc.args.text ? " — " + e(String(tc.args.text).slice(0, 80)) : "");
 	else if (tc.name === "control_coach") {
 		const action = tc.args.action || "status";

@@ -8,6 +8,7 @@
 import type { Animation, ExpertShape } from '/structure/animation.js';
 import { animationFromExpert } from '/structure/animation.js';
 import { withoutIdentity } from '/visual-identity.js';
+import { patternById } from './objectives.js';
 
 /** Where a cell came from, to go back to it (and, later, to present from it). */
 export interface SourceRef {
@@ -99,9 +100,21 @@ export interface Evaluation {
     /** A graded question's answer: does it solve the problem, and is it the best way (absent: not assessed). */
     correctness?: Verdict;
     efficiency?: 'optimal' | 'suboptimal';
+    /** An interview question's answer: how the student got there. */
+    interview?: InterviewAssessment;
     visual?: Visual;
     at: number;
 }
+
+/** What an interview assessment tells apart, in the order shown (backend INTERVIEW_SKILLS). */
+export const INTERVIEW_SKILLS = {comprehension: 'Problem comprehension', discovery: 'Independent pattern discovery', reduction: 'Problem reduction',
+    strategy: 'Solution strategy', correctness: 'Correctness and efficiency', complexity: 'Complexity analysis'} as const;
+export type InterviewSkill = keyof typeof INTERVIEW_SKILLS;
+/** `discovery`: whether the student found the solution, or was guided to it. A skill the interview never reached is absent. */
+export interface InterviewAssessment { discovery: 'independent' | 'guided' | 'not_reached'; assistance: 'none' | 'light' | 'moderate' | 'heavy';
+    skills: {skill: InterviewSkill; score: number; note: string}[] }
+/** One message of an interview, as said in the chat. */
+export interface InterviewLine { who: 'student' | 'interviewer'; text: string }
 
 interface CellBase { id: string; createdAt: number; source?: SourceRef; concepts?: string[];
     /** The cells in scope it was written on (Next question with cells in scope): linked from its bar. */
@@ -109,7 +122,9 @@ interface CellBase { id: string; createdAt: number; source?: SourceRef; concepts
 export type Cell = CellBase & (
     | {type: 'text'; title?: string; markdown: string}
     | {type: 'student'; text: string}
-    | {type: 'question'; question: Question; response?: Response; evaluation?: Evaluation; attempts?: {response: Response; evaluation: Evaluation}[]}
+    | {type: 'question'; question: Question; response?: Response; evaluation?: Evaluation; attempts?: {response: Response; evaluation: Evaluation; discussion?: InterviewLine[]}[];
+        /** An interview question only: what was said about it in the chat, before it was assessed. */
+        discussion?: InterviewLine[]}
     | {type: 'diagram'; title?: string; diagram: Record<string, unknown>}
     | {type: 'animation'; title?: string; animation: Animation}
     | {type: 'code'; path?: string; language: string; code: string}
@@ -218,6 +233,37 @@ export function searchNotebooks<T extends {name: string; updatedAt: number}>(all
     return all.filter(n => !q || n.name.toLowerCase().includes(q)).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+// ── Interview questions (the Real question pattern) ──
+
+type QuestionCell = Cell & {type: 'question'};
+/** A question talked through in the chat, its tutor the interviewer. */
+export const isInterview = (q: Question): boolean => q.kind === 'free' && patternById(q.pattern)?.kind === 'interview';
+
+/** The interview under way: the working cell, when it is an interview question not assessed yet. */
+export function openInterview(nb: Notebook | null): QuestionCell | null {
+    const c = nb?.cells.find(x => x.id === nb.workingCellId);
+    return c?.type === 'question' && !c.evaluation && isInterview(c.question) ? c : null;
+}
+
+/** The learner's words that open an interview or go on with it (its button): requests, not part of their reasoning. */
+export const INTERVIEW_OPENING = "Let's talk through this interview question";
+export const INTERVIEW_RESUME = "Let's continue the interview";
+const INTERVIEW_LINES = 120, INTERVIEW_LINE_MAX = 2000;
+
+/** An exchange in the chat added to the interview's record. */
+export function addExchange(c: QuestionCell, said: string, reply: string): QuestionCell {
+    const line = (who: InterviewLine['who'], text: string): InterviewLine[] => text.trim() ? [{who, text: text.trim().slice(0, INTERVIEW_LINE_MAX)}] : [];
+    const added = [...([INTERVIEW_OPENING, INTERVIEW_RESUME].includes(said.trim()) ? [] : line('student', said)), ...line('interviewer', reply)];
+    return added.length ? {...c, discussion: [...(c.discussion ?? []), ...added].slice(-INTERVIEW_LINES)} : c;
+}
+
+/** Whether the student has said anything in the interview: enough to assess without a written summary. */
+export const hasSpoken = (c: QuestionCell): boolean => !!c.discussion?.some(l => l.who === 'student');
+
+/** The interview as the evaluator reads it, the most recent kept when it is long. */
+export const interviewText = (c: QuestionCell, budget = 13_500): string =>
+    fitLines((c.discussion ?? []).map(l => `${l.who === 'student' ? 'Student' : 'Interviewer'}: ${l.text}`), budget, 'last', INTERVIEW_LINE_MAX + 20);
+
 // ── Compact views ──
 
 const clip = (s: unknown, n: number): string => {
@@ -253,6 +299,8 @@ export function sourceSummary(s: SourceRef | undefined): string {
     return parts.length ? `from ${parts.join(', ')}` : '';
 }
 
+const DISCOVERY_WORDS = {independent: 'found independently', guided: 'reached with guidance', not_reached: 'not reached'} as const;
+
 /** One line for a cell: what it is and says, compact and deterministic (no diagram JSON, no frames). */
 export function cellLine(c: Cell, opts: {key?: boolean} = {}): string {
     const src = sourceSummary(c.source);
@@ -275,7 +323,7 @@ export function cellLine(c: Cell, opts: {key?: boolean} = {}): string {
                 ? `student wrote: ${c.response.choices.map(l => clip(l, 100)).join(' | ') || '-'}${c.response.text ? `, reasoning: ${clip(c.response.text, 160)}` : ''}`
                 : `student answered: ${c.response.choices.join(', ') || '-'}${c.response.text ? `, reasoning: ${clip(c.response.text, 160)}` : ''}`);
             else parts.push('not answered yet');
-            if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)}): ${clip(c.evaluation.feedback, 200)}`);
+            if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)})${c.evaluation.interview ? `, solution ${DISCOVERY_WORDS[c.evaluation.interview.discovery]}, help given: ${c.evaluation.interview.assistance}` : ''}: ${clip(c.evaluation.feedback, 200)}`);
             if (c.attempts?.length) parts.push(`earlier attempts: ${c.attempts.map(a => `${a.response.choices.join(', ') || '-'} ${a.evaluation.verdict}`).join('; ')}`);
             if (opts2) parts.push(`options: ${opts2}`);
             if (q.visual) parts.push(`shows ${visualSummary(q.visual)}`);
@@ -305,14 +353,16 @@ export interface NotebookChatContext { id: string; name: string; workingCellId: 
     scope?: {choice: string; source: string; mode?: string; concepts: string[]; omitted: number;
         /** This lesson's concepts, `id (label)`: what the chat can pick for the scope by id. */
         lessonConcepts?: string[]} }
-export interface WorkingCellDetail { id: string; type: CellType; text: string; visual?: Record<string, unknown> }
+export interface WorkingCellDetail { id: string; type: CellType; text: string; visual?: Record<string, unknown>;
+    /** An interview question not assessed yet: the chat agent is its interviewer. */
+    interview?: true }
 export function notebookChatContext(nb: Notebook): NotebookChatContext {
     const ctx = workingContext(nb);
     const shown = ctx.slice(0, CHAT_CONTEXT_CELLS);
     const working = nb.cells.find(c => c.id === nb.workingCellId);
     return {id: nb.id, name: nb.name, workingCellId: nb.workingCellId, total: nb.cells.length, omitted: ctx.length - shown.length,
         cells: shown.map(c => ({id: c.id, type: c.type, working: c.id === nb.workingCellId, line: cellLine(c)})),
-        ...(working ? {working: workingCellDetail(working)} : {})};
+        ...(working ? {working: {...workingCellDetail(working), ...(openInterview(nb) ? {interview: true as const} : {})}} : {})};
 }
 
 /** What one cell holds, in full (within WORKING_TEXT_MAX): its text, a question with the student's work on it (its

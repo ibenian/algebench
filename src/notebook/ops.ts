@@ -18,7 +18,7 @@ import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
 import { copiedVisual, identify, withoutIdentity, type VisualContent } from '/visual-identity.js';
 import {
-    appendCell, chatQuestion, splitNextMove, type NextMove, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
+    addExchange, appendCell, chatQuestion, interviewText, isInterview, openInterview, splitNextMove, type NextMove, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
     scopeMaterialText, toggleScopeCell, updateCell, visualFromShapes, visualSummary, workingContextText,
     type Cell, type Evaluation, type NewCell, type Solution, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
 } from './model.js';
@@ -139,7 +139,7 @@ export const renameActive = (name: string): Promise<Notebook | null> => active ?
 export const setWorking = (cellId: string | null): Promise<Notebook | null> => active ? mutate(active.id, nb => setWorkingCell(nb, cellId)) : Promise.resolve(null);
 /** Answer a question again: the current attempt moves to its record (kept as evidence), the question opens again. */
 export const resetAnswer = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => updateCell(nb, cellId, c =>
-    c.type === 'question' && c.response && c.evaluation ? {...c, attempts: [...(c.attempts ?? []), {response: c.response, evaluation: c.evaluation}], response: undefined, evaluation: undefined} : c)) : Promise.resolve(null);
+    c.type === 'question' && c.response && c.evaluation ? {...c, attempts: [...(c.attempts ?? []), {response: c.response, evaluation: c.evaluation, ...(c.discussion ? {discussion: c.discussion} : {})}], response: undefined, evaluation: undefined, discussion: undefined} : c)) : Promise.resolve(null);
 /** Put a cell in the scope (what Next question works on, beside the concepts in scope), or take it out. */
 export const toggleCellScope = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => toggleScopeCell(nb, cellId)) : Promise.resolve(null);
 export const removeCell = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => deleteCell(nb, cellId)) : Promise.resolve(null);
@@ -421,7 +421,10 @@ interface QuestionReply { question: {kind: Question['kind']; prompt: string; opt
 const CHECK_BRIEF = 'Check understanding: one very short question (a single sentence, short options) on the one idea '
     + 'the focus names, and nothing beyond it: did the student get it? No code, no tricks, no long scenario.';
 
-export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string; concepts?: string[]; objective?: string; vary?: string;
+/** Kinds asked for by name that are a pattern's own: the pattern each is. */
+const KIND_PATTERN: Record<string, string> = {'next-move': 'algorithm_execution.next_move', interview: 'pattern_recognition.real_question'};
+
+export function nextQuestion(opts: {direction?: string; kind?: 'any' | 'interview' | Question['kind']; focus?: string; concepts?: string[]; objective?: string; vary?: string;
     /** A check question: very short, only on what `focus` names. */
     check?: boolean} = {}): Promise<Cell | null> {
     return run('question', 'Writing the next question…', async () => {
@@ -435,14 +438,20 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         // The app decides what to assess (the objective, then one of its patterns, from what was asked before); the
         // expert decides how.
         const asked: AskedPattern[] = nb.cells.flatMap(c => c.type === 'question' ? [{objective: c.question.objective, pattern: c.question.pattern}] : []);
-        // A Next Move asked for by name (the chat, a what-if) is the Dry run's Next move pattern.
-        const objective = chooseObjective(opts.kind === 'next-move' ? 'algorithm_execution' : opts.objective ?? objectiveChoice, asked);
-        const pattern = choosePattern(objective, asked, Math.random, opts.kind === 'next-move' ? 'algorithm_execution.next_move' : patternChoice);
+        // A Next Move or an interview question asked for by name (the chat, a what-if) is its own pattern.
+        const named = KIND_PATTERN[opts.kind ?? ''];
+        const objective = chooseObjective(named ? named.split('.')[0]! : opts.objective ?? objectiveChoice, asked);
+        // An interview question brings its own problem: never for a question that must be about something given (a plan's
+        // concepts, a check), and with cells in scope or a focus only when the student chose the pattern.
+        const about = !!own || !!opts.objective || !!opts.check, narrowed = about || !!opts.focus || !!nb.scopeCells?.length;
+        const suits = (q: {id: string; kind?: string}) => q.kind !== 'interview' || q.id === named || (!about && (!narrowed || q.id === patternChoice));
+        const pattern = choosePattern({...objective, patterns: objective.patterns.filter(suits)}, asked, Math.random, named ?? patternChoice);
         // A kind asked for wins; otherwise a pattern asked as its own kind (Next move) is asked as that kind.
         const kind = opts.kind && opts.kind !== 'any' ? opts.kind : pattern.kind ?? 'any';
+        const interview = kind === 'interview';
         const r = await call<QuestionReply>('notebook_question', {
             objective: opts.check ? CHECK_BRIEF : patternBrief(objective, pattern, pattern.id === patternChoice),
-            scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: own ? '' : scopeMaterialText(nb),
+            scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: own || interview ? '' : scopeMaterialText(nb),
             history: opts.check ? 'none' : questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
             direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind,
             ...(opts.vary ? {vary: opts.vary.slice(0, 3000)} : {}),
@@ -462,7 +471,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
                 ...(q.rubric?.length ? {rubric: q.rubric} : {}), ...(q.options.some(o => typeof o.score === 'number') ? {credit: Object.fromEntries(q.options.filter(o => typeof o.score === 'number').map(o => [o.id, o.score!]))} : {})}};
         if (!question.visual) delete question.visual;
         // Written on cells in scope: it links to them, and goes back to their code (the first one with code lines).
-        const basedOn = own ? [] : (nb.scopeCells ?? []).filter(id => nb.cells.some(c => c.id === id));
+        const basedOn = own || interview ? [] : (nb.scopeCells ?? []).filter(id => nb.cells.some(c => c.id === id));
         const coded = basedOn.map(id => nb.cells.find(c => c.id === id)!).find(c => c.source?.code);
         return addCell({type: 'question', question, source: coded?.source ?? currentSource(), ...(basedOn.length ? {basedOn} : {})}, {working: true});
     });
@@ -511,7 +520,7 @@ function questionText(q: Question): string {
         q.kind === 'multiple' ? '(Select all that apply.)' : ''].filter(Boolean).join('\n');
 }
 
-interface EvaluateReply { verdict: Evaluation['verdict']; score: number; concepts: {id: string; score: number}[]; feedback: string; correctness?: Evaluation['correctness']; efficiency?: Evaluation['efficiency']; shapes?: OwnedShape[]; animation?: AnimReply }
+interface EvaluateReply { verdict: Evaluation['verdict']; score: number; concepts: {id: string; score: number}[]; feedback: string; correctness?: Evaluation['correctness']; efficiency?: Evaluation['efficiency']; interview?: Evaluation['interview']; shapes?: OwnedShape[]; animation?: AnimReply }
 
 /** Submit Answer: the response is saved, then evaluated in one request; the evaluation is kept in the cell and the
  *  assessed concepts' progress is updated (once per evaluation). */
@@ -527,13 +536,15 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         const r = await call<EvaluateReply>('notebook_evaluate', {
             question: questionText(q).slice(0, 7900), answer_key: `${q.check ? 'A quick check: the feedback is one short sentence.\n' : ''}Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${q.key.credit?.[id] !== undefined ? `[credit ${q.key.credit[id]}] ` : ''}${w}`).join('\n')}` : ''}${rubricText(q)}`.slice(0, 3900),
             concepts: labels.slice(0, 3900), concept_ids: q.concepts.slice(0, 20),
-            response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}`
-                : choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing').concat(text.trim() ? `\nReasoning: ${text.trim()}` : '').slice(0, 3900),
+            // An interview is judged on what was said in the chat, with the summary when there is one.
+            ...(isInterview(q) ? {interview: true, conversation: interviewText(cell)} : {}),
+            response: (isInterview(q) ? (text.trim() ? 'Their written summary:' : 'No written summary: judge the conversation.') : q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}`
+                : choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing').concat(text.trim() ? `\n${isInterview(q) ? '' : 'Reasoning: '}${text.trim()}` : '').slice(0, 3900),
             ...(q.visual?.diagram ? {structure: withoutIdentity(q.visual.diagram)} : {}),
         });
         const animation = animationOf(r.animation, q.visual?.diagram);
         const evaluation: Evaluation = {id: newId('ev'), score: r.score, verdict: r.verdict, feedback: r.feedback, concepts: r.concepts, at: Date.now(),
-            ...(r.correctness ? {correctness: r.correctness} : {}), ...(r.efficiency ? {efficiency: r.efficiency} : {}),
+            ...(r.correctness ? {correctness: r.correctness} : {}), ...(r.efficiency ? {efficiency: r.efficiency} : {}), ...(r.interview ? {interview: r.interview} : {}),
             ...withVisual(visualOf(r.shapes, 'feedback', animation))};
         await mutate(nbId, nb => updateCell(nb, cellId, c => c.type === 'question' ? {...c, evaluation} : c));
         const scores = conceptScores(q.concepts, evaluation.concepts, evaluation.score);
@@ -541,6 +552,19 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         tellJudged({source: 'notebook', id: evaluation.id, cell: cellId, question: q.prompt, feedback: evaluation.feedback, score: evaluation.score, concepts: scores});
         return evaluation;
     });
+}
+
+/**
+ * A turn of the chat while an interview question is open: the exchange joins its record, and when the interviewer closed
+ * it (the `notebook` tool's `assess`), it is assessed, this last exchange included.
+ */
+export async function interviewTurn(said: string, reply: string, assess = false): Promise<void> {
+    const nb = active, open = openInterview(nb);
+    if (!nb || !open || busy.has(`eval:${open.id}`)) return;
+    await mutate(nb.id, cur => updateCell(cur, open.id, c => c.type === 'question' && !c.evaluation ? addExchange(c, said, reply) : c));
+    if (!assess || active?.id !== nb.id) return;
+    showNotebook(open.id);
+    await submitAnswer(open.id, [], '');
 }
 
 /**
@@ -658,7 +682,7 @@ export function varyNextMove(cellId: string, change: string): Promise<Cell | nul
 export async function runNotebookTool(args: NotebookToolArgs): Promise<void> {
     const text = String(args.text ?? '').trim();
     const title = String(args.title ?? '').trim().slice(0, 120);
-    const kind = ['single', 'multiple', 'free', 'code', 'next-move'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
+    const kind = ['single', 'multiple', 'free', 'code', 'next-move', 'interview'].includes(String(args.kind)) ? args.kind as Question['kind'] | 'interview' : 'any';
     // The chat's instructions to the expert: what the student is looking at, which the expert can't see.
     const focus = String(args.prompt ?? '').trim().slice(0, 4000);
     showNotebook();

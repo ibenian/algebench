@@ -13,7 +13,7 @@ import dspy
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.util.model_errors import model_error_message
 
-from .signature import EvaluateSig, ExplainSig, NextMoveSig, NextQuestionSig
+from .signature import EvaluateSig, ExplainSig, InterviewEvaluateSig, NextMoveSig, NextQuestionSig, RealQuestionSig
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +35,8 @@ class _Program(dspy.Module):
 
 @cache
 def _program(name: str) -> _Program:
-    return _Program({"question": NextQuestionSig, "next_move": NextMoveSig, "evaluate": EvaluateSig, "explain": ExplainSig}[name])
+    return _Program({"question": NextQuestionSig, "real_question": RealQuestionSig, "next_move": NextMoveSig,
+                     "evaluate": EvaluateSig, "evaluate_interview": InterviewEvaluateSig, "explain": ExplainSig}[name])
 
 
 def _run(name: str, inputs: dict):
@@ -51,12 +52,20 @@ def next_question(**inputs):
     return _run("question", inputs)
 
 
+def real_question(**inputs):
+    return _run("real_question", inputs)
+
+
 def next_move(**inputs):
     return _run("next_move", inputs)
 
 
 def evaluate(**inputs):
     return _run("evaluate", inputs)
+
+
+def evaluate_interview(**inputs):
+    return _run("evaluate_interview", inputs)
 
 
 def explain(**inputs):

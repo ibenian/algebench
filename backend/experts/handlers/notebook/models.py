@@ -30,7 +30,8 @@ class NotebookQuestionRequest(_Request):
     #: What to assess, chosen by the app (src/notebook/objectives.ts): the learning objective, the question pattern,
     #: its one-shot example and quality criterion.
     objective: str = Field(default="", max_length=2000)
-    kind: Literal["any", "single", "multiple", "free", "code", "next-move"] = "any"
+    #: `interview`: an established interview problem, talked through in the chat (it comes back as a `free` question).
+    kind: Literal["any", "single", "multiple", "free", "code", "next-move", "interview"] = "any"
     #: A Next Move question only: an earlier scenario and the one change to make to it.
     vary: str = Field(default="", max_length=3000)
 
@@ -42,6 +43,9 @@ class NotebookEvaluateRequest(_Request):
     concepts: str = Field(default="", max_length=4000)
     concept_ids: list[str] = Field(default_factory=list, max_length=20)
     response: str = Field(min_length=1, max_length=4000)
+    #: An interview question: judged on its conversation (a line a message), with how the student got there.
+    interview: bool = False
+    conversation: str = Field(default="", max_length=14000)
     #: The question's diagram, for an animation of the mistake to reuse.
     structure: Optional[dict[str, Any]] = None
 

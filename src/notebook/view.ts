@@ -13,7 +13,7 @@ import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/s
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
 import { dockFullscreen } from '/dock-fullscreen.js';
-import { analyzeOptionsAsk, cellLine, feedbackBody, inScope, nextMoveSetup, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Question, type Visual } from './model.js';
+import { INTERVIEW_OPENING, INTERVIEW_RESUME, INTERVIEW_SKILLS, analyzeOptionsAsk, cellLine, feedbackBody, hasSpoken, inScope, isInterview, nextMoveSetup, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type InterviewAssessment, type Notebook, type Question, type Visual } from './model.js';
 import { SPEECH_LINES, cellSpeech, type SpeechPart } from './speech.js';
 import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
@@ -947,12 +947,30 @@ function moveVisual(q: Question, answered: boolean): HTMLElement {
     return box;
 }
 
+/** How an interview went: whether the solution was the student's own, the help it took, and each skill's score. */
+function interviewResult(a: InterviewAssessment): HTMLElement {
+    const box = h('div', 'nb-interview-result');
+    const found = {independent: '💡 You found the solution yourself', guided: '🧭 Reached with guidance', not_reached: '○ Solution not reached yet'}[a.discovery];
+    const help = {none: 'no help', light: 'light help', moderate: 'some help', heavy: 'a lot of help'}[a.assistance];
+    box.append(h('div', `nb-interview-found ${a.discovery}`, `${found} · ${help}`));
+    const list = h('ul', 'nb-interview-skills');
+    for (const s of a.skills) {
+        const li = h('li');
+        li.append(h('span', 'nb-interview-skill', INTERVIEW_SKILLS[s.skill]), h('span', 'nb-interview-score', `${Math.round(s.score * 100)}%`));
+        if (s.note) { const note = markdown(s.note);note.classList.add('nb-interview-note');li.append(note); }
+        list.append(li);
+    }
+    if (a.skills.length) box.append(list);
+    return box;
+}
+
 function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     const q = c.question;
     const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
     const locked = answered || evaluating;
     const draft = drafts.get(c.id) ?? {choices: c.response?.choices ?? [], text: c.response?.text ?? ''};
-    const meta = [q.kind === 'next-move' ? '🎬 Predict the next move' : q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : q.kind === 'code' ? 'Complete the code' : 'Written answer',
+    const interview = isInterview(q);
+    const meta = [interview ? '💬 Interview question' : q.kind === 'next-move' ? '🎬 Predict the next move' : q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : q.kind === 'code' ? 'Complete the code' : 'Written answer',
         objectiveById(q.objective)?.name, q.difficulty].filter(Boolean).join(' · ');
     const patternName = patternById(q.pattern)?.name;
     // Ask AI about the question, as elsewhere (✨): before an answer, a hint that leaves the answer to the student.
@@ -972,14 +990,25 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
         body.append(metaRow, markdown(q.prompt));
         if (q.visual) body.append(visual(q.visual));
     }
+    // An interview question is talked through in the chat, the tutor as interviewer; the summary below is optional.
+    if (interview && !locked) {
+        const row = h('div', 'nb-interview');
+        const said = c.discussion?.filter(l => l.who === 'student').length ?? 0;
+        row.append(button('nb-link', said ? '💬 Continue in the chat' : '💬 Talk it through', 'Reason about it aloud with the tutor as your interviewer: no code needed (⌘-click to edit the request first)', e => sendAiPrompt(said
+            ? {text: 'Let\'s go on with the interview question in my notebook, from where we left it. Don\'t give anything away.', display: INTERVIEW_RESUME}
+            : {text: `${INTERVIEW_OPENING}, the one in my notebook: "${q.prompt}" You are the interviewer. Open briefly and let me lead; no hint yet, and don't name an approach.`, display: INTERVIEW_OPENING}, e)));
+        if (said) row.append(h('span', 'nb-interview-said', `${said} ${said === 1 ? 'message' : 'messages'} from you so far`));
+        body.append(row);
+    }
     // The question's default action: Enter (in an answer, ⌘/Ctrl+Enter) presses it, and it looks the part.
     const submitKey = q.kind === 'free' || q.reasoning !== 'none' ? 'Enter on a choice, or ⌘/Ctrl+Enter in your answer' : 'Enter';
-    const submit = button('nb-submit nb-submit-default', evaluating ? 'Evaluating…' : 'Submit answer', `Submit your answer to be evaluated (${submitKey})`, () => {
+    const submit = button('nb-submit nb-submit-default', evaluating ? 'Evaluating…' : interview ? 'Finish and assess' : 'Submit answer', `${interview ? 'End the interview: what you said in the chat, and your summary if any, are assessed' : 'Submit your answer to be evaluated'} (${submitKey})`, () => {
         drafts.delete(c.id);
         void submitAnswer(c.id, draft.choices, draft.text);
     });
     if (!evaluating) submit.append(h('kbd', 'nb-submit-key', '↵'));
-    const ready = () => { submit.disabled = locked || (q.kind === 'free' ? !draft.text.trim() : q.code ? q.code.blanks.some((_, n) => !draft.choices[n]?.trim()) : !draft.choices.length) || (q.reasoning === 'required' && !draft.text.trim()); };
+    const ready = () => { if (interview) { submit.disabled = locked || (!draft.text.trim() && !hasSpoken(c));return; }
+        submit.disabled = locked || (q.kind === 'free' ? !draft.text.trim() : q.code ? q.code.blanks.some((_, n) => !draft.choices[n]?.trim()) : !draft.choices.length) || (q.reasoning === 'required' && !draft.text.trim()); };
     if (q.code) {
         // Code completion: the snippet as the Code panel colours it, an input in place of each missing line.
         draft.choices = q.code.blanks.map((_, n) => draft.choices[n] ?? '');
@@ -1018,7 +1047,7 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     }
     if (q.kind === 'free' || q.reasoning !== 'none') {
         const ta = h('textarea', 'nb-reasoning');
-        ta.placeholder = q.kind === 'free' ? 'Your answer' : q.reasoning === 'required' ? 'Your reasoning (needed)' : 'Your reasoning (optional)';
+        ta.placeholder = interview ? 'Your solution in words (optional if you talked it through)' : q.kind === 'free' ? 'Your answer' : q.reasoning === 'required' ? 'Your reasoning (needed)' : 'Your reasoning (optional)';
         ta.value = draft.text;ta.disabled = locked;ta.rows = q.kind === 'free' ? 3 : 2;
         ta.addEventListener('input', () => { draft.text = ta.value;drafts.set(c.id, draft);ready(); });
         // Enter is a new line here; ⌘/Ctrl+Enter submits.
@@ -1044,6 +1073,7 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     sp.dataset.part = 'evaluation';sp.dataset.idle = 'Read the evaluation aloud';sp.innerHTML = SPEAKER_SVG;
     head.querySelector('.nb-score')?.after(sp);
     box.append(head, markdown(feedbackBody(ev.feedback)));
+    if (ev.interview) box.append(interviewResult(ev.interview));
     if (q.key.answer) {
         const key = h('details', 'nb-key');
         key.append(h('summary', '', 'The reference answer'), markdown(q.code

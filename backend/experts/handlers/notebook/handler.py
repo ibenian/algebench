@@ -20,7 +20,7 @@ import random
 import re
 
 from backend.experts.modules.notebook import intent
-from backend.experts.modules.notebook.signature import VisualShape
+from backend.experts.modules.notebook.signature import INTERVIEW_SKILLS, VisualShape
 from backend.experts.modules.structure_animation.intent import animate as run_animation
 from backend.experts.registry import register_handler
 
@@ -207,14 +207,17 @@ def _next_move(req: NotebookQuestionRequest) -> dict:
 def notebook_question(req: NotebookQuestionRequest) -> dict:
     if req.kind == "next-move":
         return _next_move(req)
-    out, err = intent.next_question(scope=req.scope.strip() or "none", working_context=req.working_context.strip() or "none",
-                                    material=req.material.strip() or "none",
-                                    history=req.history.strip() or "none", progress=req.progress.strip() or "none",
-                                    direction=req.direction.strip(), focus=req.focus.strip() or "none",
-                                    objective=req.objective.strip() or "none", kind=req.kind)
+    interview = req.kind == "interview"
+    ask = intent.real_question if interview else intent.next_question
+    out, err = ask(scope=req.scope.strip() or "none", working_context=req.working_context.strip() or "none",
+                   material=req.material.strip() or "none",
+                   history=req.history.strip() or "none", progress=req.progress.strip() or "none",
+                   direction=req.direction.strip(), focus=req.focus.strip() or "none",
+                   objective=req.objective.strip() or "none", kind="free" if interview else req.kind)
     if out is None:
         return {"reason": err}
-    kind = str(getattr(out, "question_kind", "") or "").strip().lower()
+    # An interview question is talked through: always in words, whatever the program called it.
+    kind = "free" if interview else str(getattr(out, "question_kind", "") or "").strip().lower()
     code = _snippet(getattr(out, "snippet", ""), getattr(out, "language", "")) if kind == "code" else None
     options = [{"id": _text(o.id, 4) or chr(65 + i), "text": _text(o.text, 400), "why": _text(getattr(o, "why", ""), 400),
                 "score": getattr(o, "score", -1.0)}
@@ -260,10 +263,26 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
     return {"result": {"question": question, "shapes": shapes}}
 
 
+def _interview(out) -> dict:
+    """How an interview went: ``{discovery, assistance, skills: [{skill, score, note}]}``, the skills in their order,
+    without those it never reached."""
+    def word(field: str, allowed: tuple[str, ...], default: str) -> str:
+        v = re.sub(r"[\s-]+", "_", str(getattr(out, field, "") or "").strip().lower())
+        return v if v in allowed else default
+
+    given = {str(getattr(s, "skill", "")).strip().lower(): s for s in (getattr(out, "skills", None) or [])}
+    skills = [{"skill": k, "score": _score(given[k].score), "note": _text(given[k].note, 300)}
+              for k in INTERVIEW_SKILLS if k in given and _number(given[k].score) >= 0]
+    return {"discovery": word("discovery", ("independent", "guided", "not_reached"), "guided"),
+            "assistance": word("assistance", ("none", "light", "moderate", "heavy"), "moderate"), "skills": skills}
+
+
 @register_handler("notebook_evaluate", request_model=NotebookEvaluateRequest, speaks=True)
 def notebook_evaluate(req: NotebookEvaluateRequest) -> dict:
-    out, err = intent.evaluate(question=req.question.strip(), answer_key=req.answer_key.strip() or "none",
-                               concepts=req.concepts.strip() or "none", response=req.response.strip())
+    inputs = {"question": req.question.strip(), "answer_key": req.answer_key.strip() or "none",
+              "concepts": req.concepts.strip() or "none", "response": req.response.strip()}
+    out, err = (intent.evaluate_interview(**inputs, conversation=req.conversation.strip() or "none") if req.interview
+                else intent.evaluate(**inputs))
     if out is None:
         return {"reason": err}
     verdict = str(getattr(out, "verdict", "") or "").strip().lower()
@@ -287,6 +306,8 @@ def notebook_evaluate(req: NotebookEvaluateRequest) -> dict:
         result["correctness"] = correctness
     if efficiency in ("optimal", "suboptimal"):
         result["efficiency"] = efficiency
+    if req.interview:
+        result["interview"] = _interview(out)
     if animation:
         result["animation"] = animation
     return {"result": result}
