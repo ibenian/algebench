@@ -78,6 +78,25 @@ GROUPS = {
              'when': 'The follow-up "make it faster": a long ladder in a big dictionary.'},
         ],
     }],
+    'sz-two': [{
+        'id': 'tree-codec', 'title': 'A binary tree as a string',
+        'prompt': 'Compare what tells each reader where a subtree ends: a second list, a marker, the place in a queue, or '
+                  'the values themselves; which trees each one works for, how long its string is, and what it costs.',
+        'members': [
+            {'function': 'TwoOrderCodec', 'label': 'Preorder and inorder',
+             'approach': 'Two lists of n values: preorder gives the root, a search for it in inorder splits the rest. O(n²) at worst.',
+             'when': 'Only when no value repeats: the first idea to improve on.'},
+            {'file': 'sz', 'function': 'Codec', 'label': 'Preorder with markers',
+             'approach': 'A # for every missing child, so one list is enough: 2n + 1 tokens, read back by the same recursion. O(n).',
+             'when': 'The answer expected: any binary tree, and the shortest to write.'},
+            {'file': 'sz-level', 'function': 'LevelCodec', 'label': 'Level order with markers',
+             'approach': 'The same 2n + 1 tokens from a queue; reading, each node takes the next two as its children. O(n).',
+             'when': 'Very deep trees, where recursion would overflow.'},
+            {'file': 'sz-bst', 'function': 'BSTCodec', 'label': 'Search tree, no markers',
+             'approach': 'Preorder alone, n tokens: a subtree ends at the first value over its limit. O(n).',
+             'when': 'Only a binary search tree with distinct values (LC 449).'},
+        ],
+    }],
     'islands-brute': [{
         'id': 'islands', 'title': 'Count the islands',
         'prompt': 'Compare how each makes sure an island is counted once: searched again from every cell, sunk by '

@@ -13,6 +13,7 @@ import lfu_cache
 import lru_cache
 import number_of_islands
 import rate_limiter
+import serialize_tree
 import word_ladder
 
 
@@ -95,6 +96,9 @@ def code_derivations():
     sliding_counter = top_code(rate_limiter.COUNTER_SOURCE, 'SlidingCounter')
     lfu = class_code(lfu_cache.SOURCE, 'LFUCache')
     islands = top_code(number_of_islands.SOURCE, 'num_islands')
+    codec, codec_levels, codec_bst, codec_nary = (top_code(source, name) for source, name in (
+        (serialize_tree.SOURCE, 'Codec'), (serialize_tree.LEVEL_SOURCE, 'LevelCodec'),
+        (serialize_tree.BST_SOURCE, 'BSTCodec'), (serialize_tree.NARY_SOURCE, 'NaryCodec')))
     islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
     islands_union = top_code(number_of_islands.UNION_SOURCE, 'num_islands2')
     return [
@@ -244,6 +248,88 @@ def code_derivations():
                     'The learner derives the weight 1 − elapsed / window and says when the estimate is exact.',
                     'the two counters and the weight', 'sliding-counter', 'rate-limiter')),
                 step('write-it', 'Write the sliding counter', 'counts maps (user, window number) to a count; allow reads this window\'s and the last, weights the last, refuses when the estimate reaches the limit, else counts the request.', code=sliding_counter),
+            ],
+        },
+        {
+            'id': 'sz-two-lists-to-markers', 'title': 'One list, with the gaps marked', 'intent': 'optimize',
+            'from': {'file': 'sz-two', 'function': 'TwoOrderCodec'}, 'to': {'file': 'sz', 'function': 'Codec'},
+            'description': 'Two lists rebuild the tree only while no value repeats, and each root is searched for: O(n²) on a tree that leans one way. Write a # for every missing child instead. Preorder alone then fixes the tree, repeated values and all, and one pass over the tokens rebuilds it: O(n).',
+            'concepts': ['dsa.serialize-tree', 'dsa.preorder', 'dsa.inorder', 'dsa.null-marker'],
+            'steps': [
+                step('what-inorder-does', 'See what the second list is for', 'Preorder already gives every value. What does build look up in inorder?', leap=leap(
+                    'Only where the left side ends. Preorder has the values in order but not the shape.',
+                    'k is the number of values on the left of the root; nothing else is taken from inorder. Finding it costs a search, and a repeated value makes the search find the wrong place.',
+                    'Once you know the root, what is the one number build still needs?',
+                    'The learner says the second list only tells how long the left side is.',
+                    'the two trees with the same preorder', 'brute-force', 'serialize-tree')),
+                step('mark-the-gaps', 'Let the list say where a side ends', 'What could you add to preorder itself, so that the end of a side shows?', leap=leap(
+                    'A marker for every missing child. Each value is then followed by exactly two subtrees, and each # by none.',
+                    'A side is over once every value in it has had its two subtrees, so its end needs no number. Nothing depends on the values, so they may repeat.',
+                    'If every missing child were written down too, how would the two trees\' lists differ?',
+                    'The learner says each value promises two subtrees and # promises none, so the shape is fixed.',
+                    'the first place the two strings differ', 'insight', 'serialize-tree')),
+                step('one-shared-place', 'Read from one shared place', 'build copied its part of both lists. With markers no part has to be cut out: every call takes the next token from the same iterator, and leaves it just after its own subtree.'),
+                step('write-it', 'Write both halves', 'write puts # for None, else the value and its two sides. read takes a token: # is None, a value is a node whose left side, then right side, are read the same way. 2n + 1 tokens, each written and read once.', code=codec),
+            ],
+        },
+        {
+            'id': 'sz-depth-to-levels', 'title': 'Do it without recursion', 'intent': 'alternative',
+            'from': {'file': 'sz', 'function': 'Codec'}, 'to': {'file': 'sz-level', 'function': 'LevelCodec'},
+            'description': 'The recursion goes as deep as the tree, and Python stops at about 1,000 calls while LeetCode allows 10,000 nodes in one chain. Write the tree level by level from a queue instead: the same markers and the same O(n), with nothing to overflow.',
+            'concepts': ['dsa.serialize-tree', 'dsa.bfs', 'dsa.queue', 'dsa.null-marker'],
+            'steps': [
+                step('how-deep', 'See how deep the calls go', 'In a tree where every node has only a left child, how many calls to write are waiting at the bottom?', leap=leap(
+                    'One for every node: the depth of the recursion is the height of the tree.',
+                    'write(node) returns only after both its sides are written, so a chain of n nodes holds n calls open.',
+                    'When does the first call to write return?',
+                    'The learner says the calls waiting are the path from the root, and that a chain is the worst case.',
+                    'the calls row while 12 is written', 'optimal', 'serialize-tree')),
+                step('write-from-a-queue', 'Write from a queue', 'Keep what is still to be written in a queue, missing children included. Take one, write it or #, and queue both children of a node. The tokens are the same ones, level by level.'),
+                step('whose-children', 'Find each node\'s children in the string', 'Reading level by level, how do you know whose child a token is?', leap=leap(
+                    'Keep the nodes in a queue as they are made. The next two tokens always belong to the node at the front.',
+                    'Nodes joined the writer\'s queue in the order they were written, and their children were queued in that same order. The reader\'s queue repeats it, leaving out the missing ones, which have no children.',
+                    'After the root, whose children come next in the string? And after those?',
+                    'The learner says the front node takes the next two tokens, and why a # is not queued.',
+                    'the queue as the string is read back', 'level-order', 'serialize-tree')),
+                step('write-it', 'Write it with the queues', 'deque is imported from collections. make turns one token into a node or None; an empty tree leaves the queue empty from the start.', code=codec_levels),
+            ],
+        },
+        {
+            'id': 'sz-search-tree', 'title': 'Drop the markers for a search tree', 'intent': 'optimize',
+            'from': {'file': 'sz', 'function': 'Codec'}, 'to': {'file': 'sz-bst', 'function': 'BSTCodec'},
+            'description': 'If the tree is a binary search tree (LC 449), its values already say where each side ends, so the n + 1 markers can go: n tokens in place of 2n + 1. The reader carries an upper limit and stops a side at the first value over it.',
+            'concepts': ['dsa.serialize-tree', 'dsa.binary-search-tree', 'dsa.preorder'],
+            'steps': [
+                step('what-order-tells', 'Use what a search tree promises', 'In preorder 8, 3, 10, 9, 12 of a search tree, where does the left side of 8 end?', leap=leap(
+                    'At the first value over 8. Everything on the left is smaller, everything on the right is larger.',
+                    'The marker told the reader that a side was over. Here the next value tells it: 10 cannot be anywhere under the left side of 8.',
+                    'Which values of the list can be on the left of 8, and how do you know?',
+                    'The learner finds the end of the left side from the values alone.',
+                    'the frame where 10 is refused', 'bst', 'serialize-tree')),
+                step('carry-a-limit', 'Carry an upper limit', 'What must a call to read know, to decide whether the next value is its own?', leap=leap(
+                    'The largest value its subtree may hold: the node\'s value on the left, and the limit it was given on the right.',
+                    'No lower limit is needed. The left side is read first and takes every smaller value, so what is left for the right side is larger already.',
+                    'If a node was given the limit high, what limits do its two sides get?',
+                    'The learner gives both limits and says why no lower one is needed.',
+                    'the limit above the tree', 'bst', 'serialize-tree')),
+                step('look-before-taking', 'Look before taking', 'A refused value must stay for a caller further up, so the reader looks at the next value without taking it. An iterator cannot do that; a deque can, with values[0] and popleft.'),
+                step('write-it', 'Write it', 'write skips missing children. read(high) returns None when nothing is left or the next value is over high, and otherwise takes it and reads its two sides. An empty string is the empty tree.', code=codec_bst),
+            ],
+        },
+        {
+            'id': 'sz-binary-to-nary', 'title': 'Allow any number of children', 'intent': 'generalize',
+            'from': {'file': 'sz', 'function': 'Codec'}, 'to': {'file': 'sz-nary', 'function': 'NaryCodec'},
+            'description': 'A marker works because a binary node has exactly two places for a child. With any number of children (LC 428) there is no fixed number of places, so each node writes how many children it has, and the reader reads that many.',
+            'concepts': ['dsa.n-ary-tree', 'dsa.serialize-tree', 'dsa.preorder', 'dsa.recursion'],
+            'steps': [
+                step('why-markers-fail', 'See why # is not enough', 'A node has three children. How many # should follow them?', leap=leap(
+                    'There is no right number: with no fixed places, nothing is missing. The reader needs to know when the children stop.',
+                    'In a binary tree each value is followed by exactly two subtrees. Here it is followed by some number of them, and that number is what the string has to say.',
+                    'What did the reader of a binary tree know about every node, that it no longer knows?',
+                    'The learner says the reader no longer knows how many subtrees follow a value.',
+                    'the children of 10 and of 30', 'n-ary', 'serialize-tree')),
+                step('write-the-count', 'Write the count before the children', 'Put the number of children right after the value: the reader has it before it needs it, and a leaf writes 0. An end marker after the last child would do as well, with a check before each child.'),
+                step('write-it', 'Write it with counts', 'The two fixed calls become a loop over the children, in both halves. The node is now Node, with a list of children. An empty tree has nothing to write a count for, so it is the empty string.', code=codec_nary),
             ],
         },
         {

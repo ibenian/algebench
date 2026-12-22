@@ -168,6 +168,10 @@ roles) that are worth learning, picked from a 164-question research report and p
   follow-up, with the three Python versions as code files. Each file has sections, annotations (named as the Code
   panel hovers them: `self.map`, not `map`), an illustration (`structure`) and a recipe, and its notes link to the
   Knowledge Graph.
+- `serialize_tree.py`: the Serialize a Tree question built out: two trees with one preorder, the markers that part them,
+  the recorded write and read of one tree (its links appear as the code sets them), and the follow-ups: level order with
+  a queue, a search tree without markers, an N-ary tree with counts. Five Python versions; the tests bring every small
+  tree back through each.
 - `knowledge.py`: the lesson's glossary and Knowledge Graph. Each question names its main concept and what it uses;
   concepts other lessons already define (`dsa.*`, `sysd.*`, `cs.*`) keep their id and label, so the graph joins
   this lesson to the ones that teach them.

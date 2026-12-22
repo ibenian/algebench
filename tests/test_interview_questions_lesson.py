@@ -143,6 +143,10 @@ def test_illustration_texts_fit_the_renderer():
         for key in ('structure', 'recipe'):
             for path, text in strings(f.get(key) or {}, f"{f['id']}.{key}"):
                 assert len(text) <= limit, f'{path}: {len(text)} > {limit}: {text}'
+    for scene in lesson['scenes']:
+        for st in scene['steps']:       # a step's own illustration
+            for path, text in strings(st.get('structure') or {}, f"{scene['id']}.{st['id']}"):
+                assert len(text) <= limit, f'{path}: {len(text)} > {limit}: {text}'
 
 
 def _function_code(source, name):
@@ -169,7 +173,8 @@ def test_code_derivations_end_on_their_target():
     derivations = lesson['codeDerivations']
     assert {d['id'] for d in derivations} == {'lru-list-to-linked', 'lru-to-lfu', 'wl-pairs-to-neighbours', 'wl-one-end-to-both',
                                              'course-scan-to-kahn', 'rl-fixed-to-log', 'rl-log-to-counter',
-                                             'ni-search-to-sink', 'ni-recursion-to-queue', 'ni-fixed-to-growing'}
+                                             'ni-search-to-sink', 'ni-recursion-to-queue', 'ni-fixed-to-growing',
+                                             'sz-two-lists-to-markers', 'sz-depth-to-levels', 'sz-search-tree', 'sz-binary-to-nary'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -182,8 +187,58 @@ def test_alternatives_groups_name_real_functions():
     lesson = json.loads(build.render())
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
-    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands'}
+    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:
             _function_code(files[m.get('file', owner)], m['function'])
+
+
+def _trees(depth, values=(1, 2)):
+    """Every binary tree up to this depth over a few values, repeated ones included, as (value, left, right)."""
+    out = [None]
+    for _ in range(depth):
+        out = [None] + [(v, a, b) for v in values for a in out for b in out]
+    return out
+
+
+def test_tree_codecs_bring_every_small_tree_back():
+    st = load('serialize_tree')
+    for t in _trees(3):       # repeated values, chains and the empty tree
+        st.round_trip(st.SOURCE, 'Codec', t)
+        st.round_trip(st.LEVEL_SOURCE, 'LevelCodec', t)
+    # Negative and long values.
+    odd = (-15, (1024, None, (-1, None, None)), None)
+    for source, name in ((st.SOURCE, 'Codec'), (st.LEVEL_SOURCE, 'LevelCodec'), (st.BRUTE_SOURCE, 'TwoOrderCodec')):
+        st.round_trip(source, name, odd)
+        st.round_trip(source, name, None)
+
+    def search_trees(low, high):
+        yield None
+        for v in range(low, high + 1):
+            for a in search_trees(low, v - 1):
+                for b in search_trees(v + 1, high):
+                    yield (v, a, b)
+    for t in search_trees(1, 5):
+        st.round_trip(st.BST_SOURCE, 'BSTCodec', t)
+        st.round_trip(st.BRUTE_SOURCE, 'TwoOrderCodec', t)     # no value repeats here
+
+    # What the lesson says of the others: two lists are not enough once a value repeats, and a search tree is needed.
+    for source, name, t in ((st.BRUTE_SOURCE, 'TwoOrderCodec', (1, (1, None, None), None)), (st.BST_SOURCE, 'BSTCodec', st.TWIN)):
+        c, Node = st.codec(source, name)
+        assert st.shape(c.deserialize(c.serialize(st.grow(t, Node)))) != t, name
+
+    nary, Node = st.codec(st.NARY_SOURCE, 'NaryCodec', 'Node')
+    assert nary.serialize(None) == '' and nary.deserialize('') is None
+    for t in ((7, []), (7, [(7, [(7, [])])]), st.NARY):
+        assert st.shape_nary(nary.deserialize(nary.serialize(st.grow_nary(t, Node)))) == t
+
+
+def test_level_order_codec_takes_a_very_deep_tree():
+    st = load('serialize_tree')
+    c, Node = st.codec(st.LEVEL_SOURCE, 'LevelCodec')
+    root = None
+    for v in range(10_000):
+        root = Node(v, root)
+    data = c.serialize(root)
+    assert c.serialize(c.deserialize(data)) == data

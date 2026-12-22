@@ -148,6 +148,22 @@
       "aliases": ["binary trees"],
       "markdown": "A tree in which each node has at most a left and a right child."
     },
+    "null marker": {
+      "aliases": ["null markers"],
+      "markdown": "A token, such as `#`, written where a node has no child. With it a preorder or level-order list of values fixes the shape of the tree too."
+    },
+    "inorder": {
+      "aliases": ["in-order"],
+      "markdown": "Visiting a tree node after its left side and before its right side. On a binary search tree it lists the values in sorted order."
+    },
+    "binary search tree": {
+      "aliases": ["BST", "search tree"],
+      "markdown": "A binary tree in which every value on a node's left is smaller than the node's, and every value on its right is larger."
+    },
+    "N-ary tree": {
+      "aliases": ["n-ary"],
+      "markdown": "A tree whose nodes may have any number of children, kept in order in a list."
+    },
     "serialize": {
       "aliases": ["serialization", "deserialize", "serialise"],
       "markdown": "Turning a structure into a string that can be stored or sent, and rebuilding the same structure from it."
@@ -545,7 +561,8 @@
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
           {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"},
-          {"scene": 4, "step": 2, "label": "Rate limiter: Stage 1: sliding window log"}
+          {"scene": 4, "step": 2, "label": "Rate limiter: Stage 1: sliding window log"},
+          {"scene": 6, "step": 6, "label": "Serialize a tree: Follow-up: a search tree needs no markers"}
         ]
       },
       {
@@ -697,9 +714,11 @@
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
           {"scene": 5, "label": "Word Ladder"},
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
           {"scene": 13, "label": "Number of Islands"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
-          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"}
+          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"},
+          {"scene": 6, "step": 5, "label": "Serialize a tree: Follow-up: level order"}
         ]
       },
       {
@@ -717,7 +736,9 @@
         "category": "technique",
         "glossary": "preorder",
         "refs": [
-          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"}
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 6, "step": 1, "label": "Serialize a tree: Brute force first"},
+          {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution"}
         ]
       },
       {
@@ -735,7 +756,9 @@
         "category": "technique",
         "glossary": "recursion",
         "refs": [
-          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"}
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution"},
+          {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"}
         ]
       },
       {
@@ -1128,7 +1151,50 @@
         "category": "problem",
         "glossary": "serialize",
         "refs": [
-          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"}
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution"},
+          {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"}
+        ]
+      },
+      {
+        "id": "dsa.null-marker",
+        "label": "Null Marker",
+        "category": "technique",
+        "glossary": "null marker",
+        "refs": [
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 6, "step": 2, "label": "Serialize a tree: The insight"},
+          {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"}
+        ]
+      },
+      {
+        "id": "dsa.inorder",
+        "label": "Inorder",
+        "category": "technique",
+        "glossary": "inorder",
+        "refs": [
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 6, "step": 1, "label": "Serialize a tree: Brute force first"}
+        ]
+      },
+      {
+        "id": "dsa.binary-search-tree",
+        "label": "Binary Search Tree",
+        "category": "data-structure",
+        "glossary": "binary search tree",
+        "refs": [
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 6, "step": 6, "label": "Serialize a tree: Follow-up: a search tree needs no markers"}
+        ]
+      },
+      {
+        "id": "dsa.n-ary-tree",
+        "label": "N-ary Tree",
+        "category": "data-structure",
+        "glossary": "N-ary tree",
+        "refs": [
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 6, "step": 7, "label": "Serialize a tree: Follow-up: an N-ary tree"}
         ]
       },
       {
@@ -1502,8 +1568,10 @@
         "glossary": "queue",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
           {"scene": 13, "label": "Number of Islands"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 6, "step": 5, "label": "Serialize a tree: Follow-up: level order"},
           {"scene": 17, "step": 4, "label": "Web crawler: Follow-up: many threads"},
           {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"}
         ]
@@ -1623,8 +1691,14 @@
       {"source": "dsa.word-ladder", "target": "dsa.visited-set", "type": "uses"},
       {"source": "dsa.serialize-tree", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 6 of the study plan (core tier)"},
       {"source": "dsa.serialize-tree", "target": "dsa.preorder", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.null-marker", "type": "uses"},
       {"source": "dsa.serialize-tree", "target": "dsa.binary-tree", "type": "uses"},
       {"source": "dsa.serialize-tree", "target": "dsa.recursion", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.inorder", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.queue", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.binary-search-tree", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.n-ary-tree", "type": "uses"},
       {"source": "dsa.word-break", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 7 of the study plan (core tier)"},
       {"source": "dsa.word-break", "target": "dsa.dynamic-programming", "type": "uses"},
       {"source": "dsa.word-break", "target": "dsa.memoization", "type": "uses"},
@@ -1742,6 +1816,10 @@
       {"source": "sysd.typeahead", "target": "sysd.rag", "type": "prerequisite-of", "description": "Typeahead + search comes before RAG assistant"},
       {"source": "dsa.doubly-linked-list", "target": "dsa.linked-list", "type": "specializes"},
       {"source": "dsa.lfu-cache", "target": "dsa.lru-cache", "type": "related-to"},
+      {"source": "dsa.preorder", "target": "dsa.dfs", "type": "specializes"},
+      {"source": "dsa.inorder", "target": "dsa.dfs", "type": "specializes"},
+      {"source": "dsa.binary-search-tree", "target": "dsa.binary-tree", "type": "specializes"},
+      {"source": "dsa.binary-tree", "target": "dsa.n-ary-tree", "type": "specializes"},
       {"source": "dsa.lru-cache", "target": "dsa.cache-eviction", "type": "maintains"},
       {"source": "dsa.kahn", "target": "dsa.topological-sort", "type": "specializes"},
       {"source": "dsa.topological-sort", "target": "dsa.dag", "type": "uses"},
@@ -5308,6 +5386,639 @@
       ]
     },
     {
+      "id": "sz",
+      "path": "interview/tree_codec.py",
+      "language": "python",
+      "source": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val, self.left, self.right = val, left, right\n\n\nclass Codec:\n    def serialize(self, root):\n        out = []\n\n        def write(node):\n            if node is None:\n                out.append('#')             # a missing child is written too\n                return\n            out.append(str(node.val))\n            write(node.left)\n            write(node.right)\n\n        write(root)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        tokens = iter(data.split(','))\n\n        def read():\n            token = next(tokens)\n            if token == '#':\n                return None\n            node = TreeNode(int(token))\n            node.left = read()              # the same order as write\n            node.right = read()\n            return node\n\n        return read()\n",
+      "sections": [
+        {"id": "sz-node", "title": "The node", "from": 1, "to": 5, "hint": "As LeetCode gives it."},
+        {"id": "sz-write", "title": "Write: node, left, right", "from": 6, "to": 20, "hint": "Preorder, with # for a missing child, so every node is followed by exactly two subtrees.", "prompt": "Explain why writing # for a missing child makes the string readable: what would the reader not know without it?"},
+        {"id": "sz-read", "title": "Read in the same order", "from": 21, "to": 34, "hint": "One token makes a node or None; then the left side, then the right. No positions are passed around.", "prompt": "Explain how read knows where the left subtree ends, though nobody tells it how long that is."}
+      ],
+      "annotations": [
+        {
+          "text": "Writes a binary tree as a string and reads the same tree back. $O(n)$ time and space each way; the recursion is as deep as the tree.",
+          "concepts": {
+            "main": "dsa.serialize-tree",
+            "related": ["dsa.preorder", "dsa.recursion", "dsa.null-marker"]
+          },
+          "see": {"file": "sz-level", "label": "without recursion"},
+          "line": 6
+        },
+        {"name": "out", "text": "The tokens so far, joined once at the end. Adding to a string each time would copy it again and again."},
+        {
+          "name": "write",
+          "text": "Writes the subtree at `node`: itself, its left side, its right side.",
+          "concepts": {
+            "main": "dsa.preorder",
+            "related": ["dsa.recursion"]
+          }
+        },
+        {"name": "tokens", "text": "An iterator: each `next` hands over one token and moves on, so every call shares one place in the string."},
+        {
+          "name": "read",
+          "text": "Reads one whole subtree, whatever its size, and leaves `tokens` just after it.",
+          "concepts": {
+            "main": "dsa.recursion",
+            "related": ["dsa.preorder"]
+          }
+        },
+        {
+          "line": 12,
+          "text": "The marker. $n$ nodes have $n + 1$ missing children, so the string has $2n + 1$ tokens.",
+          "concepts": {"main": "dsa.null-marker"}
+        },
+        {"line": 19, "text": "A separator is needed: without it, `1,2` and `12` look the same. It also leaves room for `-5`."},
+        {"line": 29, "text": "Must come before the right side: the left subtree was written first, so its tokens are next."}
+      ],
+      "structure": {
+        "id": "illustration-c00449145deed35523eb40a2f5567b1c",
+        "title": "Codec: preorder with # for every missing child",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "tree",
+            "id": "tree",
+            "label": "the tree",
+            "root": {
+              "value": 8,
+              "children": [
+                {
+                  "value": 3,
+                  "tone": "good",
+                  "children": [
+                    {"value": "#", "tone": "muted"},
+                    {"value": "#", "tone": "muted"}
+                  ]
+                },
+                {
+                  "value": 10,
+                  "tone": "accent",
+                  "children": [
+                    {
+                      "value": 9,
+                      "children": [
+                        {"value": "#", "tone": "muted"},
+                        {"value": "#", "tone": "muted"}
+                      ]
+                    },
+                    {
+                      "value": 12,
+                      "children": [
+                        {"value": "#", "tone": "muted"},
+                        {"value": "#", "tone": "muted"}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "array",
+            "id": "data",
+            "label": "the string, split at its commas",
+            "items": [
+              {"id": "t0", "value": "8"},
+              {"id": "t1", "value": "3", "tone": "good"},
+              {"id": "t2", "value": "#", "tone": "good"},
+              {"id": "t3", "value": "#", "tone": "good"},
+              {"id": "t4", "value": "10", "tone": "accent"},
+              {"id": "t5", "value": "9", "tone": "accent"},
+              {"id": "t6", "value": "#", "tone": "accent"},
+              {"id": "t7", "value": "#", "tone": "accent"},
+              {"id": "t8", "value": "12", "tone": "accent"},
+              {"id": "t9", "value": "#", "tone": "accent"},
+              {"id": "t10", "value": "#", "tone": "accent"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "left", "from": "data.t1", "to": "data.t3", "label": "left side of 8", "side": "bottom", "tone": "good"},
+          {"id": "right", "from": "data.t4", "to": "data.t10", "label": "right side of 8", "side": "bottom", "tone": "accent"}
+        ],
+        "caption": "Every node is followed by two whole subtrees, so the reader always knows what comes next."
+      },
+      "recipe": {
+        "id": "illustration-ff59b331faa1b1d50e3132e0f9fae8c6",
+        "title": "Serialize and deserialize a binary tree",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Write a node", "text": "its value, then its left side, then its right side"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Missing child", "text": "write '#'", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Read a token", "text": "'#' → None · else make the node"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Fill it in the same order", "text": "left = read() · right = read()", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "The reader is the writer run backwards: same order, same recursion. O(n)."
+      },
+      "locations": [
+        {"line": 8, "scene": "serialize-tree", "step": "optimal", "snapshot": 0, "label": "Write · Walk the tree in preorder: a node, then its left side, then its right side. Nothing is written yet."},
+        {"line": 14, "scene": "serialize-tree", "step": "optimal", "snapshot": 1, "label": "Write · Write 8 first, then everything on its left, then everything on its right."},
+        {"line": 14, "scene": "serialize-tree", "step": "optimal", "snapshot": 2, "label": "Write · Write 3 first, then everything on its left, then everything on its right."},
+        {"line": 12, "scene": "serialize-tree", "step": "optimal", "snapshot": 3, "label": "Write · 3 has no left child: write # in its place."},
+        {"line": 12, "scene": "serialize-tree", "step": "optimal", "snapshot": 4, "label": "Write · 3 has no right child: write # in its place."},
+        {"line": 14, "scene": "serialize-tree", "step": "optimal", "snapshot": 5, "label": "Write · Write 10 first, then everything on its left, then everything on its right."},
+        {"line": 14, "scene": "serialize-tree", "step": "optimal", "snapshot": 6, "label": "Write · Write 9 first, then everything on its left, then everything on its right."},
+        {"line": 12, "scene": "serialize-tree", "step": "optimal", "snapshot": 7, "label": "Write · 9 has no left child: write # in its place."},
+        {"line": 12, "scene": "serialize-tree", "step": "optimal", "snapshot": 8, "label": "Write · 9 has no right child: write # in its place."},
+        {"line": 14, "scene": "serialize-tree", "step": "optimal", "snapshot": 9, "label": "Write · Write 12 first, then everything on its left, then everything on its right."},
+        {"line": 12, "scene": "serialize-tree", "step": "optimal", "snapshot": 10, "label": "Write · 12 has no left child: write # in its place."},
+        {"line": 12, "scene": "serialize-tree", "step": "optimal", "snapshot": 11, "label": "Write · 12 has no right child: write # in its place."},
+        {"line": 19, "scene": "serialize-tree", "step": "optimal", "snapshot": 12, "label": "Write · 5 nodes and 6 markers: a tree of n nodes always has n + 1 missing children. O(n)."},
+        {"line": 22, "scene": "serialize-tree", "step": "read-back", "snapshot": 0, "label": "Read · Split the string into tokens. Read them left to right, each once, with the same recursion that wrote them."},
+        {"line": 28, "scene": "serialize-tree", "step": "read-back", "snapshot": 1, "label": "Read · Read 8: make the node. The next tokens are its left side, however long it is."},
+        {"line": 28, "scene": "serialize-tree", "step": "read-back", "snapshot": 2, "label": "Read · Read 3: make the node. The next tokens are its left side, however long it is."},
+        {"line": 27, "scene": "serialize-tree", "step": "read-back", "snapshot": 3, "label": "Read · Read #: nothing here. Return None, and the caller goes on."},
+        {"line": 27, "scene": "serialize-tree", "step": "read-back", "snapshot": 4, "label": "Read · Read #: nothing here. Return None, and the caller goes on."},
+        {"line": 31, "scene": "serialize-tree", "step": "read-back", "snapshot": 5, "label": "Read · 3 is finished: both sides are missing. Return it."},
+        {"line": 28, "scene": "serialize-tree", "step": "read-back", "snapshot": 6, "label": "Read · Read 10: make the node. The next tokens are its left side, however long it is."},
+        {"line": 28, "scene": "serialize-tree", "step": "read-back", "snapshot": 7, "label": "Read · Read 9: make the node. The next tokens are its left side, however long it is."},
+        {"line": 27, "scene": "serialize-tree", "step": "read-back", "snapshot": 8, "label": "Read · Read #: nothing here. Return None, and the caller goes on."},
+        {"line": 27, "scene": "serialize-tree", "step": "read-back", "snapshot": 9, "label": "Read · Read #: nothing here. Return None, and the caller goes on."},
+        {"line": 31, "scene": "serialize-tree", "step": "read-back", "snapshot": 10, "label": "Read · 9 is finished: both sides are missing. Return it."},
+        {"line": 28, "scene": "serialize-tree", "step": "read-back", "snapshot": 11, "label": "Read · Read 12: make the node. The next tokens are its left side, however long it is."},
+        {"line": 27, "scene": "serialize-tree", "step": "read-back", "snapshot": 12, "label": "Read · Read #: nothing here. Return None, and the caller goes on."},
+        {"line": 27, "scene": "serialize-tree", "step": "read-back", "snapshot": 13, "label": "Read · Read #: nothing here. Return None, and the caller goes on."},
+        {"line": 31, "scene": "serialize-tree", "step": "read-back", "snapshot": 14, "label": "Read · 12 is finished: both sides are missing. Return it."},
+        {"line": 31, "scene": "serialize-tree", "step": "read-back", "snapshot": 15, "label": "Read · 10 is finished: 9 on its left, 12 on its right. Return it."},
+        {"line": 31, "scene": "serialize-tree", "step": "read-back", "snapshot": 16, "label": "Read · 8 is finished: 3 on its left, 10 on its right. Return it."},
+        {"line": 33, "scene": "serialize-tree", "step": "read-back", "snapshot": 17, "label": "Read · Every token is used and the tree is back, the same shape and the same values. O(n)."}
+      ]
+    },
+    {
+      "id": "sz-two",
+      "path": "interview/tree_codec_two_orders.py",
+      "language": "python",
+      "source": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val, self.left, self.right = val, left, right\n\n\nclass TwoOrderCodec:                        # only when no value repeats\n    def serialize(self, root):\n        pre, ino = [], []\n\n        def walk(node):\n            if node:\n                pre.append(str(node.val))\n                walk(node.left)\n                ino.append(str(node.val))\n                walk(node.right)\n\n        walk(root)\n        return ','.join(pre) + '|' + ','.join(ino)\n\n    def deserialize(self, data):\n        pre, ino = (part.split(',') if part else [] for part in data.split('|'))\n\n        def build(pre, ino):\n            if not pre:\n                return None\n            k = ino.index(pre[0])           # O(n): search for the root\n            node = TreeNode(int(pre[0]))\n            node.left = build(pre[1:k + 1], ino[:k])\n            node.right = build(pre[k + 1:], ino[k + 1:])\n            return node\n\n        return build(pre, ino)\n",
+      "sections": [
+        {"id": "sz-b-node", "title": "The node", "from": 1, "to": 5, "hint": "As LeetCode gives it."},
+        {"id": "sz-b-write", "title": "Write two orders", "from": 6, "to": 19, "hint": "Preorder and inorder of the same tree, side by side."},
+        {"id": "sz-b-read", "title": "Split around the root", "from": 20, "to": 33, "hint": "Preorder says which value is the root; inorder says what is on its left and on its right.", "prompt": "Explain how the two lists together give the tree, what the search and the copies cost, and what goes wrong when a value appears twice."}
+      ],
+      "annotations": [
+        {
+          "text": "Right only when no value repeats, which LeetCode 297 does not promise. $O(n^2)$ on a tree that leans one way.",
+          "concepts": {
+            "main": "dsa.serialize-tree",
+            "related": ["dsa.preorder", "dsa.inorder"]
+          },
+          "see": {"file": "sz", "label": "one list with markers"},
+          "line": 6
+        },
+        {
+          "name": "pre",
+          "text": "The values in preorder: the root is always first.",
+          "concepts": {"main": "dsa.preorder"}
+        },
+        {
+          "name": "ino",
+          "text": "The values in inorder: everything left of the root comes before it.",
+          "concepts": {"main": "dsa.inorder"}
+        },
+        {
+          "line": 26,
+          "text": "The size of the left side, found by searching. With a repeated value it can find the wrong one.",
+          "concepts": {"main": "cs.time-complexity"}
+        },
+        {"line": 28, "endLine": 29, "text": "Every level copies its parts of both lists."}
+      ],
+      "structure": {
+        "id": "illustration-d7e5afb06ca1080627f9474c894c69dd",
+        "title": "TwoOrderCodec: preorder names the root, inorder splits around it",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "pre",
+            "label": "pre",
+            "items": [
+              {"id": "p8", "value": 8, "tone": "accent"},
+              {"id": "p3", "value": 3},
+              {"id": "p10", "value": 10},
+              {"id": "p9", "value": 9},
+              {"id": "p12", "value": 12}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "ino",
+            "label": "ino",
+            "items": [
+              {"id": "i3", "value": 3},
+              {"id": "i8", "value": 8, "tone": "accent"},
+              {"id": "i9", "value": 9},
+              {"id": "i10", "value": 10},
+              {"id": "i12", "value": 12}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "pre.p8", "to": "ino.i8", "label": "search: O(n)", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "right", "from": "ino.i9", "to": "ino.i12", "label": "right side", "side": "bottom"},
+          {"id": "left", "from": "ino.i3", "to": "ino.i3", "label": "left", "side": "bottom"}
+        ],
+        "caption": "Two lists rebuild the tree, but only while every value is different."
+      },
+      "recipe": {
+        "id": "illustration-86e356f6c0f682c9347cf0f4c0c34acc",
+        "title": "A tree from two orders",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Write preorder and inorder", "text": "two lists of n values"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "The root is pre[0]", "text": "find it in inorder: O(n)", "tone": "bad"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Split both lists there", "text": "left part, right part, and recurse"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Repeated values?", "text": "the search may find the wrong one", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "It works while values differ. What is one list missing that the other supplies?"
+      },
+      "alternatives": [
+        {
+          "id": "tree-codec",
+          "title": "A binary tree as a string",
+          "prompt": "Compare what tells each reader where a subtree ends: a second list, a marker, the place in a queue, or the values themselves; which trees each one works for, how long its string is, and what it costs.",
+          "members": [
+            {"function": "TwoOrderCodec", "label": "Preorder and inorder", "approach": "Two lists of n values: preorder gives the root, a search for it in inorder splits the rest. O(n²) at worst.", "when": "Only when no value repeats: the first idea to improve on."},
+            {"file": "sz", "function": "Codec", "label": "Preorder with markers", "approach": "A # for every missing child, so one list is enough: 2n + 1 tokens, read back by the same recursion. O(n).", "when": "The answer expected: any binary tree, and the shortest to write."},
+            {"file": "sz-level", "function": "LevelCodec", "label": "Level order with markers", "approach": "The same 2n + 1 tokens from a queue; reading, each node takes the next two as its children. O(n).", "when": "Very deep trees, where recursion would overflow."},
+            {"file": "sz-bst", "function": "BSTCodec", "label": "Search tree, no markers", "approach": "Preorder alone, n tokens: a subtree ends at the first value over its limit. O(n).", "when": "Only a binary search tree with distinct values (LC 449)."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sz-level",
+      "path": "interview/tree_codec_levels.py",
+      "language": "python",
+      "source": "from collections import deque\n\n\nclass TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val, self.left, self.right = val, left, right\n\n\nclass LevelCodec:\n    def serialize(self, root):\n        out, queue = [], deque([root])\n        while queue:\n            node = queue.popleft()\n            if node is None:\n                out.append('#')\n                continue\n            out.append(str(node.val))\n            queue.append(node.left)\n            queue.append(node.right)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        tokens = iter(data.split(','))\n\n        def make():\n            token = next(tokens)\n            return None if token == '#' else TreeNode(int(token))\n\n        root = make()\n        queue = deque([root] if root else [])\n        while queue:\n            node = queue.popleft()\n            node.left, node.right = make(), make()\n            for child in (node.left, node.right):\n                if child:\n                    queue.append(child)     # its children come later\n        return root\n",
+      "sections": [
+        {"id": "sz-l-node", "title": "The node", "from": 1, "to": 8, "hint": "As LeetCode gives it."},
+        {"id": "sz-l-write", "title": "Write level by level", "from": 9, "to": 21, "hint": "A queue of what is still to be written, missing children included."},
+        {"id": "sz-l-read", "title": "Hand out children two by two", "from": 22, "to": 38, "hint": "Nodes leave the queue in the order they were written, and each takes the next two tokens.", "prompt": "Explain why the next two tokens are always the children of the node at the front of the queue."}
+      ],
+      "annotations": [
+        {
+          "text": "The same markers, level by level, with a queue instead of recursion: $O(n)$, and no depth limit.",
+          "concepts": {
+            "main": "dsa.serialize-tree",
+            "related": ["dsa.bfs", "dsa.queue", "dsa.null-marker"]
+          },
+          "see": {"file": "sz", "label": "with recursion"},
+          "line": 9
+        },
+        {
+          "name": "queue",
+          "text": "Writing: what is still to be written. Reading: the nodes still waiting for their children.",
+          "concepts": {
+            "main": "dsa.queue",
+            "related": ["dsa.bfs"]
+          }
+        },
+        {
+          "name": "make",
+          "text": "One token: a node, or `None` for `#`.",
+          "concepts": {"main": "dsa.null-marker"}
+        },
+        {"line": 15, "text": "LeetCode prints its trees in this order, but drops the `#` at the end of the string."},
+        {"line": 35, "text": "A missing child has no children in the string, so it must not join the queue."}
+      ],
+      "structure": {
+        "id": "illustration-7b1701f6353179f3aaf82aebdd4d3700",
+        "title": "LevelCodec: each node takes the next two tokens",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "data",
+            "label": "tokens",
+            "items": [
+              {"id": "t0", "value": "8", "tone": "good"},
+              {"id": "t1", "value": "3", "tone": "good"},
+              {"id": "t2", "value": "10", "tone": "good"},
+              {"id": "t3", "value": "#", "tone": "good"},
+              {"id": "t4", "value": "#", "tone": "good"},
+              {"id": "t5", "value": "9", "tone": "accent"},
+              {"id": "t6", "value": "12", "tone": "accent"},
+              {"id": "t7", "value": "#"},
+              {"id": "t8", "value": "#"},
+              {"id": "t9", "value": "#"},
+              {"id": "t10", "value": "#"}
+            ]
+          },
+          {
+            "kind": "queue",
+            "id": "queue",
+            "label": "queue",
+            "items": [
+              {"id": "q10", "value": 10, "tone": "accent"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "queue.q10", "to": "data.t5", "label": "its children: 9 and 12", "tone": "accent"}
+        ],
+        "caption": "Nodes leave the queue in the order they were written, so their children arrive in that order too."
+      },
+      "recipe": {
+        "id": "illustration-b35043555d765823ee00b7e0a90163a8",
+        "title": "A tree as a string, level by level",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Write from a queue", "text": "take one · write it, or '#' · queue both its children"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Read the root", "text": "first token; queue it"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Take a node from the queue", "text": "the next two tokens are its children", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Queue the real ones", "text": "until the queue is empty: O(n), no recursion", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "First written, first to receive its children."
+      },
+      "locations": [
+        {"line": 11, "scene": "serialize-tree", "step": "level-order", "snapshot": 0, "label": "Level order · Write level by level. The queue holds what is still to be written: only the root."},
+        {"line": 19, "scene": "serialize-tree", "step": "level-order", "snapshot": 1, "label": "Level order · Take 8, write it, and queue its two children, missing or not."},
+        {"line": 19, "scene": "serialize-tree", "step": "level-order", "snapshot": 2, "label": "Level order · Take 3, write it, and queue its two children, missing or not."},
+        {"line": 19, "scene": "serialize-tree", "step": "level-order", "snapshot": 3, "label": "Level order · Take 10, write it, and queue its two children, missing or not."},
+        {"line": 15, "scene": "serialize-tree", "step": "level-order", "snapshot": 4, "label": "Level order · A missing child: write #. It has no children to queue."},
+        {"line": 15, "scene": "serialize-tree", "step": "level-order", "snapshot": 5, "label": "Level order · A missing child: write #. It has no children to queue."},
+        {"line": 19, "scene": "serialize-tree", "step": "level-order", "snapshot": 6, "label": "Level order · Take 9, write it, and queue its two children, missing or not."},
+        {"line": 19, "scene": "serialize-tree", "step": "level-order", "snapshot": 7, "label": "Level order · Take 12, write it, and queue its two children, missing or not."},
+        {"line": 15, "scene": "serialize-tree", "step": "level-order", "snapshot": 8, "label": "Level order · A missing child: write #. It has no children to queue."},
+        {"line": 15, "scene": "serialize-tree", "step": "level-order", "snapshot": 9, "label": "Level order · A missing child: write #. It has no children to queue."},
+        {"line": 15, "scene": "serialize-tree", "step": "level-order", "snapshot": 10, "label": "Level order · A missing child: write #. It has no children to queue."},
+        {"line": 15, "scene": "serialize-tree", "step": "level-order", "snapshot": 11, "label": "Level order · A missing child: write #. It has no children to queue."},
+        {"line": 20, "scene": "serialize-tree", "step": "level-order", "snapshot": 12, "label": "Level order · Written: the same 11 tokens as before, in another order."},
+        {"line": 30, "scene": "serialize-tree", "step": "level-order", "snapshot": 13, "label": "Level order · Now read it back. The first token is the root; queue it, for its children come next."},
+        {"line": 33, "scene": "serialize-tree", "step": "level-order", "snapshot": 14, "label": "Level order · Take 8: the next two tokens are its children, 3 and 10."},
+        {"line": 36, "scene": "serialize-tree", "step": "level-order", "snapshot": 15, "label": "Level order · Queue 3 and 10: their own children are further along the string."},
+        {"line": 33, "scene": "serialize-tree", "step": "level-order", "snapshot": 16, "label": "Level order · Take 3: the next two tokens are its children, None and None."},
+        {"line": 33, "scene": "serialize-tree", "step": "level-order", "snapshot": 17, "label": "Level order · Take 10: the next two tokens are its children, 9 and 12."},
+        {"line": 36, "scene": "serialize-tree", "step": "level-order", "snapshot": 18, "label": "Level order · Queue 9 and 12: their own children are further along the string."},
+        {"line": 33, "scene": "serialize-tree", "step": "level-order", "snapshot": 19, "label": "Level order · Take 9: the next two tokens are its children, None and None."},
+        {"line": 33, "scene": "serialize-tree", "step": "level-order", "snapshot": 20, "label": "Level order · Take 12: the next two tokens are its children, None and None."},
+        {"line": 37, "scene": "serialize-tree", "step": "level-order", "snapshot": 21, "label": "Level order · The queue is empty and every token is used. No recursion, so a chain of 10,000 nodes is no problem."}
+      ]
+    },
+    {
+      "id": "sz-bst",
+      "path": "interview/bst_codec.py",
+      "language": "python",
+      "source": "from collections import deque\n\n\nclass TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val, self.left, self.right = val, left, right\n\n\nclass BSTCodec:\n    def serialize(self, root):\n        out = []\n\n        def write(node):\n            if node:                        # no marker for a missing child\n                out.append(str(node.val))\n                write(node.left)\n                write(node.right)\n\n        write(root)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        values = deque(int(v) for v in data.split(',') if v)\n\n        def read(high):\n            if not values or values[0] > high:\n                return None                 # it belongs further up\n            node = TreeNode(values.popleft())\n            node.left = read(node.val)      # only smaller values\n            node.right = read(high)\n            return node\n\n        return read(float('inf'))\n",
+      "sections": [
+        {"id": "sz-s-node", "title": "The node", "from": 1, "to": 8, "hint": "As LeetCode gives it."},
+        {"id": "sz-s-write", "title": "Write preorder, no markers", "from": 9, "to": 21, "hint": "Only the values."},
+        {"id": "sz-s-read", "title": "Read up to a limit", "from": 22, "to": 34, "hint": "A subtree takes values while they are not over its limit; the first one that is belongs to a node further up.", "prompt": "Explain why the left side is read with high = node.val and the right side with the same high as the node itself."}
+      ],
+      "annotations": [
+        {
+          "text": "LeetCode 449. Works only on a binary search tree with distinct values: $n$ tokens, $O(n)$ time.",
+          "concepts": {
+            "main": "dsa.serialize-tree",
+            "related": ["dsa.binary-search-tree", "dsa.preorder"]
+          },
+          "see": {"file": "sz", "label": "any binary tree"},
+          "line": 9
+        },
+        {
+          "name": "values",
+          "text": "The values not yet used. `values[0]` can be looked at without taking it, which an iterator does not allow.",
+          "concepts": {"main": "dsa.deque"}
+        },
+        {
+          "name": "high",
+          "text": "The largest value this subtree may hold.",
+          "concepts": {"main": "dsa.binary-search-tree"}
+        },
+        {"line": 29, "text": "Everything on the left is smaller than the node."},
+        {"line": 30, "text": "No lower limit is needed: the left side has already taken every smaller value."},
+        {"line": 23, "text": "`if v` handles the empty tree: an empty string splits into one empty piece."}
+      ],
+      "structure": {
+        "id": "illustration-df201c26fe7be3c3a65b49af820452f8",
+        "title": "BSTCodec: the values say where a side ends",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "data",
+            "label": "values",
+            "items": [
+              {"id": "t0", "value": "8", "tone": "accent"},
+              {"id": "t1", "value": "3", "tone": "good"},
+              {"id": "t2", "value": "10"},
+              {"id": "t3", "value": "9"},
+              {"id": "t4", "value": "12"}
+            ]
+          },
+          {
+            "kind": "tree",
+            "id": "tree",
+            "label": "the tree",
+            "binary": true,
+            "root": {
+              "value": 8,
+              "tone": "accent",
+              "left": {"value": 3, "tone": "good"},
+              "right": {
+                "value": 10,
+                "left": {"value": 9},
+                "right": {"value": 12}
+              }
+            }
+          }
+        ],
+        "ranges": [
+          {"id": "left", "from": "data.t1", "to": "data.t1", "label": "below 8", "side": "bottom", "tone": "good"},
+          {"id": "right", "from": "data.t2", "to": "data.t4", "label": "over 8: right side", "side": "bottom"}
+        ],
+        "caption": "10 is over 8, so the left side of 8 ended at 3. No marker had to say so."
+      },
+      "recipe": {
+        "id": "illustration-626f0191ebd76653eb761591e57edc29",
+        "title": "A search tree needs no markers",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Write preorder", "text": "the values only"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "read(high)", "text": "nothing left, or next value over high → None", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Take the value", "text": "left = read(its value) · right = read(high)"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "n tokens", "text": "O(n): each value taken once", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Smaller goes left: the order of the values replaces the markers."
+      },
+      "locations": [
+        {"line": 23, "scene": "serialize-tree", "step": "bst", "snapshot": 0, "label": "Search tree · The same preorder, with no markers. In a search tree, smaller values are on the left, so the values themselves say where a side ends."},
+        {"line": 28, "scene": "serialize-tree", "step": "bst", "snapshot": 1, "label": "Search tree · Take 8, the root."},
+        {"line": 28, "scene": "serialize-tree", "step": "bst", "snapshot": 2, "label": "Search tree · Take 3: not over 8, so it is the left child of 8."},
+        {"line": 27, "scene": "serialize-tree", "step": "bst", "snapshot": 3, "label": "Search tree · The next value, 10, is over 3: it belongs further up. 3 has no left child."},
+        {"line": 27, "scene": "serialize-tree", "step": "bst", "snapshot": 4, "label": "Search tree · The next value, 10, is over 8: it belongs further up. 3 has no right child."},
+        {"line": 28, "scene": "serialize-tree", "step": "bst", "snapshot": 5, "label": "Search tree · Take 10: no limit here, so it is the right child of 8."},
+        {"line": 28, "scene": "serialize-tree", "step": "bst", "snapshot": 6, "label": "Search tree · Take 9: not over 10, so it is the left child of 10."},
+        {"line": 27, "scene": "serialize-tree", "step": "bst", "snapshot": 7, "label": "Search tree · The next value, 12, is over 9: it belongs further up. 9 has no left child."},
+        {"line": 27, "scene": "serialize-tree", "step": "bst", "snapshot": 8, "label": "Search tree · The next value, 12, is over 10: it belongs further up. 9 has no right child."},
+        {"line": 28, "scene": "serialize-tree", "step": "bst", "snapshot": 9, "label": "Search tree · Take 12: no limit here, so it is the right child of 10."},
+        {"line": 27, "scene": "serialize-tree", "step": "bst", "snapshot": 10, "label": "Search tree · No values are left. 12 has no left child."},
+        {"line": 27, "scene": "serialize-tree", "step": "bst", "snapshot": 11, "label": "Search tree · No values are left. 12 has no right child."},
+        {"line": 33, "scene": "serialize-tree", "step": "bst", "snapshot": 12, "label": "Search tree · 5 tokens in place of 11, and still O(n): each value is taken once."}
+      ]
+    },
+    {
+      "id": "sz-nary",
+      "path": "interview/nary_codec.py",
+      "language": "python",
+      "source": "class Node:\n    def __init__(self, val, children=None):\n        self.val, self.children = val, children or []\n\n\nclass NaryCodec:\n    def serialize(self, root):\n        out = []\n\n        def write(node):\n            out.append(str(node.val))\n            out.append(str(len(node.children)))\n            for child in node.children:\n                write(child)\n\n        if root:\n            write(root)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        if not data:\n            return None\n        tokens = iter(data.split(','))\n\n        def read():\n            val, count = int(next(tokens)), int(next(tokens))\n            node = Node(val)\n            for _ in range(count):          # it knows when to stop\n                node.children.append(read())\n            return node\n\n        return read()\n",
+      "sections": [
+        {"id": "sz-n-node", "title": "The node", "from": 1, "to": 5, "hint": "As LeetCode gives it."},
+        {"id": "sz-n-write", "title": "Write a value and a count", "from": 6, "to": 19, "hint": "The count goes before the children, so the reader has it in time."},
+        {"id": "sz-n-read", "title": "Read that many children", "from": 20, "to": 33, "hint": "Two tokens, then one read per child.", "prompt": "Explain why a # for each missing child does not work here, and compare the count with an end marker after the last child."}
+      ],
+      "annotations": [
+        {
+          "text": "LeetCode 428. Each node writes its value and its number of children: $2n$ tokens, $O(n)$ each way.",
+          "concepts": {
+            "main": "dsa.n-ary-tree",
+            "related": ["dsa.serialize-tree", "dsa.preorder", "dsa.recursion"]
+          },
+          "see": {"file": "sz", "label": "two children at most"},
+          "line": 6
+        },
+        {
+          "name": "count",
+          "text": "How many children follow. It does for any number what `#` does for two.",
+          "concepts": {"main": "dsa.n-ary-tree"}
+        },
+        {"name": "tokens", "text": "One iterator shared by every call, as in the binary version."},
+        {"line": 16, "text": "An empty tree has no node to write a count for: it is the empty string."},
+        {"line": 28, "text": "The other way is an end marker: write `)` after a node's last child, and read children until it comes."}
+      ],
+      "structure": {
+        "id": "illustration-65b7af6c2b0fae0a3c39d2ba7e504ce3",
+        "title": "NaryCodec: value, count, then the children",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "tree",
+            "id": "tree",
+            "label": "the tree",
+            "root": {
+              "value": 10,
+              "tone": "accent",
+              "children": [
+                {
+                  "value": 30,
+                  "children": [
+                    {"value": 50},
+                    {"value": 60}
+                  ]
+                },
+                {"value": 20},
+                {"value": 40}
+              ]
+            }
+          },
+          {
+            "kind": "array",
+            "id": "data",
+            "label": "tokens",
+            "items": [
+              {"id": "t0", "value": "10", "tone": "accent"},
+              {"id": "t1", "value": "3", "tone": "accent"},
+              {"id": "t2", "value": "30"},
+              {"id": "t3", "value": "2", "tone": "muted"},
+              {"id": "t4", "value": "50"},
+              {"id": "t5", "value": "0", "tone": "muted"},
+              {"id": "t6", "value": "60"},
+              {"id": "t7", "value": "0", "tone": "muted"},
+              {"id": "t8", "value": "20"},
+              {"id": "t9", "value": "0", "tone": "muted"},
+              {"id": "t10", "value": "40"},
+              {"id": "t11", "value": "0", "tone": "muted"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "c1", "from": "data.t2", "to": "data.t7", "label": "child 1", "side": "bottom"},
+          {"id": "c2", "from": "data.t8", "to": "data.t9", "label": "child 2", "side": "bottom"},
+          {"id": "c3", "from": "data.t10", "to": "data.t11", "label": "child 3", "side": "bottom"}
+        ],
+        "caption": "10 says 3, so exactly three subtrees follow it."
+      },
+      "recipe": {
+        "id": "illustration-f657ff3dba9124e6cc063b95ef2c62d1",
+        "title": "Any number of children: write the count",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Write a node", "text": "value · number of children · each child"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Read a node", "text": "value and count: two tokens", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Read count children", "text": "one call each, in order"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Return it", "text": "2n tokens · O(n)", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "The reader must know when the children stop: tell it before they start."
+      },
+      "locations": [
+        {"line": 8, "scene": "serialize-tree", "step": "n-ary", "snapshot": 0, "label": "N-ary · A node can have any number of children, so there is no fixed place for a missing one. Write how many there are instead."},
+        {"line": 12, "scene": "serialize-tree", "step": "n-ary", "snapshot": 1, "label": "N-ary · Write 10, then how many children it has: 3."},
+        {"line": 12, "scene": "serialize-tree", "step": "n-ary", "snapshot": 2, "label": "N-ary · Write 30, then how many children it has: 2."},
+        {"line": 12, "scene": "serialize-tree", "step": "n-ary", "snapshot": 3, "label": "N-ary · Write 50, then how many children it has: 0. Nothing below it to write."},
+        {"line": 12, "scene": "serialize-tree", "step": "n-ary", "snapshot": 4, "label": "N-ary · Write 60, then how many children it has: 0. Nothing below it to write."},
+        {"line": 12, "scene": "serialize-tree", "step": "n-ary", "snapshot": 5, "label": "N-ary · Write 20, then how many children it has: 0. Nothing below it to write."},
+        {"line": 12, "scene": "serialize-tree", "step": "n-ary", "snapshot": 6, "label": "N-ary · Write 40, then how many children it has: 0. Nothing below it to write."},
+        {"line": 18, "scene": "serialize-tree", "step": "n-ary", "snapshot": 7, "label": "N-ary · Two tokens a node, and no markers."},
+        {"line": 23, "scene": "serialize-tree", "step": "n-ary", "snapshot": 8, "label": "N-ary · Now read it back: a value, a count, then that many children."},
+        {"line": 27, "scene": "serialize-tree", "step": "n-ary", "snapshot": 9, "label": "N-ary · Read 10 and 3: the next 3 subtrees are its children."},
+        {"line": 27, "scene": "serialize-tree", "step": "n-ary", "snapshot": 10, "label": "N-ary · Read 30 and 2: the next 2 subtrees are its children."},
+        {"line": 27, "scene": "serialize-tree", "step": "n-ary", "snapshot": 11, "label": "N-ary · Read 50 and 0: no children, so it is finished."},
+        {"line": 27, "scene": "serialize-tree", "step": "n-ary", "snapshot": 12, "label": "N-ary · Read 60 and 0: no children, so it is finished."},
+        {"line": 30, "scene": "serialize-tree", "step": "n-ary", "snapshot": 13, "label": "N-ary · All 2 children of 30 are read: return it."},
+        {"line": 27, "scene": "serialize-tree", "step": "n-ary", "snapshot": 14, "label": "N-ary · Read 20 and 0: no children, so it is finished."},
+        {"line": 27, "scene": "serialize-tree", "step": "n-ary", "snapshot": 15, "label": "N-ary · Read 40 and 0: no children, so it is finished."},
+        {"line": 30, "scene": "serialize-tree", "step": "n-ary", "snapshot": 16, "label": "N-ary · All 3 children of 10 are read: return it."},
+        {"line": 32, "scene": "serialize-tree", "step": "n-ary", "snapshot": 17, "label": "N-ary · The same tree. The count told each node when its children stop."}
+      ]
+    },
+    {
       "id": "islands",
       "path": "interview/num_islands.py",
       "language": "python",
@@ -5985,6 +6696,142 @@
           }
         },
         {"id": "write-it", "title": "Write the sliding counter", "description": "counts maps (user, window number) to a count; allow reads this window's and the last, weights the last, refuses when the estimate reaches the limit, else counts the request.", "code": "class SlidingCounter:\n    def __init__(self, limit, window):\n        self.limit, self.window = limit, window\n        self.counts = {}                       # (user, window number) -> requests let through\n\n    def allow(self, user, now):\n        w = now // self.window\n        current = self.counts.get((user, w), 0)\n        previous = self.counts.get((user, w - 1), 0)\n        overlap = 1 - (now % self.window) / self.window\n        estimate = current + previous * overlap\n        if estimate >= self.limit:\n            return False\n        self.counts[(user, w)] = current + 1\n        return True"}
+      ]
+    },
+    {
+      "id": "sz-two-lists-to-markers",
+      "title": "One list, with the gaps marked",
+      "intent": "optimize",
+      "from": {"file": "sz-two", "function": "TwoOrderCodec"},
+      "to": {"file": "sz", "function": "Codec"},
+      "description": "Two lists rebuild the tree only while no value repeats, and each root is searched for: O(n²) on a tree that leans one way. Write a # for every missing child instead. Preorder alone then fixes the tree, repeated values and all, and one pass over the tokens rebuilds it: O(n).",
+      "concepts": ["dsa.serialize-tree", "dsa.preorder", "dsa.inorder", "dsa.null-marker"],
+      "steps": [
+        {
+          "id": "what-inorder-does",
+          "title": "See what the second list is for",
+          "description": "Preorder already gives every value. What does build look up in inorder?",
+          "leap": {
+            "insight": "Only where the left side ends. Preorder has the values in order but not the shape.",
+            "reasoning": "k is the number of values on the left of the root; nothing else is taken from inorder. Finding it costs a search, and a repeated value makes the search find the wrong place.",
+            "expertPrompt": "Ask \"Once you know the root, what is the one number build still needs?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the second list only tells how long the left side is.",
+            "visualization": {"focus": "the two trees with the same preorder", "scene": "serialize-tree", "step": "brute-force"}
+          }
+        },
+        {
+          "id": "mark-the-gaps",
+          "title": "Let the list say where a side ends",
+          "description": "What could you add to preorder itself, so that the end of a side shows?",
+          "leap": {
+            "insight": "A marker for every missing child. Each value is then followed by exactly two subtrees, and each # by none.",
+            "reasoning": "A side is over once every value in it has had its two subtrees, so its end needs no number. Nothing depends on the values, so they may repeat.",
+            "expertPrompt": "Ask \"If every missing child were written down too, how would the two trees' lists differ?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says each value promises two subtrees and # promises none, so the shape is fixed.",
+            "visualization": {"focus": "the first place the two strings differ", "scene": "serialize-tree", "step": "insight"}
+          }
+        },
+        {"id": "one-shared-place", "title": "Read from one shared place", "description": "build copied its part of both lists. With markers no part has to be cut out: every call takes the next token from the same iterator, and leaves it just after its own subtree."},
+        {"id": "write-it", "title": "Write both halves", "description": "write puts # for None, else the value and its two sides. read takes a token: # is None, a value is a node whose left side, then right side, are read the same way. 2n + 1 tokens, each written and read once.", "code": "class Codec:\n    def serialize(self, root):\n        out = []\n\n        def write(node):\n            if node is None:\n                out.append('#')             # a missing child is written too\n                return\n            out.append(str(node.val))\n            write(node.left)\n            write(node.right)\n\n        write(root)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        tokens = iter(data.split(','))\n\n        def read():\n            token = next(tokens)\n            if token == '#':\n                return None\n            node = TreeNode(int(token))\n            node.left = read()              # the same order as write\n            node.right = read()\n            return node\n\n        return read()"}
+      ]
+    },
+    {
+      "id": "sz-depth-to-levels",
+      "title": "Do it without recursion",
+      "intent": "alternative",
+      "from": {"file": "sz", "function": "Codec"},
+      "to": {"file": "sz-level", "function": "LevelCodec"},
+      "description": "The recursion goes as deep as the tree, and Python stops at about 1,000 calls while LeetCode allows 10,000 nodes in one chain. Write the tree level by level from a queue instead: the same markers and the same O(n), with nothing to overflow.",
+      "concepts": ["dsa.serialize-tree", "dsa.bfs", "dsa.queue", "dsa.null-marker"],
+      "steps": [
+        {
+          "id": "how-deep",
+          "title": "See how deep the calls go",
+          "description": "In a tree where every node has only a left child, how many calls to write are waiting at the bottom?",
+          "leap": {
+            "insight": "One for every node: the depth of the recursion is the height of the tree.",
+            "reasoning": "write(node) returns only after both its sides are written, so a chain of n nodes holds n calls open.",
+            "expertPrompt": "Ask \"When does the first call to write return?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the calls waiting are the path from the root, and that a chain is the worst case.",
+            "visualization": {"focus": "the calls row while 12 is written", "scene": "serialize-tree", "step": "optimal"}
+          }
+        },
+        {"id": "write-from-a-queue", "title": "Write from a queue", "description": "Keep what is still to be written in a queue, missing children included. Take one, write it or #, and queue both children of a node. The tokens are the same ones, level by level."},
+        {
+          "id": "whose-children",
+          "title": "Find each node's children in the string",
+          "description": "Reading level by level, how do you know whose child a token is?",
+          "leap": {
+            "insight": "Keep the nodes in a queue as they are made. The next two tokens always belong to the node at the front.",
+            "reasoning": "Nodes joined the writer's queue in the order they were written, and their children were queued in that same order. The reader's queue repeats it, leaving out the missing ones, which have no children.",
+            "expertPrompt": "Ask \"After the root, whose children come next in the string? And after those?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the front node takes the next two tokens, and why a # is not queued.",
+            "visualization": {"focus": "the queue as the string is read back", "scene": "serialize-tree", "step": "level-order"}
+          }
+        },
+        {"id": "write-it", "title": "Write it with the queues", "description": "deque is imported from collections. make turns one token into a node or None; an empty tree leaves the queue empty from the start.", "code": "class LevelCodec:\n    def serialize(self, root):\n        out, queue = [], deque([root])\n        while queue:\n            node = queue.popleft()\n            if node is None:\n                out.append('#')\n                continue\n            out.append(str(node.val))\n            queue.append(node.left)\n            queue.append(node.right)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        tokens = iter(data.split(','))\n\n        def make():\n            token = next(tokens)\n            return None if token == '#' else TreeNode(int(token))\n\n        root = make()\n        queue = deque([root] if root else [])\n        while queue:\n            node = queue.popleft()\n            node.left, node.right = make(), make()\n            for child in (node.left, node.right):\n                if child:\n                    queue.append(child)     # its children come later\n        return root"}
+      ]
+    },
+    {
+      "id": "sz-search-tree",
+      "title": "Drop the markers for a search tree",
+      "intent": "optimize",
+      "from": {"file": "sz", "function": "Codec"},
+      "to": {"file": "sz-bst", "function": "BSTCodec"},
+      "description": "If the tree is a binary search tree (LC 449), its values already say where each side ends, so the n + 1 markers can go: n tokens in place of 2n + 1. The reader carries an upper limit and stops a side at the first value over it.",
+      "concepts": ["dsa.serialize-tree", "dsa.binary-search-tree", "dsa.preorder"],
+      "steps": [
+        {
+          "id": "what-order-tells",
+          "title": "Use what a search tree promises",
+          "description": "In preorder 8, 3, 10, 9, 12 of a search tree, where does the left side of 8 end?",
+          "leap": {
+            "insight": "At the first value over 8. Everything on the left is smaller, everything on the right is larger.",
+            "reasoning": "The marker told the reader that a side was over. Here the next value tells it: 10 cannot be anywhere under the left side of 8.",
+            "expertPrompt": "Ask \"Which values of the list can be on the left of 8, and how do you know?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner finds the end of the left side from the values alone.",
+            "visualization": {"focus": "the frame where 10 is refused", "scene": "serialize-tree", "step": "bst"}
+          }
+        },
+        {
+          "id": "carry-a-limit",
+          "title": "Carry an upper limit",
+          "description": "What must a call to read know, to decide whether the next value is its own?",
+          "leap": {
+            "insight": "The largest value its subtree may hold: the node's value on the left, and the limit it was given on the right.",
+            "reasoning": "No lower limit is needed. The left side is read first and takes every smaller value, so what is left for the right side is larger already.",
+            "expertPrompt": "Ask \"If a node was given the limit high, what limits do its two sides get?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner gives both limits and says why no lower one is needed.",
+            "visualization": {"focus": "the limit above the tree", "scene": "serialize-tree", "step": "bst"}
+          }
+        },
+        {"id": "look-before-taking", "title": "Look before taking", "description": "A refused value must stay for a caller further up, so the reader looks at the next value without taking it. An iterator cannot do that; a deque can, with values[0] and popleft."},
+        {"id": "write-it", "title": "Write it", "description": "write skips missing children. read(high) returns None when nothing is left or the next value is over high, and otherwise takes it and reads its two sides. An empty string is the empty tree.", "code": "class BSTCodec:\n    def serialize(self, root):\n        out = []\n\n        def write(node):\n            if node:                        # no marker for a missing child\n                out.append(str(node.val))\n                write(node.left)\n                write(node.right)\n\n        write(root)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        values = deque(int(v) for v in data.split(',') if v)\n\n        def read(high):\n            if not values or values[0] > high:\n                return None                 # it belongs further up\n            node = TreeNode(values.popleft())\n            node.left = read(node.val)      # only smaller values\n            node.right = read(high)\n            return node\n\n        return read(float('inf'))"}
+      ]
+    },
+    {
+      "id": "sz-binary-to-nary",
+      "title": "Allow any number of children",
+      "intent": "generalize",
+      "from": {"file": "sz", "function": "Codec"},
+      "to": {"file": "sz-nary", "function": "NaryCodec"},
+      "description": "A marker works because a binary node has exactly two places for a child. With any number of children (LC 428) there is no fixed number of places, so each node writes how many children it has, and the reader reads that many.",
+      "concepts": ["dsa.n-ary-tree", "dsa.serialize-tree", "dsa.preorder", "dsa.recursion"],
+      "steps": [
+        {
+          "id": "why-markers-fail",
+          "title": "See why # is not enough",
+          "description": "A node has three children. How many # should follow them?",
+          "leap": {
+            "insight": "There is no right number: with no fixed places, nothing is missing. The reader needs to know when the children stop.",
+            "reasoning": "In a binary tree each value is followed by exactly two subtrees. Here it is followed by some number of them, and that number is what the string has to say.",
+            "expertPrompt": "Ask \"What did the reader of a binary tree know about every node, that it no longer knows?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the reader no longer knows how many subtrees follow a value.",
+            "visualization": {"focus": "the children of 10 and of 30", "scene": "serialize-tree", "step": "n-ary"}
+          }
+        },
+        {"id": "write-the-count", "title": "Write the count before the children", "description": "Put the number of children right after the value: the reader has it before it needs it, and a leaf writes 0. An end marker after the last child would do as well, with a check before each child."},
+        {"id": "write-it", "title": "Write it with counts", "description": "The two fixed calls become a loop over the children, in both halves. The node is now Node, with a list of children. An empty tree has nothing to write a count for, so it is the empty string.", "code": "class NaryCodec:\n    def serialize(self, root):\n        out = []\n\n        def write(node):\n            out.append(str(node.val))\n            out.append(str(len(node.children)))\n            for child in node.children:\n                write(child)\n\n        if root:\n            write(root)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        if not data:\n            return None\n        tokens = iter(data.split(','))\n\n        def read():\n            val, count = int(next(tokens)), int(next(tokens))\n            node = Node(val)\n            for _ in range(count):          # it knows when to stop\n                node.children.append(read())\n            return node\n\n        return read()"}
       ]
     },
     {
@@ -28917,9 +29764,1520 @@
         ],
         "next": [
           {"id": "word-break", "name": "Next: 6. Word Break ▶", "color": "#3c4a5c", "x": 5.6, "y": -4.3}
+        ],
+        "sz_pre": [
+          {"t": "8", "up": -1, "x": 0.0, "y": 4.5},
+          {"t": "3", "up": 0, "x": -1.8, "y": 3.2},
+          {"t": "#", "up": 1, "x": -2.7, "y": 1.9},
+          {"t": "#", "up": 1, "x": -0.9, "y": 1.9},
+          {"t": "10", "up": 0, "x": 3.6, "y": 3.2},
+          {"t": "9", "up": 4, "x": 1.8, "y": 1.9},
+          {"t": "#", "up": 5, "x": 0.9, "y": 0.6},
+          {"t": "#", "up": 5, "x": 2.7, "y": 0.6},
+          {"t": "12", "up": 4, "x": 5.4, "y": 1.9},
+          {"t": "#", "up": 8, "x": 4.5, "y": 0.6},
+          {"t": "#", "up": 8, "x": 6.3, "y": 0.6}
+        ],
+        "sz_lvl": [
+          {"t": "8", "up": -1, "x": 0.0, "y": 4.5},
+          {"t": "3", "up": 0, "x": -1.8, "y": 3.2},
+          {"t": "10", "up": 0, "x": 3.6, "y": 3.2},
+          {"t": "#", "up": 1, "x": -2.7, "y": 1.9},
+          {"t": "#", "up": 1, "x": -0.9, "y": 1.9},
+          {"t": "9", "up": 2, "x": 1.8, "y": 1.9},
+          {"t": "12", "up": 2, "x": 5.4, "y": 1.9},
+          {"t": "#", "up": 5, "x": 0.9, "y": 0.6},
+          {"t": "#", "up": 5, "x": 2.7, "y": 0.6},
+          {"t": "#", "up": 6, "x": 4.5, "y": 0.6},
+          {"t": "#", "up": 6, "x": 6.3, "y": 0.6}
+        ],
+        "sz_vals": [
+          {"t": "8", "up": -1, "x": 0.0, "y": 4.5},
+          {"t": "3", "up": 0, "x": -1.8, "y": 3.2},
+          {"t": "10", "up": 0, "x": 3.6, "y": 3.2},
+          {"t": "9", "up": 2, "x": 1.8, "y": 1.9},
+          {"t": "12", "up": 2, "x": 5.4, "y": 1.9}
+        ],
+        "sz_a": [
+          {"t": "8", "up": -1, "x": -1.67, "y": 4.3},
+          {"t": "3", "up": 0, "x": -2.59, "y": 3.35},
+          {"t": "#", "up": 1, "x": -3.05, "y": 2.4},
+          {"t": "#", "up": 1, "x": -2.13, "y": 2.4},
+          {"t": "10", "up": 0, "x": 0.17, "y": 3.35},
+          {"t": "9", "up": 4, "x": -0.75, "y": 2.4},
+          {"t": "#", "up": 5, "x": -1.21, "y": 1.45},
+          {"t": "#", "up": 5, "x": -0.29, "y": 1.45},
+          {"t": "12", "up": 4, "x": 1.09, "y": 2.4},
+          {"t": "#", "up": 8, "x": 0.63, "y": 1.45},
+          {"t": "#", "up": 8, "x": 1.55, "y": 1.45}
+        ],
+        "sz_b": [
+          {"t": "8", "up": -1, "x": 6.19, "y": 4.3},
+          {"t": "3", "up": 0, "x": 5.27, "y": 3.35},
+          {"t": "10", "up": 1, "x": 3.43, "y": 2.4},
+          {"t": "9", "up": 2, "x": 2.51, "y": 1.45},
+          {"t": "#", "up": 3, "x": 2.05, "y": 0.5},
+          {"t": "#", "up": 3, "x": 2.97, "y": 0.5},
+          {"t": "12", "up": 2, "x": 4.35, "y": 1.45},
+          {"t": "#", "up": 6, "x": 3.89, "y": 0.5},
+          {"t": "#", "up": 6, "x": 4.81, "y": 0.5},
+          {"t": "#", "up": 1, "x": 5.73, "y": 2.4},
+          {"t": "#", "up": 0, "x": 6.65, "y": 3.35}
+        ],
+        "sz_av": [
+          {"t": "8", "up": -1, "x": -1.67, "y": 4.3},
+          {"t": "3", "up": 0, "x": -2.59, "y": 3.35},
+          {"t": "10", "up": 0, "x": 0.17, "y": 3.35},
+          {"t": "9", "up": 2, "x": -0.75, "y": 2.4},
+          {"t": "12", "up": 2, "x": 1.09, "y": 2.4}
+        ],
+        "sz_bv": [
+          {"t": "8", "up": -1, "x": 6.19, "y": 4.3},
+          {"t": "3", "up": 0, "x": 5.27, "y": 3.35},
+          {"t": "10", "up": 1, "x": 3.43, "y": 2.4},
+          {"t": "9", "up": 2, "x": 2.51, "y": 1.45},
+          {"t": "12", "up": 2, "x": 4.35, "y": 1.45}
+        ],
+        "sz_nodes": [
+          {"t": "10", "up": -1, "x": 1.8, "y": 4.4, "n": 3},
+          {"t": "30", "up": 0, "x": -1.2, "y": 2.7, "n": 2},
+          {"t": "50", "up": 1, "x": -2.3, "y": 1.0, "n": 0},
+          {"t": "60", "up": 1, "x": -0.1, "y": 1.0, "n": 0},
+          {"t": "20", "up": 0, "x": 1.8, "y": 2.7, "n": 0},
+          {"t": "40", "up": 0, "x": 4.8, "y": 2.7, "n": 0}
+        ],
+        "sz_write": [
+          {
+            "line": 8,
+            "message": "Walk the tree in preorder: a node, then its left side, then its right side. Nothing is written yet.",
+            "node": null,
+            "cur": -1,
+            "at": 0,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": [],
+            "tone": [0, 0, 4, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 14,
+            "message": "Write 8 first, then everything on its left, then everything on its right.",
+            "node": {"val": 8},
+            "cur": 0,
+            "at": 1,
+            "seen": 11,
+            "calls": [18],
+            "callText": ["write(8)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8"],
+            "tone": [2, 0, 4, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 14,
+            "message": "Write 3 first, then everything on its left, then everything on its right.",
+            "node": {"val": 3},
+            "cur": 1,
+            "at": 2,
+            "seen": 11,
+            "calls": [18, 15],
+            "callText": ["write(8)", "write(3)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3"],
+            "tone": [3, 2, 4, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 12,
+            "message": "3 has no left child: write # in its place.",
+            "node": null,
+            "cur": 2,
+            "at": 3,
+            "seen": 11,
+            "calls": [18, 15, 15],
+            "callText": ["write(8)", "write(3)", "write(None)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#"],
+            "tone": [3, 3, 2, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 12,
+            "message": "3 has no right child: write # in its place.",
+            "node": null,
+            "cur": 3,
+            "at": 4,
+            "seen": 11,
+            "calls": [18, 15, 16],
+            "callText": ["write(8)", "write(3)", "write(None)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#"],
+            "tone": [3, 3, 4, 2, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 14,
+            "message": "Write 10 first, then everything on its left, then everything on its right.",
+            "node": {"val": 10},
+            "cur": 4,
+            "at": 5,
+            "seen": 11,
+            "calls": [18, 16],
+            "callText": ["write(8)", "write(10)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#", "10"],
+            "tone": [3, 1, 4, 4, 2, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 14,
+            "message": "Write 9 first, then everything on its left, then everything on its right.",
+            "node": {"val": 9},
+            "cur": 5,
+            "at": 6,
+            "seen": 11,
+            "calls": [18, 16, 15],
+            "callText": ["write(8)", "write(10)", "write(9)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#", "10", "9"],
+            "tone": [3, 1, 4, 4, 3, 2, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 12,
+            "message": "9 has no left child: write # in its place.",
+            "node": null,
+            "cur": 6,
+            "at": 7,
+            "seen": 11,
+            "calls": [18, 16, 15, 15],
+            "callText": ["write(8)", "write(10)", "write(9)", "write(None)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#", "10", "9", "#"],
+            "tone": [3, 1, 4, 4, 3, 3, 2, 4, 0, 4, 4]
+          },
+          {
+            "line": 12,
+            "message": "9 has no right child: write # in its place.",
+            "node": null,
+            "cur": 7,
+            "at": 8,
+            "seen": 11,
+            "calls": [18, 16, 15, 16],
+            "callText": ["write(8)", "write(10)", "write(9)", "write(None)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#", "10", "9", "#", "#"],
+            "tone": [3, 1, 4, 4, 3, 3, 4, 2, 0, 4, 4]
+          },
+          {
+            "line": 14,
+            "message": "Write 12 first, then everything on its left, then everything on its right.",
+            "node": {"val": 12},
+            "cur": 8,
+            "at": 9,
+            "seen": 11,
+            "calls": [18, 16, 16],
+            "callText": ["write(8)", "write(10)", "write(12)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#", "10", "9", "#", "#", "12"],
+            "tone": [3, 1, 4, 4, 3, 1, 4, 4, 2, 4, 4]
+          },
+          {
+            "line": 12,
+            "message": "12 has no left child: write # in its place.",
+            "node": null,
+            "cur": 9,
+            "at": 10,
+            "seen": 11,
+            "calls": [18, 16, 16, 15],
+            "callText": ["write(8)", "write(10)", "write(12)", "write(None)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#"],
+            "tone": [3, 1, 4, 4, 3, 1, 4, 4, 3, 2, 4]
+          },
+          {
+            "line": 12,
+            "message": "12 has no right child: write # in its place.",
+            "node": null,
+            "cur": 10,
+            "at": 11,
+            "seen": 11,
+            "calls": [18, 16, 16, 16],
+            "callText": ["write(8)", "write(10)", "write(12)", "write(None)"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "out": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "tone": [3, 1, 4, 4, 3, 1, 4, 4, 3, 4, 2]
+          },
+          {
+            "line": 19,
+            "message": "5 nodes and 6 markers: a tree of n nodes always has n + 1 missing children. O(n).",
+            "node": null,
+            "cur": -1,
+            "at": 11,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "8,3,#,#,10,9,#,#,12,#,#",
+            "out": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "tone": [1, 1, 4, 4, 1, 1, 4, 4, 1, 4, 4]
+          }
+        ],
+        "sz_read": [
+          {
+            "line": 22,
+            "message": "Split the string into tokens. Read them left to right, each once, with the same recursion that wrote them.",
+            "node": null,
+            "cur": -1,
+            "at": 0,
+            "seen": 0,
+            "calls": [],
+            "callText": [],
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": null,
+            "tone": [0, 0, 4, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 28,
+            "message": "Read 8: make the node. The next tokens are its left side, however long it is.",
+            "node": {"val": 8},
+            "cur": 0,
+            "at": 1,
+            "seen": 1,
+            "calls": [33],
+            "callText": ["read()"],
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "8",
+            "tone": [2, 0, 4, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 28,
+            "message": "Read 3: make the node. The next tokens are its left side, however long it is.",
+            "node": {"val": 3},
+            "cur": 1,
+            "at": 2,
+            "seen": 2,
+            "calls": [33, 29],
+            "callText": ["node 8", "read()"],
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "3",
+            "tone": [3, 2, 4, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 27,
+            "message": "Read #: nothing here. Return None, and the caller goes on.",
+            "node": null,
+            "cur": 2,
+            "at": 3,
+            "seen": 3,
+            "calls": [33, 29, 29],
+            "callText": ["node 8", "node 3", "read()"],
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 3, 2, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 27,
+            "message": "Read #: nothing here. Return None, and the caller goes on.",
+            "node": null,
+            "cur": 3,
+            "at": 4,
+            "seen": 4,
+            "calls": [33, 29, 30],
+            "callText": ["node 8", "node 3", "read()"],
+            "up": [-1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 3, 4, 2, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 31,
+            "message": "3 is finished: both sides are missing. Return it.",
+            "node": {"val": 3},
+            "cur": 1,
+            "at": 4,
+            "seen": 4,
+            "calls": [33, 29],
+            "callText": ["node 8", "node 3"],
+            "up": [-1, -1, 1, 1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 2, 4, 4, 0, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 28,
+            "message": "Read 10: make the node. The next tokens are its left side, however long it is.",
+            "node": {"val": 10},
+            "cur": 4,
+            "at": 5,
+            "seen": 5,
+            "calls": [33, 30],
+            "callText": ["node 8", "read()"],
+            "up": [-1, 0, 1, 1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "10",
+            "tone": [3, 1, 4, 4, 2, 0, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 28,
+            "message": "Read 9: make the node. The next tokens are its left side, however long it is.",
+            "node": {"val": 9},
+            "cur": 5,
+            "at": 6,
+            "seen": 6,
+            "calls": [33, 30, 29],
+            "callText": ["node 8", "node 10", "read()"],
+            "up": [-1, 0, 1, 1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "9",
+            "tone": [3, 1, 4, 4, 3, 2, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 27,
+            "message": "Read #: nothing here. Return None, and the caller goes on.",
+            "node": null,
+            "cur": 6,
+            "at": 7,
+            "seen": 7,
+            "calls": [33, 30, 29, 29],
+            "callText": ["node 8", "node 10", "node 9", "read()"],
+            "up": [-1, 0, 1, 1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 1, 4, 4, 3, 3, 2, 4, 0, 4, 4]
+          },
+          {
+            "line": 27,
+            "message": "Read #: nothing here. Return None, and the caller goes on.",
+            "node": null,
+            "cur": 7,
+            "at": 8,
+            "seen": 8,
+            "calls": [33, 30, 29, 30],
+            "callText": ["node 8", "node 10", "node 9", "read()"],
+            "up": [-1, 0, 1, 1, -1, -1, 5, -1, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 1, 4, 4, 3, 3, 4, 2, 0, 4, 4]
+          },
+          {
+            "line": 31,
+            "message": "9 is finished: both sides are missing. Return it.",
+            "node": {"val": 9},
+            "cur": 5,
+            "at": 8,
+            "seen": 8,
+            "calls": [33, 30, 29],
+            "callText": ["node 8", "node 10", "node 9"],
+            "up": [-1, 0, 1, 1, -1, -1, 5, 5, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 1, 4, 4, 3, 2, 4, 4, 0, 4, 4]
+          },
+          {
+            "line": 28,
+            "message": "Read 12: make the node. The next tokens are its left side, however long it is.",
+            "node": {"val": 12},
+            "cur": 8,
+            "at": 9,
+            "seen": 9,
+            "calls": [33, 30, 30],
+            "callText": ["node 8", "node 10", "read()"],
+            "up": [-1, 0, 1, 1, -1, 4, 5, 5, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "12",
+            "tone": [3, 1, 4, 4, 3, 1, 4, 4, 2, 4, 4]
+          },
+          {
+            "line": 27,
+            "message": "Read #: nothing here. Return None, and the caller goes on.",
+            "node": null,
+            "cur": 9,
+            "at": 10,
+            "seen": 10,
+            "calls": [33, 30, 30, 29],
+            "callText": ["node 8", "node 10", "node 12", "read()"],
+            "up": [-1, 0, 1, 1, -1, 4, 5, 5, -1, -1, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 1, 4, 4, 3, 1, 4, 4, 3, 2, 4]
+          },
+          {
+            "line": 27,
+            "message": "Read #: nothing here. Return None, and the caller goes on.",
+            "node": null,
+            "cur": 10,
+            "at": 11,
+            "seen": 11,
+            "calls": [33, 30, 30, 30],
+            "callText": ["node 8", "node 10", "node 12", "read()"],
+            "up": [-1, 0, 1, 1, -1, 4, 5, 5, -1, 8, -1],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 1, 4, 4, 3, 1, 4, 4, 3, 4, 2]
+          },
+          {
+            "line": 31,
+            "message": "12 is finished: both sides are missing. Return it.",
+            "node": {"val": 12},
+            "cur": 8,
+            "at": 11,
+            "seen": 11,
+            "calls": [33, 30, 30],
+            "callText": ["node 8", "node 10", "node 12"],
+            "up": [-1, 0, 1, 1, -1, 4, 5, 5, -1, 8, 8],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 1, 4, 4, 3, 1, 4, 4, 2, 4, 4]
+          },
+          {
+            "line": 31,
+            "message": "10 is finished: 9 on its left, 12 on its right. Return it.",
+            "node": {"val": 10},
+            "cur": 4,
+            "at": 11,
+            "seen": 11,
+            "calls": [33, 30],
+            "callText": ["node 8", "node 10"],
+            "up": [-1, 0, 1, 1, -1, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [3, 1, 4, 4, 2, 1, 4, 4, 1, 4, 4]
+          },
+          {
+            "line": 31,
+            "message": "8 is finished: 3 on its left, 10 on its right. Return it.",
+            "node": {"val": 8},
+            "cur": 0,
+            "at": 11,
+            "seen": 11,
+            "calls": [33],
+            "callText": ["node 8"],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [2, 1, 4, 4, 1, 1, 4, 4, 1, 4, 4]
+          },
+          {
+            "line": 33,
+            "message": "Every token is used and the tree is back, the same shape and the same values. O(n).",
+            "node": null,
+            "cur": -1,
+            "at": 11,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 1, 1, 0, 4, 5, 5, 4, 8, 8],
+            "result": "the same tree",
+            "tokens": ["8", "3", "#", "#", "10", "9", "#", "#", "12", "#", "#"],
+            "token": "#",
+            "tone": [1, 1, 4, 4, 1, 1, 4, 4, 1, 4, 4]
+          }
+        ],
+        "sz_level": [
+          {
+            "line": 11,
+            "message": "Write level by level. The queue holds what is still to be written: only the root.",
+            "node": null,
+            "cur": -1,
+            "at": 0,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": [],
+            "tokens": [],
+            "queue": ["8"],
+            "row": [],
+            "tone": [0, 0, 0, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 19,
+            "message": "Take 8, write it, and queue its two children, missing or not.",
+            "node": {"val": 8},
+            "cur": 0,
+            "at": 1,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8"],
+            "tokens": [],
+            "queue": ["3", "10"],
+            "row": ["8"],
+            "tone": [2, 0, 0, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 19,
+            "message": "Take 3, write it, and queue its two children, missing or not.",
+            "node": {"val": 3},
+            "cur": 1,
+            "at": 2,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3"],
+            "tokens": [],
+            "queue": ["10", "None", "None"],
+            "row": ["8", "3"],
+            "tone": [1, 2, 0, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 19,
+            "message": "Take 10, write it, and queue its two children, missing or not.",
+            "node": {"val": 10},
+            "cur": 2,
+            "at": 3,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10"],
+            "tokens": [],
+            "queue": ["None", "None", "9", "12"],
+            "row": ["8", "3", "10"],
+            "tone": [1, 1, 2, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 15,
+            "message": "A missing child: write #. It has no children to queue.",
+            "node": null,
+            "cur": 3,
+            "at": 4,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#"],
+            "tokens": [],
+            "queue": ["None", "9", "12"],
+            "row": ["8", "3", "10", "#"],
+            "tone": [1, 1, 1, 2, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 15,
+            "message": "A missing child: write #. It has no children to queue.",
+            "node": null,
+            "cur": 4,
+            "at": 5,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#"],
+            "tokens": [],
+            "queue": ["9", "12"],
+            "row": ["8", "3", "10", "#", "#"],
+            "tone": [1, 1, 1, 4, 2, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 19,
+            "message": "Take 9, write it, and queue its two children, missing or not.",
+            "node": {"val": 9},
+            "cur": 5,
+            "at": 6,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#", "9"],
+            "tokens": [],
+            "queue": ["12", "None", "None"],
+            "row": ["8", "3", "10", "#", "#", "9"],
+            "tone": [1, 1, 1, 4, 4, 2, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 19,
+            "message": "Take 12, write it, and queue its two children, missing or not.",
+            "node": {"val": 12},
+            "cur": 6,
+            "at": 7,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#", "9", "12"],
+            "tokens": [],
+            "queue": ["None", "None", "None", "None"],
+            "row": ["8", "3", "10", "#", "#", "9", "12"],
+            "tone": [1, 1, 1, 4, 4, 1, 2, 4, 4, 4, 4]
+          },
+          {
+            "line": 15,
+            "message": "A missing child: write #. It has no children to queue.",
+            "node": null,
+            "cur": 7,
+            "at": 8,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#", "9", "12", "#"],
+            "tokens": [],
+            "queue": ["None", "None", "None"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#"],
+            "tone": [1, 1, 1, 4, 4, 1, 1, 2, 4, 4, 4]
+          },
+          {
+            "line": 15,
+            "message": "A missing child: write #. It has no children to queue.",
+            "node": null,
+            "cur": 8,
+            "at": 9,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#", "9", "12", "#", "#"],
+            "tokens": [],
+            "queue": ["None", "None"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#"],
+            "tone": [1, 1, 1, 4, 4, 1, 1, 4, 2, 4, 4]
+          },
+          {
+            "line": 15,
+            "message": "A missing child: write #. It has no children to queue.",
+            "node": null,
+            "cur": 9,
+            "at": 10,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#"],
+            "tokens": [],
+            "queue": ["None"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#"],
+            "tone": [1, 1, 1, 4, 4, 1, 1, 4, 4, 2, 4]
+          },
+          {
+            "line": 15,
+            "message": "A missing child: write #. It has no children to queue.",
+            "node": null,
+            "cur": 10,
+            "at": 11,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tokens": [],
+            "queue": [],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 1, 1, 4, 4, 1, 1, 4, 4, 4, 2]
+          },
+          {
+            "line": 20,
+            "message": "Written: the same 11 tokens as before, in another order.",
+            "node": null,
+            "cur": -1,
+            "at": 11,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tokens": [],
+            "queue": [],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 1, 1, 4, 4, 1, 1, 4, 4, 4, 4]
+          },
+          {
+            "line": 30,
+            "message": "Now read it back. The first token is the root; queue it, for its children come next.",
+            "node": null,
+            "cur": -1,
+            "at": 1,
+            "seen": 1,
+            "calls": [],
+            "callText": [],
+            "up": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": ["8"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 0, 0, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 33,
+            "message": "Take 8: the next two tokens are its children, 3 and 10.",
+            "node": {"val": 8},
+            "cur": 0,
+            "at": 3,
+            "seen": 3,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": [],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [2, 1, 1, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 36,
+            "message": "Queue 3 and 10: their own children are further along the string.",
+            "node": {"val": 8},
+            "cur": 0,
+            "at": 3,
+            "seen": 3,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": ["3", "10"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [2, 1, 1, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 33,
+            "message": "Take 3: the next two tokens are its children, None and None.",
+            "node": {"val": 3},
+            "cur": 1,
+            "at": 5,
+            "seen": 5,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, -1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": ["10"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 2, 1, 4, 4, 0, 0, 4, 4, 4, 4]
+          },
+          {
+            "line": 33,
+            "message": "Take 10: the next two tokens are its children, 9 and 12.",
+            "node": {"val": 10},
+            "cur": 2,
+            "at": 7,
+            "seen": 7,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": [],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 1, 2, 4, 4, 1, 1, 4, 4, 4, 4]
+          },
+          {
+            "line": 36,
+            "message": "Queue 9 and 12: their own children are further along the string.",
+            "node": {"val": 10},
+            "cur": 2,
+            "at": 7,
+            "seen": 7,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": ["9", "12"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 1, 2, 4, 4, 1, 1, 4, 4, 4, 4]
+          },
+          {
+            "line": 33,
+            "message": "Take 9: the next two tokens are its children, None and None.",
+            "node": {"val": 9},
+            "cur": 5,
+            "at": 9,
+            "seen": 9,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": ["12"],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 1, 1, 4, 4, 2, 1, 4, 4, 4, 4]
+          },
+          {
+            "line": 33,
+            "message": "Take 12: the next two tokens are its children, None and None.",
+            "node": {"val": 12},
+            "cur": 6,
+            "at": 11,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": [],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 1, 1, 4, 4, 1, 2, 4, 4, 4, 4]
+          },
+          {
+            "line": 37,
+            "message": "The queue is empty and every token is used. No recursion, so a chain of 10,000 nodes is no problem.",
+            "node": null,
+            "cur": -1,
+            "at": 11,
+            "seen": 11,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 1, 1, 2, 2, 5, 5, 6, 6],
+            "result": "",
+            "out": [],
+            "tokens": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "queue": [],
+            "row": ["8", "3", "10", "#", "#", "9", "12", "#", "#", "#", "#"],
+            "tone": [1, 1, 1, 4, 4, 1, 1, 4, 4, 4, 4]
+          }
+        ],
+        "sz_bst": [
+          {
+            "line": 23,
+            "message": "The same preorder, with no markers. In a search tree, smaller values are on the left, so the values themselves say where a side ends.",
+            "node": null,
+            "cur": -1,
+            "at": 0,
+            "seen": 0,
+            "calls": [],
+            "callText": [],
+            "up": [-1, -1, -1, -1, -1],
+            "result": "",
+            "values": [8, 3, 10, 9, 12],
+            "over": -1,
+            "high": 1000000000,
+            "highText": "",
+            "tone": [0, 0, 0, 0, 0]
+          },
+          {
+            "line": 28,
+            "message": "Take 8, the root.",
+            "node": {"val": 8},
+            "cur": 0,
+            "at": 1,
+            "seen": 1,
+            "calls": [33],
+            "callText": ["read(∞)"],
+            "up": [-1, -1, -1, -1, -1],
+            "result": "",
+            "values": [3, 10, 9, 12],
+            "over": -1,
+            "high": 1000000000,
+            "highText": "no limit",
+            "tone": [2, 0, 0, 0, 0]
+          },
+          {
+            "line": 28,
+            "message": "Take 3: not over 8, so it is the left child of 8.",
+            "node": {"val": 3},
+            "cur": 1,
+            "at": 2,
+            "seen": 2,
+            "calls": [33, 29],
+            "callText": ["read(∞)", "read(8)"],
+            "up": [-1, -1, -1, -1, -1],
+            "result": "",
+            "values": [10, 9, 12],
+            "over": -1,
+            "high": 8,
+            "highText": "8",
+            "tone": [3, 2, 0, 0, 0]
+          },
+          {
+            "line": 27,
+            "message": "The next value, 10, is over 3: it belongs further up. 3 has no left child.",
+            "node": null,
+            "cur": -1,
+            "at": 2,
+            "seen": 2,
+            "calls": [33, 29, 29],
+            "callText": ["read(∞)", "read(8)", "read(3)"],
+            "up": [-1, -1, -1, -1, -1],
+            "result": "",
+            "values": [10, 9, 12],
+            "over": 2,
+            "high": 3,
+            "highText": "3",
+            "tone": [3, 3, 0, 0, 0]
+          },
+          {
+            "line": 27,
+            "message": "The next value, 10, is over 8: it belongs further up. 3 has no right child.",
+            "node": null,
+            "cur": -1,
+            "at": 2,
+            "seen": 2,
+            "calls": [33, 29, 30],
+            "callText": ["read(∞)", "read(8)", "read(8)"],
+            "up": [-1, -1, -1, -1, -1],
+            "result": "",
+            "values": [10, 9, 12],
+            "over": 2,
+            "high": 8,
+            "highText": "8",
+            "tone": [3, 3, 0, 0, 0]
+          },
+          {
+            "line": 28,
+            "message": "Take 10: no limit here, so it is the right child of 8.",
+            "node": {"val": 10},
+            "cur": 2,
+            "at": 3,
+            "seen": 3,
+            "calls": [33, 30],
+            "callText": ["read(∞)", "read(∞)"],
+            "up": [-1, 0, -1, -1, -1],
+            "result": "",
+            "values": [9, 12],
+            "over": -1,
+            "high": 1000000000,
+            "highText": "no limit",
+            "tone": [3, 1, 2, 0, 0]
+          },
+          {
+            "line": 28,
+            "message": "Take 9: not over 10, so it is the left child of 10.",
+            "node": {"val": 9},
+            "cur": 3,
+            "at": 4,
+            "seen": 4,
+            "calls": [33, 30, 29],
+            "callText": ["read(∞)", "read(∞)", "read(10)"],
+            "up": [-1, 0, -1, -1, -1],
+            "result": "",
+            "values": [12],
+            "over": -1,
+            "high": 10,
+            "highText": "10",
+            "tone": [3, 1, 3, 2, 0]
+          },
+          {
+            "line": 27,
+            "message": "The next value, 12, is over 9: it belongs further up. 9 has no left child.",
+            "node": null,
+            "cur": -1,
+            "at": 4,
+            "seen": 4,
+            "calls": [33, 30, 29, 29],
+            "callText": ["read(∞)", "read(∞)", "read(10)", "read(9)"],
+            "up": [-1, 0, -1, -1, -1],
+            "result": "",
+            "values": [12],
+            "over": 4,
+            "high": 9,
+            "highText": "9",
+            "tone": [3, 1, 3, 3, 0]
+          },
+          {
+            "line": 27,
+            "message": "The next value, 12, is over 10: it belongs further up. 9 has no right child.",
+            "node": null,
+            "cur": -1,
+            "at": 4,
+            "seen": 4,
+            "calls": [33, 30, 29, 30],
+            "callText": ["read(∞)", "read(∞)", "read(10)", "read(10)"],
+            "up": [-1, 0, -1, -1, -1],
+            "result": "",
+            "values": [12],
+            "over": 4,
+            "high": 10,
+            "highText": "10",
+            "tone": [3, 1, 3, 3, 0]
+          },
+          {
+            "line": 28,
+            "message": "Take 12: no limit here, so it is the right child of 10.",
+            "node": {"val": 12},
+            "cur": 4,
+            "at": 5,
+            "seen": 5,
+            "calls": [33, 30, 30],
+            "callText": ["read(∞)", "read(∞)", "read(∞)"],
+            "up": [-1, 0, -1, 2, -1],
+            "result": "",
+            "values": [],
+            "over": -1,
+            "high": 1000000000,
+            "highText": "no limit",
+            "tone": [3, 1, 3, 1, 2]
+          },
+          {
+            "line": 27,
+            "message": "No values are left. 12 has no left child.",
+            "node": null,
+            "cur": -1,
+            "at": 5,
+            "seen": 5,
+            "calls": [33, 30, 30, 29],
+            "callText": ["read(∞)", "read(∞)", "read(∞)", "read(12)"],
+            "up": [-1, 0, -1, 2, -1],
+            "result": "",
+            "values": [],
+            "over": -1,
+            "high": 12,
+            "highText": "12",
+            "tone": [3, 1, 3, 1, 3]
+          },
+          {
+            "line": 27,
+            "message": "No values are left. 12 has no right child.",
+            "node": null,
+            "cur": -1,
+            "at": 5,
+            "seen": 5,
+            "calls": [33, 30, 30, 30],
+            "callText": ["read(∞)", "read(∞)", "read(∞)", "read(∞)"],
+            "up": [-1, 0, -1, 2, -1],
+            "result": "",
+            "values": [],
+            "over": -1,
+            "high": 1000000000,
+            "highText": "no limit",
+            "tone": [3, 1, 3, 1, 3]
+          },
+          {
+            "line": 33,
+            "message": "5 tokens in place of 11, and still O(n): each value is taken once.",
+            "node": null,
+            "cur": -1,
+            "at": 5,
+            "seen": 5,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 0, 2, 2],
+            "result": "",
+            "values": [],
+            "over": -1,
+            "high": 1000000000,
+            "highText": "",
+            "tone": [1, 1, 1, 1, 1]
+          }
+        ],
+        "sz_nary": [
+          {
+            "line": 8,
+            "message": "A node can have any number of children, so there is no fixed place for a missing one. Write how many there are instead.",
+            "node": null,
+            "cur": -1,
+            "at": 0,
+            "seen": 6,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": [],
+            "tokens": [],
+            "row": [],
+            "val": null,
+            "count": null,
+            "tone": [0, 0, 0, 0, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Write 10, then how many children it has: 3.",
+            "node": {
+              "val": 10,
+              "children": [30, 20, 40]
+            },
+            "cur": 0,
+            "at": 2,
+            "seen": 6,
+            "calls": [17],
+            "callText": ["write(10)"],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": ["10", "3"],
+            "tokens": [],
+            "row": ["10", "3"],
+            "val": null,
+            "count": null,
+            "tone": [2, 0, 0, 0, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Write 30, then how many children it has: 2.",
+            "node": {
+              "val": 30,
+              "children": [50, 60]
+            },
+            "cur": 1,
+            "at": 4,
+            "seen": 6,
+            "calls": [17, 14],
+            "callText": ["write(10)", "write(30)"],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": ["10", "3", "30", "2"],
+            "tokens": [],
+            "row": ["10", "3", "30", "2"],
+            "val": null,
+            "count": null,
+            "tone": [3, 2, 0, 0, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Write 50, then how many children it has: 0. Nothing below it to write.",
+            "node": {"val": 50, "children": []},
+            "cur": 2,
+            "at": 6,
+            "seen": 6,
+            "calls": [17, 14, 14],
+            "callText": ["write(10)", "write(30)", "write(50)"],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": ["10", "3", "30", "2", "50", "0"],
+            "tokens": [],
+            "row": ["10", "3", "30", "2", "50", "0"],
+            "val": null,
+            "count": null,
+            "tone": [3, 3, 2, 0, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Write 60, then how many children it has: 0. Nothing below it to write.",
+            "node": {"val": 60, "children": []},
+            "cur": 3,
+            "at": 8,
+            "seen": 6,
+            "calls": [17, 14, 14],
+            "callText": ["write(10)", "write(30)", "write(60)"],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": ["10", "3", "30", "2", "50", "0", "60", "0"],
+            "tokens": [],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0"],
+            "val": null,
+            "count": null,
+            "tone": [3, 3, 1, 2, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Write 20, then how many children it has: 0. Nothing below it to write.",
+            "node": {"val": 20, "children": []},
+            "cur": 4,
+            "at": 10,
+            "seen": 6,
+            "calls": [17, 14],
+            "callText": ["write(10)", "write(20)"],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0"],
+            "tokens": [],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0"],
+            "val": null,
+            "count": null,
+            "tone": [3, 1, 1, 1, 2, 0]
+          },
+          {
+            "line": 12,
+            "message": "Write 40, then how many children it has: 0. Nothing below it to write.",
+            "node": {"val": 40, "children": []},
+            "cur": 5,
+            "at": 12,
+            "seen": 6,
+            "calls": [17, 14],
+            "callText": ["write(10)", "write(40)"],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "tokens": [],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": null,
+            "count": null,
+            "tone": [3, 1, 1, 1, 1, 2]
+          },
+          {
+            "line": 18,
+            "message": "Two tokens a node, and no markers.",
+            "node": null,
+            "cur": -1,
+            "at": 12,
+            "seen": 6,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "tokens": [],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": null,
+            "count": null,
+            "tone": [1, 1, 1, 1, 1, 1]
+          },
+          {
+            "line": 23,
+            "message": "Now read it back: a value, a count, then that many children.",
+            "node": null,
+            "cur": -1,
+            "at": 0,
+            "seen": 0,
+            "calls": [],
+            "callText": [],
+            "up": [-1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": null,
+            "count": null,
+            "tone": [0, 0, 0, 0, 0, 0]
+          },
+          {
+            "line": 27,
+            "message": "Read 10 and 3: the next 3 subtrees are its children.",
+            "node": {"val": 10, "children": []},
+            "cur": 0,
+            "at": 2,
+            "seen": 1,
+            "calls": [32],
+            "callText": ["read()"],
+            "up": [-1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 10,
+            "count": 3,
+            "tone": [2, 0, 0, 0, 0, 0]
+          },
+          {
+            "line": 27,
+            "message": "Read 30 and 2: the next 2 subtrees are its children.",
+            "node": {"val": 30, "children": []},
+            "cur": 1,
+            "at": 4,
+            "seen": 2,
+            "calls": [32, 29],
+            "callText": ["node 10", "read()"],
+            "up": [-1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 30,
+            "count": 2,
+            "tone": [3, 2, 0, 0, 0, 0]
+          },
+          {
+            "line": 27,
+            "message": "Read 50 and 0: no children, so it is finished.",
+            "node": {"val": 50, "children": []},
+            "cur": 2,
+            "at": 6,
+            "seen": 3,
+            "calls": [32, 29, 29],
+            "callText": ["node 10", "node 30", "read()"],
+            "up": [-1, -1, -1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 50,
+            "count": 0,
+            "tone": [3, 3, 2, 0, 0, 0]
+          },
+          {
+            "line": 27,
+            "message": "Read 60 and 0: no children, so it is finished.",
+            "node": {"val": 60, "children": []},
+            "cur": 3,
+            "at": 8,
+            "seen": 4,
+            "calls": [32, 29, 29],
+            "callText": ["node 10", "node 30", "read()"],
+            "up": [-1, -1, 1, -1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 60,
+            "count": 0,
+            "tone": [3, 3, 1, 2, 0, 0]
+          },
+          {
+            "line": 30,
+            "message": "All 2 children of 30 are read: return it.",
+            "node": {
+              "val": 30,
+              "children": [50, 60]
+            },
+            "cur": 1,
+            "at": 8,
+            "seen": 4,
+            "calls": [32, 29],
+            "callText": ["node 10", "node 30"],
+            "up": [-1, -1, 1, 1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 30,
+            "count": 2,
+            "tone": [3, 2, 1, 1, 0, 0]
+          },
+          {
+            "line": 27,
+            "message": "Read 20 and 0: no children, so it is finished.",
+            "node": {"val": 20, "children": []},
+            "cur": 4,
+            "at": 10,
+            "seen": 5,
+            "calls": [32, 29],
+            "callText": ["node 10", "read()"],
+            "up": [-1, 0, 1, 1, -1, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 20,
+            "count": 0,
+            "tone": [3, 1, 1, 1, 2, 0]
+          },
+          {
+            "line": 27,
+            "message": "Read 40 and 0: no children, so it is finished.",
+            "node": {"val": 40, "children": []},
+            "cur": 5,
+            "at": 12,
+            "seen": 6,
+            "calls": [32, 29],
+            "callText": ["node 10", "read()"],
+            "up": [-1, 0, 1, 1, 0, -1],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 40,
+            "count": 0,
+            "tone": [3, 1, 1, 1, 1, 2]
+          },
+          {
+            "line": 30,
+            "message": "All 3 children of 10 are read: return it.",
+            "node": {
+              "val": 10,
+              "children": [30, 20, 40]
+            },
+            "cur": 0,
+            "at": 12,
+            "seen": 6,
+            "calls": [32],
+            "callText": ["node 10"],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": 10,
+            "count": 3,
+            "tone": [2, 1, 1, 1, 1, 1]
+          },
+          {
+            "line": 32,
+            "message": "The same tree. The count told each node when its children stop.",
+            "node": null,
+            "cur": -1,
+            "at": 12,
+            "seen": 6,
+            "calls": [],
+            "callText": [],
+            "up": [-1, 0, 1, 1, 0, 0],
+            "result": "",
+            "out": [],
+            "tokens": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "row": ["10", "3", "30", "2", "50", "0", "60", "0", "20", "0", "40", "0"],
+            "val": null,
+            "count": null,
+            "tone": [1, 1, 1, 1, 1, 1]
+          }
+        ],
+        "sz_tone": [
+          {"c": "#3f6ea8"},
+          {"c": "#2b8168"},
+          {"c": "#a87a1d"},
+          {"c": "#a8487a"},
+          {"c": "#2c3b4e"}
+        ],
+        "sz_key_write": [
+          {"text": "to write", "color": "#3f6ea8"},
+          {"text": "writing", "color": "#a87a1d"},
+          {"text": "call waiting", "color": "#a8487a"},
+          {"text": "written", "color": "#2b8168"}
+        ],
+        "sz_key_read": [
+          {"text": "just read", "color": "#a87a1d"},
+          {"text": "call waiting", "color": "#a8487a"},
+          {"text": "finished", "color": "#2b8168"},
+          {"text": "# missing", "color": "#2c3b4e"}
+        ],
+        "sz_key_level": [
+          {"text": "not yet", "color": "#3f6ea8"},
+          {"text": "taken", "color": "#a87a1d"},
+          {"text": "done", "color": "#2b8168"},
+          {"text": "# missing", "color": "#2c3b4e"}
+        ],
+        "sz_key_bst": [
+          {"text": "just taken", "color": "#a87a1d"},
+          {"text": "call waiting", "color": "#a8487a"},
+          {"text": "finished", "color": "#2b8168"},
+          {"text": "over the limit", "color": "#a83f38"}
+        ],
+        "sz_key_nary": [
+          {"text": "not yet", "color": "#3f6ea8"},
+          {"text": "current", "color": "#a87a1d"},
+          {"text": "call waiting", "color": "#a8487a"},
+          {"text": "done", "color": "#2b8168"}
         ]
       },
-      "markdown": "# 5. Serialize and Deserialize a Binary Tree\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Hard · **Pattern:** Tree encoding (preorder with null markers)\n\n**Why it is here.** Meta, Google and Amazon (N-ary). It tests whether you can make a traversal reversible, which is the idea behind every encode/decode question.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Serialize and Deserialize Binary Tree | ~E4–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Serialize and Deserialize Binary Tree | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Serialize and Deserialize N-ary Tree | SDE II | Onsite coding | Jan 2026 | Prep-site sample |\n\n## Problems\n\n- LeetCode 297: Serialize and Deserialize Binary Tree\n- LeetCode 428: Serialize and Deserialize N-ary Tree\n\n## Follow-ups interviewers ask\n\n- N-ary tree (Amazon, LC 428)\n- A BST needs no null markers (LC 449)\n- Level-order instead of preorder\n\n## Already in AlgeBench\n\n- Patterns: tree traversal\n\n## The steps of this scene\n\n1. **The problem**: Turn a tree into a string and back into the same tree.\n2. **Brute force first**: Preorder alone: two different trees give the same list, so it cannot be undone.\n3. **The insight**: Write a marker for every missing child: then preorder determines the tree.\n4. **The optimal solution**: Preorder with \"#\" for null; rebuild by reading tokens in the same order, recursively.\n5. **Follow-up: an N-ary tree**: Write each node's child count (or an end marker) so the reader knows when its children stop.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*The steps are laid out; their visualizations are coming.*\n\n**Next:** 6. Word Break.",
+      "markdown": "# 5. Serialize and Deserialize a Binary Tree\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Hard · **Pattern:** Tree encoding (preorder with null markers)\n\n**Why it is here.** Meta, Google and Amazon (N-ary). It tests whether you can make a traversal reversible, which is the idea behind every encode/decode question.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Serialize and Deserialize Binary Tree | ~E4–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Serialize and Deserialize Binary Tree | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Serialize and Deserialize N-ary Tree | SDE II | Onsite coding | Jan 2026 | Prep-site sample |\n\n## Problems\n\n- LeetCode 297: Serialize and Deserialize Binary Tree\n- LeetCode 428: Serialize and Deserialize N-ary Tree\n\n## Follow-ups interviewers ask\n\n- N-ary tree (Amazon, LC 428)\n- A BST needs no null markers (LC 449)\n- Level-order instead of preorder\n\n## Already in AlgeBench\n\n- Patterns: tree traversal\n\n## The steps of this scene\n\n1. **The problem**: Turn a tree into a string and back into the same tree.\n2. **Brute force first**: Preorder alone: two different trees give the same list, so it cannot be undone. Adding inorder works only while no value repeats.\n3. **The insight**: Write a marker for every missing child: then preorder determines the tree.\n4. **The optimal solution**: Preorder with \"#\" for null, written recursively: 2n + 1 tokens for n nodes.\n5. **Read it back**: Read the tokens in the same order with the same recursion: each value takes its left side, then its right.\n6. **Follow-up: level order**: The same markers with a queue: each node takes the next two tokens, and nothing recurses.\n7. **Follow-up: a search tree needs no markers**: Read preorder with an upper limit: the first value over it belongs further up.\n8. **Follow-up: an N-ary tree**: Write each node's child count (or an end marker) so the reader knows when its children stop.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 6. Word Break.",
       "prompt": "Interview question 5 of the study list: Serialize and Deserialize a Binary Tree. Pattern: Tree encoding (preorder with null markers). Asked at Meta, Google, Amazon. Meta, Google and Amazon (N-ary). It tests whether you can make a traversal reversible, which is the idea behind every encode/decode question. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (N-ary tree (Amazon, LC 428); A BST needs no null markers (LC 449); Level-order instead of preorder).",
       "elements": [
         {
@@ -29056,117 +31414,964 @@
       ],
       "steps": [
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "problem",
           "title": "The problem",
-          "description": "Turn a tree into a string and back into the same tree. *(Visualization coming.)*",
-          "prompt": "Interview question: Serialize and Deserialize a Binary Tree (Tree encoding (preorder with null markers)). Teach this step, \"The problem\": Turn a tree into a string and back into the same tree. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Turn a binary tree into a string, and turn that string back into the same tree: same values, same shape (LC 297). You choose the format.",
+          "prompt": "Teach LeetCode 297 from this tree. Ask the learner why a tree in memory cannot simply be saved (its links are addresses that mean nothing elsewhere). Ask what must survive the trip: the values and the shape. Have them propose a format before you show one, and ask what could be ambiguous in it: repeated values, negative or long numbers, an empty tree.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-problem",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('sz_vals', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_vals', idx, 'x')", "dataTable('sz_vals', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.8,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#3f6ea8'",
+              "connectTo": {"indexExpr": "dataTable('sz_vals', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-q-0",
               "type": "text",
-              "text": "Step: The problem",
-              "position": [1.5, -2.6, 0],
+              "text": "serialize(root) → a string",
+              "position": [1.8, -0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-q-1",
+              "type": "text",
+              "text": "deserialize(string) → the same tree",
+              "position": [1.8, -1.7, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-q-2",
+              "type": "text",
+              "text": "values may repeat, and may be negative",
+              "position": [1.8, -2.5, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-q-3",
+              "type": "text",
+              "text": "What would you write?",
+              "position": [1.8, -3.3, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "brute-force",
           "title": "Brute force first",
-          "description": "Preorder alone: two different trees give the same list, so it cannot be undone. *(Visualization coming.)*",
-          "prompt": "Interview question: Serialize and Deserialize a Binary Tree (Tree encoding (preorder with null markers)). Teach this step, \"Brute force first\": Preorder alone: two different trees give the same list, so it cannot be undone. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Write the values in preorder: node, left, right. These two different trees both give 8, 3, 10, 9, 12, so the string cannot be undone. Writing inorder as well tells them apart, but only while no value repeats, and rebuilding searches for each root: O(n²) at worst.",
+          "prompt": "Have the learner read both trees in preorder and find the same list. Ask what the list lost (where each side ends). Then offer inorder as a second list and let them find the root of each side. Ask for two trees that defeat even the two lists: two nodes, both 1, the child on the left or on the right.",
+          "codeRef": {"file": "sz-two", "line": 26},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-brute-force",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree-a",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('sz_av', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_av', idx, 'x')", "dataTable('sz_av', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.56,
+              "nodeHeight": 0.48,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#3f6ea8'",
+              "connectTo": {"indexExpr": "dataTable('sz_av', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-tree-b",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('sz_bv', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_bv', idx, 'x')", "dataTable('sz_bv', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.56,
+              "nodeHeight": 0.48,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#3f6ea8'",
+              "connectTo": {"indexExpr": "dataTable('sz_bv', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-same",
+              "type": "array",
+              "itemType": "text",
+              "label": "preorder of both",
+              "origin": [-0.2, -1.0, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('sz_vals', idx, 't')",
+              "showIndices": false,
+              "color": "#f1c65b"
+            },
+            {
+              "id": "sz-b-0",
               "type": "text",
-              "text": "Step: Brute force first",
-              "position": [1.5, -2.6, 0],
+              "text": "inorder of the left tree: 3 8 9 10 12",
+              "position": [1.8, -2.0, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-b-1",
+              "type": "text",
+              "text": "inorder of the right tree: 9 10 12 3 8",
+              "position": [1.8, -2.72, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-b-2",
+              "type": "text",
+              "text": "two lists are enough only if no value repeats",
+              "position": [1.8, -3.44, 0],
+              "color": "#e0645c",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-b-3",
+              "type": "text",
+              "text": "What did the one list leave out?",
+              "position": [1.8, -4.16, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-problem"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "insight",
           "title": "The insight",
-          "description": "Write a marker for every missing child: then preorder determines the tree. *(Visualization coming.)*",
-          "prompt": "Interview question: Serialize and Deserialize a Binary Tree (Tree encoding (preorder with null markers)). Teach this step, \"The insight\": Write a marker for every missing child: then preorder determines the tree. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Write down what is missing too. Put # wherever a node has no child, and the two strings part at once: after 3, one has # and the other 10. Now every node is followed by exactly two subtrees, so the reader always knows what comes next.",
+          "prompt": "Ask the learner to write both trees in preorder with # for a missing child, and to find the first place the strings differ (the gold cells). Ask why this can never be ambiguous: each value promises two subtrees, each # promises none. Then ask how many # a tree of n nodes has (n + 1) and so how long the string is.",
+          "codeRef": {"file": "sz", "line": 12},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-insight",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree-a",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "11",
+              "valueExpr": "dataTable('sz_a', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_a', idx, 'x')", "dataTable('sz_a', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.56,
+              "nodeHeight": 0.48,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == 2 ? '#a87a1d' : (equalText(dataTable('sz_a', idx, 't'), '#') ? '#2c3b4e' : '#3f6ea8')",
+              "connectTo": {"indexExpr": "dataTable('sz_a', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-tree-b",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "11",
+              "valueExpr": "dataTable('sz_b', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_b', idx, 'x')", "dataTable('sz_b', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.56,
+              "nodeHeight": 0.48,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == 2 ? '#a87a1d' : (equalText(dataTable('sz_b', idx, 't'), '#') ? '#2c3b4e' : '#3f6ea8')",
+              "connectTo": {"indexExpr": "dataTable('sz_b', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-row-a",
+              "type": "array",
+              "itemType": "text",
+              "label": "left tree",
+              "origin": [-2.2, -1.3, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "dataTable('sz_a', idx, 't')",
+              "showIndices": false,
+              "colorExpr": "idx == 2 ? '#f1c65b' : (equalText(dataTable('sz_a', idx, 't'), '#') ? '#8296ad' : '#9dbde3')"
+            },
+            {
+              "id": "sz-row-b",
+              "type": "array",
+              "itemType": "text",
+              "label": "right tree",
+              "origin": [-2.2, -2.9, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "dataTable('sz_b', idx, 't')",
+              "showIndices": false,
+              "colorExpr": "idx == 2 ? '#f1c65b' : (equalText(dataTable('sz_b', idx, 't'), '#') ? '#8296ad' : '#9dbde3')"
+            },
+            {
+              "id": "sz-i-0",
               "type": "text",
-              "text": "Step: The insight",
-              "position": [1.5, -2.6, 0],
+              "text": "gold: the first place they differ",
+              "position": [1.8, -3.9, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "sz-i-1",
+              "type": "text",
+              "text": "n nodes, n + 1 markers: 2n + 1 tokens",
+              "position": [1.8, -4.6, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-brute-force"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "optimal",
           "title": "The optimal solution",
-          "description": "Preorder with \"#\" for null; rebuild by reading tokens in the same order, recursively. *(Visualization coming.)*",
-          "prompt": "Interview question: Serialize and Deserialize a Binary Tree (Tree encoding (preorder with null markers)). Teach this step, \"The optimal solution\": Preorder with \"#\" for null; rebuild by reading tokens in the same order, recursively. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Write the tree in preorder, with # for every missing child. O(n) time and space.",
+          "descriptionExpr": "dataTable('sz_write', frame, 'message')",
+          "prompt": "Step through. Before each frame, ask which token is written next. At the first #, ask why nothing more is called below it. While 12 is written, ask which calls are still waiting and what each still has to do. At the end, count values against markers.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 12, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "sz", "lineExpr": "dataTable('sz_write', frame, 'line')", "callsExpr": "dataTable('sz_write', frame, 'calls')", "callEntryLine": 10},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-optimal",
-              "type": "text",
-              "text": "Step: The optimal solution",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "dataTable('sz_write', frame, 'seen')",
+              "valueExpr": "dataTable('sz_pre', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_pre', idx, 'x')", "dataTable('sz_pre', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.8,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_tone', arrayAt(dataTable('sz_write', frame, 'tone'), idx), 'c')",
+              "connectTo": {"indexExpr": "arrayAt(dataTable('sz_write', frame, 'up'), idx)", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-now",
+              "type": "expression_label",
+              "position": [1.8, 5.7, 0],
+              "textExpr": "concat('tokens written: ', string(dataTable('sz_write', frame, 'at')))"
+            },
+            {
+              "id": "sz-out",
+              "type": "array",
+              "itemType": "text",
+              "label": "out",
+              "origin": [-2.5, -1.5, 0],
+              "cellSize": 0.86,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "dataTable('sz_write', frame, 'at')",
+              "valueExpr": "arrayAt(dataTable('sz_write', frame, 'out'), idx)",
+              "showIndices": false,
+              "codeSymbol": "out",
+              "colorExpr": "idx == dataTable('sz_write', frame, 'at') - 1 ? '#f1c65b' : '#58c9a3'"
+            },
+            {
+              "id": "sz-calls",
+              "type": "stack",
+              "arrayLayout": "horizontal",
+              "label": "calls",
+              "itemType": "text",
+              "origin": [-0.9, -3.2, 0],
+              "cellSize": 1.75,
+              "showTop": false,
+              "containerColor": "#e67db0",
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('sz_write', frame, 'callText'))",
+              "valueExpr": "arrayAt(dataTable('sz_write', frame, 'callText'), idx)"
+            },
+            {
+              "id": "sz-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('sz_key_write', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_key_write', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-insight"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "read-back",
+          "title": "Read it back",
+          "description": "Read the tokens in the same order with the same recursion: # is None, a value is a node whose left side comes next, then its right. Each token is read once: O(n).",
+          "descriptionExpr": "dataTable('sz_read', frame, 'message')",
+          "prompt": "Step through. Before each token, ask where the node will hang. After the second #, ask how the code knows that 10 goes under 8 and not under 3 (the call for 3 has returned; the one for 8 is waiting). Ask what happens if the right side is read first. Ask why the tokens are an iterator, and what an index would need instead.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 17, "step": 1, "default": 0, "reset": true}
+          ],
+          "structure": {
+            "id": "illustration-150b4f391b5c8d0d524bccccc102eae1",
+            "title": "Reading back: whose child is the next token?",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "group",
+                "id": "calls",
+                "title": "calls still waiting",
+                "frame": true,
+                "layout": "row",
+                "gap": "lg",
+                "align": "center",
+                "items": [
+                  {
+                    "kind": "box",
+                    "id": "n8",
+                    "title": "read() of node 8",
+                    "dir": "column",
+                    "fields": [
+                      {"name": "left", "value": "3, finished", "tone": "good"},
+                      {"name": "right", "value": "waiting for 10", "tone": "warn"}
+                    ]
+                  },
+                  {
+                    "kind": "box",
+                    "id": "n10",
+                    "title": "read() of node 10",
+                    "dir": "column",
+                    "fields": [
+                      {"name": "left", "value": "9, finished", "tone": "good"},
+                      {"name": "right", "value": "= read()", "tone": "accent"}
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "tokens",
+                "label": "tokens",
+                "items": [
+                  {"id": "t0", "value": "8"},
+                  {"id": "t1", "value": "3", "tone": "good"},
+                  {"id": "t2", "value": "#", "tone": "good"},
+                  {"id": "t3", "value": "#", "tone": "good"},
+                  {"id": "t4", "value": "10"},
+                  {"id": "t5", "value": "9", "tone": "good"},
+                  {"id": "t6", "value": "#", "tone": "good"},
+                  {"id": "t7", "value": "#", "tone": "good"},
+                  {"id": "t8", "value": "12", "tone": "accent"},
+                  {"id": "t9", "value": "#", "tone": "muted"},
+                  {"id": "t10", "value": "#", "tone": "muted"}
+                ]
+              }
+            ],
+            "ranges": [
+              {"id": "left8", "from": "tokens.t1", "to": "tokens.t3", "label": "left of 8", "side": "bottom", "tone": "good"},
+              {"id": "left10", "from": "tokens.t5", "to": "tokens.t7", "label": "left of 10", "side": "bottom", "tone": "good"}
+            ],
+            "links": [
+              {"id": "goes", "from": "tokens.t8", "to": "n10.right", "label": "next(tokens)", "tone": "accent"},
+              {"id": "waits", "from": "n8.right", "to": "n10", "line": "dashed", "tone": "warn"}
+            ],
+            "caption": "A call returns once its whole subtree is read, so the next token always belongs to the innermost call still waiting: 12 goes to the right of 10."
+          },
+          "codeRef": {"file": "sz", "lineExpr": "dataTable('sz_read', frame, 'line')", "callsExpr": "dataTable('sz_read', frame, 'calls')", "callEntryLine": 24},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "dataTable('sz_read', frame, 'seen')",
+              "valueExpr": "dataTable('sz_pre', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_pre', idx, 'x')", "dataTable('sz_pre', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.8,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_tone', arrayAt(dataTable('sz_read', frame, 'tone'), idx), 'c')",
+              "connectTo": {"indexExpr": "arrayAt(dataTable('sz_read', frame, 'up'), idx)", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-now",
+              "type": "expression_label",
+              "position": [1.8, 5.7, 0],
+              "textExpr": "concat('tokens read: ', string(dataTable('sz_read', frame, 'at')), ' of 11')"
+            },
+            {
+              "id": "sz-tokens",
+              "type": "array",
+              "itemType": "text",
+              "label": "tokens",
+              "origin": [-2.5, -1.5, 0],
+              "cellSize": 0.86,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "arrayAt(dataTable('sz_read', frame, 'tokens'), idx)",
+              "showIndices": false,
+              "codeSymbol": "tokens",
+              "colorExpr": "idx == dataTable('sz_read', frame, 'at') - 1 ? '#f1c65b' : (idx < dataTable('sz_read', frame, 'at') ? '#58c9a3' : '#8296ad')"
+            },
+            {
+              "id": "sz-calls",
+              "type": "stack",
+              "arrayLayout": "horizontal",
+              "label": "calls",
+              "itemType": "text",
+              "origin": [-0.9, -3.2, 0],
+              "cellSize": 1.75,
+              "showTop": false,
+              "containerColor": "#e67db0",
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('sz_read', frame, 'callText'))",
+              "valueExpr": "arrayAt(dataTable('sz_read', frame, 'callText'), idx)"
+            },
+            {
+              "id": "sz-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('sz_key_read', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_key_read', idx, 'color')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "level-order",
+          "title": "Follow-up: level order",
+          "description": "The same markers, level by level, with a queue. Reading, the node at the front takes the next two tokens as its children. No recursion, so a very deep tree cannot overflow the call stack.",
+          "descriptionExpr": "dataTable('sz_level', frame, 'message')",
+          "prompt": "Step through. Ask why the recursive version fails on a chain of 10,000 nodes in Python (about 1,000 calls allowed). While writing, ask what joins the queue. While reading, ask before each step whose children the next two tokens are. Ask why a # must not join the queue here though it did while writing.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 21, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "sz-level", "lineExpr": "dataTable('sz_level', frame, 'line')"},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "dataTable('sz_level', frame, 'seen')",
+              "valueExpr": "dataTable('sz_lvl', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_lvl', idx, 'x')", "dataTable('sz_lvl', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.8,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_tone', arrayAt(dataTable('sz_level', frame, 'tone'), idx), 'c')",
+              "connectTo": {"indexExpr": "arrayAt(dataTable('sz_level', frame, 'up'), idx)", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-now",
+              "type": "expression_label",
+              "position": [1.8, 5.7, 0],
+              "textExpr": "arrayCount(dataTable('sz_level', frame, 'tokens')) > 0 ? 'reading' : 'writing'"
+            },
+            {
+              "id": "sz-row",
+              "type": "array",
+              "itemType": "text",
+              "label": "tokens",
+              "origin": [-2.5, -1.5, 0],
+              "cellSize": 0.86,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('sz_level', frame, 'row'))",
+              "valueExpr": "arrayAt(dataTable('sz_level', frame, 'row'), idx)",
+              "showIndices": false,
+              "codeSymbol": "tokens",
+              "colorExpr": "idx == dataTable('sz_level', frame, 'at') - 1 ? '#f1c65b' : (idx < dataTable('sz_level', frame, 'at') ? '#58c9a3' : '#8296ad')"
+            },
+            {
+              "id": "sz-queue",
+              "type": "array",
+              "itemType": "text",
+              "label": "queue",
+              "origin": [-0.6, -3.2, 0],
+              "cellSize": 1.2,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('sz_level', frame, 'queue'))",
+              "valueExpr": "arrayAt(dataTable('sz_level', frame, 'queue'), idx)",
+              "showIndices": false,
+              "codeSymbol": "queue",
+              "color": "#e67db0"
+            },
+            {
+              "id": "sz-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('sz_key_level', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_key_level', idx, 'color')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "bst",
+          "title": "Follow-up: a search tree needs no markers",
+          "description": "In a binary search tree (LC 449) the values say where each side ends: the left side of 8 stops at the first value over 8. Read with an upper limit, and preorder alone is enough.",
+          "descriptionExpr": "dataTable('sz_bst', frame, 'message')",
+          "prompt": "Step through. Before each value, ask whose child it is, using only its size. At 10, ask why both open calls under 8 refuse it. Ask why the right side keeps its parent's limit, and why no lower limit is needed. Then ask why preorder alone failed earlier and works now (the other tree is not a search tree).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 12, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "sz-bst", "lineExpr": "dataTable('sz_bst', frame, 'line')", "callsExpr": "dataTable('sz_bst', frame, 'calls')", "callEntryLine": 25},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "dataTable('sz_bst', frame, 'seen')",
+              "valueExpr": "dataTable('sz_vals', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_vals', idx, 'x')", "dataTable('sz_vals', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.8,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_tone', arrayAt(dataTable('sz_bst', frame, 'tone'), idx), 'c')",
+              "connectTo": {"indexExpr": "arrayAt(dataTable('sz_bst', frame, 'up'), idx)", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-now",
+              "type": "expression_label",
+              "position": [1.8, 5.7, 0],
+              "textExpr": "equalText(dataTable('sz_bst', frame, 'highText'), '') ? '' : concat('high: ', dataTable('sz_bst', frame, 'highText'))"
+            },
+            {
+              "id": "sz-values",
+              "type": "array",
+              "itemType": "text",
+              "label": "values",
+              "origin": [-0.4, -1.5, 0],
+              "cellSize": 1.1,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('sz_vals', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "values",
+              "colorExpr": "idx == dataTable('sz_bst', frame, 'over') ? '#e0645c' : (idx == dataTable('sz_bst', frame, 'cur') ? '#f1c65b' : (idx < dataTable('sz_bst', frame, 'at') ? '#58c9a3' : '#8296ad'))"
+            },
+            {
+              "id": "sz-calls",
+              "type": "stack",
+              "arrayLayout": "horizontal",
+              "label": "calls",
+              "itemType": "text",
+              "origin": [-0.9, -3.2, 0],
+              "cellSize": 1.5,
+              "showTop": false,
+              "containerColor": "#e67db0",
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('sz_bst', frame, 'callText'))",
+              "valueExpr": "arrayAt(dataTable('sz_bst', frame, 'callText'), idx)"
+            },
+            {
+              "id": "sz-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('sz_key_bst', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_key_bst', idx, 'color')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "n-ary",
           "title": "Follow-up: an N-ary tree",
-          "description": "Write each node's child count (or an end marker) so the reader knows when its children stop. *(Visualization coming.)*",
-          "prompt": "Interview question: Serialize and Deserialize a Binary Tree (Tree encoding (preorder with null markers)). Teach this step, \"Follow-up: an N-ary tree\": Write each node's child count (or an end marker) so the reader knows when its children stop. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "A node with any number of children (LC 428). Write each value followed by its number of children; the reader then reads that many subtrees. An end marker after the last child works as well.",
+          "descriptionExpr": "dataTable('sz_nary', frame, 'message')",
+          "prompt": "Step through. First ask why # for a missing child no longer works (how many would be missing?). While writing, ask for each count. While reading, ask how the call for 30 knows that 20 is not its child. Finish by asking for the version with an end marker, and compare the two.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 17, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "sz-nary", "lineExpr": "dataTable('sz_nary', frame, 'line')", "callsExpr": "dataTable('sz_nary', frame, 'calls')", "callEntryLine": 25},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-n-ary",
-              "type": "text",
-              "text": "Step: Follow-up: an N-ary tree",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "dataTable('sz_nary', frame, 'seen')",
+              "valueExpr": "dataTable('sz_nodes', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('sz_nodes', idx, 'x')", "dataTable('sz_nodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.8,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_tone', arrayAt(dataTable('sz_nary', frame, 'tone'), idx), 'c')",
+              "connectTo": {"indexExpr": "arrayAt(dataTable('sz_nary', frame, 'up'), idx)", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "sz-now",
+              "type": "expression_label",
+              "position": [1.8, 5.7, 0],
+              "textExpr": "arrayCount(dataTable('sz_nary', frame, 'tokens')) > 0 ? 'reading' : 'writing'"
+            },
+            {
+              "id": "sz-row",
+              "type": "array",
+              "itemType": "text",
+              "label": "value, count, value, count, ...",
+              "origin": [-2.6, -1.5, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('sz_nary', frame, 'row'))",
+              "valueExpr": "arrayAt(dataTable('sz_nary', frame, 'row'), idx)",
+              "showIndices": false,
+              "codeSymbol": "tokens",
+              "colorExpr": "idx < dataTable('sz_nary', frame, 'at') and idx >= dataTable('sz_nary', frame, 'at') - 2 ? '#f1c65b' : (idx < dataTable('sz_nary', frame, 'at') ? '#58c9a3' : '#8296ad')"
+            },
+            {
+              "id": "sz-calls",
+              "type": "stack",
+              "arrayLayout": "horizontal",
+              "label": "calls",
+              "itemType": "text",
+              "origin": [-0.9, -3.2, 0],
+              "cellSize": 1.75,
+              "showTop": false,
+              "containerColor": "#e67db0",
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('sz_nary', frame, 'callText'))",
+              "valueExpr": "arrayAt(dataTable('sz_nary', frame, 'callText'), idx)"
+            },
+            {
+              "id": "sz-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('sz_key_nary', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('sz_key_nary', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-optimal"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "practice",
           "title": "Practice next",
-          "description": "Related problems that use the same pattern, easiest first. *(Visualization coming.)*",
-          "prompt": "Interview question: Serialize and Deserialize a Binary Tree (Tree encoding (preorder with null markers)). Teach this step, \"Practice next\": Related problems that use the same pattern, easiest first. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "LeetCode 297 from memory, then 449 (a search tree), 428 (N-ary), 652 Find Duplicate Subtrees (a subtree's string is its name), and 105 Construct Binary Tree from Preorder and Inorder (the two lists, done in O(n)).",
+          "prompt": "Suggest 297 from memory, then 449 and 428, then 652 and 105. For each, ask what tells the reader where a subtree ends: a marker, the values, a count, or a second list.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-practice",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "sz-pr-0",
               "type": "text",
-              "text": "Step: Practice next",
-              "position": [1.5, -2.6, 0],
+              "text": "297 Binary tree: this one, from memory",
+              "position": [1.8, 3.6, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "sz-pr-1",
+              "type": "text",
+              "text": "449 Search tree: the values replace the markers",
+              "position": [1.8, 2.7, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-pr-2",
+              "type": "text",
+              "text": "428 N-ary tree: write the count",
+              "position": [1.8, 1.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-pr-3",
+              "type": "text",
+              "text": "652 Duplicate subtrees: a string names a subtree",
+              "position": [1.8, 0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "sz-pr-4",
+              "type": "text",
+              "text": "105 From preorder and inorder: two lists, O(n)",
+              "position": [1.8, 0.0, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-n-ary"}
           ]
         }
-      ]
+      ],
+      "stepPlayback": {"slider": "frame", "intervalMs": 1200}
     },
     {
       "id": "word-break",
