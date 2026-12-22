@@ -1,5 +1,6 @@
 import '/language.js';   // first, so every API request carries the AI's language
 import { setupStepPlayer } from '/step-player.js';
+import { setupFocusCamera } from '/focus-camera.js';
 import { setupCodePanel } from '/code-panel.js';
 import { setupNotebook } from '/notebook/view.js';
 import { setupCodePractice } from '/code-practice.js';
@@ -89,6 +90,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupPresenter();
     setupChatSettings();
     setupInvite();
+    setupFocusCamera();   // before the player, whose toggle shows the remembered setting
     setupStepPlayer();
     setupCaptionDrag();
     setupSceneDescDrag();

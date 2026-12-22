@@ -356,6 +356,20 @@
       ],
       "port": 5768,
       "autoPort": true
+    },
+    {
+      "name": "distdb-lab",
+      "runtimeExecutable": "./algebench",
+      "runtimeArgs": [
+        "scenes/draft/distributed-databases-lab.json",
+        "--port",
+        "5769",
+        "--debug",
+        "--server-only",
+        "--skip-tour"
+      ],
+      "port": 5769,
+      "autoPort": true
     }
   ]
 }

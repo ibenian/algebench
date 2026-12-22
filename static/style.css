@@ -6393,8 +6393,8 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 }
 #state-player button[data-tip]:hover::after, #state-player button[data-tip]:focus-visible::after { opacity: 1; }
 #state-player button[data-tip]:disabled::after { display: none; }
-/* The narrate button ends the bar: its tip anchors right so it stays inside the viewport. */
-#state-player .state-player-narrate[data-tip]::after { left: auto; right: 0; transform: none; }
+/* The focus and narrate buttons end the bar: their tips anchor right so they stay inside the viewport. */
+#state-player .state-player-focus[data-tip]::after, #state-player .state-player-narrate[data-tip]::after { left: auto; right: 0; transform: none; }
 /* Narrate toggle: lit while the tutor narrates each state. */
 #state-player .state-player-narrate[aria-pressed="true"] { color: var(--accent-color); border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
 /* While narrating, what playback waits on: a ring sweeping round the button while the tutor thinks, rings
@@ -6452,6 +6452,10 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 #state-player .state-player-other[data-state="blocked"] { box-shadow: 0 0 0 1.5px #e05a5a; }
 #state-player .state-player-other[data-state="waiting"] { box-shadow: 0 0 0 1.5px #e0b84f; }
 @media (prefers-reduced-motion: reduce) { #state-player .state-player-owner.switched { animation: none; outline: 2px solid var(--thread); } }
+/* Camera focus toggle: quiet when off, accent-tinted when following changes. */
+#state-player .state-player-focus svg { opacity: .7; }
+#state-player .state-player-focus[aria-pressed="true"] svg { opacity: 1; }
+#state-player .state-player-focus[aria-pressed="true"] { color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
 #state-player output { white-space: nowrap; font: 12px ui-monospace, monospace; }
 @media (max-width: 750px) { #state-player { bottom: 58px; width: calc(100% - 50px); } }
 /* Reserve the left corner for the existing lesson-section navigation. */
@@ -6464,7 +6468,8 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
     bottom: calc(var(--state-player-base-bottom) + var(--caption-dock-h, 0px));
     padding: 6px 10px;
 }
-#state-player button { height: 32px; }
+/* Every transport button (previous, play, next, focus) is the same fixed square: the row never squeezes one. */
+#state-player button { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; }
 #mathbox-wrapper.has-state-player #legend {
     bottom: calc(var(--caption-dock-h, 0px) + var(--state-player-base-bottom) + var(--state-player-h, 49px) + 12px);
 }

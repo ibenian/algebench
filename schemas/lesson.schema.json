@@ -1498,6 +1498,20 @@
           "description": "ARRAY / STACK. Logical cell type. Mixed preserves primitive types without numeric coercion. 'string' shows a string quoted, as code would print it; 'text' shows it as is, for a cell that displays a value the string describes (a list such as [1, 2]).",
           "default": "mixed"
         },
+        "stringQuotes": {
+          "type": "boolean",
+          "default": true,
+          "description": "ARRAY. Draw string cells in double quotes (the default, as for a data structure holding strings). Set false when the cells are labels or status text rather than string values."
+        },
+        "focus": {
+          "type": "boolean",
+          "default": true,
+          "description": "ARRAY. Whether camera focus mode (the target toggle in the step player) follows this array's change highlights. Set false for arrays whose cells change on almost every step without being the point — e.g. status lines — so focus zooms onto what matters."
+        },
+        "highlightStateChanges": {
+          "type": "boolean",
+          "description": "ARRAY / TENSOR / SYSTEM_DAG. Light up what changed when the scene's state changes (a slider or playback step), and let camera focus mode follow it. ARRAY (default true): a soft, breathing light around cells whose value changed. TENSOR (default false): the same light around cells whose value or text changed — opt in, since many tensors change wholesale when a slider moves. SYSTEM_DAG (default false): camera focus mode follows the pipes lit by activeExpr."
+        },
         "showIndices": {
           "type": "boolean",
           "default": true,
@@ -1671,6 +1685,11 @@
           "maximum": 0.5,
           "default": 0.055,
           "description": "SYSTEM_DAG: default physical pipe radius in scene units."
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "description": "SYSTEM_DAG: default corner radius for every block, in scene units (a block's own `cornerRadius` overrides it). 0 or absent gives square corners."
         },
         "arrayColumns": {
           "type": "integer",
@@ -4074,6 +4093,14 @@
           "type": "string",
           "description": "An active flow changes color without changing pipe radius."
         },
+        "directionExpr": {
+          "type": "string",
+          "description": "Expression giving which way the flow pulse travels while the pipe is active: 'forward' (from -> to), 'backward', 'both' or 'none'. Re-evaluated on state changes; overrides `direction` for the animation only. Arrowheads follow `direction`, so pair it with direction 'none' for a link whose traffic changes direction. An invalid result keeps `direction`."
+        },
+        "colorExpr": {
+          "type": "string",
+          "description": "Expression giving the pipe's resting color (a CSS color string), re-evaluated on state changes; activeColor still wins while the flow is active. Use it for a link's state: e.g. red while a network partition cuts it, grey while an endpoint is down. An empty or invalid result falls back to color."
+        },
         "radius": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -4205,6 +4232,15 @@
         "highlightExpr": {
           "type": "string",
           "description": "Truthy expression that marks this block as focused (cyan rim and glow), independent of connection activity. Use it to show where a selected concept or component lives."
+        },
+        "colorExpr": {
+          "type": "string",
+          "description": "Expression giving the block's color (a CSS color string), re-evaluated on state changes. Use it for a component's state: e.g. grey while a node is down, amber while it is cut off. Focus (highlightExpr or a Code tab selection) still wins. An empty or invalid result falls back to color."
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Rounded corners for this block, in scene units: the face, its rim and glow follow the rounded outline. Clamped to half the shorter side. Overrides the diagram's `cornerRadius`; 0 gives square corners."
         },
         "codeLinks": {
           "type": "array",

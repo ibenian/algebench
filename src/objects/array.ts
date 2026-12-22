@@ -4,8 +4,7 @@ import { flashSymbols, setSymbolHover, hoveredSymbols, registerSymbolValue } fro
 import { dataToWorld, currentDataOffset } from '/coords.js';
 import { addLabel3D, parseColor, colorToCSS } from '/labels.js';
 import { compileExpr, evalExpr } from '/expr.js';
-import { registerAnimExpr, registerAnimUpdater } from '/sliders.js';
-import { pipeFlowPhase } from '/objects/system-dag-flow.js';
+import { registerAnimExpr } from '/sliders.js';
 import type { AnimExprEntry } from '/sliders.js';
 import type { Element } from '/types/lesson.js';
 import type { Mesh, Object3D } from 'three';
@@ -19,6 +18,9 @@ import { identityTracker } from '/objects/cell-identity.js';
 import { createCellGlide } from '/objects/cell-glide.js';
 import { setCellLinks } from '/cell-links.js';
 import { compileLinkTargets, evaluateLinkTargets } from '/objects/link-targets.js';
+import { changeGlowMaterial, changeGlowGeometry, updateGlowUniforms, type GlowQuad } from '/objects/change-glow.js';
+import { registerFocusSource, sliderStateKey } from '/focus-camera.js';
+import { boxOfPoints, type Box, type Vec3 } from '/focus-frame.js';
 import { createArrayPlaneText, clipArrayPlaneMirror } from '/objects/array-plane-text.js';
 import type { ArrayPlaneText } from '/objects/array-plane-text.js';
 
@@ -99,65 +101,38 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
     const keyAt=(c:number[]):[number,number,number]=>keysLeft?[c[0]!-pitch*.78,c[1]!,c[2]!+.14]:[c[0]!,c[1]!-.34-.175,c[2]!+.14];
     state.three.scene.add(mesh);state.planeMeshes.push(mesh);
     const decoration=decorate?.(n,origin,pitch,mesh);
-    // A world-space halo follows the cells without screen overlays or frame evaluation.
-    const HALO=.7;
-    const glowMaterial=new THREE.ShaderMaterial({
-        transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
-        // The rim traces the cell's own edge, in data units: a rounded rectangle (radius 0 for a box). quad is the
-        // glow quad's half size, cell the cell's.
-        // phase: where the changed cells' rim is in its breath, one per second (as the system DAG's pipe flow).
-        uniforms:{opacity:{value:1},phase:{value:0},quad:{value:new THREE.Vector2(pitch*.39+HALO,cellHeight()*.5+HALO)},cell:{value:new THREE.Vector2(pitch*.39,cellHeight()*.5)},
-            radius:{value:Math.min(Number(el.cellCornerRadius??0),pitch*.39,cellHeight()*.5)}},
-        vertexShader:`attribute float removed; attribute float cellOpacity; varying float stackOpacity; varying vec2 rimUV; varying float removedCell;
-            void main(){rimUV=uv*2.0-1.0;removedCell=removed;stackOpacity=cellOpacity;
-                gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-        fragmentShader:`uniform float opacity; uniform float phase; uniform vec2 quad; uniform vec2 cell; uniform float radius;
-            varying float stackOpacity; varying vec2 rimUV; varying float removedCell;
-            void main(){vec2 q=abs(rimUV*quad)-cell+radius;
-                float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
-                // A thin bright edge on the cell, spreading outward into a halo that dies before the quad's edge.
-                float rim=d>0.0?(0.6*exp(-d/0.12)+0.4*exp(-d/0.32))*(1.0-smoothstep(${(HALO*.55).toFixed(3)},${HALO.toFixed(3)},d)):exp(-pow(d/0.03,2.0));
-                vec3 light=mix(vec3(1.0,0.78,0.32),vec3(0.65,0.80,0.92),removedCell);
-                float beat=0.8+0.2*cos(6.2831853*phase);
-                float alpha=rim*mix(beat,0.4,removedCell)*opacity*stackOpacity;
-                if(alpha<0.01)discard; gl_FragColor=vec4(light,alpha);}`,
-    });
+    // A world-space soft light follows the changed cells without screen overlays or frame evaluation.
+    const glowMaterial=changeGlowMaterial();
     const glowMesh=new THREE.Mesh(new THREE.BufferGeometry(),glowMaterial);
-    glowMesh.onBeforeRender=()=>{glowMaterial.uniforms.opacity!.value=glowMaterial.opacity;};
+    // The light breathes (a subtle swell, like the speaker button) for as long as it is shown.
+    glowMesh.onBeforeRender=()=>updateGlowUniforms(glowMaterial);
     glowMesh.visible=false;glowMesh.userData.ignorePlaneOpacity=true;glowMesh.userData.targetOpacity=1;
     // Decorative rims must not alter wire anchors or capture object picking.
     glowMesh.userData.annotationTextPlane=true;glowMesh.userData.decoration=true;glowMesh.raycast=()=>{};
     state.three.scene.add(glowMesh);state.planeMeshes.push(glowMesh);
-    // A changed value's halo breathes softly, once a second, while it stays lit.
-    registerAnimUpdater({animState:{get stopped(){return animState.stopped;}},updateFrame(nowMs){
-        if(glowMesh.visible)glowMaterial.uniforms.phase!.value=pipeFlowPhase(nowMs);
-    }});
     const changes=new ArrayChangeTracker();
     let lastSliders:number[]=[],popped=false;
     let illuminated=new Set<number>();
     let rimCells: number[] = [];
     function illuminate(changed:number[],removed:number[]){
-        const positions:number[]=[],uv:number[]=[],removedFlags:number[]=[],rimOpacity:number[]=[];
+        // highlightStateChanges: false turns the change light (and focus) off for this array.
+        if(el.highlightStateChanges===false){changed=[];removed=[];}
         rimCells = [];
-        // A wrapped grid's cells change height as rows are added: keep the rim on the cell's current edge.
-        glowMaterial.uniforms.quad!.value.set(pitch*.39+HALO,cellHeight()*.5+HALO);glowMaterial.uniforms.cell!.value.set(pitch*.39,cellHeight()*.5);
-        glowMaterial.uniforms.radius!.value=Math.min(Number(el.cellCornerRadius??0),pitch*.39,cellHeight()*.5);
-        const corners=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
-        for(const [indices,isRemoved] of [[changed,0],[removed,1]] as const)for(const i of indices){
+        const quads:GlowQuad[]=[];
+        for(const [indices,isRemoved] of [[changed,false],[removed,true]] as const)for(const i of indices){
             const c=centre(i);
-            for(const [x,y] of corners){
-                positions.push(...dataToWorld([c[0]+x!*(pitch*.39+HALO),c[1]+y!*(cellHeight()*.5+HALO),c[2]+.125]));
-                uv.push((x!+1)/2,(y!+1)/2);removedFlags.push(isRemoved);rimCells.push(i);rimOpacity.push(hoverOpacity[i] ?? 1);
-            }
+            quads.push({at:(x,y)=>dataToWorld([c[0]+x,c[1]+y,c[2]+.125]),ex:pitch*.39,ey:cellHeight()*.5,radius:Number(el.cellCornerRadius??0),removed:isRemoved,opacity:hoverOpacity[i] ?? 1});
+            for(let v=0;v<6;v++)rimCells.push(i);
         }
-        const geometry=new THREE.BufferGeometry();
-        geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-        geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-        geometry.setAttribute('removed',new THREE.Float32BufferAttribute(removedFlags,1));
-        geometry.setAttribute('cellOpacity',new THREE.Float32BufferAttribute(rimOpacity,1));
-        glowMesh.geometry.dispose();glowMesh.geometry=geometry;
-        glowMesh.visible=positions.length>0;
+        glowMesh.geometry.dispose();glowMesh.geometry=changeGlowGeometry(quads);
+        glowMesh.visible=quads.length>0;
+        // Camera focus mode: the changed cells' world box, computed here because an array inside a
+        // system_dag block is only placed correctly while its rebuild runs (inside the block's offset).
+        const lit:Vec3[]=[];
+        for(const i of changed){const c=centre(i);for(const [x,y] of [[-1,-1],[1,1]])lit.push(dataToWorld([c[0]+x!*pitch*.39,c[1]+y!*cellHeight()*.5,c[2]]));}
+        focusBox=boxOfPoints(lit);
     }
+    let focusBox:Box|null=null,focusTransition='';
     const planeText=el.axisLabels==='plane';
     const cellTextPlanes:ArrayPlaneText[]=[];
     const indexTextPlanes:ArrayPlaneText[]=[];
@@ -319,7 +294,7 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
         const next=lengthFn?dynamicArrayLength(evalExpr(lengthFn,0)):n;
         // Evaluate the whole next state before advancing the comparison baseline.
         const cells=Array.from({length:next},(_,i)=>{
-            const cell=arrayCell(valueFn?evalExpr(valueFn,0,{overrideScope:{idx:i}}):el.values?.[i],el.itemType);
+            const cell=arrayCell(valueFn?evalExpr(valueFn,0,{overrideScope:{idx:i}}):el.values?.[i],el.itemType,el.stringQuotes!==false);
             const highlighted=highlightFn?!!evalExpr(highlightFn,0,{overrideScope:{idx:i,value:cell.value}}):false;
             const color=colorFn?cellColor(evalExpr(colorFn,0,{overrideScope:{idx:i,value:cell.value}})):null;
             let key:string|null=null;
@@ -346,6 +321,7 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
             if(illuminated.size||delta.removed.length)flashSymbols([el.id,el.label,symbol].filter((v):v is string=>!!v));
             popped=delta.removed.length>0&&!movedBack(lastSliders,sliders);
             decoration?.removed?.(popped?{at:centre(delta.removed.at(-1)!),text:removedText}:null);
+            focusTransition=sliderStateKey();
         }
         lastSliders=sliders;
         updateTitle();
@@ -472,8 +448,15 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
         titleLabel?.el.classList.toggle('array-title-symbol-hover',lit);
     };
     if(symbol)window.addEventListener('algebench:symbolhover',onSymbolHover);
+    // Camera focus mode follows only what changed in the latest update; an older glow still on screen is not news.
+    const unregisterFocus = registerFocusSource(() => {
+        if (el.focus === false || animState.stopped || animState.hiddenByRemove || !glowMesh.visible || !focusBox) return null;
+        for (let part: Object3D | null = mesh; part; part=part.parent) if (!part.visible) return null;
+        return focusTransition === sliderStateKey() ? focusBox : null;
+    });
     // Shader/lifecycle resources follow the same registry as tensor boxes.
     material.addEventListener('dispose',()=>{
+        unregisterFocus();
         disposeHover?.();glide?.dispose();
         disposeSymbolHover?.();disposeTitleHover?.();disposeValue?.();titleHit?.geometry.dispose();
         window.removeEventListener('algebench:symbolhover',onSymbolHover);

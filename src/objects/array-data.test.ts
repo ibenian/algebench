@@ -24,6 +24,8 @@ test('declared types reject mismatches and unsupported nested/object values',()=
  for(const value of [undefined,NaN,Infinity,{},[]])assert.throws(()=>arrayCell(value));
  assert.equal(arrayCell('<script>','string').text,'"<script>"');
  assert.equal(arrayCell('[1, 2]','text').text,'[1, 2]','text cells show the string as is');assert.throws(()=>arrayCell(3,'text'));
+// stringQuotes: false draws labels and status text without the data-structure quotes.
+assert.equal(arrayCell('C1 · idle','string',false).text,'C1 · idle');
 });
 test('array size is one-dimensional, bounded, and consistent with literal values',()=>{
  assert.equal(arrayLength(undefined,[1,2]),2);assert.equal(arrayLength([4],undefined),4);

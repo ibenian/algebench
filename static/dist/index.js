@@ -8464,7 +8464,21 @@ function resolveEffectiveStepCamera(scene, stepIdx) {
 	return effective;
 }
 function animateCamera$1(view, duration) {
-	duration = duration == null ? 800 : duration;
+	const targetView = cameraState.CAMERA_VIEWS[view];
+	if (!targetView || !cameraState.camera || !cameraState.controls) return;
+	document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("active"));
+	const activeBtn = findCamButton(view);
+	if (activeBtn) activeBtn.classList.add("active");
+	animateCameraPose(new THREE.Vector3(...targetView.position), new THREE.Vector3(...targetView.target), duration == null ? 800 : duration, normalizeUpVector(targetView.up));
+}
+/** Bumped by every pose animation; a running one stops when a newer one starts, so moves never fight. */
+var poseAnimation = 0;
+/**
+* Animate the camera to a position and orbit target (world coordinates), with an ease-in-out
+* curve. `up` defaults to the current up vector. Used by the named views and by camera focus
+* mode; a newer call takes over smoothly from wherever the previous one had got to.
+*/
+function animateCameraPose(endPos, endTarget, duration = 800, up) {
 	dropLingeringBall();
 	deactivateFollowCam();
 	deactivateExprCamera();
@@ -8477,14 +8491,12 @@ function animateCamera$1(view, duration) {
 	haltSmoothedZoom();
 	haltSmoothedPan();
 	dragPivot = null;
-	const targetView = cameraState.CAMERA_VIEWS[view];
-	if (!targetView || !cameraState.camera || !cameraState.controls) return;
+	if (!cameraState.camera || !cameraState.controls) return;
+	endPos = endPos.clone();
 	const startPos = cameraState.camera.position.clone();
-	const endPos = new THREE.Vector3(...targetView.position);
 	const startTarget = cameraState.controls.target.clone();
-	const endTarget = new THREE.Vector3(...targetView.target);
 	const startUp = cameraState.camera.up.clone();
-	let endUp = normalizeUpVector(targetView.up);
+	let endUp = (up ?? cameraState.camera.up).clone();
 	const offset = endPos.clone().sub(endTarget);
 	if (offset.clone().sub(endUp.clone().multiplyScalar(offset.dot(endUp))).length() < VIEW_EPSILON) {
 		const helper = Math.abs(endUp.dot(new THREE.Vector3(0, 0, 1))) < .9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
@@ -8498,21 +8510,20 @@ function animateCamera$1(view, duration) {
 		endUp = helper.clone().sub(viewDir.clone().multiplyScalar(helper.dot(viewDir))).normalize();
 	}
 	const startTime = performance.now();
-	document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("active"));
-	const activeBtn = findCamButton(view);
-	if (activeBtn) activeBtn.classList.add("active");
+	const generation = ++poseAnimation;
 	cameraState.cameraAnimating = true;
-	if (duration === 0) {
+	if (duration <= 0) {
 		cameraState.camera.position.copy(endPos);
 		cameraState.controls.target.copy(endTarget);
 		cameraState.camera.up.copy(endUp);
 		cameraState.camera.lookAt(cameraState.controls.target);
+		cameraState.controls.update();
 		cameraState.cameraAnimating = false;
 		return;
 	}
 	function step(now) {
-		const elapsed = now - startTime;
-		let t = Math.min(elapsed / duration, 1);
+		if (generation !== poseAnimation) return;
+		let t = Math.min((now - startTime) / duration, 1);
 		t = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 		cameraState.camera.position.lerpVectors(startPos, endPos, t);
 		cameraState.controls.target.lerpVectors(startTarget, endTarget, t);
@@ -11068,6 +11079,357 @@ function normalizeColorValue(raw, domain) {
 	return u < 0 ? 0 : u > 1 ? 1 : u;
 }
 //#endregion
+//#region src/objects/array-changes.ts
+/** Brightness of the changed-cell rim at a moment: a subtle swell between `low` and 1 on a 1 s
+*  ease-in-out cycle (close to the chat speaker button's rhythm), so a highlight reads as alive without flashing. */
+function glowBreath(nowMs, periodMs = 1e3, low = .65) {
+	const phase = (nowMs % periodMs + periodMs) % periodMs / periodMs;
+	return low + (1 - low) * (.5 - .5 * Math.cos(2 * Math.PI * phase));
+}
+var ArrayChangeTracker = class {
+	constructor() {
+		this.previous = null;
+		this.transition = "";
+	}
+	update(keys, transition) {
+		if (this.previous === null) {
+			this.previous = keys.slice();
+			this.transition = transition;
+			return {
+				changed: [],
+				added: [],
+				removed: []
+			};
+		}
+		const before = this.previous;
+		if (this.transition === transition && before.length === keys.length && before.every((key, i) => key === keys[i])) return null;
+		const changes = {
+			changed: [],
+			added: [],
+			removed: []
+		};
+		for (let i = 0; i < keys.length; i++) if (i >= before.length) changes.added.push(i);
+		else if (before[i] !== keys[i]) changes.changed.push(i);
+		for (let i = keys.length; i < before.length; i++) changes.removed.push(i);
+		this.previous = keys.slice();
+		this.transition = transition;
+		return changes;
+	}
+};
+/** The sliders only went back: a stepped-back run undoes what it did, so a cell leaving is no real removal. */
+function movedBack(before, after) {
+	return before.length === after.length && after.some((v, i) => v < before[i]) && !after.some((v, i) => v > before[i]);
+}
+//#endregion
+//#region src/objects/change-glow.ts
+/** How far the halo reaches past the cell edge, in data units. */
+var GLOW_HALO = .7;
+/**
+* A thin bright edge that traces the cell's own outline (a rounded rectangle, in data units, so corners stay
+* round on wide cells), spreading outward into a halo that dies before the quad's edge. `breath` makes it swell.
+*/
+function changeGlowMaterial() {
+	return new THREE.ShaderMaterial({
+		transparent: true,
+		depthWrite: false,
+		side: THREE.DoubleSide,
+		blending: THREE.AdditiveBlending,
+		uniforms: {
+			opacity: { value: 1 },
+			breath: { value: 1 }
+		},
+		vertexShader: `attribute float removed; attribute float cellOpacity; attribute vec2 halfSize; attribute vec2 edgeSize; attribute float cornerRadius;
+            varying float stackOpacity; varying vec2 local; varying vec2 box; varying float corner; varying float removedCell;
+            void main(){local=(uv*2.0-1.0)*halfSize;box=edgeSize;corner=cornerRadius;removedCell=removed;stackOpacity=cellOpacity;
+                gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+		fragmentShader: `uniform float opacity; uniform float breath; varying float stackOpacity; varying vec2 local; varying vec2 box; varying float corner; varying float removedCell;
+            void main(){vec2 q=abs(local)-box+corner;
+                float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-corner;
+                float rim=d>0.0?(0.6*exp(-d/0.12)+0.4*exp(-d/0.32))*(1.0-smoothstep(${(GLOW_HALO * .55).toFixed(3)},${GLOW_HALO.toFixed(3)},d)):exp(-pow(d/0.03,2.0));
+                vec3 light=mix(vec3(1.0,0.78,0.32),vec3(0.65,0.80,0.92),removedCell);
+                float alpha=rim*mix(breath,0.4,removedCell)*opacity*stackOpacity;
+                if(alpha<0.01)discard; gl_FragColor=vec4(light,alpha);}`
+	});
+}
+/** Two triangles per quad, each spanning the cell plus its halo. */
+function changeGlowGeometry(quads) {
+	const positions = [], uv = [], removed = [], opacity = [], halves = [], edges = [], radii = [];
+	const corners = [
+		[-1, -1],
+		[1, -1],
+		[1, 1],
+		[-1, -1],
+		[1, 1],
+		[-1, 1]
+	];
+	for (const q of quads) {
+		const hx = q.ex + GLOW_HALO, hy = q.ey + GLOW_HALO;
+		for (const [x, y] of corners) {
+			positions.push(...q.at(x * hx, y * hy));
+			uv.push((x + 1) / 2, (y + 1) / 2);
+			removed.push(q.removed ? 1 : 0);
+			opacity.push(q.opacity ?? 1);
+			halves.push(hx, hy);
+			edges.push(q.ex, q.ey);
+			radii.push(Math.max(0, Math.min(q.radius ?? 0, q.ex, q.ey)));
+		}
+	}
+	const geometry = new THREE.BufferGeometry();
+	geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+	geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+	geometry.setAttribute("removed", new THREE.Float32BufferAttribute(removed, 1));
+	geometry.setAttribute("cellOpacity", new THREE.Float32BufferAttribute(opacity, 1));
+	geometry.setAttribute("halfSize", new THREE.Float32BufferAttribute(halves, 2));
+	geometry.setAttribute("edgeSize", new THREE.Float32BufferAttribute(edges, 2));
+	geometry.setAttribute("cornerRadius", new THREE.Float32BufferAttribute(radii, 1));
+	return geometry;
+}
+/** Called from the glow mesh's onBeforeRender: element opacity in, and the breathing swell. */
+function updateGlowUniforms(material) {
+	material.uniforms.opacity.value = material.opacity;
+	material.uniforms.breath.value = glowBreath(performance.now(), 1e3, .6);
+}
+//#endregion
+//#region src/focus-frame.ts
+var dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+var sub = (a, b) => [
+	a[0] - b[0],
+	a[1] - b[1],
+	a[2] - b[2]
+];
+/** The smallest box containing every given box; null when there are none. */
+function unionBoxes(boxes) {
+	let out = null;
+	for (const b of boxes) {
+		if (!b) continue;
+		out = out ? {
+			min: [
+				0,
+				1,
+				2
+			].map((i) => Math.min(out.min[i], b.min[i])),
+			max: [
+				0,
+				1,
+				2
+			].map((i) => Math.max(out.max[i], b.max[i]))
+		} : {
+			min: [...b.min],
+			max: [...b.max]
+		};
+	}
+	return out;
+}
+/** The box around a set of points, padded by `pad` on every side; null for no points. */
+function boxOfPoints(points, pad = 0) {
+	if (!points.length) return null;
+	const min = [
+		Infinity,
+		Infinity,
+		Infinity
+	], max = [
+		-Infinity,
+		-Infinity,
+		-Infinity
+	];
+	for (const p of points) for (let i = 0; i < 3; i++) {
+		min[i] = Math.min(min[i], p[i] - pad);
+		max[i] = Math.max(max[i], p[i] + pad);
+	}
+	return {
+		min,
+		max
+	};
+}
+function corners(box) {
+	const out = [];
+	for (const x of [box.min[0], box.max[0]]) for (const y of [box.min[1], box.max[1]]) for (const z of [box.min[2], box.max[2]]) out.push([
+		x,
+		y,
+		z
+	]);
+	return out;
+}
+/**
+* Where to look and how far away, keeping the current viewing direction: the box centre, at the distance
+* that fits the box (plus margin) in a perspective view with vertical field of view `fovY` (radians).
+*/
+function fitBox(box, basis, fovY, aspect, opts) {
+	const center = [
+		0,
+		1,
+		2
+	].map((i) => (box.min[i] + box.max[i]) / 2);
+	let hw = 0, hh = 0, hd = 0;
+	for (const c of corners(box)) {
+		const r = sub(c, center);
+		hw = Math.max(hw, Math.abs(dot(r, basis.right)));
+		hh = Math.max(hh, Math.abs(dot(r, basis.up)));
+		hd = Math.max(hd, Math.abs(dot(r, basis.forward)));
+	}
+	const half = Math.max(hh, hw / Math.max(aspect, 1e-6), opts.minHalfHeight) * (1 + opts.margin);
+	return {
+		center,
+		distance: Math.min(opts.maxDistance, half / Math.tan(fovY / 2) + hd)
+	};
+}
+/**
+* Hysteresis, so the camera stays put unless it has a reason to move: it refocuses when part of the box
+* falls outside the central `inner` share of the current view, or when the fitted distance differs from
+* the current one by more than the factor `zoom` either way (the changes became small on screen, or too big).
+*/
+function needsRefocus(target, distance, next, box, basis, fovY, aspect, inner = .85, zoom = 1.25) {
+	const t = Math.tan(fovY / 2);
+	for (const c of corners(box)) {
+		const r = sub(c, target);
+		const vh = Math.max(1e-6, distance + dot(r, basis.forward)) * t * inner;
+		if (Math.abs(dot(r, basis.up)) > vh || Math.abs(dot(r, basis.right)) > vh * aspect) return true;
+	}
+	return next.distance < distance / zoom || next.distance > distance * zoom;
+}
+//#endregion
+//#region src/focus-camera.ts
+/**
+* Camera focus mode: while on, the camera follows the change highlights — after each playback step it
+* eases (pan + zoom, same viewing angle) to the area that holds everything that just changed.
+*
+* Renderers report their own highlights through registerFocusSource (world-space boxes of what they
+* light up now: changed array cells, active pipes). The controller is deliberately calm: it waits for
+* the step to render, holds still when nothing changed or the changes are already well in view, never
+* zooms in past a minimum or out past the step's starting view, and lets a new step retarget a move in
+* flight. Dragging or scrolling the view yourself turns it off, so it never fights you.
+*/
+var sources = /* @__PURE__ */ new Set();
+var STORAGE_KEY = "algebench.focusCamera";
+var MOVE_MS = 650;
+var REDUCED_MS = 200;
+var camera$1 = () => state.camera;
+var controls$1 = () => state.controls;
+var enabled = false;
+/** Distance from the camera to its target when the step started (or focus was turned on): the furthest focus backs off. */
+var baseline = 0;
+/** Report the world-space box of what a renderer highlights right now (null for nothing). Returns an unregister function. */
+function registerFocusSource(source) {
+	sources.add(source);
+	return () => {
+		sources.delete(source);
+	};
+}
+function focusCameraEnabled() {
+	return enabled;
+}
+/** Identity of the current slider state. A renderer records it when its highlights change, and reports them
+*  to focus only while it still matches, so a glow left over from an earlier step is not treated as news. */
+function sliderStateKey() {
+	const sliders = state.sceneSliders ?? {};
+	return JSON.stringify(Object.entries(sliders).map(([id, s]) => [
+		id,
+		s.value,
+		s.values
+	]));
+}
+function setFocusCamera(on) {
+	if (enabled === on) return;
+	enabled = on;
+	try {
+		localStorage.setItem(STORAGE_KEY, on ? "1" : "0");
+	} catch {}
+	window.dispatchEvent(new CustomEvent("algebench:focuscamera", { detail: { enabled: on } }));
+	if (on) {
+		captureBaseline();
+		schedule();
+	}
+}
+function captureBaseline() {
+	const cam = camera$1(), ctl = controls$1();
+	if (cam && ctl) baseline = cam.position.distanceTo(ctl.target);
+}
+var pending$1 = null;
+/** After a step: wait for scrubbing to settle and for renderers to update, then look. */
+function schedule() {
+	if (!enabled) return;
+	if (pending$1 !== null) clearTimeout(pending$1);
+	pending$1 = setTimeout(() => {
+		pending$1 = null;
+		requestAnimationFrame(() => requestAnimationFrame(refocus));
+	}, 120);
+}
+function refocus() {
+	const cam = camera$1(), ctl = controls$1();
+	if (!enabled || !cam || !ctl || cam.isOrthographicCamera) return;
+	const changed = unionBoxes([...sources].map((source) => {
+		try {
+			return source();
+		} catch {
+			return null;
+		}
+	}));
+	if (!changed) return;
+	const forward = cam.getWorldDirection(ctl.target.clone()).normalize();
+	const up = cam.up.clone().sub(forward.clone().multiplyScalar(cam.up.dot(forward))).normalize();
+	const right = forward.clone().cross(up).normalize();
+	const basis = {
+		forward: forward.toArray(),
+		up: up.toArray(),
+		right: right.toArray()
+	};
+	const fovY = (cam.fov ?? 45) * Math.PI / 180, aspect = cam.aspect ?? 1.6;
+	if (!baseline) captureBaseline();
+	const box = changed;
+	const frame = fitBox(box, basis, fovY, aspect, {
+		margin: .35,
+		minHalfHeight: baseline * Math.tan(fovY / 2) * .1,
+		maxDistance: baseline * 1.1
+	});
+	if (!needsRefocus(ctl.target.toArray(), cam.position.distanceTo(ctl.target), frame, box, basis, fovY, aspect)) return;
+	const center = ctl.target.clone().fromArray(frame.center);
+	const position = center.clone().sub(forward.clone().multiplyScalar(frame.distance));
+	const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+	document.querySelectorAll(".cam-btn.active").forEach((b) => b.classList.remove("active"));
+	animateCameraPose(position, center, reduced ? REDUCED_MS : MOVE_MS);
+}
+/** A drag or scroll on the 3D view is the user taking the camera: focus mode steps aside. */
+function watchUserCamera() {
+	const isView = (e) => e.target instanceof HTMLCanvasElement;
+	let down = null;
+	document.addEventListener("wheel", (e) => {
+		if (enabled && isView(e)) setFocusCamera(false);
+	}, {
+		passive: true,
+		capture: true
+	});
+	document.addEventListener("pointerdown", (e) => {
+		down = isView(e) ? {
+			x: e.clientX,
+			y: e.clientY
+		} : null;
+	}, { capture: true });
+	document.addEventListener("pointermove", (e) => {
+		if (!enabled || !down || !e.buttons) return;
+		if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) {
+			down = null;
+			setFocusCamera(false);
+		}
+	}, { capture: true });
+	document.addEventListener("pointerup", () => {
+		down = null;
+	}, { capture: true });
+}
+function setupFocusCamera() {
+	try {
+		enabled = localStorage.getItem(STORAGE_KEY) === "1";
+	} catch {
+		enabled = false;
+	}
+	window.addEventListener("algebench:sliderchange", schedule);
+	window.addEventListener("algebench:navchange", () => {
+		setTimeout(() => {
+			captureBaseline();
+		}, 900);
+	});
+	watchUserCamera();
+}
+//#endregion
 //#region src/objects/tensor.ts
 /**
 * `tensor` — N-dimensional logical data, and a spatial view of it.
@@ -11633,6 +11995,64 @@ function renderTensor(el, _view) {
 	mesh.renderOrder = serial;
 	tensorState.three.scene.add(mesh);
 	tensorState.planeMeshes.push(mesh);
+	const changeGlow = el.highlightStateChanges === true ? (() => {
+		const material = changeGlowMaterial();
+		const glow = new THREE.Mesh(new THREE.BufferGeometry(), material);
+		glow.onBeforeRender = () => updateGlowUniforms(material);
+		glow.visible = false;
+		glow.renderOrder = serial;
+		glow.userData.ignorePlaneOpacity = true;
+		glow.userData.targetOpacity = 1;
+		glow.userData.annotationTextPlane = true;
+		glow.raycast = () => {};
+		tensorState.three.scene.add(glow);
+		tensorState.planeMeshes.push(glow);
+		return {
+			glow,
+			lit: false,
+			prev: null,
+			box: null,
+			at: ""
+		};
+	})() : null;
+	/** After a frame's paint: compare every cell's value and text with the last frame and light what changed. */
+	function trackCellChanges() {
+		if (!changeGlow) return;
+		const keys = Array.from({ length: drawn }, (_, i) => `${cellValue[i]}\u0001${cellTexts[i] ?? ""}`);
+		const prev = changeGlow.prev;
+		changeGlow.prev = keys;
+		if (!prev) return;
+		const changed = keys.flatMap((k, i) => k !== prev[i] ? [i] : []);
+		if (!changed.length) {
+			if (changeGlow.lit && changeGlow.at !== sliderStateKey()) changeGlow.lit = false;
+			return;
+		}
+		const [hA, vA] = PLANE_AXES$2[plane] || PLANE_AXES$2["xy"];
+		const quads = changed.map((cell) => {
+			const r = Math.floor(cell / cols), c = cell % cols, w = cellW[cell] * cellSize, h = cellH[cell] * cellSize;
+			const centre = layout.corner(r, c, .5, .5, w, h, cellD[cell] * cellSize + .12);
+			return {
+				ex: w / 2,
+				ey: h / 2,
+				at: (x, y) => {
+					const p = [...centre];
+					p[hA] = p[hA] + x;
+					p[vA] = p[vA] + y;
+					return dataToWorld(p);
+				}
+			};
+		});
+		changeGlow.glow.geometry.dispose();
+		changeGlow.glow.geometry = changeGlowGeometry(quads);
+		changeGlow.lit = true;
+		changeGlow.box = boxOfPoints(quads.flatMap((q) => [q.at(-q.ex, -q.ey), q.at(q.ex, q.ey)]));
+		changeGlow.at = sliderStateKey();
+	}
+	const unregisterFocus = changeGlow ? registerFocusSource(() => {
+		if (!changeGlow.lit || !changeGlow.glow.visible || changeGlow.at !== sliderStateKey()) return null;
+		return changeGlow.box;
+	}) : null;
+	if (unregisterFocus) mat.addEventListener("dispose", unregisterFocus);
 	const axes = Array.isArray(el.axes) ? el.axes : [];
 	const axisPlane = el.axisLabels !== "screen";
 	const hAxisIdx = dims.length - 1;
@@ -12101,6 +12521,7 @@ function renderTensor(el, _view) {
 		animState,
 		updateFrame(nowMs) {
 			if (textLayer) textLayer.mesh.visible = mesh.visible;
+			if (changeGlow) changeGlow.glow.visible = mesh.visible && changeGlow.lit;
 			if (!mesh.visible) return;
 			const tSec = (nowMs - startTime) / 1e3;
 			if (valueFn || bindId || hasSizeExpr || hasDepthExpr) try {
@@ -12116,6 +12537,7 @@ function renderTensor(el, _view) {
 				paintText(tSec);
 			} catch (_err) {}
 			if (dynamicLabels.length) paintLabels(tSec);
+			trackCellChanges();
 		}
 	});
 	return {
@@ -12424,6 +12846,48 @@ function simplifyPipe(points) {
 	return result;
 }
 /** Arrowheads stay proportional to pipe radius, including short terminal segments. */
+/**
+* The outline of a block face with rounded corners, as a closed loop of [x, y] points (first point not
+* repeated), counter-clockwise from the bottom edge. `radius` is clamped to half the shorter side; zero
+* gives the four plain corners. Each corner arc is `perCorner` segments.
+*/
+function roundedRectOutline(cx, cy, w, h, radius, perCorner = 6) {
+	const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+	if (r <= 1e-9) return [
+		[cx - w / 2, cy - h / 2],
+		[cx + w / 2, cy - h / 2],
+		[cx + w / 2, cy + h / 2],
+		[cx - w / 2, cy + h / 2]
+	];
+	const out = [];
+	const corners = [
+		[
+			cx + w / 2 - r,
+			cy - h / 2 + r,
+			-Math.PI / 2
+		],
+		[
+			cx + w / 2 - r,
+			cy + h / 2 - r,
+			0
+		],
+		[
+			cx - w / 2 + r,
+			cy + h / 2 - r,
+			Math.PI / 2
+		],
+		[
+			cx - w / 2 + r,
+			cy - h / 2 + r,
+			Math.PI
+		]
+	];
+	for (const [x, y, start] of corners) for (let k = 0; k <= perCorner; k++) {
+		const a = start + Math.PI / 2 * (k / perCorner);
+		out.push([x + r * Math.cos(a), y + r * Math.sin(a)]);
+	}
+	return out;
+}
 /**
 * Where a connection's label goes: halfway along the pipe's length (not its middle vertex -- on a
 * straight two-point pipe that is the end, under the arrowhead), moved to the side of the segment it
@@ -12886,37 +13350,37 @@ function renderSystemDAG(el, _view) {
 	};
 	for (const node of layout.nodes.values()) {
 		const { spec, position: p, size } = node, color = tint.get(spec.id);
-		const w0 = dataToWorld(p.map((v, i) => v - size[i] / 2)), w1 = dataToWorld(p.map((v, i) => v + size[i] / 2));
-		const geometry = new THREE.BoxGeometry(...w0.map((v, i) => w1[i] - v));
-		geometry.translate(...dataToWorld(p));
+		const cornerRadius = Math.max(0, Math.min(Number(spec.cornerRadius ?? el.cornerRadius ?? 0) || 0, size[0] / 2, size[1] / 2));
+		let geometry;
+		if (cornerRadius > 0) {
+			const shape = new THREE.Shape(roundedRectOutline(p[0], p[1], size[0], size[1], cornerRadius, 8).map(([x, y]) => new THREE.Vector2(x, y)));
+			geometry = new THREE.ExtrudeGeometry(shape, {
+				depth: size[2],
+				bevelEnabled: false
+			});
+			const pos = geometry.getAttribute("position");
+			for (let v = 0; v < pos.count; v++) {
+				const w = dataToWorld([
+					pos.getX(v),
+					pos.getY(v),
+					pos.getZ(v) + p[2] - size[2] / 2
+				]);
+				pos.setXYZ(v, w[0], w[1], w[2]);
+			}
+			geometry.computeBoundingSphere();
+		} else {
+			const w0 = dataToWorld(p.map((v, i) => v - size[i] / 2)), w1 = dataToWorld(p.map((v, i) => v + size[i] / 2));
+			geometry = new THREE.BoxGeometry(...w0.map((v, i) => w1[i] - v));
+			geometry.translate(...dataToWorld(p));
+		}
 		const fill = new THREE.MeshBasicMaterial({
 			color: new THREE.Color(...rgb(color)),
 			transparent: true,
 			depthWrite: false
 		});
 		const blockMesh = owned(geometry, fill, spec.opacity ?? (spec.blocks?.length ? .1 : .24));
-		const z = p[2] + size[2] / 2 + .025, corners = [
-			[
-				p[0] - size[0] / 2,
-				p[1] - size[1] / 2,
-				z
-			],
-			[
-				p[0] + size[0] / 2,
-				p[1] - size[1] / 2,
-				z
-			],
-			[
-				p[0] + size[0] / 2,
-				p[1] + size[1] / 2,
-				z
-			],
-			[
-				p[0] - size[0] / 2,
-				p[1] + size[1] / 2,
-				z
-			]
-		];
+		const z = p[2] + size[2] / 2 + .025;
+		const outline = roundedRectOutline(p[0], p[1], size[0], size[1], cornerRadius, 6);
 		const border = new THREE.MeshPhongMaterial({
 			color: new THREE.Color(...rgb(color)),
 			emissive: new THREE.Color(...rgb(color)),
@@ -12927,27 +13391,28 @@ function renderSystemDAG(el, _view) {
 		});
 		const glow = glowMaterial(color), ports = [];
 		const rimRadius = spec.blocks?.length ? .018 : .014;
-		for (let i = 0; i < 4; i++) {
-			segment(corners[i], corners[(i + 1) % 4], rimRadius, border);
-			const halo = segment(corners[i], corners[(i + 1) % 4], rimRadius * 3, glow);
+		const at = (i, depth) => {
+			const q = outline[i % outline.length];
+			return [
+				q[0],
+				q[1],
+				depth
+			];
+		};
+		for (let i = 0; i < outline.length; i++) {
+			segment(at(i, z), at(i + 1, z), rimRadius, border);
+			const halo = segment(at(i, z), at(i + 1, z), rimRadius * 3, glow);
 			if (halo) halo.onBeforeRender = () => {
 				glow.opacity = .18 * rootMaterial.opacity * glow.userData.activityOpacity;
 			};
 		}
+		if (cornerRadius > 0) for (let i = 0; i < outline.length; i++) ball(at(i, z), rimRadius, border);
 		const backZ = p[2] - size[2] / 2;
-		for (let i = 0; i < 4; i++) {
-			const back = [
-				corners[i][0],
-				corners[i][1],
-				backZ
-			];
-			const next = [
-				corners[(i + 1) % 4][0],
-				corners[(i + 1) % 4][1],
-				backZ
-			];
-			segment(back, corners[i], rimRadius * .7, border);
-			segment(back, next, rimRadius * .7, border);
+		for (let i = 0; i < outline.length; i++) segment(at(i, backZ), at(i + 1, backZ), rimRadius * .7, border);
+		const per = outline.length / 4;
+		for (let k = 0; k < 4; k++) {
+			const i = Math.round(k * per + (per - 1) / 2);
+			segment(at(i, backZ), at(i, z), rimRadius * .7, border);
 		}
 		if (node.parent) {
 			const parent = layout.nodes.get(node.parent);
@@ -12971,8 +13436,10 @@ function renderSystemDAG(el, _view) {
 			border,
 			glow,
 			ports,
-			color
+			color,
+			colorFn: spec.colorExpr ? compileExpr(spec.colorExpr) : null
 		});
+		if (spec.colorExpr) expressions.push(spec.colorExpr);
 		if (spec.highlightExpr) {
 			focusFns.set(spec.id, compileExpr(spec.highlightExpr));
 			expressions.push(spec.highlightExpr);
@@ -13129,6 +13596,8 @@ function renderSystemDAG(el, _view) {
 			], w, .42, "#becdd8");
 		}
 		if (spec.activeExpr) expressions.push(spec.activeExpr);
+		if (spec.colorExpr) expressions.push(spec.colorExpr);
+		if (spec.directionExpr) expressions.push(spec.directionExpr);
 		const coreMeshes = root.children.slice(wireStart).filter((child) => child instanceof THREE.Mesh && child.material === material);
 		registerCompositePart(objectId + "::connection:" + spec.id, wire.owner ? blockId(wire.owner) : objectId, _view, coreMeshes, [], spec.label ?? layout.nodes.get(spec.from.block).spec.label + " → " + layout.nodes.get(spec.to.block).spec.label, "Explain this directed connection from \"" + layout.nodes.get(spec.from.block).spec.label + "\" port " + (spec.from.port ?? spec.from.side ?? "automatic") + " to \"" + layout.nodes.get(spec.to.block).spec.label + "\" port " + (spec.to.port ?? spec.to.side ?? "automatic") + ". Explain its direction and what active highlighting means.", "animated_vector");
 		flows.push({
@@ -13138,7 +13607,11 @@ function renderSystemDAG(el, _view) {
 			to: spec.to.block,
 			color,
 			activeColor: spec.activeColor ?? "#f1c96b",
-			fn: spec.activeExpr ? compileExpr(spec.activeExpr) : null
+			fn: spec.activeExpr ? compileExpr(spec.activeExpr) : null,
+			colorFn: spec.colorExpr ? compileExpr(spec.colorExpr) : null,
+			dirFn: spec.directionExpr ? compileExpr(spec.directionExpr) : null,
+			baseDir: glow.uniforms.direction.value,
+			path: path.map((p) => dataToWorld(p))
 		});
 	}
 	const enclosing = currentDataOffset();
@@ -13212,6 +13685,28 @@ function renderSystemDAG(el, _view) {
 				v.draw.mirror.el.textContent = `${v.label}: ${content}`;
 				v.status.label = `${v.label} status: ${content}`;
 			}
+			function stateColor(fn, fallback) {
+				if (!fn) return fallback;
+				try {
+					const value = evalExpr(fn, 0);
+					return typeof value === "string" && value && parseColor(value) ? value : fallback;
+				} catch {
+					return fallback;
+				}
+			}
+			function pulseDirection(fn, fallback) {
+				try {
+					const value = evalExpr(fn, 0);
+					return {
+						forward: 1,
+						backward: -1,
+						both: 2,
+						none: 0
+					}[String(value)] ?? fallback;
+				} catch {
+					return fallback;
+				}
+			}
 			const activeNodes = /* @__PURE__ */ new Set();
 			function lightNode(id) {
 				while (!activeNodes.has(id)) {
@@ -13221,12 +13716,15 @@ function renderSystemDAG(el, _view) {
 					id = parent;
 				}
 			}
+			const litPaths = [];
 			for (const f of flows) {
 				const active = !!(f.fn && evalExpr(f.fn, 0));
-				f.material.color.setRGB(...rgb(active ? f.activeColor : f.color));
+				if (active) litPaths.push(...f.path);
+				f.material.color.setRGB(...rgb(active ? f.activeColor : stateColor(f.colorFn, f.color)));
 				f.material.emissive.setRGB(...rgb(f.activeColor));
 				f.material.emissiveIntensity = active ? .65 : 0;
 				f.glow.userData.activityOpacity = active ? 1 : 0;
+				if (f.dirFn) f.glow.uniforms.direction.value = pulseDirection(f.dirFn, f.baseDir);
 				if (active) {
 					lightNode(f.from);
 					lightNode(f.to);
@@ -13240,7 +13738,7 @@ function renderSystemDAG(el, _view) {
 				if (!focused && fn) try {
 					focused = !!evalExpr(fn, 0);
 				} catch {}
-				const tone = focused ? FOCUS_COLOR : lighting.color;
+				const tone = focused ? FOCUS_COLOR : stateColor(lighting.colorFn, lighting.color);
 				lighting.fill.color.setRGB(...rgb(tone));
 				if (active && !focused) lighting.fill.color.lerp(new THREE.Color("#ffffff"), .18);
 				lighting.border.color.setRGB(...rgb(tone));
@@ -13251,8 +13749,11 @@ function renderSystemDAG(el, _view) {
 				for (const port of lighting.ports) port.emissiveIntensity = active ? .65 : 0;
 			}
 			for (const child of root.children) if (child instanceof THREE.Mesh && !Array.isArray(child.material) && child.material.userData.activityOpacity !== void 0) child.visible = child.material.userData.activityOpacity > 0;
+			litBox = boxOfPoints(litPaths, dataLenToWorld(pipeRadius * 4));
 		}
 	};
+	let litBox = null;
+	const unregisterFocus = registerFocusSource(() => el.highlightStateChanges !== true || animState.stopped || animState.hiddenByRemove || !root.visible ? null : litBox);
 	entry._rebuildFn?.();
 	if (expressions.length) registerAnimExpr(entry);
 	const onCodeFocus = () => entry._rebuildFn?.();
@@ -13265,6 +13766,7 @@ function renderSystemDAG(el, _view) {
 		}
 	});
 	rootMaterial.addEventListener("dispose", () => {
+		unregisterFocus();
 		window.removeEventListener("algebench:codefocus", onCodeFocus);
 		animState.stopped = true;
 		for (const t of textLayers) t.dispose();
@@ -14420,7 +14922,7 @@ function roundedCellUnit(w, h, r) {
 }
 //#endregion
 //#region src/objects/array-data.ts
-function arrayCell(value, type = "mixed") {
+function arrayCell(value, type = "mixed", quotes = true) {
 	const kind = type === "mixed" ? value === null ? "empty" : typeof value === "string" ? "string" : typeof value === "boolean" ? "boolean" : "number" : type;
 	if (kind === "empty" && value === null) return {
 		value,
@@ -14440,7 +14942,7 @@ function arrayCell(value, type = "mixed") {
 	if (kind === "string" && typeof value === "string") return {
 		value,
 		kind,
-		text: JSON.stringify(value)
+		text: quotes ? JSON.stringify(value) : value
 	};
 	if (kind === "text" && typeof value === "string") return {
 		value,
@@ -14589,42 +15091,6 @@ function registerStackHover(canvas, camera, entry) {
 		owner.entries.delete(entry);
 		if (!owner.entries.size) owner.dispose();
 	};
-}
-//#endregion
-//#region src/objects/array-changes.ts
-var ArrayChangeTracker = class {
-	constructor() {
-		this.previous = null;
-		this.transition = "";
-	}
-	update(keys, transition) {
-		if (this.previous === null) {
-			this.previous = keys.slice();
-			this.transition = transition;
-			return {
-				changed: [],
-				added: [],
-				removed: []
-			};
-		}
-		const before = this.previous;
-		if (this.transition === transition && before.length === keys.length && before.every((key, i) => key === keys[i])) return null;
-		const changes = {
-			changed: [],
-			added: [],
-			removed: []
-		};
-		for (let i = 0; i < keys.length; i++) if (i >= before.length) changes.added.push(i);
-		else if (before[i] !== keys[i]) changes.changed.push(i);
-		for (let i = keys.length; i < before.length; i++) changes.removed.push(i);
-		this.previous = keys.slice();
-		this.transition = transition;
-		return changes;
-	}
-};
-/** The sliders only went back: a stepped-back run undoes what it did, so a cell leaving is no real removal. */
-function movedBack(before, after) {
-	return before.length === after.length && after.some((v, i) => v < before[i]) && !after.some((v, i) => v > before[i]);
 }
 //#endregion
 //#region src/objects/cell-identity.ts
@@ -15009,37 +15475,9 @@ function renderArray(el, _view, decorate) {
 	state.three.scene.add(mesh);
 	state.planeMeshes.push(mesh);
 	const decoration = decorate?.(n, origin, pitch, mesh);
-	const HALO = .7;
-	const glowMaterial = new THREE.ShaderMaterial({
-		transparent: true,
-		depthWrite: false,
-		side: THREE.DoubleSide,
-		blending: THREE.AdditiveBlending,
-		uniforms: {
-			opacity: { value: 1 },
-			phase: { value: 0 },
-			quad: { value: new THREE.Vector2(pitch * .39 + HALO, cellHeight() * .5 + HALO) },
-			cell: { value: new THREE.Vector2(pitch * .39, cellHeight() * .5) },
-			radius: { value: Math.min(Number(el.cellCornerRadius ?? 0), pitch * .39, cellHeight() * .5) }
-		},
-		vertexShader: `attribute float removed; attribute float cellOpacity; varying float stackOpacity; varying vec2 rimUV; varying float removedCell;
-            void main(){rimUV=uv*2.0-1.0;removedCell=removed;stackOpacity=cellOpacity;
-                gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-		fragmentShader: `uniform float opacity; uniform float phase; uniform vec2 quad; uniform vec2 cell; uniform float radius;
-            varying float stackOpacity; varying vec2 rimUV; varying float removedCell;
-            void main(){vec2 q=abs(rimUV*quad)-cell+radius;
-                float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
-                // A thin bright edge on the cell, spreading outward into a halo that dies before the quad's edge.
-                float rim=d>0.0?(0.6*exp(-d/0.12)+0.4*exp(-d/0.32))*(1.0-smoothstep(${(HALO * .55).toFixed(3)},${HALO.toFixed(3)},d)):exp(-pow(d/0.03,2.0));
-                vec3 light=mix(vec3(1.0,0.78,0.32),vec3(0.65,0.80,0.92),removedCell);
-                float beat=0.8+0.2*cos(6.2831853*phase);
-                float alpha=rim*mix(beat,0.4,removedCell)*opacity*stackOpacity;
-                if(alpha<0.01)discard; gl_FragColor=vec4(light,alpha);}`
-	});
+	const glowMaterial = changeGlowMaterial();
 	const glowMesh = new THREE.Mesh(new THREE.BufferGeometry(), glowMaterial);
-	glowMesh.onBeforeRender = () => {
-		glowMaterial.uniforms.opacity.value = glowMaterial.opacity;
-	};
+	glowMesh.onBeforeRender = () => updateGlowUniforms(glowMaterial);
 	glowMesh.visible = false;
 	glowMesh.userData.ignorePlaneOpacity = true;
 	glowMesh.userData.targetOpacity = 1;
@@ -15048,55 +15486,48 @@ function renderArray(el, _view, decorate) {
 	glowMesh.raycast = () => {};
 	state.three.scene.add(glowMesh);
 	state.planeMeshes.push(glowMesh);
-	registerAnimUpdater({
-		animState: { get stopped() {
-			return animState.stopped;
-		} },
-		updateFrame(nowMs) {
-			if (glowMesh.visible) glowMaterial.uniforms.phase.value = pipeFlowPhase(nowMs);
-		}
-	});
 	const changes = new ArrayChangeTracker();
 	let lastSliders = [], popped = false;
 	let illuminated = /* @__PURE__ */ new Set();
 	let rimCells = [];
 	function illuminate(changed, removed) {
-		const positions = [], uv = [], removedFlags = [], rimOpacity = [];
-		rimCells = [];
-		glowMaterial.uniforms.quad.value.set(pitch * .39 + HALO, cellHeight() * .5 + HALO);
-		glowMaterial.uniforms.cell.value.set(pitch * .39, cellHeight() * .5);
-		glowMaterial.uniforms.radius.value = Math.min(Number(el.cellCornerRadius ?? 0), pitch * .39, cellHeight() * .5);
-		const corners = [
-			[-1, -1],
-			[1, -1],
-			[1, 1],
-			[-1, -1],
-			[1, 1],
-			[-1, 1]
-		];
-		for (const [indices, isRemoved] of [[changed, 0], [removed, 1]]) for (const i of indices) {
-			const c = centre(i);
-			for (const [x, y] of corners) {
-				positions.push(...dataToWorld([
-					c[0] + x * (pitch * .39 + HALO),
-					c[1] + y * (cellHeight() * .5 + HALO),
-					c[2] + .125
-				]));
-				uv.push((x + 1) / 2, (y + 1) / 2);
-				removedFlags.push(isRemoved);
-				rimCells.push(i);
-				rimOpacity.push(hoverOpacity[i] ?? 1);
-			}
+		if (el.highlightStateChanges === false) {
+			changed = [];
+			removed = [];
 		}
-		const geometry = new THREE.BufferGeometry();
-		geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-		geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-		geometry.setAttribute("removed", new THREE.Float32BufferAttribute(removedFlags, 1));
-		geometry.setAttribute("cellOpacity", new THREE.Float32BufferAttribute(rimOpacity, 1));
+		rimCells = [];
+		const quads = [];
+		for (const [indices, isRemoved] of [[changed, false], [removed, true]]) for (const i of indices) {
+			const c = centre(i);
+			quads.push({
+				at: (x, y) => dataToWorld([
+					c[0] + x,
+					c[1] + y,
+					c[2] + .125
+				]),
+				ex: pitch * .39,
+				ey: cellHeight() * .5,
+				radius: Number(el.cellCornerRadius ?? 0),
+				removed: isRemoved,
+				opacity: hoverOpacity[i] ?? 1
+			});
+			for (let v = 0; v < 6; v++) rimCells.push(i);
+		}
 		glowMesh.geometry.dispose();
-		glowMesh.geometry = geometry;
-		glowMesh.visible = positions.length > 0;
+		glowMesh.geometry = changeGlowGeometry(quads);
+		glowMesh.visible = quads.length > 0;
+		const lit = [];
+		for (const i of changed) {
+			const c = centre(i);
+			for (const [x, y] of [[-1, -1], [1, 1]]) lit.push(dataToWorld([
+				c[0] + x * pitch * .39,
+				c[1] + y * cellHeight() * .5,
+				c[2]
+			]));
+		}
+		focusBox = boxOfPoints(lit);
 	}
+	let focusBox = null, focusTransition = "";
 	const planeText = el.axisLabels === "plane";
 	const cellTextPlanes = [];
 	const indexTextPlanes = [];
@@ -15332,7 +15763,7 @@ function renderArray(el, _view, decorate) {
 			if (animState.stopped || animState.hiddenByRemove) return;
 			const next = lengthFn ? dynamicArrayLength(evalExpr(lengthFn, 0)) : n;
 			const cells = Array.from({ length: next }, (_, i) => {
-				const cell = arrayCell(valueFn ? evalExpr(valueFn, 0, { overrideScope: { idx: i } }) : el.values?.[i], el.itemType);
+				const cell = arrayCell(valueFn ? evalExpr(valueFn, 0, { overrideScope: { idx: i } }) : el.values?.[i], el.itemType, el.stringQuotes !== false);
 				const highlighted = highlightFn ? !!evalExpr(highlightFn, 0, { overrideScope: {
 					idx: i,
 					value: cell.value
@@ -15386,6 +15817,7 @@ function renderArray(el, _view, decorate) {
 					at: centre(delta.removed.at(-1)),
 					text: removedText
 				} : null);
+				focusTransition = sliderStateKey();
 			}
 			lastSliders = sliders;
 			updateTitle();
@@ -15569,7 +16001,13 @@ function renderArray(el, _view, decorate) {
 		titleLabel?.el.classList.toggle("array-title-symbol-hover", lit);
 	};
 	if (symbol) window.addEventListener("algebench:symbolhover", onSymbolHover);
+	const unregisterFocus = registerFocusSource(() => {
+		if (el.focus === false || animState.stopped || animState.hiddenByRemove || !glowMesh.visible || !focusBox) return null;
+		for (let part = mesh; part; part = part.parent) if (!part.visible) return null;
+		return focusTransition === sliderStateKey() ? focusBox : null;
+	});
 	material.addEventListener("dispose", () => {
+		unregisterFocus();
 		disposeHover?.();
 		glide?.dispose();
 		disposeSymbolHover?.();
@@ -60481,11 +60919,14 @@ function setupStepPlayer() {
 	track.type = "range";
 	track.step = "1";
 	track.setAttribute("aria-label", "Execution state");
+	track.title = "Drag to move through the states";
 	const counter = document.createElement("output");
 	counter.setAttribute("aria-label", "Execution position");
+	counter.title = "Current state / last state";
 	const speed = document.createElement("select");
 	speed.className = "state-player-speed";
 	speed.setAttribute("aria-label", "Playback speed");
+	speed.title = "Playback speed";
 	for (const factor of [
 		.25,
 		.5,
@@ -60500,6 +60941,19 @@ function setupStepPlayer() {
 	}
 	speed.value = "1";
 	speed.hidden = true;
+	const focus = document.createElement("button");
+	focus.type = "button";
+	focus.className = "state-player-focus";
+	focus.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false" style="display:block;margin:auto"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`;
+	const showFocus = () => {
+		const on = focusCameraEnabled();
+		focus.setAttribute("aria-pressed", String(on));
+		focus.setAttribute("aria-label", on ? "Stop following changes with the camera" : "Follow changes with the camera");
+		focus.dataset.tip = on ? "Following changes · click or move the view to stop" : "Follow changes: zoom the camera to what each state changes";
+	};
+	focus.onclick = () => setFocusCamera(!focusCameraEnabled());
+	window.addEventListener("algebench:focuscamera", showFocus);
+	showFocus();
 	const narrate = document.createElement("button");
 	narrate.type = "button";
 	narrate.className = "state-player-narrate";
@@ -60509,7 +60963,7 @@ function setupStepPlayer() {
 		narrate.setAttribute("aria-label", narrator.on ? "Stop narrating each state" : "Narrate each state");
 		narrate.dataset.tip = narrator.on ? "Narrating each state · click to stop" : "Narrate each state: the tutor explains it in one sentence as you move";
 	};
-	bar.append(previous, play, next, track, counter, speed, narrate);
+	bar.append(previous, play, next, track, counter, speed, focus, narrate);
 	host.append(bar);
 	const threads = threadPlayback(track, counter);
 	new ResizeObserver(() => {
@@ -79638,6 +80092,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	setupPresenter();
 	setupChatSettings();
 	setupInvite();
+	setupFocusCamera();
 	setupStepPlayer();
 	setupCaptionDrag();
 	setupSceneDescDrag();

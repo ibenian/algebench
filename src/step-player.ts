@@ -7,6 +7,7 @@ import { DESCRIBE_PROBLEM, describeProblem, sceneHasCode } from '/describe-probl
 import { presenterOn, presentQuestion, stopNarrating } from '/presenter.js';
 import { threadPlayback } from '/thread-playback.js';
 import { offerPresentationChips } from '/presentation-chips.js';
+import { focusCameraEnabled, setFocusCamera } from '/focus-camera.js';
 import type { Scene, StepPlayback } from '/types/lesson.js';
 
 /** The presenter's brief for narrating one state of a run. */
@@ -37,12 +38,20 @@ export function setupStepPlayer(): void {
     // Player buttons show a styled tip above them (data-tip), quicker and more visible than a native title.
     previous.dataset.tip='Previous state';next.dataset.tip='Next state';
     for(const button of [previous,play,next])button.type='button';
-    const track=document.createElement('input');track.type='range';track.step='1';track.setAttribute('aria-label','Execution state');
-    const counter=document.createElement('output');counter.setAttribute('aria-label','Execution position');
+    const track=document.createElement('input');track.type='range';track.step='1';track.setAttribute('aria-label','Execution state');track.title='Drag to move through the states';
+    const counter=document.createElement('output');counter.setAttribute('aria-label','Execution position');counter.title='Current state / last state';
     // Optional speed selector: multiplies the authored interval; the choice persists across scenes.
-    const speed=document.createElement('select');speed.className='state-player-speed';speed.setAttribute('aria-label','Playback speed');
+    const speed=document.createElement('select');speed.className='state-player-speed';speed.setAttribute('aria-label','Playback speed');speed.title='Playback speed';
     for(const factor of [0.25,0.5,1,2,4]){const option=document.createElement('option');option.value=String(factor);option.textContent=factor+'×';speed.append(option);}
     speed.value='1';speed.hidden=true;
+    // Camera focus mode: the camera follows what each step changes (focus-camera.ts).
+    const focus=document.createElement('button');focus.type='button';focus.className='state-player-focus';
+    focus.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false" style="display:block;margin:auto"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`;
+    const showFocus=()=>{const on=focusCameraEnabled();focus.setAttribute('aria-pressed',String(on));
+        focus.setAttribute('aria-label',on?'Stop following changes with the camera':'Follow changes with the camera');
+        focus.dataset.tip=on?'Following changes · click or move the view to stop':'Follow changes: zoom the camera to what each state changes';};
+    focus.onclick=()=>setFocusCamera(!focusCameraEnabled());
+    window.addEventListener('algebench:focuscamera',showFocus);showFocus();
     // Narration: the tutor explains each state in one short sentence as the learner moves (state-narrator.ts).
     const narrate=document.createElement('button');narrate.type='button';narrate.className='state-player-narrate';
     narrate.innerHTML=icon('M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z');
@@ -51,7 +60,7 @@ export function setupStepPlayer(): void {
         narrate.setAttribute('aria-label',narrator.on?'Stop narrating each state':'Narrate each state');
         narrate.dataset.tip=narrator.on?'Narrating each state · click to stop':'Narrate each state: the tutor explains it in one sentence as you move';
     };
-    bar.append(previous,play,next,track,counter,speed,narrate);host.append(bar);
+    bar.append(previous,play,next,track,counter,speed,focus,narrate);host.append(bar);
     // A run of several threads: who steps at each frame, under the track, and who owns the frame shown.
     const threads=threadPlayback(track,counter);
     // Reserve the actual player height for legends, including responsive wrapping.

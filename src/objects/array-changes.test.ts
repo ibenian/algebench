@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ArrayChangeTracker,movedBack} from './array-changes.js';
+import {ArrayChangeTracker, glowBreath, movedBack} from './array-changes.js';
 const k=(values:unknown[])=>values.map(v=>JSON.stringify([typeof v,v]));
 test('initial display never illuminates every cell, and duplicate rebuilds do nothing',()=>{
  const tracker=new ArrayChangeTracker();
@@ -39,4 +39,12 @@ test('a removal counts as undone only when the sliders only went back',()=>{
     assert.equal(movedBack([5],[5]),false,'no slider moved');
     assert.equal(movedBack([5,1],[4,2]),false,'one back, one forward');
     assert.equal(movedBack([],[4]),false,'the first state');
+});
+
+test('changed-cell rim breathes between its low level and full brightness on a 1 s cycle', () => {
+    assert.equal(glowBreath(0), 0.65);
+    assert.ok(Math.abs(glowBreath(500) - 1) < 1e-9);
+    assert.ok(Math.abs(glowBreath(1000) - 0.65) < 1e-9);
+    assert.ok(Math.abs(glowBreath(250) - glowBreath(750)) < 1e-9, 'symmetric swell');
+    for (let t = 0; t < 2400; t += 37) { const b = glowBreath(t); assert.ok(b >= 0.65 - 1e-9 && b <= 1 + 1e-9); }
 });

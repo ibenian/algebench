@@ -922,6 +922,18 @@ export type Element = {
    */
   itemType?: 'number' | 'character' | 'string' | 'text' | 'boolean' | 'empty' | 'mixed';
   /**
+   * ARRAY. Draw string cells in double quotes (the default, as for a data structure holding strings). Set false when the cells are labels or status text rather than string values.
+   */
+  stringQuotes?: boolean;
+  /**
+   * ARRAY. Whether camera focus mode (the target toggle in the step player) follows this array's change highlights. Set false for arrays whose cells change on almost every step without being the point — e.g. status lines — so focus zooms onto what matters.
+   */
+  focus?: boolean;
+  /**
+   * ARRAY / TENSOR / SYSTEM_DAG. Light up what changed when the scene's state changes (a slider or playback step), and let camera focus mode follow it. ARRAY (default true): a soft, breathing light around cells whose value changed. TENSOR (default false): the same light around cells whose value or text changed — opt in, since many tensors change wholesale when a slider moves. SYSTEM_DAG (default false): camera focus mode follows the pipes lit by activeExpr.
+   */
+  highlightStateChanges?: boolean;
+  /**
    * ARRAY / STACK / GRAPH. Show small index tags attached to cells (a graph: to nodes). Defaults to true for arrays and graphs and false for stacks.
    */
   showIndices?: boolean;
@@ -1166,6 +1178,10 @@ export type Element = {
    * SYSTEM_DAG: default physical pipe radius in scene units.
    */
   pipeRadius?: number;
+  /**
+   * SYSTEM_DAG: default corner radius for every block, in scene units (a block's own `cornerRadius` overrides it). 0 or absent gives square corners.
+   */
+  cornerRadius?: number;
   /**
    * ARRAY ONLY. Wrap the one-dimensional sequence into rows with this many columns; rows run downward.
    */
@@ -2670,6 +2686,14 @@ export interface SystemBlock {
    */
   highlightExpr?: string;
   /**
+   * Expression giving the block's color (a CSS color string), re-evaluated on state changes. Use it for a component's state: e.g. grey while a node is down, amber while it is cut off. Focus (highlightExpr or a Code tab selection) still wins. An empty or invalid result falls back to color.
+   */
+  colorExpr?: string;
+  /**
+   * Rounded corners for this block, in scene units: the face, its rim and glow follow the rounded outline. Clamped to half the shorter side. Overrides the diagram's `cornerRadius`; 0 gives square corners.
+   */
+  cornerRadius?: number;
+  /**
    * Additional source locations represented by this block. Selecting any of these lines (or the codeRef line) in the Code tab focuses the block.
    */
   codeLinks?: CodeRef2[];
@@ -2701,6 +2725,14 @@ export interface SystemConnection {
    * An active flow changes color without changing pipe radius.
    */
   activeExpr?: string;
+  /**
+   * Expression giving which way the flow pulse travels while the pipe is active: 'forward' (from -> to), 'backward', 'both' or 'none'. Re-evaluated on state changes; overrides `direction` for the animation only. Arrowheads follow `direction`, so pair it with direction 'none' for a link whose traffic changes direction. An invalid result keeps `direction`.
+   */
+  directionExpr?: string;
+  /**
+   * Expression giving the pipe's resting color (a CSS color string), re-evaluated on state changes; activeColor still wins while the flow is active. Use it for a link's state: e.g. red while a network partition cuts it, grey while an endpoint is down. An empty or invalid result falls back to color.
+   */
+  colorExpr?: string;
   /**
    * Pipe radius in scene data units, not a camera-scaled line width.
    */

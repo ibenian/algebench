@@ -1,3 +1,10 @@
+/** Brightness of the changed-cell rim at a moment: a subtle swell between `low` and 1 on a 1 s
+ *  ease-in-out cycle (close to the chat speaker button's rhythm), so a highlight reads as alive without flashing. */
+export function glowBreath(nowMs: number, periodMs = 1000, low = 0.65): number {
+    const phase = (((nowMs % periodMs) + periodMs) % periodMs) / periodMs;
+    return low + (1 - low) * (0.5 - 0.5 * Math.cos(2 * Math.PI * phase));
+}
+
 /** Compare visible slot values, preserving the last successful state across resizes. */
 export interface ArrayChanges { changed: number[]; added: number[]; removed: number[]; }
 export class ArrayChangeTracker {
