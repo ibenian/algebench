@@ -115,11 +115,15 @@ test('the presenter muted, the first unmuted participant presents in its place',
     P.setMuted(a.id, true);
     assert.equal(P.lead()?.id, b.id);
     assert.deepEqual(P.forExpert(), []);
-    // No one unmuted: the presenter presents anyway.
+    // With no stand-in the presenter still supplies text, without audio.
+    assert.equal(P.presenterSpeechMuted(), true);
+    assert.equal(P.presenterSpeechMuted('presenter'), true);
+    assert.equal(P.presenterSpeechMuted('guest'), false);
     P.setMuted(b.id, true);
     assert.equal(P.lead(), null);
     assert.deepEqual(P.withLead([{say: 'x', speaker: ''}]).map(s => s.speaker), ['']);
     P.setPresenterMuted(false);
+    assert.equal(P.presenterSpeechMuted(), false);
     P.setMuted(a.id, false);
     assert.equal(P.lead(), null);
     assert.deepEqual(P.forExpert().map(p => p.id), [a.id]);

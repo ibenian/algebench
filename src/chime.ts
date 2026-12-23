@@ -1,5 +1,5 @@
 /**
- * Short synthesized cues (no audio files), at the speech volume and silent while speech is muted.
+ * Short synthesized cues (no audio files), at the speech volume except for the independent live tool tick.
  *
  * - join / leave: as in a conference call, two soft notes a fifth apart, rising as a participant joins and falling
  *   as one leaves.
@@ -9,6 +9,8 @@
  *   reward, quieter than achieve so a run of lines never tires the ear.
  * - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
  *   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
+ * - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
+ *   liveOpen: one very soft note in a long silence, the session is still open.
  */
 
 let ctx: AudioContext | null = null;
@@ -17,6 +19,7 @@ interface Cue {
     notes: readonly number[];
     /** Seconds between two notes, and how long each rings. */
     step: number; ring: number;
+    attack?: number;
     wave: OscillatorType;
     /** How loud, at full speech volume. */
     peak: number;
@@ -32,24 +35,41 @@ const CUES = {
     line: {notes: [1568, 2093], step: 0.045, ring: 0.2, wave: 'sine', peak: 0.06},
     /** D6, G6: a rounded "here it is", sine, soft. */
     reveal: {notes: [1174.7, 1568], step: 0.08, ring: 0.38, wave: 'sine', peak: 0.08},
+    /** C5, E5, G5, and back down: a line opening, a line closing. */
+    liveStart: {notes: [523.3, 659.3, 784], step: 0.1, ring: 0.36, wave: 'triangle', peak: 0.14},
+    liveEnd: {notes: [784, 659.3, 523.3], step: 0.1, ring: 0.36, wave: 'triangle', peak: 0.14},
+    /** A short, quiet tick when the live voice calls a tool. */
+    liveTool: {notes: [1250], step: 0, attack: 0.005, ring: 0.18, wave: 'sine', peak: 0.07},
+    /** One low E5: barely there. */
+    liveOpen: {notes: [659.3], step: 0, ring: 0.6, wave: 'sine', peak: 0.05},
 } as const satisfies Record<string, Cue>;
 
+/** Unlock Web Audio during the click, before Live waits for the network. */
+export function prepareChimes(): AudioContext | null {
+    try {
+        if (!ctx || ctx.state === 'closed') ctx = new AudioContext();
+        if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+        return ctx;
+    } catch { return null; }
+}
+
 export function playChime(kind: keyof typeof CUES): void {
-    const volume = window.algebenchSpeechVolume?.() ?? 0.5;
+    // Live uses its own audio output independently of chat read-aloud.
+    const volume = kind === 'liveTool' ? 1 : (window.algebenchSpeechVolume?.() ?? 0.5);
     if (volume <= 0) return;
     const cue: Cue = CUES[kind];
     try {
-        ctx ??= new AudioContext();
-        if (ctx.state === 'suspended') void ctx.resume();
+        const ctx = prepareChimes();
+        if (!ctx) return;
         const t0 = ctx.currentTime + 0.02, peak = cue.peak * volume;
         cue.notes.forEach((freq, i) => {
-            const osc = ctx!.createOscillator(), gain = ctx!.createGain();
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
             osc.type = cue.wave;osc.frequency.value = freq;
             const at = t0 + i * cue.step;
             gain.gain.setValueAtTime(0, at);
-            gain.gain.linearRampToValueAtTime(peak, at + 0.012);
+            gain.gain.linearRampToValueAtTime(peak, at + (cue.attack ?? 0.012));
             gain.gain.exponentialRampToValueAtTime(0.0001, at + cue.ring);
-            osc.connect(gain).connect(ctx!.destination);
+            osc.connect(gain).connect(ctx.destination);
             osc.start(at);osc.stop(at + cue.ring + 0.03);
         });
     } catch { /* no audio here: what it marks is still shown */ }

@@ -1,0 +1,264 @@
+# Live Voice Plan
+
+Status: **phases 0 to 2 work** (`--live-voice`: the button in the status bar, and `/live-lab`); the rest is planned. Written 2026-12-22, based on `feat/code-glossary` (the invite system and the
+session strip live there, not on `main`).
+
+A fluent voice assistant for AlgeBench: the learner talks while looking at the scene, interrupts freely, and the
+assistant drives the app as it speaks. It is an optional layer over the existing chat, not a replacement: anything
+worth keeping ends up in the chat panel.
+
+## Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Model | Gemini Live Duplex 1 (`gemini-live-duplex-1`), full duplex |
+| Connection | Browser to Google directly over WebRTC, for latency. The backend only opens the session and mints a token |
+| API key | The existing `GEMINI_API_KEY`, used only by the backend. The browser never sees it |
+| Activation | Off by default. A server flag, `--live-voice`, turns it on; meant for local use |
+| Where it appears | Its own button in the bottom session strip, not a role in the Invite popup |
+| Chat | The assistant posts to the normal chat (visible prompt plus optional hidden prompt) and reads the latest replies |
+| Transcript | The spoken conversation is not saved as text |
+| Chat speech (TTS) | Keeps working. The live assistant pauses while it plays, then carries on |
+| `build_scene` | Left out |
+| Language | The app's language setting goes into the session instruction. No fallback model for now |
+| Existing code | Disturbed as little as possible; without the flag nothing changes |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Learner] <-->|voice| B[Browser live client]
+    B <-->|WebRTC audio and events| G[Gemini Live Duplex 1]
+    B -->|start session| S[AlgeBench backend]
+    S -->|create session, mint token| G
+    B -->|send_to_chat| C[Existing chat panel]
+    C <-->|existing chat API| S
+    B -->|navigate, sliders, camera| V[Scene]
+```
+
+1. The learner presses the live button. The browser calls a new backend endpoint with the current context.
+2. The backend creates the interaction (model, instruction, tools, voice, `store: false`), mints a token for it, and
+   returns only the interaction id and the token.
+3. The browser opens the WebRTC connection. Audio goes both ways; tool calls and results use the `events` channel.
+4. The backend is out of the audio path. It is used again only for chat messages and server-side tools.
+
+### No SDK upgrade needed
+
+Google documents plain HTTP for every step, so neither side needs the 3.11 SDK (we lock Python `google-genai` 2.25.0,
+and the `uv.toml` cooldown holds 3.11.0 back until about 2027-01-10):
+
+- Create: `POST /v1beta/interactions`
+- Token: `POST /v1beta/interactions/{id}/auth_tokens` (default life 30 minutes; reusable for reconnects)
+- Connect: `POST /v1beta/interactions/{id}:webrtc?auth_token=...` with `{"offer_sdp": ...}`, answered by `answer_sdp`
+
+Phase 0 proved this in Chrome, with no SDK on either side.
+
+### Where the code lives
+
+The live client and the token module are written as self-contained modules that know nothing about AlgeBench: the app
+passes in its instruction, tool declarations and tool handlers. We prove them here first, then move them to
+`gemini-live-tools` (a Python module plus one static JS file, served the way `tts-audio-player.js` is) so our other
+apps can use them.
+
+## Tools
+
+One source of truth: declarations come from `backend/agent_tools.py`, filtered by an allowlist for live mode. The
+browser handlers now sit inside the reply loop in `src/chat.ts`; they move to a shared module that both the chat and
+the live client call, with no change in behaviour.
+
+**First version (6)**
+
+| Tool | What it does |
+| --- | --- |
+| `navigate_to` | Go to a scene and step |
+| `set_sliders` | Move sliders |
+| `set_camera` | Change the view |
+| `send_to_chat` (new) | Post to the chat: a visible prompt and an optional hidden one |
+| `get_status` (new) | Read one focused part of the app's state |
+| `end_session` (new) | Hang up after saying goodbye |
+
+**Next, called directly:** `navigate_proof`, `open_lesson`, `show_concept`, `set_info_overlay`, `clear_info_overlays`,
+`set_language`, `control_coach`, and the server-side `eval_math`, `mem_get`, `mem_set` (these need a small endpoint).
+
+**Only through the chat:** `present_walkthrough`, `derive_proof_animation`, `draw_diagram`, `notebook`,
+`set_learning_mode`, `record_quiz_answer`, `set_preset_prompts`. They are slow, or depend on the chat's own rules.
+
+`send_to_chat` returns when the chat has answered and drawn what was asked, or with the error shown in the chat, after at
+most 60 seconds. Google advises tools under about 15 to 20 seconds, but a result is the only way to tell the model
+anything: returned at once, it never learned that the chat had failed and kept waiting.
+
+## How the model knows what is going on
+
+Duplex accepts no text and no instruction changes during a session, so the usual "send the context every turn" does
+not work. Instead:
+
+- **At the start:** the instruction carries the role, language, rules and a compact lesson outline (scenes, steps, what
+  they mean). Google advises focused instructions, so this is not the full chat prompt.
+- **In tool results:** `navigate_to` returns the new step's title, meaning and sliders, not just "ok".
+- **On demand:** `get_status` takes a section and returns a small, complete answer for it. Never the whole state, which
+  can reach a megabyte, and never a diff the model must piece together.
+
+The learner can read all of it, word for word, under "What it knows" in the voice menu.
+
+| `get_status` section | Returns |
+| --- | --- |
+| `scene` | All that is on screen, as text: scene, step, sliders, document, code and its running line, diagrams, animations, proof, notebook |
+| `chat` | Last few messages, shortened, and whether a reply is pending |
+| `voices` | Who is speaking and what they are saying, who is muted, whether speech was stopped |
+
+The model calls it when it needs to, not every turn.
+
+## Sharing the floor with the chat's voices
+
+Chat replies and invited participants keep speaking. The live assistant must know about it, not merely be turned down.
+
+- **Hearing it (to be tested):** mix the TTS player's output into the audio sent to the model. The player already offers
+  `getMediaStream()`. The model then hears the other voice, what it says and when it stops, without waiting for a tool
+  call. The microphone cannot be relied on for this: echo cancellation removes it, and headphones block it.
+- **Knowing who:** `get_status(voices)` names the speaker and gives the text. The app already tracks the speaker.
+- **Behaviour:** the instruction says to stop when another app voice speaks, then resume briefly ("I paused while the
+  Critic was speaking"). The learner stopping or muting a participant shows in `voices`; the text stays readable.
+- **Safety net:** the browser lowers the live voice while TTS plays, in case the model talks over it.
+
+Risk: the model may take the mixed-in voice for the learner, as Duplex does not separate speakers. If tests show that,
+we rely on lowering the voice plus `get_status`.
+
+## What the learner sees and hears
+
+- **Off:** a "Talk live" button in the session strip, only when the server runs with `--live-voice`.
+- **Connecting:** a clear connecting state, then a start tone.
+- **On:** an unmistakable live badge: listening, speaking or waiting for the chat, plus elapsed time, a microphone mute
+  and an end button.
+- **Tones:** new cues in `src/chime.ts`, distinct from the participants' join and leave: live start, live end, and a very
+  soft reminder during long silences that the session is still open.
+- **Long silence:** after a few reminders the assistant says a short goodbye and calls `end_session`; then the end tone.
+  In standby the model may be unable to speak first; if so, the browser's timer ends the session with the tone alone.
+- **Errors:** microphone refused, connection lost or limit reached are said plainly, and the chat keeps working.
+
+## Cost and safety
+
+Duplex costs $0.09 per connected minute, silence included (about $5.40 an hour), plus the reasoning model's tokens. A
+forgotten tab is the main risk, and the budget is shared with the chat.
+
+- **Standby in silence.** Duplex can sleep when it goes quiet and wake when someone speaks, at $0.02 a minute instead of
+  $0.09. We ask for it when the session is created (`generation_config.audio_config.standby_config`, 5 to 60 seconds;
+  15 proposed; Google accepts the setting) and show it on the badge from its `media.standby` and `media.active` events.
+  Not sending audio from the browser would save nothing: the bill is for connected time, not for sound. Paid tier only.
+- A browser timer ends the session after about 2 minutes of silence, even if the model forgets to.
+- A hard limit per session, proposed at 15 minutes.
+- Closing the page ends the session. Google does not document how an abrupt close is billed, so we test it.
+- Without `--live-voice`, the token endpoint does not exist and the button is not shown.
+- The endpoint answers only local requests, checks the origin, and is rate limited.
+- The token travels in a URL, so it must never be logged.
+- The page's `connect-src 'self'` policy gains Google's API host only when the flag is on.
+
+## Phases
+
+0. **Proof of concept.** Flag, token endpoint and a bare page: talk to the model, one tool call. Confirms the no-SDK
+   route, the browser policy, Turkish quality and real latency.
+1. **Shared tool handlers.** Move them out of `src/chat.ts`, covered by tests, no behaviour change.
+2. **First version.** The 6 tools, session strip button and badge, tones, standby, silence and time limits.
+   Before the rest, test standby: how fast it wakes, and whether the learner's first words are lost.
+3. **Sharing the floor.** TTS mixed into the input, pausing and resuming, `voices` status.
+4. **More tools.** The rest of the direct list.
+5. **Shared library.** Move the generic parts to `gemini-live-tools`.
+
+The first version is done when, on a local server: the learner can interrupt mid-sentence; "set a to 2" moves the slider
+while the assistant talks; a question sent to the chat is answered there and summarised aloud; silence ends the session;
+and a server without the flag behaves exactly as today.
+
+## Phase 0 results
+
+Measured 2026-12-22 on the real model, in headless Chrome, with synthetic speech in place of a microphone:
+ten sessions of about 40 seconds, five English and five Turkish. Small numbers, so a first impression, not a benchmark.
+
+| What | Result |
+| --- | --- |
+| Pressing the button to connected | About 2 s (once 4.6 s) |
+| End of the learner's sentence to the model's voice | 1.3 to 1.8 s (once 3.8 s) |
+| Learner interrupts to the model going quiet | 1.7 to 2.7 s |
+| End of the sentence to the slider moving, normally | 2.4 to 3.4 s |
+| Turkish | Understood and answered in Turkish in every session, slider included |
+
+- **Tool calls are sometimes skipped, and the model says it did the thing anyway.** The learner asked for zero, heard "I
+  moved it to zero", and no `function_call` had come; it came 22 s later, after "it didn't". Google documents this for
+  Duplex: tools may be delayed or skipped, so trust the events, not the voice. There is no setting that forces a call.
+  - Eight short requests in a row, one session at a time: Turkish 14 of 16 called, English 5 of 16.
+  - Four spaced-out Turkish requests in each of four sessions: 16 of 16.
+  - Eight sessions at once did far worse, with the misses at the same moments in all of them, which looks like a shared
+    quota. Measure one session at a time.
+  - A stricter instruction ("never say it moved without a result") was no better (9 of 16, against 10 of 16), so the
+    short one stays.
+  - So the app must show what really happened, and nothing that matters may rest on a spoken confirmation.
+- **Voices:** 31 work, each tried; Google lists none for Duplex. It accepts any name when the session is created and
+  then drops the connection, so our server checks the name first. The voice is fixed for the session.
+- **Microphone:** one that never opens left the page waiting, so the client gives up after 10 s (60 s while the browser
+  may be asking) and says what to do.
+- **Thinking level `low` did not help**, so the default stays.
+- **Google opens its own second `events` channel** and sends on it; ours only carries what we send.
+- **Closing the tab** sends the end message, but whether Google stops billing at once is still unknown: its API does not
+  report the state of a live session.
+
+## Seeing the scene
+
+The assistant is shown a still picture of the scene as the session starts and each time the view settles after a change,
+and `look` takes a new one. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
+sharing. Google bills a second with a picture at $0.105 a minute instead of $0.09; each is sent for two or three seconds.
+Before this it described colours it had never seen. `get_status` also tells the scene's steps apart, says which one the
+learner is on, and gives the trace slider with the state at that moment.
+
+## Checking each change
+
+Right after a slider, step or camera change the page reads back only what was changed and compares it with what was asked
+(`src/live-voice/check.ts`). The tool result's `check` says whether it holds and, if not, how things stand; the chip shows
+"Not done: ..." too. Tried in a real session: a value past the slider's end, and a slider that kept being put back, were
+both reported as not done.
+
+## Characters
+
+The live voice's popup offers the chat's own 64 characters (gemini-live-tools `CHARACTERS`, the same palette), and
+"Natural" for none. Each brings its default voice; choosing one reconnects, as a voice does. The character opens and
+closes the instruction: in one place only, the long lesson drowned it out. For another character the new session gets only
+what the learner said before, since the model copies the manner of its own old lines. Duplex follows a character mostly in
+its words; its accent and tone changed little even with nothing else in the instruction, so singers will not sing.
+
+## One voice at a time
+
+While the chat reads aloud or the presenter walks through something, the live voice is silent and its microphone is held
+(`src/live-voice/floor.ts`); the chip says "waiting". `send_to_chat` returns once the walk-through is heard, so the live
+voice does not announce it.
+
+## The library
+
+`get_status` "scene" says which page each side panel has open and names the pictures there,
+with `looking_at` for the one most in view on a scrolled Illustration tab. `get_status` "library"
+(`src/live-voice/library.ts`) lists the lesson's illustrations, animations (made here, pinned, or in the open notebook) and code files, those on
+screen first; with `item`, a name from the list or a word of a title, it returns that one's content. Code the learner hid
+to write it themselves is marked, so the voice gives hints.
+
+## First version results
+
+Seven sessions on 2026-12-22 in the app itself, synthetic Turkish speech, one at a time.
+
+- **Works:** sliders, steps, asking the chat, its answer, a diagram announced when drawn (14 s), a failure reported and
+  a retry offered (after 3 s and after 30 s), and a change of voice mid-conversation.
+- **Hanging up by voice does not:** `end_session` was never called in five goodbyes, with three wordings, with standby
+  on and off. The model just says goodbye. The × and the 2 minutes of silence end the session.
+- **Skipped calls remain**, mostly for the first request. While a result is slow the model may also claim it early; it
+  corrects itself when the result comes. The chip shows what really ran.
+- **Standby:** it woke for speech and the words that woke it were understood, both times.
+- **A stopped server** cuts the chat's answer off, not the conversation, which goes to Google directly.
+
+## Open questions
+
+- **Hanging up:** should the browser end the session itself after a goodbye, and how would it know one in any language?
+
+- **Voice:** which of the 31 should be the default, and should it follow the chat character's voice?
+- **Limits:** are 2 minutes of silence and 15 minutes in total right?
+- **Reconnects:** Google may ask a long session to reconnect. The 15-minute limit probably avoids it.
+
+## Sources
+
+[Duplex guide](https://aistudio.google.com/docs/live-api/duplex) ·
+[Live Interactions](https://aistudio.google.com/docs/live-api/live-interactions) ·
+[Model page and pricing](https://aistudio.google.com/docs/models/gemini-live-duplex-1)

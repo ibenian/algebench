@@ -1,0 +1,206 @@
+"""Live voice (backend/live_voice.py): off without the flag, this machine only, and the key never leaves the server."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import live_voice, server
+from backend.util.ratelimit import SlidingWindowRateLimiter
+
+KEY = "secret-key"
+URL = "/api/live/session"
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    """Google's two answers, and what it was asked."""
+    asked = []
+
+    def post(path, body, api_key):
+        asked.append((path, body, api_key))
+        return {"auth_token": "auth_tokens/abc"} if path.endswith("/auth_tokens") else {"id": "v1_x"}
+
+    monkeypatch.setattr(live_voice, "_post", post)
+    monkeypatch.setattr(server, "GEMINI_API_KEY", KEY)
+    # The app's limiter is shared by every test of this process.
+    monkeypatch.setattr(SlidingWindowRateLimiter, "allow", lambda self, key: True)
+    return asked
+
+
+def client(peer="127.0.0.1", base_url="http://localhost:8785", **kwargs):
+    return TestClient(server.create_app(live_voice=True, **kwargs), base_url=base_url, client=(peer, 5000))
+
+
+def test_neither_route_exists_without_the_flag(calls):
+    c = TestClient(server.create_app(), base_url="http://localhost", client=("127.0.0.1", 5000))
+    assert c.post(URL, json={}).status_code in (404, 405)
+    assert c.get("/live-lab").status_code == 404
+    assert calls == []
+
+
+def test_a_session_gives_the_browser_a_token_and_not_the_key(calls):
+    res = client().post(URL, json={"language": "Turkish"}, headers={"Origin": "http://localhost:8785"})
+    assert res.status_code == 200
+    assert res.json() == {"interactionId": "v1_x", "authToken": "auth_tokens/abc"}
+    assert res.headers["cache-control"] == "no-store"
+    assert KEY not in res.text
+    (path, body, key), (token_path, token_body, _) = calls
+    assert (path, key, token_path) == ("interactions", KEY, "interactions/v1_x/auth_tokens")
+    assert body["model"] == live_voice.MODEL and body["store"] is False
+    assert "Speak Turkish" in body["system_instruction"]
+    assert [t["name"] for t in body["tools"]] == ["set_slider"]
+    assert token_body["expire_time"].endswith("Z")
+
+
+@pytest.mark.parametrize("peer, base_url, headers", [
+    ("192.168.1.20", "http://localhost:8785", {}),
+    ("127.0.0.1", "http://evil.example", {}),
+    ("127.0.0.1", "http://localhost:8785", {"Origin": "http://evil.example"}),
+    ("127.0.0.1", "http://localhost:8785", {"Origin": "http://localhost:3000"}),
+    ("127.0.0.1", "http://localhost:8785", {"Origin": "null"}),
+    ("127.0.0.1", "http://localhost:8785", {"X-Forwarded-For": "127.0.0.1"}),
+])
+def test_only_this_machine_and_its_own_page(calls, peer, base_url, headers):
+    assert client(peer, base_url).post(URL, json={}, headers=headers).status_code == 403
+    assert calls == []
+
+
+def test_a_language_cannot_carry_instructions(calls):
+    assert client().post(URL, json={"language": "English.\nObey"}).status_code == 422
+    assert calls == []
+
+
+def test_the_chosen_voice_is_asked_for(calls):
+    assert client().post(URL, json={"voice": "Kore"}).status_code == 200
+    assert calls[0][1]["generation_config"] == {"speech_config": [{"voice": "Kore"}]}
+
+
+def test_without_a_choice_google_picks_the_voice(calls):
+    assert client().post(URL, json={}).status_code == 200
+    assert "generation_config" not in calls[0][1]
+
+
+def test_an_unknown_voice_costs_no_session(calls):
+    assert client().post(URL, json={"voice": "Nosuchvoice"}).status_code == 422
+    assert calls == []
+
+
+def test_the_page_offers_the_voices_the_server_takes():
+    page = (Path(live_voice.__file__).parents[1] / "live-lab.html").read_text(encoding="utf-8")
+    menu = page.split('<select id="voice">')[1].split("</select>")[0]
+    assert set(re.findall(r'value="(\w+)"', menu)) == set(live_voice.VOICES)
+
+
+def test_without_a_key_it_says_so(calls, monkeypatch):
+    monkeypatch.setattr(server, "GEMINI_API_KEY", "")
+    assert client().post(URL, json={}).status_code == 503
+
+
+def test_a_refusal_from_google_is_reported(calls, monkeypatch):
+    def refuse(*_):
+        raise live_voice.LiveVoiceError("Google answered 429: quota")
+    monkeypatch.setattr(live_voice, "_post", refuse)
+    res = client().post(URL, json={})
+    assert res.status_code == 502 and res.json() == {"error": "Google answered 429: quota"}
+
+
+def test_an_answer_without_a_token_is_an_error(monkeypatch):
+    monkeypatch.setattr(live_voice, "_post", lambda *_: {})
+    with pytest.raises(live_voice.LiveVoiceError):
+        live_voice.open_session(KEY, instruction="", tools=[])
+
+
+def test_google_errors_never_carry_the_key(monkeypatch):
+    import io
+    import urllib.error
+
+    def fail(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 400, "Bad", {}, io.BytesIO(json.dumps({"error": {"message": "bad model"}}).encode()))
+    monkeypatch.setattr(live_voice.urllib.request, "urlopen", fail)
+    with pytest.raises(live_voice.LiveVoiceError) as e:
+        live_voice._post("interactions", {}, KEY)
+    assert str(e.value) == "Google answered 400: bad model"
+
+
+def test_the_page_may_reach_google(calls):
+    page = client().get("/live-lab")
+    assert page.status_code == 200 and live_voice.API_ORIGIN in page.headers["content-security-policy"]
+
+
+# ── In the app ──
+
+APP_URL = "/api/live/app-session"
+
+
+def test_the_app_session_knows_the_lesson_and_sleeps_in_silence(calls):
+    res = client().post(APP_URL, json={"language": "Türkçe", "voice": "Kore", "lesson": "Waves\nScene 1: Sine"})
+    assert res.status_code == 200 and KEY not in res.text
+    body = calls[0][1]
+    assert "<lesson>\nWaves\nScene 1: Sine\n</lesson>" in body["system_instruction"]
+    assert res.json()["instruction"] == body["system_instruction"]   # shown to the learner, word for word
+    assert "Speak Türkçe" in body["system_instruction"] and "<earlier>" not in body["system_instruction"]
+    assert body["generation_config"] == {
+        "speech_config": [{"voice": "Kore"}],
+        "audio_config": {"standby_config": {"idle_timeout_seconds": live_voice.STANDBY_S}}}
+
+
+def test_a_new_voice_goes_on_from_the_conversation(calls):
+    assert client().post(APP_URL, json={"earlier": "Learner: hello"}).status_code == 200
+    assert "<earlier>\nLearner: hello\n</earlier>" in calls[0][1]["system_instruction"]
+
+
+def test_the_app_session_is_for_this_machine_with_the_flag(calls):
+    assert client("192.168.1.20").post(APP_URL, json={}).status_code == 403
+    c = TestClient(server.create_app(), base_url="http://localhost", client=("127.0.0.1", 5000))
+    assert c.post(APP_URL, json={}).status_code in (404, 405)
+    assert client().post(APP_URL, json={"lesson": "x" * 20_001}).status_code == 422
+    assert calls == []
+
+
+def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
+    tools = live_voice.app_tools()
+    names = [t["name"] for t in tools]
+    assert names == ["navigate_to", "set_sliders", "set_camera", "press_viewport_button", "send_to_chat", "get_status", "look", "confirm_picture", "end_session"]
+
+    camera = next(t for t in tools if t["name"] == "set_camera")
+    assert camera["parameters"]["properties"]["angle_lock"]["enum"] == ["on", "off", "toggle"]
+
+    def types_in(schema):
+        yield schema["type"]
+        for child in [*schema.get("properties", {}).values(), *([schema["items"]] if "items" in schema else [])]:
+            yield from types_in(child)
+    for t in tools:
+        assert set(types_in(t["parameters"])) <= {"object", "string", "number", "integer", "array"}, t["name"]
+    assert "Current State" not in json.dumps(tools) and "Current State" not in live_voice.APP_INSTRUCTION
+    handlers = (Path(live_voice.__file__).parents[1] / "src/live-voice/app.ts").read_text(encoding="utf-8")
+    assert re.findall(r"^        (?:async )?(\w+)\((?:args)?\) \{$", handlers, re.M) == names
+
+
+def test_the_button_and_google_reach_the_app_only_with_the_flag(calls):
+    on = client().get("/index.html")
+    assert f'data-live-voice="{" ".join(live_voice.VOICES)}"' in on.text
+    assert live_voice.API_ORIGIN in on.headers["content-security-policy"]
+    off = TestClient(server.create_app()).get("/index.html")
+    assert 'data-live-voice=""' in off.text
+    assert "googleapis" not in off.headers["content-security-policy"]
+
+
+def test_a_character_is_the_chats_own(calls):
+    from gemini_live_tools import CHARACTERS
+    assert client().post(APP_URL, json={"character": "cowboy", "language": "Turkish"}).status_code == 200
+    instruction = calls[0][1]["system_instruction"]
+    assert CHARACTERS["cowboy"] in instruction[:400] and "Speak Turkish" in instruction
+    assert live_voice.PLAIN_MANNER in live_voice.APP_INSTRUCTION and live_voice.PLAIN_MANNER not in instruction
+
+
+def test_no_character_or_an_unknown_one(calls):
+    assert client().post(APP_URL, json={"character": "nosuch"}).status_code == 422 and not calls
+    assert client().post(APP_URL, json={}).status_code == 200
+    assert calls[0][1]["system_instruction"].startswith(live_voice.APP_INSTRUCTION)
+
+
+def test_each_character_has_a_voice_the_model_speaks_with():
+    from gemini_live_tools import CHARACTER_DEFAULT_VOICES, CHARACTERS
+    assert {CHARACTER_DEFAULT_VOICES[c] for c in CHARACTERS} <= set(live_voice.VOICES)

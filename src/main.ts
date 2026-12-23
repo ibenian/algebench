@@ -7,6 +7,7 @@ import { setupCodePractice } from '/code-practice.js';
 import { setupPresenter } from '/presenter.js';
 import { setupChatSettings } from '/chat-settings.js';
 import { setupInvite } from '/invite-ui.js';
+import { setupLiveVoice } from '/live-voice/button.js';
 // ============================================================
 // main.js — Application entry point (DOMContentLoaded).
 // Wires all modules together and exposes globals for chat.js
@@ -90,6 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupPresenter();
     setupChatSettings();
     setupInvite();
+    setupLiveVoice();   // after the session strip, which it stands beside
     setupFocusCamera();   // before the player, whose toggle shows the remembered setting
     setupStepPlayer();
     setupCaptionDrag();

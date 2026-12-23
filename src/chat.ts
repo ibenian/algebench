@@ -16,7 +16,7 @@
 export {};
 
 import { setModes } from '/mode-badges.js';
-import { lead, participants, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { lead, participants, presenterSpeechMuted, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -28,7 +28,7 @@ import { invokeExpert, ExpertError } from '/expert-client.js';
 import { setLanguage } from '/language.js';
 import { applyBuildOps, ensureLessonFormat, PlacementError } from '/lesson-placement.js';
 import type { BuildOp } from '/placement.js';
-import { findCamButton } from '/cam-buttons.js';
+import { moveCamera, moveSliders, navigateToPlace } from '/app-tools.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { LEARNING_MODE_INFO, captureScope, isLearningMode, learningModeContext, learningModeOf, learningSourceOf, loadSession, saveSession,
@@ -809,6 +809,15 @@ function buildChatContext(): AlgeBenchChatContext {
 }
 
 window.algebenchBuildChatContext = buildChatContext;
+/** Why the last turn got no answer, as shown in the chat (such a turn leaves the history); empty when it got one. */
+let chatFailure = '';
+/** Diagrams still being drawn: the turn that asked for them is over before they are. */
+let diagramsDrawing = 0;
+/** For the live voice (live-voice/app.ts): the end of the conversation, and how the last request went. */
+window.algebenchChatStatus = (count: number) => ({
+    messages: chatHistory.filter(h => h.text).slice(-count).map(h => ({ ...h })),
+    working: chatSending || diagramsDrawing > 0, failure: chatFailure,
+});
 // Inviting, removing, muting: the next prompt says so, and the CTX inspector shows it now.
 window.addEventListener('algebench:participants', () => window.algebenchRefreshPromptContext?.('participants'));
 
@@ -1362,6 +1371,7 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
 async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents }: TurnOptions, shown: boolean): Promise<void> {
     // A turn of the learner's own (not narration, not Teach Mode's own next segment): what Teach Mode had pending waits.
     if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
+    chatFailure = '';
     // The learner spoke: the tutor may again have turns of its own after the visuals it makes.
     if (!silent) { learnerTurns++;visualTurns = 0; }
     setChatSending(true);
@@ -1448,7 +1458,8 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                 : (rawMsg != null ? JSON.stringify(rawMsg) : '');
             console.error('%c🤖 Chat error: %c' + res.status + ' — ' + (msg || 'unknown'),
                 'color: #ff4444; font-weight: bold', 'color: #ccc');
-            addChatMessage('assistant', msg || 'Something went wrong. Please try again.');
+            chatFailure = msg || 'Something went wrong. Please try again.';
+            addChatMessage('assistant', chatFailure);
             if (chatHistory.length && chatHistory[chatHistory.length - 1]!.role === 'user') chatHistory.pop();
             setChatSending(false);
             return;
@@ -1531,83 +1542,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         if (data.toolCalls && data.toolCalls.length > 0) {
             for (const tc of data.toolCalls) {
                 if (tc.name === 'navigate_to') {
-                    // Agent uses 1-based scenes, 1-based steps (0=root)
-                    const agentScene = Math.round(Number(tc.args.scene) || 1);
-                    const agentStep = tc.args.step !== undefined ? Math.round(Number(tc.args.step)) : 0;
-                    // Internal uses 0-based scenes, -1=root for steps
-                    const internalScene = agentScene - 1;
-                    const internalStep = agentStep - 1;
-                    const totalScenes = (typeof lessonSpec !== 'undefined' && lessonSpec && lessonSpec.scenes) ? lessonSpec.scenes.length : 0;
-                    const beforeScene = currentSceneIndex;
-                    const beforeStep = currentStepIndex;
-                    console.log('%c📍 navigate_to: %cagent: scene=' + agentScene + ' step=' + agentStep +
-                        ' → internal: scene=' + internalScene + ' step=' + internalStep +
-                        ' | before: scene=' + (beforeScene + 1) + ' step=' + (beforeStep + 1) +
-                        ' | totalScenes=' + totalScenes,
-                        'color: #ff8844; font-weight: bold', 'color: #ccc');
-                    if (internalScene < 0 || internalScene >= totalScenes) {
-                        console.error('📍 navigate_to REJECTED: scene ' + agentScene + ' out of bounds (1-' + totalScenes + ')');
-                    } else if (typeof navigateTo === 'function') {
-                        navigateTo(internalScene, internalStep);
-                        // Surface the scene the agent moved to: if the user is on the
-                        // full-screen Math view, switch back to Scenes (unless split).
-                        if (typeof window.algebenchEnsureSceneVisible === 'function') window.algebenchEnsureSceneVisible();
-                        console.log('%c📍 navigate_to result: %cnow at scene ' + (currentSceneIndex + 1) + ' step ' + (currentStepIndex + 1) +
-                            (currentSceneIndex === beforeScene && currentStepIndex === beforeStep ? ' ⚠️ NO CHANGE' : ''),
-                            'color: #ff8844; font-weight: bold', 'color: #ccc');
-                    }
+                    navigateToPlace(tc.args);
                 } else if (tc.name === 'set_camera') {
-                    const viewName = tc.args.view;
-                    // If a named view is specified, use it directly
-                    if (viewName && typeof CAMERA_VIEWS !== 'undefined') {
-                        const key = viewName.toLowerCase().replace(/\s+/g, '-');
-                        if (CAMERA_VIEWS[key]) {
-                            animateCamera(key, 800);
-                        } else {
-                            // Follow-cam and expr-camera views aren't in CAMERA_VIEWS;
-                            // activate them by clicking the matching camera button.
-                            const btn = findCamButton(key);
-                            if (btn) btn.click();
-                        }
-                    } else if (tc.args.position || tc.args.target) {
-                        const tgt = (tc.args.target as number[] | undefined) || [0, 0, 0];
-                        let pos = tc.args.position as number[] | undefined;
-                        const zoom = tc.args.zoom;
-                        if (!pos && typeof camera !== 'undefined' && typeof controls !== 'undefined'
-                            && typeof worldCameraToData === 'function') {
-                            // Target-only: keep current camera offset, re-aim at new target
-                            const curPosData = worldCameraToData([camera!.position.x, camera!.position.y, camera!.position.z]);
-                            const curTgtData = worldCameraToData([controls!.target.x, controls!.target.y, controls!.target.z]);
-                            pos = [
-                                tgt[0]! + (curPosData[0]! - curTgtData[0]!),
-                                tgt[1]! + (curPosData[1]! - curTgtData[1]!),
-                                tgt[2]! + (curPosData[2]! - curTgtData[2]!),
-                            ];
-                        } else if (!pos) {
-                            pos = [tgt[0]!, tgt[1]! + 50, tgt[2]! + 50]; // fallback offset
-                        }
-                        if (pos) {
-                            // Direction vector from target to requested position
-                            const dx = pos[0]! - tgt[0]!, dy = pos[1]! - tgt[1]!, dz = pos[2]! - tgt[2]!;
-                            const dirLen = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-                            if (zoom != null && zoom > 0) {
-                                // Explicit zoom: scale the requested distance
-                                const s = 1 / zoom;
-                                pos = [tgt[0]! + dx * s, tgt[1]! + dy * s, tgt[2]! + dz * s];
-                            }
-                        }
-                        if (typeof CAMERA_VIEWS !== 'undefined' && typeof animateCamera === 'function') {
-                            // Convert data-space coords to world-space (same as view buttons)
-                            const wPos = (typeof dataCameraToWorld === 'function') ? dataCameraToWorld(pos!) : pos!;
-                            const wTgt = (typeof dataCameraToWorld === 'function') ? dataCameraToWorld(tgt) : tgt;
-                            // Preserve the current up vector so orientation isn't flipped
-                            const sceneUp = (typeof camera !== 'undefined' && camera)
-                                ? [camera.up.x, camera.up.y, camera.up.z]
-                                : [0, 1, 0];
-                            CAMERA_VIEWS['__agent'] = { position: wPos, target: wTgt, up: sceneUp };
-                            animateCamera('__agent', 800);
-                        }
-                    }
+                    moveCamera(tc.args);
                 } else if (tc.name === 'build_scene') {
                     // Client-executed, like derive_proof_animation: the browser
                     // calls the build_scene expert and applies the BuildOp it
@@ -1627,13 +1564,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
                         if (said) builderTurns.push(said);
                     }
                 } else if (tc.name === 'set_sliders') {
-                    const values = tc.args.values || {};
-                    const promises = Object.entries(values).map(([id, target]) =>
-                        typeof animateSlider === 'function'
-                            ? animateSlider(id, parseFloat(String(target)), 800)
-                            : Promise.resolve(false)
-                    );
-                    await Promise.all(promises);
+                    await moveSliders(tc.args);
                 } else if (tc.name === 'set_preset_prompts') {
                     setPresetPrompts(tc.args.prompts || []);
                 } else if (tc.name === 'set_info_overlay') {
@@ -1806,6 +1737,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         const msg = isNetwork
             ? 'Failed to reach AI service. Check your connection.'
             : 'Error processing response: ' + (err as Error).message;
+        chatFailure = msg;
         addChatMessage('assistant', msg);
         if (chatHistory.length && chatHistory[chatHistory.length - 1]!.role === 'user') chatHistory.pop();
     }
@@ -2390,14 +2322,25 @@ window.algebenchTTSActive = function(): boolean {
     return Date.now() - ttsLastHeard < TTS_GAP_MS;
 };
 
-window.algebenchStopTTS = function() {
-    dropPreparedSpeech();
+function stopLocalSpeech() {
     ++ttsRequestId;
     ttsPausedByUser = false;
     ttsHasOutputFile = false;
     if (ttsAbortController) { ttsAbortController.abort(); ttsAbortController = null; }
     const p = _ensureTTSPlayer();
     if (p) p.stop();
+}
+
+window.addEventListener('algebench:participants', () => {
+    if (presenterSpeechMuted(soundingSpeaker) && (ttsAbortController || ttsPausedByUser || (ttsPlayer && ttsPlayer._state !== 'idle'))) {
+        stopLocalSpeech();
+        setSpeaking(null);
+    }
+});
+
+window.algebenchStopTTS = function() {
+    dropPreparedSpeech();
+    stopLocalSpeech();
     // Tell server to kill active TTS streams and broadcast stop
     fetch('/api/tts/kill', { method: 'POST' }).catch(() => {});
 };
@@ -2408,6 +2351,11 @@ window.algebenchStopTTS = function() {
 window.algebenchSpeakText = function(text, onEnd, owner = 'chat', voice = null, verbatim = false) {
     // The presenter's speech (no voice given), the presenter muted: the participant standing in for it says it.
     voice ??= leadVoice();
+    if (presenterSpeechMuted(voice?.speaker)) {
+        // Keep the text on screen for reading and let the next turn proceed.
+        if (typeof onEnd === 'function') window.setTimeout(onEnd, readingMs(text));
+        return;
+    }
     // Read as written: the same voice and character, in read mode (perform rewrites the text first).
     if (verbatim && voice?.mode !== 'silent') {
         const v = speechVoice(voice);
@@ -2528,7 +2476,7 @@ function drained(res: Response): Response {
  *  most (the beat about to speak and the one after it); an older one is dropped. */
 window.algebenchPrepareSpeech = function(text: string, voice: SpeechVoice | null = null): void {
     voice ??= leadVoice();
-    if (voice?.mode === 'silent') return;
+    if (presenterSpeechMuted(voice?.speaker) || voice?.mode === 'silent') return;
     const clean = speechText(stripGlossaryMarkers(text)), key = speechKey(clean, voice);
     if (!clean || preparedSpeech.has(key) || !_ensureTTSPlayer()) return;
     while (preparedSpeech.size >= 2) {
@@ -2543,7 +2491,7 @@ window.algebenchPrepareSpeech = function(text: string, voice: SpeechVoice | null
 };
 
 async function speakText(text: string, { explicit = false, voice = null }: { explicit?: boolean; voice?: SpeechVoice | null } = {}): Promise<void> {
-    if (selectedTtsMode === 'silent' && !explicit) return;
+    if (presenterSpeechMuted(voice?.speaker) || (selectedTtsMode === 'silent' && !explicit)) return;
 
     // Every spoken path lands here, so glossary markers are spoken as their
     // plain text whichever caller forgot to strip them.
@@ -2564,6 +2512,8 @@ async function speakText(text: string, { explicit = false, voice = null }: { exp
     if (ttsAbortController) { ttsAbortController.abort(); ttsAbortController = null; }
     // What is still sounding stops now, not when the new voice's first sound arrives a moment later.
     player.stop();
+    // Record ownership before awaiting the response so mute also cancels loading speech.
+    soundingSpeaker = voice?.speaker || 'presenter';
     // Speech asked for ahead of time (algebenchPrepareSpeech) is already on its way: it starts without the wait.
     const key = speechKey(clean, voice);
     const ready = preparedSpeech.get(key);
@@ -2574,7 +2524,7 @@ async function speakText(text: string, { explicit = false, voice = null }: { exp
     try {
         response = await (ready?.response ?? requestSpeech(clean, abort, voice));
         if (!response.ok || ttsRequestId !== myId) return;
-        soundingSpeaker = voice?.speaker || 'presenter';silentUntil = 0;
+        silentUntil = 0;
 
         ttsHasOutputFile = response.headers.get('X-TTS-Has-Output-File') === '1';
 
@@ -2883,8 +2833,9 @@ async function drawDiagramInChat(asked: string, aboutCode: boolean, kind = ''): 
     // A kind named (`diagram`) is drawn as its preset asks; a cheat sheet sums up the scene, so its text and steps go too.
     const preset = illustrationPreset(kind), topic = preset ? visualTopic(asked, preset, aboutCode && !!file) : asked;
     const context = [`Lesson: ${spec?.title ?? ''}`, `Scene: ${scene?.title ?? ''}`, ...(preset?.wholeScene ? [sceneDigest(scene)] : [])].join('\n');
-    const made = await requestDiagram({topic, context, ...(aboutCode && file ? {code: {path: file.path, lines: file.source.split('\n')}, structure: file.structure} : {})});
-    if ('reason' in made) { body.textContent = `I couldn't draw that diagram: ${made.reason}`;return; }
+    diagramsDrawing++;
+    const made = await requestDiagram({topic, context, ...(aboutCode && file ? {code: {path: file.path, lines: file.source.split('\n')}, structure: file.structure} : {})}).finally(() => { diagramsDrawing--; });
+    if ('reason' in made) { body.textContent = chatFailure = `I couldn't draw that diagram: ${made.reason}`;return; }
     body.replaceChildren(diagramCard(made, {path: file?.path}));
     // The next turns know what was drawn, as they know what was said.
     chatHistory.push({role: 'assistant', text: `[Drew a diagram: ${String(made.diagram.title ?? asked)}. ${made.takeaway}]`});

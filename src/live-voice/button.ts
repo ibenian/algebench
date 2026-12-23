@@ -1,0 +1,405 @@
+import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
+/**
+ * The live voice's button, beside the session strip in the status bar (only with `--live-voice`): pressed, it starts a
+ * session; while one is on it is a chip like the participants', with the time, a mute and an end button, and pressing
+ * it opens the voice menu. A voice and a character (the chat's own, from gemini-live-tools) are fixed when a session
+ * opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
+ */
+import { SILENCE_END, signOff } from '/live-voice/farewell.js';
+import { presenting } from '/presenter.js';
+import { playChime, prepareChimes } from '/chime.js';
+import { characterField } from '/invite-ui.js';
+import { getLanguage } from '/language.js';
+import { appTools } from '/live-voice/app.js';
+import { lessonText } from '/live-voice/app-context.js';
+import { LiveClient, type LiveSession, type LiveState } from '/live-voice/live-client.js';
+import { Floor } from '/live-voice/floor.js';
+import { Silence } from '/live-voice/silence.js';
+import { FRAME_GAP_MS, scenePicture, type PictureTarget } from '/live-voice/picture.js';
+import { sliderKey, ViewWatch } from '/live-voice/view-watch.js';
+import { isToolCall, type LiveEvent, type ToolHandler } from '/live-voice/tool-calls.js';
+import { PictureReceipt } from '/live-voice/picture-receipt.js';
+import { ScreenRequest } from '/live-voice/screen-request.js';
+import { Transcript } from '/live-voice/transcript.js';
+
+const MAX_MS = 15 * 60_000;
+const VOICE_KEY = 'algebench.liveVoice';
+const CHARACTER_KEY = 'algebench.liveCharacter';
+/** No character: the voice as it is. */
+const NATURAL = 'natural';
+/** How long what a tool did stays on the chip. */
+const NOTE_MS = 5_000;
+/** The goodbye is let finish before hanging up: it may start after the tool call that ends the session. */
+const GOODBYE_MIN_MS = 1_500, GOODBYE_MAX_MS = 8_000;
+
+const MIC = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5.8" y="1.5" width="4.4" height="7.5" rx="2.2" fill="currentColor" stroke="none"/><path d="M3.3 7.5a4.7 4.7 0 009.4 0M8 12.2v2.3"/></svg>';
+const MIC_OFF = MIC.replace('</svg>', '<path d="M2.5 2.5l11 11"/></svg>');
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
+    const e = document.createElement(tag);
+    e.className = cls;
+    e.textContent = text;
+    return e;
+}
+
+export function setupLiveVoice(): void {
+    const voices = (document.body.dataset.liveVoice ?? '').split(' ').filter(Boolean);
+    const strip = document.getElementById('participants-strip');
+    if (!voices.length || voices[0]!.startsWith('__') || !strip) return;
+
+    trackFocus();
+    // ── The chip ──
+    const chip = el('span', 'participant-chip live-chip');
+    const name = el('span', 'participant-name');
+    name.tabIndex = 0;
+    name.setAttribute('role', 'button');
+    const note = el('span', 'live-note');
+    note.setAttribute('role', 'status');
+    const mute = el('button', 'participant-mute'), end = el('button', 'participant-remove', '×');
+    mute.type = end.type = 'button';
+    end.title = 'End the live voice';
+    end.setAttribute('aria-label', end.title);
+    chip.append(el('span', 'participant-dot'), name, note, mute, end);
+    strip.after(chip);
+
+    // ── The popup: the voice, and why a session ended by itself ──
+    const pop = el('div', 'invite-popover live-popover');
+    pop.hidden = true;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Live voice');
+    const status = el('div', 'live-status');
+    const field = el('label', 'invite-field'), select = el('select', '');
+    select.append(...voices.map(v => new Option(v, v)));
+    field.append(el('span', 'invite-label', 'Voice'), select);
+    // The chat's own characters. Each brings its voice, which can then be changed.
+    let character = NATURAL;
+    const characters = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS ?? [];
+    const charField = characterField(id => {
+        character = id;
+        transcript.forgetManner();
+        const voice = characters.find(o => o.id === id)?.defaultVoice ?? voices[0]!;
+        if (voices.includes(voice)) select.value = voice;
+        void changeVoice();
+    }, { storageKey: CHARACTER_KEY, defaultId: NATURAL, more: [{ id: NATURAL, label: 'Natural', group: 'Core' }] });
+    const charRow = el('label', 'invite-field');
+    charRow.append(el('span', 'invite-label', 'Character'), charField.button);
+    const act = el('button', 'invite-go');
+    act.type = 'button';
+    const actions = el('div', 'invite-actions');
+    actions.append(act);
+    // All the model was told, word for word: it hears the learner and knows nothing else of the app.
+    const told = el('details', 'live-told'), toldList = el('div', 'live-told-list');
+    const toldTitle = el('summary', '', 'What it knows');
+    told.append(toldTitle, toldList);
+    told.addEventListener('toggle', () => { pop.classList.toggle('wide', told.open); });
+    const head = el('div', 'invite-head live-head', 'Live voice');
+    head.title = 'Drag to move';
+    pop.append(head, status, charRow, field, told, actions);
+    document.body.append(pop);
+
+    let saved: string | null = null;
+    try {
+        saved = localStorage.getItem(VOICE_KEY);
+        const c = localStorage.getItem(CHARACTER_KEY);
+        if (c && characters.some(o => o.id === c)) character = c;
+    } catch { /* storage blocked: the defaults */ }
+    charField.set(character);
+    select.value = saved && voices.includes(saved) ? saved : voices[0]!;
+
+    // ── The session ──
+    let state: LiveState = 'idle', liveAt = 0, muted = false, asleep = false, speaking = false;
+    /** The session is being replaced by one with another voice: no end tone, and the conversation goes on. */
+    let changing = false;
+    let ticking = 0, noteTimer = 0;
+    let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
+    const transcript = new Transcript();
+    let receipt = new PictureReceipt();
+    const screenRequest = new ScreenRequest(target => showScene(true, target));
+    const tools: Record<string, ToolHandler> = {};
+
+    function logPicture(jpeg: string, source: string): void {
+        tell('Picture · ' + source, '');
+        const img = new Image();
+        img.alt = source;
+        img.src = `data:image/jpeg;base64,${jpeg}`;
+        toldList.lastElementChild!.querySelector('pre')!.replaceWith(img);
+    }
+
+    function tell(what: string, text: string): void {
+        const item = el('details', ''), at = new Date().toLocaleTimeString();
+        item.append(el('summary', '', text ? `${at} · ${what} · ${text.length.toLocaleString()} characters` : `${at} · ${what}`), el('pre', '', text));
+        toldList.append(item);
+        if (toldList.childElementCount > 100) toldList.children[1]?.remove();   // the start stays
+    }
+
+    const showNote = (text: string) => {
+        note.textContent = note.title = text;
+        clearTimeout(noteTimer);
+        noteTimer = window.setTimeout(() => { note.textContent = note.title = ''; }, NOTE_MS);
+    };
+
+    function hangUp(): void {
+        const asked = Date.now(), of = liveAt;
+        const wait = window.setInterval(() => {
+            const waited = Date.now() - asked;
+            if (state === 'live' && liveAt === of && (waited < GOODBYE_MIN_MS || (speaking && waited < GOODBYE_MAX_MS))) return;
+            clearInterval(wait);
+            if (liveAt === of) void client.stop();
+        }, 200);
+    }
+
+    async function openSession(): Promise<LiveSession> {
+        const res = await fetch('/api/live/app-session', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                language: getLanguage(), voice: select.value, character: character === NATURAL ? '' : character, earlier: transcript.tail(),
+                lesson: lessonText(window.algebenchBuildChatContext()),
+            }),
+        });
+        const data = await res.json().catch(() => ({})) as Partial<LiveSession> & { instruction?: string; error?: string; detail?: unknown };
+        if (!res.ok || !data.interactionId || !data.authToken) {
+            throw new Error(data.error ?? (typeof data.detail === 'string' ? data.detail : `The server refused (${res.status}).`));
+        }
+        tell('At the start', data.instruction ?? '');
+        return { interactionId: data.interactionId, authToken: data.authToken };
+    }
+
+    function onEvent(direction: 'in' | 'out', event: LiveEvent): void {
+        if (direction === 'out') {
+            if (event.event_type === 'function_result') tell(String(event.name), JSON.stringify(event.result, null, 2));
+            return;
+        }
+        if (isToolCall(event)) playChime('liveTool');
+        const type = event.event_type ?? '';
+        if (type === 'media.standby' || type === 'media.active') { asleep = type === 'media.standby'; if (asleep) speaking = false; paint(); }
+        if (type === 'output.audio.start' || type === 'output.audio.stop') { speaking = type.endsWith('start'); paint(); }
+        if (type.startsWith('output.') || type === 'function_call') silence.broken(Date.now());
+        const learner = transcript.add(event);
+        if (learner === '') screenRequest.reset();
+        else if (learner && state === 'live' && !muted && !floor.taken) screenRequest.update(learner);
+    }
+
+    function onState(next: LiveState, reason: string): void {
+        const was = state;
+        state = next;
+        clearInterval(ticking);
+        screenRequest.reset();
+        if (next === 'live') {
+            liveAt = Date.now();
+            silence = new Silence(liveAt);
+            watch = new ViewWatch();
+            receipt = new PictureReceipt();
+            nextFrameAt = autoAfter = 0;
+            queued = false;
+            pending = null;
+            floor = new Floor();
+            // Muted stays muted in the new voice's session: the microphone must not open by itself.
+            if (!changing) muted = false;
+            client.setMuted(muted);
+            client.setVolume(1);
+            asleep = speaking = changing = false;
+            ticking = window.setInterval(tick, 200);
+            tick();
+            playChime('liveStart');
+        }
+        if (next === 'idle') {
+            asleep = speaking = false;
+            // The old voice's session is over and the new one is next; a new one that never connected is an end.
+            if (was !== 'ending') changing = false;
+            if (!changing) {
+                muted = false;
+                transcript.clear();
+                if (was !== 'connecting') signOff(reason, getLanguage(), () => { if (state === 'idle') playChime('liveEnd'); });
+                if (reason) open(reason); else close();
+            }
+        }
+        paint();
+    }
+
+    /** What the scene shows, in short: changes when it does. */
+    const view = () => [focusKey(), lessonSpec?.title, currentSceneIndex, currentStepIndex, sliderKey(sceneSliders)].join('|');
+    let nextFrameAt = 0, autoAfter = 0, queued = false;
+    let pending: Promise<string> | null = null;
+
+    // Share the channel's rate limit with look. Log each capture once, even if the
+    // pixels match the previous one (e.g. a docked slider outside the viewport).
+    async function sendScene(session: ViewWatch, frames: number, target: PictureTarget): Promise<string> {
+        const delay = nextFrameAt - Date.now();
+        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+        if (session !== watch || state !== 'live') throw new Error('Session ended.');
+        if (frames === 2 && (target === 'typealong' || target !== focusTarget())) return '';
+        const snapshot = view(), code = receipt.nextCode();
+        const { jpeg, source } = await scenePicture(target, code);
+        for (let i = 0; i < frames; i++) {
+            const wait = nextFrameAt - Date.now();
+            if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+            if (session !== watch || state !== 'live' || asleep || floor.taken || document.hidden) {
+                if (i) return source;
+                throw new Error('Picture paused until Live is active.');
+            }
+            if (frames === 2 && (target === 'typealong' || target !== focusTarget())) return '';
+            if (focusTarget() === 'typealong' && target !== 'typealong') throw new Error('Type Along is now in focus.');
+            if (!client.showPicture(jpeg)) throw new Error('The Live data channel is not open.');
+            nextFrameAt = Date.now() + FRAME_GAP_MS;
+            if (frames === 3) autoAfter = Date.now() + 5000;
+            if (!i) {
+                receipt.sent(code, source);
+                if (target === focusTarget()) {
+                    session.delivered(snapshot);
+                    queued = false;
+                }
+                logPicture(jpeg, source);
+                showNote('Picture sent · ' + source);
+            }
+        }
+        return source;
+    }
+
+    async function showScene(manual = false, target: PictureTarget = focusTarget()): Promise<string> {
+        const session = watch;
+        while (pending) await pending.catch(() => {});
+        if (session !== watch || state !== 'live') throw new Error('Session ended.');
+        pending = sendScene(session, manual ? 3 : 2, target);
+        try { return await pending; }
+        catch (e) {
+            if (session === watch && state === 'live') {
+                if (target === focusTarget()) session.failed(Date.now());
+                showNote('Picture not sent');
+                console.warn('[live voice] no picture of the scene:', e);
+            }
+            throw e;
+        } finally { if (session === watch) pending = null; }
+    }
+
+    function tick(): void {
+        const now = Date.now(), before = floor.taken, other = floor.update(!!window.algebenchTTSActive?.(), presenting(), speaking, now);
+        if (other !== before) { client.setVolume(other ? 0 : 1); client.setMuted(muted || other); }
+        // The model speaking, the chat answering or reading its answer aloud: the learner is waiting, not gone.
+        if (speaking || other || window.algebenchChatStatus?.(1).working) silence.broken(now);
+        // Asleep, or silenced while a walk-through moves the view: the view is sent once that is over.
+        if (!pending && now >= autoAfter && focusTarget() !== 'typealong' && watch.due(view(), now)) {
+            if (!asleep && !other && !document.hidden) void showScene().catch(() => {});
+            else if (!queued) {
+                queued = true;
+                showNote(asleep ? 'Picture queued · speak to wake' : 'Picture queued');
+            }
+        }
+        const due = silence.due(now);
+        if (due === 'remind') playChime('liveOpen');
+        if (due === 'end') void client.stop(SILENCE_END);
+        paint();
+    }
+
+    const client = new LiveClient({ openSession, tools, maxMs: MAX_MS, onState, onEvent });
+
+    function start(): void {
+        prepareChimes();
+        close();
+        if (!changing) toldList.replaceChildren();
+        Object.assign(tools, appTools({ did: showNote, hangUp, showPicture: target => screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken }));
+        void client.start();
+    }
+
+    async function changeVoice(): Promise<void> {
+        try { localStorage.setItem(VOICE_KEY, select.value); } catch { /* not saved; this page still uses it */ }
+        if (state !== 'live') return;
+        changing = true;
+        await client.stop();
+        // Ended by the learner while it was closing: that wins.
+        if (changing) start();
+    }
+
+    // ── Showing it ──
+    function paint(): void {
+        const on = state !== 'idle', s = Math.floor((Date.now() - liveAt) / 1000);
+        chip.dataset.state = state;
+        const waiting = state === 'live' && floor.taken;
+        chip.dataset.asleep = String(asleep || waiting);
+        chip.classList.toggle('speaking', state === 'live' && speaking && !waiting);
+        chip.classList.toggle('muted', muted);
+        const busy = changing ? 'Changing voice…' : state === 'connecting' ? 'Connecting…' : 'Ending…';
+        const label = !on ? changing ? busy : 'Talk live'
+            : state === 'live' ? `Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${waiting ? ' · waiting' : ''}` : busy;
+        if (name.textContent !== label) name.textContent = label;
+        chip.title = !on ? 'Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting.'
+            : `${waiting ? 'Silent, and not listening, while the tutor speaks' : muted ? 'Microphone muted' : asleep ? 'Asleep: speak to wake it' : speaking ? 'Speaking' : 'Listening'} · press to change the voice or character`;
+        mute.hidden = state !== 'live';
+        end.hidden = !on;
+        const icon = muted ? 'off' : 'on';
+        if (mute.dataset.icon !== icon) {
+            mute.dataset.icon = icon;
+            mute.innerHTML = muted ? MIC_OFF : MIC;
+            mute.title = muted ? 'Unmute the microphone' : 'Mute the microphone';
+            mute.setAttribute('aria-label', mute.title);
+            mute.setAttribute('aria-pressed', String(muted));
+        }
+        act.textContent = on ? 'End' : 'Talk live';
+        act.classList.toggle('live-end', on);
+        charField.button.disabled = select.disabled = state === 'connecting' || state === 'ending';
+    }
+
+    function open(message = 'Another character or voice reconnects; the conversation goes on.'): void {
+        status.textContent = message;
+        pop.hidden = false;
+        paint();
+        place();
+    }
+    /** Where the learner dragged it to; until then it stands above the chip. */
+    let moved: { left: number; top: number } | null = null;
+    function place(): void {
+        if (pop.hidden) return;
+        const at = chip.getBoundingClientRect();
+        const { left, top } = moved ?? { left: at.left, top: at.top - 6 - pop.offsetHeight };
+        pop.style.left = `${Math.round(Math.max(8, Math.min(left, innerWidth - pop.offsetWidth - 8)))}px`;
+        pop.style.top = `${Math.round(Math.max(8, Math.min(top, innerHeight - pop.offsetHeight - 8)))}px`;
+    }
+    // It grows as "What it knows" is opened and filled: kept whole on the screen.
+    new ResizeObserver(place).observe(pop);
+    window.addEventListener('resize', place);
+    head.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const box = pop.getBoundingClientRect(), dx = e.clientX - box.left, dy = e.clientY - box.top;
+        const move = (m: PointerEvent) => { moved = { left: m.clientX - dx, top: m.clientY - dy }; place(); };
+        const done = () => {
+            head.removeEventListener('pointermove', move);
+            head.removeEventListener('pointerup', done);
+            head.removeEventListener('pointercancel', done);
+        };
+        head.setPointerCapture(e.pointerId);
+        head.addEventListener('pointermove', move);
+        head.addEventListener('pointerup', done);
+        head.addEventListener('pointercancel', done);
+    });
+    function close(): void { charField.close(); pop.hidden = true; }
+
+    const stop = () => { changing = false; void client.stop(); };
+    const press = () => {
+        if (state === 'idle') { if (!changing) start(); } else if (pop.hidden) { open(); select.focus(); } else close();
+    };
+    chip.addEventListener('click', e => {
+        if (e.shiftKey) { playChime('liveTool'); showNote('Tool sound test'); return; }
+        press();
+    });
+    name.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } });
+    mute.addEventListener('click', e => {
+        e.stopPropagation();
+        muted = !muted;
+        client.setMuted(muted || floor.taken);
+        paint();
+    });
+    end.addEventListener('click', e => { e.stopPropagation(); stop(); });
+    act.addEventListener('click', () => { if (state === 'idle') start(); else stop(); });
+    select.addEventListener('change', () => { void changeVoice(); });
+    document.addEventListener('pointerdown', e => {
+        if (!pop.hidden && !pop.contains(e.target as Node) && !charField.palette.contains(e.target as Node) && !charField.backdrop.contains(e.target as Node) && !chip.contains(e.target as Node)) close();
+    }, true);
+    document.addEventListener('keydown', e => {
+        // The palette, open over it, takes Escape first and closes alone.
+        if (e.key !== 'Escape' || pop.hidden || !charField.palette.hidden) return;
+        e.stopPropagation();
+        close();
+        name.focus();
+    }, true);
+    paint();
+}

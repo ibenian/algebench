@@ -163,6 +163,7 @@ export default defineConfig(({ command }) => ({
         index: join(ROOT, 'index.html'),
         prove: join(ROOT, 'prove.html'),
         renderproof: join(ROOT, 'renderproof.html'),
+        'live-lab': join(ROOT, 'live-lab.html'),
         // Standalone import-free scripts, loaded by a plain <script> tag
         // rather than imported. They still build to dist/ like everything
         // else — being a CLASSIC script is a property of the output, not a

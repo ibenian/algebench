@@ -183,6 +183,7 @@ interface WindowEventMap {
 /** One entry of `CHARACTER_OPTIONS` from voice-character-selector.js. */
 interface GeminiCharacterOption {
   id: string;
+  label?: string;
   defaultVoice?: string;
   [key: string]: unknown;
 }
@@ -269,6 +270,12 @@ interface GeminiTTSPlayerLib {
 // Built by src/chat.ts and published as window.algebenchBuildChatContext,
 // which src/json-browser.js reads. Declared here (rather than exported from
 // chat.ts) because chat.ts is a side-effecting entry module with no exports.
+
+interface AlgeBenchChatStatus {
+  messages: { role: 'user' | 'assistant'; text: string }[];
+  working: boolean;
+  failure: string;
+}
 
 interface AlgeBenchChatSceneTreeStep {
   stepNumber: number;
@@ -539,6 +546,9 @@ interface Window {
 
   // Assigned explicitly by chat.js today, and still explicitly by chat.ts.
   algebenchBuildChatContext: () => AlgeBenchChatContext;
+  /** The last `count` turns of the chat, oldest first; whether it is still answering or drawing; why the last request
+   *  failed, else empty. */
+  algebenchChatStatus?: (count: number) => AlgeBenchChatStatus;
   algebenchGetTTSAudioStream: () => MediaStream | null;
   algebenchIsTTSSpeaking: () => boolean;
   algebenchIsTTSPaused: () => boolean;

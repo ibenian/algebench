@@ -461,6 +461,7 @@ from backend.util import sanitize_path, limiter_from_env, rate_limit_dependency 
 from backend.proof_api import build_proof_router, build_proof_pages_router  # noqa: E402
 from backend.code_highlight import build_code_highlight_router  # noqa: E402
 from backend.code_intel import build_code_router  # noqa: E402
+from backend.live_voice import API_ORIGIN as LIVE_API_ORIGIN, VOICES as LIVE_VOICES, build_live_voice_router  # noqa: E402
 
 # Per-IP rate limits for billable (Gemini-backed) endpoints. Override via env
 # as "count/seconds", e.g. ALGEBENCH_RATELIMIT_CHAT="10/60". Limits protect the
@@ -471,6 +472,7 @@ _tts_rate_limit = rate_limit_dependency(limiter_from_env("ALGEBENCH_RATELIMIT_TT
 # expert endpoint). The backend is shared by many clients, so this is per-IP,
 # never a global cap.
 _agentic_rate_limit = rate_limit_dependency(limiter_from_env("ALGEBENCH_RATELIMIT_AGENTIC", 60, 60))
+_live_rate_limit = rate_limit_dependency(limiter_from_env("ALGEBENCH_RATELIMIT_LIVE", 6, 60))
 
 
 # --- Expert framework: lazy one-time DSPy config + registry discovery --------
@@ -980,14 +982,16 @@ FAVICON_SVG = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
 </svg>'''
 
 
-def generate_html(debug=False, skip_tour=False):
-    """Read index.html and inject the debug + skip-tour flags."""
+def generate_html(debug=False, skip_tour=False, live_voice=False):
+    """Read index.html and inject the debug, skip-tour and live-voice flags."""
     debug_mode_js = "true" if debug else "false"
     skip_tour_js = "true" if skip_tour else "false"
     with open(index_html_path, 'r') as f:
         return (f.read()
                 .replace('__DEBUG_MODE__', debug_mode_js)
                 .replace('__SKIP_TOUR__', skip_tour_js)
+                # The voices to choose from; none: no live voice, and no button.
+                .replace('__LIVE_VOICE__', " ".join(LIVE_VOICES) if live_voice else "")
                 .replace('__APP_VERSION__', get_app_version()))
 
 # Only what this module USES. The per-declaration names it also imported were
@@ -1784,13 +1788,18 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
                tts_min_sentence_chars_growth=None, tts_chunk_timeout=None,
                tts_max_retries=None, tts_retry_delay=None, tts_style=None,
                tts_live=True, tts_output_file=None, tts_realtime=None,
-               prove_home=False):
+               prove_home=False, live_voice=False):
     """Build and return the AlgeBench FastAPI (ASGI) application.
 
     ``prove_home=True`` (the ``--prove`` launch flag) makes ``/`` redirect to
     the ``/prove`` proof browser — that launch mode exists to browse proofs, and
     hosts that always open the root (e.g. the IDE preview pane) would otherwise
     land on the main app. ``/index.html`` still serves the main app either way.
+
+    ``live_voice=True`` (the ``--live-voice`` launch flag) adds the live voice:
+    its button in the status bar, its session endpoints and the ``/live-lab``
+    trial page, for this machine only. Without it none of them exists. See
+    backend/live_voice.py.
 
     All routes are registered here so the app can be served either by an
     external ASGI server (``uvicorn backend.asgi:app``) or by
@@ -1972,7 +1981,7 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
         # Read fresh on each request so edits to index.html are picked up
         # without a server restart (same pattern as /style.css, /*.js).
         return HTMLResponse(
-            content=generate_html(debug=debug, skip_tour=skip_tour),
+            content=generate_html(debug=debug, skip_tour=skip_tour, live_voice=live_voice),
             headers={
                 "Cache-Control": "no-cache, no-store, must-revalidate",
                 "Content-Security-Policy": (
@@ -1981,7 +1990,8 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
                     "style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
                     "font-src 'self' https://cdn.jsdelivr.net data:; "
                     "img-src 'self' data: blob:; "
-                    "connect-src 'self'"
+                    # The live voice connects the browser to Google itself.
+                    "connect-src 'self'" + (f" {LIVE_API_ORIGIN}" if live_voice else "")
                 ),
             }
         )
@@ -2046,6 +2056,12 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
 
     # Code panel analysis (variables and their spans) — see backend/code_intel/.
     fastapp.include_router(build_code_router())
+
+    if live_voice:
+        fastapp.include_router(build_live_voice_router(
+            static_dir=static_dir, get_api_key=lambda: GEMINI_API_KEY,
+            get_app_version=get_app_version, rate_limit=_live_rate_limit,
+        ))
 
     @fastapp.get("/chat.js")
     async def get_chat_js():
@@ -2995,7 +3011,7 @@ def serve_and_open(initial_scene_path=None, port=DEFAULT_PORT, json_output=False
                    tts_min_sentence_chars_growth=None, tts_chunk_timeout=None,
                    tts_max_retries=None, tts_retry_delay=None, tts_style=None,
                    tts_live=True, tts_output_file=None, tts_realtime=None,
-                   server_only=False, open_prove=False):
+                   server_only=False, open_prove=False, live_voice=False):
     """Serve the AlgeBench viewer and optionally open in browser.
 
     ``tts_realtime=None`` defers to ``create_app``'s env-var resolution
@@ -3017,6 +3033,7 @@ def serve_and_open(initial_scene_path=None, port=DEFAULT_PORT, json_output=False
         tts_output_file=tts_output_file,
         tts_realtime=tts_realtime,
         prove_home=open_prove,
+        live_voice=live_voice,
     )
 
     # ---- Start uvicorn in a background thread ----
@@ -3181,6 +3198,10 @@ Examples:
                         help='Suppress the auto-offered guided tour (Coach overlay) — handy for local '
                              'debugging. When omitted, falls back to the ALGEBENCH_SKIP_TOUR env var.')
 
+    parser.add_argument('--live-voice', action='store_true', default=False,
+                        help='Enable the experimental live voice: a Talk live button in the status bar, and a trial page '
+                             'at /live-lab (Gemini Live Duplex, billed per connected minute). This computer only.')
+
     args = parser.parse_args()
 
     # App-logger setup now lives in create_app() (so the uvicorn/asgi entrypoint
@@ -3260,6 +3281,7 @@ Examples:
         tts_realtime=not args.tts_buffered,
         server_only=args.server_only,
         open_prove=args.prove,
+        live_voice=args.live_voice,
     )
 
 

@@ -2191,6 +2191,24 @@ function pinchZoomStartRelative(logFactor: number): void {
     if (!zoomSmoother.settled) srZoomLoop.kick();
 }
 
+/** Apply a relative zoom to the current orbit, preserving the point being viewed.
+ * Return the actual magnification after OrbitControls has applied its limits. */
+export function zoomCurrentView(factor: number): number | null {
+    const cam = cameraState.camera, ctrl = cameraState.controls;
+    if (!cam || !ctrl || cameraState.cameraAnimating || !Number.isFinite(factor) || factor <= 0) return null;
+    const size = () => cam.isOrthographicCamera ? 1 / (cam.zoom || 1) : cam.position.distanceTo(ctrl.target);
+    const before = size();
+    if (!(before > 0) || !Number.isFinite(before / factor) || before / factor === 0) return null;
+    dropLingeringBall();
+    deactivateFollowCam();
+    deactivateExprCamera();
+    document.querySelectorAll("#camera-buttons .cam-btn.active").forEach(b => b.classList.remove("active"));
+    haltSmoothedZoom();
+    applyZoomFactor(factor);
+    const actual = before / size();
+    return Number.isFinite(actual) ? actual : null;
+}
+
 /** Scale the view by `factor` (>1 zooms in). False when a limit clamped it. */
 function applyZoomFactor(factor: number): boolean {
     if (!cameraState.camera || !cameraState.controls) return false;
@@ -2463,6 +2481,7 @@ export function buildCameraButtons(spec: CameraScene | null | undefined): void {
         const btn = document.createElement('button');
         btn.className = 'cam-btn';
         btn.dataset.view = key;
+        btn.dataset.viewName = v.name;
         // Cast, not `|| ''`: assigning undefined sets the attribute to the
         // string "undefined", which is what the JS did.
         btn.title = v.description || v.name;

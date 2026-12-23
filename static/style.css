@@ -8350,3 +8350,28 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .code-animation-pending { display: flex; align-items: center; gap: 8px; padding: 10px 8px; }
 .code-animation-pending .chat-loading { padding: 4px 2px !important; }
 .code-animation-pending-label { color: var(--text-muted, #9aa3ad); font-size: 12px; }
+
+/* The live voice's chip (src/live-voice/button.ts), beside the session strip: a button while off, a chip while on. */
+#status-bar .live-chip { --chip: #3fc48a; font-family: var(--font-sans, inherit); font-size: 10.5px; margin: 0 8px 0 0; padding-right: 7px; cursor: pointer; user-select: none; }
+#status-bar .live-chip:hover, #status-bar .live-chip:focus-within { background: color-mix(in srgb, var(--chip) 24%, transparent); }
+.live-chip[data-state="idle"] { opacity: .8; }
+.live-chip[data-state="idle"]:hover { opacity: 1; }
+#status-bar .live-chip:not([data-state="idle"]) { padding-right: 3px; }
+.live-chip[data-state="live"] { background: color-mix(in srgb, var(--chip) 30%, transparent); font-weight: 600; }
+.live-chip[data-state="live"] .participant-dot { opacity: 1; }
+.live-chip[data-asleep="true"] { opacity: .75; }
+.live-chip[data-state="connecting"] .participant-dot, .live-chip[data-state="ending"] .participant-dot { animation: participant-talk 0.9s ease-in-out infinite; }
+.live-chip .participant-dot { cursor: inherit; }
+.live-chip .live-note { max-width: 180px; overflow: hidden; text-overflow: ellipsis; opacity: .8; font-weight: 400; }
+.live-chip .live-note:empty { display: none; }
+#status-bar .live-chip [hidden] { display: none; }
+.live-popover { width: 250px; box-sizing: border-box; max-height: calc(100vh - 16px); overflow: auto; }
+.live-head { margin: -12px -12px 0; padding: 12px 12px 4px; cursor: move; touch-action: none; user-select: none; }
+.live-popover.wide { width: min(620px, calc(100vw - 16px)); }
+.live-told { font-size: 0.78em; }
+.live-told summary { cursor: pointer; opacity: .8; }
+.live-told-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 50vh; overflow: auto; }
+.live-told img { display: block; max-width: 100%; margin: 4px 0; border-radius: 7px; }
+.live-told pre { margin: 4px 0; padding: 8px; font: 11px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--text-color) 6%, transparent); border-radius: 7px; user-select: text; }
+.live-popover .live-status { font-size: 0.78em; line-height: 1.4; }
+.live-popover .live-end { border-color: #ff5a4e; background: color-mix(in srgb, #ff5a4e 18%, transparent); }

@@ -213,9 +213,11 @@ export function setMuted(id: string, muted: boolean): void {
 
 // ── The presenter, and who stands in for it ──
 
-/** Whether the learner muted the presenter (the chat's own voice). Like a participant's mute, it changes only what
- *  is generated next. */
+/** Whether the learner muted the presenter's own voice. */
 export const presenterMuted = () => presenterOff;
+
+/** Check after resolving a stand-in, so muting the presenter leaves guest voices alone. */
+export const presenterSpeechMuted = (speaker?: string) => presenterOff && (!speaker || speaker === 'presenter');
 
 /** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
 export function setPresenterMuted(muted: boolean): void {
@@ -226,7 +228,7 @@ export function setPresenterMuted(muted: boolean): void {
 
 /** Who presents among `cast` (by default, the session now): null for the presenter itself, or, the presenter muted,
  *  the first unmuted participant, who then says the presenter's lines in its own character and voice (it is no
- *  longer a separate voice beside it). With no one unmuted, the presenter presents, muted or not: someone must. */
+ *  longer a separate voice beside it). Without a stand-in the muted presenter contributes text only. */
 export function lead(cast: readonly Participant[] = session): Participant | null {
     if (!presenterOff) return null;
     const p = cast.find(x => !x.muted);

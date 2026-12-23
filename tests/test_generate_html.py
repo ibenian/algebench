@@ -42,6 +42,7 @@ def test_no_placeholder_leftovers():
             html = generate_html(debug=debug, skip_tour=skip_tour)
             assert '__DEBUG_MODE__' not in html
             assert '__SKIP_TOUR__' not in html
+            assert '__LIVE_VOICE__' not in html
             assert '__APP_VERSION__' not in html
 
 
