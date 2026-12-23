@@ -30,7 +30,8 @@ export function rimLighting(
           #ifdef USE_INSTANCING
             hullLocal = instanceMatrix * hullLocal;
           #endif
-          hullPoint = (modelMatrix * hullLocal).xyz / length(modelMatrix[0].xyz);`,
+          hullPoint = (modelMatrix * hullLocal).xyz / length(modelMatrix[0].xyz);
+          hullPoint.z -= originZ;`,
           );
         shader.fragmentShader =
           `

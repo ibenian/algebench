@@ -11,6 +11,7 @@ import type {
 } from "three";
 
 import {
+  detailPixelScale,
   flightPanel,
   fitDistance,
   enclosingBounds,
@@ -35,6 +36,8 @@ export type VisualObject = {
   root: Object3D;
   available(): boolean;
   update(interior: number): void;
+  // Eye position in model coordinates, after flight and orbit controls.
+  detail?(x: number, y: number, z: number, pixelScale: number, parallel: boolean): void;
   bounds(): Sphere;
   flight?: FlightSet;
   sky?: Sky;
@@ -65,7 +68,12 @@ export function createViewer(environment: { value: Texture | null }) {
     world,
     renderer() {
       if (!renderer) {
-        renderer = new THREE.WebGLRenderer({ antialias: true });
+        // A walker sees centimetre-scale trim across a kilometre-wide drum.
+        // Perspective depth with a 35 mm near plane loses metres at that range.
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          logarithmicDepthBuffer: true,
+        });
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       }
@@ -190,6 +198,7 @@ export function mountViewer(
     return { center: new THREE.Vector3(x, y, z), radius };
   }
   const focus = new THREE.Vector3();
+  const eye = new THREE.Vector3();
   const models = new THREE.Group();
   models.scale.setScalar(unit);
   world.add(models);
@@ -202,6 +211,7 @@ export function mountViewer(
     progress = 0,
     last = 0,
     offset = 0,
+    previousOffset = 0,
     yaw = 0,
     pitch = 0;
   const camera = new THREE.PerspectiveCamera(),
@@ -211,7 +221,7 @@ export function mountViewer(
     route = owner;
     preset = view;
     keys.clear();
-    offset = view.distance ?? 0;
+    previousOffset = offset = view.distance ?? 0;
     yaw = view.yaw ?? 0;
     pitch = view.pitch ?? 0;
   });
@@ -330,6 +340,7 @@ export function mountViewer(
   const before = scene.onBeforeRender,
     after = scene.onAfterRender;
   let changed = false;
+  let scienceLayers: number | undefined;
   // Render both passes with identical matrices. Restore the lesson camera
   // before OrbitControls, follow cameras or any other consumers see it.
   scene.onBeforeRender = function (...args) {
@@ -409,7 +420,7 @@ export function mountViewer(
       object.update(object === route ? progress : 0);
     fit.disabled = progress > 0;
     const message = flight
-      ? "W/S or scroll · Drag to look · Esc to exit"
+      ? preset?.hint?.() ?? "W/S or scroll · Drag to look · Esc to exit"
       : preferredXRay
         ? (visible.find((o) => o.xrayHint)?.xrayHint ?? "")
         : "";
@@ -417,6 +428,8 @@ export function mountViewer(
     if (progress > 0 && route && preset) {
       offset += (Number(keys.has("w")) - Number(keys.has("s"))) * dt * 6;
       yaw += (Number(keys.has("d")) - Number(keys.has("a"))) * dt;
+      if (preset.constrain) offset = preset.constrain(offset, previousOffset);
+      previousOffset = offset;
       const frame = preset.path(offset);
       route.root.updateWorldMatrix(true, false);
       const matrix = route.root.matrixWorld;
@@ -454,6 +467,8 @@ export function mountViewer(
       source.matrixWorldInverse.copy(camera.matrixWorldInverse);
       source.projectionMatrix.copy(camera.projectionMatrix);
     }
+    // Even at full X-Ray, the scientific scene needs the current flight pose.
+    if (opacity === 0) return;
     camera.matrixAutoUpdate = false;
     camera.matrix.copy(source.matrixWorld);
     camera.matrixWorldNeedsUpdate = true;
@@ -467,6 +482,13 @@ export function mountViewer(
       h,
     );
     // Cached variants and rebuilt batches can enter the scene at any frame.
+    eye.setFromMatrixPosition(source.matrixWorld).divideScalar(unit);
+    const projection = source.projectionMatrix.elements;
+    const parallel = projection[15] === 1;
+    const pixelScale = detailPixelScale(
+      h, state.renderer?.getPixelRatio() ?? 1, projection[5] ?? 1, parallel, unit,
+    );
+    for (const object of visible) object.detail?.(eye.x, eye.y, eye.z, pixelScale, parallel);
     models.updateMatrixWorld(true);
     // Keep the hull in the shadow pass. Gaps in the end plates admit
     // sunlight only when the rotating windows face the shared light.
@@ -479,7 +501,6 @@ export function mountViewer(
     const shadowBounds = modelBounds(visible);
     const extent = Math.max(unit, shadowBounds.radius);
     focus.copy(state.controls?.target ?? shadowBounds.center);
-    const projection = source.projectionMatrix.elements;
     let radius = detailRadius(extent, unit, source.position.distanceTo(focus),
       projection[0] ?? 1, projection[5] ?? 1, projection[15] === 1);
     if (radius >= extent) focus.copy(shadowBounds.center);
@@ -503,8 +524,18 @@ export function mountViewer(
     assets.bloom(w, h);
 
     camera.matrixAutoUpdate = true;
+    // The second canvas is opaque only once the mode transition has ended.
+    // Keep the scientific animation running but omit its hidden draw calls.
+    if (opacity === 1) {
+      scienceLayers = source.layers.mask;
+      source.layers.disableAll();
+    }
   };
   scene.onAfterRender = function (...args) {
+    if (scienceLayers !== undefined) {
+      args[2].layers.mask = scienceLayers;
+      scienceLayers = undefined;
+    }
     if (changed) {
       const source = args[2];
       source.matrixWorld.copy(saved.matrixWorld);

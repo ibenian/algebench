@@ -172,13 +172,18 @@ const shade: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
 
 // Per-lesson cache. Radius changes replace geometry and materials but keep
 // their maps alive until the lesson is unloaded.
-export function surfaceLibrary() {
-  const environment: { value: import("three").Texture | null } = { value: null };
+// Shift local lighting into a disk's frame without duplicating its textures.
+export function surfaceLibrary(originZ = 0, shared = {
+  environment: { value: null as import("three").Texture | null },
+  textures: new Map<string, import("three").CanvasTexture>(),
+}) {
+  const {environment, textures} = shared;
   const compile: MeshStandardMaterial["onBeforeCompile"] = (shader, renderer) => {
     shader.uniforms.reflectionSky = environment;
+    shader.uniforms.originZ = { value: originZ };
+    shader.vertexShader = "uniform float originZ;\n" + shader.vertexShader;
     shade(shader, renderer);
   };
-  const textures = new Map<string, import("three").CanvasTexture>();
   function map(name: string, paint: (ctx: CanvasRenderingContext2D) => void) {
     const existing = textures.get(name);
     if (existing) return existing;
@@ -203,6 +208,7 @@ export function surfaceLibrary() {
     return material;
   }
   return {
+    atZ: (z: number) => surfaceLibrary(z, shared),
     environment,
     paintedMetal: () => {
       const material = new THREE.MeshPhongMaterial({

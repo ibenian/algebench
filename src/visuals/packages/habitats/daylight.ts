@@ -23,7 +23,8 @@ export function drumDaylight(radius: number, bays: number) {
           #ifdef USE_INSTANCING
             local = instanceMatrix * local;
           #endif
-          drumPoint = (modelMatrix * local).xyz / length(modelMatrix[0].xyz);`,
+          drumPoint = (modelMatrix * local).xyz / length(modelMatrix[0].xyz);
+          drumPoint.z -= originZ;`,
           );
         shader.fragmentShader =
           `varying vec3 drumPoint;

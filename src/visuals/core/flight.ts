@@ -1,10 +1,23 @@
 import type { Vector3 } from "three";
 
+// Select geometry by displayed size, independent of backing-buffer density.
+// Perspective callers divide by distance in model metres. Orthographic
+// projection already includes distance, but needs the model-to-world scale.
+export function detailPixelScale(
+  bufferHeight: number, pixelRatio: number, projectionY: number,
+  parallel: boolean, unit: number,
+) {
+  return 0.5 * (bufferHeight / pixelRatio) * Math.abs(projectionY) * (parallel ? unit : 1);
+}
+
 // Distances and sampled frames are local to the model. Presets stay stable
 // while their path functions read the current simulation on each frame.
 export type FlightCamera = {
   name: string;
   path(distance: number): { point: Vector3; up: Vector3; forward: Vector3 };
+  /** Constrain travel across barriers using the previous valid position. */
+  constrain?(distance: number, previous: number): number;
+  hint?(): string;
   follow?: boolean;
   /** Focus shadow resolution on nearby surfaces inside an enclosed model. */
   interior?: boolean;

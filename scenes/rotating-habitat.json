@@ -1516,6 +1516,1344 @@
           ]
         }
       ]
+    },
+    {
+      "id": "multi-ring",
+      "title": "Multi-ring habitat",
+      "description": "Build three coaxial disks and balance their angular momentum while matching floor gravity.",
+      "prompt": "Compare cyan A with orange B and violet C. Distinguish signed angular momentum from positive energy. All rates are prescribed. Ask why a stopped disk changes the balance.",
+      "markdown": "## Three disks on one spine\n\nThe center disk A sits at $z=0$. B and C sit 200 m to either side. Each disk carries three floors at $r$, $r/3$ and $r/6$, a depot and a radial railway. The spine stays still. Independent bearings let each disk turn at its own rate.\n\nFor signed RPM $n$, $\\omega=2\\pi n/60$. At steady spin a standing occupant feels $\\omega^2r/9.81$ in Earth gravities. Walking at signed speed $v$ relative to the floor changes the load to $(\\omega r+v)^2/(9.81r)$. Positive walking follows the positive angular direction on every disk.\n\n## Why these radii?\n\nAssume equal mass per unit circumference and similar radial mass distributions. Each side disk has radius $qR$ and inertia $q^3I_A$. Matching gravity requires $\\omega_B=\\omega_C=-\\omega_A/\\sqrt q$. Each then contributes $-q^{5/2}$ times A’s angular momentum. Choosing $q=2^{-2/5}$ makes that exactly $-1/2$. Each side factor multiplies its own reference rate of $-0.90/\\sqrt q$ RPM. Changing A alone leaves both sides turning. To balance after changing A, set both factors to A’s RPM divided by 0.90. C also scales by the fraction retained for service.\n\n## What the gauges mean\n\n$H=\\sum I_i\\omega_i$ measures axial angular momentum. $E=\\tfrac12\\sum I_i\\omega_i^2$ measures spin energy. Both use A alone at +0.90 RPM at the selected radius as their reference. The gauges omit the moving payload. A mass $m$ moving from the collar to the rim adds $m(R^2-10^2)$ to A’s inertia in SI units.\n\nSlider changes compare prescribed speeds. A real drive must exchange momentum with another rotor or an external system to keep the spine stationary. A balanced reading leaves open questions about bending, resonance and bearing wear. The transfer animation illustrates the route and dwell, leaving out the speed-matching mechanism.\n\n## Where should a ship dock?\n\nUse the Side view. The disk centers are 200 m apart. Two 25 m rim half-widths leave about 150 m between rim faces. Near the freight decks, a loaded shuttle reaches about 35.4 m from one disk and the next terminal reaches 45.5 m toward it. That leaves about 119 m between their swept envelopes.\n\nThe end dock projects 100 m beyond B’s center plane. Approaching along the spine avoids the rotating gap and gives a departing ship a direct path away. A real design would need a vehicle-specific [approach corridor and abort plan](https://www.nasa.gov/wp-content/uploads/2018/04/iss-operating_an_outpost-tagged.pdf#page=273), plume checks and allowances for motion and navigation error.\n\n## Travel between hubs\n\nThe stationary tube runs from the end dock through B, A and C. In **Realistic → Fly-through**, pick **Spine · Tube A**. W moves toward C and S toward B. The handrails mark a crew passage around the central cargo lane. The lighting changes from orange to cyan to violet at the boundaries.\n\nFrom the transfer step, set **Seal B** or **Seal C** to 1 to close that side’s bulkhead. Closing both isolates the center section. A red cross marks a closed hatch. Green rings mark an open one. The B closure selects a scenario with the capsule parked at the dock and the rail car at the collar. As cargo moves outward at constant RPM, the drive must supply angular momentum.\n\nThese are illustrative isolation states. The model omits air pressure, leak detection, evacuation, pressure equalization and the transfer locks between the stationary tube and spinning disks.\n\n## Why reversing a disk cannot rule out a flip\n\nImagine tossing a book with a slight wobble. In free flight, rotation about the axis with the middle of its three principal moments of inertia is unstable. The book can flip repeatedly even as its angular momentum stays fixed in space. This is the **Dzhanibekov effect**.\n\nFor comparison, lock all three disks together and concentrate their masses at their outer rims. Let A have mass $M$, each side have mass $qM$, and the spacing be $d=200$ m. Ignore the spine and cargo. The moments about the spine and the two perpendicular axes through the center are\n\n$I_z=MR^2(1+2q^3)$\n\n$I_x=I_y=\\tfrac12 I_z+2qMd^2.$\n\nAt $R=1000$ m, $I_z/I_x\\approx1.88$. The spine has the largest moment. Try reducing the radius to 500 m. The ratio falls because the spacing stays fixed. Reversing B leaves this ratio unchanged because mass stays in place.\n\nThe actual disks can turn independently. Predicting a wobble requires modeling the bearings, spine flexibility, cargo distribution and attitude controls together. **This scene holds the axis fixed**, so the absence of a visible flip tells us nothing about the real station’s stability.\n\n[MIT on intermediate-axis instability](https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/5e1d8699338146e5127080b880b906d6_MIT16_07F09_Lec28.pdf#page=5) · [Station dynamics study, section 6](https://ntrs.nasa.gov/api/citations/19880017013/downloads/19880017013.pdf#page=162) · [ISS rotary joint maintenance](https://ntrs.nasa.gov/citations/20150003053)",
+      "functions": [
+        {"name":"sideScale","args":[],"expr":"pow(2,-2/5)"},
+        {"name":"spinSymbol","args":["i"],"expr":"i > 0 ? \"↺\" : (i < 0 ? \"↻\" : \"–\")"},
+        {"name":"hoopRatio","args":[],"expr":"(1+2*inertiaRatio(2))/(0.5+inertiaRatio(2)+2*sideScale()*pow(200/R,2))"},
+        {"name":"rotorRadius","args":["i"],"expr":"i == 1 ? R : R*sideScale()"},
+        {"name":"rotorRate","args":["i"],"expr":"i == 1 ? rpm : -0.9*(i == 2 ? bRate : cRate*service)/sqrt(sideScale())"},
+        {"name":"rotorPhase","args":["i","secs"],"expr":"spinPhase(i,rotorRate(i),secs)"},
+        {"name":"rimSpeed","args":["i"],"expr":"PI*rotorRate(i)*rotorRadius(i)/30"},
+        {"name":"standingG","args":["i"],"expr":"pow(rimSpeed(i),2)/(9.81*rotorRadius(i))"},
+        {"name":"walkerG","args":["i"],"expr":"pow(rimSpeed(i)+v_walk,2)/(9.81*rotorRadius(i))"},
+        {"name":"inertiaRatio","args":["i"],"expr":"pow(rotorRadius(i)/R,3)"},
+        {"name":"spinH","args":["i"],"expr":"inertiaRatio(i)*rotorRate(i)/0.9"},
+        {"name":"spinE","args":["i"],"expr":"inertiaRatio(i)*pow(rotorRate(i)/0.9,2)"},
+        {"name":"freightRadius","args":["rad"],"expr":"rad/6-12-18*(rad-300)/700"},
+        {"name":"ramp","args":["arg"],"expr":"(1-cos(PI*min(1,max(0,arg))))/2"},
+        {"name":"hatchState","args":["closed"],"expr":"closed == 1 ? \"SEALED\" : \"open\""},
+        {"name":"tripZ","args":["secs"],"expr":"sealB == 1 ? -285 : -285+317*(ramp(mod(secs,96)/16)-ramp((mod(secs,96)-84)/12))+(sealC == 1 ? 0 : 168*(ramp((mod(secs,96)-22)/26)-ramp((mod(secs,96)-54)/26)))"},
+        {"name":"sideCar","args":["i","secs"],"expr":"10+(rotorRadius(i)-10)*(1-cos(PI*secs/48))/2"},
+        {"name":"carRadius","args":["secs"],"expr":"sealB == 1 ? 10 : 10+(R-10)*(ramp((mod(secs,96)-22)/26)-ramp((mod(secs,96)-54)/26))"}
+      ],
+      "range": [[-1100,1100],[-1100,1100],[-1100,1100]],
+      "camera": {"position":[1430,-1560,1060],"target":[0,0,0],"up":[0,0,1]},
+      "starfield": {"enabled":true,"count":1200,"radiusMin":21000,"radiusMax":47500,"size":1.8,"opacity":0.9,"color":"#d7e3ff","twinkle":0.35},
+      "views": [
+        {"name":"Overview","position":[1430,-1560,1060],"target":[0,0,0],"up":[0,0,1]},
+        {"name":"Axial","position":[0,0,2290],"target":[0,0,0],"up":[0,1,0]},
+        {"name":"Side","position":[2200,0,0],"target":[0,0,0],"up":[0,0,1]},
+        {"name":"Transfer","position":[490,-440,115],"target":[0,0,-30],"up":[0,0,1]},
+        {"name":"Collar","position":[78,-66,59],"target":[0,0,32],"up":[0,0,1]}
+      ],
+      "elements": [
+        {"id":"deep_space_bg","type":"skybox","style":"gradient","topColor":"#102040","bottomColor":"#01040b","starCount":1400,"starColor":"#dfe9ff","starMinSize":0.5,"starMaxSize":2.2},
+        {"id":"_mathbox_init","type":"grid","plane":"xy","opacity":0,"divisions":1},
+        {"id":"spine","type":"animated_cylinder","fromExpr":["0","0","-300"],"expr":["0","0","260"],"radius":6,"color":"#d8ecff","openEnded":true,"opacity":0.36,"radialSegments":48}
+      ],
+      "proof": [
+        {
+          "id": "counter-rotation-balance",
+          "title": "Balance three spinning disks",
+          "technique": "direct",
+          "techniqueHint": "A thin hoop of mass M has every mass element at radius R. Multiply its inertia by its signed angular velocity.",
+          "goal": "Find the side radius ratio $q$ that cancels angular momentum while matching rim gravity.",
+          "prompt": "Find the side radius ratio $q$ that cancels angular momentum while matching rim gravity.",
+          "steps": [
+            {
+              "id": "reference",
+              "type": "given",
+              "label": "Choose A as the reference",
+              "math": "H_A=\\htmlClass{hl-focus}{MR^2}\\omega_A",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Axial inertia of the center hoop"
+                }
+              },
+              "justification": "A thin hoop of mass M has every mass element at radius R. Multiply its inertia by its signed angular velocity.",
+              "explanation": "Use the default nonzero speed of A. Positive spin points along the spine toward C.",
+              "sceneStep": 1,
+              "tags": [
+                "given"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"H_A = MR^2\\omega_A"},{"id":"H_A","type":"scalar","latex":"H_{A}","subexpr":"H_{A}"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"M R^{2} \\omega_{A}"},{"id":"M","type":"scalar","latex":"M","subexpr":"M"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"R^{2} \\omega_{A}"},{"id":"__power_4","type":"operator","op":"power","exponent":"2","subexpr":"R^{2}"},{"id":"R","type":"scalar","latex":"R","subexpr":"R"},{"id":"omega_A","type":"scalar","latex":"\\omega_{A}","subexpr":"\\omega_{A}"}],"edges":[{"from":"H_A","to":"__equals_1"},{"from":"M","to":"__multiply_2","semantic":"direct","weight":1},{"from":"R","to":"__power_4"},{"from":"__power_4","to":"__multiply_3","semantic":"direct","weight":1},{"from":"omega_A","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__multiply_3","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "side-inertia",
+              "type": "step",
+              "label": "Shrink mass and radius together",
+              "math": "I_B=(qM)(qR)^2=\\htmlClass{hl-focus}{q^3} I_A",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "One mass factor and two radius factors"
+                }
+              },
+              "justification": "Equal mass per metre of circumference makes the side mass proportional to radius.",
+              "explanation": "Take q positive. Disk C will have the same dimensions as B.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"I_B","type":"scalar","latex":"I_{B}","subexpr":"I_B"},{"id":"s1___multiply_1","type":"operator","op":"multiply","subexpr":"(qM)(qR)^2"},{"id":"s1___multiply_2","type":"operator","op":"multiply","subexpr":"q M"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"M","type":"scalar","latex":"M","subexpr":"M"},{"id":"s1___power_3","type":"operator","op":"power","exponent":"2","subexpr":"\\left(R q\\right)^{2}"},{"id":"s1___multiply_4","type":"operator","op":"multiply","subexpr":"q R"},{"id":"R","type":"scalar","latex":"R","subexpr":"R"},{"id":"s2___multiply_1","type":"operator","op":"multiply","subexpr":"q^3 I_A"},{"id":"s2___power_2","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}","description":"One mass factor and two radius factors","color":"yellow","highlight":"focus"},{"id":"I_A","type":"scalar","latex":"I_{A}","subexpr":"I_{A}"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"I_B = (qM)(qR)^2 = q^3 I_A"}],"edges":[{"from":"q","to":"s1___multiply_2"},{"from":"M","to":"s1___multiply_2"},{"from":"s1___multiply_2","to":"s1___multiply_1"},{"from":"q","to":"s1___multiply_4"},{"from":"R","to":"s1___multiply_4"},{"from":"s1___multiply_4","to":"s1___power_3"},{"from":"s1___power_3","to":"s1___multiply_1"},{"from":"q","to":"s2___power_2"},{"from":"s2___power_2","to":"s2___multiply_1"},{"from":"I_A","to":"s2___multiply_1"},{"from":"I_B","to":"__equals_1"},{"from":"s1___multiply_1","to":"__equals_1"},{"from":"s2___multiply_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "match-rims",
+              "type": "step",
+              "label": "Match gravity with opposite spin",
+              "math": "\\omega_B=\\htmlClass{hl-focus}{-\\frac{\\omega_A}{\\sqrt{q}}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "The counter-rotating solution"
+                }
+              },
+              "justification": "Set $\\omega_B^2 qR=\\omega_A^2 R$ and choose the opposite sign after taking the square root.",
+              "explanation": "A smaller rim needs more turns per minute for the same acceleration.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"\\omega_B = -\\frac{\\omega_A}{\\sqrt{q}}"},{"id":"omega_B","type":"scalar","latex":"\\omega_{B}","subexpr":"\\omega_{B}"},{"id":"__negation_2","type":"operator","op":"negation","subexpr":"-\\omega_{A} \\frac{1}{\\sqrt{q}}"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"\\omega_{A} \\frac{1}{\\sqrt{q}}"},{"id":"omega_A","type":"scalar","latex":"\\omega_{A}","subexpr":"\\omega_{A}"},{"id":"__power_4","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\sqrt{q}}"},{"id":"__power_5","type":"operator","op":"power","exponent":"1/2","subexpr":"\\sqrt{q}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"}],"edges":[{"from":"omega_B","to":"__equals_1"},{"from":"omega_A","to":"__multiply_3","semantic":"direct","weight":1},{"from":"q","to":"__power_5"},{"from":"__power_5","to":"__power_4"},{"from":"__power_4","to":"__multiply_3"},{"from":"__multiply_3","to":"__negation_2"},{"from":"__negation_2","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "side-momentum",
+              "type": "step",
+              "label": "Combine inertia and speed",
+              "math": "\\frac{H_B}{H_A}=q^3\\left(-\\frac{1}{\\sqrt{q}}\\right)=\\htmlClass{hl-focus}{-q^{5/2}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Signed fraction carried by one side"
+                }
+              },
+              "justification": "Use the ratio of inertias times the ratio of angular velocities.",
+              "explanation": "The minus sign matters for momentum even though it drops out of gravity.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"s0___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{H_B}{H_A}"},{"id":"H_B","type":"scalar","latex":"H_{B}","subexpr":"H_{B}"},{"id":"s0___power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{H_{A}}"},{"id":"H_A","type":"scalar","latex":"H_{A}","subexpr":"H_{A}"},{"id":"s1___multiply_1","type":"operator","op":"multiply","subexpr":"q^3\\left(-\\frac{1}{\\sqrt{q}}\\right)"},{"id":"s1___power_2","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"s1___negation_3","type":"operator","op":"negation","subexpr":"-\\frac{1}{\\sqrt{q}}"},{"id":"s1___power_4","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\sqrt{q}}"},{"id":"s1___power_5","type":"operator","op":"power","exponent":"1/2","subexpr":"\\sqrt{q}"},{"id":"s2___negation_1","type":"operator","op":"negation","subexpr":"-q^{5/2}","description":"Signed fraction carried by one side","color":"yellow","highlight":"focus"},{"id":"s2___power_2","type":"operator","op":"power","subexpr":"q^{\\frac{5}{2}}"},{"id":"s2___multiply_3","type":"operator","op":"multiply","subexpr":"5 \\frac{1}{2}"},{"id":"s2___num_4","type":"number","label":"5","subexpr":"5"},{"id":"s2___power_5","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"s2___num_6","type":"number","label":"2","subexpr":"2"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"\\frac{H_B}{H_A} = q^3\\left(-\\frac{1}{\\sqrt{q}}\\right) = -q^{5/2}"}],"edges":[{"from":"H_B","to":"s0___multiply_1"},{"from":"H_A","to":"s0___power_2"},{"from":"s0___power_2","to":"s0___multiply_1"},{"from":"q","to":"s1___power_2"},{"from":"s1___power_2","to":"s1___multiply_1"},{"from":"q","to":"s1___power_5"},{"from":"s1___power_5","to":"s1___power_4"},{"from":"s1___power_4","to":"s1___negation_3"},{"from":"s1___negation_3","to":"s1___multiply_1"},{"from":"q","to":"s2___power_2"},{"from":"s2___num_4","to":"s2___multiply_3"},{"from":"s2___num_6","to":"s2___power_5"},{"from":"s2___power_5","to":"s2___multiply_3"},{"from":"s2___multiply_3","to":"s2___power_2"},{"from":"s2___power_2","to":"s2___negation_1"},{"from":"s0___multiply_1","to":"__equals_1"},{"from":"s1___multiply_1","to":"__equals_1"},{"from":"s2___negation_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "net-zero",
+              "type": "step",
+              "label": "Cancel A with two identical sides",
+              "math": "\\frac{H_A+H_B+H_C}{H_A}=1-\\htmlClass{hl-focus}{2q^{5/2}}=0",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Combined opposing momentum"
+                }
+              },
+              "justification": "Add the three signed axial components. Each side must remove half of A’s contribution.",
+              "explanation": "Use the default speed factors of 1 and keep C fully engaged.",
+              "sceneStep": 3,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"s0___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{H_A+H_B+H_C}{H_A}"},{"id":"s0___add_2","type":"operator","op":"add","subexpr":"H_{C} + H_{A} + H_{B}"},{"id":"s0___add_3","type":"operator","op":"add","subexpr":"H_{A} + H_{B}"},{"id":"H_A","type":"scalar","latex":"H_{A}","subexpr":"H_{A}"},{"id":"H_B","type":"scalar","latex":"H_{B}","subexpr":"H_{B}"},{"id":"H_C","type":"scalar","latex":"H_{C}","subexpr":"H_{C}"},{"id":"s0___power_4","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{H_{A}}"},{"id":"s1___add_1","type":"operator","op":"add","subexpr":"1-2q^{5/2}"},{"id":"s1___num_2","type":"number","label":"1","subexpr":"1"},{"id":"s1___negation_3","type":"operator","op":"negation","subexpr":"-q^{\\frac{5}{2}} 2"},{"id":"s1___multiply_4","type":"operator","op":"multiply","subexpr":"q^{\\frac{5}{2}} 2"},{"id":"s1___num_5","type":"number","label":"2","subexpr":"2"},{"id":"s1___power_6","type":"operator","op":"power","subexpr":"q^{\\frac{5}{2}}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"s1___multiply_7","type":"operator","op":"multiply","subexpr":"5 \\frac{1}{2}"},{"id":"s1___num_8","type":"number","label":"5","subexpr":"5"},{"id":"s1___power_9","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"s1___num_10","type":"number","label":"2","subexpr":"2"},{"id":"s2___num_1","type":"number","label":"0","subexpr":"0"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"\\frac{H_A+H_B+H_C}{H_A} = 1-2q^{5/2} = 0"}],"edges":[{"from":"H_A","to":"s0___add_3"},{"from":"H_B","to":"s0___add_3"},{"from":"s0___add_3","to":"s0___add_2"},{"from":"H_C","to":"s0___add_2"},{"from":"s0___add_2","to":"s0___multiply_1"},{"from":"H_A","to":"s0___power_4"},{"from":"s0___power_4","to":"s0___multiply_1"},{"from":"s1___num_2","to":"s1___add_1"},{"from":"s1___num_5","to":"s1___multiply_4"},{"from":"q","to":"s1___power_6"},{"from":"s1___num_8","to":"s1___multiply_7"},{"from":"s1___num_10","to":"s1___power_9"},{"from":"s1___power_9","to":"s1___multiply_7"},{"from":"s1___multiply_7","to":"s1___power_6"},{"from":"s1___power_6","to":"s1___multiply_4"},{"from":"s1___multiply_4","to":"s1___negation_3"},{"from":"s1___negation_3","to":"s1___add_1"},{"from":"s0___multiply_1","to":"__equals_1"},{"from":"s1___add_1","to":"__equals_1"},{"from":"s2___num_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "side-size",
+              "type": "conclusion",
+              "label": "Solve for the radius ratio",
+              "math": "q=\\htmlClass{hl-focus}{2^{-2/5}}\\approx 0.757858",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Unique positive radius ratio"
+                }
+              },
+              "justification": "Raise $q^{5/2}=1/2$ to the power $2/5$.",
+              "explanation": "At a center radius of 1 km, each side radius is about 758 m. Changing A alone breaks the speed relation.",
+              "sceneStep": 3,
+              "tags": [
+                "conclusion"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"s1___power_1","type":"operator","op":"power","subexpr":"2^{-2/5}","description":"Unique positive radius ratio","color":"yellow","highlight":"focus"},{"id":"s1___num_2","type":"number","label":"2","subexpr":"2"},{"id":"s1___multiply_3","type":"operator","op":"multiply","subexpr":"-2 \\frac{1}{5}"},{"id":"s1___num_4","type":"number","label":"-2","subexpr":"-2"},{"id":"s1___power_5","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{5}"},{"id":"s1___num_6","type":"number","label":"5","subexpr":"5"},{"id":"s2___num_1","type":"number","label":"0.757858","subexpr":"0.757858"},{"id":"__approximately_1","type":"operator","op":"approximately","subexpr":"q = 2^{-2/5} \\approx 0.757858"}],"edges":[{"from":"s1___num_2","to":"s1___power_1"},{"from":"s1___num_4","to":"s1___multiply_3"},{"from":"s1___num_6","to":"s1___power_5"},{"from":"s1___power_5","to":"s1___multiply_3"},{"from":"s1___multiply_3","to":"s1___power_1"},{"from":"q","to":"__approximately_1"},{"from":"s1___power_1","to":"__approximately_1"},{"from":"s2___num_1","to":"__approximately_1"}],"classification":{"kind":"algebraic"}}}
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "center-disk",
+          "title": "Spin the center disk",
+          "description": "Halve A’s speed from 0.90 to 0.45 RPM. Rim gravity falls to a quarter because it depends on speed squared. Angular momentum H falls to half because it depends directly on spin. Return A to 0.90 RPM.",
+          "prompt": "Use the three floors to compare radius and speed. Explain that H has a direction along the spine and the simulation holds that axis fixed.",
+          "add": [
+            {"id":"disk_a_collar","type":"animated_cylinder","fromExpr":["0","0","-34"],"expr":["0","0","34"],"radius":10,"color":"#55dfff","openEnded":true,"radialSegments":144,"opacity":0.93,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_a_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+0*PI/4)","10*sin(rotorPhase(1,t)+0*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+0*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+0*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+1*PI/4)","10*sin(rotorPhase(1,t)+1*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+1*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+1*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_2","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+2*PI/4)","10*sin(rotorPhase(1,t)+2*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+2*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+2*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_3","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+3*PI/4)","10*sin(rotorPhase(1,t)+3*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+3*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+3*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_floor_1","type":"animated_cylinder","fromExpr":["0","0","-25"],"expr":["0","0","25"],"radiusExpr":"rotorRadius(1)/1","color":"#55dfff","openEnded":true,"radialSegments":144,"opacity":0.44,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_a_edge_1","type":"parametric_curve","x":"rotorRadius(1)/1*cos(t)","y":"rotorRadius(1)/1*sin(t)","z":"25","samples":192,"width":2,"color":"#55dfff"},
+            {"id":"disk_a_floor_3","type":"animated_cylinder","fromExpr":["0","0","-25"],"expr":["0","0","25"],"radiusExpr":"rotorRadius(1)/3","color":"#55dfff","openEnded":true,"radialSegments":144,"opacity":0.58,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_a_edge_3","type":"parametric_curve","x":"rotorRadius(1)/3*cos(t)","y":"rotorRadius(1)/3*sin(t)","z":"25","samples":192,"width":2,"color":"#55dfff"},
+            {"id":"disk_a_floor_6","type":"animated_cylinder","fromExpr":["0","0","-25"],"expr":["0","0","25"],"radiusExpr":"rotorRadius(1)/6","color":"#55dfff","openEnded":true,"radialSegments":144,"opacity":0.58,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_a_edge_6","type":"parametric_curve","x":"rotorRadius(1)/6*cos(t)","y":"rotorRadius(1)/6*sin(t)","z":"25","samples":192,"width":2,"color":"#55dfff"},
+            {"id":"disk_a_freight","type":"animated_cylinder","fromExpr":["0","0","-21"],"expr":["0","0","21"],"radiusExpr":"freightRadius(rotorRadius(1))","color":"#b2d1ec","openEnded":false,"radialSegments":144,"opacity":0.48,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_a_rail","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t))","10*sin(rotorPhase(1,t))","32"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t))","rotorRadius(1)*sin(rotorPhase(1,t))","32"],"radius":4,"color":"#6fffc4"},
+            {"id":"disk_a_rim","type":"animated_point","expr":["rotorRadius(1)*cos(rotorPhase(1,t))","rotorRadius(1)*sin(rotorPhase(1,t))","0"],"color":"#55dfff","radius":7,"label":"A"},
+            {"id":"disk_a_walker","type":"animated_point","expr":["rotorRadius(1)*cos(rotorPhase(1,t)+spinPhase(4,30*v_walk/(PI*rotorRadius(1)),t))","rotorRadius(1)*sin(rotorPhase(1,t)+spinPhase(4,30*v_walk/(PI*rotorRadius(1)),t))","12.5"],"color":"#ffffff","radius":4},
+            {"id":"disk_a_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+0*PI/4)","-10*sin(rotorPhase(1,t)+0*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+0*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+0*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+1*PI/4)","-10*sin(rotorPhase(1,t)+1*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+1*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+1*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_2_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+2*PI/4)","-10*sin(rotorPhase(1,t)+2*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+2*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+2*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_3_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+3*PI/4)","-10*sin(rotorPhase(1,t)+3*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+3*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+3*PI/4)","0"],"radius":3,"color":"#9eb4cb"}
+          ],
+          "sliders": [
+            {"id":"R","label":"A · radius (m)","min":500,"max":1000,"step":5,"default":1000},
+            {"id":"rpm","label":"A · spin (RPM)","min":-2,"max":2,"step":0.01,"default":0.9},
+            {"id":"v_walk","label":"Walk speed (m/s)","min":-4,"max":4,"step":0.1,"default":0}
+          ],
+          "info": [
+            {"id":"panel_0","position":"top-left","content":"### Disk · RPM · rim gravity\\n**A**  {{toFixed(rotorRate(1),3)}} RPM · {{toFixed(standingG(1),3)}} g\\n---\\nH/H₀  **{{toFixed(round(1000*(spinH(1)))/1000,3)}}** · E/E₀  **{{toFixed(round(1000*(spinE(1)))/1000,3)}}**\\n---\\nMiddle {{toFixed(standingG(1)/3,3)}} g · Inner {{toFixed(standingG(1)/6,3)}} g\\nRim walker  {{toFixed(walkerG(1),3)}} g"}
+          ]
+        },
+        {
+          "id": "first-side",
+          "title": "Match gravity with disk B",
+          "description": "The smaller orange disk spins faster to match A’s rim gravity. Its opposite spin gives it negative angular momentum. At the defaults, B cancels half of A’s momentum while both rims still give 0.905 g.",
+          "prompt": "Explain why equal mass per metre of circumference and similar radial mass distributions give an inertia ratio of q cubed. Compare the two signed RPM readings.",
+          "add": [
+            {"id":"disk_b_collar","type":"animated_cylinder","fromExpr":["0","0","-234"],"expr":["0","0","-166"],"radius":10,"color":"#ffb85e","openEnded":true,"radialSegments":144,"opacity":0.93,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_b_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+0*PI/4)","10*sin(rotorPhase(2,t)+0*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+0*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+0*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+1*PI/4)","10*sin(rotorPhase(2,t)+1*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+1*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+1*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_2","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+2*PI/4)","10*sin(rotorPhase(2,t)+2*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+2*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+2*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_3","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+3*PI/4)","10*sin(rotorPhase(2,t)+3*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+3*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+3*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_floor_1","type":"animated_cylinder","fromExpr":["0","0","-225"],"expr":["0","0","-175"],"radiusExpr":"rotorRadius(2)/1","color":"#ffb85e","openEnded":true,"radialSegments":144,"opacity":0.44,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_b_edge_1","type":"parametric_curve","x":"rotorRadius(2)/1*cos(t)","y":"rotorRadius(2)/1*sin(t)","z":"-175","samples":192,"width":2,"color":"#ffb85e"},
+            {"id":"disk_b_floor_3","type":"animated_cylinder","fromExpr":["0","0","-225"],"expr":["0","0","-175"],"radiusExpr":"rotorRadius(2)/3","color":"#ffb85e","openEnded":true,"radialSegments":144,"opacity":0.58,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_b_edge_3","type":"parametric_curve","x":"rotorRadius(2)/3*cos(t)","y":"rotorRadius(2)/3*sin(t)","z":"-175","samples":192,"width":2,"color":"#ffb85e"},
+            {"id":"disk_b_floor_6","type":"animated_cylinder","fromExpr":["0","0","-225"],"expr":["0","0","-175"],"radiusExpr":"rotorRadius(2)/6","color":"#ffb85e","openEnded":true,"radialSegments":144,"opacity":0.58,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_b_edge_6","type":"parametric_curve","x":"rotorRadius(2)/6*cos(t)","y":"rotorRadius(2)/6*sin(t)","z":"-175","samples":192,"width":2,"color":"#ffb85e"},
+            {"id":"disk_b_freight","type":"animated_cylinder","fromExpr":["0","0","-221"],"expr":["0","0","-179"],"radiusExpr":"freightRadius(rotorRadius(2))","color":"#b2d1ec","openEnded":false,"radialSegments":144,"opacity":0.48,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_b_car","type":"animated_point","expr":["sideCar(2,t)*cos(rotorPhase(2,t))","sideCar(2,t)*sin(rotorPhase(2,t))","-168"],"color":"#ffb85e","radius":3,"label":"Car B"},
+            {"id":"disk_b_rail","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t))","10*sin(rotorPhase(2,t))","-168"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t))","rotorRadius(2)*sin(rotorPhase(2,t))","-168"],"radius":4,"color":"#6fffc4"},
+            {"id":"disk_b_rim","type":"animated_point","expr":["rotorRadius(2)*cos(rotorPhase(2,t))","rotorRadius(2)*sin(rotorPhase(2,t))","-200"],"color":"#ffb85e","radius":7,"label":"B"},
+            {"id":"disk_b_walker","type":"animated_point","expr":["rotorRadius(2)*cos(rotorPhase(2,t)+spinPhase(5,30*v_walk/(PI*rotorRadius(2)),t))","rotorRadius(2)*sin(rotorPhase(2,t)+spinPhase(5,30*v_walk/(PI*rotorRadius(2)),t))","-187.5"],"color":"#ffffff","radius":4},
+            {"id":"disk_b_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+0*PI/4)","-10*sin(rotorPhase(2,t)+0*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+0*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+0*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+1*PI/4)","-10*sin(rotorPhase(2,t)+1*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+1*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+1*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_2_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+2*PI/4)","-10*sin(rotorPhase(2,t)+2*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+2*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+2*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_3_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+3*PI/4)","-10*sin(rotorPhase(2,t)+3*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+3*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+3*PI/4)","-200"],"radius":3,"color":"#9eb4cb"}
+          ],
+          "sliders": [{"id":"bRate","label":"B · speed factor","min":-1,"max":1.5,"step":0.05,"default":1}],
+          "info": [
+            {"id":"panel_1","position":"top-left","content":"### Disk · RPM · rim gravity\\n**A**  {{toFixed(rotorRate(1),3)}} RPM · {{toFixed(standingG(1),3)}} g\\n**B**  {{toFixed(rotorRate(2),3)}} RPM · {{toFixed(standingG(2),3)}} g\\n---\\nH/H₀  **{{toFixed(round(1000*(spinH(1)+spinH(2)))/1000,3)}}** · E/E₀  **{{toFixed(round(1000*(spinE(1)+spinE(2)))/1000,3)}}**\\n---\\nB radius  {{toFixed(rotorRadius(2),1)}} m\\nB inertia  {{toFixed(inertiaRatio(2),3)}} × A"}
+          ]
+        },
+        {
+          "id": "second-side",
+          "title": "Balance the three disks",
+          "description": "At the defaults, B and C each cancel half of A’s angular momentum. The station is easier to turn, but it also has less gyroscopic resistance to a disturbance. Energy stays positive because each speed is squared.",
+          "prompt": "Explain why zero net rotor momentum reduces the torque needed to redirect the spin axis. Distinguish ease of steering from passive stability and bearing loads.",
+          "add": [
+            {"id":"disk_c_collar","type":"animated_cylinder","fromExpr":["0","0","166"],"expr":["0","0","234"],"radius":10,"color":"#cb9aff","openEnded":true,"radialSegments":144,"opacity":0.93,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_c_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+0*PI/4)","10*sin(rotorPhase(3,t)+0*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+0*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+0*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+1*PI/4)","10*sin(rotorPhase(3,t)+1*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+1*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+1*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_2","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+2*PI/4)","10*sin(rotorPhase(3,t)+2*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+2*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+2*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_3","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+3*PI/4)","10*sin(rotorPhase(3,t)+3*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+3*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+3*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_floor_1","type":"animated_cylinder","fromExpr":["0","0","175"],"expr":["0","0","225"],"radiusExpr":"rotorRadius(3)/1","color":"#cb9aff","openEnded":true,"radialSegments":144,"opacity":0.44,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_c_edge_1","type":"parametric_curve","x":"rotorRadius(3)/1*cos(t)","y":"rotorRadius(3)/1*sin(t)","z":"225","samples":192,"width":2,"color":"#cb9aff"},
+            {"id":"disk_c_floor_3","type":"animated_cylinder","fromExpr":["0","0","175"],"expr":["0","0","225"],"radiusExpr":"rotorRadius(3)/3","color":"#cb9aff","openEnded":true,"radialSegments":144,"opacity":0.58,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_c_edge_3","type":"parametric_curve","x":"rotorRadius(3)/3*cos(t)","y":"rotorRadius(3)/3*sin(t)","z":"225","samples":192,"width":2,"color":"#cb9aff"},
+            {"id":"disk_c_floor_6","type":"animated_cylinder","fromExpr":["0","0","175"],"expr":["0","0","225"],"radiusExpr":"rotorRadius(3)/6","color":"#cb9aff","openEnded":true,"radialSegments":144,"opacity":0.58,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_c_edge_6","type":"parametric_curve","x":"rotorRadius(3)/6*cos(t)","y":"rotorRadius(3)/6*sin(t)","z":"225","samples":192,"width":2,"color":"#cb9aff"},
+            {"id":"disk_c_freight","type":"animated_cylinder","fromExpr":["0","0","179"],"expr":["0","0","221"],"radiusExpr":"freightRadius(rotorRadius(3))","color":"#b2d1ec","openEnded":false,"radialSegments":144,"opacity":0.48,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_c_car","type":"animated_point","expr":["sideCar(3,t)*cos(rotorPhase(3,t))","sideCar(3,t)*sin(rotorPhase(3,t))","232"],"color":"#ffb85e","radius":3,"label":"Car C"},
+            {"id":"disk_c_rail","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t))","10*sin(rotorPhase(3,t))","232"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t))","rotorRadius(3)*sin(rotorPhase(3,t))","232"],"radius":4,"color":"#6fffc4"},
+            {"id":"disk_c_rim","type":"animated_point","expr":["rotorRadius(3)*cos(rotorPhase(3,t))","rotorRadius(3)*sin(rotorPhase(3,t))","200"],"color":"#cb9aff","radius":7,"label":"C"},
+            {"id":"disk_c_walker","type":"animated_point","expr":["rotorRadius(3)*cos(rotorPhase(3,t)+spinPhase(6,30*v_walk/(PI*rotorRadius(3)),t))","rotorRadius(3)*sin(rotorPhase(3,t)+spinPhase(6,30*v_walk/(PI*rotorRadius(3)),t))","212.5"],"color":"#ffffff","radius":4},
+            {"id":"disk_c_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+0*PI/4)","-10*sin(rotorPhase(3,t)+0*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+0*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+0*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+1*PI/4)","-10*sin(rotorPhase(3,t)+1*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+1*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+1*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_2_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+2*PI/4)","-10*sin(rotorPhase(3,t)+2*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+2*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+2*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_3_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+3*PI/4)","-10*sin(rotorPhase(3,t)+3*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+3*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+3*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"spin_a","type":"animated_vector","fromExpr":["((rotorRadius(1)+34)-0.16*R*sign(rotorRate(1)))/sqrt(2)","(-(rotorRadius(1)+34)-0.16*R*sign(rotorRate(1)))/sqrt(2)","0"],"expr":["((rotorRadius(1)+34)+0.16*R*sign(rotorRate(1)))/sqrt(2)","(-(rotorRadius(1)+34)+0.16*R*sign(rotorRate(1)))/sqrt(2)","0"],"color":"#55dfff","width":6,"arrowScale":1.4},
+            {"id":"spin_b","type":"animated_vector","fromExpr":["((rotorRadius(2)+34)-0.16*R*sign(rotorRate(2)))/sqrt(2)","(-(rotorRadius(2)+34)-0.16*R*sign(rotorRate(2)))/sqrt(2)","-200"],"expr":["((rotorRadius(2)+34)+0.16*R*sign(rotorRate(2)))/sqrt(2)","(-(rotorRadius(2)+34)+0.16*R*sign(rotorRate(2)))/sqrt(2)","-200"],"color":"#ffb85e","width":6,"arrowScale":1.4},
+            {"id":"spin_c","type":"animated_vector","fromExpr":["((rotorRadius(3)+34)-0.16*R*sign(rotorRate(3)))/sqrt(2)","(-(rotorRadius(3)+34)-0.16*R*sign(rotorRate(3)))/sqrt(2)","200"],"expr":["((rotorRadius(3)+34)+0.16*R*sign(rotorRate(3)))/sqrt(2)","(-(rotorRadius(3)+34)+0.16*R*sign(rotorRate(3)))/sqrt(2)","200"],"color":"#cb9aff","width":6,"arrowScale":1.4}
+          ],
+          "sliders": [{"id":"cRate","label":"C · speed factor","min":-1,"max":1.5,"step":0.05,"default":1},{"id":"service","label":"C · speed retained","min":0,"max":1,"step":0.05,"default":1}],
+          "info": [
+            {"id":"panel_2","position":"top-left","content":"### Spin from +Z · rim gravity\\n**A** {{spinSymbol(rotorRate(1))}} {{toFixed(rotorRate(1),3)}} RPM · {{toFixed(standingG(1),3)}} g\\n**B** {{spinSymbol(rotorRate(2))}} {{toFixed(rotorRate(2),3)}} RPM · {{toFixed(standingG(2),3)}} g\\n**C** {{spinSymbol(rotorRate(3))}} {{toFixed(rotorRate(3),3)}} RPM · {{toFixed(standingG(3),3)}} g\\n---\\nH/H₀  **{{toFixed(round(1000*(spinH(1)+spinH(2)+spinH(3)))/1000,3)}}** · E/E₀  **{{toFixed(round(1000*(spinE(1)+spinE(2)+spinE(3)))/1000,3)}}**\\n---\\nAt H = 0, still check vibration\\nand bearing loads."}
+          ]
+        },
+        {
+          "id": "speed-experiment",
+          "sliders": [{"id":"bRate","label":"B · speed factor","min":-1,"max":1.5,"step":0.05,"default":-1,"reset":true}],
+          "title": "Reverse B and check for flips",
+          "description": "B now spins the other way. At the defaults H/H₀ rises from 0 to 1 while rim gravity stays the same. A Dzhanibekov flip requires an intermediate axis. In the locked hoop model the spine still has the largest inertia.",
+          "prompt": "Compare the locked model’s axial and transverse moments. Ask why reversing a disk changes momentum but leaves the inertia ratio unchanged. Explain why independent rotors require a coupled model and this fixed-axis animation cannot show a flip.",
+          "info": [
+            {"id":"panel_3","position":"top-left","content":"### Spin from +Z · rim gravity\\n**A** {{spinSymbol(rotorRate(1))}} {{toFixed(rotorRate(1),3)}} RPM · {{toFixed(standingG(1),3)}} g\\n**B** {{spinSymbol(rotorRate(2))}} {{toFixed(rotorRate(2),3)}} RPM · {{toFixed(standingG(2),3)}} g\\n**C** {{spinSymbol(rotorRate(3))}} {{toFixed(rotorRate(3),3)}} RPM · {{toFixed(standingG(3),3)}} g\\n---\\nH/H₀  **{{toFixed(round(1000*(spinH(1)+spinH(2)+spinH(3)))/1000,3)}}** · E/E₀  **{{toFixed(round(1000*(spinE(1)+spinE(2)+spinE(3)))/1000,3)}}**\\n---\\n**Locked hoop model**\\nAxial / transverse inertia  {{toFixed(hoopRatio(),2)}}\\n---\\n**Walker load at rim**\\nA {{toFixed(walkerG(1),3)}} g · B {{toFixed(walkerG(2),3)}} g · C {{toFixed(walkerG(3),3)}} g"}
+          ]
+        },
+        {
+          "id": "end-dock",
+          "sliders": [{"id":"bRate","label":"B · speed factor","min":-1,"max":1.5,"step":0.05,"default":1,"reset":true},{"id":"sealB","label":"Seal B (0/1)","min":0,"max":1,"step":1,"default":0},{"id":"sealC","label":"Seal C (0/1)","min":0,"max":1,"step":1,"default":0}],
+          "remove": [{"id":"spin_a"},{"id":"spin_b"},{"id":"spin_c"}],
+          "title": "Travel through the hub tube",
+          "description": "In Fly-through, choose Spine · Ride the tube. Ride on the elevator from the end dock to A. While the radial shuttle runs, the elevator visits C and returns to A. Seal C skips that leg. Seal B keeps the elevator at the dock. Drag to look through the windows. Compare rail speeds at the collar and rim.",
+          "prompt": "Compare the collar and rim speeds. Explain that an off-center load can excite vibration even at zero net angular momentum. The gauges omit payload mass.",
+          "add": [
+            {"id":"end_dock","type":"animated_cylinder","fromExpr":["0","0","-300"],"expr":["0","0","-275"],"radius":12,"color":"#6fffc4","openEnded":true},
+            {"id":"gate_b","type":"animated_cylinder","fromExpr":["0","0","-100.3"],"expr":["0","0","-99.7"],"radiusExpr":"5*sealB","color":"#ff6746","radialSegments":48},
+            {"id":"gate_c","type":"animated_cylinder","fromExpr":["0","0","99.7"],"expr":["0","0","100.3"],"radiusExpr":"5*sealC","color":"#ff6746","radialSegments":48},
+            {"id":"spine_carrier","type":"animated_point","expr":["0","0","tripZ(t)"],"color":"#6fffc4","radius":2.5,"label":"Carrier"},
+            {"id":"disk_a_car","type":"animated_point","expr":["carRadius(t)*cos(rotorPhase(1,t))","carRadius(t)*sin(rotorPhase(1,t))","32"],"color":"#ffb85e","radius":3,"label":"Car"}
+          ],
+          "info": [
+            {"id":"panel_4","position":"top-left","content":"### Disk · RPM · rim gravity\\n**A**  {{toFixed(rotorRate(1),3)}} RPM · {{toFixed(standingG(1),3)}} g\\n**B**  {{toFixed(rotorRate(2),3)}} RPM · {{toFixed(standingG(2),3)}} g\\n**C**  {{toFixed(rotorRate(3),3)}} RPM · {{toFixed(standingG(3),3)}} g\\n---\\nH/H₀  **{{toFixed(round(1000*(spinH(1)+spinH(2)+spinH(3)))/1000,3)}}** · E/E₀  **{{toFixed(round(1000*(spinE(1)+spinE(2)+spinE(3)))/1000,3)}}**\\n---\\n**A relative to spine**\\nCollar  {{toFixed(abs(PI*rpm/3),2)}} m/s · Rim  {{toFixed(abs(rimSpeed(1)),2)}} m/s\\nB–A {{hatchState(sealB)}} · A–C {{hatchState(sealC)}}"}
+          ]
+        },
+        {
+          "id": "service-stop",
+          "title": "Stop C for maintenance",
+          "description": "C starts stopped with its bulkhead closed. At the defaults, half of A’s momentum remains. Raise C’s retained speed to 1. Who absorbs the change in momentum? The tube seal operates independently of spin.",
+          "prompt": "Discuss reaction torque, energy recovery, bearing isolation and vibration checks. A stationary spine is prescribed here. Ask how moving cargo could change the balance.",
+          "sliders": [{"id":"service","label":"C · speed retained","min":0,"max":1,"step":0.05,"default":0,"reset":true},{"id":"sealC","label":"Seal C (0/1)","min":0,"max":1,"step":1,"default":1,"reset":true}],
+          "info": [
+            {"id":"panel_5","position":"top-left","content":"### Disk · RPM · rim gravity\\n**A**  {{toFixed(rotorRate(1),3)}} RPM · {{toFixed(standingG(1),3)}} g\\n**B**  {{toFixed(rotorRate(2),3)}} RPM · {{toFixed(standingG(2),3)}} g\\n**C**  {{toFixed(rotorRate(3),3)}} RPM · {{toFixed(standingG(3),3)}} g\\n---\\nH/H₀  **{{toFixed(round(1000*(spinH(1)+spinH(2)+spinH(3)))/1000,3)}}** · E/E₀  **{{toFixed(round(1000*(spinE(1)+spinE(2)+spinE(3)))/1000,3)}}**\\n---\\nC collar  {{toFixed(abs(PI*rotorRate(3)/3),2)}} m/s\\nB–A {{hatchState(sealB)}} · A–C {{hatchState(sealC)}}"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rotational-stability",
+      "title": "Rotational Stability",
+      "description": "Start with one ring, add two smaller rings and compare locked and independent rotation.",
+      "prompt": "Separate torque-free stability from momentum cancellation. The spine is fixed on screen.",
+      "markdown": "## Would the habitat flip?\n\n### Start with one ring\nLook along the spine in **Axial** view. All the mass in our thin hoop lies at distance $R$ from the spin axis. About a diameter, some of that mass lies much closer to the axis. The perpendicular-axis theorem and circular symmetry give\n\n$I_z=MR^2,\\qquad I_x=I_y=\\frac{MR^2}{2}.$\n\nFor a spinning, torque-free rigid hoop, a small tilt away from its largest-moment axis produces a bounded wobble. With no damping the wobble persists. Doubling the radius multiplies both moments by four and leaves their ratio at two.\n\n### Add two rings and lock all three\nImagine locking the disks together at the same angular velocity, with B and C each $d=200$ m from A. The parallel-axis theorem gives\n\n$$I_z=MR^2(1+2q^3),\\qquad I_x=I_y=I_z/2+2qMd^2.$$\n\nThe second term comes from the two displaced centers. Shrinking the rings increases its relative importance. Across the slider range the spine has the largest moment. For a free rigid body, rotation around a strict maximum or minimum principal moment is stable to small disturbances. The **Dzhanibekov flip** occurs near the intermediate moment of a body with three distinct moments. This symmetric stack has no such axis.\n\n### Release the locks\nFor independent rotors, $H_z=\\sum I_i\\omega_i$. At $\\omega_B=\\omega_C=-\\omega_A/\\sqrt q$, each side cancels half of A’s momentum because $q^{5/2}=1/2$. Changing spin direction leaves the mass distribution alone.\n\nTurning the common axis perpendicular to its spin at rate $\\Omega$ requires a gyroscopic torque of magnitude $|H_z|\\Omega$. The gauge uses radians per second. Individual bearings still transmit torques even when the sum vanishes. The estimate excludes starting and stopping the turn.\n\n**Limits** — The display prescribes the spin and holds the axis fixed. It does not integrate wobble. A real station needs a coupled model of bearing stiffness, flexible structures, control torques and moving loads. Changing rates compares operating points and assumes a way to exchange momentum.\n\n### Mass model\nWe approximate each disk as a thin hoop with its entire mass at the outer rim. The model omits the spine, moving freight and bearing losses.\n\nDisk A has radius $R$ and mass $M$ (one thousand tonnes equals $10^6$ kg). For equal mass per metre of rim, B and C each have radius $qR$ and mass $qM$, with $q=2^{-2/5}$. Thus $I_A=MR^2$ and $I_B=I_C=q^3 I_A$. Changing the radius holds the chosen mass of A fixed. The default 100,000 tonnes is an example, not a mass estimate.\n\n[MIT lecture on Euler’s equations and stability](https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/5e1d8699338146e5127080b880b906d6_MIT16_07F09_Lec28.pdf#page=3)",
+      "range": [
+        [
+          -1100,
+          1100
+        ],
+        [
+          -1100,
+          1100
+        ],
+        [
+          -1100,
+          1100
+        ]
+      ],
+      "camera": {
+        "position": [
+          1430,
+          -1560,
+          1060
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ]
+      },
+      "views": [
+        {
+          "name": "Overview",
+          "position": [
+            1430,
+            -1560,
+            1060
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Axial",
+          "position": [
+            0,
+            0,
+            2290
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "name": "Side",
+          "position": [
+            2200,
+            0,
+            0
+          ],
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "starfield": {
+        "enabled": true,
+        "count": 1200,
+        "radiusMin": 21000,
+        "radiusMax": 47500,
+        "size": 1.8,
+        "opacity": 0.9,
+        "color": "#d7e3ff",
+        "twinkle": 0.35
+      },
+      "elements": [
+        {
+          "id": "deep_space_bg",
+          "type": "skybox",
+          "style": "gradient",
+          "topColor": "#102040",
+          "bottomColor": "#01040b",
+          "starCount": 1400,
+          "starColor": "#dfe9ff",
+          "starMinSize": 0.5,
+          "starMaxSize": 2.2
+        },
+        {
+          "id": "_mathbox_init",
+          "type": "grid",
+          "plane": "xy",
+          "opacity": 0,
+          "divisions": 1
+        },
+        {"id":"spine","type":"animated_cylinder","fromExpr":["0","0","-300"],"expr":["0","0","260"],"radius":6,"color":"#d8ecff","openEnded":true,"opacity":0.36,"radialSegments":48}
+      ],
+      "functions": [
+        {"name":"sideScale","args":[],"expr":"pow(2,-2/5)"},
+        {"name":"rotorRadius","args":["i"],"expr":"i == 1 ? R : R*sideScale()"},
+        {"name":"rotorPhase","args":["i","secs"],"expr":"spinPhase(i,rotorRate(i),secs)"},
+        {"name":"freightRadius","args":["rad"],"expr":"rad/6-12-18*(rad-300)/700"},
+        {"name":"hoopI","args":["i"],"expr":"massKt*1000000*R^2*(rotorRadius(i)/R)^3"},
+        {"name":"omegaDisk","args":["i"],"expr":"PI*rotorRate(i)/30"},
+        {"name":"momentumDisk","args":["i"],"expr":"hoopI(i)*omegaDisk(i)/1e12"},
+        {"name":"netSpin","args":[],"expr":"momentumDisk(1)+momentumDisk(2)+momentumDisk(3)"},
+        {"name":"diskGWh","args":["i"],"expr":"hoopI(i)*omegaDisk(i)^2/7.2e12"},
+        {"name":"storedGWh","args":[],"expr":"diskGWh(1)+diskGWh(2)+diskGWh(3)"},
+        {"name":"rotorRate","args":["i"],"expr":"i == 1 ? rpm : (locked == 1 ? rpm : -rpm*(i == 2 ? bFactor : 1)/sqrt(sideScale()))"},
+        {"name":"axialI","args":[],"expr":"hoopI(1)+2*hoopI(2)"},
+        {"name":"crossI","args":[],"expr":"axialI()/2+2*massKt*1e6*sideScale()*200^2"},
+        {"name":"turnTorque","args":[],"expr":"abs(netSpin())*1e6*turnRate*PI/180"}
+      ],
+      "proof": [
+        {
+          "id": "principal-moments",
+          "title": "From one ring to three · principal moments",
+          "technique": "direct",
+          "techniqueHint": "In $I_z=\\int r^2\\,dm$ every element has the same distance $r=R$ from the axis.",
+          "goal": "Compare the axial and transverse moments of one thin ring and a locked stack of three.",
+          "prompt": "Compare the axial and transverse moments of one thin ring and a locked stack of three.",
+          "steps": [
+            {
+              "id": "single-axial",
+              "type": "given",
+              "label": "Spin one ring about its centerline",
+              "math": "I_z=\\htmlClass{hl-focus}{MR^2}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "All mass is one radius from the spine"
+                }
+              },
+              "justification": "In $I_z=\\int r^2\\,dm$ every element has the same distance $r=R$ from the axis.",
+              "explanation": "Start with the thin ring A alone. The spine defines the z axis. Ignore the mass of the spokes and hub.",
+              "sceneStep": 1,
+              "tags": [
+                "given"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"I_z = MR^2"},{"id":"I_z","type":"scalar","latex":"I_{z}","subexpr":"I_{z}"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"M R^{2}","description":"All mass is one radius from the spine","color":"yellow","highlight":"focus"},{"id":"M","type":"scalar","latex":"M","subexpr":"M"},{"id":"__power_3","type":"operator","op":"power","exponent":"2","subexpr":"R^{2}"},{"id":"R","type":"scalar","latex":"R","subexpr":"R"}],"edges":[{"from":"I_z","to":"__equals_1"},{"from":"M","to":"__multiply_2","semantic":"direct","weight":1},{"from":"R","to":"__power_3"},{"from":"__power_3","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "diameter",
+              "type": "step",
+              "label": "Compare the two diameters",
+              "math": "I_{xc}=I_{yc}=\\htmlClass{hl-focus}{\\frac{I_{zc}}{2}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Moment about either central diameter"
+                }
+              },
+              "justification": "For a planar hoop $I_{zc}=I_{xc}+I_{yc}$ by the perpendicular-axis theorem. Symmetry makes the two terms equal.",
+              "explanation": "The subscript c marks axes through the ring center. Spin about the spine has twice the inertia of spin about a diameter.",
+              "sceneStep": 1,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"I_xc","type":"scalar","latex":"I_{xc}","subexpr":"I_{xc}"},{"id":"I_yc","type":"scalar","latex":"I_{yc}","subexpr":"I_{yc}"},{"id":"s2___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{I_{zc}}{2}","description":"Moment about either central diameter","color":"yellow","highlight":"focus"},{"id":"I_zc","type":"scalar","latex":"I_{zc}","subexpr":"I_{zc}"},{"id":"s2___power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"s2___num_3","type":"number","label":"2","subexpr":"2"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"I_{xc} = I_{yc} = \\frac{I_{zc}}{2}"}],"edges":[{"from":"I_zc","to":"s2___multiply_1"},{"from":"s2___num_3","to":"s2___power_2"},{"from":"s2___power_2","to":"s2___multiply_1"},{"from":"I_xc","to":"__equals_1"},{"from":"I_yc","to":"__equals_1"},{"from":"s2___multiply_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "single-stability",
+              "type": "step",
+              "label": "Identify the stable axis",
+              "math": "\\frac{I_z}{I_x}=\\frac{MR^2}{MR^2/2}=\\htmlClass{hl-focus}{2}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "The spine has the largest principal moment"
+                }
+              },
+              "justification": "Mass and radius cancel. The two transverse moments are equal and strictly smaller than the axial moment.",
+              "explanation": "For a free rigid body, steady spin about a strict maximum of inertia is stable to small perturbations. The next proof derives the small-wobble test from Euler’s equations.",
+              "sceneStep": 1,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"s0___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{I_z}{I_x}"},{"id":"I_z","type":"scalar","latex":"I_{z}","subexpr":"I_{z}"},{"id":"s0___power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{I_{x}}"},{"id":"I_x","type":"scalar","latex":"I_{x}","subexpr":"I_{x}"},{"id":"s1___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{MR^2}{MR^2/2}"},{"id":"s1___multiply_2","type":"operator","op":"multiply","subexpr":"M R^{2}"},{"id":"M","type":"scalar","latex":"M","subexpr":"M"},{"id":"s1___power_3","type":"operator","op":"power","exponent":"2","subexpr":"R^{2}"},{"id":"R","type":"scalar","latex":"R","subexpr":"R"},{"id":"s1___power_4","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\frac{1}{2} M R^{2}}"},{"id":"s1___multiply_5","type":"operator","op":"multiply","subexpr":"M R^{2} \\frac{1}{2}"},{"id":"s1___multiply_6","type":"operator","op":"multiply","subexpr":"M R^{2}"},{"id":"s1___power_7","type":"operator","op":"power","exponent":"2","subexpr":"R^{2}"},{"id":"s1___power_8","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"s1___num_9","type":"number","label":"2","subexpr":"2","description":"The spine has the largest principal moment","color":"yellow","highlight":"focus"},{"id":"s2___num_1","type":"number","label":"2","subexpr":"2"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"\\frac{I_z}{I_x} = \\frac{MR^2}{MR^2/2} = 2"}],"edges":[{"from":"I_z","to":"s0___multiply_1"},{"from":"I_x","to":"s0___power_2"},{"from":"s0___power_2","to":"s0___multiply_1"},{"from":"M","to":"s1___multiply_2"},{"from":"R","to":"s1___power_3"},{"from":"s1___power_3","to":"s1___multiply_2"},{"from":"s1___multiply_2","to":"s1___multiply_1"},{"from":"M","to":"s1___multiply_6"},{"from":"R","to":"s1___power_7"},{"from":"s1___power_7","to":"s1___multiply_6"},{"from":"s1___multiply_6","to":"s1___multiply_5"},{"from":"s1___num_9","to":"s1___power_8"},{"from":"s1___power_8","to":"s1___multiply_5"},{"from":"s1___multiply_5","to":"s1___power_4"},{"from":"s1___power_4","to":"s1___multiply_1"},{"from":"s0___multiply_1","to":"__equals_1"},{"from":"s1___multiply_1","to":"__equals_1"},{"from":"s2___num_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "axial",
+              "type": "step",
+              "label": "Add the two side rings",
+              "math": "I_z=MR^2\\htmlClass{hl-focus}{\\left(1+2q^3\\right)}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Three coaxial hoop contributions"
+                }
+              },
+              "justification": "Each side contributes $(qM)(qR)^2$. Moving it along the spin axis leaves the perpendicular distance unchanged.",
+              "explanation": "Assume thin, rigid, coaxial hoops at 0 and ±d. Symmetry puts their center of mass at the origin and makes x, y and z principal axes.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"I_z = MR^2\\left(1+2q^3\\right)"},{"id":"I_z","type":"scalar","latex":"I_{z}","subexpr":"I_{z}"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"M R^{2} \\left(q^{3} 2 + 1\\right)"},{"id":"M","type":"scalar","latex":"M","subexpr":"M"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"R^{2} \\left(q^{3} 2 + 1\\right)"},{"id":"__power_4","type":"operator","op":"power","exponent":"2","subexpr":"R^{2}"},{"id":"R","type":"scalar","latex":"R","subexpr":"R"},{"id":"__add_5","type":"operator","op":"add","subexpr":"q^{3} 2 + 1"},{"id":"__num_6","type":"number","label":"1","subexpr":"1"},{"id":"__multiply_7","type":"operator","op":"multiply","subexpr":"q^{3} 2"},{"id":"__num_8","type":"number","label":"2","subexpr":"2"},{"id":"__power_9","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"}],"edges":[{"from":"I_z","to":"__equals_1"},{"from":"M","to":"__multiply_2","semantic":"direct","weight":1},{"from":"R","to":"__power_4"},{"from":"__power_4","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__num_6","to":"__add_5"},{"from":"__num_8","to":"__multiply_7","semantic":"direct","weight":1},{"from":"q","to":"__power_9"},{"from":"__power_9","to":"__multiply_7","semantic":"direct","weight":1},{"from":"__multiply_7","to":"__add_5"},{"from":"__add_5","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__multiply_3","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "translate",
+              "type": "step",
+              "label": "Move both side axes to the center",
+              "math": "I_x=I_y=\\frac{I_z}{2}+\\htmlClass{hl-focus}{2qMd^2}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Two parallel-axis corrections"
+                }
+              },
+              "justification": "The parallel-axis theorem adds $qMd^2$ for each displaced hoop.",
+              "explanation": "Both offsets contribute positively because the distance is squared. The center hoop needs no correction.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"I_x","type":"scalar","latex":"I_{x}","subexpr":"I_x"},{"id":"I_y","type":"scalar","latex":"I_{y}","subexpr":"I_y"},{"id":"s2___add_1","type":"operator","op":"add","subexpr":"\\frac{I_z}{2}+2qMd^2"},{"id":"s2___multiply_2","type":"operator","op":"multiply","subexpr":"I_{z} \\frac{1}{2}"},{"id":"I_z","type":"scalar","latex":"I_{z}","subexpr":"I_{z}"},{"id":"s2___power_3","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"s2___num_4","type":"number","label":"2","subexpr":"2"},{"id":"s2___multiply_5","type":"operator","op":"multiply","subexpr":"2 q M d^{2}","description":"Two parallel-axis corrections","color":"yellow","highlight":"focus"},{"id":"s2___num_6","type":"number","label":"2","subexpr":"2"},{"id":"s2___multiply_7","type":"operator","op":"multiply","subexpr":"q M d^{2}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"s2___multiply_8","type":"operator","op":"multiply","subexpr":"M d^{2}"},{"id":"M","type":"scalar","latex":"M","subexpr":"M"},{"id":"s2___power_9","type":"operator","op":"power","exponent":"2","subexpr":"d^{2}"},{"id":"d","type":"scalar","latex":"d","subexpr":"d"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"I_x = I_y = \\frac{I_z}{2}+2qMd^2"}],"edges":[{"from":"I_z","to":"s2___multiply_2"},{"from":"s2___num_4","to":"s2___power_3"},{"from":"s2___power_3","to":"s2___multiply_2"},{"from":"s2___multiply_2","to":"s2___add_1"},{"from":"s2___num_6","to":"s2___multiply_5"},{"from":"q","to":"s2___multiply_7"},{"from":"M","to":"s2___multiply_8"},{"from":"d","to":"s2___power_9"},{"from":"s2___power_9","to":"s2___multiply_8"},{"from":"s2___multiply_8","to":"s2___multiply_7"},{"from":"s2___multiply_7","to":"s2___multiply_5"},{"from":"s2___multiply_5","to":"s2___add_1"},{"from":"I_x","to":"__equals_1"},{"from":"I_y","to":"__equals_1"},{"from":"s2___add_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "ratio",
+              "type": "step",
+              "label": "Divide out the total mass scale",
+              "math": "\\frac{I_z}{I_x}=\\frac{1+2q^3}{1/2+q^3+\\htmlClass{hl-focus}{2q(d/R)^2}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Spacing relative to radius"
+                }
+              },
+              "justification": "Divide numerator and denominator by $MR^2$.",
+              "explanation": "With d fixed at 200 m the denominator is largest at the smallest allowed R. Changing the mass alone cannot change this ratio.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"\\frac{I_z}{I_x} = \\frac{1+2q^3}{1/2+q^3+2q(d/R)^2}"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"I_{z} \\frac{1}{I_{x}}"},{"id":"I_z","type":"scalar","latex":"I_{z}","subexpr":"I_{z}"},{"id":"__power_3","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{I_{x}}"},{"id":"I_x","type":"scalar","latex":"I_{x}","subexpr":"I_{x}"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"\\left(q^{3} 2 + 1\\right) \\frac{1}{\\left(q^{3} + 1 \\cdot \\frac{1}{2}\\right) + 2 q^{2}{\\left(\\frac{d}{R} \\right)}}"},{"id":"__add_5","type":"operator","op":"add","subexpr":"q^{3} 2 + 1"},{"id":"__num_6","type":"number","label":"1","subexpr":"1"},{"id":"__multiply_7","type":"operator","op":"multiply","subexpr":"q^{3} 2"},{"id":"__num_8","type":"number","label":"2","subexpr":"2"},{"id":"__power_9","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"__power_10","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\left(q^{3} + 1 \\cdot \\frac{1}{2}\\right) + 2 q^{2}{\\left(\\frac{d}{R} \\right)}}"},{"id":"__add_11","type":"operator","op":"add","subexpr":"q^{3} + 1 \\frac{1}{2} + 2 q^{2}{\\left(\\frac{d}{R} \\right)}"},{"id":"__add_12","type":"operator","op":"add","subexpr":"q^{3} + 1 \\frac{1}{2}"},{"id":"__multiply_13","type":"operator","op":"multiply","subexpr":"1 \\frac{1}{2}"},{"id":"__num_14","type":"number","label":"1","subexpr":"1"},{"id":"__power_15","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"__num_16","type":"number","label":"2","subexpr":"2"},{"id":"__power_17","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}"},{"id":"__multiply_18","type":"operator","op":"multiply","subexpr":"2 q^{2}{\\left(\\frac{d}{R} \\right)}"},{"id":"__num_19","type":"number","label":"2","subexpr":"2"},{"id":"__power_20","type":"operator","op":"power","exponent":"2","subexpr":"q^{2}{\\left(\\frac{d}{R} \\right)}"},{"id":"__q_21","type":"function","op":"q","subexpr":"q{\\left(\\frac{d}{R} \\right)}"},{"id":"__multiply_22","type":"operator","op":"multiply","subexpr":"d \\frac{1}{R}"},{"id":"d","type":"scalar","latex":"d","subexpr":"d"},{"id":"__power_23","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{R}"},{"id":"R","type":"scalar","latex":"R","subexpr":"R"}],"edges":[{"from":"I_z","to":"__multiply_2","semantic":"direct","weight":1},{"from":"I_x","to":"__power_3"},{"from":"__power_3","to":"__multiply_2"},{"from":"__multiply_2","to":"__equals_1"},{"from":"__num_6","to":"__add_5"},{"from":"__num_8","to":"__multiply_7","semantic":"direct","weight":1},{"from":"q","to":"__power_9"},{"from":"__power_9","to":"__multiply_7","semantic":"direct","weight":1},{"from":"__multiply_7","to":"__add_5"},{"from":"__add_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"__num_14","to":"__multiply_13","semantic":"direct","weight":1},{"from":"__num_16","to":"__power_15"},{"from":"__power_15","to":"__multiply_13"},{"from":"__multiply_13","to":"__add_12"},{"from":"q","to":"__power_17"},{"from":"__power_17","to":"__add_12"},{"from":"__add_12","to":"__add_11"},{"from":"__num_19","to":"__multiply_18","semantic":"direct","weight":1},{"from":"d","to":"__multiply_22","semantic":"direct","weight":1},{"from":"R","to":"__power_23"},{"from":"__power_23","to":"__multiply_22"},{"from":"__multiply_22","to":"__q_21"},{"from":"__q_21","to":"__power_20"},{"from":"__power_20","to":"__multiply_18","semantic":"direct","weight":1},{"from":"__multiply_18","to":"__add_11"},{"from":"__add_11","to":"__power_10"},{"from":"__power_10","to":"__multiply_4"},{"from":"__multiply_4","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "maximum",
+              "type": "conclusion",
+              "label": "Check the worst case",
+              "math": "\\frac{I_z}{I_x}\\geq\\frac{1+2q^3}{1/2+q^3+2q(0.4)^2}\\htmlClass{hl-focus}{>1}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "The axial moment is strictly largest"
+                }
+              },
+              "justification": "At $R\\ge 500$ m, $d/R\\le 0.4$. Substituting $q=2^{-2/5}$ gives a lower bound of about 1.59.",
+              "explanation": "The locked stack spins about its largest principal moment throughout this range. Reversing a motor cannot change a moment of inertia.",
+              "sceneStep": 2,
+              "tags": [
+                "conclusion"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{I_{z}}{I_{x}}"},{"id":"I_z","type":"scalar","latex":"I_{z}","subexpr":"I_{z}"},{"id":"__power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{I_{x}}"},{"id":"I_x","type":"scalar","latex":"I_{x}","subexpr":"I_{x}"},{"id":"__greater_than_3","type":"relation","op":"greater_than","subexpr":"\\frac{1+2q^3}{1/2+q^3+2q(0.4)^2}>1"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"\\left(q^{3} 2 + 1\\right) \\frac{1}{\\left(q^{3} + 1 \\cdot \\frac{1}{2}\\right) + 2 q^{2}{\\left(0.4 \\right)}}"},{"id":"__add_5","type":"operator","op":"add","subexpr":"q^{3} 2 + 1"},{"id":"__num_6","type":"number","label":"1","subexpr":"1"},{"id":"__multiply_7","type":"operator","op":"multiply","subexpr":"q^{3} 2"},{"id":"__num_8","type":"number","label":"2","subexpr":"2"},{"id":"__power_9","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"__power_10","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\left(q^{3} + 1 \\cdot \\frac{1}{2}\\right) + 2 q^{2}{\\left(0.4 \\right)}}"},{"id":"__add_11","type":"operator","op":"add","subexpr":"q^{3} + 1 \\frac{1}{2} + 2 q^{2}{\\left(0.4 \\right)}"},{"id":"__add_12","type":"operator","op":"add","subexpr":"q^{3} + 1 \\frac{1}{2}"},{"id":"__multiply_13","type":"operator","op":"multiply","subexpr":"1 \\frac{1}{2}"},{"id":"__num_14","type":"number","label":"1","subexpr":"1"},{"id":"__power_15","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"__num_16","type":"number","label":"2","subexpr":"2"},{"id":"__power_17","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}"},{"id":"__multiply_18","type":"operator","op":"multiply","subexpr":"2 q^{2}{\\left(0.4 \\right)}"},{"id":"__num_19","type":"number","label":"2","subexpr":"2"},{"id":"__power_20","type":"operator","op":"power","exponent":"2","subexpr":"q^{2}{\\left(0.4 \\right)}"},{"id":"__q_21","type":"function","op":"q","subexpr":"q{\\left(0.4 \\right)}"},{"id":"__num_22","type":"number","label":"0.4","subexpr":"0.4"},{"id":"__num_23","type":"number","label":"1","subexpr":"1"},{"id":"__greater_equal_24","type":"relation","label":"greater than or equal to","emoji":"≥","op":"greater_equal","subexpr":"\\frac{I_z}{I_x}\\geq\\frac{1+2q^3}{1/2+q^3+2q(0.4)^2}>1"}],"edges":[{"from":"I_z","to":"__multiply_1","semantic":"direct","weight":1},{"from":"I_x","to":"__power_2"},{"from":"__power_2","to":"__multiply_1"},{"from":"__num_6","to":"__add_5"},{"from":"__num_8","to":"__multiply_7","semantic":"direct","weight":1},{"from":"q","to":"__power_9"},{"from":"__power_9","to":"__multiply_7","semantic":"direct","weight":1},{"from":"__multiply_7","to":"__add_5"},{"from":"__add_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"__num_14","to":"__multiply_13","semantic":"direct","weight":1},{"from":"__num_16","to":"__power_15"},{"from":"__power_15","to":"__multiply_13"},{"from":"__multiply_13","to":"__add_12"},{"from":"q","to":"__power_17"},{"from":"__power_17","to":"__add_12"},{"from":"__add_12","to":"__add_11"},{"from":"__num_19","to":"__multiply_18","semantic":"direct","weight":1},{"from":"__num_22","to":"__q_21"},{"from":"__q_21","to":"__power_20"},{"from":"__power_20","to":"__multiply_18","semantic":"direct","weight":1},{"from":"__multiply_18","to":"__add_11"},{"from":"__add_11","to":"__power_10"},{"from":"__power_10","to":"__multiply_4"},{"from":"__multiply_4","to":"__greater_than_3","role":"lhs"},{"from":"__num_23","to":"__greater_than_3","role":"rhs"},{"from":"__multiply_1","to":"__greater_equal_24","role":"lhs"},{"from":"__greater_than_3","to":"__greater_equal_24","role":"rhs"}],"classification":{"kind":"algebraic"}}}
+            }
+          ]
+        },
+        {
+          "id": "intermediate-axis-instability",
+          "title": "Why the intermediate axis is unstable",
+          "technique": "direct",
+          "techniqueHint": "Take $\\omega_1=u$, $\\omega_3=v$ small and $\\omega_2=\\Omega\\ne0$ initially. The right side is second order, so the middle component is constant to first order.",
+          "goal": "Use torque-free Euler equations to test a small disturbance of a rigid body with $I_1<I_2<I_3$.",
+          "prompt": "Use torque-free Euler equations to test a small disturbance of a rigid body with $I_1<I_2<I_3$.",
+          "steps": [
+            {
+              "id": "perturb",
+              "type": "given",
+              "label": "Disturb a steady spin about axis 2",
+              "math": "I_2\\dot\\omega_2=\\htmlClass{hl-focus}{(I_3-I_1)\\omega_3\\omega_1}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Product of two small departures"
+                }
+              },
+              "justification": "Take $\\omega_1=u$, $\\omega_3=v$ small and $\\omega_2=\\Omega\\ne0$ initially. The right side is second order, so the middle component is constant to first order.",
+              "explanation": "This is a comparison body with three distinct moments. Its numbered axes do not label the three habitat disks. [Euler equations and stability, MIT](https://ocw.mit.edu/courses/16-07-dynamics-fall-2009/5e1d8699338146e5127080b880b906d6_MIT16_07F09_Lec28.pdf#page=3)",
+              "sceneStep": 2,
+              "tags": [
+                "given"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"I_2\\dot\\omega_2 = (I_3-I_1)\\omega_3\\omega_1"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"I_{2} dot \\omega_{2}"},{"id":"I_2","type":"scalar","latex":"I_{2}","subexpr":"I_{2}"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"dot \\omega_{2}"},{"id":"dot","type":"scalar","latex":"dot","subexpr":"dot"},{"id":"omega_2","type":"scalar","latex":"\\omega_{2}","subexpr":"\\omega_{2}"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"\\left(-I_{1} + I_{3}\\right) \\omega_{3} \\omega_{1}"},{"id":"__add_5","type":"operator","op":"add","subexpr":"-I_{1} + I_{3}"},{"id":"I_3","type":"scalar","latex":"I_{3}","subexpr":"I_{3}"},{"id":"__negation_6","type":"operator","op":"negation","subexpr":"-I_{1}"},{"id":"I_1","type":"scalar","latex":"I_{1}","subexpr":"I_{1}"},{"id":"__multiply_7","type":"operator","op":"multiply","subexpr":"\\omega_{3} \\omega_{1}"},{"id":"omega_3","type":"scalar","latex":"\\omega_{3}","subexpr":"\\omega_{3}"},{"id":"omega_1","type":"scalar","latex":"\\omega_{1}","subexpr":"\\omega_{1}"}],"edges":[{"from":"I_2","to":"__multiply_2","semantic":"direct","weight":1},{"from":"dot","to":"__multiply_3","semantic":"direct","weight":1},{"from":"omega_2","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__multiply_3","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"},{"from":"I_3","to":"__add_5"},{"from":"I_1","to":"__negation_6"},{"from":"__negation_6","to":"__add_5"},{"from":"__add_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"omega_3","to":"__multiply_7","semantic":"direct","weight":1},{"from":"omega_1","to":"__multiply_7","semantic":"direct","weight":1},{"from":"__multiply_7","to":"__multiply_4","semantic":"direct","weight":1},{"from":"__multiply_4","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "first-axis",
+              "type": "step",
+              "label": "Linearize the first Euler equation",
+              "math": "\\dot u=\\htmlClass{hl-focus}{\\frac{I_2-I_3}{I_1}}\\Omega v",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "First coupling coefficient"
+                }
+              },
+              "justification": "Divide $I_1\\dot\\omega_1=(I_2-I_3)\\omega_2\\omega_3$ by $I_1$ and keep first-order terms.",
+              "explanation": "The first inertia difference is negative.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"\\dot u = \\frac{I_2-I_3}{I_1}\\Omega v"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"u dot"},{"id":"dot","type":"scalar","latex":"dot","subexpr":"dot"},{"id":"u","type":"scalar","latex":"u","subexpr":"u"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"\\left(I_{2} - I_{3}\\right) \\frac{1}{I_{1}} \\Omega v"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"\\left(I_{2} - I_{3}\\right) \\frac{1}{I_{1}}"},{"id":"__add_5","type":"operator","op":"add","subexpr":"I_{2} - I_{3}"},{"id":"I_2","type":"scalar","latex":"I_{2}","subexpr":"I_{2}"},{"id":"__negation_6","type":"operator","op":"negation","subexpr":"-I_{3}"},{"id":"I_3","type":"scalar","latex":"I_{3}","subexpr":"I_{3}"},{"id":"__power_7","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{I_{1}}"},{"id":"I_1","type":"scalar","latex":"I_{1}","subexpr":"I_{1}"},{"id":"__multiply_8","type":"operator","op":"multiply","subexpr":"\\Omega v"},{"id":"Omega","type":"scalar","latex":"\\Omega","subexpr":"\\Omega"},{"id":"v","type":"scalar","latex":"v","subexpr":"v"}],"edges":[{"from":"dot","to":"__multiply_2","semantic":"direct","weight":1},{"from":"u","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"},{"from":"I_2","to":"__add_5"},{"from":"I_3","to":"__negation_6"},{"from":"__negation_6","to":"__add_5"},{"from":"__add_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"I_1","to":"__power_7"},{"from":"__power_7","to":"__multiply_4"},{"from":"__multiply_4","to":"__multiply_3","semantic":"direct","weight":1},{"from":"Omega","to":"__multiply_8","semantic":"direct","weight":1},{"from":"v","to":"__multiply_8","semantic":"direct","weight":1},{"from":"__multiply_8","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__multiply_3","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "third-axis",
+              "type": "step",
+              "label": "Linearize the third Euler equation",
+              "math": "\\dot v=\\htmlClass{hl-focus}{\\frac{I_1-I_2}{I_3}}\\Omega u",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Second coupling coefficient"
+                }
+              },
+              "justification": "Divide $I_3\\dot\\omega_3=(I_1-I_2)\\omega_1\\omega_2$ by $I_3$.",
+              "explanation": "The second inertia difference is also negative.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"\\dot v = \\frac{I_1-I_2}{I_3}\\Omega u"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"v dot"},{"id":"dot","type":"scalar","latex":"dot","subexpr":"dot"},{"id":"v","type":"scalar","latex":"v","subexpr":"v"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"\\left(I_{1} - I_{2}\\right) \\frac{1}{I_{3}} \\Omega u"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"\\left(I_{1} - I_{2}\\right) \\frac{1}{I_{3}}"},{"id":"__add_5","type":"operator","op":"add","subexpr":"I_{1} - I_{2}"},{"id":"I_1","type":"scalar","latex":"I_{1}","subexpr":"I_{1}"},{"id":"__negation_6","type":"operator","op":"negation","subexpr":"-I_{2}"},{"id":"I_2","type":"scalar","latex":"I_{2}","subexpr":"I_{2}"},{"id":"__power_7","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{I_{3}}"},{"id":"I_3","type":"scalar","latex":"I_{3}","subexpr":"I_{3}"},{"id":"__multiply_8","type":"operator","op":"multiply","subexpr":"\\Omega u"},{"id":"Omega","type":"scalar","latex":"\\Omega","subexpr":"\\Omega"},{"id":"u","type":"scalar","latex":"u","subexpr":"u"}],"edges":[{"from":"dot","to":"__multiply_2","semantic":"direct","weight":1},{"from":"v","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"},{"from":"I_1","to":"__add_5"},{"from":"I_2","to":"__negation_6"},{"from":"__negation_6","to":"__add_5"},{"from":"__add_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"I_3","to":"__power_7"},{"from":"__power_7","to":"__multiply_4"},{"from":"__multiply_4","to":"__multiply_3","semantic":"direct","weight":1},{"from":"Omega","to":"__multiply_8","semantic":"direct","weight":1},{"from":"u","to":"__multiply_8","semantic":"direct","weight":1},{"from":"__multiply_8","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__multiply_3","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "growth-rate",
+              "type": "step",
+              "label": "Eliminate the third component",
+              "math": "\\ddot u=\\htmlClass{hl-focus}{\\frac{(I_3-I_2)(I_2-I_1)}{I_1 I_3}\\Omega^2} u",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Positive squared growth rate"
+                }
+              },
+              "justification": "Differentiate the first linearized equation and substitute $\\dot v$. Call the positive coefficient $\\lambda^2$.",
+              "explanation": "Both factors reverse sign together. Reversing the spin leaves its square unchanged.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"\\ddot u = \\frac{(I_3-I_2)(I_2-I_1)}{I_1 I_3}\\Omega^2 u"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"u \\dot{d}"},{"id":"ddot","type":"scalar","latex":"ddot","subexpr":"\\dot{d}"},{"id":"u","type":"scalar","latex":"u","subexpr":"u"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"\\left(-I_{2} + I_{3}\\right) \\left(-I_{1} + I_{2}\\right) \\frac{1}{I_{1} I_{3}} u \\Omega^{2}"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"\\left(-I_{2} + I_{3}\\right) \\left(-I_{1} + I_{2}\\right) \\frac{1}{I_{1} I_{3}}"},{"id":"__multiply_5","type":"operator","op":"multiply","subexpr":"\\left(-I_{2} + I_{3}\\right) \\left(-I_{1} + I_{2}\\right)"},{"id":"__add_6","type":"operator","op":"add","subexpr":"-I_{2} + I_{3}"},{"id":"I_3","type":"scalar","latex":"I_{3}","subexpr":"I_{3}"},{"id":"__negation_7","type":"operator","op":"negation","subexpr":"-I_{2}"},{"id":"I_2","type":"scalar","latex":"I_{2}","subexpr":"I_{2}"},{"id":"__add_8","type":"operator","op":"add","subexpr":"-I_{1} + I_{2}"},{"id":"__negation_9","type":"operator","op":"negation","subexpr":"-I_{1}"},{"id":"I_1","type":"scalar","latex":"I_{1}","subexpr":"I_{1}"},{"id":"__power_10","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{I_{1} I_{3}}"},{"id":"__multiply_11","type":"operator","op":"multiply","subexpr":"I_{1} I_{3}"},{"id":"__multiply_12","type":"operator","op":"multiply","subexpr":"u \\Omega^{2}"},{"id":"__power_13","type":"operator","op":"power","exponent":"2","subexpr":"\\Omega^{2}"},{"id":"Omega","type":"scalar","latex":"\\Omega","subexpr":"\\Omega"}],"edges":[{"from":"ddot","to":"__multiply_2","semantic":"direct","weight":1},{"from":"u","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"},{"from":"I_3","to":"__add_6"},{"from":"I_2","to":"__negation_7"},{"from":"__negation_7","to":"__add_6"},{"from":"__add_6","to":"__multiply_5","semantic":"direct","weight":1},{"from":"I_2","to":"__add_8"},{"from":"I_1","to":"__negation_9"},{"from":"__negation_9","to":"__add_8"},{"from":"__add_8","to":"__multiply_5","semantic":"direct","weight":1},{"from":"__multiply_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"I_1","to":"__multiply_11","semantic":"direct","weight":1},{"from":"I_3","to":"__multiply_11","semantic":"direct","weight":1},{"from":"__multiply_11","to":"__power_10"},{"from":"__power_10","to":"__multiply_4"},{"from":"__multiply_4","to":"__multiply_3","semantic":"direct","weight":1},{"from":"Omega","to":"__power_13"},{"from":"__power_13","to":"__multiply_12","semantic":"direct","weight":1},{"from":"u","to":"__multiply_12","semantic":"direct","weight":1},{"from":"__multiply_12","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__multiply_3","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "growing-mode",
+              "type": "step",
+              "label": "Identify the growing solution",
+              "math": "u(t)=\\htmlClass{hl-focus}{C_1 e^{\\lambda t}}+C_2 e^{-\\lambda t}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Exponentially growing mode"
+                }
+              },
+              "justification": "The characteristic roots are $\\pm\\lambda$. For $\\lambda>0$, arbitrarily small perturbations with $C_1\\ne0$ grow.",
+              "explanation": "This proves local instability. The linear approximation stops being accurate before a full flip.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"u(t) = C_1 e^{\\lambda t}+C_2 e^{-\\lambda t}"},{"id":"__u_2","type":"function","op":"u","subexpr":"u{\\left(t \\right)}"},{"id":"t","type":"scalar","latex":"t","subexpr":"t"},{"id":"__add_3","type":"operator","op":"add","subexpr":"e^{\\lambda t} C_{1} + e^{- \\lambda t} C_{2}"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"e^{\\lambda t} C_{1}"},{"id":"C_1","type":"scalar","latex":"C_{1}","subexpr":"C_{1}"},{"id":"__power_5","type":"operator","op":"power","subexpr":"e^{\\lambda t}"},{"id":"e","type":"scalar","latex":"e","subexpr":"e"},{"id":"__multiply_6","type":"operator","op":"multiply","subexpr":"t \\lambda"},{"id":"lambda","type":"scalar","latex":"\\lambda","subexpr":"\\lambda"},{"id":"__multiply_7","type":"operator","op":"multiply","subexpr":"e^{- \\lambda t} C_{2}"},{"id":"C_2","type":"scalar","latex":"C_{2}","subexpr":"C_{2}"},{"id":"__power_8","type":"operator","op":"power","subexpr":"e^{- \\lambda t}"},{"id":"__negation_9","type":"operator","op":"negation","subexpr":"-t \\lambda"},{"id":"__multiply_10","type":"operator","op":"multiply","subexpr":"t \\lambda"}],"edges":[{"from":"t","to":"__u_2"},{"from":"__u_2","to":"__equals_1"},{"from":"C_1","to":"__multiply_4","semantic":"direct","weight":1},{"from":"e","to":"__power_5"},{"from":"lambda","to":"__multiply_6","semantic":"direct","weight":1},{"from":"t","to":"__multiply_6","semantic":"direct","weight":1},{"from":"__multiply_6","to":"__power_5","role":"exp"},{"from":"__power_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"__multiply_4","to":"__add_3"},{"from":"C_2","to":"__multiply_7","semantic":"direct","weight":1},{"from":"e","to":"__power_8"},{"from":"lambda","to":"__multiply_10","semantic":"direct","weight":1},{"from":"t","to":"__multiply_10","semantic":"direct","weight":1},{"from":"__multiply_10","to":"__negation_9"},{"from":"__negation_9","to":"__power_8","role":"exp"},{"from":"__power_8","to":"__multiply_7"},{"from":"__multiply_7","to":"__add_3"},{"from":"__add_3","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "habitat-test",
+              "type": "conclusion",
+              "label": "Apply the same test to the locked spine",
+              "math": "\\ddot u=\\htmlClass{hl-focus}{-\\left(\\frac{I_z-I_x}{I_x}\\right)^2\\Omega^2} u",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Negative coefficient gives oscillation"
+                }
+              },
+              "justification": "Relabel axis 2 as the spine and use $I_1=I_3=I_x<I_2=I_z$ in the general coefficient. The roots are imaginary.",
+              "explanation": "Small transverse errors oscillate for the locked model. The independent rotors require their own dynamical analysis. Net momentum cancellation alone does not establish stability.",
+              "sceneStep": 2,
+              "tags": [
+                "conclusion"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"\\ddot u = -\\left(\\frac{I_z-I_x}{I_x}\\right)^2\\Omega^2 u"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"u \\dot{d}"},{"id":"ddot","type":"scalar","latex":"ddot","subexpr":"\\dot{d}"},{"id":"u","type":"scalar","latex":"u","subexpr":"u"},{"id":"__negation_3","type":"operator","op":"negation","subexpr":"-\\left(\\frac{- I_{x} + I_{z}}{I_{x}}\\right)^{2} u \\Omega^{2}"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"\\left(\\frac{- I_{x} + I_{z}}{I_{x}}\\right)^{2} u \\Omega^{2}"},{"id":"__power_5","type":"operator","op":"power","exponent":"2","subexpr":"\\left(\\frac{- I_{x} + I_{z}}{I_{x}}\\right)^{2}"},{"id":"__multiply_6","type":"operator","op":"multiply","subexpr":"\\left(-I_{x} + I_{z}\\right) \\frac{1}{I_{x}}"},{"id":"__add_7","type":"operator","op":"add","subexpr":"-I_{x} + I_{z}"},{"id":"I_z","type":"scalar","latex":"I_{z}","subexpr":"I_{z}"},{"id":"__negation_8","type":"operator","op":"negation","subexpr":"-I_{x}"},{"id":"I_x","type":"scalar","latex":"I_{x}","subexpr":"I_{x}"},{"id":"__power_9","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{I_{x}}"},{"id":"__multiply_10","type":"operator","op":"multiply","subexpr":"u \\Omega^{2}"},{"id":"__power_11","type":"operator","op":"power","exponent":"2","subexpr":"\\Omega^{2}"},{"id":"Omega","type":"scalar","latex":"\\Omega","subexpr":"\\Omega"}],"edges":[{"from":"ddot","to":"__multiply_2","semantic":"direct","weight":1},{"from":"u","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__equals_1"},{"from":"I_z","to":"__add_7"},{"from":"I_x","to":"__negation_8"},{"from":"__negation_8","to":"__add_7"},{"from":"__add_7","to":"__multiply_6","semantic":"direct","weight":1},{"from":"I_x","to":"__power_9"},{"from":"__power_9","to":"__multiply_6"},{"from":"__multiply_6","to":"__power_5"},{"from":"__power_5","to":"__multiply_4","semantic":"direct","weight":1},{"from":"Omega","to":"__power_11"},{"from":"__power_11","to":"__multiply_10","semantic":"direct","weight":1},{"from":"u","to":"__multiply_10","semantic":"direct","weight":1},{"from":"__multiply_10","to":"__multiply_4","semantic":"direct","weight":1},{"from":"__multiply_4","to":"__negation_3"},{"from":"__negation_3","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "single-ring",
+          "title": "Why one ring spins stably",
+          "description": "Spin about the spine, then change the radius. The moment about the spine stays twice that about a diameter. For a free rigid ring spinning about this axis, a small wobble stays bounded.",
+          "prompt": "Explain why a small wobble persists without growing or damping. Compare the axial and diameter moments for a thin hoop.",
+          "sliders": [
+            {"id":"R","label":"A · radius (m)","min":500,"max":1000,"step":5,"default":1000},
+            {"id":"rpm","label":"A · target RPM","min":0,"max":1.5,"step":0.01,"default":0.9},
+            {"id":"massKt","label":"A · mass (thousand tonnes)","min":1,"max":500,"step":1,"default":100}
+          ],
+          "info": [
+            {
+              "id": "single-ring",
+              "position": "top-left",
+              "content": "### One thin ring\\nA · {{toFixed(rpm,2)}} RPM\\nIᶻ · {{toFixed(hoopI(1)/1000000000000,2)}} × 10¹² kg m²\\nIˣ = Iʸ · {{toFixed(hoopI(1)/2000000000000,2)}} × 10¹² kg m²\\n**Iᶻ / Iˣ · {{toFixed(hoopI(1)/(hoopI(1)/2),3)}}**"
+            }
+          ],
+          "add": [
+            {"id":"disk_a_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+0*PI/4)","10*sin(rotorPhase(1,t)+0*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+0*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+0*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+1*PI/4)","10*sin(rotorPhase(1,t)+1*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+1*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+1*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_floor_1","type":"animated_cylinder","fromExpr":["0","0","-25"],"expr":["0","0","25"],"radiusExpr":"rotorRadius(1)/1","color":"#55dfff","openEnded":true,"radialSegments":144,"opacity":0.44,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_a_rim","type":"animated_point","expr":["rotorRadius(1)*cos(rotorPhase(1,t))","rotorRadius(1)*sin(rotorPhase(1,t))","0"],"color":"#55dfff","radius":7,"label":"A"},
+            {"id":"disk_a_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+0*PI/4)","-10*sin(rotorPhase(1,t)+0*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+0*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+0*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+1*PI/4)","-10*sin(rotorPhase(1,t)+1*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+1*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+1*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"spin_a","type":"animated_vector","fromExpr":["((rotorRadius(1)+34)-0.16*R*sign(rotorRate(1)))/sqrt(2)","(-(rotorRadius(1)+34)-0.16*R*sign(rotorRate(1)))/sqrt(2)","0"],"expr":["((rotorRadius(1)+34)+0.16*R*sign(rotorRate(1)))/sqrt(2)","(-(rotorRadius(1)+34)+0.16*R*sign(rotorRate(1)))/sqrt(2)","0"],"color":"#55dfff","width":6,"arrowScale":1.4}
+          ]
+        },
+        {
+          "id": "locked-hoops",
+          "title": "Add two rings and lock all three",
+          "description": "B and C sit 200 m on either side of A. Their offsets increase the moments about the transverse axes. The ratio falls from 2 to about 1.88 at R = 1000 m. Try 500 m. Which axis still has the largest moment?",
+          "prompt": "B and C sit 200 m on either side of A. Their offsets increase the moments about the transverse axes. The ratio falls from 2 to about 1.88 at R = 1000 m. Try 500 m. Which axis still has the largest moment?",
+          "sliders": [
+            {"id":"locked","label":"Lock disks (0/1)","min":0,"max":1,"step":1,"default":1},
+            {"id":"bFactor","label":"B · speed factor","min":-1,"max":1,"step":0.05,"default":1}
+          ],
+          "info": [
+            {
+              "id": "locked-hoops",
+              "position": "top-left",
+              "content": "### Rigid-body comparison\\nA {{toFixed(rotorRate(1),2)}} · B {{toFixed(rotorRate(2),2)}} · C {{toFixed(rotorRate(3),2)}} RPM\\nIᶻ · {{toFixed(axialI()/1000000000000,2)}} × 10¹² kg m²\\nIˣ = Iʸ · {{toFixed(crossI()/1000000000000,2)}} × 10¹² kg m²\\n**Iᶻ / Iˣ · {{toFixed(axialI()/crossI(),3)}}**"
+            }
+          ],
+          "add": [
+            {"id":"disk_b_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+0*PI/4)","10*sin(rotorPhase(2,t)+0*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+0*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+0*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+1*PI/4)","10*sin(rotorPhase(2,t)+1*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+1*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+1*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_floor_1","type":"animated_cylinder","fromExpr":["0","0","-225"],"expr":["0","0","-175"],"radiusExpr":"rotorRadius(2)/1","color":"#ffb85e","openEnded":true,"radialSegments":144,"opacity":0.44,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_b_rim","type":"animated_point","expr":["rotorRadius(2)*cos(rotorPhase(2,t))","rotorRadius(2)*sin(rotorPhase(2,t))","-200"],"color":"#ffb85e","radius":7,"label":"B"},
+            {"id":"disk_b_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+0*PI/4)","-10*sin(rotorPhase(2,t)+0*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+0*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+0*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+1*PI/4)","-10*sin(rotorPhase(2,t)+1*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+1*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+1*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+0*PI/4)","10*sin(rotorPhase(3,t)+0*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+0*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+0*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+1*PI/4)","10*sin(rotorPhase(3,t)+1*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+1*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+1*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_floor_1","type":"animated_cylinder","fromExpr":["0","0","175"],"expr":["0","0","225"],"radiusExpr":"rotorRadius(3)/1","color":"#cb9aff","openEnded":true,"radialSegments":144,"opacity":0.44,"shader":{"type":"phong","depthWrite":false,"shininess":25}},
+            {"id":"disk_c_rim","type":"animated_point","expr":["rotorRadius(3)*cos(rotorPhase(3,t))","rotorRadius(3)*sin(rotorPhase(3,t))","200"],"color":"#cb9aff","radius":7,"label":"C"},
+            {"id":"disk_c_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+0*PI/4)","-10*sin(rotorPhase(3,t)+0*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+0*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+0*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+1*PI/4)","-10*sin(rotorPhase(3,t)+1*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+1*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+1*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"spin_b","type":"animated_vector","fromExpr":["((rotorRadius(2)+34)-0.16*R*sign(rotorRate(2)))/sqrt(2)","(-(rotorRadius(2)+34)-0.16*R*sign(rotorRate(2)))/sqrt(2)","-200"],"expr":["((rotorRadius(2)+34)+0.16*R*sign(rotorRate(2)))/sqrt(2)","(-(rotorRadius(2)+34)+0.16*R*sign(rotorRate(2)))/sqrt(2)","-200"],"color":"#ffb85e","width":6,"arrowScale":1.4},
+            {"id":"spin_c","type":"animated_vector","fromExpr":["((rotorRadius(3)+34)-0.16*R*sign(rotorRate(3)))/sqrt(2)","(-(rotorRadius(3)+34)-0.16*R*sign(rotorRate(3)))/sqrt(2)","200"],"expr":["((rotorRadius(3)+34)+0.16*R*sign(rotorRate(3)))/sqrt(2)","(-(rotorRadius(3)+34)+0.16*R*sign(rotorRate(3)))/sqrt(2)","200"],"color":"#cb9aff","width":6,"arrowScale":1.4}
+          ]
+        },
+        {
+          "id": "release-locks",
+          "title": "Cancel the spin momentum",
+          "description": "With the locks released, each side cancels half of A’s momentum. Slide B’s factor from +1 to −1 to reverse B. Compare net momentum with stored energy.",
+          "prompt": "With the locks released, each side cancels half of A’s momentum. Slide B’s factor from +1 to −1 to reverse B. Compare net momentum with stored energy.",
+          "sliders": [
+            {"id":"locked","label":"Lock disks (0/1)","min":0,"max":1,"step":1,"default":0,"reset":true}
+          ],
+          "info": [
+            {
+              "id": "release-locks",
+              "position": "top-left",
+              "content": "### Independent drives\\nA {{toFixed(rotorRate(1),2)}} · B {{toFixed(rotorRate(2),2)}} · C {{toFixed(rotorRate(3),2)}} RPM\\nNet H · **{{toFixed(round(netSpin()*1000)/1000,3)}}** × 10¹² kg m²/s\\nStored · {{toFixed(storedGWh(),4)}} GWh\\nIᶻ / Iˣ · {{toFixed(axialI()/crossI(),3)}}"
+            }
+          ]
+        },
+        {
+          "id": "steering",
+          "title": "Steer the spin axis",
+          "description": "Unlock the disks and compare B factors +1 and −1. Double the turn rate. With nonzero momentum the gyroscopic torque doubles. The image keeps the axis fixed.",
+          "prompt": "Unlock the disks and compare B factors +1 and −1. Double the turn rate. With nonzero momentum the gyroscopic torque doubles. The image keeps the axis fixed.",
+          "sliders": [
+            {"id":"turnRate","label":"Turn rate (°/s)","min":0,"max":0.1,"step":0.001,"default":0.01}
+          ],
+          "info": [
+            {
+              "id": "steering",
+              "position": "top-left",
+              "content": "### Steering torque\\nA {{toFixed(rotorRate(1),2)}} · B {{toFixed(rotorRate(2),2)}} · C {{toFixed(rotorRate(3),2)}} RPM\\nNet H · **{{toFixed(round(netSpin()*1000)/1000,3)}}** × 10¹² kg m²/s\\nNet · **{{toFixed(turnTorque(),2)}} MN m**\\nA alone · {{toFixed(abs(momentumDisk(1))*1000000*turnRate*PI/180,2)}} MN m"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "energy-power",
+      "title": "Energy & Power Requirements",
+      "description": "Budget electricity, motor capacity, heat and recovered energy for a balanced three-disk habitat.",
+      "prompt": "Distinguish energy from power and peak from average demand.",
+      "markdown": "## How much electricity starts the station?\n\nThe animation shows the selected **target speeds**. The gauges calculate a ramp from rest. The side disks run at $-n/\\sqrt q$ RPM to cancel momentum and match rim gravity. The two motors on the sides still do positive work.\n\n$$\\omega_i=\\pi n_i/30,\\qquad E=\\tfrac12\\sum I_i\\omega_i^2.$$\n\nDivide joules by $3.6\\times10^{12}$ to get GWh. Together the disks store $(1+2q^2)E_A\\approx2.149 E_A$. Doubling every speed quadruples stored energy.\n\n### Can the drives finish on time?\nFor drive efficiency $\\eta$, electrical input is $E/\\eta$. The difference becomes heat. With a linear speed ramp lasting $T$ hours, torque is constant and power rises linearly from zero. Peak power is twice the average.\n\n$$P_{peak}=2E/(\\eta T),\\qquad T_{min}=2E/(\\eta P_{rated}).$$\n\nUse MWh with MW and hours. The rating is combined electrical input across all drives. The time is the shortest for this ramp shape assuming sufficient torque, cooling and power distribution. A negative margin means the requested ramp exceeds the rating.\n\n### Stop and recover\nBraking to rest removes $E$ from the rotors. A recovery fraction $f$ sends $fE$ back to storage and leaves $(1-f)E$ as braking heat. The net cost of starting and stopping is $E/\\eta-fE$. This assumes storage can accept the returned power. Ideal steady rotation needs no drive power. Bearing friction and auxiliary loads require separate estimates.\n\n### Mass model\nWe approximate each disk as a thin hoop with its entire mass at the outer rim. The inner decks are visible in Realistic mode, but their mass is included in the hoop. The model omits the spine, moving freight and bearing losses.\n\nDisk A has radius $R$ and mass $M$ (one thousand tonnes equals $10^6$ kg). For equal mass per metre of rim, B and C each have radius $qR$ and mass $qM$, with $q=2^{-2/5}$. Thus $I_A=MR^2$ and $I_B=I_C=q^3 I_A$. Changing the radius holds the chosen mass of A fixed. The default 100,000 tonnes is an example, not a mass estimate.",
+      "range": [
+        [
+          -1100,
+          1100
+        ],
+        [
+          -1100,
+          1100
+        ],
+        [
+          -1100,
+          1100
+        ]
+      ],
+      "camera": {
+        "position": [
+          1430,
+          -1560,
+          1060
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          0,
+          1
+        ]
+      },
+      "views": [
+        {"name":"Overview","position":[1430,-1560,1060],"target":[0,0,0],"up":[0,0,1]},
+        {"name":"Axial","position":[0,0,2290],"target":[0,0,0],"up":[0,1,0]},
+        {"name":"Side","position":[2200,0,0],"target":[0,0,0],"up":[0,0,1]}
+      ],
+      "starfield": {
+        "enabled": true,
+        "count": 1200,
+        "radiusMin": 21000,
+        "radiusMax": 47500,
+        "size": 1.8,
+        "opacity": 0.9,
+        "color": "#d7e3ff",
+        "twinkle": 0.35
+      },
+      "elements": [
+        {"id":"deep_space_bg","type":"skybox","style":"gradient","topColor":"#102040","bottomColor":"#01040b","starCount":1400,"starColor":"#dfe9ff","starMinSize":0.5,"starMaxSize":2.2},
+        {"id":"_mathbox_init","type":"grid","plane":"xy","opacity":0,"divisions":1},
+        {"id":"spine","type":"animated_cylinder","fromExpr":["0","0","-300"],"expr":["0","0","260"],"radius":6,"color":"#d8ecff","openEnded":true,"opacity":0.36,"radialSegments":48}
+      ],
+      "functions": [
+        {"name":"sideScale","args":[],"expr":"pow(2,-2/5)"},
+        {"name":"rotorRadius","args":["i"],"expr":"i == 1 ? R : R*sideScale()"},
+        {"name":"rotorPhase","args":["i","secs"],"expr":"spinPhase(i,rotorRate(i),secs)"},
+        {"name":"freightRadius","args":["rad"],"expr":"rad/6-12-18*(rad-300)/700"},
+        {"name":"hoopI","args":["i"],"expr":"massKt*1000000*R^2*(rotorRadius(i)/R)^3"},
+        {"name":"omegaDisk","args":["i"],"expr":"PI*rotorRate(i)/30"},
+        {"name":"momentumDisk","args":["i"],"expr":"hoopI(i)*omegaDisk(i)/1e12"},
+        {"name":"netSpin","args":[],"expr":"momentumDisk(1)+momentumDisk(2)+momentumDisk(3)"},
+        {"name":"diskGWh","args":["i"],"expr":"hoopI(i)*omegaDisk(i)^2/7.2e12"},
+        {"name":"storedGWh","args":[],"expr":"diskGWh(1)+diskGWh(2)+diskGWh(3)"},
+        {"name":"rotorRate","args":["i"],"expr":"i == 1 ? rpm : -rpm/sqrt(sideScale())"},
+        {"name":"inputMWh","args":[],"expr":"storedGWh()*100000/drivePct"},
+        {"name":"peakMW","args":[],"expr":"2*inputMWh()/hoursRamp"},
+        {"name":"minHours","args":[],"expr":"2*inputMWh()/ratedMW"},
+        {"name":"returnMWh","args":[],"expr":"storedGWh()*10*regenPct"}
+      ],
+      "proof": [
+        {
+          "id": "three-disk-energy",
+          "title": "How much energy do the disks store?",
+          "technique": "direct",
+          "techniqueHint": "All mass travels at speed $|\\omega_A|R$. Use $I_A=MR^2$.",
+          "goal": "Derive the ratio $E/E_A$ at matched rim gravity, then convert the energy to MWh.",
+          "prompt": "Derive the ratio $E/E_A$ at matched rim gravity, then convert the energy to MWh.",
+          "steps": [
+            {
+              "id": "rim-energy",
+              "type": "given",
+              "label": "Start from kinetic energy",
+              "math": "E_A=\\frac{1}{2}M(\\omega_A R)^2=\\htmlClass{hl-focus}{\\frac{1}{2}I_A\\omega_A^2}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Rotational energy of the reference hoop"
+                }
+              },
+              "justification": "All mass travels at speed $|\\omega_A|R$. Use $I_A=MR^2$.",
+              "explanation": "For the ratio take a nonzero spin. At rest all three energies vanish.",
+              "sceneStep": 1,
+              "tags": [
+                "given"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"E_A","type":"scalar","latex":"E_{A}","subexpr":"E_A"},{"id":"s1___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{1}{2}M(\\omega_A R)^2"},{"id":"s1___power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"s1___num_3","type":"number","label":"2","subexpr":"2"},{"id":"s1___power_4","type":"operator","op":"power","exponent":"2","subexpr":"M^{2}{\\left(R \\omega_{A} \\right)}"},{"id":"s1___M_5","type":"function","op":"M","subexpr":"M{\\left(R \\omega_{A} \\right)}"},{"id":"s1___multiply_6","type":"operator","op":"multiply","subexpr":"R \\omega_{A}"},{"id":"omega_A","type":"scalar","latex":"\\omega_{A}","subexpr":"\\omega_{A}"},{"id":"R","type":"scalar","latex":"R","subexpr":"R"},{"id":"s2___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{1}{2}I_A\\omega_A^2","description":"Rotational energy of the reference hoop","color":"yellow","highlight":"focus"},{"id":"s2___power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2}"},{"id":"s2___num_3","type":"number","label":"2","subexpr":"2"},{"id":"s2___multiply_4","type":"operator","op":"multiply","subexpr":"I_{A} \\omega_{A}^{2}"},{"id":"I_A","type":"scalar","latex":"I_{A}","subexpr":"I_{A}"},{"id":"s2___power_5","type":"operator","op":"power","exponent":"2","subexpr":"\\omega_{A}^{2}"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"E_A = \\frac{1}{2}M(\\omega_A R)^2 = \\frac{1}{2}I_A\\omega_A^2"}],"edges":[{"from":"s1___num_3","to":"s1___power_2"},{"from":"s1___power_2","to":"s1___multiply_1"},{"from":"omega_A","to":"s1___multiply_6"},{"from":"R","to":"s1___multiply_6"},{"from":"s1___multiply_6","to":"s1___M_5"},{"from":"s1___M_5","to":"s1___power_4"},{"from":"s1___power_4","to":"s1___multiply_1"},{"from":"s2___num_3","to":"s2___power_2"},{"from":"s2___power_2","to":"s2___multiply_1"},{"from":"I_A","to":"s2___multiply_4"},{"from":"omega_A","to":"s2___power_5"},{"from":"s2___power_5","to":"s2___multiply_4"},{"from":"s2___multiply_4","to":"s2___multiply_1"},{"from":"E_A","to":"__equals_1"},{"from":"s1___multiply_1","to":"__equals_1"},{"from":"s2___multiply_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "equal-load",
+              "type": "step",
+              "label": "Square the matched speeds",
+              "math": "\\frac{\\omega_B^2}{\\omega_A^2}=\\htmlClass{hl-focus}{\\frac{1}{q}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Squared speed ratio"
+                }
+              },
+              "justification": "Equal rim gravity requires $qR\\omega_B^2=R\\omega_A^2$.",
+              "explanation": "The same equation holds for C. The signs of the spins disappear.",
+              "sceneStep": 1,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"\\frac{\\omega_B^2}{\\omega_A^2} = \\frac{1}{q}"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"\\omega_{B}^{2} \\frac{1}{\\omega_{A}^{2}}"},{"id":"__power_3","type":"operator","op":"power","exponent":"2","subexpr":"\\omega_{B}^{2}"},{"id":"omega_B","type":"scalar","latex":"\\omega_{B}","subexpr":"\\omega_{B}"},{"id":"__power_4","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\omega_{A}^{2}}"},{"id":"__power_5","type":"operator","op":"power","exponent":"2","subexpr":"\\omega_{A}^{2}"},{"id":"omega_A","type":"scalar","latex":"\\omega_{A}","subexpr":"\\omega_{A}"},{"id":"__power_6","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{q}","description":"Squared speed ratio","color":"yellow","highlight":"focus"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"}],"edges":[{"from":"omega_B","to":"__power_3"},{"from":"__power_3","to":"__multiply_2","semantic":"direct","weight":1},{"from":"omega_A","to":"__power_5"},{"from":"__power_5","to":"__power_4"},{"from":"__power_4","to":"__multiply_2"},{"from":"__multiply_2","to":"__equals_1"},{"from":"q","to":"__power_6"},{"from":"__power_6","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "side-energy",
+              "type": "step",
+              "label": "Calculate one side’s share",
+              "math": "\\frac{E_B}{E_A}=q^3\\frac{1}{q}=\\htmlClass{hl-focus}{q^2}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Energy fraction per side"
+                }
+              },
+              "justification": "Multiply the inertia ratio $q^3$ by the squared speed ratio.",
+              "explanation": "A counter-rotating side still stores positive energy.",
+              "sceneStep": 1,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"s0___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{E_B}{E_A}"},{"id":"E_B","type":"scalar","latex":"E_{B}","subexpr":"E_{B}"},{"id":"s0___power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{E_{A}}"},{"id":"E_A","type":"scalar","latex":"E_{A}","subexpr":"E_{A}"},{"id":"s1___multiply_1","type":"operator","op":"multiply","subexpr":"q^3\\frac{1}{q}"},{"id":"s1___power_2","type":"operator","op":"power","exponent":"3","subexpr":"q^{3}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"s1___power_3","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{q}"},{"id":"s2___power_1","type":"operator","op":"power","exponent":"2","subexpr":"q^2","description":"Energy fraction per side","color":"yellow","highlight":"focus"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"\\frac{E_B}{E_A} = q^3\\frac{1}{q} = q^2"}],"edges":[{"from":"E_B","to":"s0___multiply_1"},{"from":"E_A","to":"s0___power_2"},{"from":"s0___power_2","to":"s0___multiply_1"},{"from":"q","to":"s1___power_2"},{"from":"s1___power_2","to":"s1___multiply_1"},{"from":"q","to":"s1___power_3"},{"from":"s1___power_3","to":"s1___multiply_1"},{"from":"q","to":"s2___power_1"},{"from":"s0___multiply_1","to":"__equals_1"},{"from":"s1___multiply_1","to":"__equals_1"},{"from":"s2___power_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "total-energy",
+              "type": "step",
+              "label": "Add the three energies",
+              "math": "\\frac{E}{E_A}=1+2q^2=\\htmlClass{hl-focus}{1+2^{1/5}}\\approx 2.149",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Total stored energy relative to A"
+                }
+              },
+              "justification": "Insert $q=2^{-2/5}$, so $2q^2=2^{1-4/5}$.",
+              "explanation": "At the default settings the two side disks together store more energy than A, even though the net spin momentum vanishes.",
+              "sceneStep": 1,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"s0___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{E}{E_A}"},{"id":"E","type":"scalar","latex":"E","subexpr":"E"},{"id":"s0___power_2","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{E_{A}}"},{"id":"E_A","type":"scalar","latex":"E_{A}","subexpr":"E_{A}"},{"id":"s1___add_1","type":"operator","op":"add","subexpr":"1+2q^2"},{"id":"s1___num_2","type":"number","label":"1","subexpr":"1"},{"id":"s1___multiply_3","type":"operator","op":"multiply","subexpr":"q^{2} 2"},{"id":"s1___num_4","type":"number","label":"2","subexpr":"2"},{"id":"s1___power_5","type":"operator","op":"power","exponent":"2","subexpr":"q^{2}"},{"id":"q","type":"scalar","latex":"q","subexpr":"q"},{"id":"s2___add_1","type":"operator","op":"add","subexpr":"1+2^{1/5}","description":"Total stored energy relative to A","color":"yellow","highlight":"focus"},{"id":"s2___num_2","type":"number","label":"1","subexpr":"1"},{"id":"s2___power_3","type":"operator","op":"power","subexpr":"2^{1 \\cdot \\frac{1}{5}}"},{"id":"s2___num_4","type":"number","label":"2","subexpr":"2"},{"id":"s2___multiply_5","type":"operator","op":"multiply","subexpr":"1 \\frac{1}{5}"},{"id":"s2___num_6","type":"number","label":"1","subexpr":"1"},{"id":"s2___power_7","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{5}"},{"id":"s2___num_8","type":"number","label":"5","subexpr":"5"},{"id":"s3___num_1","type":"number","label":"2.149","subexpr":"2.149"},{"id":"__approximately_1","type":"operator","op":"approximately","subexpr":"\\frac{E}{E_A} = 1+2q^2 = 1+2^{1/5} \\approx 2.149"}],"edges":[{"from":"E","to":"s0___multiply_1"},{"from":"E_A","to":"s0___power_2"},{"from":"s0___power_2","to":"s0___multiply_1"},{"from":"s1___num_2","to":"s1___add_1"},{"from":"s1___num_4","to":"s1___multiply_3"},{"from":"q","to":"s1___power_5"},{"from":"s1___power_5","to":"s1___multiply_3"},{"from":"s1___multiply_3","to":"s1___add_1"},{"from":"s2___num_2","to":"s2___add_1"},{"from":"s2___num_4","to":"s2___power_3"},{"from":"s2___num_6","to":"s2___multiply_5"},{"from":"s2___num_8","to":"s2___power_7"},{"from":"s2___power_7","to":"s2___multiply_5"},{"from":"s2___multiply_5","to":"s2___power_3"},{"from":"s2___power_3","to":"s2___add_1"},{"from":"s0___multiply_1","to":"__approximately_1"},{"from":"s1___add_1","to":"__approximately_1"},{"from":"s2___add_1","to":"__approximately_1"},{"from":"s3___num_1","to":"__approximately_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "convert-energy",
+              "type": "conclusion",
+              "label": "Convert the default design to MWh",
+              "math": "E=\\frac{(1+2^{1/5})10^8(1000)^2(0.03\\pi)^2}{2(3.6\\times10^9)}\\,\\mathrm{MWh}\\approx \\htmlClass{hl-focus}{265.09\\,\\mathrm{MWh}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Default three-disk energy"
+                }
+              },
+              "justification": "Use the example mass $10^8$ kg, radius 1000 m and $2\\pi(0.9)/60=0.03\\pi$ rad/s. One MWh equals $3.6\\times10^9$ J.",
+              "explanation": "This worked example uses the initial slider values. Doubling RPM multiplies the live reading by four.",
+              "sceneStep": 1,
+              "tags": [
+                "conclusion"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"E","type":"scalar","latex":"E","subexpr":"E"},{"id":"s1___multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{(1+2^{1/5})10^8(1000)^2(0.03\\pi)^2}{2(3.6\\times10^9)}\\,\\text{MWh}"},{"id":"s1___multiply_2","type":"operator","op":"multiply","subexpr":"\\left(1 + 2^{1 \\cdot \\frac{1}{5}}\\right) 10^{8} 1000^{2} \\left(0.03 \\pi\\right)^{2} \\frac{1}{2 \\cdot 3.6 \\cdot 10^{9}}"},{"id":"s1___multiply_3","type":"operator","op":"multiply","subexpr":"\\left(1 + 2^{1 \\cdot \\frac{1}{5}}\\right) 10^{8} 1000^{2} \\left(0.03 \\pi\\right)^{2}"},{"id":"s1___add_4","type":"operator","op":"add","subexpr":"1 + 2^{1 \\cdot \\frac{1}{5}}"},{"id":"s1___num_5","type":"number","label":"1","subexpr":"1"},{"id":"s1___power_6","type":"operator","op":"power","subexpr":"2^{1 \\cdot \\frac{1}{5}}"},{"id":"s1___num_7","type":"number","label":"2","subexpr":"2"},{"id":"s1___multiply_8","type":"operator","op":"multiply","subexpr":"1 \\frac{1}{5}"},{"id":"s1___num_9","type":"number","label":"1","subexpr":"1"},{"id":"s1___power_10","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{5}"},{"id":"s1___num_11","type":"number","label":"5","subexpr":"5"},{"id":"s1___multiply_12","type":"operator","op":"multiply","subexpr":"10^{8} 1000^{2} \\left(0.03 \\pi\\right)^{2}"},{"id":"s1___power_13","type":"operator","op":"power","exponent":"8","subexpr":"10^{8}"},{"id":"s1___num_14","type":"number","label":"10","subexpr":"10"},{"id":"s1___multiply_15","type":"operator","op":"multiply","subexpr":"1000^{2} \\left(0.03 \\pi\\right)^{2}"},{"id":"s1___power_16","type":"operator","op":"power","exponent":"2","subexpr":"1000^{2}"},{"id":"s1___num_17","type":"number","label":"1000","subexpr":"1000"},{"id":"s1___power_18","type":"operator","op":"power","exponent":"2","subexpr":"\\left(0.03 \\pi\\right)^{2}"},{"id":"s1___multiply_19","type":"operator","op":"multiply","subexpr":"\\pi 0.03"},{"id":"s1___num_20","type":"number","label":"0.03","subexpr":"0.03"},{"id":"pi","type":"constant","latex":"\\pi","subexpr":"\\pi"},{"id":"s1___power_21","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{2 \\cdot 3.6 \\cdot 10^{9}}"},{"id":"s1___multiply_22","type":"operator","op":"multiply","subexpr":"2 3.6 10^{9}"},{"id":"s1___num_23","type":"number","label":"2","subexpr":"2"},{"id":"s1___multiply_24","type":"operator","op":"multiply","subexpr":"3.6 10^{9}"},{"id":"s1___num_25","type":"number","label":"3.6","subexpr":"3.6"},{"id":"s1___power_26","type":"operator","op":"power","exponent":"9","subexpr":"10^{9}"},{"id":"s1___num_27","type":"number","label":"10","subexpr":"10"},{"id":"MWh","type":"text","label":"MWh","latex":"\\text{MWh}","subexpr":"\\text{MWh}"},{"id":"s2___multiply_1","type":"operator","op":"multiply","subexpr":"265.09\\,\\text{MWh}"},{"id":"s2___num_2","type":"number","label":"265.09","subexpr":"265.09"},{"id":"__approximately_1","type":"operator","op":"approximately","subexpr":"E = \\frac{(1+2^{1/5})10^8(1000)^2(0.03\\pi)^2}{2(3.6\\times10^9)}\\,\\mathrm{MWh} \\approx 265.09\\,\\mathrm{MWh}"}],"edges":[{"from":"s1___num_5","to":"s1___add_4"},{"from":"s1___num_7","to":"s1___power_6"},{"from":"s1___num_9","to":"s1___multiply_8"},{"from":"s1___num_11","to":"s1___power_10"},{"from":"s1___power_10","to":"s1___multiply_8"},{"from":"s1___multiply_8","to":"s1___power_6"},{"from":"s1___power_6","to":"s1___add_4"},{"from":"s1___add_4","to":"s1___multiply_3"},{"from":"s1___num_14","to":"s1___power_13"},{"from":"s1___power_13","to":"s1___multiply_12"},{"from":"s1___num_17","to":"s1___power_16"},{"from":"s1___power_16","to":"s1___multiply_15"},{"from":"s1___num_20","to":"s1___multiply_19"},{"from":"pi","to":"s1___multiply_19"},{"from":"s1___multiply_19","to":"s1___power_18"},{"from":"s1___power_18","to":"s1___multiply_15"},{"from":"s1___multiply_15","to":"s1___multiply_12"},{"from":"s1___multiply_12","to":"s1___multiply_3"},{"from":"s1___multiply_3","to":"s1___multiply_2"},{"from":"s1___num_23","to":"s1___multiply_22"},{"from":"s1___num_25","to":"s1___multiply_24"},{"from":"s1___num_27","to":"s1___power_26"},{"from":"s1___power_26","to":"s1___multiply_24"},{"from":"s1___multiply_24","to":"s1___multiply_22"},{"from":"s1___multiply_22","to":"s1___power_21"},{"from":"s1___power_21","to":"s1___multiply_2"},{"from":"s1___multiply_2","to":"s1___multiply_1"},{"from":"MWh","to":"s1___multiply_1"},{"from":"s2___num_2","to":"s2___multiply_1"},{"from":"MWh","to":"s2___multiply_1"},{"from":"E","to":"__approximately_1"},{"from":"s1___multiply_1","to":"__approximately_1"},{"from":"s2___multiply_1","to":"__approximately_1"}],"classification":{"kind":"algebraic"}}}
+            }
+          ]
+        },
+        {
+          "id": "drive-and-recovery",
+          "title": "Size the motors and recover braking energy",
+          "technique": "direct",
+          "techniqueHint": "Each angular speed is its final value times $t/T$ for $0\\le t\\le T$. Kinetic energy is quadratic in speed.",
+          "goal": "Find the peak input power for a linear speed ramp and the net electricity consumed by one start–stop cycle.",
+          "prompt": "Find the peak input power for a linear speed ramp and the net electricity consumed by one start–stop cycle.",
+          "steps": [
+            {
+              "id": "ramp",
+              "type": "given",
+              "label": "Raise every speed linearly",
+              "math": "E(t)=E\\htmlClass{hl-focus}{\\left(\\frac{t}{T}\\right)^2}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Fraction of final stored energy"
+                }
+              },
+              "justification": "Each angular speed is its final value times $t/T$ for $0\\le t\\le T$. Kinetic energy is quadratic in speed.",
+              "explanation": "E denotes the target energy in MWh. Use hours for time and assume constant inertia and no bearing drag.",
+              "sceneStep": 2,
+              "tags": [
+                "given"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"E(t) = E\\left(\\frac{t}{T}\\right)^2"},{"id":"__E_2","type":"function","op":"E","subexpr":"E{\\left(t \\right)}"},{"id":"t","type":"scalar","latex":"t","subexpr":"t"},{"id":"__power_3","type":"operator","op":"power","exponent":"2","subexpr":"E^{2}{\\left(\\frac{t}{T} \\right)}"},{"id":"__E_4","type":"function","op":"E","subexpr":"E{\\left(\\frac{t}{T} \\right)}"},{"id":"__multiply_5","type":"operator","op":"multiply","subexpr":"t \\frac{1}{T}"},{"id":"__power_6","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{T}"},{"id":"T","type":"scalar","latex":"T","subexpr":"T"}],"edges":[{"from":"t","to":"__E_2"},{"from":"__E_2","to":"__equals_1"},{"from":"t","to":"__multiply_5","semantic":"direct","weight":1},{"from":"T","to":"__power_6"},{"from":"__power_6","to":"__multiply_5"},{"from":"__multiply_5","to":"__E_4"},{"from":"__E_4","to":"__power_3"},{"from":"__power_3","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "input",
+              "type": "step",
+              "label": "Include drive losses",
+              "math": "E_{in}(t)=\\htmlClass{hl-focus}{\\frac{E}{\\eta}}\\left(\\frac{t}{T}\\right)^2",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Total electrical input at the end"
+                }
+              },
+              "justification": "Efficiency $0<\\eta\\le1$ is stored energy divided by electrical input.",
+              "explanation": "At 90% efficiency enter 0.90 in the equation. The difference between input and stored energy becomes heat.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"__equals_1","type":"relation","op":"equals","subexpr":"E_{in}(t) = \\frac{E}{\\eta}\\left(\\frac{t}{T}\\right)^2"},{"id":"__E_in_2","type":"function","latex":"E_{in}","op":"E_{\\alpha}","subexpr":"E_{in}{\\left(t \\right)}"},{"id":"t","type":"scalar","latex":"t","subexpr":"t"},{"id":"__multiply_3","type":"operator","op":"multiply","subexpr":"E \\frac{1}{\\eta} \\left(\\frac{t}{T}\\right)^{2}"},{"id":"__multiply_4","type":"operator","op":"multiply","subexpr":"E \\frac{1}{\\eta}"},{"id":"E","type":"scalar","latex":"E","subexpr":"E"},{"id":"__power_5","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\eta}"},{"id":"eta","type":"scalar","latex":"\\eta","subexpr":"\\eta"},{"id":"__power_6","type":"operator","op":"power","exponent":"2","subexpr":"\\left(\\frac{t}{T}\\right)^{2}"},{"id":"__multiply_7","type":"operator","op":"multiply","subexpr":"t \\frac{1}{T}"},{"id":"__power_8","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{T}"},{"id":"T","type":"scalar","latex":"T","subexpr":"T"}],"edges":[{"from":"t","to":"__E_in_2"},{"from":"__E_in_2","to":"__equals_1"},{"from":"E","to":"__multiply_4","semantic":"direct","weight":1},{"from":"eta","to":"__power_5"},{"from":"__power_5","to":"__multiply_4"},{"from":"__multiply_4","to":"__multiply_3","semantic":"direct","weight":1},{"from":"t","to":"__multiply_7","semantic":"direct","weight":1},{"from":"T","to":"__power_8"},{"from":"__power_8","to":"__multiply_7"},{"from":"__multiply_7","to":"__power_6"},{"from":"__power_6","to":"__multiply_3","semantic":"direct","weight":1},{"from":"__multiply_3","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "peak-power",
+              "type": "step",
+              "label": "Differentiate to find the peak",
+              "math": "P(t)=\\frac{2Et}{\\eta T^2},\\qquad P_{peak}=\\htmlClass{hl-focus}{\\frac{2E}{\\eta T}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Combined peak electrical power"
+                }
+              },
+              "justification": "Differentiate the input energy. Power increases linearly, reaching its maximum at $t=T$.",
+              "explanation": "The peak is twice the mean. The example needs 24.54 MW at the end of a 24-hour ramp.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"c0___equals_1","type":"relation","op":"equals","subexpr":"P(t)=\\frac{2Et}{\\eta T^2}"},{"id":"c0___P_2","type":"function","op":"P","subexpr":"P{\\left(t \\right)}"},{"id":"t","type":"scalar","latex":"t","subexpr":"t"},{"id":"c0___multiply_3","type":"operator","op":"multiply","subexpr":"2 t E \\frac{1}{T^{2} \\eta}"},{"id":"c0___multiply_4","type":"operator","op":"multiply","subexpr":"2 t E"},{"id":"c0___num_5","type":"number","label":"2","subexpr":"2"},{"id":"c0___multiply_6","type":"operator","op":"multiply","subexpr":"t E"},{"id":"E","type":"scalar","latex":"E","subexpr":"E"},{"id":"c0___power_7","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{T^{2} \\eta}"},{"id":"c0___multiply_8","type":"operator","op":"multiply","subexpr":"\\eta T^{2}"},{"id":"eta","type":"scalar","latex":"\\eta","subexpr":"\\eta"},{"id":"c0___power_9","type":"operator","op":"power","exponent":"2","subexpr":"T^{2}"},{"id":"T","type":"scalar","latex":"T","subexpr":"T"},{"id":"c1___equals_1","type":"relation","op":"equals","subexpr":"P_{peak}=\\frac{2E}{\\eta T}"},{"id":"P_peak","type":"scalar","latex":"P_{peak}","subexpr":"P_{peak}"},{"id":"c1___multiply_2","type":"operator","op":"multiply","subexpr":"E 2 \\frac{1}{T \\eta}"},{"id":"c1___multiply_3","type":"operator","op":"multiply","subexpr":"E 2"},{"id":"c1___num_4","type":"number","label":"2","subexpr":"2"},{"id":"c1___power_5","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{T \\eta}"},{"id":"c1___multiply_6","type":"operator","op":"multiply","subexpr":"\\eta T"}],"edges":[{"from":"t","to":"c0___P_2"},{"from":"c0___P_2","to":"c0___equals_1"},{"from":"c0___num_5","to":"c0___multiply_4","semantic":"direct","weight":1},{"from":"E","to":"c0___multiply_6","semantic":"direct","weight":1},{"from":"t","to":"c0___multiply_6","semantic":"direct","weight":1},{"from":"c0___multiply_6","to":"c0___multiply_4","semantic":"direct","weight":1},{"from":"c0___multiply_4","to":"c0___multiply_3","semantic":"direct","weight":1},{"from":"eta","to":"c0___multiply_8","semantic":"direct","weight":1},{"from":"T","to":"c0___power_9"},{"from":"c0___power_9","to":"c0___multiply_8","semantic":"direct","weight":1},{"from":"c0___multiply_8","to":"c0___power_7"},{"from":"c0___power_7","to":"c0___multiply_3"},{"from":"c0___multiply_3","to":"c0___equals_1"},{"from":"P_peak","to":"c1___equals_1"},{"from":"c1___num_4","to":"c1___multiply_3","semantic":"direct","weight":1},{"from":"E","to":"c1___multiply_3","semantic":"direct","weight":1},{"from":"c1___multiply_3","to":"c1___multiply_2","semantic":"direct","weight":1},{"from":"eta","to":"c1___multiply_6","semantic":"direct","weight":1},{"from":"T","to":"c1___multiply_6","semantic":"direct","weight":1},{"from":"c1___multiply_6","to":"c1___power_5"},{"from":"c1___power_5","to":"c1___multiply_2"},{"from":"c1___multiply_2","to":"c1___equals_1"}],"classification":{"kind":"statements","count":2,"clauses":[{"kind":"algebraic"},{"kind":"algebraic"}]}}}
+            },
+            {
+              "id": "minimum-time",
+              "type": "step",
+              "label": "Respect the combined drive rating",
+              "math": "T\\ge \\htmlClass{hl-focus}{\\frac{2E}{\\eta P_{rated}}}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Shortest linear ramp allowed by power"
+                }
+              },
+              "justification": "Require $P_{peak}\\le P_{rated}$ and multiply by positive $T/P_{rated}$.",
+              "explanation": "With 50 MW available the default ramp takes at least 11.78 hours. This assumes sufficient starting torque and cooling.",
+              "sceneStep": 2,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"T","type":"scalar","latex":"T","subexpr":"T"},{"id":"__multiply_1","type":"operator","op":"multiply","subexpr":"\\frac{2E}{\\eta P_{rated}}","description":"Shortest linear ramp allowed by power","color":"yellow","highlight":"focus"},{"id":"__multiply_2","type":"operator","op":"multiply","subexpr":"E 2"},{"id":"__num_3","type":"number","label":"2","subexpr":"2"},{"id":"E","type":"scalar","latex":"E","subexpr":"E"},{"id":"__power_4","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{P_{rated} \\eta}"},{"id":"__multiply_5","type":"operator","op":"multiply","subexpr":"\\eta P_{rated}"},{"id":"eta","type":"scalar","latex":"\\eta","subexpr":"\\eta"},{"id":"P_rated","type":"scalar","latex":"P_{rated}","subexpr":"P_{rated}"},{"id":"__greater_equal_6","type":"relation","label":"greater than or equal to","emoji":"≥","op":"greater_equal","subexpr":"T\\ge \\frac{2E}{\\eta P_{rated}}"}],"edges":[{"from":"__num_3","to":"__multiply_2","semantic":"direct","weight":1},{"from":"E","to":"__multiply_2","semantic":"direct","weight":1},{"from":"__multiply_2","to":"__multiply_1","semantic":"direct","weight":1},{"from":"eta","to":"__multiply_5","semantic":"direct","weight":1},{"from":"P_rated","to":"__multiply_5","semantic":"direct","weight":1},{"from":"__multiply_5","to":"__power_4"},{"from":"__power_4","to":"__multiply_1"},{"from":"T","to":"__greater_equal_6","role":"lhs"},{"from":"__multiply_1","to":"__greater_equal_6","role":"rhs"}],"classification":{"kind":"algebraic"}}}
+            },
+            {
+              "id": "brake",
+              "type": "step",
+              "label": "Separate recovered energy from heat",
+              "math": "E_{return}=\\htmlClass{hl-focus}{fE},\\qquad Q_{brake}=(1-f)E",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Electricity returned to storage"
+                }
+              },
+              "justification": "Braking to rest removes all of $E$. The recovery fraction satisfies $0\\le f\\le1$.",
+              "explanation": "At 75% recovery the default design returns 198.81 MWh. The remaining braking energy becomes heat.",
+              "sceneStep": 3,
+              "tags": [
+                "step"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"c0___equals_1","type":"relation","op":"equals","subexpr":"E_{return}=fE"},{"id":"E_return","type":"scalar","latex":"E_{return}","subexpr":"E_{return}"},{"id":"c0___multiply_2","type":"operator","op":"multiply","subexpr":"E f"},{"id":"f","type":"scalar","latex":"f","subexpr":"f"},{"id":"E","type":"scalar","latex":"E","subexpr":"E"},{"id":"c1___equals_1","type":"relation","op":"equals","subexpr":"Q_{brake}=(1-f)E"},{"id":"Q_brake","type":"scalar","latex":"Q_{brake}","subexpr":"Q_{brake}"},{"id":"c1___multiply_2","type":"operator","op":"multiply","subexpr":"E \\left(1 - f\\right)"},{"id":"c1___add_3","type":"operator","op":"add","subexpr":"1 - f"},{"id":"c1___num_4","type":"number","label":"1","subexpr":"1"},{"id":"c1___negation_5","type":"operator","op":"negation","subexpr":"-f"}],"edges":[{"from":"E_return","to":"c0___equals_1"},{"from":"f","to":"c0___multiply_2","semantic":"direct","weight":1},{"from":"E","to":"c0___multiply_2","semantic":"direct","weight":1},{"from":"c0___multiply_2","to":"c0___equals_1"},{"from":"Q_brake","to":"c1___equals_1"},{"from":"c1___num_4","to":"c1___add_3"},{"from":"f","to":"c1___negation_5"},{"from":"c1___negation_5","to":"c1___add_3"},{"from":"c1___add_3","to":"c1___multiply_2","semantic":"direct","weight":1},{"from":"E","to":"c1___multiply_2","semantic":"direct","weight":1},{"from":"c1___multiply_2","to":"c1___equals_1"}],"classification":{"kind":"statements","count":2,"clauses":[{"kind":"algebraic"},{"kind":"algebraic"}]}}}
+            },
+            {
+              "id": "net-cycle",
+              "type": "conclusion",
+              "label": "Close the energy budget",
+              "math": "E_{net}=\\frac{E}{\\eta}-fE=\\htmlClass{hl-focus}{E\\left(\\frac{1}{\\eta}-f\\right)}",
+              "highlights": {
+                "focus": {
+                  "color": "yellow",
+                  "label": "Net electrical cost of the cycle"
+                }
+              },
+              "justification": "Subtract returned electricity from the starting input. Equivalently, add drive losses and braking heat.",
+              "explanation": "The default cycle consumes 95.73 MWh. With ideal drives and full recovery, the net cost is zero. This omits life support, steady running losses and storage limits.",
+              "sceneStep": 3,
+              "tags": [
+                "conclusion"
+              ],
+              "semanticGraph": {"graph":{"nodes":[{"id":"E_net","type":"scalar","latex":"E_{net}","subexpr":"E_{net}"},{"id":"s1___add_1","type":"operator","op":"add","subexpr":"\\frac{E}{\\eta}-fE"},{"id":"s1___multiply_2","type":"operator","op":"multiply","subexpr":"E \\frac{1}{\\eta}"},{"id":"E","type":"scalar","latex":"E","subexpr":"E"},{"id":"s1___power_3","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\eta}"},{"id":"eta","type":"scalar","latex":"\\eta","subexpr":"\\eta"},{"id":"s1___negation_4","type":"operator","op":"negation","subexpr":"-f E"},{"id":"s1___multiply_5","type":"operator","op":"multiply","subexpr":"f E"},{"id":"f","type":"scalar","latex":"f","subexpr":"f"},{"id":"s2___E_1","type":"function","op":"E","subexpr":"E\\left(\\frac{1}{\\eta}-f\\right)","description":"Net electrical cost of the cycle","color":"yellow","highlight":"focus"},{"id":"s2___add_2","type":"operator","op":"add","subexpr":"\\frac{1}{\\eta} - f"},{"id":"s2___power_3","type":"operator","latex":"\\dfrac{1}{(\\cdot)}","op":"power","exponent":"-1","subexpr":"\\frac{1}{\\eta}"},{"id":"s2___negation_4","type":"operator","op":"negation","subexpr":"-f"},{"id":"__equals_1","type":"operator","op":"equals","subexpr":"E_{net} = \\frac{E}{\\eta}-fE = E\\left(\\frac{1}{\\eta}-f\\right)"}],"edges":[{"from":"E","to":"s1___multiply_2"},{"from":"eta","to":"s1___power_3"},{"from":"s1___power_3","to":"s1___multiply_2"},{"from":"s1___multiply_2","to":"s1___add_1"},{"from":"f","to":"s1___multiply_5"},{"from":"E","to":"s1___multiply_5"},{"from":"s1___multiply_5","to":"s1___negation_4"},{"from":"s1___negation_4","to":"s1___add_1"},{"from":"eta","to":"s2___power_3"},{"from":"s2___power_3","to":"s2___add_2"},{"from":"f","to":"s2___negation_4"},{"from":"s2___negation_4","to":"s2___add_2"},{"from":"s2___add_2","to":"s2___E_1"},{"from":"E_net","to":"__equals_1"},{"from":"s1___add_1","to":"__equals_1"},{"from":"s2___E_1","to":"__equals_1"}],"classification":{"kind":"algebraic"}}}
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "spin-energy",
+          "title": "Store energy in three disks",
+          "description": "Halve A’s target RPM. All three speeds halve and stored energy falls to one quarter. Double the mass instead and the energy doubles.",
+          "prompt": "Halve A’s target RPM. All three speeds halve and stored energy falls to one quarter. Double the mass instead and the energy doubles.",
+          "sliders": [
+            {"id":"R","label":"A · radius (m)","min":500,"max":1000,"step":5,"default":1000},
+            {"id":"rpm","label":"A · target RPM","min":0,"max":1.5,"step":0.01,"default":0.9},
+            {"id":"massKt","label":"A · mass (thousand tonnes)","min":1,"max":500,"step":1,"default":100}
+          ],
+          "info": [
+            {
+              "id": "spin-energy",
+              "position": "top-left",
+              "content": "### At target speed\\nA {{toFixed(rotorRate(1),2)}} · B {{toFixed(rotorRate(2),2)}} · C {{toFixed(rotorRate(3),2)}} RPM\\nA · {{toFixed(diskGWh(1)*1000,2)}} MWh\\nB and C · {{toFixed(diskGWh(2)*1000,2)}} MWh each\\n**Total · {{toFixed(storedGWh(),5)}} GWh**\\nNet H · **{{toFixed(round(netSpin()*1000)/1000,3)}}** × 10¹² kg m²/s"
+            }
+          ],
+          "add": [
+            {"id":"disk_a_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+0*PI/4)","10*sin(rotorPhase(1,t)+0*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+0*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+0*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(1,t)+1*PI/4)","10*sin(rotorPhase(1,t)+1*PI/4)","0"],"expr":["rotorRadius(1)*cos(rotorPhase(1,t)+1*PI/4)","rotorRadius(1)*sin(rotorPhase(1,t)+1*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {
+              "id": "disk_a_floor_1",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-25"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "25"
+              ],
+              "radiusExpr": "rotorRadius(1)/1",
+              "color": "#55dfff",
+              "openEnded": true,
+              "radialSegments": 144,
+              "opacity": 0.44,
+              "shader": {
+                "type": "phong",
+                "depthWrite": false,
+                "shininess": 25
+              }
+            },
+            {
+              "id": "disk_a_freight",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-21"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "21"
+              ],
+              "radiusExpr": "freightRadius(rotorRadius(1))",
+              "color": "#b2d1ec",
+              "openEnded": false,
+              "radialSegments": 144,
+              "opacity": 0.48,
+              "shader": {
+                "type": "phong",
+                "depthWrite": false,
+                "shininess": 25
+              }
+            },
+            {"id":"disk_a_rim","type":"animated_point","expr":["rotorRadius(1)*cos(rotorPhase(1,t))","rotorRadius(1)*sin(rotorPhase(1,t))","0"],"color":"#55dfff","radius":7,"label":"A"},
+            {"id":"disk_a_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+0*PI/4)","-10*sin(rotorPhase(1,t)+0*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+0*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+0*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_a_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(1,t)+1*PI/4)","-10*sin(rotorPhase(1,t)+1*PI/4)","0"],"expr":["-rotorRadius(1)*cos(rotorPhase(1,t)+1*PI/4)","-rotorRadius(1)*sin(rotorPhase(1,t)+1*PI/4)","0"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+0*PI/4)","10*sin(rotorPhase(2,t)+0*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+0*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+0*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(2,t)+1*PI/4)","10*sin(rotorPhase(2,t)+1*PI/4)","-200"],"expr":["rotorRadius(2)*cos(rotorPhase(2,t)+1*PI/4)","rotorRadius(2)*sin(rotorPhase(2,t)+1*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {
+              "id": "disk_b_floor_1",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-225"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "-175"
+              ],
+              "radiusExpr": "rotorRadius(2)/1",
+              "color": "#ffb85e",
+              "openEnded": true,
+              "radialSegments": 144,
+              "opacity": 0.44,
+              "shader": {
+                "type": "phong",
+                "depthWrite": false,
+                "shininess": 25
+              }
+            },
+            {
+              "id": "disk_b_freight",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "-221"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "-179"
+              ],
+              "radiusExpr": "freightRadius(rotorRadius(2))",
+              "color": "#b2d1ec",
+              "openEnded": false,
+              "radialSegments": 144,
+              "opacity": 0.48,
+              "shader": {
+                "type": "phong",
+                "depthWrite": false,
+                "shininess": 25
+              }
+            },
+            {"id":"disk_b_rim","type":"animated_point","expr":["rotorRadius(2)*cos(rotorPhase(2,t))","rotorRadius(2)*sin(rotorPhase(2,t))","-200"],"color":"#ffb85e","radius":7,"label":"B"},
+            {"id":"disk_b_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+0*PI/4)","-10*sin(rotorPhase(2,t)+0*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+0*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+0*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_b_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(2,t)+1*PI/4)","-10*sin(rotorPhase(2,t)+1*PI/4)","-200"],"expr":["-rotorRadius(2)*cos(rotorPhase(2,t)+1*PI/4)","-rotorRadius(2)*sin(rotorPhase(2,t)+1*PI/4)","-200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_0","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+0*PI/4)","10*sin(rotorPhase(3,t)+0*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+0*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+0*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_1","type":"animated_cylinder","fromExpr":["10*cos(rotorPhase(3,t)+1*PI/4)","10*sin(rotorPhase(3,t)+1*PI/4)","200"],"expr":["rotorRadius(3)*cos(rotorPhase(3,t)+1*PI/4)","rotorRadius(3)*sin(rotorPhase(3,t)+1*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {
+              "id": "disk_c_floor_1",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "175"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "225"
+              ],
+              "radiusExpr": "rotorRadius(3)/1",
+              "color": "#cb9aff",
+              "openEnded": true,
+              "radialSegments": 144,
+              "opacity": 0.44,
+              "shader": {
+                "type": "phong",
+                "depthWrite": false,
+                "shininess": 25
+              }
+            },
+            {
+              "id": "disk_c_freight",
+              "type": "animated_cylinder",
+              "fromExpr": [
+                "0",
+                "0",
+                "179"
+              ],
+              "expr": [
+                "0",
+                "0",
+                "221"
+              ],
+              "radiusExpr": "freightRadius(rotorRadius(3))",
+              "color": "#b2d1ec",
+              "openEnded": false,
+              "radialSegments": 144,
+              "opacity": 0.48,
+              "shader": {
+                "type": "phong",
+                "depthWrite": false,
+                "shininess": 25
+              }
+            },
+            {"id":"disk_c_rim","type":"animated_point","expr":["rotorRadius(3)*cos(rotorPhase(3,t))","rotorRadius(3)*sin(rotorPhase(3,t))","200"],"color":"#cb9aff","radius":7,"label":"C"},
+            {"id":"disk_c_spoke_0_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+0*PI/4)","-10*sin(rotorPhase(3,t)+0*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+0*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+0*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"disk_c_spoke_1_opposite","type":"animated_cylinder","fromExpr":["-10*cos(rotorPhase(3,t)+1*PI/4)","-10*sin(rotorPhase(3,t)+1*PI/4)","200"],"expr":["-rotorRadius(3)*cos(rotorPhase(3,t)+1*PI/4)","-rotorRadius(3)*sin(rotorPhase(3,t)+1*PI/4)","200"],"radius":3,"color":"#9eb4cb"},
+            {"id":"spin_a","type":"animated_vector","fromExpr":["((rotorRadius(1)+34)-0.16*R*sign(rotorRate(1)))/sqrt(2)","(-(rotorRadius(1)+34)-0.16*R*sign(rotorRate(1)))/sqrt(2)","0"],"expr":["((rotorRadius(1)+34)+0.16*R*sign(rotorRate(1)))/sqrt(2)","(-(rotorRadius(1)+34)+0.16*R*sign(rotorRate(1)))/sqrt(2)","0"],"color":"#55dfff","width":6,"arrowScale":1.4},
+            {"id":"spin_b","type":"animated_vector","fromExpr":["((rotorRadius(2)+34)-0.16*R*sign(rotorRate(2)))/sqrt(2)","(-(rotorRadius(2)+34)-0.16*R*sign(rotorRate(2)))/sqrt(2)","-200"],"expr":["((rotorRadius(2)+34)+0.16*R*sign(rotorRate(2)))/sqrt(2)","(-(rotorRadius(2)+34)+0.16*R*sign(rotorRate(2)))/sqrt(2)","-200"],"color":"#ffb85e","width":6,"arrowScale":1.4},
+            {"id":"spin_c","type":"animated_vector","fromExpr":["((rotorRadius(3)+34)-0.16*R*sign(rotorRate(3)))/sqrt(2)","(-(rotorRadius(3)+34)-0.16*R*sign(rotorRate(3)))/sqrt(2)","200"],"expr":["((rotorRadius(3)+34)+0.16*R*sign(rotorRate(3)))/sqrt(2)","(-(rotorRadius(3)+34)+0.16*R*sign(rotorRate(3)))/sqrt(2)","200"],"color":"#cb9aff","width":6,"arrowScale":1.4}
+          ]
+        },
+        {
+          "id": "drive-budget",
+          "title": "Size the drives",
+          "description": "Shorten the requested time until the peak exceeds the rating. Raise the rating or allow more time. Compare the input energy before and after.",
+          "prompt": "Shorten the requested time until the peak exceeds the rating. Raise the rating or allow more time. Compare the input energy before and after.",
+          "sliders": [
+            {"id":"drivePct","label":"Drive efficiency (%)","min":50,"max":100,"step":1,"default":90},
+            {"id":"ratedMW","label":"Combined rating (MW)","min":1,"max":500,"step":1,"default":50},
+            {"id":"hoursRamp","label":"Spin-up time (h)","min":1,"max":240,"step":1,"default":24}
+          ],
+          "info": [
+            {
+              "id": "drive-budget",
+              "position": "top-left",
+              "content": "### Electrical demand\\nInput · {{toFixed(inputMWh(),2)}} MWh\\nHeat · {{toFixed(inputMWh()-1000*storedGWh(),2)}} MWh\\nAverage · {{toFixed(peakMW()/2,2)}} MW\\nPeak · **{{toFixed(peakMW(),2)}} MW**\\nMargin · {{toFixed(ratedMW-peakMW(),2)}} MW\\nMinimum · {{toFixed(minHours(),2)}} h"
+            }
+          ]
+        },
+        {
+          "id": "regeneration",
+          "title": "Brake to rest",
+          "description": "Move recovery from 0 to 100%. The same energy leaves the spinning disks in both cases. Watch how much becomes heat and how much returns to storage.",
+          "prompt": "Move recovery from 0 to 100%. The same energy leaves the spinning disks in both cases. Watch how much becomes heat and how much returns to storage.",
+          "sliders": [
+            {"id":"regenPct","label":"Brake recovery (%)","min":0,"max":100,"step":1,"default":75}
+          ],
+          "info": [
+            {
+              "id": "regeneration",
+              "position": "top-left",
+              "content": "### Full start–stop cycle\\nInput · {{toFixed(inputMWh(),2)}} MWh\\nStored · {{toFixed(storedGWh()*1000,2)}} MWh\\nRecovered · {{toFixed(returnMWh(),2)}} MWh\\nBrake heat · {{toFixed(storedGWh()*1000-returnMWh(),2)}} MWh\\n**Net · {{toFixed(inputMWh()-returnMWh(),2)}} MWh**"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

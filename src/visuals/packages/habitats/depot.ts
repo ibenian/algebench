@@ -9,13 +9,13 @@ import type { surfaceLibrary } from "/visuals/shared/materials.js";
 
 type Layout = { inner: number; outer: number; levels: number };
 
-export function rotatingDepot(surfaces: ReturnType<typeof surfaceLibrary>) {
+export function rotatingDepot(surfaces: ReturnType<typeof surfaceLibrary>, enclosed = false) {
   const root = new THREE.Group();
   const worker = suitedWalker(new THREE.BoxGeometry(), surfaces.matte());
   root.add(worker);
   const cache = variantCache(
     2,
-    (key: string) => depot(JSON.parse(key), surfaces),
+    (key: string) => depot(JSON.parse(key), surfaces, enclosed),
     (model) => release(model.root),
   );
   let current: ReturnType<typeof depot> | undefined;
@@ -46,6 +46,7 @@ export function rotatingDepot(surfaces: ReturnType<typeof surfaceLibrary>) {
 function depot(
   { inner, outer, levels }: Layout,
   surfaces: ReturnType<typeof surfaceLibrary>,
+  enclosed: boolean,
 ) {
   const root = new THREE.Group();
   const metal = surfaces.paintedMetal();
@@ -61,9 +62,9 @@ function depot(
     steel = 0x8fa3b4,
     graphite = 0x344052;
   const box = new THREE.BoxGeometry();
-  const parts = batch(root, box, strips(surfaces.interior()));
+  const parts = batch(root, box, enclosed ? surfaces.coatedMetal() : strips(surfaces.interior()));
   const lights = batch(root, box, surfaces.lightStrip());
-  const coils = batch(
+  const coils = enclosed ? undefined : batch(
     root,
     new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
     strips(surfaces.brushedSteel()),
@@ -121,7 +122,7 @@ function depot(
   belt(inner, 0, 46, graphite);
   for (let level = 1; level <= levels; level++) {
     const R = inner + spacing * level;
-    belt(level === levels ? R - 0.01 : R, 0, 46, 0x526071);
+    if (!enclosed) belt(level === levels ? R - 0.01 : R, 0, 46, 0x526071);
     if (level === levels) belt(R, 0, 46, graphite);
     for (const side of [-1, 1]) {
       const trim = surfaces.lightStrip();
@@ -132,6 +133,7 @@ function depot(
       );
       edge.position.z = 23.1 * side;
       root.add(edge);
+      if (enclosed) continue;
       belt(R - 0.02, side * 12.5, 4, graphite);
       for (const lane of [10.6, 14.4])
         belt(R - 0.04, side * lane, 0.12, amber, true);
@@ -169,6 +171,9 @@ function depot(
           0.1,
           i % 4 ? 0xffdda3 : 0x6e8499,
         );
+        // Stacked disks have no interior depot route. The opaque exterior
+        // covers all machinery, including during the X-Ray crossfade.
+        if (!coils) continue;
         // Strapped cargo containers and rolls of raw stock.
         const z = side * 19;
         parts.add(a, R - 0.18, z, 0.36, 5, 7, graphite);
@@ -200,6 +205,6 @@ function depot(
   }
   parts.finish();
   lights.finish();
-  coils.finish();
+  coils?.finish();
   return { root, marker };
 }

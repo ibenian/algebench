@@ -29,7 +29,8 @@ export function ceilingStrips(
         #ifdef USE_INSTANCING
           stripLocal = instanceMatrix * stripLocal;
         #endif
-        stripPoint = (modelMatrix * stripLocal).xyz / length(modelMatrix[0].xyz);`,
+        stripPoint = (modelMatrix * stripLocal).xyz / length(modelMatrix[0].xyz);
+          stripPoint.z -= originZ;`,
         );
       shader.fragmentShader =
         `varying vec3 stripPoint;

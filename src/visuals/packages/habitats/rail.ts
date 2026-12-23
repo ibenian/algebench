@@ -10,11 +10,12 @@ const ice = 0x75ebff,
 
 // The forward rail sits above both the drum end plates and storage facade.
 // The carrier docks from the aft side, leaving the rail bridge unobstructed.
-export function freightRail(surfaces: Surfaces, unit: number) {
+export function freightRail(surfaces: Surfaces, unit: number, throughSpine = false) {
   const root = new THREE.Group(),
     line = new THREE.Group(),
     carrier = new THREE.Group();
   root.add(line, carrier);
+  carrier.visible = !throughSpine;
   const body = batch(carrier, new THREE.BoxGeometry(), surfaces.coatedMetal());
   for (const [r, z, length, color] of [
     [3, -1, 2, ice],
@@ -93,33 +94,30 @@ export function freightRail(surfaces: Surfaces, unit: number) {
           new THREE.BoxGeometry(),
           surfaces.coatedMetal(),
         );
+        const stationLights = batch(track, new THREE.BoxGeometry(), surfaces.lightStrip());
         for (const a of [0, Math.PI]) {
+          const start = throughSpine ? 7 : 0;
           for (const offset of [-1.9, 1.9]) {
             const rail = new THREE.Mesh(
-              new THREE.BoxGeometry(end + 3, 0.45, 0.6),
+              new THREE.BoxGeometry(end + 3 - start, 0.45, 0.6),
               surfaces.brushedSteel(),
             );
             rail.material.color.setHex(ice);
-            rail.position.set(((end + 3) / 2) * Math.cos(a), offset, 31);
+            rail.position.set(((end + 3 + start) / 2) * Math.cos(a), offset, 31);
             track.add(rail);
           }
-          for (let r = 4; r <= end; r += 4)
+          for (let r = start + 4; r <= end; r += 4)
             beams.add(a, r, 30.45, 0.52, 5, 0.5, slate);
           for (const r of stops) {
             const base = r === stops[0] ? 14.5 : r < end / 6 - 1 ? 23 : 25;
             beams.add(a, r, (30 + base) / 2, 4.5, 5, 30 - base, slate);
             beams.add(a, r, 30, 7, 11, 0.6, gold);
             for (const sign of [-1, 1]) {
-              const lamp = new THREE.Mesh(
-                new THREE.BoxGeometry(6, 0.55, 1),
-                surfaces.lightStrip(),
-              );
-              lamp.material.color.setHex(gold);
-              lamp.position.set(r * Math.cos(a), sign * 5, 30.7);
-              track.add(lamp);
+              stationLights.add(a, r, 30.7, 6, 0.55, 1, gold, 0, 0, sign * 5);
             }
           }
         }
+        stationLights.finish();
         beams.finish();
       }
       line.rotation.z = spin;

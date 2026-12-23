@@ -100,7 +100,23 @@ const _mathjs = math.create(math.all!);
 // there is a function the model never uses; a name only there is one it uses and
 // that does not exist, which renders as nothing at all.
 // tests/test_mathjs_extensions_sync.py fails if the two lists disagree.
+// Integrate piecewise constant RPM once per scene clock tick. Repeated
+// coordinate evaluations at the same time must sample the same angle.
+// Bound the number of channels even for untrusted lesson expressions.
+const spins = new Map<number, { time: number; angle: number; rpm: number }>();
+function spinPhase(channel: number, rpm: number, time: number): number {
+    if (!Number.isInteger(channel) || channel < 0 || channel >= 64 ||
+        !Number.isFinite(rpm) || !Number.isFinite(time)) return NaN;
+    const last = spins.get(channel);
+    const rad = Math.PI / 30;
+    const angle = !last || time < last.time ? time * rpm * rad
+        : last.angle + (time - last.time) * last.rpm * rad;
+    spins.set(channel, { time, angle, rpm });
+    return angle;
+}
+
 const _MATHJS_EXTENSIONS = {
+    spinPhase: spinPhase,
     arrayValues: arrayValues,
     arrayResult: arrayResult,
     arrayCount: arrayCount,
@@ -303,6 +319,7 @@ export async function importDomains(importList: unknown): Promise<void> {
 }
 
 export function setActiveSceneFunctions(scene: { functions?: unknown } | null | undefined): void {
+    spins.clear();
     exprState.activeSceneExprFunctions = {};
     exprState.activeSceneFunctionDefs = [];
     const defs: unknown[] = scene && Array.isArray(scene.functions) ? scene.functions : [];
