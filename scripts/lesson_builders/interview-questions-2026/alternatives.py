@@ -97,6 +97,29 @@ GROUPS = {
              'when': 'Only a binary search tree with distinct values (LC 449).'},
         ],
     }],
+    'wb-brute': [{
+        'id': 'word-break', 'title': 'Can the string be split into words?',
+        'prompt': 'Compare how often each asks about the same part of the string, and what one look at the dictionary '
+                  'costs: plain recursion, recursion with a cache, a table, a table that looks back one word at most, or '
+                  'a trie walked letter by letter.',
+        'members': [
+            {'function': 'word_break_brute', 'label': 'Every first word',
+             'approach': 'Takes a word off the front and asks about the rest, with nothing remembered. Exponential at worst.',
+             'when': 'To say first in an interview: it names the question the others answer once.'},
+            {'file': 'wb-memo', 'function': 'word_break_memo', 'label': 'The same, remembered',
+             'approach': 'One answer kept per suffix: n + 1 of them, each trying up to n ends. O(n²) lookups, recursion up to n deep.',
+             'when': 'The shortest step from the brute force, and the base for listing the sentences.'},
+            {'file': 'wb', 'function': 'word_break', 'label': 'A table over prefixes',
+             'approach': 'ok[i] is true when some ok[j] is and s[j:i] is a word, filled from left to right. O(n²) lookups, no recursion.',
+             'when': 'The answer expected.'},
+            {'file': 'wb-longest', 'function': 'word_break_longest', 'label': 'Look back one word at most',
+             'approach': 'The same table, with j no further back than the longest word. O(n · L) lookups.',
+             'when': 'Long strings with short words: one more line, always worth it.'},
+            {'file': 'wb-trie', 'function': 'word_break_trie', 'label': 'Walk a trie',
+             'approach': 'From each reached position, follows letters down a trie and marks where words end. O(n · L) letters, no slices.',
+             'when': 'A large dictionary whose words share beginnings, or one asked about many strings.'},
+        ],
+    }],
     'islands-brute': [{
         'id': 'islands', 'title': 'Count the islands',
         'prompt': 'Compare how each makes sure an island is counted once: searched again from every cell, sunk by '

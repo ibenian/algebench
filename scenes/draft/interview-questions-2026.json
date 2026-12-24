@@ -176,6 +176,14 @@
       "aliases": ["DP"],
       "markdown": "Solving a problem from the answers to its overlapping subproblems, each computed once and stored: bottom-up in a table, or top-down with memoization."
     },
+    "word break": {
+      "aliases": ["word segmentation"],
+      "markdown": "Cutting a string into words of a dictionary with no letter left over. Whether the first $i$ letters can be cut depends only on shorter prefixes, so one pass over the positions answers it."
+    },
+    "overlapping subproblems": {
+      "aliases": ["overlapping subproblem", "repeated subproblems"],
+      "markdown": "The same smaller question asked many times by a recursion, as Fibonacci asks for $F(2)$. When there are few different questions, answering each once and keeping it makes an exponential recursion polynomial."
+    },
     "memoization": {
       "aliases": ["memoized"],
       "markdown": "Caching a recursive function's result per argument so each subproblem is solved once."
@@ -757,8 +765,10 @@
         "glossary": "recursion",
         "refs": [
           {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
+          {"scene": 7, "label": "Word Break"},
           {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution"},
-          {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"}
+          {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"},
+          {"scene": 7, "step": 1, "label": "Word Break: Brute force first"}
         ]
       },
       {
@@ -768,7 +778,9 @@
         "glossary": "dynamic programming",
         "refs": [
           {"scene": 7, "label": "Word Break"},
-          {"scene": 14, "label": "Split Array Largest Sum"}
+          {"scene": 14, "label": "Split Array Largest Sum"},
+          {"scene": 7, "step": 3, "label": "Word Break: The insight"},
+          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"}
         ]
       },
       {
@@ -777,7 +789,9 @@
         "category": "technique",
         "glossary": "memoization",
         "refs": [
-          {"scene": 7, "label": "Word Break"}
+          {"scene": 7, "label": "Word Break"},
+          {"scene": 7, "step": 2, "label": "Word Break: Remember each suffix"},
+          {"scene": 7, "step": 7, "label": "Word Break: Follow-up: every sentence (Word Break II)"}
         ]
       },
       {
@@ -911,7 +925,8 @@
         "refs": [
           {"scene": 7, "label": "Word Break"},
           {"scene": 15, "label": "In-memory File System"},
-          {"scene": 25, "label": "Design typeahead and post search"}
+          {"scene": 25, "label": "Design typeahead and post search"},
+          {"scene": 7, "step": 6, "label": "Word Break: Follow-up: a trie for the dictionary"}
         ]
       },
       {
@@ -1011,7 +1026,9 @@
         "category": "technique",
         "glossary": "backtracking",
         "refs": [
+          {"scene": 7, "label": "Word Break"},
           {"scene": 20, "label": "Meta's AI-assisted coding round"},
+          {"scene": 7, "step": 7, "label": "Word Break: Follow-up: every sentence (Word Break II)"},
           {"scene": 20, "step": 3, "label": "Meta AI coding round: The optimization stage"}
         ]
       },
@@ -1201,8 +1218,22 @@
         "id": "dsa.word-break",
         "label": "Word Break",
         "category": "problem",
+        "glossary": "word break",
         "refs": [
-          {"scene": 7, "label": "Word Break"}
+          {"scene": 7, "label": "Word Break"},
+          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"},
+          {"scene": 7, "step": 5, "label": "Word Break: Follow-up: stop at the longest word"}
+        ]
+      },
+      {
+        "id": "dsa.overlapping-subproblems",
+        "label": "Overlapping Subproblems",
+        "category": "concept",
+        "glossary": "overlapping subproblems",
+        "refs": [
+          {"scene": 7, "label": "Word Break"},
+          {"scene": 7, "step": 1, "label": "Word Break: Brute force first"},
+          {"scene": 7, "step": 2, "label": "Word Break: Remember each suffix"}
         ]
       },
       {
@@ -1702,7 +1733,10 @@
       {"source": "dsa.word-break", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 7 of the study plan (core tier)"},
       {"source": "dsa.word-break", "target": "dsa.dynamic-programming", "type": "uses"},
       {"source": "dsa.word-break", "target": "dsa.memoization", "type": "uses"},
+      {"source": "dsa.word-break", "target": "dsa.overlapping-subproblems", "type": "uses"},
+      {"source": "dsa.word-break", "target": "dsa.recursion", "type": "uses"},
       {"source": "dsa.word-break", "target": "dsa.trie", "type": "uses"},
+      {"source": "dsa.word-break", "target": "dsa.backtracking", "type": "uses"},
       {"source": "dsa.minimum-window-substring", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 8 of the study plan (core tier)"},
       {"source": "dsa.minimum-window-substring", "target": "dsa.longest-substring-without-repeats", "type": "uses"},
       {"source": "dsa.minimum-window-substring", "target": "dsa.sliding-window", "type": "uses"},
@@ -1833,6 +1867,9 @@
       {"source": "dsa.kahn", "target": "dsa.deque", "type": "uses"},
       {"source": "dsa.bidirectional-bfs", "target": "dsa.bfs", "type": "specializes"},
       {"source": "dsa.memoization", "target": "dsa.dynamic-programming", "type": "part-of"},
+      {"source": "dsa.dynamic-programming", "target": "dsa.overlapping-subproblems", "type": "solves"},
+      {"source": "dsa.memoization", "target": "dsa.overlapping-subproblems", "type": "solves"},
+      {"source": "dsa.memoization", "target": "dsa.recursion", "type": "uses"},
       {"source": "dsa.binary-search-on-answer", "target": "dsa.binary-search", "type": "specializes"},
       {"source": "dsa.dijkstra-with-state", "target": "dsa.dijkstra", "type": "specializes"},
       {"source": "dsa.meeting-rooms", "target": "dsa.merge-intervals", "type": "related-to"},
@@ -6019,6 +6056,736 @@
       ]
     },
     {
+      "id": "wb",
+      "path": "interview/word_break.py",
+      "language": "python",
+      "source": "def word_break(s, words):\n    words = set(words)\n    ok = [True] + [False] * len(s)          # ok[i]: s[:i] can be split\n    for i in range(1, len(s) + 1):\n        for j in range(i):\n            if ok[j] and s[j:i] in words:\n                ok[i] = True                # s[:j] splits, s[j:i] is a word\n                break\n    return ok[-1]\n",
+      "sections": [
+        {"id": "wb-setup", "title": "What ok means", "from": 1, "to": 3, "hint": "ok[i]: the first i letters can be split. ok[0] is true, for no letters need no words."},
+        {"id": "wb-fill", "title": "Find a last word for every i", "from": 4, "to": 8, "hint": "Some j where the part before splits and the part after is a word.", "prompt": "Explain why every ok[j] this needs is already final when i is worked out."},
+        {"id": "wb-answer", "title": "The whole string", "from": 9, "to": 10, "hint": "The last entry covers every letter."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "Bottom-up dynamic programming: $O(n^2)$ slices looked up, $O(n)$ extra space, no recursion. Copying and hashing a slice also costs its length.",
+          "concepts": {
+            "main": "dsa.word-break",
+            "related": ["dsa.dynamic-programming"]
+          },
+          "see": {"file": "wb-longest", "label": "look back less far"}
+        },
+        {
+          "name": "ok",
+          "text": "`ok[i]`: can the first `i` letters be split? One entry more than there are letters.",
+          "concepts": {"main": "dsa.dynamic-programming"}
+        },
+        {
+          "name": "words",
+          "text": "A set: `in` hashes the slice once. In a list it would compare with every word.",
+          "concepts": {"main": "dsa.hash-map"}
+        },
+        {"line": 6, "text": "`ok[j]` first: when it is false, no slice is made at all."},
+        {"line": 8, "text": "One way is enough for yes or no. Counting the ways, or listing them, would have to go on."}
+      ],
+      "structure": {
+        "id": "illustration-10e00d65000e79c2950074712587e849",
+        "title": "word_break: ok[7] from an earlier answer and one word",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "s",
+            "label": "s",
+            "items": [
+              {"id": "c0", "value": "c"},
+              {"id": "c1", "value": "a"},
+              {"id": "c2", "value": "t"},
+              {"id": "c3", "value": "s", "tone": "accent"},
+              {"id": "c4", "value": "a", "tone": "accent"},
+              {"id": "c5", "value": "n", "tone": "accent"},
+              {"id": "c6", "value": "d", "tone": "accent"},
+              {"id": "c7", "value": "d"},
+              {"id": "c8", "value": "o"},
+              {"id": "c9", "value": "g"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "ok",
+            "label": "ok",
+            "indices": true,
+            "items": [
+              {"id": "o0", "value": "T"},
+              {"id": "o1", "value": "F"},
+              {"id": "o2", "value": "F"},
+              {"id": "o3", "value": "T", "tone": "good"},
+              {"id": "o4", "value": "T"},
+              {"id": "o5", "value": "F"},
+              {"id": "o6", "value": "F"},
+              {"id": "o7", "value": "T", "tone": "accent"},
+              {"id": "o8", "value": "F"},
+              {"id": "o9", "value": "F"},
+              {"id": "o10", "value": "T"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "before", "from": "s.c0", "to": "s.c2", "label": "ok[3]: it splits", "side": "top", "tone": "good"},
+          {"id": "word", "from": "s.c3", "to": "s.c6", "label": "s[3:7]: a word", "side": "top", "tone": "accent"}
+        ],
+        "links": [
+          {"id": "from", "from": "ok.o3", "to": "ok.o7", "label": "+ sand", "tone": "accent"}
+        ],
+        "caption": "ok[i] is true when some ok[j] is true and s[j:i] is a word."
+      },
+      "recipe": {
+        "id": "illustration-8c19e4b634cbaf4ccaff0667f2bf036b",
+        "title": "Word Break as a table",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "ok[0] = True", "text": "no letters need no words", "tone": "good"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "For i = 1 … n", "text": "does s[:i] split?"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Look for a last word", "text": "some j < i: ok[j] and s[j:i] in words", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Answer: ok[n]", "text": "O(n²) lookups · O(n) space", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "A string splits if it ends in a word and what comes before that word splits."
+      },
+      "locations": [
+        {"line": 3, "scene": "word-break", "step": "optimal", "snapshot": 0, "label": "Table · ok[0] is true: the empty string needs no words. Fill the rest from left to right."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 1, "label": "Table · ok[0] is true, but \"c\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 2, "label": "Table · ok[0] is true, but \"ca\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "optimal", "snapshot": 3, "label": "Table · \"cat\" is a word and ok[0] is true, so ok[3] is true. One way is enough: stop looking."},
+        {"line": 7, "scene": "word-break", "step": "optimal", "snapshot": 4, "label": "Table · \"cats\" is a word and ok[0] is true, so ok[4] is true. One way is enough: stop looking."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 5, "label": "Table · ok[0] is true, but \"catsa\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 6, "label": "Table · ok[3] is true, but \"sa\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 7, "label": "Table · ok[4] is true, but \"a\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 8, "label": "Table · ok[0] is true, but \"catsan\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 9, "label": "Table · ok[3] is true, but \"san\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 10, "label": "Table · ok[4] is true, but \"an\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 11, "label": "Table · ok[0] is true, but \"catsand\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "optimal", "snapshot": 12, "label": "Table · \"sand\" is a word and ok[3] is true, so ok[7] is true. One way is enough: stop looking."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 13, "label": "Table · ok[0] is true, but \"catsandd\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 14, "label": "Table · ok[3] is true, but \"sandd\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 15, "label": "Table · ok[4] is true, but \"andd\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 16, "label": "Table · ok[7] is true, but \"d\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 17, "label": "Table · ok[0] is true, but \"catsanddo\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 18, "label": "Table · ok[3] is true, but \"sanddo\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 19, "label": "Table · ok[4] is true, but \"anddo\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 20, "label": "Table · ok[7] is true, but \"do\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 21, "label": "Table · ok[0] is true, but \"catsanddog\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 22, "label": "Table · ok[3] is true, but \"sanddog\" is not a word."},
+        {"line": 6, "scene": "word-break", "step": "optimal", "snapshot": 23, "label": "Table · ok[4] is true, but \"anddog\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "optimal", "snapshot": 24, "label": "Table · \"dog\" is a word and ok[7] is true, so ok[10] is true. One way is enough: stop looking."},
+        {"line": 9, "scene": "word-break", "step": "optimal", "snapshot": 25, "label": "Table · ok[10] is true: the whole string can be split. 24 slices looked up."}
+      ]
+    },
+    {
+      "id": "wb-brute",
+      "path": "interview/word_break_brute.py",
+      "language": "python",
+      "source": "def word_break_brute(s, words):\n    words = set(words)\n\n    def splits(i):                          # can s[i:] be split?\n        if i == len(s):\n            return True                     # nothing left: it worked\n        for j in range(i + 1, len(s) + 1):\n            if s[i:j] in words and splits(j):\n                return True\n        return False\n\n    return splits(0)\n",
+      "sections": [
+        {"id": "wb-b-setup", "title": "Words in a set", "from": 1, "to": 3, "hint": "So that asking whether a slice is a word needs no search."},
+        {"id": "wb-b-splits", "title": "Try every first word", "from": 4, "to": 11, "hint": "Take a word off the front, then ask the same question about the rest.", "prompt": "Explain why the rest is described by one number, i, and what makes this version repeat work."},
+        {"id": "wb-b-answer", "title": "Ask about the whole string", "from": 12, "to": 13, "hint": "Position 0: nothing taken yet."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "Right, but exponential in the worst case: with $n$ letters `a`, a final `b` and the words `a`, `aa`, `aaa`, … there are $2^{n-1}$ ways to cut the letters `a`, and all of them are tried.",
+          "concepts": {
+            "main": "dsa.word-break",
+            "related": ["dsa.backtracking", "dsa.recursion"]
+          },
+          "see": {"file": "wb-memo", "label": "each suffix once"}
+        },
+        {
+          "name": "splits",
+          "text": "Whether `s[i:]` can be split. The answer depends on `i` alone, not on the words taken before it.",
+          "concepts": {"main": "dsa.recursion"}
+        },
+        {"line": 5, "text": "Nothing is left to split: every word taken on the way here fits."},
+        {"line": 8, "text": "The slice is checked first, so the recursion only follows real words."}
+      ],
+      "structure": {
+        "id": "illustration-fba0aafc5f07cb8fb1d43b5ae5aff237",
+        "title": "word_break_brute: the same suffixes again (red)",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "tree",
+            "id": "calls",
+            "label": "the calls for \"aaaab\" with a, aa",
+            "root": {
+              "value": "aaaab",
+              "children": [
+                {
+                  "value": "aaab",
+                  "children": [
+                    {
+                      "value": "aab",
+                      "children": [
+                        {
+                          "value": "ab",
+                          "children": [
+                            {"value": "b"}
+                          ]
+                        },
+                        {"value": "b", "tone": "bad"}
+                      ]
+                    },
+                    {
+                      "value": "ab",
+                      "tone": "bad",
+                      "children": [
+                        {"value": "b", "tone": "bad"}
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "value": "aab",
+                  "tone": "bad",
+                  "children": [
+                    {
+                      "value": "ab",
+                      "tone": "bad",
+                      "children": [
+                        {"value": "b", "tone": "bad"}
+                      ]
+                    },
+                    {"value": "b", "tone": "bad"}
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "caption": "12 calls, 5 different suffixes. Each letter more multiplies the calls by about 1.6."
+      },
+      "recipe": {
+        "id": "illustration-fe77a2653f674dbfe164c345e91ce514",
+        "title": "Can it be split? Try every first word",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Nothing left", "text": "True", "tone": "good"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "For each word at the front", "text": "s[i:j] in words"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Ask about the rest", "text": "splits(j)", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "No first word works", "text": "False: and it may be asked again", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "How many different questions does it ask, and how many times?"
+      },
+      "locations": [
+        {"line": 2, "scene": "word-break", "step": "brute-force", "snapshot": 0, "label": "Brute force · \"aaaab\" with the words a, aa. Nothing covers the b, so the answer is False. Watch how often the same suffix is asked about."},
+        {"line": 7, "scene": "word-break", "step": "brute-force", "snapshot": 1, "label": "Brute force · Start with the whole string. \"a\" and \"aa\" can come first."},
+        {"line": 7, "scene": "word-break", "step": "brute-force", "snapshot": 2, "label": "Brute force · Can \"aaab\" be split? \"a\" and \"aa\" can come first."},
+        {"line": 7, "scene": "word-break", "step": "brute-force", "snapshot": 3, "label": "Brute force · Can \"aab\" be split? \"a\" and \"aa\" can come first."},
+        {"line": 7, "scene": "word-break", "step": "brute-force", "snapshot": 4, "label": "Brute force · Can \"ab\" be split? \"a\" can come first."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 5, "label": "Brute force · No word starts \"b\": False."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 6, "label": "Brute force · Every start of \"ab\" has failed: False."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 7, "label": "Brute force · No word starts \"b\": False. It has been worked out before."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 8, "label": "Brute force · Every start of \"aab\" has failed: False."},
+        {"line": 7, "scene": "word-break", "step": "brute-force", "snapshot": 9, "label": "Brute force · \"ab\" again: all of its work is done once more. \"a\" can come first."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 10, "label": "Brute force · No word starts \"b\": False. It has been worked out before."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 11, "label": "Brute force · Every start of \"ab\" has failed: False."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 12, "label": "Brute force · Every start of \"aaab\" has failed: False."},
+        {"line": 7, "scene": "word-break", "step": "brute-force", "snapshot": 13, "label": "Brute force · \"aab\" again: all of its work is done once more. \"a\" and \"aa\" can come first."},
+        {"line": 7, "scene": "word-break", "step": "brute-force", "snapshot": 14, "label": "Brute force · \"ab\" again: all of its work is done once more. \"a\" can come first."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 15, "label": "Brute force · No word starts \"b\": False. It has been worked out before."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 16, "label": "Brute force · Every start of \"ab\" has failed: False."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 17, "label": "Brute force · No word starts \"b\": False. It has been worked out before."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 18, "label": "Brute force · Every start of \"aab\" has failed: False."},
+        {"line": 10, "scene": "word-break", "step": "brute-force", "snapshot": 19, "label": "Brute force · Every start of \"aaaab\" has failed: False."},
+        {"line": 12, "scene": "word-break", "step": "brute-force", "snapshot": 20, "label": "Brute force · False, after 12 calls. There were only 5 different suffixes to ask about."}
+      ],
+      "alternatives": [
+        {
+          "id": "word-break",
+          "title": "Can the string be split into words?",
+          "prompt": "Compare how often each asks about the same part of the string, and what one look at the dictionary costs: plain recursion, recursion with a cache, a table, a table that looks back one word at most, or a trie walked letter by letter.",
+          "members": [
+            {"function": "word_break_brute", "label": "Every first word", "approach": "Takes a word off the front and asks about the rest, with nothing remembered. Exponential at worst.", "when": "To say first in an interview: it names the question the others answer once."},
+            {"file": "wb-memo", "function": "word_break_memo", "label": "The same, remembered", "approach": "One answer kept per suffix: n + 1 of them, each trying up to n ends. O(n²) lookups, recursion up to n deep.", "when": "The shortest step from the brute force, and the base for listing the sentences."},
+            {"file": "wb", "function": "word_break", "label": "A table over prefixes", "approach": "ok[i] is true when some ok[j] is and s[j:i] is a word, filled from left to right. O(n²) lookups, no recursion.", "when": "The answer expected."},
+            {"file": "wb-longest", "function": "word_break_longest", "label": "Look back one word at most", "approach": "The same table, with j no further back than the longest word. O(n · L) lookups.", "when": "Long strings with short words: one more line, always worth it."},
+            {"file": "wb-trie", "function": "word_break_trie", "label": "Walk a trie", "approach": "From each reached position, follows letters down a trie and marks where words end. O(n · L) letters, no slices.", "when": "A large dictionary whose words share beginnings, or one asked about many strings."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wb-memo",
+      "path": "interview/word_break_memo.py",
+      "language": "python",
+      "source": "from functools import cache\n\n\ndef word_break_memo(s, words):\n    words = set(words)\n\n    @cache                                  # each i is worked out once\n    def splits(i):                          # can s[i:] be split?\n        if i == len(s):\n            return True\n        for j in range(i + 1, len(s) + 1):\n            if s[i:j] in words and splits(j):\n                return True\n        return False\n\n    return splits(0)\n",
+      "sections": [
+        {"id": "wb-m-setup", "title": "Words in a set", "from": 1, "to": 6, "hint": "And cache, imported from functools."},
+        {"id": "wb-m-splits", "title": "The same recursion, remembered", "from": 7, "to": 15, "hint": "One line more than the brute force: the answer for each i is kept.", "prompt": "Explain why it is safe to keep the answer for i, and what the cost becomes."},
+        {"id": "wb-m-answer", "title": "Ask about the whole string", "from": 16, "to": 17, "hint": "Position 0: nothing taken yet."}
+      ],
+      "annotations": [
+        {
+          "line": 4,
+          "text": "Top-down dynamic programming: at most $n + 1$ suffixes, each trying up to $n$ ends, so $O(n^2)$ slices are looked up.",
+          "concepts": {
+            "main": "dsa.memoization",
+            "related": ["dsa.dynamic-programming", "dsa.word-break"]
+          },
+          "see": {"file": "wb", "label": "the same as a table"}
+        },
+        {
+          "line": 7,
+          "text": "Keeps the result for each argument. Safe because `splits(i)` always gives the same answer: `s` and `words` do not change.",
+          "concepts": {"main": "dsa.memoization"}
+        },
+        {
+          "name": "splits",
+          "text": "Whether `s[i:]` can be split. It goes at most $n$ calls deep: fine for the 300 letters LeetCode allows, not for 10,000.",
+          "concepts": {"main": "dsa.recursion"}
+        }
+      ],
+      "structure": {
+        "id": "illustration-0b7572162cf14384a5872d1291d71886",
+        "title": "word_break_memo: one answer per position",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "s",
+            "label": "s",
+            "items": [
+              {"id": "c0", "value": "a"},
+              {"id": "c1", "value": "a"},
+              {"id": "c2", "value": "a"},
+              {"id": "c3", "value": "a"},
+              {"id": "c4", "value": "b"}
+            ]
+          },
+          {
+            "kind": "map",
+            "id": "cache",
+            "label": "cache",
+            "header": ["i", "can s[i:] be split?"],
+            "entries": [
+              {"key": "4", "value": "b: False"},
+              {"key": "3", "value": "ab: False"},
+              {"key": "2", "value": "aab: False"},
+              {"key": "1", "value": "aaab: False"},
+              {"key": "0", "value": "aaaab: False"}
+            ]
+          }
+        ],
+        "caption": "Filled from the end: the last suffix is answered first, and every other asks only about shorter ones."
+      },
+      "recipe": {
+        "id": "illustration-ce43b99e1196ac0f16fc17fb8ae598fa",
+        "title": "Remember each suffix",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Name the question", "text": "splits(i): can s[i:] be split?"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Asked before?", "text": "answer from the cache", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Else try every first word", "text": "s[i:j] in words and splits(j)"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "n + 1 questions, n ends each", "text": "O(n²) lookups", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "The answer depends on i alone, so one answer per i is enough."
+      },
+      "locations": [
+        {"line": 5, "scene": "word-break", "step": "memo", "snapshot": 0, "label": "Memoized · \"aaaab\" with the words a, aa. Nothing covers the b, so the answer is False. This time each suffix is worked out once."},
+        {"line": 11, "scene": "word-break", "step": "memo", "snapshot": 1, "label": "Memoized · Start with the whole string. \"a\" and \"aa\" can come first."},
+        {"line": 11, "scene": "word-break", "step": "memo", "snapshot": 2, "label": "Memoized · Can \"aaab\" be split? \"a\" and \"aa\" can come first."},
+        {"line": 11, "scene": "word-break", "step": "memo", "snapshot": 3, "label": "Memoized · Can \"aab\" be split? \"a\" and \"aa\" can come first."},
+        {"line": 11, "scene": "word-break", "step": "memo", "snapshot": 4, "label": "Memoized · Can \"ab\" be split? \"a\" can come first."},
+        {"line": 14, "scene": "word-break", "step": "memo", "snapshot": 5, "label": "Memoized · No word starts \"b\": False."},
+        {"line": 14, "scene": "word-break", "step": "memo", "snapshot": 6, "label": "Memoized · Every start of \"ab\" has failed: False. Keep that in the cache."},
+        {"line": 12, "scene": "word-break", "step": "memo", "snapshot": 7, "label": "Memoized · \"b\" again. The cache has the answer, False, so nothing below it is called."},
+        {"line": 14, "scene": "word-break", "step": "memo", "snapshot": 8, "label": "Memoized · Every start of \"aab\" has failed: False. Keep that in the cache."},
+        {"line": 12, "scene": "word-break", "step": "memo", "snapshot": 9, "label": "Memoized · \"ab\" again. The cache has the answer, False, so nothing below it is called."},
+        {"line": 14, "scene": "word-break", "step": "memo", "snapshot": 10, "label": "Memoized · Every start of \"aaab\" has failed: False. Keep that in the cache."},
+        {"line": 12, "scene": "word-break", "step": "memo", "snapshot": 11, "label": "Memoized · \"aab\" again. The cache has the answer, False, so nothing below it is called."},
+        {"line": 14, "scene": "word-break", "step": "memo", "snapshot": 12, "label": "Memoized · Every start of \"aaaab\" has failed: False. Keep that in the cache."},
+        {"line": 16, "scene": "word-break", "step": "memo", "snapshot": 13, "label": "Memoized · False, after 8 calls. Only 5 did any work: one for each suffix."}
+      ]
+    },
+    {
+      "id": "wb-longest",
+      "path": "interview/word_break_longest.py",
+      "language": "python",
+      "source": "def word_break_longest(s, words):\n    words = set(words)\n    longest = max(map(len, words), default=0)\n    ok = [True] + [False] * len(s)          # ok[i]: s[:i] can be split\n    for i in range(1, len(s) + 1):\n        for j in range(max(0, i - longest), i):\n            if ok[j] and s[j:i] in words:\n                ok[i] = True\n                break\n    return ok[-1]\n",
+      "sections": [
+        {"id": "wb-l-setup", "title": "The longest word", "from": 1, "to": 4, "hint": "No slice longer than this can be a word."},
+        {"id": "wb-l-fill", "title": "Look back that far", "from": 5, "to": 9, "hint": "Only the start of the inner loop changed.", "prompt": "Explain why skipping the earlier j can never lose an answer."},
+        {"id": "wb-l-answer", "title": "The whole string", "from": 10, "to": 11, "hint": "As before."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "With $L$ the longest word: at most $n \\cdot L$ slices, none longer than $L$. On LeetCode $n$ is up to 300 and $L$ up to 20.",
+          "concepts": {
+            "main": "dsa.word-break",
+            "related": ["dsa.dynamic-programming"]
+          },
+          "see": {"file": "wb-trie", "label": "stop even sooner"}
+        },
+        {"name": "longest", "text": "`default=0` covers an empty dictionary, where `max` has nothing to compare."},
+        {"line": 6, "text": "`max(0, …)` keeps `j` inside the string while `i` is still small."}
+      ],
+      "structure": {
+        "id": "illustration-c68c4ecf5465da43531da691d0605fdd",
+        "title": "word_break_longest: only the last 4 positions matter",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "ok",
+            "label": "ok, while i = 10",
+            "indices": true,
+            "items": [
+              {"id": "o0", "value": "T", "tone": "muted"},
+              {"id": "o1", "value": "F", "tone": "muted"},
+              {"id": "o2", "value": "F", "tone": "muted"},
+              {"id": "o3", "value": "T", "tone": "muted"},
+              {"id": "o4", "value": "T", "tone": "muted"},
+              {"id": "o5", "value": "F", "tone": "muted"},
+              {"id": "o6", "value": "F"},
+              {"id": "o7", "value": "T", "tone": "good"},
+              {"id": "o8", "value": "F"},
+              {"id": "o9", "value": "F"},
+              {"id": "o10", "value": "T", "tone": "accent"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "skip", "from": "ok.o0", "to": "ok.o5", "label": "too far back for any word", "side": "bottom"},
+          {"id": "look", "from": "ok.o6", "to": "ok.o9", "label": "longest = 4", "side": "bottom", "tone": "good"}
+        ],
+        "links": [
+          {"from": "ok.o7", "to": "ok.o10", "label": "+ dog", "tone": "accent"}
+        ],
+        "caption": "A last word that started earlier would be longer than every word there is."
+      },
+      "recipe": {
+        "id": "illustration-bd3f8d87ff0a5b7872197e2f8a06b890",
+        "title": "Look back no further than a word",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "longest = longest word", "text": "one pass over the dictionary"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "For each i", "text": "j from i - longest to i - 1", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "The same test", "text": "ok[j] and s[j:i] in words"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "n · L lookups", "text": "in place of n²", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "One line changes, and a long string costs no more per letter than a short one."
+      },
+      "locations": [
+        {"line": 4, "scene": "word-break", "step": "longest-word", "snapshot": 0, "label": "Longest word · ok[0] is true: the empty string needs no words. Fill the rest from left to right. The longest word has 4 letters, so look back no further than that."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 1, "label": "Longest word · ok[0] is true, but \"c\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 2, "label": "Longest word · ok[0] is true, but \"ca\" is not a word."},
+        {"line": 8, "scene": "word-break", "step": "longest-word", "snapshot": 3, "label": "Longest word · \"cat\" is a word and ok[0] is true, so ok[3] is true. One way is enough: stop looking."},
+        {"line": 8, "scene": "word-break", "step": "longest-word", "snapshot": 4, "label": "Longest word · \"cats\" is a word and ok[0] is true, so ok[4] is true. One way is enough: stop looking."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 5, "label": "Longest word · ok[3] is true, but \"sa\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 6, "label": "Longest word · ok[4] is true, but \"a\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 7, "label": "Longest word · ok[3] is true, but \"san\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 8, "label": "Longest word · ok[4] is true, but \"an\" is not a word."},
+        {"line": 8, "scene": "word-break", "step": "longest-word", "snapshot": 9, "label": "Longest word · \"sand\" is a word and ok[3] is true, so ok[7] is true. One way is enough: stop looking."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 10, "label": "Longest word · ok[4] is true, but \"andd\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 11, "label": "Longest word · ok[7] is true, but \"d\" is not a word."},
+        {"line": 7, "scene": "word-break", "step": "longest-word", "snapshot": 12, "label": "Longest word · ok[7] is true, but \"do\" is not a word."},
+        {"line": 8, "scene": "word-break", "step": "longest-word", "snapshot": 13, "label": "Longest word · \"dog\" is a word and ok[7] is true, so ok[10] is true. One way is enough: stop looking."},
+        {"line": 10, "scene": "word-break", "step": "longest-word", "snapshot": 14, "label": "Longest word · ok[10] is true: the whole string can be split. 13 slices looked up."}
+      ]
+    },
+    {
+      "id": "wb-trie",
+      "path": "interview/word_break_trie.py",
+      "language": "python",
+      "source": "def word_break_trie(s, words):\n    root = {}\n    for word in words:\n        node = root\n        for ch in word:\n            node = node.setdefault(ch, {})\n        node['end'] = True                  # a word stops here\n\n    ok = [True] + [False] * len(s)          # ok[j]: s[:j] can be split\n    for j in range(len(s)):\n        if not ok[j]:\n            continue                        # no split gets here\n        node = root\n        for i in range(j, len(s)):\n            node = node.get(s[i])\n            if node is None:\n                break                       # no word goes on like this\n            if 'end' in node:\n                ok[i + 1] = True            # s[j:i + 1] is a word\n    return ok[-1]\n",
+      "sections": [
+        {"id": "wb-t-build", "title": "Put the words in a trie", "from": 1, "to": 8, "hint": "A dict per node, a letter to the next node; \"end\" marks a whole word."},
+        {"id": "wb-t-walk", "title": "Walk on from every reached position", "from": 9, "to": 19, "hint": "Forwards this time: from j, mark every position where a word ends.", "prompt": "Explain why the walk may stop at the first letter with no branch, and why positions with ok[j] false are skipped."},
+        {"id": "wb-t-answer", "title": "The whole string", "from": 20, "to": 21, "hint": "As before."}
+      ],
+      "annotations": [
+        {
+          "line": 1,
+          "text": "At most $n \\cdot L$ letters followed, after building the trie once. No slice is copied or hashed, and a walk stops as soon as no word can continue.",
+          "concepts": {
+            "main": "dsa.trie",
+            "related": ["dsa.word-break", "dsa.dynamic-programming"]
+          },
+          "see": {"file": "wb-longest", "label": "with a set"}
+        },
+        {
+          "name": "root",
+          "text": "The trie: words that start alike share their first nodes, as `cat` and `cats` do.",
+          "concepts": {"main": "dsa.trie"}
+        },
+        {"line": 7, "text": "The key `end` has three letters, so it can never be mistaken for a letter of a word."},
+        {"line": 11, "text": "A word that starts where no split ends is of no use."},
+        {"line": 18, "text": "Do not stop here: a longer word may go on from this one."}
+      ],
+      "structure": {
+        "id": "illustration-2ac40e7ffa0bf164f1e817a9d5e476d6",
+        "title": "word_break_trie: five words, one trie",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "tree",
+            "id": "trie",
+            "label": "green: a word ends here",
+            "root": {
+              "value": "root",
+              "children": [
+                {
+                  "value": "c",
+                  "children": [
+                    {
+                      "value": "a",
+                      "children": [
+                        {
+                          "value": "t",
+                          "tone": "good",
+                          "children": [
+                            {"value": "s", "tone": "good"}
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "value": "a",
+                  "children": [
+                    {
+                      "value": "n",
+                      "children": [
+                        {"value": "d", "tone": "good"}
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "value": "s",
+                  "children": [
+                    {
+                      "value": "a",
+                      "children": [
+                        {
+                          "value": "n",
+                          "children": [
+                            {"value": "d", "tone": "good"}
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "value": "d",
+                  "children": [
+                    {
+                      "value": "o",
+                      "children": [
+                        {"value": "g", "tone": "good"}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "caption": "From one position, a single walk down finds every word that starts there: c, a, t gives cat, and one more letter gives cats."
+      },
+      "recipe": {
+        "id": "illustration-86e0f96429ba23efa09e4e8949f56966",
+        "title": "Word Break with a trie",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Build the trie", "text": "one node per letter · mark where words end"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "For each reached j", "text": "start at the root"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Follow s[j], s[j + 1], …", "text": "no branch → stop", "tone": "accent"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "A word ends", "text": "mark the position after it: ok[i + 1] = True", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "The dictionary tells the walk when to stop."
+      },
+      "locations": [
+        {"line": 9, "scene": "word-break", "step": "trie", "snapshot": 0, "label": "Trie · The words share one trie: green ends a word. Start at position 0, which needs no words."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 1, "label": "Trie · From position 0: follow \"c\"."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 2, "label": "Trie · follow \"a\"."},
+        {"line": 19, "scene": "word-break", "step": "trie", "snapshot": 3, "label": "Trie · \"cat\" ends here, so position 3 can be reached."},
+        {"line": 19, "scene": "word-break", "step": "trie", "snapshot": 4, "label": "Trie · \"cats\" ends here, so position 4 can be reached."},
+        {"line": 17, "scene": "word-break", "step": "trie", "snapshot": 5, "label": "Trie · No word goes on with \"a\" after \"cats\": stop. No longer slice is looked at."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 6, "label": "Trie · From position 3: follow \"s\"."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 7, "label": "Trie · follow \"a\"."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 8, "label": "Trie · follow \"n\"."},
+        {"line": 19, "scene": "word-break", "step": "trie", "snapshot": 9, "label": "Trie · \"sand\" ends here, so position 7 can be reached."},
+        {"line": 17, "scene": "word-break", "step": "trie", "snapshot": 10, "label": "Trie · No word goes on with \"d\" after \"sand\": stop. No longer slice is looked at."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 11, "label": "Trie · From position 4: follow \"a\"."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 12, "label": "Trie · follow \"n\"."},
+        {"line": 19, "scene": "word-break", "step": "trie", "snapshot": 13, "label": "Trie · \"and\" ends here, so position 7 can be reached. It already could."},
+        {"line": 17, "scene": "word-break", "step": "trie", "snapshot": 14, "label": "Trie · No word goes on with \"d\" after \"and\": stop. No longer slice is looked at."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 15, "label": "Trie · From position 7: follow \"d\"."},
+        {"line": 15, "scene": "word-break", "step": "trie", "snapshot": 16, "label": "Trie · follow \"o\"."},
+        {"line": 19, "scene": "word-break", "step": "trie", "snapshot": 17, "label": "Trie · \"dog\" ends here, so position 10 can be reached."},
+        {"line": 20, "scene": "word-break", "step": "trie", "snapshot": 18, "label": "Trie · Position 10 is reached: true. 17 letters followed, and no slice was ever copied."}
+      ]
+    },
+    {
+      "id": "wb-all",
+      "path": "interview/word_break_all.py",
+      "language": "python",
+      "source": "from functools import cache\n\n\ndef word_break_all(s, words):\n    words = set(words)\n\n    @cache\n    def sentences(i):                       # every way to split s[i:]\n        if i == len(s):\n            return ['']                     # one way: nothing left\n        found = []\n        for j in range(i + 1, len(s) + 1):\n            if s[i:j] in words:\n                for rest in sentences(j):\n                    found.append(s[i:j] + (' ' + rest if rest else ''))\n        return found\n\n    return sentences(0)\n",
+      "sections": [
+        {"id": "wb-a-setup", "title": "Words in a set", "from": 1, "to": 6, "hint": "As in the yes-or-no version."},
+        {"id": "wb-a-lists", "title": "The sentences of a suffix", "from": 7, "to": 17, "hint": "Each word at the front goes before every sentence of what is left.", "prompt": "Explain why nothing left must give one empty sentence and not an empty list."},
+        {"id": "wb-a-answer", "title": "Of the whole string", "from": 18, "to": 19, "hint": "An empty list when there is no split."}
+      ],
+      "annotations": [
+        {
+          "line": 4,
+          "text": "LeetCode 140. The answer itself can hold $2^{n-1}$ sentences, so no method is fast on every input. The cache saves the repeated searching.",
+          "concepts": {
+            "main": "dsa.word-break",
+            "related": ["dsa.memoization", "dsa.backtracking"]
+          },
+          "see": {"file": "wb-memo", "label": "yes or no"}
+        },
+        {
+          "name": "sentences",
+          "text": "Every way to split `s[i:]`, as strings. No way gives an empty list.",
+          "concepts": {
+            "main": "dsa.memoization",
+            "related": ["dsa.recursion"]
+          }
+        },
+        {"line": 10, "text": "One way to split nothing. With `[]` here the loop over the rests would never run, and no sentence would ever be built."},
+        {"line": 15, "text": "The space goes in only when something follows, so no sentence ends in one."},
+        {"name": "found", "text": "Built from the end of the string backwards, so every list kept leads to the end. Building from the front can make huge lists for a string with no answer."}
+      ],
+      "structure": {
+        "id": "illustration-dfc5bae5f367c503a5c4a0c38e74e5ae",
+        "title": "word_break_all: a list for every position",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "positions, joined by words",
+            "directed": true,
+            "nodes": [
+              {"id": "p0", "label": "0", "tone": "accent"},
+              {"id": "p3", "label": "3"},
+              {"id": "p4", "label": "4"},
+              {"id": "p7", "label": "7"},
+              {"id": "p10", "label": "10", "tone": "accent"}
+            ],
+            "edges": [
+              {"from": "p0", "to": "p3", "label": "cat", "tone": "good"},
+              {"from": "p0", "to": "p4", "label": "cats", "tone": "warn"},
+              {"from": "p3", "to": "p7", "label": "sand", "tone": "good"},
+              {"from": "p4", "to": "p7", "label": "and", "tone": "warn"},
+              {"from": "p7", "to": "p10", "label": "dog", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "map",
+            "id": "memo",
+            "label": "cache of sentences",
+            "header": ["i", "every way to split s[i:]"],
+            "entries": [
+              {"key": "10", "value": "(nothing left)"},
+              {"key": "7", "value": "dog", "tone": "accent"},
+              {"key": "4", "value": "and dog"},
+              {"key": "3", "value": "sand dog"},
+              {"key": "0", "value": "cat sand dog · cats and dog"}
+            ]
+          }
+        ],
+        "caption": "Each path from 0 to 10 is a sentence. Both go through 7, so its list is made once and used twice."
+      },
+      "recipe": {
+        "id": "illustration-e579c248f62d2029937abdd02202ca7c",
+        "title": "Every sentence (Word Break II)",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "sentences(i), remembered", "text": "every way to split s[i:]"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Nothing left", "text": "['']: one empty sentence", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Each word at the front", "text": "put it before every sentence of the rest"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Return the list", "text": "as long as the answer: up to 2ⁿ⁻¹", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "The same recursion; a list in place of True and False."
+      },
+      "locations": [
+        {"line": 5, "scene": "word-break", "step": "all-sentences", "snapshot": 0, "label": "All sentences · Now list every sentence. The same recursion on suffixes, but each call returns its sentences instead of yes or no."},
+        {"line": 12, "scene": "word-break", "step": "all-sentences", "snapshot": 1, "label": "All sentences · Every way to split \"catsanddog\": \"cat\" and \"cats\" can come first."},
+        {"line": 12, "scene": "word-break", "step": "all-sentences", "snapshot": 2, "label": "All sentences · Every way to split \"sanddog\": \"sand\" can come first."},
+        {"line": 12, "scene": "word-break", "step": "all-sentences", "snapshot": 3, "label": "All sentences · Every way to split \"dog\": \"dog\" can come first."},
+        {"line": 10, "scene": "word-break", "step": "all-sentences", "snapshot": 4, "label": "All sentences · Nothing is left, which is one way, not none: a list with one empty sentence."},
+        {"line": 15, "scene": "word-break", "step": "all-sentences", "snapshot": 5, "label": "All sentences · Put \"dog\" before the empty sentence of position 10: \"dog\"."},
+        {"line": 15, "scene": "word-break", "step": "all-sentences", "snapshot": 6, "label": "All sentences · Put \"sand\" before each sentence of position 7: \"sand dog\"."},
+        {"line": 15, "scene": "word-break", "step": "all-sentences", "snapshot": 7, "label": "All sentences · Put \"cat\" before each sentence of position 3: \"cat sand dog\"."},
+        {"line": 12, "scene": "word-break", "step": "all-sentences", "snapshot": 8, "label": "All sentences · Every way to split \"anddog\": \"and\" can come first."},
+        {"line": 14, "scene": "word-break", "step": "all-sentences", "snapshot": 9, "label": "All sentences · After \"and\" comes \"dog\" again. Its list is in the cache, so take it."},
+        {"line": 15, "scene": "word-break", "step": "all-sentences", "snapshot": 10, "label": "All sentences · Put \"and\" before each sentence of position 7: \"and dog\"."},
+        {"line": 15, "scene": "word-break", "step": "all-sentences", "snapshot": 11, "label": "All sentences · Put \"cats\" before each sentence of position 4: \"cats and dog\"."},
+        {"line": 18, "scene": "word-break", "step": "all-sentences", "snapshot": 12, "label": "All sentences · 2 sentences. \"dog\" was worked out once and used in both."}
+      ]
+    },
+    {
       "id": "islands",
       "path": "interview/num_islands.py",
       "language": "python",
@@ -6832,6 +7599,175 @@
         },
         {"id": "write-the-count", "title": "Write the count before the children", "description": "Put the number of children right after the value: the reader has it before it needs it, and a leaf writes 0. An end marker after the last child would do as well, with a check before each child."},
         {"id": "write-it", "title": "Write it with counts", "description": "The two fixed calls become a loop over the children, in both halves. The node is now Node, with a list of children. An empty tree has nothing to write a count for, so it is the empty string.", "code": "class NaryCodec:\n    def serialize(self, root):\n        out = []\n\n        def write(node):\n            out.append(str(node.val))\n            out.append(str(len(node.children)))\n            for child in node.children:\n                write(child)\n\n        if root:\n            write(root)\n        return ','.join(out)\n\n    def deserialize(self, data):\n        if not data:\n            return None\n        tokens = iter(data.split(','))\n\n        def read():\n            val, count = int(next(tokens)), int(next(tokens))\n            node = Node(val)\n            for _ in range(count):          # it knows when to stop\n                node.children.append(read())\n            return node\n\n        return read()"}
+      ]
+    },
+    {
+      "id": "wb-remember",
+      "title": "Ask about each suffix once",
+      "intent": "optimize",
+      "from": {"file": "wb-brute", "function": "word_break_brute"},
+      "to": {"file": "wb-memo", "function": "word_break_memo"},
+      "description": "The brute force asks whether the same suffix can be split over and over, and the calls grow exponentially. There are only n + 1 suffixes. Keep the answer for each, and the same recursion looks up O(n²) slices.",
+      "concepts": ["dsa.word-break", "dsa.memoization", "dsa.overlapping-subproblems", "dsa.recursion"],
+      "steps": [
+        {
+          "id": "count-the-questions",
+          "title": "Count the different questions",
+          "description": "For \"aaaab\" the brute force makes 12 calls. How many different questions do they ask?",
+          "leap": {
+            "insight": "Five: one for each suffix, \"aaaab\" down to \"b\".",
+            "reasoning": "A call is described by i alone. Different first words lead to the same i, and all the work below it is done again each time.",
+            "expertPrompt": "Ask \"Which boxes of the call tree ask the same thing?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner counts the different suffixes and compares that with the number of calls.",
+            "visualization": {"focus": "the red boxes of the call tree", "scene": "word-break", "step": "brute-force"}
+          }
+        },
+        {
+          "id": "safe-to-keep",
+          "title": "Check that an answer can be kept",
+          "description": "Can the answer for a suffix depend on the words taken before it?",
+          "leap": {
+            "insight": "No. splits(i) looks only at s from i on and at the words, and neither changes.",
+            "reasoning": "Words may be used again, so nothing before i limits what may follow. If each word could be used only once, i alone would not be enough.",
+            "expertPrompt": "Ask \"Would \"ab\" have another answer if we had come to it by \"aa\" rather than by \"a\", \"a\"?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says the answer depends on i alone, and why that makes it safe to keep.",
+            "visualization": {"focus": "the boxes answered from the cache", "scene": "word-break", "step": "memo"}
+          }
+        },
+        {"id": "write-it", "title": "Write it with a cache", "description": "One line: @cache over splits, imported from functools. Each i runs once and tries at most n ends.", "code": "def word_break_memo(s, words):\n    words = set(words)\n\n    @cache                                  # each i is worked out once\n    def splits(i):                          # can s[i:] be split?\n        if i == len(s):\n            return True\n        for j in range(i + 1, len(s) + 1):\n            if s[i:j] in words and splits(j):\n                return True\n        return False\n\n    return splits(0)"}
+      ]
+    },
+    {
+      "id": "wb-recursion-to-table",
+      "title": "Fill a table instead of recursing",
+      "intent": "alternative",
+      "from": {"file": "wb-memo", "function": "word_break_memo"},
+      "to": {"file": "wb", "function": "word_break"},
+      "description": "The cache ends up with one answer per position, and each needs only answers nearer one end of the string. So fill them in that order with two loops: the same O(n²) lookups, and no recursion that a long string could overflow.",
+      "concepts": ["dsa.word-break", "dsa.dynamic-programming", "dsa.memoization"],
+      "steps": [
+        {
+          "id": "turn-it-round",
+          "title": "Ask about the front of the string",
+          "description": "splits(i) asks about what is left. What would the same question be about the letters already covered?",
+          "leap": {
+            "insight": "ok[i]: can the first i letters be split? They can when they end in a word and the letters before that word can be split.",
+            "reasoning": "Taking the last word off a prefix leaves a shorter prefix, just as taking the first word off a suffix left a shorter suffix.",
+            "expertPrompt": "Ask \"If the first 7 letters can be split, what do you know about the last word of that split?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner states the rule: some j with ok[j] true and s[j:i] a word.",
+            "visualization": {"focus": "the gold bar over \"sand\"", "scene": "word-break", "step": "insight"}
+          }
+        },
+        {
+          "id": "order-of-filling",
+          "title": "Find the order",
+          "description": "Which entries does ok[i] read?",
+          "leap": {
+            "insight": "Only earlier ones, j < i. Filled from left to right, each is final when it is needed.",
+            "reasoning": "The recursion found this order by itself, by waiting. The loop simply starts at the small end.",
+            "expertPrompt": "Ask \"When ok[7] is worked out, which entries must be ready?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says left to right, and gives ok[0] as the starting point.",
+            "visualization": {"focus": "the pink cell, always to the left of i", "scene": "word-break", "step": "optimal"}
+          }
+        },
+        {"id": "where-it-starts", "title": "Start from the empty string", "description": "ok[0] is true, for no letters need no words. With False there, no first word could ever count, and every answer would be False. The table has n + 1 entries."},
+        {"id": "write-it", "title": "Write the two loops", "description": "For each i, look at every j before it, and stop at the first that works. ok[j] is tested first, so no slice is made where no split ends.", "code": "def word_break(s, words):\n    words = set(words)\n    ok = [True] + [False] * len(s)          # ok[i]: s[:i] can be split\n    for i in range(1, len(s) + 1):\n        for j in range(i):\n            if ok[j] and s[j:i] in words:\n                ok[i] = True                # s[:j] splits, s[j:i] is a word\n                break\n    return ok[-1]"}
+      ]
+    },
+    {
+      "id": "wb-look-back-less",
+      "title": "Look back no further than a word",
+      "intent": "optimize",
+      "from": {"file": "wb", "function": "word_break"},
+      "to": {"file": "wb-longest", "function": "word_break_longest"},
+      "description": "The table looks up slices that are longer than every word in the dictionary. Look back only as far as the longest word: O(n · L) lookups in place of O(n²).",
+      "concepts": ["dsa.word-break", "dsa.dynamic-programming"],
+      "steps": [
+        {
+          "id": "hopeless-slices",
+          "title": "Find the slices that cannot be words",
+          "description": "At i = 9 the table looks up \"catsanddo\". Did it have to?",
+          "leap": {
+            "insight": "No: the longest word has 4 letters, so no slice of more than 4 can be one.",
+            "reasoning": "The inner loop starts at 0 whatever i is, so the further along we are, the longer the hopeless slices get.",
+            "expertPrompt": "Ask \"Without the dictionary at hand, only the length of its longest word: which slices can you rule out?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner rules out every j more than 4 before i.",
+            "visualization": {"focus": "the dark cells of ok", "scene": "word-break", "step": "longest-word"}
+          }
+        },
+        {"id": "write-it", "title": "Start the inner loop later", "description": "Work out longest once, and start j at i - longest, or at 0 while i is still small. Nothing else changes.", "code": "def word_break_longest(s, words):\n    words = set(words)\n    longest = max(map(len, words), default=0)\n    ok = [True] + [False] * len(s)          # ok[i]: s[:i] can be split\n    for i in range(1, len(s) + 1):\n        for j in range(max(0, i - longest), i):\n            if ok[j] and s[j:i] in words:\n                ok[i] = True\n                break\n    return ok[-1]"}
+      ]
+    },
+    {
+      "id": "wb-set-to-trie",
+      "title": "Let the dictionary stop the search",
+      "intent": "alternative",
+      "from": {"file": "wb-longest", "function": "word_break_longest"},
+      "to": {"file": "wb-trie", "function": "word_break_trie"},
+      "description": "The set can only say yes or no to a whole slice, so each slice is copied and hashed. A trie is read a letter at a time: one walk from a position finds every word that starts there, and ends at the first letter no word goes on with.",
+      "concepts": ["dsa.trie", "dsa.word-break", "dsa.dynamic-programming"],
+      "steps": [
+        {
+          "id": "what-a-set-hides",
+          "title": "See what the set cannot say",
+          "description": "From position 7, \"d\" is not a word. Is it worth looking at \"do\"? And after \"sa\" at position 3, at \"san\"?",
+          "leap": {
+            "insight": "Only if some word begins that way. The set cannot say; a trie can, for each node is a beginning of some word.",
+            "reasoning": "The words that start alike share their first nodes, so one walk down tests them all together.",
+            "expertPrompt": "Ask \"What would you like the dictionary to tell you after each letter?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says: whether a word ends here, and whether any word goes on.",
+            "visualization": {"focus": "the path down the trie", "scene": "word-break", "step": "trie"}
+          }
+        },
+        {
+          "id": "go-forwards",
+          "title": "Go forwards from each position",
+          "description": "A trie is read from the front of a word. How must the loops change?",
+          "leap": {
+            "insight": "Fix where the word starts, j, and mark the positions where words end: ok[i + 1] = True.",
+            "reasoning": "The table looked back from i for a start. Walking forwards, each reached position hands on to those it leads to. When the loop comes to j, every word ending at j has been seen, so ok[j] is final.",
+            "expertPrompt": "Ask \"Standing at a reached position, which positions can you mark at once?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner says each reached j marks the ends of the words starting there, and why ok[j] is final by then.",
+            "visualization": {"focus": "the ok row while the walk from 0 goes on", "scene": "word-break", "step": "trie"}
+          }
+        },
+        {"id": "write-it", "title": "Build the trie and walk it", "description": "A node is a dict from a letter to the next node, with the key end where a word stops. Skip a j that is not reached; stop a walk when there is no branch; do not stop when a word ends, for a longer one may go on.", "code": "def word_break_trie(s, words):\n    root = {}\n    for word in words:\n        node = root\n        for ch in word:\n            node = node.setdefault(ch, {})\n        node['end'] = True                  # a word stops here\n\n    ok = [True] + [False] * len(s)          # ok[j]: s[:j] can be split\n    for j in range(len(s)):\n        if not ok[j]:\n            continue                        # no split gets here\n        node = root\n        for i in range(j, len(s)):\n            node = node.get(s[i])\n            if node is None:\n                break                       # no word goes on like this\n            if 'end' in node:\n                ok[i + 1] = True            # s[j:i + 1] is a word\n    return ok[-1]"}
+      ]
+    },
+    {
+      "id": "wb-yes-to-sentences",
+      "title": "List every sentence",
+      "intent": "generalize",
+      "from": {"file": "wb-memo", "function": "word_break_memo"},
+      "to": {"file": "wb-all", "function": "word_break_all"},
+      "description": "Now return every way to split the string (LC 140). The recursion on suffixes stays; each call returns its list of sentences in place of True or False, and the cache keeps the lists. The answer can be exponential, so no method is fast on every input.",
+      "concepts": ["dsa.word-break", "dsa.memoization", "dsa.backtracking", "dsa.recursion"],
+      "steps": [
+        {
+          "id": "what-to-return",
+          "title": "Change what a call returns",
+          "description": "If you had every sentence for \"dog\", how would you get those for \"sanddog\"?",
+          "leap": {
+            "insight": "Put \"sand\" before each of them. A suffix's sentences are each first word joined to every sentence of the rest.",
+            "reasoning": "The yes-or-no version stopped at the first word that worked. Now every first word counts, so the loop runs to the end.",
+            "expertPrompt": "Ask \"Which words can come first, and what follows each of them?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner builds \"sand dog\" from the list of position 7.",
+            "visualization": {"focus": "the list of position 3 being built", "scene": "word-break", "step": "all-sentences"}
+          }
+        },
+        {
+          "id": "nothing-left",
+          "title": "Decide what nothing left returns",
+          "description": "What list should the end of the string give?",
+          "leap": {
+            "insight": "A list with one empty sentence. An empty list means there is no way, and nothing would ever be built from it.",
+            "reasoning": "True becomes a list with one entry and False an empty list, so a dead end adds nothing without any special test.",
+            "expertPrompt": "Ask \"How many ways are there to split a string with no letters?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner tells one empty sentence from no sentences.",
+            "visualization": {"focus": "the last row, position 10", "scene": "word-break", "step": "all-sentences"}
+          }
+        },
+        {"id": "write-it", "title": "Write it with lists", "description": "found collects each word joined to each sentence of the rest, with a space only when something follows. The cache still helps: \"dog\" is worked out once for both sentences.", "code": "def word_break_all(s, words):\n    words = set(words)\n\n    @cache\n    def sentences(i):                       # every way to split s[i:]\n        if i == len(s):\n            return ['']                     # one way: nothing left\n        found = []\n        for j in range(i + 1, len(s) + 1):\n            if s[i:j] in words:\n                for rest in sentences(j):\n                    found.append(s[i:j] + (' ' + rest if rest else ''))\n        return found\n\n    return sentences(0)"}
       ]
     },
     {
@@ -32400,9 +33336,1345 @@
         ],
         "next": [
           {"id": "sliding-window", "name": "Next: 7. Sliding window ▶", "color": "#3c4a5c", "x": 5.6, "y": -4.3}
+        ],
+        "wb_brute": [
+          {
+            "line": 2,
+            "message": "\"aaaab\" with the words a, aa. Nothing covers the b, so the answer is False. Watch how often the same suffix is asked about.",
+            "tone": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 0,
+            "suffixes": 0,
+            "i": null,
+            "calls": [],
+            "callText": []
+          },
+          {
+            "line": 7,
+            "message": "Start with the whole string. \"a\" and \"aa\" can come first.",
+            "tone": [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 1,
+            "suffixes": 1,
+            "i": 0,
+            "calls": [12],
+            "callText": ["splits(0)"]
+          },
+          {
+            "line": 7,
+            "message": "Can \"aaab\" be split? \"a\" and \"aa\" can come first.",
+            "tone": [3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 2,
+            "suffixes": 2,
+            "i": 1,
+            "calls": [12, 8],
+            "callText": ["splits(0)", "splits(1)"]
+          },
+          {
+            "line": 7,
+            "message": "Can \"aab\" be split? \"a\" and \"aa\" can come first.",
+            "tone": [3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 3,
+            "suffixes": 3,
+            "i": 2,
+            "calls": [12, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(2)"]
+          },
+          {
+            "line": 7,
+            "message": "Can \"ab\" be split? \"a\" can come first.",
+            "tone": [3, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 4,
+            "suffixes": 4,
+            "i": 3,
+            "calls": [12, 8, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
+          },
+          {
+            "line": 10,
+            "message": "No word starts \"b\": False.",
+            "tone": [3, 3, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 5,
+            "suffixes": 5,
+            "i": 4,
+            "calls": [12, 8, 8, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)", "splits(4)"]
+          },
+          {
+            "line": 10,
+            "message": "Every start of \"ab\" has failed: False.",
+            "tone": [3, 3, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 5,
+            "suffixes": 5,
+            "i": 3,
+            "calls": [12, 8, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
+          },
+          {
+            "line": 10,
+            "message": "No word starts \"b\": False. It has been worked out before.",
+            "tone": [3, 3, 3, 1, 1, 2, 0, 0, 0, 0, 0, 0],
+            "seen": 6,
+            "suffixes": 5,
+            "i": 4,
+            "calls": [12, 8, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(4)"]
+          },
+          {
+            "line": 10,
+            "message": "Every start of \"aab\" has failed: False.",
+            "tone": [3, 3, 2, 1, 1, 4, 0, 0, 0, 0, 0, 0],
+            "seen": 6,
+            "suffixes": 5,
+            "i": 2,
+            "calls": [12, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(2)"]
+          },
+          {
+            "line": 7,
+            "message": "\"ab\" again: all of its work is done once more. \"a\" can come first.",
+            "tone": [3, 3, 1, 1, 1, 4, 2, 0, 0, 0, 0, 0],
+            "seen": 7,
+            "suffixes": 5,
+            "i": 3,
+            "calls": [12, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(3)"]
+          },
+          {
+            "line": 10,
+            "message": "No word starts \"b\": False. It has been worked out before.",
+            "tone": [3, 3, 1, 1, 1, 4, 3, 2, 0, 0, 0, 0],
+            "seen": 8,
+            "suffixes": 5,
+            "i": 4,
+            "calls": [12, 8, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(3)", "splits(4)"]
+          },
+          {
+            "line": 10,
+            "message": "Every start of \"ab\" has failed: False.",
+            "tone": [3, 3, 1, 1, 1, 4, 2, 4, 0, 0, 0, 0],
+            "seen": 8,
+            "suffixes": 5,
+            "i": 3,
+            "calls": [12, 8, 8],
+            "callText": ["splits(0)", "splits(1)", "splits(3)"]
+          },
+          {
+            "line": 10,
+            "message": "Every start of \"aaab\" has failed: False.",
+            "tone": [3, 2, 1, 1, 1, 4, 4, 4, 0, 0, 0, 0],
+            "seen": 8,
+            "suffixes": 5,
+            "i": 1,
+            "calls": [12, 8],
+            "callText": ["splits(0)", "splits(1)"]
+          },
+          {
+            "line": 7,
+            "message": "\"aab\" again: all of its work is done once more. \"a\" and \"aa\" can come first.",
+            "tone": [3, 1, 1, 1, 1, 4, 4, 4, 2, 0, 0, 0],
+            "seen": 9,
+            "suffixes": 5,
+            "i": 2,
+            "calls": [12, 8],
+            "callText": ["splits(0)", "splits(2)"]
+          },
+          {
+            "line": 7,
+            "message": "\"ab\" again: all of its work is done once more. \"a\" can come first.",
+            "tone": [3, 1, 1, 1, 1, 4, 4, 4, 3, 2, 0, 0],
+            "seen": 10,
+            "suffixes": 5,
+            "i": 3,
+            "calls": [12, 8, 8],
+            "callText": ["splits(0)", "splits(2)", "splits(3)"]
+          },
+          {
+            "line": 10,
+            "message": "No word starts \"b\": False. It has been worked out before.",
+            "tone": [3, 1, 1, 1, 1, 4, 4, 4, 3, 3, 2, 0],
+            "seen": 11,
+            "suffixes": 5,
+            "i": 4,
+            "calls": [12, 8, 8, 8],
+            "callText": ["splits(0)", "splits(2)", "splits(3)", "splits(4)"]
+          },
+          {
+            "line": 10,
+            "message": "Every start of \"ab\" has failed: False.",
+            "tone": [3, 1, 1, 1, 1, 4, 4, 4, 3, 2, 4, 0],
+            "seen": 11,
+            "suffixes": 5,
+            "i": 3,
+            "calls": [12, 8, 8],
+            "callText": ["splits(0)", "splits(2)", "splits(3)"]
+          },
+          {
+            "line": 10,
+            "message": "No word starts \"b\": False. It has been worked out before.",
+            "tone": [3, 1, 1, 1, 1, 4, 4, 4, 3, 4, 4, 2],
+            "seen": 12,
+            "suffixes": 5,
+            "i": 4,
+            "calls": [12, 8, 8],
+            "callText": ["splits(0)", "splits(2)", "splits(4)"]
+          },
+          {
+            "line": 10,
+            "message": "Every start of \"aab\" has failed: False.",
+            "tone": [3, 1, 1, 1, 1, 4, 4, 4, 2, 4, 4, 4],
+            "seen": 12,
+            "suffixes": 5,
+            "i": 2,
+            "calls": [12, 8],
+            "callText": ["splits(0)", "splits(2)"]
+          },
+          {
+            "line": 10,
+            "message": "Every start of \"aaaab\" has failed: False.",
+            "tone": [2, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4],
+            "seen": 12,
+            "suffixes": 5,
+            "i": 0,
+            "calls": [12],
+            "callText": ["splits(0)"]
+          },
+          {
+            "line": 12,
+            "message": "False, after 12 calls. There were only 5 different suffixes to ask about.",
+            "tone": [1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4],
+            "seen": 12,
+            "suffixes": 5,
+            "i": null,
+            "calls": [],
+            "callText": []
+          }
+        ],
+        "wb_memo": [
+          {
+            "line": 5,
+            "message": "\"aaaab\" with the words a, aa. Nothing covers the b, so the answer is False. This time each suffix is worked out once.",
+            "tone": [0, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 0,
+            "suffixes": 0,
+            "i": null,
+            "calls": [],
+            "callText": []
+          },
+          {
+            "line": 11,
+            "message": "Start with the whole string. \"a\" and \"aa\" can come first.",
+            "tone": [2, 0, 0, 0, 0, 0, 0, 0],
+            "seen": 1,
+            "suffixes": 1,
+            "i": 0,
+            "calls": [16],
+            "callText": ["splits(0)"]
+          },
+          {
+            "line": 11,
+            "message": "Can \"aaab\" be split? \"a\" and \"aa\" can come first.",
+            "tone": [3, 2, 0, 0, 0, 0, 0, 0],
+            "seen": 2,
+            "suffixes": 2,
+            "i": 1,
+            "calls": [16, 12],
+            "callText": ["splits(0)", "splits(1)"]
+          },
+          {
+            "line": 11,
+            "message": "Can \"aab\" be split? \"a\" and \"aa\" can come first.",
+            "tone": [3, 3, 2, 0, 0, 0, 0, 0],
+            "seen": 3,
+            "suffixes": 3,
+            "i": 2,
+            "calls": [16, 12, 12],
+            "callText": ["splits(0)", "splits(1)", "splits(2)"]
+          },
+          {
+            "line": 11,
+            "message": "Can \"ab\" be split? \"a\" can come first.",
+            "tone": [3, 3, 3, 2, 0, 0, 0, 0],
+            "seen": 4,
+            "suffixes": 4,
+            "i": 3,
+            "calls": [16, 12, 12, 12],
+            "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
+          },
+          {
+            "line": 14,
+            "message": "No word starts \"b\": False.",
+            "tone": [3, 3, 3, 3, 2, 0, 0, 0],
+            "seen": 5,
+            "suffixes": 5,
+            "i": 4,
+            "calls": [16, 12, 12, 12, 12],
+            "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)", "splits(4)"]
+          },
+          {
+            "line": 14,
+            "message": "Every start of \"ab\" has failed: False. Keep that in the cache.",
+            "tone": [3, 3, 3, 2, 1, 0, 0, 0],
+            "seen": 5,
+            "suffixes": 5,
+            "i": 3,
+            "calls": [16, 12, 12, 12],
+            "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
+          },
+          {
+            "line": 12,
+            "message": "\"b\" again. The cache has the answer, False, so nothing below it is called.",
+            "tone": [3, 3, 3, 1, 1, 2, 0, 0],
+            "seen": 6,
+            "suffixes": 5,
+            "i": 4,
+            "calls": [16, 12, 12],
+            "callText": ["splits(0)", "splits(1)", "splits(2)"]
+          },
+          {
+            "line": 14,
+            "message": "Every start of \"aab\" has failed: False. Keep that in the cache.",
+            "tone": [3, 3, 2, 1, 1, 4, 0, 0],
+            "seen": 6,
+            "suffixes": 5,
+            "i": 2,
+            "calls": [16, 12, 12],
+            "callText": ["splits(0)", "splits(1)", "splits(2)"]
+          },
+          {
+            "line": 12,
+            "message": "\"ab\" again. The cache has the answer, False, so nothing below it is called.",
+            "tone": [3, 3, 1, 1, 1, 4, 2, 0],
+            "seen": 7,
+            "suffixes": 5,
+            "i": 3,
+            "calls": [16, 12],
+            "callText": ["splits(0)", "splits(1)"]
+          },
+          {
+            "line": 14,
+            "message": "Every start of \"aaab\" has failed: False. Keep that in the cache.",
+            "tone": [3, 2, 1, 1, 1, 4, 4, 0],
+            "seen": 7,
+            "suffixes": 5,
+            "i": 1,
+            "calls": [16, 12],
+            "callText": ["splits(0)", "splits(1)"]
+          },
+          {
+            "line": 12,
+            "message": "\"aab\" again. The cache has the answer, False, so nothing below it is called.",
+            "tone": [3, 1, 1, 1, 1, 4, 4, 2],
+            "seen": 8,
+            "suffixes": 5,
+            "i": 2,
+            "calls": [16],
+            "callText": ["splits(0)"]
+          },
+          {
+            "line": 14,
+            "message": "Every start of \"aaaab\" has failed: False. Keep that in the cache.",
+            "tone": [2, 1, 1, 1, 1, 4, 4, 4],
+            "seen": 8,
+            "suffixes": 5,
+            "i": 0,
+            "calls": [16],
+            "callText": ["splits(0)"]
+          },
+          {
+            "line": 16,
+            "message": "False, after 8 calls. Only 5 did any work: one for each suffix.",
+            "tone": [1, 1, 1, 1, 1, 4, 4, 4],
+            "seen": 8,
+            "suffixes": 5,
+            "i": null,
+            "calls": [],
+            "callText": []
+          }
+        ],
+        "wb_table": [
+          {
+            "line": 3,
+            "message": "ok[0] is true: the empty string needs no words. Fill the rest from left to right.",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "i": -1,
+            "j": -1,
+            "hit": 0,
+            "lookups": 0,
+            "low": 0,
+            "bars": [0, 0, 0, 0, 0],
+            "piece": ""
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"c\" is not a word.",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "i": 1,
+            "j": 0,
+            "hit": 0,
+            "lookups": 1,
+            "low": 0,
+            "bars": [0, 0, 0, 0, 0],
+            "piece": "c"
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"ca\" is not a word.",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "i": 2,
+            "j": 0,
+            "hit": 0,
+            "lookups": 2,
+            "low": 0,
+            "bars": [0, 0, 0, 0, 0],
+            "piece": "ca"
+          },
+          {
+            "line": 7,
+            "message": "\"cat\" is a word and ok[0] is true, so ok[3] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "F", "F", "F", "F", "F", "F", "F"],
+            "i": 3,
+            "j": 0,
+            "hit": 1,
+            "lookups": 3,
+            "low": 0,
+            "bars": [2, 0, 0, 0, 0],
+            "piece": "cat"
+          },
+          {
+            "line": 7,
+            "message": "\"cats\" is a word and ok[0] is true, so ok[4] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 4,
+            "j": 0,
+            "hit": 1,
+            "lookups": 4,
+            "low": 0,
+            "bars": [1, 2, 0, 0, 0],
+            "piece": "cats"
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"catsa\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 5,
+            "j": 0,
+            "hit": 0,
+            "lookups": 5,
+            "low": 0,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "catsa"
+          },
+          {
+            "line": 6,
+            "message": "ok[3] is true, but \"sa\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 5,
+            "j": 3,
+            "hit": 0,
+            "lookups": 6,
+            "low": 0,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "sa"
+          },
+          {
+            "line": 6,
+            "message": "ok[4] is true, but \"a\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 5,
+            "j": 4,
+            "hit": 0,
+            "lookups": 7,
+            "low": 0,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "a"
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"catsan\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 6,
+            "j": 0,
+            "hit": 0,
+            "lookups": 8,
+            "low": 0,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "catsan"
+          },
+          {
+            "line": 6,
+            "message": "ok[3] is true, but \"san\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 6,
+            "j": 3,
+            "hit": 0,
+            "lookups": 9,
+            "low": 0,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "san"
+          },
+          {
+            "line": 6,
+            "message": "ok[4] is true, but \"an\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 6,
+            "j": 4,
+            "hit": 0,
+            "lookups": 10,
+            "low": 0,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "an"
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"catsand\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 7,
+            "j": 0,
+            "hit": 0,
+            "lookups": 11,
+            "low": 0,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "catsand"
+          },
+          {
+            "line": 7,
+            "message": "\"sand\" is a word and ok[3] is true, so ok[7] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 7,
+            "j": 3,
+            "hit": 1,
+            "lookups": 12,
+            "low": 0,
+            "bars": [1, 1, 2, 0, 0],
+            "piece": "sand"
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"catsandd\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 8,
+            "j": 0,
+            "hit": 0,
+            "lookups": 13,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "catsandd"
+          },
+          {
+            "line": 6,
+            "message": "ok[3] is true, but \"sandd\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 8,
+            "j": 3,
+            "hit": 0,
+            "lookups": 14,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "sandd"
+          },
+          {
+            "line": 6,
+            "message": "ok[4] is true, but \"andd\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 8,
+            "j": 4,
+            "hit": 0,
+            "lookups": 15,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "andd"
+          },
+          {
+            "line": 6,
+            "message": "ok[7] is true, but \"d\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 8,
+            "j": 7,
+            "hit": 0,
+            "lookups": 16,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "d"
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"catsanddo\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 9,
+            "j": 0,
+            "hit": 0,
+            "lookups": 17,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "catsanddo"
+          },
+          {
+            "line": 6,
+            "message": "ok[3] is true, but \"sanddo\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 9,
+            "j": 3,
+            "hit": 0,
+            "lookups": 18,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "sanddo"
+          },
+          {
+            "line": 6,
+            "message": "ok[4] is true, but \"anddo\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 9,
+            "j": 4,
+            "hit": 0,
+            "lookups": 19,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "anddo"
+          },
+          {
+            "line": 6,
+            "message": "ok[7] is true, but \"do\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 9,
+            "j": 7,
+            "hit": 0,
+            "lookups": 20,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "do"
+          },
+          {
+            "line": 6,
+            "message": "ok[0] is true, but \"catsanddog\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 10,
+            "j": 0,
+            "hit": 0,
+            "lookups": 21,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "catsanddog"
+          },
+          {
+            "line": 6,
+            "message": "ok[3] is true, but \"sanddog\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 10,
+            "j": 3,
+            "hit": 0,
+            "lookups": 22,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "sanddog"
+          },
+          {
+            "line": 6,
+            "message": "ok[4] is true, but \"anddog\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 10,
+            "j": 4,
+            "hit": 0,
+            "lookups": 23,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "anddog"
+          },
+          {
+            "line": 7,
+            "message": "\"dog\" is a word and ok[7] is true, so ok[10] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "T"],
+            "i": 10,
+            "j": 7,
+            "hit": 1,
+            "lookups": 24,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 2],
+            "piece": "dog"
+          },
+          {
+            "line": 9,
+            "message": "ok[10] is true: the whole string can be split. 24 slices looked up.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "T"],
+            "i": -1,
+            "j": -1,
+            "hit": 0,
+            "lookups": 24,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 1],
+            "piece": ""
+          }
+        ],
+        "wb_longest": [
+          {
+            "line": 4,
+            "message": "ok[0] is true: the empty string needs no words. Fill the rest from left to right. The longest word has 4 letters, so look back no further than that.",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "i": -1,
+            "j": -1,
+            "hit": 0,
+            "lookups": 0,
+            "low": 0,
+            "bars": [0, 0, 0, 0, 0],
+            "piece": ""
+          },
+          {
+            "line": 7,
+            "message": "ok[0] is true, but \"c\" is not a word.",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "i": 1,
+            "j": 0,
+            "hit": 0,
+            "lookups": 1,
+            "low": 0,
+            "bars": [0, 0, 0, 0, 0],
+            "piece": "c"
+          },
+          {
+            "line": 7,
+            "message": "ok[0] is true, but \"ca\" is not a word.",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "i": 2,
+            "j": 0,
+            "hit": 0,
+            "lookups": 2,
+            "low": 0,
+            "bars": [0, 0, 0, 0, 0],
+            "piece": "ca"
+          },
+          {
+            "line": 8,
+            "message": "\"cat\" is a word and ok[0] is true, so ok[3] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "F", "F", "F", "F", "F", "F", "F"],
+            "i": 3,
+            "j": 0,
+            "hit": 1,
+            "lookups": 3,
+            "low": 0,
+            "bars": [2, 0, 0, 0, 0],
+            "piece": "cat"
+          },
+          {
+            "line": 8,
+            "message": "\"cats\" is a word and ok[0] is true, so ok[4] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 4,
+            "j": 0,
+            "hit": 1,
+            "lookups": 4,
+            "low": 0,
+            "bars": [1, 2, 0, 0, 0],
+            "piece": "cats"
+          },
+          {
+            "line": 7,
+            "message": "ok[3] is true, but \"sa\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 5,
+            "j": 3,
+            "hit": 0,
+            "lookups": 5,
+            "low": 1,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "sa"
+          },
+          {
+            "line": 7,
+            "message": "ok[4] is true, but \"a\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 5,
+            "j": 4,
+            "hit": 0,
+            "lookups": 6,
+            "low": 1,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "a"
+          },
+          {
+            "line": 7,
+            "message": "ok[3] is true, but \"san\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 6,
+            "j": 3,
+            "hit": 0,
+            "lookups": 7,
+            "low": 2,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "san"
+          },
+          {
+            "line": 7,
+            "message": "ok[4] is true, but \"an\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "i": 6,
+            "j": 4,
+            "hit": 0,
+            "lookups": 8,
+            "low": 2,
+            "bars": [1, 1, 0, 0, 0],
+            "piece": "an"
+          },
+          {
+            "line": 8,
+            "message": "\"sand\" is a word and ok[3] is true, so ok[7] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 7,
+            "j": 3,
+            "hit": 1,
+            "lookups": 9,
+            "low": 3,
+            "bars": [1, 1, 2, 0, 0],
+            "piece": "sand"
+          },
+          {
+            "line": 7,
+            "message": "ok[4] is true, but \"andd\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 8,
+            "j": 4,
+            "hit": 0,
+            "lookups": 10,
+            "low": 4,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "andd"
+          },
+          {
+            "line": 7,
+            "message": "ok[7] is true, but \"d\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 8,
+            "j": 7,
+            "hit": 0,
+            "lookups": 11,
+            "low": 4,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "d"
+          },
+          {
+            "line": 7,
+            "message": "ok[7] is true, but \"do\" is not a word.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "i": 9,
+            "j": 7,
+            "hit": 0,
+            "lookups": 12,
+            "low": 5,
+            "bars": [1, 1, 1, 0, 0],
+            "piece": "do"
+          },
+          {
+            "line": 8,
+            "message": "\"dog\" is a word and ok[7] is true, so ok[10] is true. One way is enough: stop looking.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "T"],
+            "i": 10,
+            "j": 7,
+            "hit": 1,
+            "lookups": 13,
+            "low": 6,
+            "bars": [1, 1, 1, 0, 2],
+            "piece": "dog"
+          },
+          {
+            "line": 10,
+            "message": "ok[10] is true: the whole string can be split. 13 slices looked up.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "T"],
+            "i": -1,
+            "j": -1,
+            "hit": 0,
+            "lookups": 13,
+            "low": 0,
+            "bars": [1, 1, 1, 0, 1],
+            "piece": ""
+          }
+        ],
+        "wb_trie_run": [
+          {
+            "line": 9,
+            "message": "The words share one trie: green ends a word. Start at position 0, which needs no words.",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "j": -1,
+            "i": -1,
+            "miss": 0,
+            "letters": 0,
+            "at": -1,
+            "path": []
+          },
+          {
+            "line": 15,
+            "message": "From position 0: follow \"c\".",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "j": 0,
+            "i": 0,
+            "miss": 0,
+            "letters": 1,
+            "at": 1,
+            "path": [0, 1]
+          },
+          {
+            "line": 15,
+            "message": "follow \"a\".",
+            "ok": ["T", "F", "F", "F", "F", "F", "F", "F", "F", "F", "F"],
+            "j": 0,
+            "i": 1,
+            "miss": 0,
+            "letters": 2,
+            "at": 2,
+            "path": [0, 1, 2]
+          },
+          {
+            "line": 19,
+            "message": "\"cat\" ends here, so position 3 can be reached.",
+            "ok": ["T", "F", "F", "T", "F", "F", "F", "F", "F", "F", "F"],
+            "j": 0,
+            "i": 2,
+            "miss": 0,
+            "letters": 3,
+            "at": 3,
+            "path": [0, 1, 2, 3]
+          },
+          {
+            "line": 19,
+            "message": "\"cats\" ends here, so position 4 can be reached.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "j": 0,
+            "i": 3,
+            "miss": 0,
+            "letters": 4,
+            "at": 4,
+            "path": [0, 1, 2, 3, 4]
+          },
+          {
+            "line": 17,
+            "message": "No word goes on with \"a\" after \"cats\": stop. No longer slice is looked at.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "j": 0,
+            "i": 4,
+            "miss": 1,
+            "letters": 5,
+            "at": 4,
+            "path": [0, 1, 2, 3, 4]
+          },
+          {
+            "line": 15,
+            "message": "From position 3: follow \"s\".",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "j": 3,
+            "i": 3,
+            "miss": 0,
+            "letters": 6,
+            "at": 8,
+            "path": [0, 8]
+          },
+          {
+            "line": 15,
+            "message": "follow \"a\".",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "j": 3,
+            "i": 4,
+            "miss": 0,
+            "letters": 7,
+            "at": 9,
+            "path": [0, 8, 9]
+          },
+          {
+            "line": 15,
+            "message": "follow \"n\".",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "F", "F", "F", "F"],
+            "j": 3,
+            "i": 5,
+            "miss": 0,
+            "letters": 8,
+            "at": 10,
+            "path": [0, 8, 9, 10]
+          },
+          {
+            "line": 19,
+            "message": "\"sand\" ends here, so position 7 can be reached.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 3,
+            "i": 6,
+            "miss": 0,
+            "letters": 9,
+            "at": 11,
+            "path": [0, 8, 9, 10, 11]
+          },
+          {
+            "line": 17,
+            "message": "No word goes on with \"d\" after \"sand\": stop. No longer slice is looked at.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 3,
+            "i": 7,
+            "miss": 1,
+            "letters": 10,
+            "at": 11,
+            "path": [0, 8, 9, 10, 11]
+          },
+          {
+            "line": 15,
+            "message": "From position 4: follow \"a\".",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 4,
+            "i": 4,
+            "miss": 0,
+            "letters": 11,
+            "at": 5,
+            "path": [0, 5]
+          },
+          {
+            "line": 15,
+            "message": "follow \"n\".",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 4,
+            "i": 5,
+            "miss": 0,
+            "letters": 12,
+            "at": 6,
+            "path": [0, 5, 6]
+          },
+          {
+            "line": 19,
+            "message": "\"and\" ends here, so position 7 can be reached. It already could.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 4,
+            "i": 6,
+            "miss": 0,
+            "letters": 13,
+            "at": 7,
+            "path": [0, 5, 6, 7]
+          },
+          {
+            "line": 17,
+            "message": "No word goes on with \"d\" after \"and\": stop. No longer slice is looked at.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 4,
+            "i": 7,
+            "miss": 1,
+            "letters": 14,
+            "at": 7,
+            "path": [0, 5, 6, 7]
+          },
+          {
+            "line": 15,
+            "message": "From position 7: follow \"d\".",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 7,
+            "i": 7,
+            "miss": 0,
+            "letters": 15,
+            "at": 12,
+            "path": [0, 12]
+          },
+          {
+            "line": 15,
+            "message": "follow \"o\".",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "F"],
+            "j": 7,
+            "i": 8,
+            "miss": 0,
+            "letters": 16,
+            "at": 13,
+            "path": [0, 12, 13]
+          },
+          {
+            "line": 19,
+            "message": "\"dog\" ends here, so position 10 can be reached.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "T"],
+            "j": 7,
+            "i": 9,
+            "miss": 0,
+            "letters": 17,
+            "at": 14,
+            "path": [0, 12, 13, 14]
+          },
+          {
+            "line": 20,
+            "message": "Position 10 is reached: true. 17 letters followed, and no slice was ever copied.",
+            "ok": ["T", "F", "F", "T", "T", "F", "F", "T", "F", "F", "T"],
+            "j": -1,
+            "i": -1,
+            "miss": 0,
+            "letters": 17,
+            "at": -1,
+            "path": []
+          }
+        ],
+        "wb_all": [
+          {
+            "line": 5,
+            "message": "Now list every sentence. The same recursion on suffixes, but each call returns its sentences instead of yes or no.",
+            "cur": -1,
+            "calls": [],
+            "callText": [],
+            "lists": ["0:  ", "3:  ", "4:  ", "7:  ", "10:  "],
+            "stop": [0, 0, 0, 0, 0],
+            "pos": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "bars": [0, 0, 0, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Every way to split \"catsanddog\": \"cat\" and \"cats\" can come first.",
+            "cur": 0,
+            "calls": [18],
+            "callText": ["sentences(0)"],
+            "lists": ["0:  …", "3:  ", "4:  ", "7:  ", "10:  "],
+            "stop": [2, 0, 0, 0, 0],
+            "pos": [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "bars": [0, 0, 0, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Every way to split \"sanddog\": \"sand\" can come first.",
+            "cur": 3,
+            "calls": [18, 14],
+            "callText": ["sentences(0)", "sentences(3)"],
+            "lists": ["0:  …", "3:  …", "4:  ", "7:  ", "10:  "],
+            "stop": [3, 2, 0, 0, 0],
+            "pos": [3, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0],
+            "bars": [2, 0, 0, 0, 0]
+          },
+          {
+            "line": 12,
+            "message": "Every way to split \"dog\": \"dog\" can come first.",
+            "cur": 7,
+            "calls": [18, 14, 14],
+            "callText": ["sentences(0)", "sentences(3)", "sentences(7)"],
+            "lists": ["0:  …", "3:  …", "4:  ", "7:  …", "10:  "],
+            "stop": [3, 3, 0, 2, 0],
+            "pos": [3, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0],
+            "bars": [2, 0, 2, 0, 0]
+          },
+          {
+            "line": 10,
+            "message": "Nothing is left, which is one way, not none: a list with one empty sentence.",
+            "cur": 10,
+            "calls": [18, 14, 14, 14],
+            "callText": ["sentences(0)", "sentences(3)", "sentences(7)", "sentences(10)"],
+            "lists": ["0:  …", "3:  …", "4:  ", "7:  …", "10:  (nothing left)"],
+            "stop": [3, 3, 0, 3, 2],
+            "pos": [3, 0, 0, 3, 0, 0, 0, 3, 0, 0, 2],
+            "bars": [2, 0, 2, 0, 2]
+          },
+          {
+            "line": 15,
+            "message": "Put \"dog\" before the empty sentence of position 10: \"dog\".",
+            "cur": 7,
+            "calls": [18, 14, 14],
+            "callText": ["sentences(0)", "sentences(3)", "sentences(7)"],
+            "lists": ["0:  …", "3:  …", "4:  ", "7:  dog …", "10:  (nothing left)"],
+            "stop": [3, 3, 0, 2, 1],
+            "pos": [3, 0, 0, 3, 0, 0, 0, 2, 0, 0, 1],
+            "bars": [2, 0, 2, 0, 2]
+          },
+          {
+            "line": 15,
+            "message": "Put \"sand\" before each sentence of position 7: \"sand dog\".",
+            "cur": 3,
+            "calls": [18, 14],
+            "callText": ["sentences(0)", "sentences(3)"],
+            "lists": ["0:  …", "3:  sand dog …", "4:  ", "7:  dog", "10:  (nothing left)"],
+            "stop": [3, 2, 0, 1, 1],
+            "pos": [3, 0, 0, 2, 0, 0, 0, 1, 0, 0, 1],
+            "bars": [2, 0, 2, 0, 1]
+          },
+          {
+            "line": 15,
+            "message": "Put \"cat\" before each sentence of position 3: \"cat sand dog\".",
+            "cur": 0,
+            "calls": [18],
+            "callText": ["sentences(0)"],
+            "lists": ["0:  cat sand dog …", "3:  sand dog", "4:  ", "7:  dog", "10:  (nothing left)"],
+            "stop": [2, 1, 0, 1, 1],
+            "pos": [2, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1],
+            "bars": [2, 0, 1, 0, 1]
+          },
+          {
+            "line": 12,
+            "message": "Every way to split \"anddog\": \"and\" can come first.",
+            "cur": 4,
+            "calls": [18, 14],
+            "callText": ["sentences(0)", "sentences(4)"],
+            "lists": ["0:  cat sand dog …", "3:  sand dog", "4:  …", "7:  dog", "10:  (nothing left)"],
+            "stop": [3, 1, 2, 1, 1],
+            "pos": [3, 0, 0, 1, 2, 0, 0, 1, 0, 0, 1],
+            "bars": [1, 2, 1, 0, 1]
+          },
+          {
+            "line": 14,
+            "message": "After \"and\" comes \"dog\" again. Its list is in the cache, so take it.",
+            "cur": 7,
+            "calls": [18, 14],
+            "callText": ["sentences(0)", "sentences(4)"],
+            "lists": ["0:  cat sand dog …", "3:  sand dog", "4:  …", "7:  dog", "10:  (nothing left)"],
+            "stop": [3, 1, 3, 2, 1],
+            "pos": [3, 0, 0, 1, 3, 0, 0, 2, 0, 0, 1],
+            "bars": [1, 2, 1, 2, 1]
+          },
+          {
+            "line": 15,
+            "message": "Put \"and\" before each sentence of position 7: \"and dog\".",
+            "cur": 4,
+            "calls": [18, 14],
+            "callText": ["sentences(0)", "sentences(4)"],
+            "lists": ["0:  cat sand dog …", "3:  sand dog", "4:  and dog …", "7:  dog", "10:  (nothing left)"],
+            "stop": [3, 1, 2, 1, 1],
+            "pos": [3, 0, 0, 1, 2, 0, 0, 1, 0, 0, 1],
+            "bars": [1, 2, 1, 2, 1]
+          },
+          {
+            "line": 15,
+            "message": "Put \"cats\" before each sentence of position 4: \"cats and dog\".",
+            "cur": 0,
+            "calls": [18],
+            "callText": ["sentences(0)"],
+            "lists": ["0:  cat sand dog · cats and dog …", "3:  sand dog", "4:  and dog", "7:  dog", "10:  (nothing left)"],
+            "stop": [2, 1, 1, 1, 1],
+            "pos": [2, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1],
+            "bars": [1, 2, 1, 1, 1]
+          },
+          {
+            "line": 18,
+            "message": "2 sentences. \"dog\" was worked out once and used in both.",
+            "cur": -1,
+            "calls": [],
+            "callText": [],
+            "lists": ["0:  cat sand dog · cats and dog", "3:  sand dog", "4:  and dog", "7:  dog", "10:  (nothing left)"],
+            "stop": [1, 1, 1, 1, 1],
+            "pos": [1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1],
+            "bars": [1, 1, 1, 1, 1]
+          }
+        ],
+        "wb_full": [
+          {"t": "aaaab", "up": -1, "x": 2.531, "y": 4.5, "i": 0, "again": 0},
+          {"t": "aaab", "up": 0, "x": 0.338, "y": 3.25, "i": 1, "again": 0},
+          {"t": "aab", "up": 1, "x": -1.125, "y": 2.0, "i": 2, "again": 0},
+          {"t": "ab", "up": 2, "x": -2.1, "y": 0.75, "i": 3, "again": 0},
+          {"t": "b", "up": 3, "x": -2.1, "y": -0.5, "i": 4, "again": 0},
+          {"t": "b", "up": 2, "x": -0.15, "y": 0.75, "i": 4, "again": 1},
+          {"t": "ab", "up": 1, "x": 1.8, "y": 2.0, "i": 3, "again": 1},
+          {"t": "b", "up": 6, "x": 1.8, "y": 0.75, "i": 4, "again": 1},
+          {"t": "aab", "up": 0, "x": 4.725, "y": 3.25, "i": 2, "again": 1},
+          {"t": "ab", "up": 8, "x": 3.75, "y": 2.0, "i": 3, "again": 1},
+          {"t": "b", "up": 9, "x": 3.75, "y": 0.75, "i": 4, "again": 1},
+          {"t": "b", "up": 8, "x": 5.7, "y": 2.0, "i": 4, "again": 1}
+        ],
+        "wb_kept": [
+          {"t": "aaaab", "up": -1, "x": 2.531, "y": 4.5, "i": 0, "again": 0},
+          {"t": "aaab", "up": 0, "x": 0.338, "y": 3.25, "i": 1, "again": 0},
+          {"t": "aab", "up": 1, "x": -1.125, "y": 2.0, "i": 2, "again": 0},
+          {"t": "ab", "up": 2, "x": -2.1, "y": 0.75, "i": 3, "again": 0},
+          {"t": "b", "up": 3, "x": -2.1, "y": -0.5, "i": 4, "again": 0},
+          {"t": "b", "up": 2, "x": -0.15, "y": 0.75, "i": 4, "again": 1},
+          {"t": "ab", "up": 1, "x": 1.8, "y": 2.0, "i": 3, "again": 1},
+          {"t": "aab", "up": 0, "x": 4.725, "y": 3.25, "i": 2, "again": 1}
+        ],
+        "wb_trie": [
+          {"t": "root", "up": -1, "x": 1.8, "y": 2.0, "end": 0},
+          {"t": "c", "up": 0, "x": -1.35, "y": 1.05, "end": 0},
+          {"t": "a", "up": 1, "x": -1.35, "y": 0.1, "end": 0},
+          {"t": "t", "up": 2, "x": -1.35, "y": -0.85, "end": 1},
+          {"t": "s", "up": 3, "x": -1.35, "y": -1.8, "end": 1},
+          {"t": "a", "up": 0, "x": 0.75, "y": 1.05, "end": 0},
+          {"t": "n", "up": 5, "x": 0.75, "y": 0.1, "end": 0},
+          {"t": "d", "up": 6, "x": 0.75, "y": -0.85, "end": 1},
+          {"t": "s", "up": 0, "x": 2.85, "y": 1.05, "end": 0},
+          {"t": "a", "up": 8, "x": 2.85, "y": 0.1, "end": 0},
+          {"t": "n", "up": 9, "x": 2.85, "y": -0.85, "end": 0},
+          {"t": "d", "up": 10, "x": 2.85, "y": -1.8, "end": 1},
+          {"t": "d", "up": 0, "x": 4.95, "y": 1.05, "end": 0},
+          {"t": "o", "up": 12, "x": 4.95, "y": 0.1, "end": 0},
+          {"t": "g", "up": 13, "x": 4.95, "y": -0.85, "end": 1}
+        ],
+        "wb_s": [
+          {"t": "c"},
+          {"t": "a"},
+          {"t": "t"},
+          {"t": "s"},
+          {"t": "a"},
+          {"t": "n"},
+          {"t": "d"},
+          {"t": "d"},
+          {"t": "o"},
+          {"t": "g"}
+        ],
+        "wb_words": [
+          {"t": "cat"},
+          {"t": "cats"},
+          {"t": "and"},
+          {"t": "sand"},
+          {"t": "dog"}
+        ],
+        "wb_bars3": [
+          {"t": "cat", "from": 0, "to": 3, "k": 0, "x": -1.7, "lane": 0},
+          {"t": "and", "from": 4, "to": 7, "k": 3, "x": 2.3, "lane": 1},
+          {"t": "dog", "from": 7, "to": 10, "k": 4, "x": 5.3, "lane": 0}
+        ],
+        "wb_bars4": [
+          {"t": "cats", "from": 0, "to": 4, "k": 1, "x": -1.2, "lane": 1},
+          {"t": "sand", "from": 3, "to": 7, "k": 2, "x": 1.8, "lane": 0}
+        ],
+        "wb_tone": [
+          {"c": "#3f6ea8"},
+          {"c": "#2b8168"},
+          {"c": "#a87a1d"},
+          {"c": "#a8487a"},
+          {"c": "#a83f38"}
+        ],
+        "wb_light": [
+          {"c": "#8296ad"},
+          {"c": "#58c9a3"},
+          {"c": "#f1c65b"},
+          {"c": "#e67db0"}
+        ],
+        "wb_bar_tone": [
+          {"c": "#2c3b4e"},
+          {"c": "#2b8168"},
+          {"c": "#a87a1d"}
+        ],
+        "wb_key_brute": [
+          {"text": "asked now", "color": "#a87a1d"},
+          {"text": "call waiting", "color": "#a8487a"},
+          {"text": "worked out", "color": "#2b8168"},
+          {"text": "done again", "color": "#a83f38"}
+        ],
+        "wb_key_memo": [
+          {"text": "asked now", "color": "#a87a1d"},
+          {"text": "call waiting", "color": "#a8487a"},
+          {"text": "worked out", "color": "#2b8168"},
+          {"text": "from the cache", "color": "#a83f38"}
+        ],
+        "wb_key_table": [
+          {"text": "the slice", "color": "#a87a1d"},
+          {"text": "ok[j]", "color": "#a8487a"},
+          {"text": "true / a word", "color": "#2b8168"},
+          {"text": "not looked at", "color": "#2c3b4e"}
+        ],
+        "wb_key_trie": [
+          {"text": "letter now", "color": "#a87a1d"},
+          {"text": "from j", "color": "#a8487a"},
+          {"text": "ends a word", "color": "#2b8168"},
+          {"text": "no such branch", "color": "#a83f38"}
+        ],
+        "wb_key_all": [
+          {"text": "current", "color": "#a87a1d"},
+          {"text": "waiting", "color": "#a8487a"},
+          {"text": "list ready", "color": "#2b8168"},
+          {"text": "not asked yet", "color": "#3f6ea8"}
+        ],
+        "wb_ok": [
+          {"t": "T"},
+          {"t": "F"},
+          {"t": "F"},
+          {"t": "T"},
+          {"t": "T"},
+          {"t": "F"},
+          {"t": "F"},
+          {"t": "T"},
+          {"t": "F"},
+          {"t": "F"},
+          {"t": "T"}
         ]
       },
-      "markdown": "# 6. Word Break\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium → Hard · **Pattern:** DP on prefixes; memoized recursion\n\n**Why it is here.** Meta, Google and Amazon. Google asks Word Break and then all segmentations, so the follow-up is built in: from yes/no DP to listing every answer.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Word Break | ~E3–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Word Break (follow-up: all segmentations = Word Break II) | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Return all valid word-break sentences | ~SDE II | Onsite coding | 2026 | Frequency list |\n\n## Problems\n\n- LeetCode 139: Word Break\n- LeetCode 140: Word Break II\n\n## Follow-ups interviewers ask\n\n- Return every sentence (Word Break II, Google, Amazon)\n- Limit by the longest word length\n- A trie for the dictionary\n\n## Already in AlgeBench\n\n- Patterns: dynamic programming\n\n## The steps of this scene\n\n1. **The problem**: Can the string be split into dictionary words?\n2. **Brute force first**: Try every split recursively: exponential, because the same suffix is solved again and again.\n3. **The insight**: Whether s[:i] splits depends only on earlier prefixes: ok[i] is true if some ok[j] holds and s[j:i] is a word.\n4. **The optimal solution**: The ok table filled left to right, O(n² ) checks (O(n · L) with the longest word length).\n5. **Follow-up: every sentence (Word Break II)**: Memoize the list of sentences per suffix; the output itself can be exponential.\n6. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*The steps are laid out; their visualizations are coming.*\n\n**Next:** 7. Minimum Window / Longest Substring (sliding window).",
+      "markdown": "# 6. Word Break\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium → Hard · **Pattern:** DP on prefixes; memoized recursion\n\n**Why it is here.** Meta, Google and Amazon. Google asks Word Break and then all segmentations, so the follow-up is built in: from yes/no DP to listing every answer.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Word Break | ~E3–E5 | Onsite coding | 2026 | Frequency list |\n| Google | Word Break (follow-up: all segmentations = Word Break II) | L4 | Onsite coding | 2024–2026 | Frequency list |\n| Amazon | Return all valid word-break sentences | ~SDE II | Onsite coding | 2026 | Frequency list |\n\n## Problems\n\n- LeetCode 139: Word Break\n- LeetCode 140: Word Break II\n\n## Follow-ups interviewers ask\n\n- Return every sentence (Word Break II, Google, Amazon)\n- Limit by the longest word length\n- A trie for the dictionary\n\n## Already in AlgeBench\n\n- Patterns: dynamic programming\n\n## The steps of this scene\n\n1. **The problem**: Can the string be split into dictionary words, using every letter?\n2. **Brute force first**: Try every first word, then the rest: exponential, because the same suffix is solved again and again.\n3. **Remember each suffix**: Memoize the recursion: one answer per suffix, O(n²) slices looked up.\n4. **The insight**: Whether s[:i] splits depends only on earlier prefixes: ok[i] is true if some ok[j] holds and s[j:i] is a word.\n5. **The optimal solution**: The ok table filled left to right: O(n²) slices looked up, O(n) space.\n6. **Follow-up: stop at the longest word**: Look back no further than the longest word: O(n · L) in place of O(n²).\n7. **Follow-up: a trie for the dictionary**: One walk from each reached position finds every word that starts there, and stops when none can go on.\n8. **Follow-up: every sentence (Word Break II)**: Memoize the list of sentences per suffix; the output itself can be exponential.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 7. Minimum Window / Longest Substring (sliding window).",
       "prompt": "Interview question 6 of the study list: Word Break. Pattern: DP on prefixes; memoized recursion. Asked at Meta, Google, Amazon. Meta, Google and Amazon. Google asks Word Break and then all segmentations, so the follow-up is built in: from yes/no DP to listing every answer. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Return every sentence (Word Break II, Google, Amazon); Limit by the longest word length; A trie for the dictionary).",
       "elements": [
         {
@@ -32539,117 +34811,1016 @@
       ],
       "steps": [
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "problem",
           "title": "The problem",
-          "description": "Can the string be split into dictionary words? *(Visualization coming.)*",
-          "prompt": "Interview question: Word Break (DP on prefixes; memoized recursion). Teach this step, \"The problem\": Can the string be split into dictionary words? Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Can the string be cut into words of the dictionary, using every letter (LC 139)? A word may be used more than once, and not every word has to be used.",
+          "prompt": "Teach LeetCode 139 from this string. Have the learner cut it by hand and find both ways: cat sand dog, cats and dog. Ask what happens after \"cat\" and after \"cats\". Then ask for \"catsandog\" with the same words: every cut fails, one letter short. Agree on the details: words may repeat, the answer is only yes or no.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-problem",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-2.7, 4.4, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "10",
+              "valueExpr": "dataTable('wb_s', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "s",
+              "colorExpr": "'#8296ad'"
+            },
+            {
+              "id": "wb-words",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('wb_words', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["-2.2 + idx * 2", "2.6", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.7,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "'#3f6ea8'"
+            },
+            {
+              "id": "wb-q-0",
               "type": "text",
-              "text": "Step: The problem",
-              "position": [1.5, -2.6, 0],
+              "text": "word_break(s, words) → True or False",
+              "position": [1.8, 0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wb-q-1",
+              "type": "text",
+              "text": "every letter is used; a word may be used again",
+              "position": [1.8, 0.1, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wb-q-2",
+              "type": "text",
+              "text": "Where would you cut first?",
+              "position": [1.8, -0.7, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
             }
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "brute-force",
           "title": "Brute force first",
-          "description": "Try every split recursively: exponential, because the same suffix is solved again and again. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Break (DP on prefixes; memoized recursion). Teach this step, \"Brute force first\": Try every split recursively: exponential, because the same suffix is solved again and again. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Take a word off the front and ask the same question about the rest. The worst strings almost work: here the same suffixes are asked about again and again, and the calls grow exponentially.",
+          "descriptionExpr": "dataTable('wb_brute', frame, 'message')",
+          "prompt": "Step through. Each box is a call, named by the suffix it asks about. Before each red box, ask where that suffix was seen before. At the end compare 12 calls with 5 different suffixes, and ask how the calls grow when one more a is put in front (like Fibonacci).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 20, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "wb-brute", "lineExpr": "dataTable('wb_brute', frame, 'line')", "callsExpr": "dataTable('wb_brute', frame, 'calls')", "callEntryLine": 4},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-brute-force",
-              "type": "text",
-              "text": "Step: Brute force first",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "dataTable('wb_brute', frame, 'seen')",
+              "valueExpr": "dataTable('wb_full', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_full', idx, 'x')", "dataTable('wb_full', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.45,
+              "nodeHeight": 0.62,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_tone', arrayAt(dataTable('wb_brute', frame, 'tone'), idx), 'c')",
+              "connectTo": {"indexExpr": "dataTable('wb_full', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "wb-count",
+              "type": "expression_label",
+              "position": [1.8, 5.7, 0],
+              "textExpr": "concat('calls: ', string(dataTable('wb_brute', frame, 'seen')), '   different suffixes: ', string(dataTable('wb_brute', frame, 'suffixes')))"
+            },
+            {
+              "id": "wb-calls",
+              "type": "stack",
+              "arrayLayout": "horizontal",
+              "label": "calls",
+              "itemType": "text",
+              "origin": [-1.5, -2.9, 0],
+              "cellSize": 1.6,
+              "showTop": false,
+              "containerColor": "#e67db0",
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('wb_brute', frame, 'callText'))",
+              "valueExpr": "arrayAt(dataTable('wb_brute', frame, 'callText'), idx)"
+            },
+            {
+              "id": "wb-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wb_key_brute', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_key_brute', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-problem"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "memo",
+          "title": "Remember each suffix",
+          "description": "The answer for a suffix never changes, so keep it. Each suffix is worked out once and tries at most n ends: O(n²) slices looked up.",
+          "descriptionExpr": "dataTable('wb_memo', frame, 'message')",
+          "prompt": "Step through. Ask why the answer for \"ab\" cannot depend on how we got there. Before each cached box, ask what the plain recursion would have done under it. Ask which suffix is answered first (the shortest), and let that lead to filling a table in that order without recursion.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 13, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "wb-memo", "lineExpr": "dataTable('wb_memo', frame, 'line')", "callsExpr": "dataTable('wb_memo', frame, 'calls')", "callEntryLine": 8},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-tree",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "dataTable('wb_memo', frame, 'seen')",
+              "valueExpr": "dataTable('wb_kept', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_kept', idx, 'x')", "dataTable('wb_kept', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.45,
+              "nodeHeight": 0.62,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_tone', arrayAt(dataTable('wb_memo', frame, 'tone'), idx), 'c')",
+              "connectTo": {"indexExpr": "dataTable('wb_kept', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "wb-count",
+              "type": "expression_label",
+              "position": [1.8, 5.7, 0],
+              "textExpr": "concat('calls: ', string(dataTable('wb_memo', frame, 'seen')), '   different suffixes: ', string(dataTable('wb_memo', frame, 'suffixes')))"
+            },
+            {
+              "id": "wb-calls",
+              "type": "stack",
+              "arrayLayout": "horizontal",
+              "label": "calls",
+              "itemType": "text",
+              "origin": [-1.5, -2.9, 0],
+              "cellSize": 1.6,
+              "showTop": false,
+              "containerColor": "#e67db0",
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('wb_memo', frame, 'callText'))",
+              "valueExpr": "arrayAt(dataTable('wb_memo', frame, 'callText'), idx)"
+            },
+            {
+              "id": "wb-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wb_key_memo', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_key_memo', idx, 'color')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "insight",
           "title": "The insight",
-          "description": "Whether s[:i] splits depends only on earlier prefixes: ok[i] is true if some ok[j] holds and s[j:i] is a word. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Break (DP on prefixes; memoized recursion). Teach this step, \"The insight\": Whether s[:i] splits depends only on earlier prefixes: ok[i] is true if some ok[j] holds and s[j:i] is a word. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Let ok[i] say whether the first i letters can be split. They can if they end in a word and the part before that word can: ok[7] is true because ok[3] is true and \"sand\" is a word.",
+          "prompt": "Each number is a position between letters, each bar a word where it fits. Ask the learner to follow the bars from 0 to 10. Ask which positions can be reached, and why 5 cannot. Then ask for the rule in words: some earlier ok[j] is true and s[j:i] is a word. Ask why the words used before position 3 do not matter.",
+          "structure": {
+            "id": "illustration-780b862851e8cf0e2312e0bddb5b5b24",
+            "title": "A split is a path from 0 to 10",
+            "layout": "column",
+            "gap": "lg",
+            "align": "center",
+            "items": [
+              {
+                "kind": "graph",
+                "id": "g",
+                "label": "positions, joined by words",
+                "directed": true,
+                "nodes": [
+                  {"id": "p0", "label": "0", "tone": "accent"},
+                  {"id": "p3", "label": "3"},
+                  {"id": "p4", "label": "4"},
+                  {"id": "p7", "label": "7"},
+                  {"id": "p10", "label": "10", "tone": "accent"}
+                ],
+                "edges": [
+                  {"from": "p0", "to": "p3", "label": "cat", "tone": "good"},
+                  {"from": "p0", "to": "p4", "label": "cats", "tone": "warn"},
+                  {"from": "p3", "to": "p7", "label": "sand", "tone": "good"},
+                  {"from": "p4", "to": "p7", "label": "and", "tone": "warn"},
+                  {"from": "p7", "to": "p10", "label": "dog", "tone": "good"}
+                ]
+              }
+            ],
+            "caption": "Each word is an arrow over its letters. Only positions 0, 3, 4, 7 and 10 can be reached. ok says which, and never how."
+          },
+          "codeRef": {"file": "wb", "line": 6},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-insight",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-2.7, 4.4, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "10",
+              "valueExpr": "dataTable('wb_s', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "s",
+              "colorExpr": "idx >= 3 and idx < 7 ? '#f1c65b' : '#8296ad'"
+            },
+            {
+              "id": "wb-ok",
+              "type": "array",
+              "itemType": "text",
+              "label": "ok",
+              "origin": [-3.2, 2.6, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "dataTable('wb_ok', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "ok",
+              "colorExpr": "idx == 7 ? '#f1c65b' : (idx == 3 ? '#e67db0' : (equalText(dataTable('wb_ok', idx, 't'), 'T') ? '#58c9a3' : '#8296ad'))"
+            },
+            {
+              "id": "wb-bars-3",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('wb_bars3', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars3', idx, 'x')", "1.0 - 0.75 * dataTable('wb_bars3', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bars3', idx, 'k') == 2 ? '#a87a1d' : '#3f6ea8'"
+            },
+            {
+              "id": "wb-bars-4",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "2",
+              "valueExpr": "dataTable('wb_bars4', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars4', idx, 'x')", "1.0 - 0.75 * dataTable('wb_bars4', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 3.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bars4', idx, 'k') == 2 ? '#a87a1d' : '#3f6ea8'"
+            },
+            {
+              "id": "wb-i-0",
               "type": "text",
-              "text": "Step: The insight",
-              "position": [1.5, -2.6, 0],
+              "text": "ok[7]: ok[3] is true, and s[3:7] = \"sand\" is a word",
+              "position": [1.8, -1.1, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "wb-i-1",
+              "type": "text",
+              "text": "ok[0] is true: no letters need no words",
+              "position": [1.8, -1.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wb-i-2",
+              "type": "text",
+              "text": "ok[i] looks only at earlier positions, so fill it left to right",
+              "position": [1.8, -2.7, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-brute-force"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "optimal",
           "title": "The optimal solution",
-          "description": "The ok table filled left to right, O(n² ) checks (O(n · L) with the longest word length). *(Visualization coming.)*",
-          "prompt": "Interview question: Word Break (DP on prefixes; memoized recursion). Teach this step, \"The optimal solution\": The ok table filled left to right, O(n² ) checks (O(n · L) with the longest word length). Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Fill ok from left to right. For each i, look for a j where ok[j] is true and s[j:i] is a word. O(n²) slices looked up, O(n) space.",
+          "descriptionExpr": "dataTable('wb_table', frame, 'message')",
+          "prompt": "Step through. Before each frame, ask which j are worth trying (the green ones) and what slice each gives. At i = 7 ask why the code stops at \"sand\" and never tries \"and\". At i = 9 ask how many slices were looked up and how many could have been a word at all: that leads to the follow-up.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 25, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "wb", "lineExpr": "dataTable('wb_table', frame, 'line')"},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-optimal",
-              "type": "text",
-              "text": "Step: The optimal solution",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-2.7, 4.4, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "10",
+              "valueExpr": "dataTable('wb_s', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "s",
+              "colorExpr": "idx >= dataTable('wb_table', frame, 'j') and idx < dataTable('wb_table', frame, 'i') ? (dataTable('wb_table', frame, 'hit') == 1 ? '#58c9a3' : '#f1c65b') : '#8296ad'"
+            },
+            {
+              "id": "wb-ok",
+              "type": "array",
+              "itemType": "text",
+              "label": "ok",
+              "origin": [-3.2, 2.6, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "arrayAt(dataTable('wb_table', frame, 'ok'), idx)",
+              "showIndices": true,
+              "codeSymbol": "ok",
+              "colorExpr": "idx == dataTable('wb_table', frame, 'i') ? (dataTable('wb_table', frame, 'hit') == 1 ? '#58c9a3' : '#f1c65b') : (idx == dataTable('wb_table', frame, 'j') ? '#e67db0' : (equalText(arrayAt(dataTable('wb_table', frame, 'ok'), idx), 'T') ? '#58c9a3' : '#8296ad'))"
+            },
+            {
+              "id": "wb-bars-3",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('wb_bars3', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars3', idx, 'x')", "1.0 - 0.75 * dataTable('wb_bars3', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bar_tone', arrayAt(dataTable('wb_table', frame, 'bars'), dataTable('wb_bars3', idx, 'k')), 'c')"
+            },
+            {
+              "id": "wb-bars-4",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "2",
+              "valueExpr": "dataTable('wb_bars4', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars4', idx, 'x')", "1.0 - 0.75 * dataTable('wb_bars4', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 3.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bar_tone', arrayAt(dataTable('wb_table', frame, 'bars'), dataTable('wb_bars4', idx, 'k')), 'c')"
+            },
+            {
+              "id": "wb-piece",
+              "type": "expression_label",
+              "position": [1.8, -1.0, 0],
+              "textExpr": "dataTable('wb_table', frame, 'j') < 0 ? 's[j:i]: —' : concat('s[', string(dataTable('wb_table', frame, 'j')), ':', string(dataTable('wb_table', frame, 'i')), '] = ', dataTable('wb_table', frame, 'piece'), dataTable('wb_table', frame, 'hit') == 1 ? '  ✓' : '  ✗')"
+            },
+            {
+              "id": "wb-words",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('wb_words', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["-2.2 + idx * 2", "-2.2", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.7,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(dataTable('wb_words', idx, 't'), dataTable('wb_table', frame, 'piece')) ? '#2b8168' : '#3f6ea8'"
+            },
+            {
+              "id": "wb-lookups",
+              "type": "expression_label",
+              "position": [1.8, -3.5, 0],
+              "textExpr": "concat('slices looked up: ', string(dataTable('wb_table', frame, 'lookups')))"
+            },
+            {
+              "id": "wb-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wb_key_table', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_key_table', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-insight"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "longest-word",
+          "title": "Follow-up: stop at the longest word",
+          "description": "No word here has more than 4 letters, so a longer slice cannot be one. Look back at most 4 positions: 13 slices in place of 24, and O(n · L) in general.",
+          "descriptionExpr": "dataTable('wb_longest', frame, 'message')",
+          "prompt": "Step through and compare with the step before: 13 slices looked up in place of 24. The dark cells of ok are too far back. Ask why they can be skipped safely. Ask what the saving is for 300 letters and words of at most 20.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 14, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "wb-longest", "lineExpr": "dataTable('wb_longest', frame, 'line')"},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-2.7, 4.4, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "10",
+              "valueExpr": "dataTable('wb_s', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "s",
+              "colorExpr": "idx >= dataTable('wb_longest', frame, 'j') and idx < dataTable('wb_longest', frame, 'i') ? (dataTable('wb_longest', frame, 'hit') == 1 ? '#58c9a3' : '#f1c65b') : '#8296ad'"
+            },
+            {
+              "id": "wb-ok",
+              "type": "array",
+              "itemType": "text",
+              "label": "ok",
+              "origin": [-3.2, 2.6, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "arrayAt(dataTable('wb_longest', frame, 'ok'), idx)",
+              "showIndices": true,
+              "codeSymbol": "ok",
+              "colorExpr": "dataTable('wb_longest', frame, 'i') > 0 and idx < dataTable('wb_longest', frame, 'low') ? '#2c3b4e' : (idx == dataTable('wb_longest', frame, 'i') ? (dataTable('wb_longest', frame, 'hit') == 1 ? '#58c9a3' : '#f1c65b') : (idx == dataTable('wb_longest', frame, 'j') ? '#e67db0' : (equalText(arrayAt(dataTable('wb_longest', frame, 'ok'), idx), 'T') ? '#58c9a3' : '#8296ad')))"
+            },
+            {
+              "id": "wb-bars-3",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('wb_bars3', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars3', idx, 'x')", "1.0 - 0.75 * dataTable('wb_bars3', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bar_tone', arrayAt(dataTable('wb_longest', frame, 'bars'), dataTable('wb_bars3', idx, 'k')), 'c')"
+            },
+            {
+              "id": "wb-bars-4",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "2",
+              "valueExpr": "dataTable('wb_bars4', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars4', idx, 'x')", "1.0 - 0.75 * dataTable('wb_bars4', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 3.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bar_tone', arrayAt(dataTable('wb_longest', frame, 'bars'), dataTable('wb_bars4', idx, 'k')), 'c')"
+            },
+            {
+              "id": "wb-piece",
+              "type": "expression_label",
+              "position": [1.8, -1.0, 0],
+              "textExpr": "dataTable('wb_longest', frame, 'j') < 0 ? 's[j:i]: —' : concat('s[', string(dataTable('wb_longest', frame, 'j')), ':', string(dataTable('wb_longest', frame, 'i')), '] = ', dataTable('wb_longest', frame, 'piece'), dataTable('wb_longest', frame, 'hit') == 1 ? '  ✓' : '  ✗')"
+            },
+            {
+              "id": "wb-words",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "5",
+              "valueExpr": "dataTable('wb_words', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["-2.2 + idx * 2", "-2.2", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.7,
+              "nodeHeight": 0.58,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(dataTable('wb_words', idx, 't'), dataTable('wb_longest', frame, 'piece')) ? '#2b8168' : '#3f6ea8'"
+            },
+            {
+              "id": "wb-lookups",
+              "type": "expression_label",
+              "position": [1.8, -3.5, 0],
+              "textExpr": "concat('slices looked up: ', string(dataTable('wb_longest', frame, 'lookups')))"
+            },
+            {
+              "id": "wb-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wb_key_table', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_key_table', idx, 'color')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "trie",
+          "title": "Follow-up: a trie for the dictionary",
+          "description": "Put the words in a trie and walk it from every position a split reaches. One walk finds every word that starts there, and stops at the first letter no word goes on with.",
+          "descriptionExpr": "dataTable('wb_trie_run', frame, 'message')",
+          "prompt": "Step through. Before each letter, ask whether the trie has a branch for it. After \"cat\" ends, ask why the walk goes on. When \"and\" reaches 7, ask why nothing changes. Then compare with the set: a slice is copied and hashed each time, the trie reads one letter more; the trie costs memory and code. Ask when it pays (many words, long common beginnings).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 18, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "wb-trie", "lineExpr": "dataTable('wb_trie_run', frame, 'line')"},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-2.7, 5.4, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "10",
+              "valueExpr": "dataTable('wb_s', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "s",
+              "colorExpr": "dataTable('wb_trie_run', frame, 'i') < 0 ? '#8296ad' : (idx == dataTable('wb_trie_run', frame, 'i') ? (dataTable('wb_trie_run', frame, 'miss') == 1 ? '#e0645c' : '#f1c65b') : (idx >= dataTable('wb_trie_run', frame, 'j') and idx < dataTable('wb_trie_run', frame, 'i') ? '#e67db0' : '#8296ad'))"
+            },
+            {
+              "id": "wb-ok",
+              "type": "array",
+              "itemType": "text",
+              "label": "ok",
+              "origin": [-3.2, 3.7, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "arrayAt(dataTable('wb_trie_run', frame, 'ok'), idx)",
+              "showIndices": true,
+              "codeSymbol": "ok",
+              "colorExpr": "idx == dataTable('wb_trie_run', frame, 'j') ? '#e67db0' : (equalText(arrayAt(dataTable('wb_trie_run', frame, 'ok'), idx), 'T') ? '#58c9a3' : '#8296ad')"
+            },
+            {
+              "id": "wb-trie",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "15",
+              "valueExpr": "dataTable('wb_trie', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_trie', idx, 'x')", "dataTable('wb_trie', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.95,
+              "nodeHeight": 0.56,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('wb_trie_run', frame, 'at') ? (dataTable('wb_trie_run', frame, 'miss') == 1 ? '#a83f38' : '#a87a1d') : (keyIndex(dataTable('wb_trie_run', frame, 'path'), idx) >= 0 ? '#a8487a' : (dataTable('wb_trie', idx, 'end') == 1 ? '#2b8168' : '#3f6ea8'))",
+              "connectTo": {"indexExpr": "dataTable('wb_trie', idx, 'up')", "pinned": true, "bendExpr": "0", "color": "#7f93aa", "widthExpr": "2"}
+            },
+            {
+              "id": "wb-letters",
+              "type": "expression_label",
+              "position": [1.8, -3.5, 0],
+              "textExpr": "concat('letters followed: ', string(dataTable('wb_trie_run', frame, 'letters')))"
+            },
+            {
+              "id": "wb-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wb_key_trie', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_key_trie', idx, 'color')"
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "all-sentences",
           "title": "Follow-up: every sentence (Word Break II)",
-          "description": "Memoize the list of sentences per suffix; the output itself can be exponential. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Break (DP on prefixes; memoized recursion). Teach this step, \"Follow-up: every sentence (Word Break II)\": Memoize the list of sentences per suffix; the output itself can be exponential. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "Return every sentence, not just yes (LC 140). Each suffix keeps the list of its sentences; a word at the front goes before each of them. The answer itself can be exponential.",
+          "descriptionExpr": "dataTable('wb_all', frame, 'message')",
+          "prompt": "Step through. Ask what sentences(10) must return and why it is not an empty list. Before the cached frame, ask what is already known about \"dog\". Then ask why no method can always be fast (the answer can hold 2^(n-1) sentences), and why working on suffixes is safer than building sentences from the front (\"aaa…ab\": huge lists, no answer).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 12, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "wb-all", "lineExpr": "dataTable('wb_all', frame, 'line')", "callsExpr": "dataTable('wb_all', frame, 'calls')", "callEntryLine": 8},
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-all-sentences",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-2.7, 5.2, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "10",
+              "valueExpr": "dataTable('wb_s', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "s",
+              "colorExpr": "'#8296ad'"
+            },
+            {
+              "id": "wb-pos",
+              "type": "array",
+              "itemType": "number",
+              "label": "position",
+              "origin": [-3.2, 3.6, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "11",
+              "valueExpr": "idx",
+              "showIndices": false,
+              "colorExpr": "dataTable('wb_light', arrayAt(dataTable('wb_all', frame, 'pos'), idx), 'c')"
+            },
+            {
+              "id": "wb-bars-3",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('wb_bars3', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars3', idx, 'x')", "2.3 - 0.75 * dataTable('wb_bars3', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bar_tone', arrayAt(dataTable('wb_all', frame, 'bars'), dataTable('wb_bars3', idx, 'k')), 'c')"
+            },
+            {
+              "id": "wb-bars-4",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "2",
+              "valueExpr": "dataTable('wb_bars4', idx, 't')",
+              "itemType": "string",
+              "positionExpr": ["dataTable('wb_bars4', idx, 'x')", "2.3 - 0.75 * dataTable('wb_bars4', idx, 'lane')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 3.88,
+              "nodeHeight": 0.6,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_bar_tone', arrayAt(dataTable('wb_all', frame, 'bars'), dataTable('wb_bars4', idx, 'k')), 'c')"
+            },
+            {
+              "id": "wb-lists-head",
               "type": "text",
-              "text": "Step: Follow-up: every sentence (Word Break II)",
-              "position": [1.5, -2.6, 0],
-              "color": "#f1c65b",
-              "fontSize": 13
+              "text": "the sentences from each position on",
+              "position": [1.8, 0.7, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wb-lists",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "5",
+              "valueExpr": "arrayAt(dataTable('wb_all', frame, 'lists'), idx)",
+              "itemType": "string",
+              "positionExpr": ["1.8", "-0.45 - 0.76 * idx", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 8.6,
+              "nodeHeight": 0.62,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_tone', arrayAt(dataTable('wb_all', frame, 'stop'), idx), 'c')"
+            },
+            {
+              "id": "wb-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('wb_key_all', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('wb_key_all', idx, 'color')"
             }
-          ],
-          "remove": [
-            {"id": "step-optimal"}
           ]
         },
         {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "practice",
           "title": "Practice next",
-          "description": "Related problems that use the same pattern, easiest first. *(Visualization coming.)*",
-          "prompt": "Interview question: Word Break (DP on prefixes; memoized recursion). Teach this step, \"Practice next\": Related problems that use the same pattern, easiest first. Ask the learner to predict before you explain, and keep to this step.",
+          "description": "LeetCode 139 from memory, then 140 (every sentence), 91 Decode Ways (count the splits), 2707 Extra Characters in a String (the fewest letters left over) and 472 Concatenated Words (Word Break on every word).",
+          "prompt": "Suggest 139 from memory, then 140, 91, 2707 and 472. For each, ask what the table holds at position i: yes or no, a list, a count, or a smallest number.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "add": [
             {
-              "id": "step-practice",
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "wb-pr-0",
               "type": "text",
-              "text": "Step: Practice next",
-              "position": [1.5, -2.6, 0],
+              "text": "139 Word Break: this one, from memory",
+              "position": [1.8, 3.6, 0],
               "color": "#f1c65b",
-              "fontSize": 13
+              "fontSize": 12
+            },
+            {
+              "id": "wb-pr-1",
+              "type": "text",
+              "text": "140 Word Break II: a list per suffix",
+              "position": [1.8, 2.7, 0],
+              "color": "#f1c65b",
+              "fontSize": 12
+            },
+            {
+              "id": "wb-pr-2",
+              "type": "text",
+              "text": "91 Decode Ways: a count per position",
+              "position": [1.8, 1.8, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wb-pr-3",
+              "type": "text",
+              "text": "2707 Extra Characters: a minimum per position",
+              "position": [1.8, 0.9, 0],
+              "color": "#c9d4e2",
+              "fontSize": 12
+            },
+            {
+              "id": "wb-pr-4",
+              "type": "text",
+              "text": "472 Concatenated Words: word break on each word",
+              "position": [1.8, 0.0, 0],
+              "color": "#58c9a3",
+              "fontSize": 12
             }
-          ],
-          "remove": [
-            {"id": "step-all-sentences"}
           ]
         }
-      ]
+      ],
+      "stepPlayback": {"slider": "frame", "intervalMs": 1200}
     },
     {
       "id": "sliding-window",

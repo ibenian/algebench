@@ -174,7 +174,8 @@ def test_code_derivations_end_on_their_target():
     assert {d['id'] for d in derivations} == {'lru-list-to-linked', 'lru-to-lfu', 'wl-pairs-to-neighbours', 'wl-one-end-to-both',
                                              'course-scan-to-kahn', 'rl-fixed-to-log', 'rl-log-to-counter',
                                              'ni-search-to-sink', 'ni-recursion-to-queue', 'ni-fixed-to-growing',
-                                             'sz-two-lists-to-markers', 'sz-depth-to-levels', 'sz-search-tree', 'sz-binary-to-nary'}
+                                             'sz-two-lists-to-markers', 'sz-depth-to-levels', 'sz-search-tree', 'sz-binary-to-nary',
+                                             'wb-remember', 'wb-recursion-to-table', 'wb-look-back-less', 'wb-set-to-trie', 'wb-yes-to-sentences'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -187,7 +188,7 @@ def test_alternatives_groups_name_real_functions():
     lesson = json.loads(build.render())
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
-    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec'}
+    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:
@@ -242,3 +243,37 @@ def test_level_order_codec_takes_a_very_deep_tree():
         root = Node(v, root)
     data = c.serialize(root)
     assert c.serialize(c.deserialize(data)) == data
+
+
+def test_word_break_versions_agree_on_every_short_string():
+    from itertools import combinations, product
+    wb = load('word_break')
+    yes_no = [wb.function(source, name) for source, name in wb.YES_NO]
+    every = wb.function(wb.ALL_SOURCE, 'word_break_all')
+
+    def cuts(s, words):
+        """Every split, found the plain way: each gap between two letters is cut or not."""
+        out = set()
+        for gaps in product((0, 1), repeat=max(0, len(s) - 1)):
+            parts = ''.join(ch + (' ' if g else '') for ch, g in zip(s, (*gaps, 0)))
+            if all(p in words for p in parts.split()):
+                out.add(parts)
+        return out
+
+    strings = [''.join(p) for n in range(6) for p in product('ab', repeat=n)]
+    vocabulary = ['a', 'b', 'aa', 'ab', 'ba', 'aba']
+    for k in range(4):
+        for words in map(list, combinations(vocabulary, k)):
+            for s in strings:
+                want = cuts(s, words)
+                got = every(s, words)
+                assert set(got) == want and len(got) == len(want), (s, words)
+                assert [f(s, words) for f in yes_no] == [bool(want)] * len(yes_no), (s, words)
+
+
+def test_word_break_is_quick_where_the_plain_recursion_is_not():
+    wb = load('word_break')
+    s, words = 'a' * 299 + 'b', ['a' * k for k in range(1, 21)]      # LeetCode's longest string and words
+    for source, name in wb.YES_NO[1:]:
+        assert wb.function(source, name)(s, words) is False, name
+    assert wb.function(wb.ALL_SOURCE, 'word_break_all')(s, words) == []

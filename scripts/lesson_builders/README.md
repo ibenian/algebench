@@ -172,6 +172,10 @@ roles) that are worth learning, picked from a 164-question research report and p
   the recorded write and read of one tree (its links appear as the code sets them), and the follow-ups: level order with
   a queue, a search tree without markers, an N-ary tree with counts. Five Python versions; the tests bring every small
   tree back through each.
+- `word_break.py`: the Word Break question built out: the call tree of the plain recursion and of the memoized one (on a
+  string that has no split), the table over prefixes with each word drawn as a bar over its letters, and the follow-ups:
+  the longest-word limit, a trie, and every sentence (Word Break II). Six Python versions; the tests compare them with
+  each other on every short string.
 - `knowledge.py`: the lesson's glossary and Knowledge Graph. Each question names its main concept and what it uses;
   concepts other lessons already define (`dsa.*`, `sysd.*`, `cs.*`) keep their id and label, so the graph joins
   this lesson to the ones that teach them.

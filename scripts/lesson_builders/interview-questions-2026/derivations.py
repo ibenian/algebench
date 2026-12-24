@@ -14,6 +14,7 @@ import lru_cache
 import number_of_islands
 import rate_limiter
 import serialize_tree
+import word_break
 import word_ladder
 
 
@@ -99,6 +100,9 @@ def code_derivations():
     codec, codec_levels, codec_bst, codec_nary = (top_code(source, name) for source, name in (
         (serialize_tree.SOURCE, 'Codec'), (serialize_tree.LEVEL_SOURCE, 'LevelCodec'),
         (serialize_tree.BST_SOURCE, 'BSTCodec'), (serialize_tree.NARY_SOURCE, 'NaryCodec')))
+    wb_memo, wb_table, wb_longest, wb_trie, wb_all = (top_code(source, name) for source, name in (
+        (word_break.MEMO_SOURCE, 'word_break_memo'), (word_break.SOURCE, 'word_break'), (word_break.LONGEST_SOURCE, 'word_break_longest'),
+        (word_break.TRIE_SOURCE, 'word_break_trie'), (word_break.ALL_SOURCE, 'word_break_all')))
     islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
     islands_union = top_code(number_of_islands.UNION_SOURCE, 'num_islands2')
     return [
@@ -330,6 +334,106 @@ def code_derivations():
                     'the children of 10 and of 30', 'n-ary', 'serialize-tree')),
                 step('write-the-count', 'Write the count before the children', 'Put the number of children right after the value: the reader has it before it needs it, and a leaf writes 0. An end marker after the last child would do as well, with a check before each child.'),
                 step('write-it', 'Write it with counts', 'The two fixed calls become a loop over the children, in both halves. The node is now Node, with a list of children. An empty tree has nothing to write a count for, so it is the empty string.', code=codec_nary),
+            ],
+        },
+        {
+            'id': 'wb-remember', 'title': 'Ask about each suffix once', 'intent': 'optimize',
+            'from': {'file': 'wb-brute', 'function': 'word_break_brute'}, 'to': {'file': 'wb-memo', 'function': 'word_break_memo'},
+            'description': 'The brute force asks whether the same suffix can be split over and over, and the calls grow exponentially. There are only n + 1 suffixes. Keep the answer for each, and the same recursion looks up O(n²) slices.',
+            'concepts': ['dsa.word-break', 'dsa.memoization', 'dsa.overlapping-subproblems', 'dsa.recursion'],
+            'steps': [
+                step('count-the-questions', 'Count the different questions', 'For "aaaab" the brute force makes 12 calls. How many different questions do they ask?', leap=leap(
+                    'Five: one for each suffix, "aaaab" down to "b".',
+                    'A call is described by i alone. Different first words lead to the same i, and all the work below it is done again each time.',
+                    'Which boxes of the call tree ask the same thing?',
+                    'The learner counts the different suffixes and compares that with the number of calls.',
+                    'the red boxes of the call tree', 'brute-force', 'word-break')),
+                step('safe-to-keep', 'Check that an answer can be kept', 'Can the answer for a suffix depend on the words taken before it?', leap=leap(
+                    'No. splits(i) looks only at s from i on and at the words, and neither changes.',
+                    'Words may be used again, so nothing before i limits what may follow. If each word could be used only once, i alone would not be enough.',
+                    'Would "ab" have another answer if we had come to it by "aa" rather than by "a", "a"?',
+                    'The learner says the answer depends on i alone, and why that makes it safe to keep.',
+                    'the boxes answered from the cache', 'memo', 'word-break')),
+                step('write-it', 'Write it with a cache', 'One line: @cache over splits, imported from functools. Each i runs once and tries at most n ends.', code=wb_memo),
+            ],
+        },
+        {
+            'id': 'wb-recursion-to-table', 'title': 'Fill a table instead of recursing', 'intent': 'alternative',
+            'from': {'file': 'wb-memo', 'function': 'word_break_memo'}, 'to': {'file': 'wb', 'function': 'word_break'},
+            'description': 'The cache ends up with one answer per position, and each needs only answers nearer one end of the string. So fill them in that order with two loops: the same O(n²) lookups, and no recursion that a long string could overflow.',
+            'concepts': ['dsa.word-break', 'dsa.dynamic-programming', 'dsa.memoization'],
+            'steps': [
+                step('turn-it-round', 'Ask about the front of the string', 'splits(i) asks about what is left. What would the same question be about the letters already covered?', leap=leap(
+                    'ok[i]: can the first i letters be split? They can when they end in a word and the letters before that word can be split.',
+                    'Taking the last word off a prefix leaves a shorter prefix, just as taking the first word off a suffix left a shorter suffix.',
+                    'If the first 7 letters can be split, what do you know about the last word of that split?',
+                    'The learner states the rule: some j with ok[j] true and s[j:i] a word.',
+                    'the gold bar over "sand"', 'insight', 'word-break')),
+                step('order-of-filling', 'Find the order', 'Which entries does ok[i] read?', leap=leap(
+                    'Only earlier ones, j < i. Filled from left to right, each is final when it is needed.',
+                    'The recursion found this order by itself, by waiting. The loop simply starts at the small end.',
+                    'When ok[7] is worked out, which entries must be ready?',
+                    'The learner says left to right, and gives ok[0] as the starting point.',
+                    'the pink cell, always to the left of i', 'optimal', 'word-break')),
+                step('where-it-starts', 'Start from the empty string', 'ok[0] is true, for no letters need no words. With False there, no first word could ever count, and every answer would be False. The table has n + 1 entries.'),
+                step('write-it', 'Write the two loops', 'For each i, look at every j before it, and stop at the first that works. ok[j] is tested first, so no slice is made where no split ends.', code=wb_table),
+            ],
+        },
+        {
+            'id': 'wb-look-back-less', 'title': 'Look back no further than a word', 'intent': 'optimize',
+            'from': {'file': 'wb', 'function': 'word_break'}, 'to': {'file': 'wb-longest', 'function': 'word_break_longest'},
+            'description': 'The table looks up slices that are longer than every word in the dictionary. Look back only as far as the longest word: O(n · L) lookups in place of O(n²).',
+            'concepts': ['dsa.word-break', 'dsa.dynamic-programming'],
+            'steps': [
+                step('hopeless-slices', 'Find the slices that cannot be words', 'At i = 9 the table looks up "catsanddo". Did it have to?', leap=leap(
+                    'No: the longest word has 4 letters, so no slice of more than 4 can be one.',
+                    'The inner loop starts at 0 whatever i is, so the further along we are, the longer the hopeless slices get.',
+                    'Without the dictionary at hand, only the length of its longest word: which slices can you rule out?',
+                    'The learner rules out every j more than 4 before i.',
+                    'the dark cells of ok', 'longest-word', 'word-break')),
+                step('write-it', 'Start the inner loop later', 'Work out longest once, and start j at i - longest, or at 0 while i is still small. Nothing else changes.', code=wb_longest),
+            ],
+        },
+        {
+            'id': 'wb-set-to-trie', 'title': 'Let the dictionary stop the search', 'intent': 'alternative',
+            'from': {'file': 'wb-longest', 'function': 'word_break_longest'}, 'to': {'file': 'wb-trie', 'function': 'word_break_trie'},
+            'description': 'The set can only say yes or no to a whole slice, so each slice is copied and hashed. A trie is read a letter at a time: one walk from a position finds every word that starts there, and ends at the first letter no word goes on with.',
+            'concepts': ['dsa.trie', 'dsa.word-break', 'dsa.dynamic-programming'],
+            'steps': [
+                step('what-a-set-hides', 'See what the set cannot say', 'From position 7, "d" is not a word. Is it worth looking at "do"? And after "sa" at position 3, at "san"?', leap=leap(
+                    'Only if some word begins that way. The set cannot say; a trie can, for each node is a beginning of some word.',
+                    'The words that start alike share their first nodes, so one walk down tests them all together.',
+                    'What would you like the dictionary to tell you after each letter?',
+                    'The learner says: whether a word ends here, and whether any word goes on.',
+                    'the path down the trie', 'trie', 'word-break')),
+                step('go-forwards', 'Go forwards from each position', 'A trie is read from the front of a word. How must the loops change?', leap=leap(
+                    'Fix where the word starts, j, and mark the positions where words end: ok[i + 1] = True.',
+                    'The table looked back from i for a start. Walking forwards, each reached position hands on to those it leads to. When the loop comes to j, every word ending at j has been seen, so ok[j] is final.',
+                    'Standing at a reached position, which positions can you mark at once?',
+                    'The learner says each reached j marks the ends of the words starting there, and why ok[j] is final by then.',
+                    'the ok row while the walk from 0 goes on', 'trie', 'word-break')),
+                step('write-it', 'Build the trie and walk it', 'A node is a dict from a letter to the next node, with the key end where a word stops. Skip a j that is not reached; stop a walk when there is no branch; do not stop when a word ends, for a longer one may go on.', code=wb_trie),
+            ],
+        },
+        {
+            'id': 'wb-yes-to-sentences', 'title': 'List every sentence', 'intent': 'generalize',
+            'from': {'file': 'wb-memo', 'function': 'word_break_memo'}, 'to': {'file': 'wb-all', 'function': 'word_break_all'},
+            'description': 'Now return every way to split the string (LC 140). The recursion on suffixes stays; each call returns its list of sentences in place of True or False, and the cache keeps the lists. The answer can be exponential, so no method is fast on every input.',
+            'concepts': ['dsa.word-break', 'dsa.memoization', 'dsa.backtracking', 'dsa.recursion'],
+            'steps': [
+                step('what-to-return', 'Change what a call returns', 'If you had every sentence for "dog", how would you get those for "sanddog"?', leap=leap(
+                    'Put "sand" before each of them. A suffix\'s sentences are each first word joined to every sentence of the rest.',
+                    'The yes-or-no version stopped at the first word that worked. Now every first word counts, so the loop runs to the end.',
+                    'Which words can come first, and what follows each of them?',
+                    'The learner builds "sand dog" from the list of position 7.',
+                    'the list of position 3 being built', 'all-sentences', 'word-break')),
+                step('nothing-left', 'Decide what nothing left returns', 'What list should the end of the string give?', leap=leap(
+                    'A list with one empty sentence. An empty list means there is no way, and nothing would ever be built from it.',
+                    'True becomes a list with one entry and False an empty list, so a dead end adds nothing without any special test.',
+                    'How many ways are there to split a string with no letters?',
+                    'The learner tells one empty sentence from no sentences.',
+                    'the last row, position 10', 'all-sentences', 'word-break')),
+                step('write-it', 'Write it with lists', 'found collects each word joined to each sentence of the rest, with a space only when something follows. The cache still helps: "dog" is worked out once for both sentences.', code=wb_all),
             ],
         },
         {
