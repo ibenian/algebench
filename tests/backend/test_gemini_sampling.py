@@ -1,5 +1,5 @@
 """Gemini 3 sampling defaults and the runaway-reply guard."""
-from backend.gemini_sampling import gemini_temperature, hit_output_limit, is_gemini3, trim_runaway
+from backend.gemini_sampling import chat_thinking_level, gemini_temperature, hit_output_limit, is_gemini3, trim_runaway
 
 
 def test_gemini3_uses_the_default_temperature():
@@ -44,3 +44,13 @@ def test_short_legit_list_survives_a_limit_hit():
     text = ANSWER + '\n\n' + '\n'.join(f'- step {k}' for k in range(8)) + '\n\nA final long paragraph that got cut off by the output cap in the mid'
     out, trimmed = trim_runaway(text, hit_limit=True)
     assert trimmed and '- step 7' in out and not out.endswith('mid')
+
+
+def test_the_chat_thinks_low_unless_told_otherwise(monkeypatch):
+    monkeypatch.delenv("ALGEBENCH_CHAT_THINKING", raising=False)
+    assert chat_thinking_level("gemini-3.8-flash") == "low"
+    monkeypatch.setenv("ALGEBENCH_CHAT_THINKING", " High ")
+    assert chat_thinking_level("gemini-3.8-flash") == "high"
+    assert chat_thinking_level("gemini-2.5-flash") is None
+    monkeypatch.setenv("ALGEBENCH_CHAT_THINKING", "loads")
+    assert chat_thinking_level("gemini-3.8-flash") == "low"

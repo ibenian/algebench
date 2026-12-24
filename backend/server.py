@@ -67,7 +67,7 @@ SPEAK_ONLY_THE_TEXT = ("The text is a script to be read aloud to a learner, not 
 from backend.tts_text import faithful_rewrite
 from backend.semantic_graph.preprocessor import LaTeXPreprocessor, ends_with_command
 from backend.semantic_graph.constants import _DOT_ACCENT_ORDERS
-from backend.gemini_sampling import (CHAT_MAX_OUTPUT_TOKENS, gemini_temperature,
+from backend.gemini_sampling import (CHAT_MAX_OUTPUT_TOKENS, chat_thinking_level, gemini_temperature,
                                      hit_output_limit, trim_runaway)
 
 _graph_service = SemanticGraphService()
@@ -1247,12 +1247,14 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
 
     # present_walkthrough only while the user has the presenter switched on, finish_activity only during an activity.
     excluded = excluded_tools(context.get('runtime'))
+    thinking = chat_thinking_level(GEMINI_MODEL)
     config = types.GenerateContentConfig(
         system_instruction=system_prompt,
         tools=[] if no_tools else _make_tools(*excluded),
         # Gemini 3 is tuned for its default temperature; lower values can loop.
         temperature=gemini_temperature(GEMINI_MODEL, 0.7),
         max_output_tokens=CHAT_MAX_OUTPUT_TOKENS,
+        thinking_config=types.ThinkingConfig(thinking_level=thinking) if thinking else None,
     )
     hit_limit = False   # did the last model turn run out of output tokens?
 
@@ -1742,6 +1744,7 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                         tools=_make_tools('navigate_to', *excluded),
                         temperature=config.temperature,
                         max_output_tokens=config.max_output_tokens,
+                        thinking_config=config.thinking_config,
                     )
                     must_continue = True
 
@@ -1762,6 +1765,7 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                         tools=[types.Tool(function_declarations=remaining_decls)] if remaining_decls else [],
                         temperature=config.temperature,
                         max_output_tokens=config.max_output_tokens,
+                        thinking_config=config.thinking_config,
                     )
                     must_continue = True
 

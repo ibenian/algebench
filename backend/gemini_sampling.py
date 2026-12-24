@@ -13,13 +13,15 @@ https://ai.google.dev/gemini-api/docs/generate-content/gemini-3
 
 from __future__ import annotations
 
+import os
 import re
 
 # On Gemini this budget covers thinking tokens as well as the visible reply, and
-# chat runs at the model's default (high) thinking level -- a hard proof prompt
-# can think for several thousand tokens before writing a word. So: thinking
-# headroom plus a long worked answer (~1-2k tokens), while a degenerate loop
-# still stops an order of magnitude short of the ~171k-character runaway.
+# proof chat runs at the model's default (high) thinking level, as the main chat
+# can (see chat_thinking_level) -- a hard proof prompt can think for several
+# thousand tokens before writing a word. So: thinking headroom plus a long
+# worked answer (~1-2k tokens), while a degenerate loop still stops an order of
+# magnitude short of the ~171k-character runaway.
 CHAT_MAX_OUTPUT_TOKENS = 16384
 
 
@@ -36,6 +38,18 @@ def gemini_temperature(model: str | None, preferred: float) -> float | None:
     """The temperature to send: ``None`` (the model default, 1.0) on Gemini 3,
     whatever the caller preferred, otherwise."""
     return None if is_gemini3(model) else preferred
+
+
+def chat_thinking_level(model: str | None) -> str | None:
+    """How hard the chat thinks before it answers, on Gemini 3: ``low`` unless ``ALGEBENCH_CHAT_THINKING`` says
+    ``medium`` or ``high``. ``None`` (nothing sent) on another model.
+
+    Low halved the time to an answer against the model's own default, with the same results on worked problems and
+    tool calls."""
+    if not is_gemini3(model):
+        return None
+    level = os.environ.get('ALGEBENCH_CHAT_THINKING', '').strip().lower()
+    return level if level in ('low', 'medium', 'high') else 'low'
 
 
 def hit_output_limit(finish_reason) -> bool:
