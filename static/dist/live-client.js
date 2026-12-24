@@ -50,6 +50,158 @@ function signOff(reason, language, chime) {
 	}
 }
 //#endregion
+//#region src/live-voice/speech-parts.ts
+/** The spoken parts of a recording, the silence between them left out, so that what was said is passed on without the wait. */
+var WINDOW_S = .03;
+/** Louder than this is speech: the microphone's own noise and echo suppression leave the rest quieter. */
+var LOUD = .012;
+/** Shorter sounds are a cough or a click, or what is left of the app's own voice. */
+var MIN_SPEECH_S = .2;
+/** Kept around each part, so that no word loses its start or end. */
+var PAD_S = .3;
+function speechParts(samples, rate) {
+	const size = Math.max(1, Math.round(WINDOW_S * rate)), pad = Math.round(PAD_S * rate);
+	const parts = [];
+	for (let at = 0; at < samples.length; at += size) {
+		const end = Math.min(samples.length, at + size);
+		let sum = 0;
+		for (let i = at; i < end; i++) sum += samples[i] ** 2;
+		if (Math.sqrt(sum / (end - at)) < LOUD) continue;
+		const from = Math.max(0, at - pad), to = Math.min(samples.length, end + pad), last = parts.at(-1);
+		if (last && from <= last.to) {
+			last.to = to;
+			last.loud += end - at;
+		} else parts.push({
+			from,
+			to,
+			loud: end - at
+		});
+	}
+	const kept = parts.filter((p) => p.loud >= MIN_SPEECH_S * rate);
+	const out = new Float32Array(kept.reduce((n, p) => n + p.to - p.from, 0));
+	let at = 0;
+	for (const p of kept) {
+		out.set(samples.subarray(p.from, p.to), at);
+		at += p.to - p.from;
+	}
+	return out;
+}
+//#endregion
+//#region src/live-voice/held-mic.ts
+/**
+* The microphone as the model hears it. While the app itself speaks (the chat's answer, the presenter) it is held: the
+* model hears silence, and what the learner says is recorded in the page. Once the app is done the model is given that
+* speech, and only then answers it. What is said while it is being given waits its turn behind it.
+*/
+var HeldMic = class {
+	/** `onHeard`: speech was kept and is on its way to the model. */
+	constructor(mic, onHeard) {
+		this.mic = mic;
+		this.onHeard = onHeard;
+		this.ctx = new AudioContext();
+		this.recorder = null;
+		this.pending = /* @__PURE__ */ new Float32Array(0);
+		this.playing = null;
+		this.held = false;
+		this.passing = false;
+		this.closed = false;
+		this.out = this.ctx.createMediaStreamDestination();
+		this.live = this.ctx.createGain();
+		this.ctx.createMediaStreamSource(mic).connect(this.live).connect(this.out);
+		this.stream = this.out.stream;
+		this.ctx.resume();
+	}
+	hold(on) {
+		if (on === this.held || this.closed) return;
+		this.held = on;
+		if (on) {
+			this.live.gain.value = 0;
+			this.playing?.stop();
+			if (!this.recorder) this.record();
+		} else if (!this.passing) this.passOn();
+	}
+	close() {
+		this.closed = true;
+		this.playing?.stop();
+		if (this.recorder?.state === "recording") this.recorder.stop();
+		this.recorder = null;
+		this.pending = /* @__PURE__ */ new Float32Array(0);
+		this.ctx.close();
+	}
+	record() {
+		try {
+			this.recorder = new MediaRecorder(this.mic);
+			this.recorder.start();
+		} catch (e) {
+			this.recorder = null;
+			console.warn("[live voice] cannot keep what is said meanwhile:", e);
+		}
+	}
+	/** What was said since the last time; recording goes on. */
+	async take() {
+		const recorder = this.recorder;
+		if (!recorder || recorder.state !== "recording") return /* @__PURE__ */ new Float32Array(0);
+		const parts = [];
+		const stopped = new Promise((resolve) => {
+			recorder.onstop = () => {
+				resolve();
+			};
+		});
+		recorder.ondataavailable = (e) => {
+			parts.push(e.data);
+		};
+		recorder.stop();
+		this.record();
+		await stopped;
+		const sound = await this.ctx.decodeAudioData(await new Blob(parts).arrayBuffer());
+		return speechParts(sound.getChannelData(0), sound.sampleRate);
+	}
+	async passOn() {
+		this.passing = true;
+		while (!this.held && !this.closed) {
+			const said = await this.take().catch((e) => {
+				if (!this.closed) console.warn("[live voice] what was said meanwhile is lost:", e);
+				return /* @__PURE__ */ new Float32Array(0);
+			});
+			if (this.closed) break;
+			if (said.length) {
+				const all = new Float32Array(this.pending.length + said.length);
+				all.set(this.pending);
+				all.set(said, this.pending.length);
+				this.pending = all.slice(-45 * this.ctx.sampleRate);
+			}
+			if (this.held) break;
+			if (!this.pending.length) {
+				if (this.recorder?.state === "recording") this.recorder.stop();
+				this.recorder = null;
+				this.live.gain.value = 1;
+				break;
+			}
+			this.onHeard?.();
+			await this.play();
+		}
+		this.passing = false;
+	}
+	/** Give the model `pending`; stopped by the app speaking again, the rest stays there. */
+	async play() {
+		const sound = this.ctx.createBuffer(1, this.pending.length, this.ctx.sampleRate);
+		sound.copyToChannel(this.pending, 0);
+		const source = this.playing = this.ctx.createBufferSource();
+		source.buffer = sound;
+		source.connect(this.out);
+		const from = this.ctx.currentTime;
+		await new Promise((resolve) => {
+			source.onended = () => {
+				resolve();
+			};
+			source.start();
+		});
+		this.playing = null;
+		const heard = this.held ? Math.round((this.ctx.currentTime - from) * this.ctx.sampleRate) : this.pending.length;
+		this.pending = this.pending.slice(heard);
+	}
+};
+//#endregion
 //#region src/live-voice/tool-calls.ts
 /** A call's arguments, sent as an object or as its JSON. Null when they are neither. */
 function parseArgs(raw) {
@@ -142,6 +294,7 @@ var LiveClient = class {
 		this.pc = null;
 		this.events = null;
 		this.mic = null;
+		this.held = null;
 		this.audio = new Audio();
 		this.timer = 0;
 		this.completed = null;
@@ -171,6 +324,7 @@ var LiveClient = class {
 				return;
 			}
 			this.mic = mic;
+			this.held = new HeldMic(mic, this.options.onHeard);
 			clearTimeout(this.timer);
 			this.timer = window.setTimeout(() => this.close("Connecting took too long."), CONNECT_MS);
 			const session = await this.options.openSession();
@@ -203,6 +357,10 @@ var LiveClient = class {
 		this.mic?.getAudioTracks().forEach((t) => {
 			t.enabled = !muted;
 		});
+	}
+	/** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
+	holdMic(on) {
+		this.held?.hold(on);
 	}
 	/** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */
 	showPicture(jpeg) {
@@ -238,7 +396,8 @@ var LiveClient = class {
 				if (!over()) this.stop("The browser blocked the sound.");
 			});
 		};
-		for (const track of this.mic.getAudioTracks()) pc.addTrack(track, this.mic);
+		const heard = this.held.stream;
+		for (const track of heard.getAudioTracks()) pc.addTrack(track, heard);
 		await pc.setLocalDescription(await pc.createOffer());
 		await iceReady(pc);
 		if (over()) return;
@@ -288,9 +447,10 @@ var LiveClient = class {
 		this.run++;
 		clearTimeout(this.timer);
 		this.mic?.getTracks().forEach((t) => t.stop());
+		this.held?.close();
 		this.pc?.close();
 		this.audio.srcObject = null;
-		this.pc = this.events = this.mic = this.completed = null;
+		this.pc = this.events = this.mic = this.held = this.completed = null;
 		this.setState("idle", reason);
 	}
 	setState(state, reason = "") {
@@ -299,6 +459,6 @@ var LiveClient = class {
 	}
 };
 //#endregion
-export { signOff as i, isToolCall as n, SILENCE_END as r, LiveClient as t };
+export { signOff as a, SILENCE_END as i, isToolCall as n, parseArgs as r, LiveClient as t };
 
 //# sourceMappingURL=live-client.js.map

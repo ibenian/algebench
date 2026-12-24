@@ -27,16 +27,13 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from gemini_live_tools import CHARACTERS
 from pydantic import BaseModel, Field, field_validator
 
+from backend.live_names import VOICES, Roster, display_name, roster_note
+
 log = logging.getLogger(__name__)
 
 API_ORIGIN = "https://generativelanguage.googleapis.com"
 MODEL = "gemini-live-duplex-1"
-#: The voices Duplex speaks with, each tried on 2026-12-22: Google lists none for it. The first is its default.
-VOICES = (
-    "Fola Zephyr Puck Charon Kore Fenrir Leda Orus Aoede Callirrhoe Autonoe Enceladus Iapetus "
-    "Umbriel Algieba Despina Erinome Algenib Rasalgethi Laomedeia Achernar Alnilam Schedar Gacrux "
-    "Pulcherrima Achird Zubenelgenubi Vindemiatrix Sadachbia Sadaltager Sulafat"
-).split()
+
 #: Long enough to connect; a session already connected outlives its token.
 TOKEN_MINUTES = 5
 #: Quiet seconds before the app's session sleeps: $0.02 a minute instead of $0.09.
@@ -123,6 +120,8 @@ class LiveSessionRequest(BaseModel):
 
 
 class AppSessionRequest(LiveSessionRequest):
+    roster: Roster
+    character_name: str = Field(default="", max_length=60)
     #: The lesson in words, from the page (src/live-voice/app-context.ts): its outline, and where the learner is.
     lesson: str = Field(default="", max_length=20_000)
     #: The end of the conversation just had, when the learner changed the voice: a voice cannot change mid-session.
@@ -145,6 +144,7 @@ while looking at a lesson. Be warm and brief, like a good tutor beside them: \
 one or two sentences at a time, and one idea. Speak maths in words, never in symbols or LaTeX.
 
 Doing things
+- For the current date or time, call get_status section time. Every status includes currentTime in the learner’s local time zone. Use the newest value, never the lesson timer.
 - For an action, call the tool immediately and silently. Wait for its result without speaking. Never give progress
 updates, countdowns, promises or filler such as "almost there" or "az kaldı". Never poll get_status for completion.
 - For a 3D viewport button, use press_viewport_button with its current name or id from viewport_buttons. \
@@ -185,12 +185,27 @@ then again with an `item` for what is in one. The "picture" or "page" the learne
 shows is in `diagrams`. Call them by title, never by item name.
 
 The chat
-- Beside you is a written chat with a more thorough tutor. Use `send_to_chat` for what should stay on the page: a \
-derivation, a formula, a long explanation, a diagram, a new scene. Say in a few words that you have asked it.
-- `send_to_chat` returns when the answer is there, which can take a minute, or when it failed: then say what went \
+- Beside you is a written chat with a more thorough tutor, which has many more tools than you. Whatever the learner \
+asks for, use your own tool if one does it. If none does, pass the request to the chat with `send_to_chat` instead of \
+saying that you cannot. The chat can make or show illustrations, animations and diagrams, build a scene, derive a \
+proof, walk the learner through the view, keep something in the notebook, open another lesson, show a concept in the \
+Knowledge Graph, put notes on the 3D view, start the tour, and change the language or the learning mode.
+- Use it too for what should stay on the page: a derivation, a formula, a long explanation.
+- The Presenter and invited contributors cannot hear you or the learner. They only receive written chat messages.
+When asked to relay a message or ask someone, call send_to_chat at once: you know who is here from the session roster
+and from get_participants, and if the name is wrong the result says who is here now. Use it once
+with recipient set to the exact visible name, and prompt containing only the message in the learner's language.
+This includes simple greetings like "Deniz’e selam söyle": recipient "Deniz", prompt "Selam!".
+Use the exact display name without grammatical suffixes. For an unspecified recipient use the person already
+identified in this conversation or ask whom to greet if unclear. The app prefixes the name, posts to Chat,
+and reads that same text aloud. Do not add any hidden instructions.
+After sending, stay silent until the learner speaks. A pending reply is normal. Never report no answer or a delay.
+If the recipient is missing, ambiguous or muted, tell the learner briefly instead.
+Never substitute another agent. For an ordinary untargeted chat request omit recipient.
+- Without a recipient, `send_to_chat` returns when the answer is there, which can take a minute, or when it failed: then say what went \
 wrong and offer to try again. Meanwhile the learner can go on talking with you.
-- The tutor may read its answer aloud or walk the learner through it. Meanwhile the app silences you and you hear \
-nothing. If the result says it is being read aloud, say nothing at all; wait for the learner to speak to you.
+- The tutor may read its answer aloud or walk the learner through it. Meanwhile the app silences you. What the \
+learner says then reaches you only once the tutor is done: answer it then. If the result says it is being read aloud, say nothing at all; wait for the learner to speak to you.
 
 Ending
 - Hanging up is a request like any other: words do not do it, `end_session` does. When the learner says goodbye or asks \
@@ -251,6 +266,7 @@ def app_tools() -> list[dict]:
         "description": "Ask the written chat's tutor something, as a message from the learner. Returns its answer, "
                        "or why there is none.",
         "parameters": {"type": "object", "properties": {
+            "recipient": {"type": "string", "description": "Optional exact participant name. Chat posts and reads the named message. Stay silent while the reply is pending."},
             "prompt": {"type": "string", "description": "The message, in the learner's language, as shown in the chat."},
             "hidden": {"type": "string", "description": "Optional details for the tutor that are not shown: what you "
                                                         "two just talked about, what to focus on."},
@@ -260,12 +276,17 @@ def app_tools() -> list[dict]:
         "description": "Look at the app as it is now. Call it before answering about anything on screen; not needed before "
                        "another tool.",
         "parameters": {"type": "object", "properties": {"section": {
-            "type": "string", "enum": ["scene", "library", "chat", "voices", "viewport"],
-            "description": "viewport: available 3D buttons and states. scene: current Type Along draft, score and Visual Cue progress when active, otherwise all that is on screen now: the pages open in the side panels and the pictures there, the "
+            "type": "string", "enum": ["scene", "library", "chat", "viewport", "time"],
+            "description": "time: local date, time, UTC offset and time zone only. All sections include currentTime. viewport: available 3D buttons and states. scene: current Type Along draft, score and Visual Cue progress when active, otherwise all that is on screen now: the pages open in the side panels and the pictures there, the "
                            "step and the scene's other steps, its state, sliders, document, code, diagrams, animations. library: every illustration, animation and "
                            "code file of the lesson, and which are on screen; with `item`, that one's content. "
-                           "chat: the last messages, and whether an answer is on its way. voices: who else is speaking or muted.",
+                           "chat: the last messages, and whether an answer is on its way.",
         }, "item": {"type": "string", "description": "With library: an item of its list, e.g. i3, a1 or c2, or a word of a title to search for."}}, "required": ["section"]},
+    }, {
+        "type": "function", "name": "get_participants",
+        "description": "Who is in the session now: the Presenter, the invited contributors and you, each with name, role, voice, "
+                       "whether muted, who is speaking and who presents.",
+        "parameters": {"type": "object", "properties": {}},
     }, {
         "type": "function", "name": "look",
         "description": "Take a fresh Picture when asked to look. For Type Along use get_status scene unless a screenshot is explicitly requested. Reports the source. Only open panels are available.",
@@ -294,6 +315,15 @@ def app_instruction(req: AppSessionRequest) -> str:
                  "it: its accent, pace and tone, and its own words, sayings and images, in the language you speak. Even "
                  "\"one moment\" is said the way it would say it. It changes only your manner: what you say is true, and "
                  "the rules below stand.", APP_INSTRUCTION.replace(PLAIN_MANNER, "Be brief: ")]
+    name = display_name(req.character_name if req.character else "Natural")
+    parts.append(f"Your name in this session is {name}. Respond to this name even in character. "
+                 "The session roster lists Presenter and the invited contributors. Use their names. Before answering "
+                 "about agents, names, roles, or who is speaking or muted, call get_participants once. The current list "
+                 "supersedes earlier names. Never impersonate a contributor.")
+    if req.roster:
+        parts.append("At connection time, before any tool call, this is the complete written team. "
+                     "The live voice is you. For subsequent changes use get_participants. "
+                     + roster_note(req.roster))
     if language := req.language.strip():
         parts.append(f"Speak {language} unless the learner asks for another language.")
     if req.earlier.strip():

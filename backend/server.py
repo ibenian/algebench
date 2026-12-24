@@ -640,10 +640,11 @@ def build_scene_tool_result(tc_args: dict) -> dict:
 
 
 def kill_server_on_port(port):
-    """Kill any process using the specified port."""
+    """Stop the server listening on the specified port. Not its clients: a browser with the page open has a
+    connection on the port too, and stopping that process cuts every connection the browser has."""
     try:
         result = subprocess.run(
-            ['lsof', '-ti', f':{port}'],
+            ['lsof', '-ti', f'TCP:{port}', '-sTCP:LISTEN'],
             capture_output=True, text=True
         )
         if result.stdout.strip():
@@ -656,7 +657,7 @@ def kill_server_on_port(port):
                     pass
             elapsed = 0
             while elapsed < 3:
-                check = subprocess.run(['lsof', '-ti', f':{port}'],
+                check = subprocess.run(['lsof', '-ti', f'TCP:{port}', '-sTCP:LISTEN'],
                                        capture_output=True, text=True)
                 if not check.stdout.strip():
                     break
@@ -986,8 +987,13 @@ def generate_html(debug=False, skip_tour=False, live_voice=False):
     """Read index.html and inject the debug, skip-tour and live-voice flags."""
     debug_mode_js = "true" if debug else "false"
     skip_tour_js = "true" if skip_tour else "false"
+    # Local Live Voice builds can change between releases. A fresh URL also invalidates
+    # an older bundle cached before revalidation headers were enabled.
+    bundle = static_dir / "dist" / "index.js"
+    revision = f"&build={bundle.stat().st_mtime_ns}" if live_voice and bundle.is_file() else ""
     with open(index_html_path, 'r') as f:
         return (f.read()
+                .replace('/dist/index.js?v=__APP_VERSION__', '/dist/index.js?v=__APP_VERSION__' + revision)
                 .replace('__DEBUG_MODE__', debug_mode_js)
                 .replace('__SKIP_TOUR__', skip_tour_js)
                 # The voices to choose from; none: no live voice, and no button.
@@ -1931,8 +1937,8 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
     dist_dir = static_dir / "dist"
     if dist_dir.is_dir():
         dist_files = StaticFiles(directory=dist_dir)
-        if debug:
-            # In debug, REVALIDATE. The bundle is requested as
+        if debug or live_voice:
+            # In debug and local Live Voice, REVALIDATE. The bundle is requested as
             # `/dist/index.js?v=<app version>`, which busts the cache on release
             # but not on a rebuild — so with no Cache-Control the browser applies
             # its own heuristic and keeps serving the previous bundle. The page

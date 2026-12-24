@@ -13,7 +13,7 @@ import { invokeExpert } from '/expert-client.js';
 import { presenting } from '/presenter.js';
 import { playChime } from '/chime.js';
 import { emojiPicker } from '/emoji-picker.js';
-import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, customIdentity, nameTaken, invite, isDefault, lead, saveCustomIdentity, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, update, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
+import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, customIdentity, liveContext, nameTaken, invite, isDefault, lead, saveCustomIdentity, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, update, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
 
 const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
 const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
@@ -74,7 +74,7 @@ async function greet(p: Participant): Promise<void> {
     const topic = [ctx?.lessonTitle, document.querySelector('#scene-title, .scene-title')?.textContent].filter(Boolean).join(': ').slice(0, 300);
     let text = '';
     try {
-        const out = await invokeExpert('participant_greeting', {role: p.role, name: p.name, character: characterLabel(p.character), style: p.style ?? '', topic}) as {greeting?: string};
+        const out = await invokeExpert('participant_greeting', {...liveContext(), role: p.role, name: p.name, character: characterLabel(p.character), style: p.style ?? '', topic}) as {greeting?: string};
         text = (out.greeting ?? '').trim();
     } catch { /* the plain hello below */ }
     text ||= `Hi, I'm the ${p.name}. Glad to join you!`;

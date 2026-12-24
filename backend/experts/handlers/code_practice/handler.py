@@ -200,7 +200,7 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         "name_issues": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
         "missing": "\n".join(f"line {n}: {text}" for n, text in missing_lines(req)),
         "open_issues": "\n".join(f"line {n.line}: {n.note}" for n in carried_notes(req.previous, req.typed, req.open_notes)),
-        "participants": cast_inputs(req),
+        "participants": "\n".join(filter(None, [cast_inputs(req), req.team_note()])),
         "achieved": achieved_input(req.achieved),
         "visual": visual_input(req.visual),
     }

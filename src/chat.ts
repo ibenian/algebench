@@ -16,7 +16,7 @@
 export {};
 
 import { setModes } from '/mode-badges.js';
-import { lead, participants, presenterSpeechMuted, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { lead, liveContext, participants, presenterSpeechMuted, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -30,6 +30,8 @@ import { applyBuildOps, ensureLessonFormat, PlacementError } from '/lesson-place
 import type { BuildOp } from '/placement.js';
 import { moveCamera, moveSliders, navigateToPlace } from '/app-tools.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
+import { localTime } from '/local-time.js';
+import { beforeReply } from '/live-voice/readback.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { LEARNING_MODE_INFO, captureScope, isLearningMode, learningModeContext, learningModeOf, learningSourceOf, loadSession, saveSession,
     type LearningScope, type LearningSession, type LearningSource, type LearningMode, advanceTour, noteShown, tourDone } from '/learning-mode.js';
@@ -504,7 +506,7 @@ function welcomeStillWanted(): boolean {
 
 // ----- Context Snapshot -----
 function buildChatContext(): AlgeBenchChatContext {
-    const ctx: AlgeBenchChatContext = {};
+    const ctx: AlgeBenchChatContext = { currentTime: localTime() };
 
     // ---- Lesson metadata ----
     if (typeof lessonSpec !== 'undefined' && lessonSpec && lessonSpec.title) {
@@ -795,6 +797,8 @@ function buildChatContext(): AlgeBenchChatContext {
     if (manner) (runtime as Record<string, unknown>).presenterStyle = manner;
     // The AI contributors invited into the session, muted ones included (they are there, silent): the server builds the
     // prompt's Session Contributors section from them, with their roles' instructions (backend/chat_contributors.py).
+    const live = liveContext();
+    if (live.live_voice) Object.assign(runtime, { liveVoice: live.live_voice, liveCharacter: live.live_character });
     const session = participants();
     if (session.length) {
         const label = (id: string) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === id)?.label;
@@ -1336,7 +1340,7 @@ window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 
 /** `replay`: an earlier question asked again (see _sendTurn), whose reply mustn't change the app's modes.
  *  `presents`: an automatic turn that may be a walk-through (the learning plan's guide), unlike a welcome or a narration. */
-type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; replay?: boolean; teachNext?: boolean; presents?: boolean };
+type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean; replay?: boolean; teachNext?: boolean; presents?: boolean; onPosted?: () => void };
 // The walk-through answering the last turn, while it plays.
 let walkthroughPlaying: Promise<void> | null = null;
 // Questions given a second turn of their own already: one left unanswered again is not asked a third time.
@@ -1360,6 +1364,7 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
     // This question's bubble shows now; its place in the history comes after the earlier one's answer.
     setChatSending(true);
     learnerBubble(text, opts.display);
+    opts.onPosted?.();
     chatHistory.pop();
     await _runTurn(earlier, { silent: false, noTools: false, replay: true }, true);
     setChatSending(true);
@@ -1368,7 +1373,7 @@ async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
 }
 
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents }: TurnOptions, shown: boolean): Promise<void> {
+async function _runTurn(text: string, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents, onPosted }: TurnOptions, shown: boolean): Promise<void> {
     // A turn of the learner's own (not narration, not Teach Mode's own next segment): what Teach Mode had pending waits.
     if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
     chatFailure = '';
@@ -1391,6 +1396,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
     if (!silent && shown) chatHistory.push({ role: 'user', text });
     else if (!silent) {
         learnerBubble(text, display);
+        onPosted?.();
         // The bubble shows `display`; the history the tutor reads keeps the full request.
         if (display) chatHistory[chatHistory.length - 1]!.text = text;
     }
@@ -1701,7 +1707,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked, 
         // A reply in several voices plays its lines in order whatever the chat's mode: each contributor in its own delivery,
         // the main AI's lines unspoken while the chat is silent.
         if (assistantMsg && typeof assistantMsg._startSpeak === 'function' && data.response && (selectedTtsMode !== 'silent' || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) {
-            assistantMsg._startSpeak({ auto: true });
+            const reading = beforeReply(text);
+            if (reading) await reading;
+            if (!abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
         }
         if (typeof window.algebenchRefreshPromptContext === 'function') {
             window.algebenchRefreshPromptContext('chat-turn');
@@ -2574,9 +2582,12 @@ let _lastContextJson = '';
 
 function logContextIfChanged(): void {
     const context = buildChatContext();
+    // Do not rewrite the lesson snapshot every second just because the clock advanced.
+    const { currentTime: _clock, ...stable } = context;
+    const key = JSON.stringify(stable);
+    if (key === _lastContextJson) return;
+    _lastContextJson = key;
     const json = JSON.stringify(context, null, 2);
-    if (json === _lastContextJson) return;
-    _lastContextJson = json;
 
     localStorage.setItem('algebench-chat-context', json);
     window.dispatchEvent(new CustomEvent('algebench-context-changed', {

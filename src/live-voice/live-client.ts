@@ -7,6 +7,7 @@
  * of one goes through `stop`, and one left open ends by itself after `maxMs`.
  */
 import { TIME_END } from '/live-voice/farewell.js';
+import { HeldMic } from '/live-voice/held-mic.js';
 import { answerToolCall, type LiveEvent, type ToolHandler } from '/live-voice/tool-calls.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -29,6 +30,8 @@ export interface LiveClientOptions {
     maxMs: number;
     /** `reason` says why a session ended or never started; empty when the learner ended it. */
     onState?: (state: LiveState, reason: string) => void;
+    /** What the learner said while the microphone was held is now given to the model. */
+    onHeard?: () => void;
     /** Every event, both ways: for a log. */
     onEvent?: (direction: 'in' | 'out', event: LiveEvent) => void;
 }
@@ -60,6 +63,7 @@ export class LiveClient {
     private pc: RTCPeerConnection | null = null;
     private events: RTCDataChannel | null = null;
     private mic: MediaStream | null = null;
+    private held: HeldMic | null = null;
     private readonly audio = new Audio();
     private timer = 0;
     private completed: (() => void) | null = null;
@@ -88,6 +92,7 @@ export class LiveClient {
             });
             if (over()) { mic.getTracks().forEach(t => t.stop()); return; }
             this.mic = mic;
+            this.held = new HeldMic(mic, this.options.onHeard);
             // From here, not from the start: the microphone has its own limit above.
             clearTimeout(this.timer);
             this.timer = window.setTimeout(() => this.close('Connecting took too long.'), CONNECT_MS);
@@ -119,6 +124,9 @@ export class LiveClient {
         this.mic?.getAudioTracks().forEach(t => { t.enabled = !muted; });
     }
 
+    /** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
+    holdMic(on: boolean): void { this.held?.hold(on); }
+
     /** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */
     showPicture(jpeg: string): boolean { return this.send({ event_type: 'input.video.append', mime_type: 'image/jpeg', data: jpeg }); }
 
@@ -143,7 +151,8 @@ export class LiveClient {
             this.audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
             this.audio.play().catch(() => { if (!over()) void this.stop('The browser blocked the sound.'); });
         };
-        for (const track of this.mic!.getAudioTracks()) pc.addTrack(track, this.mic!);   // start() has just set it
+        const heard = this.held!.stream;
+        for (const track of heard.getAudioTracks()) pc.addTrack(track, heard);   // start() has just set it
         await pc.setLocalDescription(await pc.createOffer());
         await iceReady(pc);
         if (over()) return;
@@ -188,9 +197,10 @@ export class LiveClient {
         this.run++;
         clearTimeout(this.timer);
         this.mic?.getTracks().forEach(t => t.stop());
+        this.held?.close();
         this.pc?.close();
         this.audio.srcObject = null;
-        this.pc = this.events = this.mic = this.completed = null;
+        this.pc = this.events = this.mic = this.held = this.completed = null;
         this.setState('idle', reason);
     }
 

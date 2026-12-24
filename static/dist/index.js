@@ -1,6 +1,6 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
 import { A as PLAY_ICON, B as WINDOW_DOCK_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, H as WINDOW_FULLSCREEN_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_POPUP_ICON, V as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_CLOSE_ICON } from "./theme.js";
-import { i as signOff, n as isToolCall, r as SILENCE_END, t as LiveClient } from "./live-client.js";
+import { a as signOff, i as SILENCE_END, n as isToolCall, r as parseArgs, t as LiveClient } from "./live-client.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -13225,13 +13225,13 @@ function routeOrthogonal(a, b, an, bn, nodes, radius) {
 }
 //#endregion
 //#region src/code-focus.ts
-var current$1 = null;
+var current$2 = null;
 function codeFocus() {
-	return current$1;
+	return current$2;
 }
 function setCodeFocus(focus) {
-	if (JSON.stringify(focus) === JSON.stringify(current$1)) return;
-	current$1 = focus;
+	if (JSON.stringify(focus) === JSON.stringify(current$2)) return;
+	current$2 = focus;
 	if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("algebench:codefocus"));
 }
 /** True when any resolved source location falls inside the selected line range of the same file. */
@@ -38051,11 +38051,11 @@ var CALLS = {
 	float: (a) => a[0] === "'inf'" ? "Infinity" : a[0] === "'-inf'" ? "-Infinity" : `number(${a[0]})`
 };
 /** A recorded value as plain data: a math.js matrix as its array. */
-var plain$1 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
+var plain$2 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
 var isDict = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 /** Python's truth: False, None, 0, '' and empty lists or dicts are false. */
 function pyTruth(value) {
-	const v = plain$1(value);
+	const v = plain$2(value);
 	if (v === null || v === void 0) return false;
 	if (typeof v === "boolean") return v;
 	if (typeof v === "number") return v !== 0 && !Number.isNaN(v);
@@ -38065,7 +38065,7 @@ function pyTruth(value) {
 }
 /** Python's `==`: numbers, strings, None and lists alike, item by item. */
 function pyEq(a, b) {
-	const x = plain$1(a), y = plain$1(b);
+	const x = plain$2(a), y = plain$2(b);
 	if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((v, i) => pyEq(v, y[i]));
 	if (isDict(x) && isDict(y)) {
 		const kx = Object.keys(x), ky = Object.keys(y);
@@ -38076,7 +38076,7 @@ function pyEq(a, b) {
 /** Python's `seq[i]`: a list's or a string's item (negative from the end), a dict's value by key. Out of range, an
 *  IndexError: the condition has no value, so it gets no mark. */
 function pyAt(seq, key) {
-	const s = plain$1(seq), k = plain$1(key);
+	const s = plain$2(seq), k = plain$2(key);
 	if (Array.isArray(s) || typeof s === "string") {
 		const i = Number(k);
 		if (!Number.isInteger(i) || i >= s.length || i < -s.length) throw new Error("index out of range");
@@ -38088,7 +38088,7 @@ function pyAt(seq, key) {
 /** Python's `x in c`: a dict's key, a list's item, a substring. A dict the run records as its list of keys is that
 *  list (keyIndex matches a key as the lesson's dicts do, tuples too). */
 function pyIn(container, x) {
-	const c = plain$1(container), v = plain$1(x);
+	const c = plain$2(container), v = plain$2(x);
 	if (isDict(c)) return String(v) in c;
 	if (typeof c === "string") return c.includes(String(v));
 	if (Array.isArray(c)) return keyIndex(c, v) >= 0 || c.some((item) => pyEq(item, v));
@@ -38096,7 +38096,7 @@ function pyIn(container, x) {
 }
 /** Python's `len`: a list's, a string's or a dict's size. */
 function pyLen(seq) {
-	const s = plain$1(seq);
+	const s = plain$2(seq);
 	if (Array.isArray(s) || typeof s === "string") return s.length;
 	if (isDict(s)) return Object.keys(s).length;
 	throw new Error("has no len()");
@@ -38111,7 +38111,7 @@ function pyGet(d, key, fallback = null) {
 }
 /** Python's `obj.attr`: a field of a value the run records as an object (a trie node as {children: [...]}). */
 function pyAttr(obj, name) {
-	const o = plain$1(obj);
+	const o = plain$2(obj);
 	if (isDict(o) && String(name) in o) return o[String(name)];
 	throw new Error(`no attribute ${String(name)}`);
 }
@@ -38127,7 +38127,7 @@ var WATCH_SCOPE = {
 	pyCall: (call) => {
 		throw new PendingCall(`${String(call)} has not returned yet`);
 	},
-	pyIsNone: (v) => plain$1(v) === null || plain$1(v) === void 0
+	pyIsNone: (v) => plain$2(v) === null || plain$2(v) === void 0
 };
 /**
 * The math.js expression for a Python expression, each name read from `table` at the current frame. `names` are
@@ -47966,6 +47966,62 @@ function idFromName(name) {
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
 var isDefault = (role, cfg) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode && (cfg.style ?? "").trim() === (role.style ?? "");
 var session = read(() => sessionStorage, SESSION_KEY, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
+var connectedVoice = "";
+var connectedCharacter = "";
+var liveVoiceName = () => connectedCharacter;
+function setLiveVoiceName(voice, character = "") {
+	const name = voice ? character.trim() || "Natural" : "";
+	if (connectedVoice === voice && connectedCharacter === name) return;
+	connectedVoice = voice;
+	connectedCharacter = name;
+	window.algebenchRefreshPromptContext?.("live voice");
+}
+function voiceRoster() {
+	const presenting = lead()?.id, current = speakingNow();
+	return [{
+		id: "presenter",
+		name: "Presenter",
+		role: "tutor",
+		muted: presenterMuted(),
+		presenting: !presenterMuted()
+	}, ...participants().map((p) => ({
+		id: p.id,
+		name: p.name,
+		role: p.role,
+		voice: p.voice,
+		mode: p.mode,
+		muted: !!p.muted,
+		presenting: p.id === presenting
+	}))].map((p) => ({
+		...p,
+		status: current === p.id ? "mode" in p && p.mode === "silent" ? "text_only" : "speaking" : p.muted ? "muted" : "mode" in p && p.mode === "silent" ? "text_only" : "idle"
+	}));
+}
+/** Snapshot on demand. Muting the microphone does not mute the assistant's output. */
+function voiceStatus({ waiting, muted, asleep, speaking }) {
+	const others = voiceRoster();
+	const status = waiting ? "waiting" : asleep ? "standby" : speaking ? "speaking" : muted ? "idle" : "listening";
+	const live = connectedVoice ? {
+		name: liveVoiceName(),
+		voice: connectedVoice,
+		role: "live_voice",
+		status,
+		microphone_muted: muted,
+		listening_enabled: !muted && !waiting
+	} : null;
+	return {
+		your_name: liveVoiceName(),
+		live,
+		others,
+		speaking_now: live?.status === "speaking" ? live.name : others.find((p) => p.status === "speaking")?.name ?? "nobody"
+	};
+}
+/** Keep the complete team separate from the subset allowed to speak in generated turns. */
+var liveContext = () => ({
+	...session.length || connectedVoice || presenterOff ? { roster: voiceRoster() } : {},
+	...connectedVoice ? { live_voice: connectedVoice } : {},
+	...connectedCharacter ? { live_character: connectedCharacter } : {}
+});
 var presenterOff = read(() => sessionStorage, PRESENTER_KEY, false) === true;
 function changed() {
 	write(() => sessionStorage, SESSION_KEY, session);
@@ -50721,6 +50777,7 @@ function describeView(question, codeMode = "off", structureMode = "off") {
 		on_view: onView(),
 		code_mode: code.length ? codeMode : "off",
 		structure_mode: struct.length ? structureMode : "off",
+		...liveContext(),
 		...cast.length ? { participants: cast } : {},
 		...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
 	};
@@ -51578,7 +51635,7 @@ function storeRecent(id) {
 	} catch {}
 }
 /** Title and description with the LaTeX and markdown markers taken out, for matching. */
-function plain(s) {
+function plain$1(s) {
 	return s.replace(/[$*`_\\{}]/g, " ").toLowerCase();
 }
 /**
@@ -51588,13 +51645,13 @@ function plain(s) {
 function scoreLesson(lesson, query) {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (!words.length) return 1;
-	const title = plain(lesson.title);
+	const title = plain$1(lesson.title);
 	const titleWords = title.split(/[^a-z0-9π]+/);
 	const id = lesson.id.toLowerCase();
-	const desc = plain(lesson.description);
-	const body = plain(lesson.searchText || "");
-	const scenes = (lesson.sceneTitles || []).map(plain);
-	const glossary = (lesson.glossary || []).map(plain);
+	const desc = plain$1(lesson.description);
+	const body = plain$1(lesson.searchText || "");
+	const scenes = (lesson.sceneTitles || []).map(plain$1);
+	const glossary = (lesson.glossary || []).map(plain$1);
 	const domains = lesson.domains.join(" ").toLowerCase();
 	const status = lesson.draft ? "draft" : "built-in builtin";
 	let score = 0;
@@ -53783,31 +53840,31 @@ var DEFAULTS = {
 	hoverDim: "exp",
 	mastery: false
 };
-var current = null;
+var current$1 = null;
 if (typeof window !== "undefined") window.addEventListener("storage", (e) => {
-	if (e.key === KEY || e.key === null) current = null;
+	if (e.key === KEY || e.key === null) current$1 = null;
 });
 /** The learner's graph settings (stored in this browser; defaults when none or unreadable). */
 function graphViewSettings() {
-	if (current) return current;
+	if (current$1) return current$1;
 	let saved = null;
 	try {
 		saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
 	} catch {}
 	const dim = saved?.hoverDim;
-	current = {
+	current$1 = {
 		hoverDim: HOVER_DIM_OPTIONS.some(([m]) => m === dim) ? dim : DEFAULTS.hoverDim,
 		mastery: saved?.mastery === true
 	};
-	return current;
+	return current$1;
 }
 function saveGraphViewSettings(change) {
-	current = {
+	current$1 = {
 		...graphViewSettings(),
 		...change
 	};
 	try {
-		localStorage.setItem(KEY, JSON.stringify(current));
+		localStorage.setItem(KEY, JSON.stringify(current$1));
 	} catch {}
 }
 /** Hops from `start` (one concept, or several at 0) to every concept it reaches through `neighbours`. */
@@ -62794,7 +62851,7 @@ function isNeutral(text) {
 var codeOf = (s) => s.replace(/\s+(#|\/\/|--\s).*$/, "").trimEnd();
 var squeeze = (s) => s.replace(/\s+/g, "");
 /** Levenshtein distance, two rows at a time. */
-function distance(a, b) {
+function distance$1(a, b) {
 	let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
 	for (let i = 1; i <= a.length; i++) {
 		const row = [i];
@@ -62811,7 +62868,7 @@ function similarity(typed, reference) {
 	const a = squeeze(codeOf(typed)), b = squeeze(codeOf(reference));
 	if (!a || !b) return 0;
 	if (a === b) return 1;
-	return Math.min(.95, 1 - distance(a, b) / Math.max(a.length, b.length));
+	return Math.min(.95, 1 - distance$1(a, b) / Math.max(a.length, b.length));
 }
 /** A line typed right but at another nesting depth (`return False` inside the `if`, not after the loop) is not exact. */
 var OTHER_DEPTH = .9;
@@ -63535,6 +63592,51 @@ async function moveSliders(args) {
 	await Promise.all(promises);
 }
 //#endregion
+//#region src/local-time.ts
+/** The learner's wall clock, independent of the simulation and server clocks. */
+function localTime(now = /* @__PURE__ */ new Date()) {
+	const offset = -now.getTimezoneOffset();
+	const pad = (n) => String(n).padStart(2, "0");
+	const local = new Date(now.getTime() + offset * 6e4).toISOString().slice(0, 19);
+	const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	return local + (offset < 0 ? "-" : "+") + pad(Math.floor(Math.abs(offset) / 60)) + ":" + pad(Math.abs(offset) % 60) + (zone ? " [" + zone + "]" : "");
+}
+//#endregion
+//#region src/live-voice/readback.ts
+/** Chat can generate immediately. Only its automatic playback waits for the question. */
+var current;
+function beforeReply(text) {
+	return current?.text === text ? current.done : void 0;
+}
+var Readback = class {
+	constructor() {
+		this.finish = () => {};
+	}
+	begin(text, speak) {
+		this.finish();
+		let release;
+		const pending = {
+			text,
+			done: new Promise((resolve) => {
+				release = resolve;
+			})
+		};
+		current = pending;
+		const finish = () => {
+			clearTimeout(timer);
+			if (current === pending) current = void 0;
+			release();
+		};
+		const timer = setTimeout(finish, 3e4);
+		this.finish = finish;
+		try {
+			speak(finish);
+		} catch {
+			finish();
+		}
+	}
+};
+//#endregion
 //#region src/chat-flight.ts
 function singleFlightSender(isBusy, sendTurn) {
 	const queued = [];
@@ -63544,10 +63646,11 @@ function singleFlightSender(isBusy, sendTurn) {
 		if (next) send(next.text, {
 			noTools: next.noTools,
 			display: next.display,
-			typed: next.typed
+			typed: next.typed,
+			onPosted: next.onPosted
 		}).then(next.resolve, () => next.resolve(false));
 	}
-	function send(text, { silent = false, noTools = false, display, typed, asked, teachNext, presents } = {}) {
+	function send(text, { silent = false, noTools = false, display, typed, asked, teachNext, presents, onPosted } = {}) {
 		if (isBusy()) {
 			if (silent) return Promise.resolve(false);
 			if (active && active.text === text && active.noTools === noTools) return active.done;
@@ -63562,6 +63665,7 @@ function singleFlightSender(isBusy, sendTurn) {
 				noTools,
 				display,
 				typed,
+				onPosted,
 				done,
 				resolve
 			});
@@ -63583,7 +63687,8 @@ function singleFlightSender(isBusy, sendTurn) {
 			...typed ? { typed } : {},
 			...asked ? { asked } : {},
 			...teachNext ? { teachNext } : {},
-			...presents ? { presents } : {}
+			...presents ? { presents } : {},
+			...onPosted ? { onPosted } : {}
 		}).then(() => {
 			settle();
 			return true;
@@ -66212,7 +66317,7 @@ function welcomeStillWanted() {
 	return !window.algebenchNarrating?.();
 }
 function buildChatContext() {
-	const ctx = {};
+	const ctx = { currentTime: localTime() };
 	if (typeof lessonSpec !== "undefined" && lessonSpec && lessonSpec.title) ctx.lessonTitle = lessonSpec.title;
 	if (typeof lessonSpec !== "undefined" && lessonSpec && lessonSpec.scenes) {
 		ctx.totalScenes = lessonSpec.scenes.length;
@@ -66393,6 +66498,11 @@ function buildChatContext() {
 	if (presenterOn()) runtime.presenter = true;
 	const manner = presenterStyleNow();
 	if (manner) runtime.presenterStyle = manner;
+	const live = liveContext();
+	if (live.live_voice) Object.assign(runtime, {
+		liveVoice: live.live_voice,
+		liveCharacter: live.live_character
+	});
 	const session = participants();
 	if (session.length) {
 		const label = (id) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label;
@@ -66865,6 +66975,7 @@ async function _sendTurn(text, opts) {
 	answeredAgain.add(earlier);
 	setChatSending(true);
 	learnerBubble(text, opts.display);
+	opts.onPosted?.();
 	chatHistory.pop();
 	await _runTurn(earlier, {
 		silent: false,
@@ -66876,7 +66987,7 @@ async function _sendTurn(text, opts) {
 	return _runTurn(text, opts, true);
 }
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents }, shown) {
+async function _runTurn(text, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents, onPosted }, shown) {
 	if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
 	chatFailure = "";
 	if (!silent) {
@@ -66897,6 +67008,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 	});
 	else if (!silent) {
 		learnerBubble(text, display);
+		onPosted?.();
 		if (display) chatHistory[chatHistory.length - 1].text = text;
 	}
 	const loadingEl = addChatLoading();
@@ -67111,7 +67223,11 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 			"mem_set"
 		];
 		if ((data.toolCalls || []).some((tc) => memToolNames.includes(tc.name))) updateMemoryStatus();
-		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
+		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) {
+			const reading = beforeReply(text);
+			if (reading) await reading;
+			if (!abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
+		}
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
 		if (!abort?.signal.aborted && !dropped?.signal.aborted) {
 			const teaching = chatMode?.id === LEARNING_MODE_INFO.teach.id;
@@ -67931,9 +68047,11 @@ async function speakText(text, { explicit = false, voice = null } = {}) {
 var _lastContextJson = "";
 function logContextIfChanged() {
 	const context = buildChatContext();
+	const { currentTime: _clock, ...stable } = context;
+	const key = JSON.stringify(stable);
+	if (key === _lastContextJson) return;
+	_lastContextJson = key;
 	const json = JSON.stringify(context, null, 2);
-	if (json === _lastContextJson) return;
-	_lastContextJson = json;
 	localStorage.setItem("algebench-chat-context", json);
 	window.dispatchEvent(new CustomEvent("algebench-context-changed", { detail: {
 		context,
@@ -70779,6 +70897,7 @@ function setupCodePractice() {
 				...derivingBrief() ? { derivation: derivingBrief() } : {},
 				...attempt.achieved?.length ? { achieved: attempt.achieved.slice(-60) } : {},
 				...visualContext() ? { visual: visualContext() } : {},
+				...liveContext(),
 				...invited.length ? {
 					participants: invited,
 					...heardOn.get(key)?.length ? { heard: heardOn.get(key) } : {}
@@ -72316,6 +72435,7 @@ function setupCodePractice() {
 				cursor: caretLine() + 1,
 				hint_level: pairing ? hintLevel() : "direct",
 				recent_turns: recentTurns(),
+				...liveContext(),
 				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {},
 				request: `[Never typed or shown as asked: ${situation} Say it in one short sentence of your own that suits this moment, with no set phrase. Type nothing, select nothing, give no hint yet.]`,
 				...extra
@@ -73813,6 +73933,7 @@ function setupCodePractice() {
 		try {
 			const cast = participants();
 			const quizCast = () => ({
+				...liveContext(),
 				...cast.length ? { participants: forExpert() } : {},
 				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
 			});
@@ -73856,6 +73977,7 @@ function setupCodePractice() {
 			}) : await invokeExpert("code_assist", {
 				...where,
 				scope,
+				...liveContext(),
 				...cast.length ? { participants: forExpert() } : {},
 				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {},
 				...extra.derivation ?? derivingBrief() ? { derivation: extra.derivation ?? derivingBrief() } : {},
@@ -75379,6 +75501,7 @@ async function greet(p) {
 	let text = "";
 	try {
 		text = ((await invokeExpert("participant_greeting", {
+			...liveContext(),
 			role: p.role,
 			name: p.name,
 			character: characterLabel(p.character),
@@ -76408,6 +76531,28 @@ function pressViewportButton(request, root = document) {
 	};
 }
 //#endregion
+//#region src/live-voice/chat-target.ts
+/** Address by visible name, just as a learner would type it into Chat. */
+function addressedMessage(value, prompt) {
+	const prefix = /^([^,:\n]+)[,:]\s*/u.exec(prompt);
+	const normalize = (v) => v.trim().toLowerCase();
+	const key = normalize(typeof value === "string" && value ? value : value === void 0 || value === "" ? prefix?.[1] ?? "" : "");
+	const matches = voiceRoster().filter((p) => normalize(p.name) === key);
+	if (!matches.length && (value === void 0 || value === "")) return null;
+	const [target] = matches;
+	if (!target || matches.length !== 1) {
+		const here = voiceRoster().map((p) => p.name + (p.muted ? " (muted)" : "")).join(", ");
+		throw new Error(`No message sent: clarify the recipient's name. In the session now: ${here}.`);
+	}
+	if (target.muted) throw new Error("That recipient is muted. No message sent.");
+	const body = prefix && normalize(prefix[1] ?? "") === key ? prompt.slice(prefix[0].length) : prompt;
+	if (!body.trim()) throw new Error("The message is empty.");
+	return {
+		name: target.name,
+		text: target.name + ", " + body.trim()
+	};
+}
+//#endregion
 //#region src/live-voice/app-context.ts
 /**
 * What the live voice is told of the app: the lesson when a session opens, and one section at a time when it asks
@@ -76812,7 +76957,7 @@ function whole(args, name, from, to, what) {
 	if (!Number.isInteger(n) || n < from || n > to) throw new Error(`There is no ${what} ${String(args[name])}: they go from ${from} to ${to}.`);
 	return n;
 }
-function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking }) {
+function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState }) {
 	let known = context().lessonTitle;
 	const scene = () => {
 		const ctx = context(), changed = ctx.lessonTitle !== known;
@@ -76822,6 +76967,28 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking }) {
 			...changed ? { new_lesson_outline: outline(ctx) } : {}
 		};
 	};
+	async function statusSection(args) {
+		if (args.section === "time") return {};
+		if (focusTarget() === "typealong" && (!args.section || args.section === "scene" || args.section === "viewport")) return { attention: focusStatus(context()) };
+		if (args.section === "viewport") return {
+			viewport_buttons: viewportButtons(),
+			angle_lock: angleLock()
+		};
+		if (args.section === "library") {
+			const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
+			if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector(".code-veiled"));
+			return {
+				open_pages: openPages(),
+				...libraryList(items, shown, context().sceneNumber)
+			};
+		}
+		if (args.section === "chat") return chatStatus(chat());
+		return {
+			open_pages: openPages(),
+			...scene(),
+			...screenStatus(context(), lookingAt())
+		};
+	}
 	/** What the learner is shown: only what the check found done. */
 	const report = (check, what) => {
 		did(check.ok ? what : `Not done: ${what}`);
@@ -76928,6 +77095,27 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking }) {
 			const prompt = String(args.prompt ?? "").trim(), hidden = String(args.hidden ?? "").trim();
 			if (!prompt) throw new Error("prompt is empty.");
 			if (!window.algebenchChatAvailable?.()) throw new Error("The chat is not available.");
+			const target = addressedMessage(args.recipient, prompt);
+			if (target) {
+				openChatPanel();
+				let posted = false;
+				const sent = window.sendChatMessage(target.text, { onPosted: () => {
+					posted = true;
+					did("Chat → " + target.name);
+					queueMicrotask(() => readback(target.text, sent));
+				} });
+				sent.then((ok) => {
+					if (!ok || chat().failure) did("Chat request failed");
+				}, () => did("Chat request failed"));
+				return {
+					recipient: target.name,
+					message: target.text,
+					sent_to_chat: posted,
+					queued: !posted,
+					reply_pending: true,
+					wait_for_learner: true
+				};
+			}
 			let over = false;
 			const finished = () => {
 				over = true;
@@ -76957,38 +77145,14 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking }) {
 		},
 		async get_status(args) {
 			did("Checking status");
-			if (focusTarget() === "typealong" && (!args.section || args.section === "scene" || args.section === "viewport")) return { attention: focusStatus(context()) };
-			if (args.section === "viewport") return {
-				viewport_buttons: viewportButtons(),
-				angle_lock: angleLock()
-			};
-			if (args.section === "library") {
-				const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
-				if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector(".code-veiled"));
-				return {
-					open_pages: openPages(),
-					...libraryList(items, shown, context().sceneNumber)
-				};
-			}
-			if (args.section === "chat") return chatStatus(chat());
-			if (args.section === "voices") {
-				const id = speakingNow(), all = participants();
-				return {
-					speaking_now: !id ? "nobody" : id === "presenter" ? "the tutor" : all.find((p) => p.id === id)?.name ?? "someone",
-					others: [{
-						name: "the tutor",
-						muted: presenterMuted()
-					}, ...all.map((p) => ({
-						name: p.name,
-						muted: !!p.muted
-					}))]
-				};
-			}
 			return {
-				open_pages: openPages(),
-				...scene(),
-				...screenStatus(context(), lookingAt())
+				...await statusSection(args),
+				currentTime: localTime()
 			};
+		},
+		get_participants() {
+			did("Checking participants");
+			return voiceStatus(liveState());
 		},
 		async look(args) {
 			const focus = focusTarget();
@@ -77024,6 +77188,108 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking }) {
 		}
 	};
 }
+//#endregion
+//#region src/live-voice/greeting.ts
+/**
+* "Say hi to Deniz": the live model says it passes a mere greeting on, and never calls the tool (0 of 9 tries on
+* 2026-12-23, whatever its instruction said; a question to the same person went every time). So the page reads that one
+* request in the learner's words and sends it itself. Turkish and English; anything more than a greeting is the model's.
+*/
+var set = (words) => new Set(words.split(" "));
+var HELLO = {
+	selam: "Selam!",
+	selami: "Selam!",
+	selamimi: "Selam!",
+	selamlar: "Selam!",
+	selamlarimi: "Selam!",
+	selamla: "Selam!",
+	merhaba: "Merhaba!",
+	hi: "Hi!",
+	hello: "Hello!",
+	hey: "Hey!",
+	greet: "Hello!"
+};
+var TELL = set("soyle soyler soylesene soyleyin soylemeni ilet iletir iletsene iletmeni yaz yazar yazsana gonder gonderir gondersene yolla yollar ver verir de der selamla say tell send write pass give greet");
+var FILLER = set("misin misiniz musun lutfen benden benim bizden bizim icin adima bir bi da ya hadi peki tamam evet simdi sonra tekrar istiyorum rica ediyorum e a ye ya te ta can could would you please to a the in on for me my from again now ok okay yes and i want");
+var CHAT = set("chat chate sohbet sohbete");
+var EVERYONE = {
+	herkese: "Herkese selam!",
+	hepsine: "Herkese selam!",
+	everyone: "Hello, everyone!",
+	everybody: "Hello, everyone!"
+};
+/** Small letters without accents: what was heard is written with and without them. */
+var plain = (text) => (text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+/** Letters that one language's ear writes for another's: "Kritik" is Critic, "Prezenter" is Presenter. */
+var sound = (word) => word.replace(/ /g, "").replace(/ph/g, "f").replace(/ck|[cq]/g, "k").replace(/z/g, "s").replace(/w/g, "v").replace(/y/g, "i").replace(/(.)\1/g, "$1");
+function distance(a, b) {
+	let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+	for (let i = 1; i <= a.length; i++) {
+		const next = [i];
+		for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+		row = next;
+	}
+	return row[b.length];
+}
+/** The one name these words sound like, with or without the Turkish "to" at the end; none when two are as near. */
+function heardAs(words, names) {
+	const said = [words, words.replace(/ ?[yn]?[aei]$/, "")].map(sound);
+	const near = names.map((name) => {
+		const n = sound(plain(name));
+		return {
+			name,
+			off: n ? Math.min(...said.map((s) => distance(s, n))) / n.length : 1
+		};
+	}).sort((a, b) => a.off - b.off);
+	return near[0] && near[0].off <= .25 && !(near[1] && near[1].off - near[0].off < .2) ? near[0].name : "";
+}
+/** Whom to greet and how. `name` is empty when it is a greeting to pass on but it is unclear to whom; `chat` when it is
+*  for the chat or for everyone. Null when the words are anything else. */
+function greetingRequest(text, names) {
+	let rest = ` ${plain(text)} `;
+	const found = [];
+	for (const name of [...names].sort((a, b) => b.length - a.length)) {
+		const p = plain(name);
+		const at = p ? new RegExp(` ${p}(?: ?[yn]?[aei])? `, "u") : null;
+		if (at?.test(rest)) {
+			found.push(name);
+			rest = rest.replace(at, " ");
+		}
+	}
+	const words = rest.trim().split(" ").filter(Boolean);
+	const hello = words.map((w) => Object.hasOwn(HELLO, w) ? HELLO[w] : "").find(Boolean);
+	if (!hello || !words.some((w) => TELL.has(w))) return null;
+	const other = words.filter((w) => !Object.hasOwn(HELLO, w) && !TELL.has(w) && !FILLER.has(w) && !CHAT.has(w) && !Object.hasOwn(EVERYONE, w));
+	if (found.length > 1) return other.length ? null : {
+		name: "",
+		hello
+	};
+	if (found.length) return other.length ? null : {
+		name: found[0],
+		hello
+	};
+	if (other.length > 2) return null;
+	if (other.length) return {
+		name: heardAs(other.join(" "), names),
+		hello
+	};
+	const all = words.find((w) => Object.hasOwn(EVERYONE, w));
+	if (all) return {
+		name: "",
+		hello: EVERYONE[all],
+		chat: true
+	};
+	return words.some((w) => CHAT.has(w)) ? {
+		name: "",
+		hello,
+		chat: true
+	} : {
+		name: "",
+		hello
+	};
+}
+/** A message that is only a greeting. */
+var onlyHello = (text) => typeof text === "string" && Object.hasOwn(HELLO, plain(text));
 //#endregion
 //#region src/live-voice/floor.ts
 /**
@@ -77248,6 +77514,10 @@ var CHARACTER_KEY = "algebench.liveCharacter";
 var NATURAL = "natural";
 /** How long what a tool did stays on the chip. */
 var NOTE_MS = 5e3;
+/** The learner has finished asking for a greeting to be passed on, once no more words come for this long. */
+var GREETING_MS = 1500;
+/** The model may still send the same greeting this much later. */
+var GREETED_MS = 3e5;
 /** The goodbye is let finish before hanging up: it may start after the tool call that ends the session. */
 var GOODBYE_MIN_MS = 1500;
 var GOODBYE_MAX_MS = 8e3;
@@ -77328,12 +77598,82 @@ function setupLiveVoice() {
 	let state = "idle", liveAt = 0, muted = false, asleep = false, speaking = false;
 	/** The session is being replaced by one with another voice: no end tone, and the conversation goes on. */
 	let changing = false;
+	const readback = new Readback();
+	/** A message was passed on to someone in the chat: silent until it is answered and read out, not until later. */
+	let handedOff = null;
+	function resumeLive() {
+		handedOff = null;
+		client.setVolume(floor.taken ? 0 : 1);
+	}
 	let ticking = 0, noteTimer = 0;
 	let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
 	const transcript = new Transcript();
 	let receipt = new PictureReceipt();
 	const screenRequest = new ScreenRequest((target) => showScene(true, target));
 	const tools = {};
+	let greetingTimer = 0, greeted = {
+		name: "",
+		at: 0
+	};
+	let sendToChat;
+	function passGreeting(text) {
+		clearTimeout(greetingTimer);
+		const asked = greetingRequest(text, voiceRoster().map((p) => p.name)), of = liveAt;
+		if (!asked) return;
+		greetingTimer = window.setTimeout(() => {
+			if (state !== "live" || liveAt !== of) return;
+			if (!asked.name && !asked.chat) {
+				showNote("Greeting not sent: name unclear");
+				tell("Greeting not sent, name unclear", text.trim());
+				return;
+			}
+			greeted = {
+				name: asked.name,
+				at: Date.now()
+			};
+			tell("The app sent the greeting", `${asked.name || "Chat"}: ${asked.hello}`);
+			Promise.resolve().then(() => sendToChat?.({
+				...asked.name ? { recipient: asked.name } : {},
+				prompt: asked.hello
+			})).catch((e) => {
+				greeted = {
+					name: "",
+					at: 0
+				};
+				showNote(e instanceof Error ? e.message : String(e));
+			});
+		}, GREETING_MS);
+	}
+	const calls = /* @__PURE__ */ new Map();
+	let count = 0;
+	const history = el("button", "participant-mute", "☷");
+	history.type = "button";
+	history.title = "What it knows · last session";
+	history.setAttribute("aria-label", history.title);
+	history.hidden = true;
+	history.addEventListener("click", (e) => {
+		e.stopPropagation();
+		told.open = true;
+		if (pop.hidden) open("Last session on this page");
+		else close();
+	});
+	chip.append(history);
+	function beginCall(event) {
+		const args = parseArgs(event.arguments);
+		const detail = args?.recipient ?? args?.section ?? args?.target;
+		const title = (/* @__PURE__ */ new Date()).toLocaleTimeString() + " · " + String(event.name) + (typeof detail === "string" ? " · " + detail : "");
+		const row = el("details", ""), summary = el("summary", ""), resultText = el("pre", "");
+		row.append(summary, el("pre", "", "Arguments\n" + JSON.stringify(args ?? event.arguments, null, 2)), resultText);
+		const update = (state, result) => {
+			summary.textContent = title + " · " + state;
+			resultText.hidden = result === void 0;
+			resultText.textContent = result === void 0 ? "" : "Result\n" + JSON.stringify(result, null, 2);
+		};
+		update("Running");
+		calls.set(event.call_id, update);
+		toldList.append(row);
+		toldTitle.textContent = "What it knows · " + ++count + (count === 1 ? " tool call" : " tool calls");
+	}
 	function logPicture(jpeg, source) {
 		tell("Picture · " + source, "");
 		const img = new Image();
@@ -77345,7 +77685,11 @@ function setupLiveVoice() {
 		const item = el("details", ""), at = (/* @__PURE__ */ new Date()).toLocaleTimeString();
 		item.append(el("summary", "", text ? `${at} · ${what} · ${text.length.toLocaleString()} characters` : `${at} · ${what}`), el("pre", "", text));
 		toldList.append(item);
-		if (toldList.childElementCount > 100) toldList.children[1]?.remove();
+		if (what.startsWith("Picture ·")) {
+			item.classList.add("live-picture");
+			const pictures = toldList.querySelectorAll(".live-picture");
+			if (pictures.length > 100) pictures[0]?.remove();
+		}
 	}
 	const showNote = (text) => {
 		note.textContent = note.title = text;
@@ -77355,6 +77699,7 @@ function setupLiveVoice() {
 		}, NOTE_MS);
 	};
 	function hangUp() {
+		resumeLive();
 		const asked = Date.now(), of = liveAt;
 		const wait = window.setInterval(() => {
 			const waited = Date.now() - asked;
@@ -77363,15 +77708,21 @@ function setupLiveVoice() {
 			if (liveAt === of) client.stop();
 		}, 200);
 	}
+	const characterName = () => character === NATURAL ? "Natural" : String(characters.find((o) => o.id === character)?.label ?? character);
+	let requestedVoice = "", requestedCharacter = "";
 	async function openSession() {
+		requestedVoice = select.value;
+		requestedCharacter = characterName();
 		const res = await fetch("/api/live/app-session", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				language: getLanguage(),
-				voice: select.value,
+				voice: requestedVoice,
+				character_name: requestedCharacter,
 				character: character === NATURAL ? "" : character,
 				earlier: transcript.tail(),
+				roster: voiceRoster(),
 				lesson: lessonText(window.algebenchBuildChatContext())
 			})
 		});
@@ -77385,10 +77736,17 @@ function setupLiveVoice() {
 	}
 	function onEvent(direction, event) {
 		if (direction === "out") {
-			if (event.event_type === "function_result") tell(String(event.name), JSON.stringify(event.result, null, 2));
+			if (event.event_type === "function_result") {
+				const id = String(event.call_id);
+				calls.get(id)?.(event.is_error ? "Error" : "Returned", event.result);
+				calls.delete(id);
+			}
 			return;
 		}
-		if (isToolCall(event)) playChime("liveTool");
+		if (isToolCall(event)) {
+			beginCall(event);
+			playChime("liveTool");
+		}
 		const type = event.event_type ?? "";
 		if (type === "media.standby" || type === "media.active") {
 			asleep = type === "media.standby";
@@ -77401,12 +77759,20 @@ function setupLiveVoice() {
 		}
 		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
 		const learner = transcript.add(event);
+		if (event.event_type === "function_call" && event.name === "send_to_chat") clearTimeout(greetingTimer);
+		if (learner !== void 0 && state === "live") passGreeting(learner);
 		if (learner === "") screenRequest.reset();
 		else if (learner && state === "live" && !muted && !floor.taken) screenRequest.update(learner);
 	}
 	function onState(next, reason) {
 		const was = state;
 		state = next;
+		if (state !== "live") readback.finish();
+		if (state === "idle") {
+			for (const update of calls.values()) update("Interrupted");
+			calls.clear();
+		}
+		setLiveVoiceName(next === "live" ? requestedVoice : "", next === "live" ? requestedCharacter : "");
 		clearInterval(ticking);
 		screenRequest.reset();
 		if (next === "live") {
@@ -77420,7 +77786,7 @@ function setupLiveVoice() {
 			floor = new Floor();
 			if (!changing) muted = false;
 			client.setMuted(muted);
-			client.setVolume(1);
+			resumeLive();
 			asleep = speaking = changing = false;
 			ticking = window.setInterval(tick, 200);
 			tick();
@@ -77501,10 +77867,12 @@ function setupLiveVoice() {
 		}
 	}
 	function tick() {
-		const now = Date.now(), before = floor.taken, other = floor.update(!!window.algebenchTTSActive?.(), presenting(), speaking, now);
+		const now = Date.now(), before = floor.taken, tts = !!window.algebenchTTSActive?.();
+		if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
+		const other = floor.update(tts || !!handedOff, presenting(), speaking, now);
 		if (other !== before) {
 			client.setVolume(other ? 0 : 1);
-			client.setMuted(muted || other);
+			client.holdMic(other);
 		}
 		if (speaking || other || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (!pending && now >= autoAfter && focusTarget() !== "typealong" && watch.due(view(), now)) {
@@ -77523,27 +77891,72 @@ function setupLiveVoice() {
 		openSession,
 		tools,
 		maxMs: MAX_MS,
+		onHeard: () => {
+			silence.broken(Date.now());
+		},
 		onState,
 		onEvent
 	});
 	function start() {
 		prepareChimes();
 		close();
-		if (!changing) toldList.replaceChildren();
+		if (!changing) {
+			toldList.replaceChildren();
+			count = 0;
+			toldTitle.textContent = "What it knows";
+		}
 		Object.assign(tools, appTools({
 			did: showNote,
 			hangUp,
 			showPicture: (target) => screenRequest.look(target),
 			verifyPicture: (code) => receipt.verify(code),
-			appSpeaking: () => floor.taken
+			appSpeaking: () => floor.taken,
+			readback: (text, answered) => {
+				if (state !== "live") return;
+				const handoff = { answered: false }, over = () => {
+					handoff.answered = true;
+				};
+				handedOff = handoff;
+				answered.then(over, over);
+				client.setVolume(0);
+				readback.begin(text, (done) => window.algebenchSpeakText(text, done, "live", {
+					character: character === NATURAL ? "" : character,
+					voice: requestedVoice,
+					mode: "read",
+					speaker: "live"
+				}, true));
+			},
+			liveState: () => ({
+				waiting: floor.taken,
+				muted,
+				asleep,
+				speaking: speaking && !handedOff
+			})
 		}));
+		sendToChat = tools.send_to_chat;
+		tools.send_to_chat = (args) => {
+			if (!(Date.now() - greeted.at < GREETED_MS && (args.recipient ?? "") === greeted.name && onlyHello(args.prompt))) return sendToChat(args);
+			greeted = {
+				name: "",
+				at: 0
+			};
+			return {
+				recipient: args.recipient,
+				sent_to_chat: true,
+				already_sent: true,
+				wait_for_learner: true
+			};
+		};
 		client.start();
 	}
 	async function changeVoice() {
 		try {
 			localStorage.setItem(VOICE_KEY, select.value);
 		} catch {}
-		if (state !== "live") return;
+		if (state !== "live") {
+			paint();
+			return;
+		}
 		changing = true;
 		await client.stop();
 		if (changing) start();
@@ -77553,14 +77966,15 @@ function setupLiveVoice() {
 		chip.dataset.state = state;
 		const waiting = state === "live" && floor.taken;
 		chip.dataset.asleep = String(asleep || waiting);
-		chip.classList.toggle("speaking", state === "live" && speaking && !waiting);
+		chip.classList.toggle("speaking", state === "live" && speaking && !handedOff && !waiting);
 		chip.classList.toggle("muted", muted);
 		const busy = changing ? "Changing voice…" : state === "connecting" ? "Connecting…" : "Ending…";
-		const label = !on ? changing ? busy : "Talk live" : state === "live" ? `Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${waiting ? " · waiting" : ""}` : busy;
+		const label = !on ? changing ? busy : `${characterName()} · Talk live` : state === "live" ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${waiting ? " · waiting" : ""}` : busy;
 		if (name.textContent !== label) name.textContent = label;
-		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${waiting ? "Silent, and not listening, while the tutor speaks" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : speaking ? "Speaking" : "Listening"} · press to change the voice or character`;
+		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : speaking && !handedOff ? "Speaking" : "Listening"} · press to change the voice or character`;
 		mute.hidden = state !== "live";
 		end.hidden = !on;
+		history.hidden = on || !toldList.childElementCount;
 		const icon = muted ? "off" : "on";
 		if (mute.dataset.icon !== icon) {
 			mute.dataset.icon = icon;
@@ -77647,7 +78061,7 @@ function setupLiveVoice() {
 	mute.addEventListener("click", (e) => {
 		e.stopPropagation();
 		muted = !muted;
-		client.setMuted(muted || floor.taken);
+		client.setMuted(muted);
 		paint();
 	});
 	end.addEventListener("click", (e) => {

@@ -12,7 +12,9 @@ import { pressViewportButton, viewportButtons } from '/live-voice/viewport.js';
 import { zoomCurrentView } from '/camera.js';
 import { angleLock, cameraButtons, chooseCamera } from '/live-voice/camera-views.js';
 import { openChatPanel } from '/labels.js';
-import { participants, presenterMuted, speakingNow } from '/participants.js';
+import { localTime } from '/local-time.js';
+import { addressedMessage } from '/live-voice/chat-target.js';
+import { voiceStatus } from '/participants.js';
 import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { presenting } from '/presenter.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
@@ -42,7 +44,7 @@ const CHECK_MS = 200;
 const CAMERA_MS = 1_000;
 
 /** `did`: shown to the learner, what really happened whatever the voice says. `hangUp`: ends the session. */
-export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean }
+export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0] }
 
 const context = () => window.algebenchBuildChatContext();
 
@@ -115,7 +117,7 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
     return n;
 }
 
-export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking }: AppToolHooks): Record<string, ToolHandler> {
+export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState }: AppToolHooks): Record<string, ToolHandler> {
     // The outline the session began with is this lesson's: another one opened since comes with its own.
     let known = context().lessonTitle;
     const scene = () => {
@@ -123,6 +125,20 @@ export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking 
         known = ctx.lessonTitle;
         return { ...sceneStatus(ctx), ...(changed ? { new_lesson_outline: outline(ctx) } : {}) };
     };
+    async function statusSection(args: ToolArgs) {
+        if (args.section === 'time') return {};
+        if (focusTarget() === 'typealong' && (!args.section || args.section === 'scene' || args.section === 'viewport')) {
+            return { attention: focusStatus(context()) };
+        }
+        if (args.section === 'viewport') return { viewport_buttons: viewportButtons(), angle_lock: angleLock() };
+        if (args.section === 'library') {
+            const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
+            if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector('.code-veiled'));
+            return { open_pages: openPages(), ...libraryList(items, shown, context().sceneNumber) };
+        }
+        if (args.section === 'chat') return chatStatus(chat());
+        return { open_pages: openPages(), ...scene(), ...screenStatus(context(), lookingAt()) };
+    }
     /** What the learner is shown: only what the check found done. */
     const report = (check: Check, what: string) => { did(check.ok ? what : `Not done: ${what}`); return check; };
     return {
@@ -202,6 +218,22 @@ export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking 
             const prompt = String(args.prompt ?? '').trim(), hidden = String(args.hidden ?? '').trim();
             if (!prompt) throw new Error('prompt is empty.');
             if (!window.algebenchChatAvailable?.()) throw new Error('The chat is not available.');
+            const target = addressedMessage(args.recipient, prompt);
+            if (target) {
+                openChatPanel();
+                let posted = false;
+                const sent = window.sendChatMessage(target.text, { onPosted: () => {
+                    posted = true;
+                    did('Chat → ' + target.name);
+                    // After this call returns: `sent` is not there yet when the chat posts at once.
+                    queueMicrotask(() => readback(target.text, sent));
+                } });
+                // The reply belongs to Chat. Never treat a pending turn as a missing reply.
+                void sent.then(ok => {
+                    if (!ok || chat().failure) did('Chat request failed');
+                }, () => did('Chat request failed'));
+                return { recipient: target.name, message: target.text, sent_to_chat: posted, queued: !posted, reply_pending: true, wait_for_learner: true };
+            }
             let over = false;
             const finished = () => { over = true; };
             void window.sendChatMessage(hidden ? `${prompt}\n\n${hidden}` : prompt, hidden ? { display: prompt } : {}).then(finished, finished);
@@ -225,24 +257,11 @@ export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking 
         },
         async get_status(args) {
             did('Checking status');
-            if (focusTarget() === 'typealong' && (!args.section || args.section === 'scene' || args.section === 'viewport')) {
-                return { attention: focusStatus(context()) };
-            }
-            if (args.section === 'viewport') return { viewport_buttons: viewportButtons(), angle_lock: angleLock() };
-            if (args.section === 'library') {
-                const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
-                if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector('.code-veiled'));
-                return { open_pages: openPages(), ...libraryList(items, shown, context().sceneNumber) };
-            }
-            if (args.section === 'chat') return chatStatus(chat());
-            if (args.section === 'voices') {
-                const id = speakingNow(), all = participants();
-                return {
-                    speaking_now: !id ? 'nobody' : id === 'presenter' ? 'the tutor' : all.find(p => p.id === id)?.name ?? 'someone',
-                    others: [{ name: 'the tutor', muted: presenterMuted() }, ...all.map(p => ({ name: p.name, muted: !!p.muted }))],
-                };
-            }
-            return { open_pages: openPages(), ...scene(), ...screenStatus(context(), lookingAt()) };
+            return { ...await statusSection(args), currentTime: localTime() };
+        },
+        get_participants() {
+            did('Checking participants');
+            return voiceStatus(liveState());
         },
         async look(args) {
             const focus = focusTarget();

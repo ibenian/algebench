@@ -225,8 +225,16 @@ its words; its accent and tone changed little even with nothing else in the inst
 ## One voice at a time
 
 While the chat reads aloud or the presenter walks through something, the live voice is silent and its microphone is held
-(`src/live-voice/floor.ts`); the chip says "waiting". `send_to_chat` returns once the walk-through is heard, so the live
+(`src/live-voice/floor.ts`); the chip says "waiting". What the learner says meanwhile is recorded in the page, and its
+spoken parts are given to the model once the app is done, so it answers then (`src/live-voice/held-mic.ts`). A message
+passed on to someone in the chat keeps the floor until its answer has been read out. `send_to_chat` returns once the walk-through is heard, so the live
 voice does not announce it.
+
+The model says it passes on a mere greeting ("Deniz'e selam söyle") but never calls the tool, so the page reads that
+request in the learner's transcript and sends it itself, in Turkish and English (`src/live-voice/greeting.ts`).
+
+Who is in the session is a tool of its own, `get_participants`; `send_to_chat` to a name that is not there answers with
+who is, so passing on a message needs no look first.
 
 ## The library
 

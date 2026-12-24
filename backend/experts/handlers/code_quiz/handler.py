@@ -27,7 +27,7 @@ NO_ANSWER = "Write your answer first, then send it."
 
 def _shared(req: CodeQuizRequest) -> dict:
     """With someone invited: who they are, the presenter's manner, and now and then a nudge for one to chip in."""
-    manner = presenter_manner(req.presenter_style)
+    manner = "\n".join(filter(None, [presenter_manner(req.presenter_style), req.team_note()]))
     if not known(req.participants):
         return {"manner": manner}
     return {"participants": brief(req.participants), "manner": "\n".join(filter(None, [manner, chip_in_cue(req.participants)]))}

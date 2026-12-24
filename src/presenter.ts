@@ -45,7 +45,7 @@ export { presentCodeSetting };
 export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
 import { esc, mathHtml, strayMath } from '/presenter-math.js';
-import { attributed, forExpert, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
+import { attributed, forExpert, liveContext, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
 import type { Katex } from '/presenter-math.js';
 
 interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
@@ -1936,7 +1936,7 @@ function describeView(question: string, codeMode: CodeMode = 'off', structureMod
     const viewTargets = presentTargets().filter(t => !alone || t.ref === 'slider' || t.ref === 'caption');
     const cast = forExpert();
     return {question, lesson, view, frames, frame: s && frames.length ? s.value : -1, targets: [...struct, ...code, ...viewTargets].slice(0, 400), on_view: onView(),
-        code_mode: code.length ? codeMode : 'off', structure_mode: struct.length ? structureMode : 'off', ...(cast.length ? {participants: cast} : {}),
+        code_mode: code.length ? codeMode : 'off', structure_mode: struct.length ? structureMode : 'off', ...liveContext(), ...(cast.length ? {participants: cast} : {}),
         // The learner's style for the presenter, on top of its character.
         ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})};
 }

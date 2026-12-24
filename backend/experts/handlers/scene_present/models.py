@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.live_names import SessionContext
 from backend.experts.participants import MAX_STYLE, Participants
 
 
@@ -55,7 +56,7 @@ class OnView(BaseModel):
     drawn: list[Drawn] = Field(default_factory=list, max_length=80)
 
 
-class ScenePresentRequest(BaseModel):
+class ScenePresentRequest(SessionContext):
     model_config = ConfigDict(extra="forbid")
 
     question: str = Field(min_length=1, max_length=2000)

@@ -44,7 +44,7 @@ def render_inputs(req: ScenePresentRequest) -> dict:
 def _question(req: ScenePresentRequest) -> str:
     """The question, with the learner's own words, and who they speak to, when participants are in the session."""
     q = req.question.strip()
-    if manner := presenter_manner(req.presenter_style):
+    if manner := "\n".join(filter(None, [presenter_manner(req.presenter_style), req.team_note()])):
         q = f"{q}\n\n{manner}"
     if not known(req.participants):
         return q

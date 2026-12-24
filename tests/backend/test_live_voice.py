@@ -140,6 +140,7 @@ def test_the_app_session_knows_the_lesson_and_sleeps_in_silence(calls):
     body = calls[0][1]
     assert "<lesson>\nWaves\nScene 1: Sine\n</lesson>" in body["system_instruction"]
     assert res.json()["instruction"] == body["system_instruction"]   # shown to the learner, word for word
+    assert "Your name in this session is Natural" in body["system_instruction"]
     assert "Speak Türkçe" in body["system_instruction"] and "<earlier>" not in body["system_instruction"]
     assert body["generation_config"] == {
         "speech_config": [{"voice": "Kore"}],
@@ -162,8 +163,13 @@ def test_the_app_session_is_for_this_machine_with_the_flag(calls):
 def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     tools = live_voice.app_tools()
     names = [t["name"] for t in tools]
-    assert names == ["navigate_to", "set_sliders", "set_camera", "press_viewport_button", "send_to_chat", "get_status", "look", "confirm_picture", "end_session"]
+    assert names == ["navigate_to", "set_sliders", "set_camera", "press_viewport_button", "send_to_chat", "get_status", "get_participants", "look", "confirm_picture", "end_session"]
 
+    chat = next(t for t in tools if t["name"] == "send_to_chat")
+    assert "recipient" in chat["parameters"]["properties"]
+    assert chat["parameters"]["required"] == ["prompt"]
+    assert "cannot hear you" in live_voice.APP_INSTRUCTION
+    assert "use your own tool if one does it. If none does, pass the request to the chat" in live_voice.APP_INSTRUCTION
     camera = next(t for t in tools if t["name"] == "set_camera")
     assert camera["parameters"]["properties"]["angle_lock"]["enum"] == ["on", "off", "toggle"]
 
@@ -189,8 +195,9 @@ def test_the_button_and_google_reach_the_app_only_with_the_flag(calls):
 
 def test_a_character_is_the_chats_own(calls):
     from gemini_live_tools import CHARACTERS
-    assert client().post(APP_URL, json={"character": "cowboy", "language": "Turkish"}).status_code == 200
+    assert client().post(APP_URL, json={"character": "cowboy", "character_name": "Southern Cowboy", "voice": "Kore", "language": "Turkish"}).status_code == 200
     instruction = calls[0][1]["system_instruction"]
+    assert "Your name in this session is Southern Cowboy." in instruction
     assert CHARACTERS["cowboy"] in instruction[:400] and "Speak Turkish" in instruction
     assert live_voice.PLAIN_MANNER in live_voice.APP_INSTRUCTION and live_voice.PLAIN_MANNER not in instruction
 
@@ -204,3 +211,29 @@ def test_no_character_or_an_unknown_one(calls):
 def test_each_character_has_a_voice_the_model_speaks_with():
     from gemini_live_tools import CHARACTER_DEFAULT_VOICES, CHARACTERS
     assert {CHARACTER_DEFAULT_VOICES[c] for c in CHARACTERS} <= set(live_voice.VOICES)
+
+
+def test_live_session_starts_with_the_whole_roster_independent_of_lesson_length(calls):
+    roster = [
+        {"name": "Presenter", "role": "tutor", "muted": True, "status": "muted"},
+        {"name": "Deniz", "role": "critic", "presenting": True, "status": "speaking", "voice": "Puck"},
+        {"name": "Elif", "role": "skeptic", "muted": True, "status": "muted"},
+        {"name": "Ada", "role": "student", "status": "text_only"},
+    ]
+    response = client().post(APP_URL, json={"voice": "Kore", "roster": roster, "lesson": "x" * 20000})
+    assert response.status_code == 200
+    instruction = calls[0][1]["system_instruction"]
+    assert "Your name in this session is Natural" in instruction
+    for member in roster:
+        for key, value in member.items():
+            assert json.dumps({key: value})[1:-1] in instruction
+    assert "x" * 20000 in instruction
+
+
+def test_clock_available_in_status_and_chat():
+    from backend.agent_tools import build_system_prompt
+    status = next(t for t in live_voice.app_tools() if t["name"] == "get_status")
+    assert "time" in status["parameters"]["properties"]["section"]["enum"]
+    stamp = "2026-12-24T00:13:25+03:00 [Europe/Istanbul]"
+    assert stamp in build_system_prompt({"currentTime": stamp})
+    assert "BAD_CLOCK" not in build_system_prompt({"currentTime": stamp + "\nBAD_CLOCK"})

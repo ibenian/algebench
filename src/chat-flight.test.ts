@@ -157,3 +157,14 @@ test('the plan guide\'s ask reaches the turn as one that may be presented', asyn
     await r.finish();
     assert.equal(await p, true);
 });
+
+test('a queued greeting triggers its posted callback only when Chat starts that turn', async () => {
+    const r = rig();
+    const posted = () => {};
+    void r.send('first');
+    void r.send('Deniz, selam!', {onPosted: posted});
+    assert.equal(r.opts.length, 1);
+    await r.finish();
+    assert.equal((r.opts[1] as {onPosted?: () => void}).onPosted, posted);
+    await r.finish();
+});
