@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { unionBoxes, boxOfPoints, fitBox, needsRefocus, type Basis, type Box } from './focus-frame.js';
+import { unionBoxes, boxOfPoints, fitBox, fitItems, itemsInView, needsRefocus, type Basis, type Box, type View } from './focus-frame.js';
 
 // Looking down −z at the xy plane, as the lesson boards are viewed.
 const basis: Basis = { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1] };
@@ -47,4 +47,21 @@ test('needsRefocus: moves when the changes leave the central view, or become sma
     assert.equal(needsRefocus([0, 0, 0], 8, next, b, basis, fov, aspect), true, 'off-centre box outside the view');
     const small = box(-0.5, -0.5, 0.5, 0.5);
     assert.equal(needsRefocus([0, 0, 0], 60, fitBox(small, basis, fov, aspect, opts), small, basis, fov, aspect), true, 'far too far away');
+});
+
+const view: View = { width: 1600, height: 1000, inset: { left: 16, right: 16, top: 16, bottom: 80 } };
+const pad = (left: number, right: number, top: number, bottom: number) => ({ left, right, top, bottom });
+
+test('fitItems backs off until the writing at each item is in view, and no further', () => {
+    const items = [{ box: box(0, 0, 1, 1), pad: pad(10, 10, 10, 10) }, { box: box(6, 2, 7, 3), pad: pad(0, 400, 20, 20) }];
+    const close = fitBox(items[0]!.box, basis, fov, aspect, opts);
+    assert.equal(itemsInView(items, close.center, close.distance, basis, fov, view), false, 'zoomed on the change, the note is out');
+    const f = fitItems(items, basis, fov, view, close.distance, 1000);
+    assert.equal(itemsInView(items, f.center, f.distance * 1.0001, basis, fov, view), true);
+    assert.equal(itemsInView(items, f.center, f.distance * 0.98, basis, fov, view), false, 'closer would cut it');
+});
+
+test('fitItems goes no closer than asked, and no further than allowed even when the writing leaves no room', () => {
+    assert.equal(fitItems([{ box: box(0, 0, 1, 1), pad: pad(0, 0, 0, 0) }], basis, fov, view, 30, 100).distance, 30);
+    assert.equal(fitItems([{ box: box(0, 0, 1, 1), pad: pad(900, 900, 0, 0) }], basis, fov, view, 30, 100).distance, 100);
 });

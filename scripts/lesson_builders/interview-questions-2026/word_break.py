@@ -395,11 +395,11 @@ def label(id, text, position):
 
 def letters(y, color):
     """The string, a letter between each two positions."""
-    return row('wb-s', 's', str(N), "dataTable('wb_s', idx, 't')", y, N, size=1.0, codeSymbol='s', colorExpr=color)
+    return row('wb-s', 's', str(N), "dataTable('wb_s', idx, 't')", y, N, size=1.0, codeSymbol='s', colorExpr=color) | {'focus': 'always'}
 
 
 def ok_row(table, y, color):
-    return row('wb-ok', 'ok', str(N + 1), f"arrayAt({col(table, 'ok')}, idx)", y, N + 1, size=1.0, codeSymbol='ok', colorExpr=color) | {'showIndices': True}
+    return row('wb-ok', 'ok', str(N + 1), f"arrayAt({col(table, 'ok')}, idx)", y, N + 1, size=1.0, codeSymbol='ok', colorExpr=color) | {'showIndices': True, 'focus': 'always'}
 
 
 def bars(y, color):

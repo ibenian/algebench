@@ -11306,6 +11306,60 @@ function needsRefocus(target, distance, next, box, basis, fovY, aspect, inner = 
 	}
 	return next.distance < distance / zoom || next.distance > distance * zoom;
 }
+/** An item measured along the camera's axes (world units). */
+function extentOf$1(item, basis) {
+	const cs = corners(item.box), along = (axis) => cs.map((c) => dot(c, axis));
+	const x = along(basis.right), y = along(basis.up), z = along(basis.forward);
+	return {
+		x0: Math.min(...x),
+		x1: Math.max(...x),
+		y0: Math.min(...y),
+		y1: Math.max(...y),
+		z0: Math.min(...z),
+		z1: Math.max(...z),
+		pad: item.pad
+	};
+}
+/** Whether every item, with what is drawn at it, is inside the view as the camera is now. */
+function itemsInView(items, target, distance, basis, fovY, view) {
+	const f = view.height / (2 * Math.tan(fovY / 2)), { inset } = view;
+	return items.every(({ box, pad }) => corners(box).every((c) => {
+		const r = sub(c, target), s = f / Math.max(1e-6, distance + dot(r, basis.forward));
+		const x = view.width / 2 + dot(r, basis.right) * s, y = view.height / 2 - dot(r, basis.up) * s;
+		return x - pad.left >= inset.left && x + pad.right <= view.width - inset.right && y - pad.top >= inset.top && y + pad.bottom <= view.height - inset.bottom;
+	}));
+}
+/**
+* The closest view, no closer than `minDistance`, that holds every item with what is drawn at it. Writing keeps its
+* size on screen while the scene scales, so each pair of items sets a limit: the scene between them must fit in what
+* their writing leaves of the view.
+*/
+function fitItems(items, basis, fovY, view, minDistance, maxDistance) {
+	const es = items.map((i) => extentOf$1(i, basis)), f = view.height / (2 * Math.tan(fovY / 2)), { inset } = view;
+	const w = view.width - inset.left - inset.right, h = view.height - inset.top - inset.bottom;
+	const z0 = Math.min(...es.map((e) => e.z0)), z1 = Math.max(...es.map((e) => e.z1));
+	let s = f / minDistance;
+	for (const a of es) for (const b of es) {
+		const limit = (span, room) => {
+			if (span > 1e-9) s = Math.min(s, Math.max(0, room) / span);
+		};
+		limit(a.x1 - b.x0, w - a.pad.right - b.pad.left);
+		limit(a.y1 - b.y0, h - a.pad.top - b.pad.bottom);
+	}
+	const distance = Math.max(minDistance, Math.min(maxDistance, s > 0 ? f / s + (z1 - z0) / 2 : Infinity));
+	s = f / distance;
+	const x = (Math.min(...es.map((e) => e.x0 * s - e.pad.left)) + Math.max(...es.map((e) => e.x1 * s + e.pad.right))) / 2 - (inset.left - inset.right) / 2;
+	const y = (Math.min(...es.map((e) => e.y0 * s - e.pad.bottom)) + Math.max(...es.map((e) => e.y1 * s + e.pad.top))) / 2 - (inset.bottom - inset.top) / 2;
+	const z = (z0 + z1) / 2;
+	return {
+		center: [
+			0,
+			1,
+			2
+		].map((i) => basis.right[i] * x / s + basis.up[i] * y / s + basis.forward[i] * z),
+		distance
+	};
+}
 //#endregion
 //#region src/focus-camera.ts
 /**
@@ -11316,9 +11370,11 @@ function needsRefocus(target, distance, next, box, basis, fovY, aspect, inner = 
 * light up now: changed array cells, active pipes). The controller is deliberately calm: it waits for
 * the step to render, holds still when nothing changed or the changes are already well in view, never
 * zooms in past a minimum or out past the step's starting view, and lets a new step retarget a move in
-* flight. Dragging or scrolling the view yourself turns it off, so it never fights you.
+* flight. What a walk-through has written and drawn on the view, and what it points at, stays in view too: the
+* camera backs off as far as that needs (registerFocusItems). Dragging or scrolling the view yourself turns it off, so it never fights you.
 */
 var sources = /* @__PURE__ */ new Set();
+var itemSources = /* @__PURE__ */ new Set();
 var STORAGE_KEY = "algebench.focusCamera";
 var MOVE_MS = 650;
 var REDUCED_MS = 200;
@@ -11332,6 +11388,13 @@ function registerFocusSource(source) {
 	sources.add(source);
 	return () => {
 		sources.delete(source);
+	};
+}
+/** Report what must stay in view beside the changes: places in the scene, with the writing at them. Returns an unregister function. */
+function registerFocusItems(source) {
+	itemSources.add(source);
+	return () => {
+		itemSources.delete(source);
 	};
 }
 function focusCameraEnabled() {
@@ -11370,12 +11433,42 @@ function schedule() {
 	if (pending$1 !== null) clearTimeout(pending$1);
 	pending$1 = setTimeout(() => {
 		pending$1 = null;
-		requestAnimationFrame(() => requestAnimationFrame(refocus));
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			refocus();
+		}));
 	}, 120);
 }
+/** Look now, and resolve once the camera is there: what is placed on screen next is placed in the view it will have. */
+async function focusNow() {
+	if (!enabled) return;
+	if (pending$1 !== null) {
+		clearTimeout(pending$1);
+		pending$1 = null;
+	}
+	const ms = refocus();
+	if (ms) await new Promise((res) => setTimeout(res, ms + 50));
+}
+/** The 3D view in px, and the edges of it kept free: a small margin, and the player and the caption along the bottom. */
+function viewNow() {
+	const r = state.renderer?.domElement.getBoundingClientRect();
+	if (!r?.width || !r.height) return null;
+	const tops = ["state-player", "step-caption"].map((id) => document.getElementById(id)).filter((el) => el?.offsetParent).map((el) => el.getBoundingClientRect().top).filter((top) => top > r.top + r.height / 2 && top < r.bottom);
+	const under = tops.length ? r.bottom - Math.min(...tops) : 0;
+	return {
+		width: r.width,
+		height: r.height,
+		inset: {
+			left: 16,
+			right: 16,
+			top: 16,
+			bottom: 16 + under
+		}
+	};
+}
+/** Move to what changed, if there is reason to; returns how long the move takes (0: it holds still). */
 function refocus() {
 	const cam = camera$1(), ctl = controls$1();
-	if (!enabled || !cam || !ctl || cam.isOrthographicCamera) return;
+	if (!enabled || !cam || !ctl || cam.isOrthographicCamera) return 0;
 	const changed = unionBoxes([...sources].map((source) => {
 		try {
 			return source();
@@ -11383,7 +11476,14 @@ function refocus() {
 			return null;
 		}
 	}));
-	if (!changed) return;
+	const items = [...itemSources].flatMap((source) => {
+		try {
+			return source();
+		} catch {
+			return [];
+		}
+	});
+	if (!changed && !items.length) return 0;
 	const forward = cam.getWorldDirection(ctl.target.clone()).normalize();
 	const up = cam.up.clone().sub(forward.clone().multiplyScalar(cam.up.dot(forward))).normalize();
 	const right = forward.clone().cross(up).normalize();
@@ -11394,18 +11494,38 @@ function refocus() {
 	};
 	const fovY = (cam.fov ?? 45) * Math.PI / 180, aspect = cam.aspect ?? 1.6;
 	if (!baseline) captureBaseline();
-	const box = changed;
-	const frame = fitBox(box, basis, fovY, aspect, {
-		margin: .35,
+	const target = ctl.target.toArray(), distance = cam.position.distanceTo(ctl.target);
+	const maxDistance = baseline * 1.1, view = items.length ? viewNow() : null;
+	const seen = (at, d) => !view || itemsInView(items, at, d, basis, fovY, view);
+	let frame = changed ? fitBox(changed, basis, fovY, aspect, {
+		margin: .62,
 		minHalfHeight: baseline * Math.tan(fovY / 2) * .1,
-		maxDistance: baseline * 1.1
-	});
-	if (!needsRefocus(ctl.target.toArray(), cam.position.distanceTo(ctl.target), frame, box, basis, fovY, aspect)) return;
+		maxDistance
+	}) : {
+		center: target,
+		distance
+	};
+	if (view && !seen(frame.center, frame.distance)) {
+		const x = view.width * .1, y = view.height * .1;
+		frame = fitItems(changed ? [...items, {
+			box: changed,
+			pad: {
+				left: x,
+				right: x,
+				top: y,
+				bottom: y
+			}
+		}] : items, basis, fovY, view, frame.distance, Math.max(maxDistance, frame.distance));
+	}
+	if (seen(target, distance) && !(changed && needsRefocus(target, distance, frame, changed, basis, fovY, aspect))) return 0;
+	if (Math.hypot(...frame.center.map((c, i) => c - target[i])) < distance * .01 && Math.abs(frame.distance - distance) < distance * .01) return 0;
 	const center = ctl.target.clone().fromArray(frame.center);
 	const position = center.clone().sub(forward.clone().multiplyScalar(frame.distance));
 	const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 	document.querySelectorAll(".cam-btn.active").forEach((b) => b.classList.remove("active"));
-	animateCameraPose(position, center, reduced ? REDUCED_MS : MOVE_MS);
+	const ms = reduced ? REDUCED_MS : MOVE_MS;
+	animateCameraPose(position, center, ms);
+	return ms;
 }
 /** A drag or scroll on the 3D view is the user taking the camera: focus mode steps aside. */
 function watchUserCamera() {
@@ -15547,6 +15667,7 @@ function renderArray(el, _view, decorate) {
 		focusBox = boxOfPoints(lit);
 	}
 	let focusBox = null, focusTransition = "";
+	let wholeBox = null;
 	const planeText = el.axisLabels === "plane";
 	const cellTextPlanes = [];
 	const indexTextPlanes = [];
@@ -15839,6 +15960,14 @@ function renderArray(el, _view, decorate) {
 				focusTransition = sliderStateKey();
 			}
 			lastSliders = sliders;
+			if (el.focus === "always") wholeBox = boxOfPoints(n ? [0, n - 1].flatMap((i) => {
+				const c = centre(i), up = cellHeight() * .5 + (el.label ? pitch * .8 : 0);
+				return [[-pitch * .5, -cellHeight() * .5], [pitch * .5, up]].map(([x, y]) => dataToWorld([
+					c[0] + x,
+					c[1] + y,
+					c[2]
+				]));
+			}) : []);
 			updateTitle();
 			decoration?.resize(next);
 			if (connections.length) setCellLinks(el.id, evaluateLinkTargets(connections, cells.map(({ cell }) => cell.value), { exit: el.type === "stack" ? "none" : "flicker" }), connections.some((c) => c.pinned));
@@ -16020,13 +16149,24 @@ function renderArray(el, _view, decorate) {
 		titleLabel?.el.classList.toggle("array-title-symbol-hover", lit);
 	};
 	if (symbol) window.addEventListener("algebench:symbolhover", onSymbolHover);
-	const unregisterFocus = registerFocusSource(() => {
-		if (el.focus === false || animState.stopped || animState.hiddenByRemove || !glowMesh.visible || !focusBox) return null;
-		for (let part = mesh; part; part = part.parent) if (!part.visible) return null;
-		return focusTransition === sliderStateKey() ? focusBox : null;
-	});
+	const onView = () => {
+		if (animState.stopped || animState.hiddenByRemove) return false;
+		for (let part = mesh; part; part = part.parent) if (!part.visible) return false;
+		return true;
+	};
+	const unregisterFocus = registerFocusSource(() => el.focus !== false && glowMesh.visible && focusBox && onView() && focusTransition === sliderStateKey() ? focusBox : null);
+	const unregisterWhole = el.focus === "always" ? registerFocusItems(() => wholeBox && onView() ? [{
+		box: wholeBox,
+		pad: {
+			left: 12,
+			right: 12,
+			top: 12,
+			bottom: 12
+		}
+	}] : []) : null;
 	material.addEventListener("dispose", () => {
 		unregisterFocus();
+		unregisterWhole?.();
 		disposeHover?.();
 		glide?.dispose();
 		disposeSymbolHover?.();
@@ -48359,24 +48499,45 @@ function rectOf(points) {
 }
 var V3 = (p) => new THREE.Vector3(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
 /** A ref's place on screen, re-read each frame (the camera, the panels and the values move). */
-/** On screen: a tensor's cell, row, column or block; or an array's, dict's or graph's cells, boxed together. */
-function indexedRect(id, index) {
+/** In the world: the corners of a tensor's cell, row, column or block; or of an array's, dict's or graph's cells. */
+function indexedCorners(id, index) {
 	const tensor = objectTensorRegion(id);
 	if (tensor) {
 		const block = tensorBlock(index, tensor.rows, tensor.cols);
-		return block ? rectOf(tensor.corners(...block).map((c) => project(V3(c)))) : null;
+		return block ? tensor.corners(...block).map((c) => V3(c)) : null;
 	}
 	const cells = cellIndices(index);
 	if (!cells) return null;
 	const marks = objectChartMarks(id);
-	if (marks) return cells.every((i) => marks[i]) ? rectOf(cells.flatMap((i) => marks[i].corners.map((c) => project(V3(c))))) : null;
+	if (marks) return cells.every((i) => marks[i]) ? cells.flatMap((i) => marks[i].corners.map((c) => V3(c))) : null;
 	const points = [];
 	for (const i of cells) {
 		const at = objectCellAnchor(id, i);
 		if (!at) return null;
-		points.push(...at.corners.length ? at.corners.map((c) => project(V3(dataToWorld(c)))) : [project(V3(dataToWorld(at.position)))]);
+		points.push(...at.corners.length ? at.corners.map((c) => V3(dataToWorld(c))) : [V3(dataToWorld(at.position))]);
 	}
-	return rectOf(points);
+	return points;
+}
+/** The same on screen, boxed together. */
+function indexedRect(id, index) {
+	const corners = indexedCorners(id, index);
+	return corners && rectOf(corners.map((c) => project(c)));
+}
+var INDEXED = /^(.+?)\[([\d\s:,]+)\]$/;
+/** Where a ref is in the scene, seen now or not; null for what isn't in it (code, a panel's row, a note, a drawing). */
+function worldBox(ref) {
+	if (!ref || !onViewRef(ref) || /^(note|draw|row):/.test(ref) || ref === "caption" || objectLabelRow(ref)) return null;
+	const indexed = INDEXED.exec(ref);
+	let points = indexed ? indexedCorners(indexed[1], indexed[2]) ?? [] : objectWorldCorners(ref);
+	if (!points.length && !indexed) {
+		const at = objectWorldAnchor(ref);
+		if (at) points = [at];
+	}
+	return boxOfPoints(points.map((p) => [
+		p.x,
+		p.y,
+		p.z
+	]));
 }
 /**
 * The box of what an element reads, without its buttons: a label row ends in small Ask-AI, code and wire buttons
@@ -48565,7 +48726,7 @@ function resolveTarget$1(ref, part = "") {
 		return row && onScreen$1(row) ? part && textRect(row, part) || inkRect(row) : null;
 	}
 	const in3d = (r) => seenWithin(r, document.getElementById("viewport") ?? state.renderer?.domElement);
-	const indexed = /^(.+?)\[([\d\s:,]+)\]$/.exec(ref);
+	const indexed = INDEXED.exec(ref);
 	if (indexed) return in3d(indexedRect(indexed[1], indexed[2]));
 	const row = objectLabelRow(ref);
 	if (row) return onScreen$1(row) ? part && textRect(row, part) || inkRect(row) : null;
@@ -49267,6 +49428,35 @@ async function dragSliderTo(f, r) {
 	await sleep$1(350);
 }
 var notes = [];
+/**
+* What the camera keeps in view while it follows the changes (focus-camera.ts): the notes beside something in the
+* scene, what arrows and drawn links join there, and what the beat being played is about.
+*/
+var noteItems = /* @__PURE__ */ new WeakMap();
+var arrowRefs = /* @__PURE__ */ new WeakMap();
+var beatRefs = [];
+function focusItems() {
+	const up = notes.filter((n) => n.isConnected && !n.classList.contains("fading"));
+	const links = sketch?.el.isConnected && !sketch.el.classList.contains("fading") ? linksToView(sketch) : [], drawn = sketch?.items;
+	const refs = /* @__PURE__ */ new Set([
+		...beatRefs,
+		...up.flatMap((n) => arrowRefs.get(n) ?? []),
+		...links.flatMap((d) => [d.spec.start, d.spec.end].filter((x) => !!x && !drawn?.has(x)))
+	]);
+	const pad = {
+		left: 18,
+		right: 18,
+		top: 18,
+		bottom: 18
+	};
+	return [...up.map((n) => noteItems.get(n)?.() ?? null), ...[...refs].map((ref) => {
+		const box = worldBox(ref);
+		return box && {
+			box,
+			pad
+		};
+	})].filter((i) => !!i);
+}
 var board = [];
 var noteByText = /* @__PURE__ */ new Map();
 var noteKey = (t) => t.replace(/\s+/g, " ").trim();
@@ -49573,6 +49763,20 @@ function followAnchor(note, ref, side, w, h, at) {
 		dy = parseFloat(note.style.top) - p.y;
 		was = "";
 	});
+	noteItems.set(note, () => {
+		const box = note.classList.contains("boarded") ? null : worldBox(ref);
+		if (!box) return null;
+		const p = besideAt(new DOMRect(0, 0, 0, 0), side, w, h), x = p.x + dx, y = p.y + dy;
+		return {
+			box,
+			pad: {
+				left: Math.max(0, -x),
+				right: Math.max(0, x + w),
+				top: Math.max(0, -y),
+				bottom: Math.max(0, y + h)
+			}
+		};
+	});
 	const tick = () => {
 		if (!note.isConnected || note.classList.contains("fading") || note.classList.contains("boarded")) return;
 		const now = resolveTarget$1(ref);
@@ -49609,7 +49813,7 @@ function edgeToward(r, x, y, pad) {
 var reanchor = /* @__PURE__ */ new WeakMap();
 var arrowsFrom = /* @__PURE__ */ new WeakMap();
 var arrowEls = /* @__PURE__ */ new WeakMap();
-async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow", name = "", inCode = "", onCode = !!inCode, onView = false, onStruct = false) {
+async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow", name = "", inCode = "", onCode = !!inCode, onView = false, onStruct = false, joins = []) {
 	const side = Math.random() < .5 ? -1 : 1, jitter = [
 		Math.random() - .5,
 		Math.random() - .5,
@@ -49697,6 +49901,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 	if (!len) return;
 	notesLayer().append(svg);
 	notes.push(svg);
+	arrowRefs.set(svg, joins);
 	if (name) noteByText.set(noteKey(name), svg);
 	if (fromNote) {
 		arrowsFrom.set(fromNote, [...arrowsFrom.get(fromNote) ?? [], shape]);
@@ -50985,6 +51190,7 @@ function end(r) {
 	if (r !== run$2) return;
 	markPlaying(null);
 	playing = false;
+	beatRefs = [];
 	unhover();
 	document.body.classList.remove("ai-presenting");
 	spotlightBeat = false;
@@ -51007,6 +51213,13 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 	for (const [at, beat] of steps.entries()) {
 		alive(r);
 		const speaker = who(beat);
+		beatRefs = [
+			beat.target,
+			...beat.together ?? [],
+			beat.write ? beat.write_near : "",
+			beat.arrow_from,
+			beat.arrow_to
+		].filter((x) => !!x);
 		if (beat.frame >= 0) await dragSliderTo(beat.frame, r);
 		if (beat.slider?.startsWith("slider:") && typeof beat.slider_to === "number") await dragParamTo(beat.slider.slice(7), beat.slider_to, r);
 		spotlightBeat = !!beat.spotlight && !!beat.target && beat.mark !== "point";
@@ -51028,6 +51241,8 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 		}
 		if (beat.erase_draw?.includes(ANIMATION_ID)) closeAnimations();
 		if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
+		await focusNow();
+		alive(r);
 		const line = document.createElement("p");
 		line.className = "ai-present-line";
 		body.append(line);
@@ -51071,7 +51286,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 			const name = `arrow: ${beat.arrow_from || (note ? noteKey(beat.write ?? "") : beat.target)} -> ${beat.arrow_to}`;
 			const fromRef2 = beat.arrow_from || (note ? "" : beat.target), inCode = isCode(fromRef2) && isCode(beat.arrow_to) ? isCode(fromRef2, true) && isCode(beat.arrow_to, true) ? "lines" : "words" : "";
 			const fromView = beat.arrow_from ? onViewRef(beat.arrow_from) : note ? note.classList.contains("ai-on-view") : !beat.target || onViewRef(beat.target);
-			if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode, isCode(fromRef2) || isCode(beat.arrow_to) || !!note && isCode(beat.write_near || beat.target), fromView || onViewRef(beat.arrow_to), isStruct(fromRef2) || isStruct(beat.arrow_to) || !!note && isStruct(beat.write_near || beat.target));
+			if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode, isCode(fromRef2) || isCode(beat.arrow_to) || !!note && isCode(beat.write_near || beat.target), fromView || onViewRef(beat.arrow_to), isStruct(fromRef2) || isStruct(beat.arrow_to) || !!note && isStruct(beat.write_near || beat.target), [fromRef2, beat.arrow_to]);
 		};
 		const both = Promise.all([words, writing]).then(() => void 0);
 		both.catch(() => void 0);
@@ -51147,6 +51362,7 @@ function stopPresenting(voiceTaken = false) {
 	stopFetch?.();
 	markPlaying(null);
 	playing = false;
+	beatRefs = [];
 	unhover();
 	document.body.classList.remove("ai-presenting");
 	spotlightBeat = false;
@@ -51240,6 +51456,7 @@ function followAnimationCode() {
 	});
 }
 function setupPresenter() {
+	registerFocusItems(focusItems);
 	followAnimationCode();
 	const btn = document.getElementById("presenter-toggle-btn");
 	if (!btn) return;

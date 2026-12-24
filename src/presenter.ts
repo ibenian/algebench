@@ -25,12 +25,15 @@ import { compileExpr, evalExpr } from '/expr.js';
 import { setSliderValue } from '/sliders.js';
 import { navigateTo } from '/scene-loader.js';
 import { dataToWorld } from '/coords.js';
+import { focusNow, registerFocusItems } from '/focus-camera.js';
+import { boxOfPoints, type Box, type FocusItem, type Vec3 } from '/focus-frame.js';
 import { cellIndices, tensorBlock, tensorRows, about, short, MAX_CELLS } from '/presenter-refs.js';
 import { objectCellAnchor, objectChartMarks, objectTensorRegion, objectWorldCorners, objectWorldAnchor, objectLabelElement, objectLabelRow } from '/object-anchor.js';
 import { keyDelay } from '/code-assist-play.js';
 import { makeAiAskButton } from '/labels.js';
 import { labelAskMessage } from '/annotation-layout.js';
 import { LINKS, SHAPES, edgePoint, hullAround, layoutDrawing, shapeStroke, smoothPath, type DrawSpec, type Drawing, type Laid, type Point, type Rect } from '/drawing-layout.js';
+import type { Vector3 } from 'three';
 import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
 import { NO_FILE, codeForPresenter, codeView, illustrationsForPresenter, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
@@ -180,24 +183,38 @@ function rectOf(points: ({x: number; y: number} | null)[]): DOMRect | null {
 const V3 = (p: number[]) => new THREE.Vector3(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
 
 /** A ref's place on screen, re-read each frame (the camera, the panels and the values move). */
-/** On screen: a tensor's cell, row, column or block; or an array's, dict's or graph's cells, boxed together. */
-function indexedRect(id: string, index: string): DOMRect | null {
+/** In the world: the corners of a tensor's cell, row, column or block; or of an array's, dict's or graph's cells. */
+function indexedCorners(id: string, index: string): Vector3[] | null {
     const tensor = objectTensorRegion(id);
     if (tensor) {
         const block = tensorBlock(index, tensor.rows, tensor.cols);
-        return block ? rectOf(tensor.corners(...block).map(c => project(V3(c)))) : null;
+        return block ? tensor.corners(...block).map(c => V3(c)) : null;
     }
     const cells = cellIndices(index);
     if (!cells) return null;
     const marks = objectChartMarks(id);
-    if (marks) return cells.every(i => marks[i]) ? rectOf(cells.flatMap(i => marks[i]!.corners.map(c => project(V3(c))))) : null;
-    const points = [];
+    if (marks) return cells.every(i => marks[i]) ? cells.flatMap(i => marks[i]!.corners.map(c => V3(c))) : null;
+    const points: Vector3[] = [];
     for (const i of cells) {
         const at = objectCellAnchor(id, i);
         if (!at) return null;
-        points.push(...(at.corners.length ? at.corners.map(c => project(V3(dataToWorld(c as [number, number, number])))) : [project(V3(dataToWorld(at.position)))]));
+        points.push(...(at.corners.length ? at.corners.map(c => V3(dataToWorld(c as [number, number, number]))) : [V3(dataToWorld(at.position))]));
     }
-    return rectOf(points);
+    return points;
+}
+/** The same on screen, boxed together. */
+function indexedRect(id: string, index: string): DOMRect | null {
+    const corners = indexedCorners(id, index);
+    return corners && rectOf(corners.map(c => project(c)));
+}
+const INDEXED = /^(.+?)\[([\d\s:,]+)\]$/;
+/** Where a ref is in the scene, seen now or not; null for what isn't in it (code, a panel's row, a note, a drawing). */
+function worldBox(ref: string): Box | null {
+    if (!ref || !onViewRef(ref) || /^(note|draw|row):/.test(ref) || ref === 'caption' || objectLabelRow(ref)) return null;
+    const indexed = INDEXED.exec(ref);
+    let points = indexed ? indexedCorners(indexed[1]!, indexed[2]!) ?? [] : objectWorldCorners(ref);
+    if (!points.length && !indexed) { const at = objectWorldAnchor(ref);if (at) points = [at]; }
+    return boxOfPoints(points.map(p => [p.x, p.y, p.z] as Vec3));
 }
 
 /**
@@ -370,7 +387,7 @@ export function resolveTarget(ref: string, part = ''): DOMRect | null {
     // What is in the 3D view, only while the view is seen (not under a full-screen Code panel), and the part of it in view.
     // The view is its canvas and what floats on it (labels, buttons): those are over the canvas, not hiding it.
     const in3d = (r: DOMRect | null) => seenWithin(r, document.getElementById('viewport') ?? state.renderer?.domElement);
-    const indexed = /^(.+?)\[([\d\s:,]+)\]$/.exec(ref);
+    const indexed = INDEXED.exec(ref);
     if (indexed) return in3d(indexedRect(indexed[1]!, indexed[2]!));
     // A value shown as a row of a labels box: the row is where it is. Its 3D anchor is only where the box hangs, the
     // same for every row in it (and its bounds take in its wire), so it is asked first; `part` is the words in the row.
@@ -878,6 +895,22 @@ async function dragSliderTo(f: number, r: number) {
 // ── The scratchpad: lines typed over the view, as a presenter writes on the board ──
 
 let notes: Element[] = [];
+/**
+ * What the camera keeps in view while it follows the changes (focus-camera.ts): the notes beside something in the
+ * scene, what arrows and drawn links join there, and what the beat being played is about.
+ */
+const noteItems = new WeakMap<Element, () => FocusItem | null>(), arrowRefs = new WeakMap<Element, string[]>();
+let beatRefs: string[] = [];
+function focusItems(): FocusItem[] {
+    const up = notes.filter(n => n.isConnected && !n.classList.contains('fading'));
+    const links = sketch?.el.isConnected && !sketch.el.classList.contains('fading') ? linksToView(sketch) : [], drawn = sketch?.items;
+    const refs = new Set([...beatRefs, ...up.flatMap(n => arrowRefs.get(n) ?? []),
+        ...links.flatMap(d => [d.spec.start, d.spec.end].filter((x): x is string => !!x && !drawn?.has(x)))]);
+    // Room for a mark round it or an arrow's head at it.
+    const pad = {left: 18, right: 18, top: 18, bottom: 18};
+    return [...up.map(n => noteItems.get(n)?.() ?? null), ...[...refs].map(ref => { const box = worldBox(ref);return box && {box, pad}; })]
+        .filter((i): i is FocusItem => !!i);
+}
 // The board: notes sent to the top left, stacked like lines on a blackboard; erasing leaves them, the end clears them.
 let board: HTMLElement[] = [];
 // Each note by what was written, so a later beat can name it to wipe or to keep on the board.
@@ -1103,6 +1136,13 @@ function followAnchor(note: HTMLElement, ref: string, side: NoteSide, w: number,
         const p = besideAt(now, side, w, h);
         dx = parseFloat(note.style.left) - p.x;dy = parseFloat(note.style.top) - p.y;was = '';
     });
+    // How far it reaches past what it is beside, on each side.
+    noteItems.set(note, () => {
+        const box = note.classList.contains('boarded') ? null : worldBox(ref);
+        if (!box) return null;
+        const p = besideAt(new DOMRect(0, 0, 0, 0), side, w, h), x = p.x + dx, y = p.y + dy;
+        return {box, pad: {left: Math.max(0, -x), right: Math.max(0, x + w), top: Math.max(0, -y), bottom: Math.max(0, y + h)}};
+    });
     const tick = () => {
         if (!note.isConnected || note.classList.contains('fading') || note.classList.contains('boarded')) return;
         const now = resolveTarget(ref);
@@ -1136,7 +1176,7 @@ function edgeToward(r: DOMRect, x: number, y: number, pad: number): {x: number; 
 const reanchor = new WeakMap<HTMLElement, () => void>();
 const arrowsFrom = new WeakMap<Element, (() => void)[]>(), arrowEls = new WeakMap<Element, SVGSVGElement[]>();
 async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r: number, fromNote: Element | null = null, color = '', kind: 'arrow' | 'line' | 'both' = 'arrow', name = '',
-    inCode: 'lines' | 'words' | '' = '', onCode = !!inCode, onView = false, onStruct = false) {
+    inCode: 'lines' | 'words' | '' = '', onCode = !!inCode, onView = false, onStruct = false, joins: string[] = []) {
     // Its hand: which side it bows to, and its wobble, kept so a redraw is the same stroke, moved.
     const side = Math.random() < .5 ? -1 : 1, jitter = [Math.random() - .5, Math.random() - .5, Math.random() - .5, Math.random() - .5];
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');svg.classList.add('ai-arrow');
@@ -1188,7 +1228,7 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
     };
     const len = shape();
     if (!len) return;
-    notesLayer().append(svg);notes.push(svg);
+    notesLayer().append(svg);notes.push(svg);arrowRefs.set(svg, joins);
     if (name) noteByText.set(noteKey(name), svg);
     if (fromNote) { arrowsFrom.set(fromNote, [...(arrowsFrom.get(fromNote) ?? []), shape]);arrowEls.set(fromNote, [...(arrowEls.get(fromNote) ?? []), svg]); }
     // What it joins on the view moves as the scene plays, turns or is resized: put it in place again every frame
@@ -2100,7 +2140,7 @@ function begin(pause = true): number {
 function end(r: number) {
     if (r !== run) return;
     markPlaying(null);
-    playing = false;unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
+    playing = false;beatRefs = [];unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
     // What was written and drawn stays, its animation too: the presenter wipes it on a later walk-through when it's done with it.
 }
 
@@ -2118,6 +2158,8 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
     for (const [at, beat] of steps.entries()) {
         alive(r);
         const speaker = who(beat);
+        // Known before the run moves, so a camera following the changes frames them with it.
+        beatRefs = [beat.target, ...(beat.together ?? []), beat.write ? beat.write_near : '', beat.arrow_from, beat.arrow_to].filter((x): x is string => !!x);
         if (beat.frame >= 0) await dragSliderTo(beat.frame, r);
         if (beat.slider?.startsWith('slider:') && typeof beat.slider_to === 'number') await dragParamTo(beat.slider.slice(7), beat.slider_to, r);
         spotlightBeat = !!beat.spotlight && !!beat.target && beat.mark !== 'point';
@@ -2139,6 +2181,9 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         }
         if (beat.erase_draw?.includes(ANIMATION_ID)) closeAnimations();
         if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
+        // The camera, when it follows the changes, on all this beat shows before anything is placed on the view.
+        await focusNow();
+        alive(r);
         const line = document.createElement('p');line.className = 'ai-present-line';body.append(line);
         // A participant's line is tagged with its name, in its colour; its words go in a span of their own.
         let sayInto: HTMLElement = line;
@@ -2184,7 +2229,7 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             const fromView = beat.arrow_from ? onViewRef(beat.arrow_from) : note ? note.classList.contains('ai-on-view') : !beat.target || onViewRef(beat.target);
             if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to!), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode,
                 isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)), fromView || onViewRef(beat.arrow_to),
-                isStruct(fromRef2) || isStruct(beat.arrow_to) || (!!note && isStruct(beat.write_near || beat.target)));
+                isStruct(fromRef2) || isStruct(beat.arrow_to) || (!!note && isStruct(beat.write_near || beat.target)), [fromRef2, beat.arrow_to]);
         };
         const both = Promise.all([words, writing]).then(() => undefined);
         // A stop can end the beat before both settle (the mark's wait throws first): their Stopped is expected then.
@@ -2262,7 +2307,7 @@ function addReplay(body: HTMLElement, steps: Beat[], start: Start) {
 /** Stop a walk-through now: the pointer goes, and so does the voice; what it wrote and drew stays. */
 export function stopPresenting(voiceTaken = false) {
     if (!playing) return;
-    run++;stopFetch?.();markPlaying(null);playing = false;unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
+    run++;stopFetch?.();markPlaying(null);playing = false;beatRefs = [];unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
     // Another voice taking over silences this one itself; stopping speech here would stop that voice's stream too.
     if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 }
@@ -2342,6 +2387,7 @@ function followAnimationCode(): void {
 }
 
 export function setupPresenter(): void {
+    registerFocusItems(focusItems);
     followAnimationCode();
     const btn = document.getElementById('presenter-toggle-btn');
     if (!btn) return;

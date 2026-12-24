@@ -926,9 +926,9 @@ export type Element = {
    */
   stringQuotes?: boolean;
   /**
-   * ARRAY. Whether camera focus mode (the target toggle in the step player) follows this array's change highlights. Set false for arrays whose cells change on almost every step without being the point — e.g. status lines — so focus zooms onto what matters.
+   * ARRAY. Whether camera focus mode (the target toggle in the step player) follows this array's change highlights. Set false for arrays whose cells change on almost every step without being the point — e.g. status lines — so focus zooms onto what matters. Set 'always' for an array the changes are read against (the input string above a table of results): the whole of it stays in view whatever the camera follows.
    */
-  focus?: boolean;
+  focus?: true | false | 'always';
   /**
    * ARRAY / TENSOR / SYSTEM_DAG. Light up what changed when the scene's state changes (a slider or playback step), and let camera focus mode follow it. ARRAY (default true): a soft, breathing light around cells whose value changed. TENSOR (default false): the same light around cells whose value or text changed — opt in, since many tensors change wholesale when a slider moves. SYSTEM_DAG (default false): camera focus mode follows the pipes lit by activeExpr.
    */

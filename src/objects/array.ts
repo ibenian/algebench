@@ -19,7 +19,7 @@ import { createCellGlide } from '/objects/cell-glide.js';
 import { setCellLinks } from '/cell-links.js';
 import { compileLinkTargets, evaluateLinkTargets } from '/objects/link-targets.js';
 import { changeGlowMaterial, changeGlowGeometry, updateGlowUniforms, type GlowQuad } from '/objects/change-glow.js';
-import { registerFocusSource, sliderStateKey } from '/focus-camera.js';
+import { registerFocusItems, registerFocusSource, sliderStateKey } from '/focus-camera.js';
 import { boxOfPoints, type Box, type Vec3 } from '/focus-frame.js';
 import { createArrayPlaneText, clipArrayPlaneMirror } from '/objects/array-plane-text.js';
 import type { ArrayPlaneText } from '/objects/array-plane-text.js';
@@ -133,6 +133,8 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
         focusBox=boxOfPoints(lit);
     }
     let focusBox:Box|null=null,focusTransition='';
+    // focus: 'always': the whole array, its title included, stays in view while the camera follows other changes.
+    let wholeBox:Box|null=null;
     const planeText=el.axisLabels==='plane';
     const cellTextPlanes:ArrayPlaneText[]=[];
     const indexTextPlanes:ArrayPlaneText[]=[];
@@ -324,6 +326,8 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
             focusTransition=sliderStateKey();
         }
         lastSliders=sliders;
+        if(el.focus==='always')wholeBox=boxOfPoints(n?[0,n-1].flatMap(i=>{const c=centre(i),up=cellHeight()*.5+(el.label?pitch*.8:0);
+            return ([[-pitch*.5,-cellHeight()*.5],[pitch*.5,up]] as const).map(([x,y])=>dataToWorld([c[0]+x,c[1]+y,c[2]]) as Vec3);}):[]);
         updateTitle();
         decoration?.resize(next);
         if(connections.length){
@@ -449,14 +453,18 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
     };
     if(symbol)window.addEventListener('algebench:symbolhover',onSymbolHover);
     // Camera focus mode follows only what changed in the latest update; an older glow still on screen is not news.
-    const unregisterFocus = registerFocusSource(() => {
-        if (el.focus === false || animState.stopped || animState.hiddenByRemove || !glowMesh.visible || !focusBox) return null;
-        for (let part: Object3D | null = mesh; part; part=part.parent) if (!part.visible) return null;
-        return focusTransition === sliderStateKey() ? focusBox : null;
-    });
+    const onView = () => {
+        if (animState.stopped || animState.hiddenByRemove) return false;
+        for (let part: Object3D | null = mesh; part; part=part.parent) if (!part.visible) return false;
+        return true;
+    };
+    const unregisterFocus = registerFocusSource(() =>
+        el.focus !== false && glowMesh.visible && focusBox && onView() && focusTransition === sliderStateKey() ? focusBox : null);
+    const unregisterWhole = el.focus === 'always'
+        ? registerFocusItems(() => wholeBox && onView() ? [{box: wholeBox, pad: {left: 12, right: 12, top: 12, bottom: 12}}] : []) : null;
     // Shader/lifecycle resources follow the same registry as tensor boxes.
     material.addEventListener('dispose',()=>{
-        unregisterFocus();
+        unregisterFocus();unregisterWhole?.();
         disposeHover?.();glide?.dispose();
         disposeSymbolHover?.();disposeTitleHover?.();disposeValue?.();titleHit?.geometry.dispose();
         window.removeEventListener('algebench:symbolhover',onSymbolHover);

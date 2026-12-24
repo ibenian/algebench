@@ -1504,9 +1504,9 @@
           "description": "ARRAY. Draw string cells in double quotes (the default, as for a data structure holding strings). Set false when the cells are labels or status text rather than string values."
         },
         "focus": {
-          "type": "boolean",
+          "enum": [true, false, "always"],
           "default": true,
-          "description": "ARRAY. Whether camera focus mode (the target toggle in the step player) follows this array's change highlights. Set false for arrays whose cells change on almost every step without being the point — e.g. status lines — so focus zooms onto what matters."
+          "description": "ARRAY. Whether camera focus mode (the target toggle in the step player) follows this array's change highlights. Set false for arrays whose cells change on almost every step without being the point — e.g. status lines — so focus zooms onto what matters. Set 'always' for an array the changes are read against (the input string above a table of results): the whole of it stays in view whatever the camera follows."
         },
         "highlightStateChanges": {
           "type": "boolean",
