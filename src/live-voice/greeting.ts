@@ -10,11 +10,12 @@ const TELL = set('soyle soyler soylesene soyleyin soylemeni ilet iletir iletsene
     + 'say tell send write pass give greet');
 const FILLER = set('misin misiniz musun lutfen benden benim bizden bizim icin adima bir bi da ya hadi peki tamam evet simdi sonra tekrar istiyorum rica ediyorum e a ye ya te ta '
     + 'can could would you please to a the in on for me my from again now ok okay yes and i want');
-const CHAT = set('chat chate sohbet sohbete');
+/** "Çete" and the like are how speech recognition writes "chat'e". */
+const CHAT = set('chat chate cet cete sohbet sohbete');
 const EVERYONE: Readonly<Record<string, string>> = { herkese: 'Herkese selam!', hepsine: 'Herkese selam!', everyone: 'Hello, everyone!', everybody: 'Hello, everyone!' };
 
 /** Small letters without accents: what was heard is written with and without them. */
-const plain = (text: string) => (text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i').match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+export const plain = (text: string) => (text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i').match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
 
 /** Letters that one language's ear writes for another's: "Kritik" is Critic, "Prezenter" is Presenter. */
 const sound = (word: string) => word.replace(/ /g, '').replace(/ph/g, 'f').replace(/ck|[cq]/g, 'k').replace(/z/g, 's').replace(/w/g, 'v').replace(/y/g, 'i').replace(/(.)\1/g, '$1');
@@ -37,6 +38,16 @@ function heardAs(words: string, names: readonly string[]): string {
         return { name, off: n ? Math.min(...said.map(s => distance(s, n))) / n.length : 1 };
     }).sort((a, b) => a.off - b.off);
     return near[0] && near[0].off <= 0.25 && !(near[1] && near[1].off - near[0].off < 0.2) ? near[0].name : '';
+}
+
+/** The one these words name: '' for the chat, null when it is nobody clearly. `exact`: not merely like it. */
+export function addressee(words: string, names: readonly string[], exact = false): string | null {
+    if (!words) return null;
+    const name = names.find(n => new RegExp(`^${plain(n)}(?: ?[yn]?[aei])?$`, 'u').test(words));
+    if (name) return name;
+    // Speech recognition also writes "chat'e" as CT, Çete, Çite or Çatıya.
+    if (/^(?:ch?[aei]?ti?|sohbet)(?: ?[yn]?[aei])?$/.test(words)) return '';
+    return (exact || words.split(' ').length > 3 ? null : heardAs(words, names) || null);
 }
 
 /** Whom to greet and how. `name` is empty when it is a greeting to pass on but it is unclear to whom; `chat` when it is

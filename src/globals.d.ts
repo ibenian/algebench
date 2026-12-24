@@ -247,6 +247,8 @@ interface GeminiTTSAudioPlayer {
   _state: 'idle' | 'loading' | 'playing';
   /** Internal AudioContext; absent until the first play. */
   _ctx: AudioContext | null;
+  /** When, on that context's clock, the audio received so far ends. */
+  _scheduleEndTime: number;
   isPlaying(): boolean;
   isMuted(): boolean;
   getVolume(): number;
@@ -562,6 +564,7 @@ interface Window {
   /** Drop the reply being waited for and silence the voice (as Esc in the chat box). */
   algebenchStopReply?: () => boolean;
   algebenchTTSActive?: () => boolean;
+  algebenchSpeechLeft?: () => number | null;
   /** Whether state narration (step player) is on. */
   algebenchNarrating?: () => boolean;
   /** `owner` names who is speaking ('chat' by default): the others stop on 'algebench:voice'. `voice`: spoken as

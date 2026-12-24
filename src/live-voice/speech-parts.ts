@@ -1,7 +1,7 @@
 /** The spoken parts of a recording, the silence between them left out, so that what was said is passed on without the wait. */
 const WINDOW_S = 0.03;
 /** Louder than this is speech: the microphone's own noise and echo suppression leave the rest quieter. */
-const LOUD = 0.012;
+export const LOUD = 0.012;
 /** Shorter sounds are a cough or a click, or what is left of the app's own voice. */
 const MIN_SPEECH_S = 0.2;
 /** Kept around each part, so that no word loses its start or end. */

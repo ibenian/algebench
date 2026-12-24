@@ -14,7 +14,7 @@ function speechParts(samples, rate) {
 		const end = Math.min(samples.length, at + size);
 		let sum = 0;
 		for (let i = at; i < end; i++) sum += samples[i] ** 2;
-		if (Math.sqrt(sum / (end - at)) < LOUD) continue;
+		if (Math.sqrt(sum / (end - at)) < .012) continue;
 		const from = Math.max(0, at - pad), to = Math.min(samples.length, end + pad), last = parts.at(-1);
 		if (last && from <= last.to) {
 			last.to = to;
@@ -42,8 +42,12 @@ function speechParts(samples, rate) {
 * speech, and only then answers it. What is said while it is being given waits its turn behind it.
 *
 * When the learner said nothing meanwhile, the model can be given the last words the app spoke instead: only speech
-* wakes it from standby (a picture or a tone does not), and hearing a colleague finish is its cue to join in.
+* wakes it from standby (a picture or a tone does not), and hearing a colleague finish is its cue to join in. It
+* hears them as they sound when their end is known in advance (cueNow), otherwise a recording of them afterwards.
 */
+/** The learner has spoken once the microphone was loud for this long while held: less may be an echo of the app. */
+var SPOKE_MS = 600;
+var LISTEN_MS = 100;
 /** As loud as a voice at the microphone, whatever volume the app's own voice is set to. */
 var TAIL_PEAK = .5;
 var HeldMic = class {
@@ -58,6 +62,9 @@ var HeldMic = class {
 		this.recorder = null;
 		this.appRecorder = null;
 		this.cue = false;
+		this.listening = 0;
+		this.loudMs = 0;
+		this.cueing = [];
 		this.tail = /* @__PURE__ */ new Float32Array(0);
 		this.pending = /* @__PURE__ */ new Float32Array(0);
 		this.playing = null;
@@ -67,6 +74,8 @@ var HeldMic = class {
 		this.out = this.ctx.createMediaStreamDestination();
 		this.live = this.ctx.createGain();
 		this.ctx.createMediaStreamSource(mic).connect(this.live).connect(this.out);
+		this.ear = this.ctx.createAnalyser();
+		this.ctx.createMediaStreamSource(mic).connect(this.ear);
 		this.stream = this.out.stream;
 		this.ctx.resume();
 	}
@@ -74,13 +83,39 @@ var HeldMic = class {
 	hold(on, cue = false) {
 		if (on === this.held || this.closed) return;
 		this.held = on;
+		this.endCue();
+		clearInterval(this.listening);
 		this.cue = cue;
 		if (on) {
 			this.live.gain.value = 0;
 			this.playing?.stop();
 			if (!this.recorder) this.record();
 			this.recordApp();
+			this.loudMs = 0;
+			this.listening = window.setInterval(() => {
+				if (this.loud()) this.loudMs += LISTEN_MS;
+			}, LISTEN_MS);
 		} else if (!this.passing) this.passOn();
+	}
+	/** Let the model hear the app from now until it is done; false when it cannot, or the learner has spoken and is to
+	*  be answered instead. `volume`: the app's own, evened out here. */
+	cueNow(volume) {
+		const voice = this.appVoice?.();
+		if (!this.held || this.closed || !voice || !volume || this.loudMs >= SPOKE_MS) return false;
+		const source = this.ctx.createMediaStreamSource(voice), gain = this.ctx.createGain();
+		gain.gain.value = TAIL_PEAK / volume;
+		source.connect(gain).connect(this.out);
+		this.cueing = [source, gain];
+		return true;
+	}
+	endCue() {
+		for (const node of this.cueing) node.disconnect();
+		this.cueing = [];
+	}
+	loud() {
+		const samples = new Float32Array(this.ear.fftSize);
+		this.ear.getFloatTimeDomainData(samples);
+		return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) >= LOUD;
 	}
 	/** The app's last words once more: the model fell asleep as it was given them. */
 	repeatCue() {
@@ -92,6 +127,8 @@ var HeldMic = class {
 	}
 	close() {
 		this.closed = true;
+		clearInterval(this.listening);
+		this.endCue();
 		this.playing?.stop();
 		if (this.recorder?.state === "recording") this.recorder.stop();
 		this.recorder = null;
@@ -135,7 +172,7 @@ var HeldMic = class {
 		const recorder = this.appRecorder;
 		this.appRecorder = null;
 		if (!recorder || recorder.state !== "recording") return /* @__PURE__ */ new Float32Array(0);
-		const tail = (await this.finish(recorder)).slice(-3 * this.ctx.sampleRate);
+		const tail = (await this.finish(recorder)).slice(-2 * this.ctx.sampleRate);
 		const peak = tail.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 		return peak ? tail.map((v) => v * TAIL_PEAK / peak) : tail;
 	}
@@ -369,6 +406,10 @@ var LiveClient = class {
 	/** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
 	holdMic(on, cue = false) {
 		this.held?.hold(on, cue);
+	}
+	/** Let it hear the app's last words as they sound (HeldMic.cueNow). */
+	cueNow(volume) {
+		return this.held?.cueNow(volume) ?? false;
 	}
 	repeatCue() {
 		this.held?.repeatCue();

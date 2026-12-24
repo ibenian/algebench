@@ -33,6 +33,9 @@ export class Transcript {
     /** What was just heard is the app's own voice, not the learner. */
     byTeam(): void { const last = [...this.lines].reverse().find(l => l.who === 'Learner'); if (last) last.who = 'Team'; }
 
+    /** Whether this event is about the model's own words. */
+    isModel(event: LiveEvent): boolean { return [...this.lines].reverse().find(l => l.id === String(event.transcript_id ?? ''))?.who === 'You'; }
+
     did(text: string): void { this.lines.push({ id: '', who: 'Did', text }); this.version++; }
 
     all(): MemoryLine[] { return turns(this.lines.map(({ who, text, as }) => ({ who, text, ...(as ? { as } : {}) }))); }

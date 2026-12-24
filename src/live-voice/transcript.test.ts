@@ -34,6 +34,7 @@ test('the team is not the learner, and what was done is kept in its place', () =
     t.did('a = 7');
     t.add({ event_type: 'output.transcript.start', transcript_id: '2', source: 'user' });
     t.byTeam();
+    assert.equal(t.isModel({ event_type: 'output.transcript.delta', transcript_id: '2' }), false);
     t.add({ event_type: 'output.transcript.delta', transcript_id: '2', text: 'Look at this' });
     assert.equal(t.tail(), 'Learner: Set a to 7\nDid: a = 7\nTeam: Look at this');
 });

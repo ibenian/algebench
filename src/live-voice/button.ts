@@ -17,6 +17,7 @@ import { lessonText } from '/live-voice/app-context.js';
 import { LiveClient, type LiveSession, type LiveState } from '/live-voice/live-client.js';
 import { Readback } from '/live-voice/readback.js';
 import { Unheard, unheardCard } from '/live-voice/unheard.js';
+import { askRequest } from '/live-voice/ask.js';
 import { greetingRequest, onlyHello } from '/live-voice/greeting.js';
 import { Floor } from '/live-voice/floor.js';
 import { Silence } from '/live-voice/silence.js';
@@ -37,6 +38,12 @@ const NATURAL = 'natural';
 const NOTE_MS = 5_000;
 /** The learner has finished asking for a greeting to be passed on, once no more words come for this long. */
 const GREETING_MS = 1_500;
+/** The model hears this much of the end of what the app says: enough to wake it, and to see the words before it answers. */
+const CUE_S = 3.5;
+/** The model is mid-sentence while its words came no longer ago than this. */
+const WORD_MS = 800;
+/** The model's own call for what the page has just asked comes within this. */
+const ASKED_MS = 20_000;
 /** What is heard is written down a little after it was said. */
 const CUE_MS = 1_000;
 /** A picture sent this shortly before standby was not seen. */
@@ -206,6 +213,13 @@ export function setupLiveVoice(): void {
     const TEAM = ['chat', 'presenter', 'participant'];
     /** Until then what is heard is the team's last words, not the learner's. */
     let cueUntil = 0, fromTeam = false;
+    /** It is hearing them now, since then, while they still sound. */
+    let cueing = false, cueAt = 0;
+    /** The model's last word, and the start of what it is saying: Google does not say when it stops speaking. */
+    let wordAt = 0, utteranceAt = 0;
+    const drawCard = () => {
+        try { card = unheardCard(unheard.read()); } catch (e) { console.warn('[live voice] no picture of what was said:', e); }
+    };
     window.addEventListener('algebench:voice', e => {
         const { owner, text, speaker } = (e as CustomEvent<{ owner: string; text?: string; speaker?: string }>).detail;
         // `live`: the learner's own message, read out for them.
@@ -217,7 +231,7 @@ export function setupLiveVoice(): void {
         const jpeg = card, of = liveAt;
         card = '';
         const send = () => {
-            if (state !== 'live' || liveAt !== of || floor.taken || !client.showPicture(jpeg)) return false;
+            if (state !== 'live' || liveAt !== of || (floor.taken && !cueing) || !client.showPicture(jpeg)) return false;
             nextFrameAt = Date.now() + FRAME_GAP_MS;
             return true;
         };
@@ -250,6 +264,21 @@ export function setupLiveVoice(): void {
                 greeted = { name: '', at: 0 };
                 showNote(e instanceof Error ? e.message : String(e));
             });
+        }, GREETING_MS);
+    }
+
+    // "Ask the chat ..." (ask.ts): the model's own call for it, seconds later, is given the same answer.
+    let askTimer = 0, asked: { at: number; result: Promise<unknown> } | null = null;
+    function passQuestion(text: string): void {
+        clearTimeout(askTimer);
+        const ask = askRequest(text, voiceRoster().map(p => p.name)), of = liveAt;
+        if (!ask) return;
+        askTimer = window.setTimeout(() => {
+            if (state !== 'live' || liveAt !== of || !sendToChat) return;
+            tell('The app asked', `${ask.name || 'Chat'}: ${ask.question}`);
+            const result = Promise.resolve(sendToChat({ ...(ask.name ? { recipient: ask.name } : {}), prompt: ask.question }));
+            asked = { at: Date.now(), result };
+            result.catch((e: unknown) => { showNote(e instanceof Error ? e.message : String(e)); });
         }, GREETING_MS);
     }
 
@@ -378,15 +407,19 @@ export function setupLiveVoice(): void {
         if (type === 'output.audio.start' || type === 'output.audio.stop') { speaking = type.endsWith('start'); paint(); }
         if (type.startsWith('output.') || type === 'function_call') silence.broken(Date.now());
         const words = transcript.add(event);
+        if (type.startsWith('output.transcript.') && transcript.isModel(event)) {
+            if (type.endsWith('start')) utteranceAt = Date.now();
+            if (type.endsWith('delta')) wordAt = Date.now();
+        }
         if (words === '') {
             fromTeam = Date.now() < cueUntil;
             if (fromTeam) transcript.byTeam();
         }
         // The team's words are no request of the learner's.
         const learner = fromTeam ? undefined : words;
-        if (event.event_type === 'function_call' && event.name === 'send_to_chat') clearTimeout(greetingTimer);
-        if (learner !== undefined && state === 'live') passGreeting(learner);
-        if (learner === '') screenRequest.reset();
+        if (event.event_type === 'function_call' && event.name === 'send_to_chat') { clearTimeout(greetingTimer); clearTimeout(askTimer); }
+        if (learner !== undefined && state === 'live') { passGreeting(learner); passQuestion(learner); }
+        if (learner === '') { screenRequest.reset(); if (asked) asked.at = 0; }
         else if (learner && state === 'live' && !muted && !floor.taken) screenRequest.update(learner);
     }
 
@@ -409,7 +442,9 @@ export function setupLiveVoice(): void {
             nextFrameAt = autoAfter = 0;
             unheard.clear();
             card = '';
-            joinIn = fromTeam = false;
+            joinIn = fromTeam = cueing = false;
+            wordAt = utteranceAt = 0;
+            asked = null;
             shown = { jpeg: '', at: 0 };
             cueUntil = 0;
             queued = false;
@@ -497,18 +532,32 @@ export function setupLiveVoice(): void {
     }
 
     function tick(): void {
-        const now = Date.now(), before = floor.taken, tts = !!window.algebenchTTSActive?.();
+        const now = Date.now(), before = floor.taken, left = window.algebenchSpeechLeft?.() ?? null;
+        // Known to be over: no need to wait and see whether more comes.
+        const tts = !!window.algebenchTTSActive?.() && left !== 0;
         if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
         // A message passed on keeps the floor through the pause between it and its answer.
-        const other = floor.update(tts || !!handedOff, presenting(), speaking, now);
-        if (other !== before) {
-            client.setVolume(other ? 0 : 1);
-            if (!other && unheard.some) {
-                try { card = unheardCard(unheard.read()); } catch (e) { console.warn('[live voice] no picture of what was said:', e); }
+        const other = floor.update(tts || !!handedOff, presenting(), now - wordAt < WORD_MS && !(cueing && utteranceAt > cueAt), now);
+        if (other && !cueing && left && left <= CUE_S && joinIn && unheard.some && !window.algebenchChatStatus?.(1).working) {
+            const player = window._ensureTTSPlayer();
+            if (client.cueNow(!player || player.isMuted() ? 0 : player.getVolume())) {
+                cueing = true;
+                cueAt = now;
+                cueUntil = now + left * 1000 + CUE_MS;
+                drawCard();
             }
         }
-        if (card && !other && !asleep && now >= nextFrameAt) showUnheard();
-        if (other !== before) { client.holdMic(other, !other && joinIn && unheard.some); joinIn &&= other; }
+        if (other !== before) {
+            client.setVolume(other ? 0 : 1);
+            if (!other && unheard.some && !cueing) drawCard();
+        }
+        if (card && (!other || cueing) && !asleep && now >= nextFrameAt) showUnheard();
+        if (other !== before) {
+            // Not heard as they sounded, or slept through: a recording of the last words.
+            client.holdMic(other, !other && joinIn && unheard.some && !(cueing && !asleep));
+            joinIn &&= other;
+            cueing = false;
+        }
         // The model speaking, the chat answering or reading its answer aloud: the learner is waiting, not gone.
         // Speech the learner paused and left is silence.
         if (speaking || (other && !window.algebenchIsTTSPaused()) || window.algebenchChatStatus?.(1).working) silence.broken(now);
@@ -553,6 +602,11 @@ export function setupLiveVoice(): void {
             liveState: () => ({ waiting: floor.taken, muted, asleep, speaking: speaking && !handedOff }) }));
         sendToChat = tools.send_to_chat;
         tools.send_to_chat = args => {
+            if (asked && Date.now() - asked.at < ASKED_MS) {
+                const { result } = asked;
+                asked = null;
+                return result;
+            }
             const same = Date.now() - greeted.at < GREETED_MS && (args.recipient ?? '') === greeted.name && onlyHello(args.prompt);
             if (!same) return sendToChat!(args);
             greeted = { name: '', at: 0 };

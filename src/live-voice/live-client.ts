@@ -130,6 +130,9 @@ export class LiveClient {
     /** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
     holdMic(on: boolean, cue = false): void { this.held?.hold(on, cue); }
 
+    /** Let it hear the app's last words as they sound (HeldMic.cueNow). */
+    cueNow(volume: number): boolean { return this.held?.cueNow(volume) ?? false; }
+
     repeatCue(): void { this.held?.repeatCue(); }
 
     /** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */

@@ -2330,6 +2330,15 @@ window.algebenchTTSActive = function(): boolean {
     return Date.now() - ttsLastHeard < TTS_GAP_MS;
 };
 
+/** Seconds until the speech now sounding is over, 0 when it is; null while that is not known: it is still arriving, or
+ *  more of it follows. */
+window.algebenchSpeechLeft = function(): number | null {
+    const p = _ensureTTSPlayer();
+    if (ttsAbortController || ttsPausedByUser || preparedSpeech.size) return null;
+    if (!p?._ctx || !p.isPlaying()) return 0;
+    return Math.max(0, p._scheduleEndTime - p._ctx.currentTime);
+};
+
 function stopLocalSpeech() {
     ++ttsRequestId;
     ttsPausedByUser = false;

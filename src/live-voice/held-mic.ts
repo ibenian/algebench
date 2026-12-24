@@ -4,14 +4,17 @@
  * speech, and only then answers it. What is said while it is being given waits its turn behind it.
  *
  * When the learner said nothing meanwhile, the model can be given the last words the app spoke instead: only speech
- * wakes it from standby (a picture or a tone does not), and hearing a colleague finish is its cue to join in.
+ * wakes it from standby (a picture or a tone does not), and hearing a colleague finish is its cue to join in. It
+ * hears them as they sound when their end is known in advance (cueNow), otherwise a recording of them afterwards.
  */
-import { speechParts } from '/live-voice/speech-parts.js';
+import { LOUD, speechParts } from '/live-voice/speech-parts.js';
 
 /** At most this much of what was said is passed on, the latest: it takes as long to hear as it took to say. */
 const MAX_S = 45;
 /** The end of what the app said: enough to wake the model and to be heard as speech, short enough not to be waited for. */
-const TAIL_S = 3;
+const TAIL_S = 2;
+/** The learner has spoken once the microphone was loud for this long while held: less may be an echo of the app. */
+const SPOKE_MS = 600, LISTEN_MS = 100;
 /** As loud as a voice at the microphone, whatever volume the app's own voice is set to. */
 const TAIL_PEAK = 0.5;
 
@@ -24,6 +27,10 @@ export class HeldMic {
     private recorder: MediaRecorder | null = null;
     private appRecorder: MediaRecorder | null = null;
     private cue = false;
+    private readonly ear: AnalyserNode;
+    private listening = 0;
+    private loudMs = 0;
+    private cueing: AudioNode[] = [];
     private tail: Float32Array = new Float32Array(0);
     private pending = new Float32Array(0);
     private playing: AudioBufferSourceNode | null = null;
@@ -38,6 +45,8 @@ export class HeldMic {
         this.out = this.ctx.createMediaStreamDestination();
         this.live = this.ctx.createGain();
         this.ctx.createMediaStreamSource(mic).connect(this.live).connect(this.out);
+        this.ear = this.ctx.createAnalyser();
+        this.ctx.createMediaStreamSource(mic).connect(this.ear);
         this.stream = this.out.stream;
         void this.ctx.resume();
     }
@@ -46,6 +55,8 @@ export class HeldMic {
     hold(on: boolean, cue = false): void {
         if (on === this.held || this.closed) return;
         this.held = on;
+        this.endCue();
+        clearInterval(this.listening);
         this.cue = cue;
         if (on) {
             this.live.gain.value = 0;
@@ -53,7 +64,32 @@ export class HeldMic {
             this.playing?.stop();
             if (!this.recorder) this.record();
             this.recordApp();
+            this.loudMs = 0;
+            this.listening = window.setInterval(() => { if (this.loud()) this.loudMs += LISTEN_MS; }, LISTEN_MS);
         } else if (!this.passing) void this.passOn();
+    }
+
+    /** Let the model hear the app from now until it is done; false when it cannot, or the learner has spoken and is to
+     *  be answered instead. `volume`: the app's own, evened out here. */
+    cueNow(volume: number): boolean {
+        const voice = this.appVoice?.();
+        if (!this.held || this.closed || !voice || !volume || this.loudMs >= SPOKE_MS) return false;
+        const source = this.ctx.createMediaStreamSource(voice), gain = this.ctx.createGain();
+        gain.gain.value = TAIL_PEAK / volume;
+        source.connect(gain).connect(this.out);
+        this.cueing = [source, gain];
+        return true;
+    }
+
+    private endCue(): void {
+        for (const node of this.cueing) node.disconnect();
+        this.cueing = [];
+    }
+
+    private loud(): boolean {
+        const samples = new Float32Array(this.ear.fftSize);
+        this.ear.getFloatTimeDomainData(samples);
+        return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) >= LOUD;
     }
 
     /** The app's last words once more: the model fell asleep as it was given them. */
@@ -67,6 +103,8 @@ export class HeldMic {
 
     close(): void {
         this.closed = true;
+        clearInterval(this.listening);
+        this.endCue();
         this.playing?.stop();
         if (this.recorder?.state === 'recording') this.recorder.stop();
         this.recorder = null;

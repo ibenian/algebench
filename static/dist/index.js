@@ -38689,10 +38689,10 @@ function callArrowPath(x, y1, y2, depth) {
 }
 /** Bow left by `reach`, then run straight into x for the last LEAD px, so the arrowhead points level at the number. */
 function arc(x, y1, y2, reach) {
-	const tip = x - LEAD;
+	const tip = x - LEAD$1;
 	return `M ${x} ${y1} C ${x - reach} ${y1}, ${tip - reach} ${y2}, ${tip} ${y2} L ${x} ${y2}`;
 }
-var LEAD = 7;
+var LEAD$1 = 7;
 /** Every distinct move between lines in a run's sequence of executing lines, in order of first appearance. */
 function lineTransitions(sequence) {
 	const seen = /* @__PURE__ */ new Set(), out = [];
@@ -64212,7 +64212,7 @@ function remapMarks(marks, before, after) {
 * The code canvas's layer: the agent's marks painted over Type along's editor, scrolling with the code. It follows
 * the code as it changes and is drawn afresh at another font size. See code-canvas-core.ts for what marks are.
 */
-var WORD_MS = 16;
+var WORD_MS$1 = 16;
 var INKS = /* @__PURE__ */ new Set([
 	"yellow",
 	"red",
@@ -64340,7 +64340,7 @@ function createCodeCanvas(o) {
 					await o.hand.moveTo(b.left, b.top + b.height / 2, words);
 					for (let c = 1; c <= whole.length; c++) {
 						words.textContent = whole.slice(0, c);
-						await new Promise((res) => window.setTimeout(res, WORD_MS));
+						await new Promise((res) => window.setTimeout(res, WORD_MS$1));
 						if (!live()) return o.hand.done();
 					}
 				}
@@ -67800,6 +67800,14 @@ window.algebenchTTSActive = function() {
 		return true;
 	}
 	return Date.now() - ttsLastHeard < TTS_GAP_MS;
+};
+/** Seconds until the speech now sounding is over, 0 when it is; null while that is not known: it is still arriving, or
+*  more of it follows. */
+window.algebenchSpeechLeft = function() {
+	const p = _ensureTTSPlayer();
+	if (ttsAbortController || ttsPausedByUser || preparedSpeech.size) return null;
+	if (!p?._ctx || !p.isPlaying()) return 0;
+	return Math.max(0, p._scheduleEndTime - p._ctx.currentTime);
 };
 function stopLocalSpeech() {
 	++ttsRequestId;
@@ -77352,7 +77360,8 @@ var HELLO = {
 };
 var TELL = set("soyle soyler soylesene soyleyin soylemeni ilet iletir iletsene iletmeni yaz yazar yazsana gonder gonderir gondersene yolla yollar ver verir de der selamla say tell send write pass give greet");
 var FILLER = set("misin misiniz musun lutfen benden benim bizden bizim icin adima bir bi da ya hadi peki tamam evet simdi sonra tekrar istiyorum rica ediyorum e a ye ya te ta can could would you please to a the in on for me my from again now ok okay yes and i want");
-var CHAT = set("chat chate sohbet sohbete");
+/** "Çete" and the like are how speech recognition writes "chat'e". */
+var CHAT = set("chat chate cet cete sohbet sohbete");
 var EVERYONE = {
 	herkese: "Herkese selam!",
 	hepsine: "Herkese selam!",
@@ -77383,6 +77392,14 @@ function heardAs(words, names) {
 		};
 	}).sort((a, b) => a.off - b.off);
 	return near[0] && near[0].off <= .25 && !(near[1] && near[1].off - near[0].off < .2) ? near[0].name : "";
+}
+/** The one these words name: '' for the chat, null when it is nobody clearly. `exact`: not merely like it. */
+function addressee(words, names, exact = false) {
+	if (!words) return null;
+	const name = names.find((n) => new RegExp(`^${plain(n)}(?: ?[yn]?[aei])?$`, "u").test(words));
+	if (name) return name;
+	if (/^(?:ch?[aei]?ti?|sohbet)(?: ?[yn]?[aei])?$/.test(words)) return "";
+	return exact || words.split(" ").length > 3 ? null : heardAs(words, names) || null;
 }
 /** Whom to greet and how. `name` is empty when it is a greeting to pass on but it is unclear to whom; `chat` when it is
 *  for the chat or for everyone. Null when the words are anything else. */
@@ -77431,6 +77448,51 @@ function greetingRequest(text, names) {
 }
 /** A message that is only a greeting. */
 var onlyHello = (text) => typeof text === "string" && Object.hasOwn(HELLO, plain(text));
+//#endregion
+//#region src/live-voice/ask.ts
+/**
+* "Ask the chat ..." said to the live voice, sent by the page itself: the model gets there seconds later, after saying
+* that it is about to. Only the plain form, with the question after the request; anything else is left to the model.
+*/
+var ASK = new Set("sor sorar sorsana sorabilir".split(" "));
+/** Between the request and the question. */
+var LINK = new Set("misin misiniz lutfen bir bi sunu su bakalim benim icin".split(" "));
+/** Said before the request without changing it. */
+var LEAD = new Set("lutfen simdi hadi peki tamam evet ya bir bi sen ok okay please now yes can could would you".split(" "));
+/** `name` is empty for the chat itself. The question is in the learner's own words. */
+function askRequest(text, names) {
+	const words = [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({
+		word: plain(m[0]),
+		at: m.index,
+		end: m.index + m[0].length
+	}));
+	const verb = words.findIndex((w, i) => i < 9 && (ASK.has(w.word) || w.word === "ask"));
+	if (verb < 0) return null;
+	let to, from;
+	if (words[verb].word === "ask") {
+		if (!words.slice(0, verb).every((w) => LEAD.has(w.word))) return null;
+		const start = words[verb + 1]?.word === "the" ? verb + 2 : verb + 1;
+		let n = 3;
+		while (n && addressee(words.slice(start, start + n).map((w) => w.word).join(" "), names, true) === null) n--;
+		if (!n) return null;
+		to = words.slice(start, start + n).map((w) => w.word);
+		from = start + n;
+	} else {
+		let start = 0;
+		while (start < verb && LEAD.has(words[start].word)) start++;
+		to = words.slice(start, verb).map((w) => w.word);
+		while (to.length && LINK.has(to.at(-1))) to.pop();
+		from = verb + 1;
+		while (from < words.length && LINK.has(words[from].word)) from++;
+	}
+	const name = addressee(to.join(" "), names);
+	if (name === null || words.length - from < 2) return null;
+	const question = text.slice(words[from].at).trim();
+	return {
+		name,
+		question: question[0].toLocaleUpperCase() + question.slice(1)
+	};
+}
 //#endregion
 //#region src/live-voice/floor.ts
 /**
@@ -77736,6 +77798,10 @@ var Transcript = class {
 		const last = [...this.lines].reverse().find((l) => l.who === "Learner");
 		if (last) last.who = "Team";
 	}
+	/** Whether this event is about the model's own words. */
+	isModel(event) {
+		return [...this.lines].reverse().find((l) => l.id === String(event.transcript_id ?? ""))?.who === "You";
+	}
 	did(text) {
 		this.lines.push({
 			id: "",
@@ -77773,6 +77839,12 @@ var NATURAL = "natural";
 var NOTE_MS = 5e3;
 /** The learner has finished asking for a greeting to be passed on, once no more words come for this long. */
 var GREETING_MS = 1500;
+/** The model hears this much of the end of what the app says: enough to wake it, and to see the words before it answers. */
+var CUE_S = 3.5;
+/** The model is mid-sentence while its words came no longer ago than this. */
+var WORD_MS = 800;
+/** The model's own call for what the page has just asked comes within this. */
+var ASKED_MS = 2e4;
 /** What is heard is written down a little after it was said. */
 var CUE_MS = 1e3;
 /** A picture sent this shortly before standby was not seen. */
@@ -77961,6 +78033,17 @@ function setupLiveVoice() {
 	];
 	/** Until then what is heard is the team's last words, not the learner's. */
 	let cueUntil = 0, fromTeam = false;
+	/** It is hearing them now, since then, while they still sound. */
+	let cueing = false, cueAt = 0;
+	/** The model's last word, and the start of what it is saying: Google does not say when it stops speaking. */
+	let wordAt = 0, utteranceAt = 0;
+	const drawCard = () => {
+		try {
+			card = unheardCard(unheard.read());
+		} catch (e) {
+			console.warn("[live voice] no picture of what was said:", e);
+		}
+	};
 	window.addEventListener("algebench:voice", (e) => {
 		const { owner, text, speaker } = e.detail;
 		if (state !== "live" || !text || owner === "live") return;
@@ -77971,7 +78054,7 @@ function setupLiveVoice() {
 		const jpeg = card, of = liveAt;
 		card = "";
 		const send = () => {
-			if (state !== "live" || liveAt !== of || floor.taken || !client.showPicture(jpeg)) return false;
+			if (state !== "live" || liveAt !== of || floor.taken && !cueing || !client.showPicture(jpeg)) return false;
 			nextFrameAt = Date.now() + FRAME_GAP_MS;
 			return true;
 		};
@@ -78013,6 +78096,27 @@ function setupLiveVoice() {
 					name: "",
 					at: 0
 				};
+				showNote(e instanceof Error ? e.message : String(e));
+			});
+		}, GREETING_MS);
+	}
+	let askTimer = 0, asked = null;
+	function passQuestion(text) {
+		clearTimeout(askTimer);
+		const ask = askRequest(text, voiceRoster().map((p) => p.name)), of = liveAt;
+		if (!ask) return;
+		askTimer = window.setTimeout(() => {
+			if (state !== "live" || liveAt !== of || !sendToChat) return;
+			tell("The app asked", `${ask.name || "Chat"}: ${ask.question}`);
+			const result = Promise.resolve(sendToChat({
+				...ask.name ? { recipient: ask.name } : {},
+				prompt: ask.question
+			}));
+			asked = {
+				at: Date.now(),
+				result
+			};
+			result.catch((e) => {
 				showNote(e instanceof Error ? e.message : String(e));
 			});
 		}, GREETING_MS);
@@ -78156,15 +78260,27 @@ function setupLiveVoice() {
 		}
 		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
 		const words = transcript.add(event);
+		if (type.startsWith("output.transcript.") && transcript.isModel(event)) {
+			if (type.endsWith("start")) utteranceAt = Date.now();
+			if (type.endsWith("delta")) wordAt = Date.now();
+		}
 		if (words === "") {
 			fromTeam = Date.now() < cueUntil;
 			if (fromTeam) transcript.byTeam();
 		}
 		const learner = fromTeam ? void 0 : words;
-		if (event.event_type === "function_call" && event.name === "send_to_chat") clearTimeout(greetingTimer);
-		if (learner !== void 0 && state === "live") passGreeting(learner);
-		if (learner === "") screenRequest.reset();
-		else if (learner && state === "live" && !muted && !floor.taken) screenRequest.update(learner);
+		if (event.event_type === "function_call" && event.name === "send_to_chat") {
+			clearTimeout(greetingTimer);
+			clearTimeout(askTimer);
+		}
+		if (learner !== void 0 && state === "live") {
+			passGreeting(learner);
+			passQuestion(learner);
+		}
+		if (learner === "") {
+			screenRequest.reset();
+			if (asked) asked.at = 0;
+		} else if (learner && state === "live" && !muted && !floor.taken) screenRequest.update(learner);
 	}
 	function onState(next, reason) {
 		const was = state;
@@ -78185,7 +78301,9 @@ function setupLiveVoice() {
 			nextFrameAt = autoAfter = 0;
 			unheard.clear();
 			card = "";
-			joinIn = fromTeam = false;
+			joinIn = fromTeam = cueing = false;
+			wordAt = utteranceAt = 0;
+			asked = null;
 			shown = {
 				jpeg: "",
 				at: 0
@@ -78280,21 +78398,28 @@ function setupLiveVoice() {
 		}
 	}
 	function tick() {
-		const now = Date.now(), before = floor.taken, tts = !!window.algebenchTTSActive?.();
+		const now = Date.now(), before = floor.taken, left = window.algebenchSpeechLeft?.() ?? null;
+		const tts = !!window.algebenchTTSActive?.() && left !== 0;
 		if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
-		const other = floor.update(tts || !!handedOff, presenting(), speaking, now);
-		if (other !== before) {
-			client.setVolume(other ? 0 : 1);
-			if (!other && unheard.some) try {
-				card = unheardCard(unheard.read());
-			} catch (e) {
-				console.warn("[live voice] no picture of what was said:", e);
+		const other = floor.update(tts || !!handedOff, presenting(), now - wordAt < WORD_MS && !(cueing && utteranceAt > cueAt), now);
+		if (other && !cueing && left && left <= CUE_S && joinIn && unheard.some && !window.algebenchChatStatus?.(1).working) {
+			const player = window._ensureTTSPlayer();
+			if (client.cueNow(!player || player.isMuted() ? 0 : player.getVolume())) {
+				cueing = true;
+				cueAt = now;
+				cueUntil = now + left * 1e3 + CUE_MS;
+				drawCard();
 			}
 		}
-		if (card && !other && !asleep && now >= nextFrameAt) showUnheard();
 		if (other !== before) {
-			client.holdMic(other, !other && joinIn && unheard.some);
+			client.setVolume(other ? 0 : 1);
+			if (!other && unheard.some && !cueing) drawCard();
+		}
+		if (card && (!other || cueing) && !asleep && now >= nextFrameAt) showUnheard();
+		if (other !== before) {
+			client.holdMic(other, !other && joinIn && unheard.some && !(cueing && !asleep));
 			joinIn &&= other;
+			cueing = false;
 		}
 		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (!pending && now >= autoAfter && focusTarget() !== "typealong" && watch.due(view(), now)) {
@@ -78364,6 +78489,11 @@ function setupLiveVoice() {
 		}));
 		sendToChat = tools.send_to_chat;
 		tools.send_to_chat = (args) => {
+			if (asked && Date.now() - asked.at < ASKED_MS) {
+				const { result } = asked;
+				asked = null;
+				return result;
+			}
 			if (!(Date.now() - greeted.at < GREETED_MS && (args.recipient ?? "") === greeted.name && onlyHello(args.prompt))) return sendToChat(args);
 			greeted = {
 				name: "",
