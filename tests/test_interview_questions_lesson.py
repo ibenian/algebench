@@ -175,7 +175,8 @@ def test_code_derivations_end_on_their_target():
                                              'course-scan-to-kahn', 'rl-fixed-to-log', 'rl-log-to-counter',
                                              'ni-search-to-sink', 'ni-recursion-to-queue', 'ni-fixed-to-growing',
                                              'sz-two-lists-to-markers', 'sz-depth-to-levels', 'sz-search-tree', 'sz-binary-to-nary',
-                                             'wb-remember', 'wb-recursion-to-table', 'wb-look-back-less', 'wb-set-to-trie', 'wb-yes-to-sentences'}
+                                             'wb-remember', 'wb-recursion-to-table', 'wb-look-back-less', 'wb-set-to-trie', 'wb-yes-to-sentences',
+                                             'mw-starts-to-window', 'mw-shortest-to-longest', 'mw-any-to-fixed', 'mw-unique-to-k'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -188,7 +189,7 @@ def test_alternatives_groups_name_real_functions():
     lesson = json.loads(build.render())
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
-    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break'}
+    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break', 'min-window', 'longest-window'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:
@@ -277,3 +278,29 @@ def test_word_break_is_quick_where_the_plain_recursion_is_not():
     for source, name in wb.YES_NO[1:]:
         assert wb.function(source, name)(s, words) is False, name
     assert wb.function(wb.ALL_SOURCE, 'word_break_all')(s, words) == []
+
+
+def test_window_versions_agree_with_a_plain_search_on_every_short_string():
+    from collections import Counter
+    from itertools import product
+    mw = load('min_window')
+    brute, window = mw.function(mw.BRUTE_SOURCE, 'min_window_brute'), mw.function(mw.SOURCE, 'min_window')
+    unique, anagrams = mw.function(mw.LONGEST_SOURCE, 'longest_unique'), mw.function(mw.FIXED_SOURCE, 'find_anagrams')
+    distinct = mw.function(mw.DISTINCT_SOURCE, 'longest_k_distinct')
+    targets = [''.join(p) for n in range(1, 4) for p in product('abc', repeat=n)]
+    for s in (''.join(p) for n in range(7) for p in product('abc', repeat=n)):
+        pieces = [s[i:j] for i in range(len(s)) for j in range(i + 1, len(s) + 1)]       # by start, then by end
+        assert unique(s) == max((len(w) for w in pieces if len(set(w)) == len(w)), default=0), s
+        for k in range(4):
+            assert distinct(s, k) == max((len(w) for w in pieces if len(set(w)) <= k), default=0), (s, k)
+        for t in targets:
+            covering = [w for w in pieces if all(w.count(ch) >= n for ch, n in Counter(t).items())]
+            want = min(covering, key=len, default='')       # the first of the shortest
+            assert window(s, t) == brute(s, t) == want, (s, t)
+            assert anagrams(s, t) == [i for i in range(len(s) - len(t) + 1) if sorted(s[i:i + len(t)]) == sorted(t)], (s, t)
+
+
+def test_the_first_covering_window_never_ends_earlier():
+    mw = load('min_window')
+    assert mw.ENDS == [5, 10, 10, 10, 10, 10, 12, 12, 12, 12]       # what the insight step says of the bars
+    assert mw.window_trace()[-1]['moves'] <= 2 * mw.N

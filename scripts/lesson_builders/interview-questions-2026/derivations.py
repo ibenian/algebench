@@ -11,6 +11,7 @@ import re
 import course_schedule
 import lfu_cache
 import lru_cache
+import min_window
 import number_of_islands
 import rate_limiter
 import serialize_tree
@@ -103,6 +104,9 @@ def code_derivations():
     wb_memo, wb_table, wb_longest, wb_trie, wb_all = (top_code(source, name) for source, name in (
         (word_break.MEMO_SOURCE, 'word_break_memo'), (word_break.SOURCE, 'word_break'), (word_break.LONGEST_SOURCE, 'word_break_longest'),
         (word_break.TRIE_SOURCE, 'word_break_trie'), (word_break.ALL_SOURCE, 'word_break_all')))
+    mw, mw_longest, mw_fixed, mw_distinct = (top_code(source, name) for source, name in (
+        (min_window.SOURCE, 'min_window'), (min_window.LONGEST_SOURCE, 'longest_unique'),
+        (min_window.FIXED_SOURCE, 'find_anagrams'), (min_window.DISTINCT_SOURCE, 'longest_k_distinct')))
     islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
     islands_union = top_code(number_of_islands.UNION_SOURCE, 'num_islands2')
     return [
@@ -434,6 +438,88 @@ def code_derivations():
                     'The learner tells one empty sentence from no sentences.',
                     'the last row, position 10', 'all-sentences', 'word-break')),
                 step('write-it', 'Write it with lists', 'found collects each word joined to each sentence of the rest, with a space only when something follows. The cache still helps: "dog" is worked out once for both sentences.', code=wb_all),
+            ],
+        },
+        {
+            'id': 'mw-starts-to-window', 'title': 'Slide one window', 'intent': 'optimize',
+            'from': {'file': 'mw-brute', 'function': 'min_window_brute'}, 'to': {'file': 'mw', 'function': 'min_window'},
+            'description': 'The brute force starts again from every start and counts every window from scratch: O(n³) at worst. But the first end that covers t never moves back when the start moves on, and one letter in or out changes one count. So one window slides over the string once: O(n + m).',
+            'concepts': ['dsa.minimum-window-substring', 'dsa.sliding-window', 'dsa.frequency-count', 'cs.amortized-analysis'],
+            'steps': [
+                step('ends-never-back', 'Look at where the windows end', 'From each start, where does the first window that covers t end? Can that end ever move back?', leap=leap(
+                    'Never. The ends are 5, 10, 10, …, 12: when the start moves on, the end stays or moves on too.',
+                    'If s[left + 1..r] covers t, then s[left..r] does as well, for it has one letter more. So the first end for left is at or before the first end for left + 1.',
+                    'When you drop the first letter of a window, could a shorter end be enough?',
+                    'The learner says why the right end can stay where it is when left moves on.',
+                    'the right ends of the bars', 'insight', 'sliding-window')),
+                step('change-one-count', 'Stop counting from scratch', 'Two neighbouring windows differ in one letter. Keep need[c], how many more c the window needs: a letter that comes in lowers it by one, a letter that goes out raises it by one. Below 0 means some to spare.'),
+                step('one-number', 'Know at once whether t is covered', 'need has a count per letter. How can you tell that nothing is lacking without going through all of them?', leap=leap(
+                    'Keep missing, how many letters of t are lacking in all. It changes only when a letter was needed.',
+                    'A letter that comes in helps only if its need is above 0; one that goes out hurts only if its need is above 0 afterwards. All others leave missing as it is.',
+                    'When does taking a B bring the window closer to covering t, and when not?',
+                    'The learner says missing goes down only while the letter is needed, and gives the second B as one that does not count.',
+                    'the second B, at 9', 'optimal', 'sliding-window')),
+                step('record-then-drop', 'Record, then drop', 'When nothing is missing the window counts, so compare its length first and only then drop its left letter. Go on for as long as t is covered: one letter on the right may let many go on the left.'),
+                step('write-it', 'Write the one pass', 'Keep only where the best window starts and its size, and cut it out once at the end: slicing each new best could cost O(n²). size starts one above any real length, so it also says when there was no window.', code=mw),
+            ],
+        },
+        {
+            'id': 'mw-shortest-to-longest', 'title': 'From the shortest to the longest', 'intent': 'alternative',
+            'from': {'file': 'mw', 'function': 'min_window'}, 'to': {'file': 'mw-longest', 'function': 'longest_unique'},
+            'description': 'Now the longest piece with no letter twice (LC 3). The ends still only move forward, but growing is what breaks this window, and shrinking repairs it. So the loop shrinks while the window is not valid, and the answer is recorded after it.',
+            'concepts': ['dsa.longest-substring-without-repeats', 'dsa.sliding-window', 'dsa.frequency-count'],
+            'steps': [
+                step('what-breaks-it', 'See what breaks the window', 'Covering t was reached by growing. What does growing do to a window with no repeats?', leap=leap(
+                    'It can only break it. So shrink while the window is not valid, not while it is.',
+                    'A piece of a window without repeats has none either, so once left has passed a repeat it never needs to come back.',
+                    'Which of the two moves can make a repeat, and which can take one away?',
+                    'The learner says when each version shrinks: while it covers t, and while a letter repeats.',
+                    'the pink window with m twice', 'longest', 'sliding-window')),
+                step('what-to-keep', 'Keep only what the test needs', 'There is no t, so there is nothing to need. Count the letters in the window. Before each step it has no repeat, so only the letter just taken can be there twice: test that one count.'),
+                step('where-to-record', 'Move the recording', 'When is the length worth comparing?', leap=leap(
+                    'After shrinking. Then the window is valid, and the longest valid one that ends at right.',
+                    'For the shortest window every step of the shrinking gives a better one, so it is recorded inside the loop. For the longest, shrinking only costs length: record when it stops.',
+                    'Why would recording inside the while be wrong here?',
+                    'The learner says that inside the loop the window still has a repeat.',
+                    'best after the window is valid again', 'longest', 'sliding-window')),
+                step('write-it', 'Write it', 'Take the letter, shrink while it is there twice, compare the length. Only the length is returned, so no start is kept.', code=mw_longest),
+            ],
+        },
+        {
+            'id': 'mw-any-to-fixed', 'title': 'Keep the window one size', 'intent': 'simplify',
+            'from': {'file': 'mw', 'function': 'min_window'}, 'to': {'file': 'mw-fixed', 'function': 'find_anagrams'},
+            'description': 'Find every anagram of p in s (LC 438). An anagram has exactly len(p) letters, so the window has one size and nothing has to be searched for: one letter in, one letter out. need and missing stay as they are.',
+            'concepts': ['dsa.find-anagrams', 'dsa.sliding-window', 'dsa.frequency-count'],
+            'steps': [
+                step('one-size', 'Fix the size', 'How long is a window that is an anagram of p?', leap=leap(
+                    'Exactly len(p). So each letter that comes in pushes the oldest one out, and left follows from right.',
+                    'A shorter window lacks a letter and a longer one has a letter too many, so no other size can ever count.',
+                    'If right is at 8 and p has 3 letters, which letter has to go?',
+                    'The learner finds the letter len(p) places behind right.',
+                    'the red letter, always three behind', 'fixed-window', 'sliding-window')),
+                step('cover-is-equal', 'See what covering means now', 'need and missing only say that no letter of p is lacking. Is that enough for an anagram?', leap=leap(
+                    'Yes, at this size. len(p) letters that cover p have no room for any other letter.',
+                    'Covering p takes len(p) letters, and the window has no more than that.',
+                    'If the window has 3 letters and nothing of "abc" is missing, what else can be in it?',
+                    'The learner says there is no place left for an extra letter.',
+                    'the window when missing is 0', 'fixed-window', 'sliding-window')),
+                step('write-it', 'Write it with an if', 'The while becomes an if, for one letter goes out for each that comes in. Every place where nothing is missing goes into found.', code=mw_fixed),
+            ],
+        },
+        {
+            'id': 'mw-unique-to-k', 'title': 'Allow k different letters', 'intent': 'generalize',
+            'from': {'file': 'mw-longest', 'function': 'longest_unique'}, 'to': {'file': 'mw-distinct', 'function': 'longest_k_distinct'},
+            'description': 'Now letters may repeat, but at most k different ones may be in the window (LC 340). The loop stays; only the test for a valid window changes.',
+            'concepts': ['dsa.longest-k-distinct', 'dsa.sliding-window', 'dsa.hash-map'],
+            'steps': [
+                step('another-test', 'Change the test', 'What does the dict of counts already know about how many different letters there are?', leap=leap(
+                    'Its number of keys, as long as it holds only letters that are in the window.',
+                    'Taking a letter can add at most one key. Dropping one can remove a key, but only when its last copy goes.',
+                    'With e twice and c once in the window, how many different letters are there, and where do you read it?',
+                    'The learner reads len(count), and sees that a key at 0 would make it wrong.',
+                    'the count row as c leaves', 'k-distinct', 'sliding-window')),
+                step('delete-at-zero', 'Delete a key at 0', 'A Counter keeps a key whose count has dropped to 0, and it would still be counted. So delete it. A plain dict with get(ch, 0) makes that visible.'),
+                step('write-it', 'Write it', 'Shrink while there are more than k keys, then record. With k = 0 the window is emptied each time, and the answer is 0.', code=mw_distinct),
             ],
         },
         {

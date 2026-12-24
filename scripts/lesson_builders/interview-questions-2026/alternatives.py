@@ -120,6 +120,32 @@ GROUPS = {
              'when': 'A large dictionary whose words share beginnings, or one asked about many strings.'},
         ],
     }],
+    'mw-brute': [{
+        'id': 'min-window', 'title': 'The shortest window that covers t',
+        'prompt': 'Compare what each does when the window changes by one letter: count it all again, or change one count; '
+                  'why the right end never has to go back; and what missing saves over comparing the counts.',
+        'members': [
+            {'function': 'min_window_brute', 'label': 'Every start, every end',
+             'approach': 'From each start, tries ends until the window covers t, counting every window from scratch. O(n³) at worst.',
+             'when': 'To say first in an interview, or to check the fast version on short strings.'},
+            {'file': 'mw', 'function': 'min_window', 'label': 'One window, both ends forward',
+             'approach': 'Keeps what is needed per letter and how many are missing; grows on the right, shrinks on the left while t is covered. O(n + m).',
+             'when': 'The answer expected.'},
+        ],
+    }],
+    'mw-longest': [{
+        'id': 'longest-window', 'title': 'The longest valid window',
+        'prompt': 'Compare the two loops line by line: what makes the window valid, what is kept to know it, and why '
+                  'both record the length after shrinking.',
+        'members': [
+            {'function': 'longest_unique', 'label': 'No letter twice',
+             'approach': 'Shrinks while the letter just taken is inside twice. O(n).',
+             'when': 'LC 3, the most asked of these questions.'},
+            {'file': 'mw-distinct', 'function': 'longest_k_distinct', 'label': 'At most k different letters',
+             'approach': 'Shrinks while the dict of counts has more than k keys; a key goes when its count reaches 0. O(n).',
+             'when': 'LC 340 and 904: repeats are fine, variety is limited.'},
+        ],
+    }],
     'islands-brute': [{
         'id': 'islands', 'title': 'Count the islands',
         'prompt': 'Compare how each makes sure an island is counted once: searched again from every cell, sunk by '
