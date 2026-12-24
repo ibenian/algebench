@@ -106,6 +106,8 @@ test('the presenter muted, the first unmuted participant presents in its place',
     assert.equal(P.presenterMuted(), true);
     assert.equal(sessionStorage.getItem('algebench-presenter-muted'), 'true');
     assert.equal(P.lead()?.id, a.id);
+    assert.equal(P.liveContext().roster?.find(p => p.presenting)?.name, a.name);
+    assert.equal(P.liveContext().roster?.find(p => p.id === 'presenter')?.muted, true);
     // The lead says the presenter's lines, so the expert writes no separate lines for it.
     assert.deepEqual(P.forExpert().map(p => p.id), [b.id]);
     // A dialog's presenter lines become the lead's; a participant's stay its own.
@@ -115,11 +117,15 @@ test('the presenter muted, the first unmuted participant presents in its place',
     P.setMuted(a.id, true);
     assert.equal(P.lead()?.id, b.id);
     assert.deepEqual(P.forExpert(), []);
-    // No one unmuted: the presenter presents anyway.
+    // With no stand-in the presenter still supplies text, without audio.
+    assert.equal(P.presenterSpeechMuted(), true);
+    assert.equal(P.presenterSpeechMuted('presenter'), true);
+    assert.equal(P.presenterSpeechMuted('guest'), false);
     P.setMuted(b.id, true);
     assert.equal(P.lead(), null);
     assert.deepEqual(P.withLead([{say: 'x', speaker: ''}]).map(s => s.speaker), ['']);
     P.setPresenterMuted(false);
+    assert.equal(P.presenterSpeechMuted(), false);
     P.setMuted(a.id, false);
     assert.equal(P.lead(), null);
     assert.deepEqual(P.forExpert().map(p => p.id), [a.id]);
@@ -185,4 +191,65 @@ test("the presenter's style is optional, and set aside while someone stands in f
     P.setPresenterStyle('');
     assert.equal(P.presenterStyle(), '');
     P.remove(a.id);
+});
+
+
+test('live voice name follows the connection and is never cast in a scripted dialog', () => {
+    const cast = P.forExpert();
+    P.setLiveVoiceName('Kore');
+    assert.equal(P.liveContext().live_voice, 'Kore');
+    assert.deepEqual(P.liveContext().roster, P.voiceRoster());
+    assert.deepEqual(P.forExpert(), cast);
+    assert.deepEqual(P.voiceRoster().map(p => p.name), ['Presenter', ...P.participants().map(p => p.name)]);
+    P.setLiveVoiceName('Puck');
+    assert.equal(P.liveVoiceName(), 'Natural');
+    P.setLiveVoiceName('');
+    assert.equal(P.liveContext().live_voice, undefined);
+});
+
+test('voice status reads current guests and distinguishes microphone mute from playback', () => {
+    for (const p of P.participants()) P.remove(p.id);
+    const state = { waiting: false, muted: true, asleep: false, speaking: true };
+    P.setLiveVoiceName('Kore');
+    assert.equal(P.voiceStatus(state).speaking_now, 'Natural');
+    assert.equal(P.voiceStatus(state).live?.microphone_muted, true);
+    const guest = P.invite(skeptic, P.roleConfig(skeptic))!;
+    P.setSpeaking(guest.id);
+    const waiting = P.voiceStatus({...state, waiting: true});
+    assert.equal(waiting.live?.status, 'waiting');
+    assert.equal(waiting.speaking_now, guest.name);
+    P.setSpeaking(null);
+    P.setMuted(guest.id, true);
+    assert.equal(P.voiceStatus(state).others.find(p => p.id === guest.id)?.status, 'muted');
+    P.remove(guest.id);
+    assert.equal(P.voiceStatus(state).others.length, 1);
+    P.setLiveVoiceName('');
+    assert.equal(P.voiceStatus(state).live, null);
+});
+
+test('handoffs contain only the visible name and question', async () => {
+    const { addressedMessage } = await import('./live-voice/chat-target.js');
+    const guest = P.invite(skeptic, P.roleConfig(skeptic))!;
+    assert.equal(addressedMessage(undefined, 'Normal chat'), null);
+    assert.equal(addressedMessage('', 'Normal chat'), null);
+    const expected = guest.name + ', What do you think?';
+    assert.equal(addressedMessage(guest.name, 'What do you think?')?.text, expected);
+    assert.equal(addressedMessage(undefined, expected)?.text, expected);
+    assert.equal(addressedMessage(guest.name, expected)?.text, expected);
+    P.setMuted(guest.id, true);
+    assert.throws(() => addressedMessage(guest.name, 'Hi'), /muted/);
+    P.remove(guest.id);
+    assert.throws(() => addressedMessage(guest.name, 'Hi'), /clarify.*Presenter/);
+});
+
+test('character is the display name while the selected voice stays available for audio', () => {
+    P.setLiveVoiceName('Kore', 'Southern Cowboy');
+    const status = P.voiceStatus({waiting:false, muted:false, asleep:false, speaking:true});
+    assert.equal(status.your_name, 'Southern Cowboy');
+    assert.equal(status.live?.voice, 'Kore');
+    assert.equal(status.speaking_now, 'Southern Cowboy');
+    P.setLiveVoiceName('Fola');
+    assert.equal(P.liveVoiceName(), 'Natural');
+    assert.equal(P.liveContext().live_character, 'Natural');
+    P.setLiveVoiceName('');
 });

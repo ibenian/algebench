@@ -116,3 +116,16 @@ def test_the_presenters_style_is_a_section_of_its_own_only_when_given():
     assert "## Your manner" in s and "feels a bit grumpy today" in s
     assert "## Your manner" in build_system_prompt({"runtime": {"presenterStyle": "grumpy"}})
     assert "## Your manner" not in build_system_prompt({"runtime": {}})
+
+
+def test_connected_voice_is_known_but_never_cast_as_a_contributor():
+    from backend.live_names import SessionContext
+
+    rt = {**_rt(CRITIC, SKEPTIC_MUTED), "liveVoice": "Kore"}
+    assert "Live Voice is connected as Natural" in contributors_section(rt)
+    assert [c["id"] for c in contributors(rt)] == ["critic", "skeptic"]
+    assert "connected as Southern Cowboy" in contributors_section({"liveVoice": "Fola", "liveCharacter": "Southern Cowboy"})
+    assert contributors_section({"liveVoice": "unlisted"}) == ""
+    note = SessionContext(live_voice="Kore", roster=[{"name": "Mira", "role": "critic", "presenting": True},
+                                                    {"name": "Ali", "role": "skeptic", "muted": True, "status": "muted"}]).team_note()
+    assert all(word in note for word in ("Natural", "Mira", "Ali", "muted", "presenting"))

@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import re
 
+from backend.live_names import presence
 from backend.experts.participants import ENSEMBLE, MAX_STYLE, PRESENTER, ROLES
 
 log = logging.getLogger(__name__)
@@ -67,11 +68,12 @@ def contributors(runtime) -> list[dict]:
 
 def contributors_section(runtime) -> str:
     """The ``## Session Contributors`` section of the chat's system prompt; empty when no one is invited."""
+    live = presence(runtime.get("liveVoice"), runtime.get("liveCharacter")) if isinstance(runtime, dict) else ""
     every = contributors(runtime)
     lead = next((c for c in every if c["presenting"]), None)
     cs = [c for c in every if not c["presenting"]]
     if not cs:
-        return _lead_section(lead) if lead else ""
+        return live + (_lead_section(lead) if lead else "")
     lines = []
     for c in cs:
         role = ROLES[c["role"]]
@@ -84,7 +86,8 @@ def contributors_section(runtime) -> str:
     return f"""
 ## Session Contributors
 Besides you and the learner, the learner has invited these AI contributors into the conversation. You are one model
-playing every voice: you write their lines too, in the same reply.
+playing every written voice: you write their lines too, in the same reply. Everyone knows the other members by
+their exact display names. Use those names to address one another. The usual tutor is called Presenter.
 {chr(10).join(lines)}
 
 How the conversation goes:
@@ -100,7 +103,7 @@ How the conversation goes:
 - Each contributor stays true to its role, its attitude and its character, and to nothing else: never your own
   manner, accent or words (the learner's style for you is yours alone). Lines are short, natural and useful to the learner,
   in the reply language (every contributor speaks it).
-- When the learner speaks to a contributor by its role or its character's name ("Critic, what do you think?"), that
+- When the learner speaks to a contributor by its display name or role ("Critic, what do you think?"), that
   contributor answers, and you do not answer for it. It jumps straight in: the reply STARTS with its marker, with no
   line of yours before it (no "Good question", no handing over, no introducing it). After it the conversation goes on
   as always: you or another contributor may reply to what it said (answer its question, push back, build on it).
@@ -114,7 +117,7 @@ switches back to you. Text before the first marker is yours, and a reply may sta
 Use only the ids listed above, unmuted, and only for spoken lines; never write labels like "Critic:" in the text.
 A reply with no markers is all yours. Earlier replies in the conversation use the same markers: they say who said
 what, so a contributor can follow up on its own words or answer another's.
-""" + (_lead_section(lead) if lead else "")
+""" + (_lead_section(lead) if lead else "") + live
 
 
 def _lead_section(c: dict) -> str:

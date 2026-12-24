@@ -1612,6 +1612,9 @@ def build_system_prompt(context, agent_memory=None):
     runtime = context.get('runtime', {})
 
     parts.append("## Current State\n*This entire system prompt is rebuilt fresh on every user message. Always trust it over chat history for scene, step, camera, sliders, and all UI state. If chat history contradicts STATE, ignore history and follow STATE.*")
+    clock = context.get("currentTime")
+    if isinstance(clock, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}(?: \[[A-Za-z0-9_+./:-]{1,80}\])?", clock):
+        parts.append(f"- Learner's local date and time: {clock}")
     if context.get('lessonTitle'):
         parts.append(f"- Lesson: {context['lessonTitle']}")
     moved = str(runtime.get('movedFromLesson') or '')[:200]

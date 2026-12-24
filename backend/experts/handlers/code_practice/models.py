@@ -11,6 +11,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.experts.microfeedback import MAX_ACHIEVED, Achieved, VisualContext
+from backend.live_names import SessionContext
 from backend.experts.participants import Participants
 
 MAX_CODE_CHARS = 12_000
@@ -46,7 +47,7 @@ class OpenNote(BaseModel):
     note: str = Field(max_length=400)
 
 
-class CodePracticeRequest(BaseModel):
+class CodePracticeRequest(SessionContext):
     model_config = ConfigDict(extra="forbid")
 
     language: str = Field(default="", max_length=40)

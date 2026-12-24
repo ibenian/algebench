@@ -1,5 +1,6 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
 import { A as PLAY_ICON, B as WINDOW_DOCK_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, H as WINDOW_FULLSCREEN_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_POPUP_ICON, V as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_CLOSE_ICON } from "./theme.js";
+import { n as isToolCall, r as parseArgs, t as LiveClient } from "./live-client.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -8351,6 +8352,23 @@ function pinchZoomStartRelative(logFactor) {
 	showZoom(g);
 	if (!zoomSmoother.settled) srZoomLoop.kick();
 }
+/** Apply a relative zoom to the current orbit, preserving the point being viewed.
+* Return the actual magnification after OrbitControls has applied its limits. */
+function zoomCurrentView(factor) {
+	const cam = cameraState.camera, ctrl = cameraState.controls;
+	if (!cam || !ctrl || cameraState.cameraAnimating || !Number.isFinite(factor) || factor <= 0) return null;
+	const size = () => cam.isOrthographicCamera ? 1 / (cam.zoom || 1) : cam.position.distanceTo(ctrl.target);
+	const before = size();
+	if (!(before > 0) || !Number.isFinite(before / factor) || before / factor === 0) return null;
+	dropLingeringBall();
+	deactivateFollowCam();
+	deactivateExprCamera();
+	document.querySelectorAll("#camera-buttons .cam-btn.active").forEach((b) => b.classList.remove("active"));
+	haltSmoothedZoom();
+	applyZoomFactor(factor);
+	const actual = before / size();
+	return Number.isFinite(actual) ? actual : null;
+}
 /** Scale the view by `factor` (>1 zooms in). False when a limit clamped it. */
 function applyZoomFactor(factor) {
 	if (!cameraState.camera || !cameraState.controls) return false;
@@ -8596,6 +8614,7 @@ function buildCameraButtons(spec) {
 		const btn = document.createElement("button");
 		btn.className = "cam-btn";
 		btn.dataset.view = key;
+		btn.dataset.viewName = v.name;
 		btn.title = v.description || v.name;
 		btn.innerHTML = renderKaTeX$1(v.name, false);
 		if (v.follow) {
@@ -13206,13 +13225,13 @@ function routeOrthogonal(a, b, an, bn, nodes, radius) {
 }
 //#endregion
 //#region src/code-focus.ts
-var current$1 = null;
+var current$2 = null;
 function codeFocus() {
-	return current$1;
+	return current$2;
 }
 function setCodeFocus(focus) {
-	if (JSON.stringify(focus) === JSON.stringify(current$1)) return;
-	current$1 = focus;
+	if (JSON.stringify(focus) === JSON.stringify(current$2)) return;
+	current$2 = focus;
 	if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("algebench:codefocus"));
 }
 /** True when any resolved source location falls inside the selected line range of the same file. */
@@ -23219,7 +23238,7 @@ var DEFAULT_UP = [
 ];
 var CV_MAX_LEN$1 = 64;
 /** The Code tab's views (code-panel.ts), as `?code=` names them. */
-var CODE_VIEWS = [
+var CODE_VIEWS$1 = [
 	"files",
 	"tree",
 	"structure",
@@ -23311,7 +23330,7 @@ function serializeViewState(vs) {
 	else if (vs.scene) pairs.push(["scene", vs.scene]);
 	if (vs.view && vs.view !== "scene") pairs.push(["view", vs.view]);
 	if (vs.panel && vs.panel !== "doc") pairs.push(["panel", vs.panel]);
-	if (vs.code && CODE_VIEWS.includes(vs.code)) pairs.push(["code", vs.code]);
+	if (vs.code && CODE_VIEWS$1.includes(vs.code)) pairs.push(["code", vs.code]);
 	if (vs.pp) pairs.push(["pp", "1"]);
 	if (vs.dock === true) pairs.push(["dock", "1"]);
 	if (vs.sc != null && vs.sc !== "") pairs.push(["sc", vs.sc]);
@@ -23351,7 +23370,7 @@ function parseViewState(search) {
 	const panel = params.get("panel");
 	if (panel) vs.panel = panel;
 	const code = params.get("code");
-	if (code) vs.code = CODE_VIEWS.includes(code) ? code : "files";
+	if (code) vs.code = CODE_VIEWS$1.includes(code) ? code : "files";
 	const aa = params.get("aa");
 	if (aa) vs.aa = String(aa).slice(0, 2e3);
 	const pa = params.get("pa");
@@ -23691,7 +23710,7 @@ function navigableView(view) {
 		if (typeof val === "string" && TOKEN$1.test(val)) v[k] = val;
 	}
 	if (typeof src.cv === "string" && src.cv.length > 0 && src.cv.length <= CV_MAX_LEN) v.cv = src.cv;
-	if (CODE_VIEWS.includes(src.code)) v.code = src.code;
+	if (CODE_VIEWS$1.includes(src.code)) v.code = src.code;
 	if (typeof src.pp === "boolean") v.pp = src.pp;
 	if (typeof src.dock === "boolean") v.dock = src.dock;
 	if (Number.isFinite(src.oz) && src.oz > 0) v.oz = src.oz;
@@ -24802,7 +24821,7 @@ function readRef(raw) {
 	}[contentKind(ref)].every((k) => ref[k]) ? ref : null;
 }
 var CONCEPT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/;
-var ids = (v, ok) => Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && ok(x)))].slice(0, 20) : [];
+var ids$1 = (v, ok) => Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && ok(x)))].slice(0, 20) : [];
 /** One step of a reply, or null when it can't be used. */
 function readStep(raw, depth = 0) {
 	if (!raw || typeof raw !== "object") return null;
@@ -24810,7 +24829,7 @@ function readStep(raw, depth = 0) {
 	const title = text$2(o.title, 200);
 	const a = o.activity, sub = o.subplan;
 	if (!title || !a === !sub) return null;
-	const concepts = ids(o.concepts, (c) => CONCEPT.test(c)), objectives = ids(o.objectives, (x) => !!x && x.length <= 200);
+	const concepts = ids$1(o.concepts, (c) => CONCEPT.test(c)), objectives = ids$1(o.objectives, (x) => !!x && x.length <= 200);
 	const base = {
 		title,
 		why: text$2(o.why),
@@ -24846,8 +24865,8 @@ function readStep(raw, depth = 0) {
 				type: VISUAL_LEARNING,
 				instructions,
 				criterion: text$2(a.criterion),
-				concepts: ids(a.concepts, (c) => CONCEPT.test(c)),
-				objectives: ids(a.objectives, (x) => !!x && x.length <= 200),
+				concepts: ids$1(a.concepts, (c) => CONCEPT.test(c)),
+				objectives: ids$1(a.objectives, (x) => !!x && x.length <= 200),
 				...ref && contentKind(ref) !== "glossary" ? {
 					ref,
 					...lessonTitle ? { lessonTitle } : {}
@@ -24885,7 +24904,7 @@ function readObjectives(raw) {
 			text: statement,
 			kind: text$2(o.kind, 40),
 			criterion: text$2(o.criterion),
-			concepts: ids(o.concepts, (c) => CONCEPT.test(c))
+			concepts: ids$1(o.concepts, (c) => CONCEPT.test(c))
 		});
 	}
 	return out;
@@ -24997,30 +25016,30 @@ function planFromReply(reply, target, origin, at, newId) {
 	if (errs.length) throw new Error(errs[0]);
 	return plan;
 }
-var clip$4 = (s, max) => s.replace(/\s+/g, " ").trim().slice(0, max);
+var clip$5 = (s, max) => s.replace(/\s+/g, " ").trim().slice(0, max);
 /** The plan as the revision expert needs it: its steps in outline, its objectives, and how the assessment went. */
 function reviseRequest(a) {
-	const contains = (s) => (nestedPlan(s)?.steps ?? []).map((x) => clip$4(x.title, 200)).slice(0, 30);
+	const contains = (s) => (nestedPlan(s)?.steps ?? []).map((x) => clip$5(x.title, 200)).slice(0, 30);
 	const refOf = (s) => isExplain(s) ? { ref: s.activity.ref } : {};
 	return {
 		operation: "revise",
-		target: clip$4(a.target, MAX_TARGET) || clip$4(a.plan.title, MAX_TARGET),
+		target: clip$5(a.target, MAX_TARGET) || clip$5(a.plan.title, MAX_TARGET),
 		where: whereFromView(a.view),
 		...a.context ? { context: a.context } : {},
 		plan: {
-			title: clip$4(a.plan.title, 600),
+			title: clip$5(a.plan.title, 600),
 			checkpoint: a.step.id,
 			depth: a.depth,
 			objectives: a.objectives.slice(0, 20).map((o) => ({
 				id: o.id,
-				text: clip$4(o.text, 600),
-				criterion: clip$4(o.criterion, 600),
+				text: clip$5(o.text, 600),
+				criterion: clip$5(o.criterion, 600),
 				concepts: o.concepts.filter((c) => CONCEPT.test(c)).slice(0, 20)
 			})),
 			steps: aroundCheckpoint(a.plan.steps, a.step.id).map((s) => ({
 				id: s.id,
-				title: clip$4(s.title, 600),
-				why: clip$4(s.why, 600),
+				title: clip$5(s.title, 600),
+				why: clip$5(s.why, 600),
 				state: s.state,
 				...s.activity ? { activity: {
 					type: s.activity.type,
@@ -25028,16 +25047,16 @@ function reviseRequest(a) {
 				} } : { subplan: { contains: contains(s) } }
 			})),
 			later: (a.later ?? []).slice(0, 40).map((s) => ({
-				title: clip$4(s.title, 600),
+				title: clip$5(s.title, 600),
 				...refOf(s)
 			})),
 			assessment: {
 				outcome: a.attempt.outcome,
 				score: a.attempt.score,
-				criterion: clip$4(a.step.activity.criterion, 600),
+				criterion: clip$5(a.step.activity.criterion, 600),
 				items: a.attempt.answers.slice(0, 12).map((x) => ({
-					question: clip$4(x.question, 1200),
-					feedback: clip$4(x.feedback, 1200),
+					question: clip$5(x.question, 1200),
+					feedback: clip$5(x.feedback, 1200),
 					score: x.score,
 					concepts: x.concepts.map((c) => c.id).filter((c) => CONCEPT.test(c)).slice(0, 20)
 				}))
@@ -27773,7 +27792,7 @@ var Engine = class {
 			}
 			at += (dir === "row" ? w : h) + gap;
 		});
-		return normalize(l, this.m);
+		return normalize$2(l, this.m);
 	}
 	set(items, base, tone) {
 		const l = new Laid(), per = 6;
@@ -27957,7 +27976,7 @@ var Engine = class {
 			});
 		});
 		if (!s.rows.length) l.add(this.cell(this.textBox("empty", SMALL, "sv-empty", s.id), 64, CELL, `${s.id}#empty`, "sv-cell sv-placeholder"), 0, 0);
-		return normalize(l, this.m);
+		return normalize$2(l, this.m);
 	}
 	/**
 	* A map as a table in a titled box: its name and "hash map" on top, a header naming the two columns, then one
@@ -28360,7 +28379,7 @@ var Engine = class {
 		});
 		if (s.head && s.items.length) this.mark(l, `${s.id}.${s.items[0].id}`, s.head, "bottom");
 		if (s.tail && s.items.length) this.mark(l, `${s.id}.${s.items[s.items.length - 1].id}`, s.tail, "bottom");
-		return normalize(l, this.m);
+		return normalize$2(l, this.m);
 	}
 	/** The arrows between two list nodes: next along the middle, or next above and prev below when doubly linked. */
 	links(l, x0, x1, y, doubly, back) {
@@ -28523,7 +28542,7 @@ var Engine = class {
 			c.add(i, R - i.w / 2, R - i.h / 2);
 			l.add(c, p.x, p.y);
 		}
-		return normalize(l, this.m);
+		return normalize$2(l, this.m);
 	}
 	graph(nodes, edges, base, layout, dir, boxes = false) {
 		const l = new Laid();
@@ -28622,7 +28641,7 @@ var Engine = class {
 			c.add(i, (r.w - i.w) / 2, (r.h - i.h) / 2);
 			l.add(c, r.x, r.y);
 		}
-		return normalize(l, this.m);
+		return normalize$2(l, this.m);
 	}
 	/**
 	* A UML sequence diagram: a head per participant (a box, or a stick figure for an actor) over its dashed lifeline;
@@ -29102,7 +29121,7 @@ var Engine = class {
 		l.prims.push(...frames, ...life, ...barPrims, ...heads, ...plates, ...steps);
 		l.w = cx[ps.length - 1] + Math.max(headW[ps.length - 1] / 2, right) + 30;
 		l.h = y;
-		return normalize(l, this.m);
+		return normalize$2(l, this.m);
 	}
 	/** `text` broken into lines no wider than `max` at `size` (a word longer than that stays whole), at most `limit`. */
 	wrap(text, size, max, limit = 4) {
@@ -29357,7 +29376,7 @@ var Engine = class {
 		};
 		draw(root, 0);
 		l.prims.push(...edges, ...boxes, ...plates);
-		return normalize(l, this.m);
+		return normalize$2(l, this.m);
 	}
 	/** A sequence message's arrow along `pts`: a filled head for a call, an open one (two strokes) otherwise. */
 	seqArrow(pts, cls, filled) {
@@ -29622,7 +29641,7 @@ function arrowPrims(pts, cls, size = 7, kind = "line", id) {
 	}];
 }
 /** Shift a piece so nothing it draws (row indices left of a column, say) lies above or left of its origin. */
-function normalize(l, measure) {
+function normalize$2(l, measure) {
 	const b = primBounds(l.prims, measure);
 	if (!b || b.x >= 0 && b.y >= 0) return l.fit(measure);
 	const out = new Laid();
@@ -30126,7 +30145,7 @@ function pageMeasure(host) {
 		} } : {}
 	};
 }
-function el$6(tag, attrs) {
+function el$7(tag, attrs) {
 	const e = document.createElementNS(NS$2, tag);
 	for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
 	return e;
@@ -30146,7 +30165,7 @@ function draw(p) {
 	let e;
 	switch (p.t) {
 		case "rect":
-			e = el$6("rect", {
+			e = el$7("rect", {
 				x: f(p.x),
 				y: f(p.y),
 				width: f(p.w),
@@ -30155,17 +30174,17 @@ function draw(p) {
 			});
 			break;
 		case "circle":
-			e = el$6("circle", {
+			e = el$7("circle", {
 				cx: f(p.cx),
 				cy: f(p.cy),
 				r: f(p.r)
 			});
 			break;
 		case "path":
-			e = el$6("path", { d: pathData(p) });
+			e = el$7("path", { d: pathData(p) });
 			break;
 		case "text":
-			e = el$6("text", {
+			e = el$7("text", {
 				x: f(p.x),
 				y: f(p.y),
 				"text-anchor": p.anchor,
@@ -30175,7 +30194,7 @@ function draw(p) {
 			e.textContent = p.text;
 			break;
 		case "math": {
-			e = el$6("foreignObject", {
+			e = el$7("foreignObject", {
 				x: f(p.x),
 				y: f(p.y),
 				width: f(p.w),
@@ -30235,7 +30254,7 @@ function renderStructure(host, json, opts = {}) {
 	}
 	host.append(figure);
 	const layout = layoutDiagram(diagram, opts.measure ?? pageMeasure(host));
-	const svg = el$6("svg", {
+	const svg = el$7("svg", {
 		viewBox: `0 0 ${layout.w} ${layout.h}`,
 		width: String(layout.w),
 		height: String(layout.h),
@@ -34055,7 +34074,7 @@ function plainDeep(v) {
 	return v;
 }
 var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? plainText(String(v).trim()).slice(0, cap) : "";
-var list$1 = (v) => typeof v === "string" ? splitTop(v).map((x) => plainText(x).slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
+var list$2 = (v) => typeof v === "string" ? splitTop(v).map((x) => plainText(x).slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
 var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
 /** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
 function sourceShape(source, id) {
@@ -34110,9 +34129,9 @@ function animationFromExpert(out, source, code) {
 		delete s.function;
 		if (sh.label) s.label = text(sh.label);
 		if (sh.note) s.note = text(sh.note, 80);
-		const values = list$1(sh.values);
+		const values = list$2(sh.values);
 		if (kind === "table") {
-			if (sh.keys || !base) s.columns = list$1(sh.keys).slice(0, 12).map((c) => {
+			if (sh.keys || !base) s.columns = list$2(sh.keys).slice(0, 12).map((c) => {
 				if (isEllipsis(c)) return "…";
 				const [name, key] = c.split(":").map((x) => x.trim());
 				return key ? {
@@ -34123,21 +34142,21 @@ function animationFromExpert(out, source, code) {
 			if (sh.values || !base) s.rows = (typeof sh.values === "string" ? splitTop(sh.values, ";") : []).map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => isEllipsis(r) ? "…" : { cells: splitTop(r).map((x) => x.slice(0, ANIM_LIMITS.text)) });
 		} else if (kind === "matrix") {
 			if (sh.values || !base) s.rows = matrixRows(String(sh.values ?? ""));
-			if (sh.keys) s.colLabels = list$1(sh.keys);
+			if (sh.keys) s.colLabels = list$2(sh.keys);
 			s.indices ??= true;
 		} else if (kind === "string") {
 			if (sh.values !== void 0 || !base) s.text = text(sh.values ?? "", 80);
 		} else if (kind === "box") {
 			if (sh.values !== void 0 && !base) s.title = text(sh.values);
 		} else if (kind === "map") {
-			const keys = list$1(sh.keys);
+			const keys = list$2(sh.keys);
 			if (keys.length || !base) s.entries = keys.map((k, j) => ({
 				key: k,
 				value: values[j] ?? ""
 			}));
 		} else if (kind === "graph") {
 			if (values.length || !base) s.nodes = values;
-			if (sh.edges || !base) s.edges = list$1(sh.edges).map((e) => e.split("-").map((x) => x.trim())).filter((e) => e.length === 2);
+			if (sh.edges || !base) s.edges = list$2(sh.edges).map((e) => e.split("-").map((x) => x.trim())).filter((e) => e.length === 2);
 			s.directed = s.directed ?? false;
 		} else if (kind === "value" || kind === "text") {
 			if (sh.values !== void 0 || !base) {
@@ -34167,13 +34186,13 @@ function animationFromExpert(out, source, code) {
 			else actions.push({
 				op,
 				target,
-				targets: list$1(st.targets),
+				targets: list$2(st.targets),
 				index: int(st.index),
 				index2: int(st.index2),
 				value: text(st.value),
 				key: text(st.key),
 				...TONES$1.includes(st.tone) ? { tone: st.tone } : {},
-				expect: st.expect ? list$1(st.expect) : null
+				expect: st.expect ? list$2(st.expect) : null
 			});
 		}
 		if (!say && !actions.length && !st.go) continue;
@@ -38032,11 +38051,11 @@ var CALLS = {
 	float: (a) => a[0] === "'inf'" ? "Infinity" : a[0] === "'-inf'" ? "-Infinity" : `number(${a[0]})`
 };
 /** A recorded value as plain data: a math.js matrix as its array. */
-var plain$1 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
+var plain$2 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
 var isDict = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 /** Python's truth: False, None, 0, '' and empty lists or dicts are false. */
 function pyTruth(value) {
-	const v = plain$1(value);
+	const v = plain$2(value);
 	if (v === null || v === void 0) return false;
 	if (typeof v === "boolean") return v;
 	if (typeof v === "number") return v !== 0 && !Number.isNaN(v);
@@ -38046,7 +38065,7 @@ function pyTruth(value) {
 }
 /** Python's `==`: numbers, strings, None and lists alike, item by item. */
 function pyEq(a, b) {
-	const x = plain$1(a), y = plain$1(b);
+	const x = plain$2(a), y = plain$2(b);
 	if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((v, i) => pyEq(v, y[i]));
 	if (isDict(x) && isDict(y)) {
 		const kx = Object.keys(x), ky = Object.keys(y);
@@ -38057,7 +38076,7 @@ function pyEq(a, b) {
 /** Python's `seq[i]`: a list's or a string's item (negative from the end), a dict's value by key. Out of range, an
 *  IndexError: the condition has no value, so it gets no mark. */
 function pyAt(seq, key) {
-	const s = plain$1(seq), k = plain$1(key);
+	const s = plain$2(seq), k = plain$2(key);
 	if (Array.isArray(s) || typeof s === "string") {
 		const i = Number(k);
 		if (!Number.isInteger(i) || i >= s.length || i < -s.length) throw new Error("index out of range");
@@ -38069,7 +38088,7 @@ function pyAt(seq, key) {
 /** Python's `x in c`: a dict's key, a list's item, a substring. A dict the run records as its list of keys is that
 *  list (keyIndex matches a key as the lesson's dicts do, tuples too). */
 function pyIn(container, x) {
-	const c = plain$1(container), v = plain$1(x);
+	const c = plain$2(container), v = plain$2(x);
 	if (isDict(c)) return String(v) in c;
 	if (typeof c === "string") return c.includes(String(v));
 	if (Array.isArray(c)) return keyIndex(c, v) >= 0 || c.some((item) => pyEq(item, v));
@@ -38077,7 +38096,7 @@ function pyIn(container, x) {
 }
 /** Python's `len`: a list's, a string's or a dict's size. */
 function pyLen(seq) {
-	const s = plain$1(seq);
+	const s = plain$2(seq);
 	if (Array.isArray(s) || typeof s === "string") return s.length;
 	if (isDict(s)) return Object.keys(s).length;
 	throw new Error("has no len()");
@@ -38092,7 +38111,7 @@ function pyGet(d, key, fallback = null) {
 }
 /** Python's `obj.attr`: a field of a value the run records as an object (a trie node as {children: [...]}). */
 function pyAttr(obj, name) {
-	const o = plain$1(obj);
+	const o = plain$2(obj);
 	if (isDict(o) && String(name) in o) return o[String(name)];
 	throw new Error(`no attribute ${String(name)}`);
 }
@@ -38108,7 +38127,7 @@ var WATCH_SCOPE = {
 	pyCall: (call) => {
 		throw new PendingCall(`${String(call)} has not returned yet`);
 	},
-	pyIsNone: (v) => plain$1(v) === null || plain$1(v) === void 0
+	pyIsNone: (v) => plain$2(v) === null || plain$2(v) === void 0
 };
 /**
 * The math.js expression for a Python expression, each name read from `table` at the current frame. `names` are
@@ -38670,10 +38689,10 @@ function callArrowPath(x, y1, y2, depth) {
 }
 /** Bow left by `reach`, then run straight into x for the last LEAD px, so the arrowhead points level at the number. */
 function arc(x, y1, y2, reach) {
-	const tip = x - LEAD;
+	const tip = x - LEAD$1;
 	return `M ${x} ${y1} C ${x - reach} ${y1}, ${tip - reach} ${y2}, ${tip} ${y2} L ${x} ${y2}`;
 }
-var LEAD = 7;
+var LEAD$1 = 7;
 /** Every distinct move between lines in a run's sequence of executing lines, in order of first appearance. */
 function lineTransitions(sequence) {
 	const seen = /* @__PURE__ */ new Set(), out = [];
@@ -47700,7 +47719,7 @@ function cut(r, x0, y0, x1, y1) {
 	return across && down ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
 }
 /** Whether any of `el` is seen now (see visibleRect). */
-var onScreen = (el) => !!visibleRect(el);
+var onScreen$1 = (el) => !!visibleRect(el);
 /** The part of `rect` (something drawn in `container`) the user can see: none while the container isn't seen. */
 function seenWithin(rect, container) {
 	if (!rect) return null;
@@ -47947,6 +47966,62 @@ function idFromName(name) {
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
 var isDefault = (role, cfg) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode && (cfg.style ?? "").trim() === (role.style ?? "");
 var session = read(() => sessionStorage, SESSION_KEY, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
+var connectedVoice = "";
+var connectedCharacter = "";
+var liveVoiceName = () => connectedCharacter;
+function setLiveVoiceName(voice, character = "") {
+	const name = voice ? character.trim() || "Natural" : "";
+	if (connectedVoice === voice && connectedCharacter === name) return;
+	connectedVoice = voice;
+	connectedCharacter = name;
+	window.algebenchRefreshPromptContext?.("live voice");
+}
+function voiceRoster() {
+	const presenting = lead()?.id, current = speakingNow();
+	return [{
+		id: "presenter",
+		name: "Presenter",
+		role: "tutor",
+		muted: presenterMuted(),
+		presenting: !presenterMuted()
+	}, ...participants().map((p) => ({
+		id: p.id,
+		name: p.name,
+		role: p.role,
+		voice: p.voice,
+		mode: p.mode,
+		muted: !!p.muted,
+		presenting: p.id === presenting
+	}))].map((p) => ({
+		...p,
+		status: current === p.id ? "mode" in p && p.mode === "silent" ? "text_only" : "speaking" : p.muted ? "muted" : "mode" in p && p.mode === "silent" ? "text_only" : "idle"
+	}));
+}
+/** Snapshot on demand. Muting the microphone does not mute the assistant's output. */
+function voiceStatus({ waiting, muted, asleep, speaking }) {
+	const others = voiceRoster();
+	const status = waiting ? "waiting" : asleep ? "standby" : speaking ? "speaking" : muted ? "idle" : "listening";
+	const live = connectedVoice ? {
+		name: liveVoiceName(),
+		voice: connectedVoice,
+		role: "live_voice",
+		status,
+		microphone_muted: muted,
+		listening_enabled: !muted && !waiting
+	} : null;
+	return {
+		your_name: liveVoiceName(),
+		live,
+		others,
+		speaking_now: live?.status === "speaking" ? live.name : others.find((p) => p.status === "speaking")?.name ?? "nobody"
+	};
+}
+/** Keep the complete team separate from the subset allowed to speak in generated turns. */
+var liveContext = () => ({
+	...session.length || connectedVoice || presenterOff ? { roster: voiceRoster() } : {},
+	...connectedVoice ? { live_voice: connectedVoice } : {},
+	...connectedCharacter ? { live_character: connectedCharacter } : {}
+});
 var presenterOff = read(() => sessionStorage, PRESENTER_KEY, false) === true;
 function changed() {
 	write(() => sessionStorage, SESSION_KEY, session);
@@ -48021,9 +48096,10 @@ function setMuted(id, muted) {
 	} : x);
 	changed();
 }
-/** Whether the learner muted the presenter (the chat's own voice). Like a participant's mute, it changes only what
-*  is generated next. */
+/** Whether the learner muted the presenter's own voice. */
 var presenterMuted = () => presenterOff;
+/** Check after resolving a stand-in, so muting the presenter leaves guest voices alone. */
+var presenterSpeechMuted = (speaker) => presenterOff && (!speaker || speaker === "presenter");
 /** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
 function setPresenterMuted(muted) {
 	if (presenterOff === muted) return;
@@ -48032,7 +48108,7 @@ function setPresenterMuted(muted) {
 }
 /** Who presents among `cast` (by default, the session now): null for the presenter itself, or, the presenter muted,
 *  the first unmuted participant, who then says the presenter's lines in its own character and voice (it is no
-*  longer a separate voice beside it). With no one unmuted, the presenter presents, muted or not: someone must. */
+*  longer a separate voice beside it). Without a stand-in the muted presenter contributes text only. */
 function lead(cast = session) {
 	if (!presenterOff) return null;
 	const p = cast.find((x) => !x.muted);
@@ -48348,7 +48424,7 @@ function codeRect(spec, part, atEdge = false) {
 	const lines = codeLines(spec);
 	part = codeWords(spec) || part;
 	const body = document.querySelector("#dock-tab-code .code-source");
-	if (!lines || !onScreen(body)) return null;
+	if (!lines || !onScreen$1(body)) return null;
 	const rs = [];
 	for (let n = lines[0]; n <= lines[1]; n++) {
 		const code = body.querySelector(`.code-line[data-line="${n}"] code`);
@@ -48429,7 +48505,7 @@ function structPiece(spec) {
 }
 function structRect(spec) {
 	const s = structPiece(spec);
-	return s && onScreen(s.pane) ? seenWithin(structureRect(s.rendered, s.address), s.pane) : null;
+	return s && onScreen$1(s.pane) ? seenWithin(structureRect(s.rendered, s.address), s.pane) : null;
 }
 /** The structure diagram a beat points at, brought into view first: its tab opened, and the part scrolled to. */
 async function revealStructureFor(beat) {
@@ -48486,13 +48562,13 @@ function resolveTarget$1(ref, part = "") {
 	}
 	if (ref.startsWith("row:")) {
 		const row = objectLabelRow(ref.slice(4));
-		return row && onScreen(row) ? part && textRect(row, part) || inkRect(row) : null;
+		return row && onScreen$1(row) ? part && textRect(row, part) || inkRect(row) : null;
 	}
 	const in3d = (r) => seenWithin(r, document.getElementById("viewport") ?? state.renderer?.domElement);
 	const indexed = /^(.+?)\[([\d\s:,]+)\]$/.exec(ref);
 	if (indexed) return in3d(indexedRect(indexed[1], indexed[2]));
 	const row = objectLabelRow(ref);
-	if (row) return onScreen(row) ? part && textRect(row, part) || inkRect(row) : null;
+	if (row) return onScreen$1(row) ? part && textRect(row, part) || inkRect(row) : null;
 	const corners = objectWorldCorners(ref);
 	const box = corners.length ? rectOf(corners.map((c) => project(c))) : null;
 	if (box && box.width * box.height > 4) return in3d(box);
@@ -48612,7 +48688,7 @@ function paintPointer() {
 		t.style.transform = `translate(${p.x - pos.x}px, ${p.y - pos.y}px)`;
 	});
 }
-var sleep = (ms) => new Promise((res) => window.setTimeout(res, ms));
+var sleep$1 = (ms) => new Promise((res) => window.setTimeout(res, ms));
 var Stopped = class extends Error {};
 var run$2 = 0;
 var stopFetch = null;
@@ -48635,7 +48711,7 @@ async function glide(x, y, r, ms) {
 	}
 }
 /** The next frame; a hidden tab has none, so not longer than a moment. */
-var nextFrame = () => new Promise((res) => {
+var nextFrame$1 = () => new Promise((res) => {
 	requestAnimationFrame(() => res());
 	window.setTimeout(res, 60);
 });
@@ -48662,7 +48738,7 @@ async function followStroke(at, length, ms, reveal, r, live = () => true) {
 			paintPointer();
 		}
 		if (t >= m.approachMs + ms) return true;
-		await nextFrame();
+		await nextFrame$1();
 	}
 }
 var ringShape = "circle";
@@ -48973,7 +49049,7 @@ async function traceMark(r) {
 async function pointerTrace(path, live) {
 	const svg = path.ownerSVGElement;
 	if (!svg) return;
-	if (!onScreen(svg)) {
+	if (!onScreen$1(svg)) {
 		path.style.strokeDashoffset = "0";
 		return;
 	}
@@ -48993,7 +49069,7 @@ async function pointerTrace(path, live) {
 		}, total, Math.min(800, 220 + total * 1.6), (k) => {
 			show();
 			path.style.strokeDashoffset = String(1 - k);
-		}, run$2, () => live() && path.isConnected && onScreen(svg));
+		}, run$2, () => live() && path.isConnected && onScreen$1(svg));
 	} catch (e) {
 		if (!(e instanceof Stopped)) throw e;
 	}
@@ -49002,7 +49078,7 @@ async function pointerTrace(path, live) {
 }
 /** The pointer to (x, y) on the page, as the hand moves to where it will write: on `el`, only while the user sees it. */
 async function pointerTo(x, y, el) {
-	if (el && !onScreen(el)) return;
+	if (el && !onScreen$1(el)) return;
 	try {
 		await glide(x, y, run$2, 200);
 	} catch (e) {
@@ -49178,7 +49254,7 @@ async function dragSliderTo(f, r) {
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	await glide(from.x, from.y, r);
 	ensurePointer().classList.add("pressed");
-	await sleep(180);
+	await sleep$1(180);
 	const steps = Math.abs(f - s.value), dir = Math.sign(f - s.value);
 	for (let k = 1; k <= steps; k++) {
 		alive(r);
@@ -49186,9 +49262,9 @@ async function dragSliderTo(f, r) {
 		await glide(p.x, p.y, r, Math.max(40, Math.min(160, 900 / steps)));
 		setSliderValue(s.id, v);
 	}
-	await sleep(160);
+	await sleep$1(160);
 	ensurePointer().classList.remove("pressed");
-	await sleep(350);
+	await sleep$1(350);
 }
 var notes = [];
 var board = [];
@@ -49461,7 +49537,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 			const ch = text[k - 1];
 			if (ch === "$" || ch === "`") continue;
 			alive(r);
-			await sleep(keyDelay(prev, ch));
+			await sleep$1(keyDelay(prev, ch));
 			ink.innerHTML = inkHtml(text.slice(0, k));
 			prev = ch;
 		}
@@ -49475,7 +49551,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 		}
 		throw stop;
 	}
-	await sleep(250);
+	await sleep$1(250);
 	note.classList.add("set");
 	return note;
 }
@@ -49662,7 +49738,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 		svg.classList.add("drawn");
 		if (kind !== "line") {
 			svg.classList.add("headed");
-			await sleep(220);
+			await sleep$1(220);
 		}
 	} finally {
 		drawingArrow = false;
@@ -50152,7 +50228,7 @@ async function typeLabel(el, text, r) {
 	let prev = "\n", shown = "";
 	for (const ch of text) {
 		alive(r);
-		await sleep(keyDelay(prev, ch) * .45);
+		await sleep$1(keyDelay(prev, ch) * .45);
 		shown += ch;
 		el.innerHTML = inkHtml(shown);
 		prev = ch;
@@ -50599,7 +50675,7 @@ async function dragParamTo(id, value, r) {
 	const start = at(from);
 	await glide(start.x, start.y, r);
 	ensurePointer().classList.add("pressed");
-	await sleep(180);
+	await sleep$1(180);
 	const dur = Math.min(1800, 500 + Math.abs(to - from) / (s.max - s.min) * 1600), t0 = performance.now();
 	for (;;) {
 		alive(r);
@@ -50615,9 +50691,9 @@ async function dragParamTo(id, value, r) {
 		await new Promise((res) => requestAnimationFrame(res));
 	}
 	setSliderValue(id, to);
-	await sleep(160);
+	await sleep$1(160);
 	ensurePointer().classList.remove("pressed");
-	await sleep(300);
+	await sleep$1(300);
 }
 function speak$2(text, into, r, voice = null) {
 	return new Promise((res) => {
@@ -50701,6 +50777,7 @@ function describeView(question, codeMode = "off", structureMode = "off") {
 		on_view: onView(),
 		code_mode: code.length ? codeMode : "off",
 		structure_mode: struct.length ? structureMode : "off",
+		...liveContext(),
 		...cast.length ? { participants: cast } : {},
 		...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
 	};
@@ -50961,7 +51038,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 			sayInto = document.createElement("span");
 			line.append(speakerTag(speaker), sayInto);
 		}
-		const words = (!!beat.write || !!beat.board?.length ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run$2 ? speak$2(beat.say, sayInto, r, voiceOf(speaker)) : void 0);
+		const words = (!!beat.write || !!beat.board?.length ? sleep$1(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run$2 ? speak$2(beat.say, sayInto, r, voiceOf(speaker)) : void 0);
 		if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1].say, voiceOf(who(steps[at + 1])));
 		for (const t of beat.board ?? []) {
 			const n = noteByText.get(noteKey(t));
@@ -51013,7 +51090,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 		const rubbed = beat.erase_draw?.length ? ` [erased: ${beat.erase_draw.join(", ")}]` : "";
 		said.push(attributed(beat.say, speaker) + rubbed + (wrote.length ? ` [wrote: ${wrote.join(" | ")}]` : "") + (drew.length ? ` [drew: ${drew.join(", ")}]` : ""));
 		onBeat?.([...said]);
-		await sleep(250);
+		await sleep$1(250);
 	}
 	return said;
 }
@@ -51156,7 +51233,7 @@ function followAnimationCode() {
 				await draw(new DOMRect(x0, y0, x1 - x0, y1 - y0), "circle");
 			} else {
 				await pointerTo(rows[0].left + Math.min(rows[0].width, 160) / 2, rows[0].top + rows[0].height / 2);
-				await sleep(500);
+				await sleep$1(500);
 			}
 			if (live()) pointerDone();
 		}).finally(() => d.done());
@@ -51558,7 +51635,7 @@ function storeRecent(id) {
 	} catch {}
 }
 /** Title and description with the LaTeX and markdown markers taken out, for matching. */
-function plain(s) {
+function plain$1(s) {
 	return s.replace(/[$*`_\\{}]/g, " ").toLowerCase();
 }
 /**
@@ -51568,13 +51645,13 @@ function plain(s) {
 function scoreLesson(lesson, query) {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (!words.length) return 1;
-	const title = plain(lesson.title);
+	const title = plain$1(lesson.title);
 	const titleWords = title.split(/[^a-z0-9π]+/);
 	const id = lesson.id.toLowerCase();
-	const desc = plain(lesson.description);
-	const body = plain(lesson.searchText || "");
-	const scenes = (lesson.sceneTitles || []).map(plain);
-	const glossary = (lesson.glossary || []).map(plain);
+	const desc = plain$1(lesson.description);
+	const body = plain$1(lesson.searchText || "");
+	const scenes = (lesson.sceneTitles || []).map(plain$1);
+	const glossary = (lesson.glossary || []).map(plain$1);
 	const domains = lesson.domains.join(" ").toLowerCase();
 	const status = lesson.draft ? "draft" : "built-in builtin";
 	let score = 0;
@@ -53449,7 +53526,7 @@ function conceptSearchText(id, c) {
 	return `${c.label} ${id} ${c.category ?? ""}`.toLowerCase();
 }
 var DEF_MAX = 300;
-var clip$3 = (s, n) => s === void 0 ? void 0 : s.length > n ? s.slice(0, n - 1) + "…" : s;
+var clip$4 = (s, n) => s === void 0 ? void 0 : s.length > n ? s.slice(0, n - 1) + "…" : s;
 function concept(kg, id, extra = {}) {
 	const n = kg.getNode(id);
 	if (!n) return null;
@@ -53496,7 +53573,7 @@ function conceptElsewhere(kg, id, lessonId) {
 }
 function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route = null, lessonId = null) {
 	const kg = vm.engine;
-	const def = (id) => clip$3(kg.getNode(id)?.data.definition, DEF_MAX);
+	const def = (id) => clip$4(kg.getNode(id)?.data.definition, DEF_MAX);
 	const focus = vm.focus ? concept(kg, vm.focus, {
 		role: "focus",
 		definition: def(vm.focus)
@@ -53514,7 +53591,7 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route
 			selected = {
 				kind: "relation",
 				sentence,
-				...d ? { description: clip$3(d, DEF_MAX) } : {}
+				...d ? { description: clip$4(d, DEF_MAX) } : {}
 			};
 		}
 	}
@@ -53763,31 +53840,31 @@ var DEFAULTS = {
 	hoverDim: "exp",
 	mastery: false
 };
-var current = null;
+var current$1 = null;
 if (typeof window !== "undefined") window.addEventListener("storage", (e) => {
-	if (e.key === KEY || e.key === null) current = null;
+	if (e.key === KEY || e.key === null) current$1 = null;
 });
 /** The learner's graph settings (stored in this browser; defaults when none or unreadable). */
 function graphViewSettings() {
-	if (current) return current;
+	if (current$1) return current$1;
 	let saved = null;
 	try {
 		saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
 	} catch {}
 	const dim = saved?.hoverDim;
-	current = {
+	current$1 = {
 		hoverDim: HOVER_DIM_OPTIONS.some(([m]) => m === dim) ? dim : DEFAULTS.hoverDim,
 		mastery: saved?.mastery === true
 	};
-	return current;
+	return current$1;
 }
 function saveGraphViewSettings(change) {
-	current = {
+	current$1 = {
 		...graphViewSettings(),
 		...change
 	};
 	try {
-		localStorage.setItem(KEY, JSON.stringify(current));
+		localStorage.setItem(KEY, JSON.stringify(current$1));
 	} catch {}
 }
 /** Hops from `start` (one concept, or several at 0) to every concept it reaches through `neighbours`. */
@@ -58618,7 +58695,7 @@ function addExchange(c, said, reply) {
 var hasSpoken = (c) => !!c.discussion?.some((l) => l.who === "student");
 /** The interview as the evaluator reads it, the most recent kept when it is long. */
 var interviewText = (c, budget = 13500) => fitLines((c.discussion ?? []).map((l) => `${l.who === "student" ? "Student" : "Interviewer"}: ${l.text}`), budget, "last", 2020);
-var clip$2 = (s, n) => {
+var clip$3 = (s, n) => {
 	const t = String(s ?? "").replace(/\s+/g, " ").trim();
 	return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
@@ -58636,13 +58713,13 @@ function visualSummary(v) {
 				continue;
 			}
 			const vals = Array.isArray(s.items) ? s.items : Array.isArray(s.words) ? s.words : Array.isArray(s.nodes) ? s.nodes : null;
-			const shown = vals ? `: ${clip$2(vals.slice(0, 8).map((x) => typeof x === "object" && x ? x.value ?? "" : x).join(", "), 60)}` : s.value !== void 0 ? ` = ${clip$2(s.value, 30)}` : "";
-			shapes.push(`${String(s.kind ?? "shape")}${s.label ? ` "${clip$2(s.label, 30)}"` : ""}${shown}`);
+			const shown = vals ? `: ${clip$3(vals.slice(0, 8).map((x) => typeof x === "object" && x ? x.value ?? "" : x).join(", "), 60)}` : s.value !== void 0 ? ` = ${clip$3(s.value, 30)}` : "";
+			shapes.push(`${String(s.kind ?? "shape")}${s.label ? ` "${clip$3(s.label, 30)}"` : ""}${shown}`);
 		}
 	};
 	walk(scene?.items);
 	const title = v.animation?.title ?? scene?.title;
-	return clip$2(`${v.animation ? `animation (${v.animation.steps.length} steps)` : "diagram"}${title ? ` "${clip$2(title, 60)}"` : ""}${shapes.length ? `: ${shapes.slice(0, 4).join("; ")}` : ""}`, 240);
+	return clip$3(`${v.animation ? `animation (${v.animation.steps.length} steps)` : "diagram"}${title ? ` "${clip$3(title, 60)}"` : ""}${shapes.length ? `: ${shapes.slice(0, 4).join("; ")}` : ""}`, 240);
 }
 function sourceSummary(s) {
 	if (!s) return "";
@@ -58665,27 +58742,27 @@ function cellLine(c, opts = {}) {
 	const src = sourceSummary(c.source);
 	const tail = src ? ` (${src})` : "";
 	switch (c.type) {
-		case "student": return `student question: ${clip$2(c.text, 300)}${tail}`;
-		case "text": return `explanation${c.title ? ` "${clip$2(c.title, 60)}"` : ""}: ${clip$2(c.markdown, 300)}${tail}`;
-		case "card": return `cheat-sheet card "${clip$2(c.title, 60)}": ${clip$2(c.markdown, 200)}${c.diagram ? `; ${visualSummary({ diagram: c.diagram })}` : ""}${tail}`;
+		case "student": return `student question: ${clip$3(c.text, 300)}${tail}`;
+		case "text": return `explanation${c.title ? ` "${clip$3(c.title, 60)}"` : ""}: ${clip$3(c.markdown, 300)}${tail}`;
+		case "card": return `cheat-sheet card "${clip$3(c.title, 60)}": ${clip$3(c.markdown, 200)}${c.diagram ? `; ${visualSummary({ diagram: c.diagram })}` : ""}${tail}`;
 		case "diagram": return `${visualSummary({ diagram: c.diagram })}${tail}`;
 		case "animation": return `${visualSummary({ animation: c.animation })}${tail}`;
-		case "code": return `code${c.path ? ` ${c.path}` : ""} (${c.language}): ${clip$2(c.code, 200)}${tail}`;
+		case "code": return `code${c.path ? ` ${c.path}` : ""} (${c.language}): ${clip$3(c.code, 200)}${tail}`;
 		case "question": {
 			const q = c.question;
-			const opts2 = q.options.map((o) => `${o.id}) ${clip$2(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`).join(" | ");
-			const parts = [`${q.kind === "next-move" ? "next-move (predict what happens next)" : q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : q.kind === "code" ? "code-completion" : "single-choice"} question: ${clip$2(q.prompt, opts.key ? 400 : 220)}`];
-			if (q.move) parts.push(`scenario (animated, paused before the next move): ${clip$2(q.move.scenario, opts.key ? 400 : 200)}`);
-			if (q.code) parts.push(`snippet (${q.code.language}): ${clip$2(snippetText(q.code).replace(/\n/g, " ⏎ "), opts.key ? 600 : 240)}`);
-			if (c.response) parts.push(q.kind === "code" ? `student wrote: ${c.response.choices.map((l) => clip$2(l, 100)).join(" | ") || "-"}${c.response.text ? `, reasoning: ${clip$2(c.response.text, 160)}` : ""}` : `student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$2(c.response.text, 160)}` : ""}`);
+			const opts2 = q.options.map((o) => `${o.id}) ${clip$3(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`).join(" | ");
+			const parts = [`${q.kind === "next-move" ? "next-move (predict what happens next)" : q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : q.kind === "code" ? "code-completion" : "single-choice"} question: ${clip$3(q.prompt, opts.key ? 400 : 220)}`];
+			if (q.move) parts.push(`scenario (animated, paused before the next move): ${clip$3(q.move.scenario, opts.key ? 400 : 200)}`);
+			if (q.code) parts.push(`snippet (${q.code.language}): ${clip$3(snippetText(q.code).replace(/\n/g, " ⏎ "), opts.key ? 600 : 240)}`);
+			if (c.response) parts.push(q.kind === "code" ? `student wrote: ${c.response.choices.map((l) => clip$3(l, 100)).join(" | ") || "-"}${c.response.text ? `, reasoning: ${clip$3(c.response.text, 160)}` : ""}` : `student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$3(c.response.text, 160)}` : ""}`);
 			else parts.push("not answered yet");
-			if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)})${c.evaluation.interview ? `, solution ${DISCOVERY_WORDS[c.evaluation.interview.discovery]}, help given: ${c.evaluation.interview.assistance}` : ""}: ${clip$2(c.evaluation.feedback, 200)}`);
+			if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)})${c.evaluation.interview ? `, solution ${DISCOVERY_WORDS[c.evaluation.interview.discovery]}, help given: ${c.evaluation.interview.assistance}` : ""}: ${clip$3(c.evaluation.feedback, 200)}`);
 			if (c.attempts?.length) parts.push(`earlier attempts: ${c.attempts.map((a) => `${a.response.choices.join(", ") || "-"} ${a.evaluation.verdict}`).join("; ")}`);
 			if (opts2) parts.push(`options: ${opts2}`);
 			if (q.visual) parts.push(`shows ${visualSummary(q.visual)}`);
 			if (q.concepts.length) parts.push(`concepts: ${q.concepts.join(", ")}`);
 			if (q.pattern) parts.push(`pattern: ${q.pattern}`);
-			if (opts.key) parts.push(`answer key: correct ${q.key.correct.join(", ") || "-"}; ${clip$2(q.key.answer, 200)}; criteria: ${clip$2(q.key.criteria, 200)}`);
+			if (opts.key) parts.push(`answer key: correct ${q.key.correct.join(", ") || "-"}; ${clip$3(q.key.answer, 200)}; criteria: ${clip$3(q.key.criteria, 200)}`);
 			return parts.join("; ") + tail;
 		}
 	}
@@ -58789,7 +58866,7 @@ var EXPERT_TEXT_BUDGET = 9e3;
 * and a note of how many were left out.
 */
 function fitLines(lines, budget = EXPERT_TEXT_BUDGET, keep = "last", lineMax = 1500) {
-	const capped = lines.map((l) => clip$2(l, lineMax));
+	const capped = lines.map((l) => clip$3(l, lineMax));
 	const order = keep === "last" ? [...capped].reverse() : capped;
 	const out = [];
 	let used = 0;
@@ -59905,7 +59982,7 @@ function planTextInto(e, text) {
 //#endregion
 //#region src/plan-dom.ts
 /** An element, with optional plain text — never parsed as markup. */
-function el$5(tag, cls, text) {
+function el$6(tag, cls, text) {
 	const e = document.createElement(tag);
 	if (cls) e.className = cls;
 	if (text !== void 0) e.textContent = text;
@@ -59917,19 +59994,19 @@ function el$5(tag, cls, text) {
 * its own element by KaTeX, everything else becomes text nodes.
 */
 function elMath(tag, cls, text) {
-	return planTextInto(el$5(tag, cls), text);
+	return planTextInto(el$6(tag, cls), text);
 }
 /** An element with trusted markup: one of our icons, or lesson content. */
 function elHtml(tag, cls, html) {
-	const e = el$5(tag, cls);
+	const e = el$6(tag, cls);
 	e.innerHTML = html;
 	return e;
 }
 /** A plan button: `label` is text; `icon` (one of ours) goes before it, or after with `iconAfter`. */
 function button$2(label, onClick, opts = {}) {
-	const b = el$5("button", `plan-btn${opts.cls ? " " + opts.cls : ""}`);
+	const b = el$6("button", `plan-btn${opts.cls ? " " + opts.cls : ""}`);
 	if (opts.icon) {
-		b.appendChild(el$5("span", void 0, label));
+		b.appendChild(el$6("span", void 0, label));
 		b.insertAdjacentHTML(opts.iconAfter ? "beforeend" : "afterbegin", opts.icon);
 	} else b.textContent = label;
 	b.type = "button";
@@ -59995,9 +60072,9 @@ function questionGone(cell) {
 }
 /** A row for a question not written yet: its pill, and a link that writes it. Same look as a question's row. */
 function questionToAsk(pill, link, title, onClick) {
-	const box = el$5("div", "plan-questions"), line = el$5("div", "plan-question");
-	line.appendChild(el$5("span", "plan-outcome plan-outcome-pending", pill));
-	const a = el$5("button", "plan-question-link", link);
+	const box = el$6("div", "plan-questions"), line = el$6("div", "plan-question");
+	line.appendChild(el$6("span", "plan-outcome plan-outcome-pending", pill));
+	const a = el$6("button", "plan-question-link", link);
 	a.type = "button";
 	a.title = title;
 	a.addEventListener("click", onClick);
@@ -60010,20 +60087,20 @@ function questionToAsk(pill, link, title, onClick) {
 * as they are until then).
 */
 function questionRows(rows, repaint) {
-	const box = el$5("div", "plan-questions");
+	const box = el$6("div", "plan-questions");
 	if (rows.some((r) => homeOf(r.cell) === void 0)) {
 		waiting.add(repaint);
 		readHomes();
 	}
 	for (const r of rows) {
-		const line = el$5("div", "plan-question");
-		line.appendChild(el$5("span", `plan-outcome plan-outcome-${r.tone}`, r.pill));
+		const line = el$6("div", "plan-question");
+		line.appendChild(el$6("span", `plan-outcome plan-outcome-${r.tone}`, r.pill));
 		if (questionGone(r.cell)) {
-			const broken = el$5("span", "plan-question-broken", "Link broken");
+			const broken = el$6("span", "plan-question-broken", "Link broken");
 			broken.title = "This question is no longer in any notebook (it, or its notebook, was deleted)";
 			line.appendChild(broken);
 		} else {
-			const a = el$5("button", "plan-question-link", r.link ?? (r.tone === "pending" ? "Go to the question" : "See the question"));
+			const a = el$6("button", "plan-question-link", r.link ?? (r.tone === "pending" ? "Go to the question" : "See the question"));
 			a.type = "button";
 			a.title = r.tone === "pending" ? "Show the question waiting for your answer in the notebook" : "Open this question in the notebook";
 			a.addEventListener("click", () => void openQuestion(r.cell, r.notebook).then((ok) => {
@@ -60720,7 +60797,7 @@ async function runVisuals(calls, about, wanted) {
 //#endregion
 //#region src/presentation-chips.ts
 /** The latest walk-through's chips: one set at a time, for the step it was about. */
-var latest = null;
+var latest$1 = null;
 var repaint = () => {};
 /** How the prompts row is drawn again when a chip changes. */
 function onPresentationChipsChange(fn) {
@@ -60729,7 +60806,7 @@ function onPresentationChipsChange(fn) {
 /** A walk-through has played: its chips are offered (replacing the last one's). */
 function offerPresentationChips(asked, said) {
 	if (!said.trim()) return;
-	latest = {
+	latest$1 = {
 		asked,
 		said,
 		scene: state.currentSceneIndex,
@@ -60866,14 +60943,14 @@ function animationChip(p) {
 }
 /** The chips, first in the suggested prompts; none when the step on screen is not the one the walk-through was about. */
 function presentationChips() {
-	const p = latest;
+	const p = latest$1;
 	if (!p || p.scene !== state.currentSceneIndex || p.step !== state.currentStepIndex) return [];
 	return [checkChip(p), animationChip(p)];
 }
 if (typeof window !== "undefined") window.addEventListener(JUDGED_EVENT, (e) => {
 	const a = e.detail;
-	if (!latest || a?.source !== "notebook" || !a.cell || a.cell !== latest.check.cell) return;
-	latest.check.tone = quickCheckTone(a.score);
+	if (!latest$1 || a?.source !== "notebook" || !a.cell || a.cell !== latest$1.check.cell) return;
+	latest$1.check.tone = quickCheckTone(a.score);
 	repaint();
 });
 //#endregion
@@ -61349,7 +61426,7 @@ var TYPE_LABEL = {
 /** What the student is writing or choosing in an unanswered question, kept across redraws. */
 var drafts = /* @__PURE__ */ new Map();
 var root;
-var list;
+var list$1;
 var status$1;
 var title;
 var nextBtn;
@@ -61826,7 +61903,7 @@ function paintPending() {
 		pending.append(dots, h("span", "nb-pending-label"));
 	}
 	pending.querySelector(".nb-pending-label").textContent = label;
-	if (list.lastElementChild !== pending) list.append(pending);
+	if (list$1.lastElementChild !== pending) list$1.append(pending);
 	if (fresh) revealCell(pending);
 }
 function paintSpeakAll() {
@@ -61901,9 +61978,9 @@ function setupNotebook() {
 	]) window.addEventListener(ev, later);
 	status$1 = h("div", "nb-status");
 	status$1.setAttribute("role", "status");
-	list = h("div", "nb-cells");
+	list$1 = h("div", "nb-cells");
 	empty = h("div", "nb-empty");
-	root.append(head, status$1, list, foot);
+	root.append(head, status$1, list$1, foot);
 	window.addEventListener(NOTEBOOK_EVENT, paint$1);
 	const badge = document.getElementById("notebook-badge");
 	if (badge) {
@@ -61965,12 +62042,12 @@ function paint$1() {
 		if (speakingId) stopSpeaking$1();
 		drawn.clear();
 		evaluated.clear();
-		list.replaceChildren();
+		list$1.replaceChildren();
 		drawnFor = nb?.id ?? null;
 	}
 	if (!nb || !nb.cells.length) {
 		empty.innerHTML = nb ? "Empty so far. Ask a question in the chat (\"why does sliding window fail with negative numbers?\"), press <b>Next question</b>, or add a diagram or animation with its 📓 button." : "A notebook keeps what you explore: your questions, the AI's questions and your answers, explanations, diagrams and animations. Press <b>Next question</b> or ask in the chat to start one, or open one from the menu above.";
-		list.replaceChildren(empty);
+		list$1.replaceChildren(empty);
 		drawn.clear();
 		paintPending();
 		return;
@@ -62053,7 +62130,7 @@ function paint$1() {
 		d.el.classList.toggle("working", c.id === nb.workingCellId);
 		const tag = d.el.querySelector(".nb-working-tag");
 		if (tag) paintWorkingTag(tag, c.id === nb.workingCellId);
-		if (prev ? prev.nextElementSibling !== d.el : list.firstElementChild !== d.el) prev ? prev.after(d.el) : list.prepend(d.el);
+		if (prev ? prev.nextElementSibling !== d.el : list$1.firstElementChild !== d.el) prev ? prev.after(d.el) : list$1.prepend(d.el);
 		prev = d.el;
 	}
 	if (added) revealCell(added);
@@ -62074,8 +62151,8 @@ var bottomWatch = null;
 */
 function jumpToBottom() {
 	const jump = () => {
-		list.scrollTo({
-			top: list.scrollHeight,
+		list$1.scrollTo({
+			top: list$1.scrollHeight,
 			behavior: "instant"
 		});
 	};
@@ -62083,13 +62160,13 @@ function jumpToBottom() {
 	let last = -1, settling = 0;
 	const settle = () => {
 		if (!atBottom) return;
-		if (!list.clientHeight) return;
-		if (last >= 0 && list.scrollTop < last - 4) {
+		if (!list$1.clientHeight) return;
+		if (last >= 0 && list$1.scrollTop < last - 4) {
 			stop();
 			return;
 		}
 		jump();
-		last = list.scrollTop;
+		last = list$1.scrollTop;
 		if (!settling) settling = window.setTimeout(stop, 1500);
 	};
 	const stop = () => {
@@ -62098,8 +62175,8 @@ function jumpToBottom() {
 		bottomWatch = null;
 	};
 	bottomWatch = new ResizeObserver(settle);
-	bottomWatch.observe(list);
-	for (const cell of list.children) bottomWatch.observe(cell);
+	bottomWatch.observe(list$1);
+	for (const cell of list$1.children) bottomWatch.observe(cell);
 	requestAnimationFrame(() => requestAnimationFrame(settle));
 }
 /** Scroll the cell list so `el` (a cell, or a part of one: an evaluation) shows whole (its top, when it is taller than
@@ -62107,11 +62184,11 @@ function jumpToBottom() {
 function revealCell(el) {
 	requestAnimationFrame(() => requestAnimationFrame(() => {
 		if (!el.isConnected) return;
-		const box = list.getBoundingClientRect(), r = el.getBoundingClientRect();
-		const top = r.top - box.top + list.scrollTop - 8;
-		const target = r.height + 16 <= list.clientHeight ? Math.max(list.scrollTop, top + r.height + 16 - list.clientHeight) : top;
-		const to = Math.min(target, top), far = Math.abs(to - list.scrollTop) > 1.5 * list.clientHeight;
-		if (Math.abs(to - list.scrollTop) > 1) list.scrollTo({
+		const box = list$1.getBoundingClientRect(), r = el.getBoundingClientRect();
+		const top = r.top - box.top + list$1.scrollTop - 8;
+		const target = r.height + 16 <= list$1.clientHeight ? Math.max(list$1.scrollTop, top + r.height + 16 - list$1.clientHeight) : top;
+		const to = Math.min(target, top), far = Math.abs(to - list$1.scrollTop) > 1.5 * list$1.clientHeight;
+		if (Math.abs(to - list$1.scrollTop) > 1) list$1.scrollTo({
 			top: to,
 			behavior: far ? "auto" : "smooth"
 		});
@@ -62276,7 +62353,7 @@ function goToPending() {
 	if (!goTo) return;
 	requestAnimationFrame(() => requestAnimationFrame(() => {
 		if (!goTo) return;
-		if (list.clientHeight > 0 && list.querySelector(`.nb-cell[data-cell="${goTo}"]`)) {
+		if (list$1.clientHeight > 0 && list$1.querySelector(`.nb-cell[data-cell="${goTo}"]`)) {
 			const id = goTo;
 			goTo = null;
 			jumpToCell(id);
@@ -62291,7 +62368,7 @@ function jumpToCell(id) {
 	atBottom = false;
 	bottomWatch?.disconnect();
 	bottomWatch = null;
-	const far = Math.abs(el.getBoundingClientRect().top - list.getBoundingClientRect().top) > 1.5 * list.clientHeight;
+	const far = Math.abs(el.getBoundingClientRect().top - list$1.getBoundingClientRect().top) > 1.5 * list$1.clientHeight;
 	el.scrollIntoView({
 		block: "start",
 		behavior: far ? "auto" : "smooth"
@@ -62774,7 +62851,7 @@ function isNeutral(text) {
 var codeOf = (s) => s.replace(/\s+(#|\/\/|--\s).*$/, "").trimEnd();
 var squeeze = (s) => s.replace(/\s+/g, "");
 /** Levenshtein distance, two rows at a time. */
-function distance(a, b) {
+function distance$1(a, b) {
 	let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
 	for (let i = 1; i <= a.length; i++) {
 		const row = [i];
@@ -62791,7 +62868,7 @@ function similarity(typed, reference) {
 	const a = squeeze(codeOf(typed)), b = squeeze(codeOf(reference));
 	if (!a || !b) return 0;
 	if (a === b) return 1;
-	return Math.min(.95, 1 - distance(a, b) / Math.max(a.length, b.length));
+	return Math.min(.95, 1 - distance$1(a, b) / Math.max(a.length, b.length));
 }
 /** A line typed right but at another nesting depth (`return False` inside the `if`, not after the loop) is not exact. */
 var OTHER_DEPTH = .9;
@@ -63417,6 +63494,149 @@ function applyEach(lesson, ops, inverse) {
 	return inverse.reverse();
 }
 //#endregion
+//#region src/app-tools.ts
+/**
+* The tools that move the view, run in the browser: the chat's replies call them (chat.ts), and so does the live voice
+* (live-voice/app.ts). Scenes and steps in the arguments are the agent's: scenes from 1, steps from 1 with 0 the base.
+*/
+function navigateToPlace(args) {
+	const agentScene = Math.round(Number(args.scene) || 1);
+	const agentStep = args.step !== void 0 ? Math.round(Number(args.step)) : 0;
+	const internalScene = agentScene - 1;
+	const internalStep = agentStep - 1;
+	const totalScenes = typeof lessonSpec !== "undefined" && lessonSpec && lessonSpec.scenes ? lessonSpec.scenes.length : 0;
+	const beforeScene = currentSceneIndex;
+	const beforeStep = currentStepIndex;
+	console.log("%c📍 navigate_to: %cagent: scene=" + agentScene + " step=" + agentStep + " → internal: scene=" + internalScene + " step=" + internalStep + " | before: scene=" + (beforeScene + 1) + " step=" + (beforeStep + 1) + " | totalScenes=" + totalScenes, "color: #ff8844; font-weight: bold", "color: #ccc");
+	if (internalScene < 0 || internalScene >= totalScenes) console.error("📍 navigate_to REJECTED: scene " + agentScene + " out of bounds (1-" + totalScenes + ")");
+	else if (typeof navigateTo === "function") {
+		navigateTo(internalScene, internalStep);
+		if (typeof window.algebenchEnsureSceneVisible === "function") window.algebenchEnsureSceneVisible();
+		console.log("%c📍 navigate_to result: %cnow at scene " + (currentSceneIndex + 1) + " step " + (currentStepIndex + 1) + (currentSceneIndex === beforeScene && currentStepIndex === beforeStep ? " ⚠️ NO CHANGE" : ""), "color: #ff8844; font-weight: bold", "color: #ccc");
+	}
+}
+function moveCamera(args) {
+	const viewName = args.view;
+	if (viewName && typeof CAMERA_VIEWS !== "undefined") {
+		const key = viewName.toLowerCase().replace(/\s+/g, "-");
+		if (CAMERA_VIEWS[key]) animateCamera(key, 800);
+		else {
+			const btn = findCamButton(key);
+			if (btn) btn.click();
+		}
+	} else if (args.position || args.target) {
+		const tgt = args.target || [
+			0,
+			0,
+			0
+		];
+		let pos = args.position;
+		const zoom = args.zoom;
+		if (!pos && typeof camera !== "undefined" && typeof controls !== "undefined" && typeof worldCameraToData === "function") {
+			const curPosData = worldCameraToData([
+				camera.position.x,
+				camera.position.y,
+				camera.position.z
+			]);
+			const curTgtData = worldCameraToData([
+				controls.target.x,
+				controls.target.y,
+				controls.target.z
+			]);
+			pos = [
+				tgt[0] + (curPosData[0] - curTgtData[0]),
+				tgt[1] + (curPosData[1] - curTgtData[1]),
+				tgt[2] + (curPosData[2] - curTgtData[2])
+			];
+		} else if (!pos) pos = [
+			tgt[0],
+			tgt[1] + 50,
+			tgt[2] + 50
+		];
+		if (pos) {
+			const dx = pos[0] - tgt[0], dy = pos[1] - tgt[1], dz = pos[2] - tgt[2];
+			Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (zoom != null && zoom > 0) {
+				const s = 1 / zoom;
+				pos = [
+					tgt[0] + dx * s,
+					tgt[1] + dy * s,
+					tgt[2] + dz * s
+				];
+			}
+		}
+		if (typeof CAMERA_VIEWS !== "undefined" && typeof animateCamera === "function") {
+			const wPos = typeof dataCameraToWorld === "function" ? dataCameraToWorld(pos) : pos;
+			const wTgt = typeof dataCameraToWorld === "function" ? dataCameraToWorld(tgt) : tgt;
+			const sceneUp = typeof camera !== "undefined" && camera ? [
+				camera.up.x,
+				camera.up.y,
+				camera.up.z
+			] : [
+				0,
+				1,
+				0
+			];
+			CAMERA_VIEWS["__agent"] = {
+				position: wPos,
+				target: wTgt,
+				up: sceneUp
+			};
+			animateCamera("__agent", 800);
+		}
+	}
+}
+async function moveSliders(args) {
+	const values = args.values || {};
+	const promises = Object.entries(values).map(([id, target]) => typeof animateSlider === "function" ? animateSlider(id, parseFloat(String(target)), 800) : Promise.resolve(false));
+	await Promise.all(promises);
+}
+//#endregion
+//#region src/local-time.ts
+/** The learner's wall clock, independent of the simulation and server clocks. */
+function localTime(now = /* @__PURE__ */ new Date()) {
+	const offset = -now.getTimezoneOffset();
+	const pad = (n) => String(n).padStart(2, "0");
+	const local = new Date(now.getTime() + offset * 6e4).toISOString().slice(0, 19);
+	const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	return local + (offset < 0 ? "-" : "+") + pad(Math.floor(Math.abs(offset) / 60)) + ":" + pad(Math.abs(offset) % 60) + (zone ? " [" + zone + "]" : "");
+}
+//#endregion
+//#region src/live-voice/readback.ts
+/** Chat can generate immediately. Only its automatic playback waits for the question. */
+var current;
+function beforeReply(text) {
+	return current?.text === text ? current.done : void 0;
+}
+var Readback = class {
+	constructor() {
+		this.finish = () => {};
+	}
+	begin(text, speak) {
+		this.finish();
+		let release;
+		const pending = {
+			text,
+			done: new Promise((resolve) => {
+				release = resolve;
+			})
+		};
+		current = pending;
+		const finish = () => {
+			clearTimeout(timer);
+			if (current === pending) current = void 0;
+			release();
+		};
+		const timer = setTimeout(finish, 3e4);
+		this.finish = finish;
+		try {
+			speak(finish);
+		} catch {
+			finish();
+		}
+	}
+};
+//#endregion
 //#region src/chat-flight.ts
 function singleFlightSender(isBusy, sendTurn) {
 	const queued = [];
@@ -63426,10 +63646,11 @@ function singleFlightSender(isBusy, sendTurn) {
 		if (next) send(next.text, {
 			noTools: next.noTools,
 			display: next.display,
-			typed: next.typed
+			typed: next.typed,
+			onPosted: next.onPosted
 		}).then(next.resolve, () => next.resolve(false));
 	}
-	function send(text, { silent = false, noTools = false, display, typed, asked, teachNext, presents } = {}) {
+	function send(text, { silent = false, noTools = false, display, typed, asked, teachNext, presents, onPosted } = {}) {
 		if (isBusy()) {
 			if (silent) return Promise.resolve(false);
 			if (active && active.text === text && active.noTools === noTools) return active.done;
@@ -63444,6 +63665,7 @@ function singleFlightSender(isBusy, sendTurn) {
 				noTools,
 				display,
 				typed,
+				onPosted,
 				done,
 				resolve
 			});
@@ -63465,7 +63687,8 @@ function singleFlightSender(isBusy, sendTurn) {
 			...typed ? { typed } : {},
 			...asked ? { asked } : {},
 			...teachNext ? { teachNext } : {},
-			...presents ? { presents } : {}
+			...presents ? { presents } : {},
+			...onPosted ? { onPosted } : {}
 		}).then(() => {
 			settle();
 			return true;
@@ -63989,7 +64212,7 @@ function remapMarks(marks, before, after) {
 * The code canvas's layer: the agent's marks painted over Type along's editor, scrolling with the code. It follows
 * the code as it changes and is drawn afresh at another font size. See code-canvas-core.ts for what marks are.
 */
-var WORD_MS = 16;
+var WORD_MS$1 = 16;
 var INKS = /* @__PURE__ */ new Set([
 	"yellow",
 	"red",
@@ -64117,7 +64340,7 @@ function createCodeCanvas(o) {
 					await o.hand.moveTo(b.left, b.top + b.height / 2, words);
 					for (let c = 1; c <= whole.length; c++) {
 						words.textContent = whole.slice(0, c);
-						await new Promise((res) => window.setTimeout(res, WORD_MS));
+						await new Promise((res) => window.setTimeout(res, WORD_MS$1));
 						if (!live()) return o.hand.done();
 					}
 				}
@@ -64207,7 +64430,7 @@ var ORIGINAL_KIND = {
 	gap: (m) => m.verdict === "missing" ? "not in your code yet" : null,
 	askTitle: (m) => m.yours_from ? "Explain this difference" : "Help with this part"
 };
-function el$4(tag, cls) {
+function el$5(tag, cls) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	return e;
@@ -64220,14 +64443,14 @@ function describePart(m, kind = ORIGINAL_KIND) {
 }
 function createCompareView(o) {
 	const kind = o.kind ?? ORIGINAL_KIND;
-	const grid = el$4("div", "cmp-grid");
-	const leftCol = el$4("div", "cmp-side"), mid = el$4("div", "cmp-mid"), rightCol = el$4("div", "cmp-side");
+	const grid = el$5("div", "cmp-grid");
+	const leftCol = el$5("div", "cmp-side"), mid = el$5("div", "cmp-mid"), rightCol = el$5("div", "cmp-side");
 	const links = document.createElementNS(SVG, "svg");
 	links.classList.add("cmp-links");
 	mid.append(links);
 	grid.append(leftCol, mid, rightCol);
 	o.host.append(grid);
-	const laser = el$4("div", "cp-ai-selection");
+	const laser = el$5("div", "cp-ai-selection");
 	let left = [], right = [], leftRows = [], rightRows = [], matches = [];
 	let pointing = null;
 	let pinned = null;
@@ -64243,7 +64466,7 @@ function createCompareView(o) {
 	const leftInk = canvasOn(() => left, () => leftRows), rightInk = canvasOn(() => right, () => rightRows);
 	grid.append(laser);
 	function askButton(m) {
-		const ai = el$4("button", "cmp-ask");
+		const ai = el$5("button", "cmp-ask");
 		ai.type = "button";
 		ai.textContent = "✦";
 		ai.title = `${kind.askTitle(m)} (${describePart(m, kind)}). ⌘-click to ask your own question`;
@@ -64256,22 +64479,22 @@ function createCompareView(o) {
 		return ai;
 	}
 	function noteOf(m) {
-		const note = el$4("div", "cmp-note"), chip = el$4("span", "cmp-chip");
+		const note = el$5("div", "cmp-note"), chip = el$5("span", "cmp-chip");
 		chip.textContent = kind.label(m.verdict);
 		note.append(chip, document.createTextNode(m.comment ? ` ${m.comment}` : ""));
 		return note;
 	}
 	/** One side: its lines in their own order, each part's lines together with its verdict and comment under them. */
 	function paintSide(col, title, lines, part, rows, noted) {
-		const head = el$4("div", "cmp-head");
+		const head = el$5("div", "cmp-head");
 		head.textContent = title;
 		const parts = matches.filter((m) => part(m)[0]).sort((a, b) => part(a)[0] - part(b)[0]);
 		col.replaceChildren(head, ...parts.map((m) => {
-			const group = el$4("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
+			const group = el$5("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
 			group.dataset.match = String(matches.indexOf(m));
 			const [from, to] = part(m);
 			for (let k = from; k <= to; k++) {
-				const line = el$4("div", "cmp-line"), n = el$4("span", "cmp-n"), code = el$4("span", "cmp-code");
+				const line = el$5("div", "cmp-line"), n = el$5("span", "cmp-n"), code = el$5("span", "cmp-code");
 				n.textContent = String(k);
 				code.textContent = lines[k - 1] || " ";
 				rows[k - 1] = code;
@@ -64297,7 +64520,7 @@ function createCompareView(o) {
 			}
 			const words = kind.gap(m);
 			if (words == null) continue;
-			const gap = el$4("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
+			const gap = el$5("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
 			gap.textContent = words;
 			gap.dataset.match = String(matches.indexOf(m));
 			gap.append(askButton(m));
@@ -64390,7 +64613,7 @@ function createCompareView(o) {
 		const span = resolveSpan(lines, pointing.line, 0, pointing.text);
 		const box = span && spanBox(span, lines, metrics);
 		if (!box) return null;
-		const mark = el$4("div", "cp-ai-sel");
+		const mark = el$5("div", "cp-ai-sel");
 		Object.assign(mark.style, {
 			left: `${box.left}px`,
 			top: `${box.top}px`,
@@ -64629,7 +64852,7 @@ function viewStep(s) {
 		} } : {}
 	};
 }
-function el$3(tag, cls) {
+function el$4(tag, cls) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	return e;
@@ -64639,10 +64862,10 @@ function el$3(tag, cls) {
 * hand), with a swap between them. A change of either side is a new comparison (`choose`). The caller places `root`.
 */
 function createAlternativesView(o) {
-	const root = el$3("div", "cp-alt");
-	const bar = el$3("div", "cp-alt-bar");
+	const root = el$4("div", "cp-alt");
+	const bar = el$4("div", "cp-alt-bar");
 	const pick = (side) => {
-		const s = el$3("select", "cp-alt-pick");
+		const s = el$4("select", "cp-alt-pick");
 		s.setAttribute("aria-label", `${side} side`);
 		s.addEventListener("change", () => {
 			paintAbout();
@@ -64651,7 +64874,7 @@ function createAlternativesView(o) {
 		return s;
 	};
 	const leftPick = pick("Left"), rightPick = pick("Right");
-	const swap = el$3("button", "cp-alt-swap");
+	const swap = el$4("button", "cp-alt-swap");
 	swap.type = "button";
 	swap.textContent = "⇄";
 	swap.title = "Swap the sides";
@@ -64663,21 +64886,21 @@ function createAlternativesView(o) {
 		paintAbout();
 		o.choose();
 	});
-	const status = el$3("span", "cp-alt-status");
+	const status = el$4("span", "cp-alt-status");
 	status.setAttribute("role", "status");
-	const action = el$3("span", "cp-alt-action");
+	const action = el$4("span", "cp-alt-action");
 	bar.append(leftPick, swap, rightPick, action, status);
-	const info = el$3("div", "cp-alt-info");
+	const info = el$4("div", "cp-alt-info");
 	const INFO_KEY = "algebench-alt-info-open";
 	let infoOpen = true;
 	try {
 		infoOpen = localStorage.getItem(INFO_KEY) !== "0";
 	} catch {}
 	info.hidden = !infoOpen;
-	const title = el$3("span", "cp-alt-heading");
-	const about = el$3("div", "cp-alt-about");
+	const title = el$4("span", "cp-alt-heading");
+	const about = el$4("div", "cp-alt-about");
 	info.append(about);
-	const scroll = el$3("div", "cp-compare cp-alt-view");
+	const scroll = el$4("div", "cp-compare cp-alt-view");
 	root.append(bar, scroll);
 	let sources = [];
 	const chosen = (s) => sources.find((x) => x.id === s.value) ?? null;
@@ -64704,22 +64927,22 @@ function createAlternativesView(o) {
 		kind
 	});
 	function card(source, other) {
-		const c = el$3("div", "cp-alt-card");
+		const c = el$4("div", "cp-alt-card");
 		if (!source) return c;
-		const head = el$3("div", "cp-alt-card-head");
-		const name = el$3("code", "cp-alt-card-name");
+		const head = el$4("div", "cp-alt-card-head");
+		const name = el$4("code", "cp-alt-card-name");
 		name.textContent = source.name;
-		const label = el$3("span", "cp-alt-card-label");
+		const label = el$4("span", "cp-alt-card-label");
 		label.textContent = source.label;
 		head.append(name, label);
 		c.append(head);
 		if (source.id === "scene") {
-			const tag = el$3("span", "cp-alt-card-tag");
+			const tag = el$4("span", "cp-alt-card-tag");
 			tag.textContent = "this scene";
 			head.append(tag);
 		}
 		if (other) {
-			const ai = el$3("button", "cp-alt-card-ask");
+			const ai = el$4("button", "cp-alt-card-ask");
 			ai.type = "button";
 			ai.textContent = "✦";
 			ai.title = `Explain ${source.name}: how it works, and when to choose it over ${other.name}`;
@@ -64727,9 +64950,9 @@ function createAlternativesView(o) {
 			ai.addEventListener("click", () => o.explain(source, other));
 			head.append(ai);
 		}
-		if (source.approach) c.append(Object.assign(el$3("div", "cp-alt-card-approach"), { textContent: source.approach }));
+		if (source.approach) c.append(Object.assign(el$4("div", "cp-alt-card-approach"), { textContent: source.approach }));
 		if (source.when) {
-			const when = el$3("div", "cp-alt-card-when"), key = el$3("span", "cp-alt-card-key");
+			const when = el$4("div", "cp-alt-card-when"), key = el$4("span", "cp-alt-card-key");
 			key.textContent = "When: ";
 			when.append(key, document.createTextNode(source.when));
 			c.append(when);
@@ -64761,7 +64984,7 @@ function createAlternativesView(o) {
 			sources = list;
 			title.textContent = heading;
 			for (const s of [leftPick, rightPick]) s.replaceChildren(...list.map((x) => {
-				const opt = el$3("option", "");
+				const opt = el$4("option", "");
 				opt.value = x.id;
 				opt.textContent = `${x.id === "scene" ? "This scene: " : ""}${x.name} — ${x.label}`;
 				if (x.approach) opt.title = x.approach;
@@ -64979,7 +65202,7 @@ function derivationAltGroup(lesson, d) {
 	};
 }
 var CODE_MAX_LINES = 60;
-var clip$1 = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+var clip$2 = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
 var clipCode = (code) => code.split("\n").slice(0, CODE_MAX_LINES).join("\n");
 function endName(files, ref) {
 	const impl = resolveImplementation(files, ref);
@@ -64988,7 +65211,7 @@ function endName(files, ref) {
 function edge(files, d) {
 	return {
 		id: d.id,
-		title: clip$1(d.title, 120),
+		title: clip$2(d.title, 120),
 		intent: d.intent,
 		from: endName(files, d.from),
 		to: endName(files, d.to),
@@ -65112,7 +65335,7 @@ function stepPrompt(d, stepId) {
 //#region src/activity-chat.ts
 /** Bounds on what one request carries. The server bounds it again (activity_chat_section, agent_tools.py). */
 var MAX_STEPS = 40;
-var clip = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+var clip$1 = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 /** Everything done so far in the tree, in plan order. */
 function history(plan, lookup, seen) {
 	if (seen.has(plan.id)) return [];
@@ -65123,14 +65346,14 @@ function history(plan, lookup, seen) {
 			return sub ? history(sub, lookup, seen) : [];
 		}
 		const base = {
-			title: clip(s.title, 160),
+			title: clip$1(s.title, 160),
 			kind: stepKind(s),
 			state: s.state
 		};
 		if (isAssessment(s)) {
 			const last = s.activity.attempts[s.activity.attempts.length - 1];
 			if (last) {
-				const weak = last.answers.filter((a) => a.score < .7).map((a) => clip(a.feedback, 200)).filter(Boolean).slice(0, 3).join(" ");
+				const weak = last.answers.filter((a) => a.score < .7).map((a) => clip$1(a.feedback, 200)).filter(Boolean).slice(0, 3).join(" ");
 				return [{
 					...base,
 					result: `${last.outcome} (${Math.round(last.score * 100)}%)`,
@@ -65141,7 +65364,7 @@ function history(plan, lookup, seen) {
 		if (isVisualLearning(s) && s.activity.outcome) return [{
 			...base,
 			result: s.activity.outcome.result.replace("_", " "),
-			notes: clip(s.activity.outcome.summary, 500)
+			notes: clip$1(s.activity.outcome.summary, 500)
 		}];
 		return s.state === "done" || s.state === "skipped" ? [base] : [];
 	});
@@ -65159,11 +65382,11 @@ function planOf(root, id, lookup, seen = /* @__PURE__ */ new Set()) {
 function activity(step, objectives, visual, concept) {
 	const served = new Set(stepObjectives(step));
 	const out = {
-		title: clip(step.title, 200),
+		title: clip$1(step.title, 200),
 		kind: stepKind(step),
-		why: clip(step.why, 400),
-		objectives: objectives.filter((o) => served.has(o.id)).map((o) => clip(o.text, 300)).slice(0, 8),
-		concepts: stepConcepts(step).map((c) => clip(concept(c), 100)).slice(0, 12)
+		why: clip$1(step.why, 400),
+		objectives: objectives.filter((o) => served.has(o.id)).map((o) => clip$1(o.text, 300)).slice(0, 8),
+		concepts: stepConcepts(step).map((c) => clip$1(concept(c), 100)).slice(0, 12)
 	};
 	if (!isVisualLearning(step)) return out;
 	const a = step.activity;
@@ -65174,16 +65397,16 @@ function activity(step, objectives, visual, concept) {
 	const here = named.flatMap(({ id, is }) => is ? [{
 		id,
 		kind: is.kind,
-		title: clip(is.title, 160)
+		title: clip$1(is.title, 160)
 	}] : []);
 	return {
 		...out,
-		instructions: clip(a.instructions, 1200),
-		criterion: clip(a.criterion, 600),
+		instructions: clip$1(a.instructions, 1200),
+		criterion: clip$1(a.criterion, 600),
 		started: !!a.startedAt,
 		...a.outcome ? { outcome: {
 			result: a.outcome.result,
-			summary: clip(a.outcome.summary, 500)
+			summary: clip$1(a.outcome.summary, 500)
 		} } : {},
 		visuals: here.slice(-20),
 		...named.length > here.length ? { missingVisuals: named.length - here.length } : {}
@@ -65199,16 +65422,16 @@ function activityChatContext(root, lookup, visual, concept = (id) => id) {
 	const steps = inner.steps.slice(from, from + MAX_STEPS);
 	return {
 		plan: {
-			title: clip(root.title, 200),
-			goal: clip(root.target.text, 500),
-			path: crumbs.map((c) => clip(c.title, 120)),
+			title: clip$1(root.title, 200),
+			goal: clip$1(root.target.text, 500),
+			path: crumbs.map((c) => clip$1(c.title, 120)),
 			objectives: (root.objectives ?? []).slice(0, 8).map((o) => ({
-				text: clip(o.text, 300),
-				criterion: clip(o.criterion, 300)
+				text: clip$1(o.text, 300),
+				criterion: clip$1(o.criterion, 300)
 			})),
 			steps: steps.map((s, i) => ({
 				n: from + i + 1,
-				title: clip(s.title, 120),
+				title: clip$1(s.title, 120),
 				kind: stepKind(s),
 				state: s.state,
 				...s.id === step.id ? { current: true } : {}
@@ -66094,7 +66317,7 @@ function welcomeStillWanted() {
 	return !window.algebenchNarrating?.();
 }
 function buildChatContext() {
-	const ctx = {};
+	const ctx = { currentTime: localTime() };
 	if (typeof lessonSpec !== "undefined" && lessonSpec && lessonSpec.title) ctx.lessonTitle = lessonSpec.title;
 	if (typeof lessonSpec !== "undefined" && lessonSpec && lessonSpec.scenes) {
 		ctx.totalScenes = lessonSpec.scenes.length;
@@ -66275,6 +66498,11 @@ function buildChatContext() {
 	if (presenterOn()) runtime.presenter = true;
 	const manner = presenterStyleNow();
 	if (manner) runtime.presenterStyle = manner;
+	const live = liveContext();
+	if (live.live_voice) Object.assign(runtime, {
+		liveVoice: live.live_voice,
+		liveCharacter: live.live_character
+	});
 	const session = participants();
 	if (session.length) {
 		const label = (id) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label;
@@ -66293,6 +66521,16 @@ function buildChatContext() {
 	return ctx;
 }
 window.algebenchBuildChatContext = buildChatContext;
+/** Why the last turn got no answer, as shown in the chat (such a turn leaves the history); empty when it got one. */
+var chatFailure = "";
+/** Diagrams still being drawn: the turn that asked for them is over before they are. */
+var diagramsDrawing = 0;
+/** For the live voice (live-voice/app.ts): the end of the conversation, and how the last request went. */
+window.algebenchChatStatus = (count) => ({
+	messages: chatHistory.filter((h) => h.text).slice(-count).map((h) => ({ ...h })),
+	working: chatSending || diagramsDrawing > 0,
+	failure: chatFailure
+});
 window.addEventListener("algebench:participants", () => window.algebenchRefreshPromptContext?.("participants"));
 /** The reply's steps (`[{say, speaker}]`, as the server split its speaker markers), as lines with who says them:
 *  only contributors in the session and unmuted (the server checked too; one may have left meanwhile). The presenter
@@ -66737,6 +66975,7 @@ async function _sendTurn(text, opts) {
 	answeredAgain.add(earlier);
 	setChatSending(true);
 	learnerBubble(text, opts.display);
+	opts.onPosted?.();
 	chatHistory.pop();
 	await _runTurn(earlier, {
 		silent: false,
@@ -66748,8 +66987,9 @@ async function _sendTurn(text, opts) {
 	return _runTurn(text, opts, true);
 }
 /** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
-async function _runTurn(text, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents }, shown) {
+async function _runTurn(text, { silent, noTools, display, typed, asked, replay, teachNext: autoSegment, presents, onPosted }, shown) {
 	if (!autoSegment && (!silent || asked)) teachNext.learnerTurn();
+	chatFailure = "";
 	if (!silent) {
 		learnerTurns++;
 		visualTurns = 0;
@@ -66768,6 +67008,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 	});
 	else if (!silent) {
 		learnerBubble(text, display);
+		onPosted?.();
 		if (display) chatHistory[chatHistory.length - 1].text = text;
 	}
 	const loadingEl = addChatLoading();
@@ -66803,7 +67044,8 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 			const rawMsg = err.detail ?? err.error;
 			const msg = typeof rawMsg === "string" ? rawMsg : rawMsg != null ? JSON.stringify(rawMsg) : "";
 			console.error("%c🤖 Chat error: %c" + res.status + " — " + (msg || "unknown"), "color: #ff4444; font-weight: bold", "color: #ccc");
-			addChatMessage("assistant", msg || "Something went wrong. Please try again.");
+			chatFailure = msg || "Something went wrong. Please try again.";
+			addChatMessage("assistant", chatFailure);
 			if (chatHistory.length && chatHistory[chatHistory.length - 1].role === "user") chatHistory.pop();
 			setChatSending(false);
 			return;
@@ -66856,102 +67098,16 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 		}
 		const builderTurns = [];
 		if (data.toolCalls && data.toolCalls.length > 0) {
-			for (const tc of data.toolCalls) if (tc.name === "navigate_to") {
-				const agentScene = Math.round(Number(tc.args.scene) || 1);
-				const agentStep = tc.args.step !== void 0 ? Math.round(Number(tc.args.step)) : 0;
-				const internalScene = agentScene - 1;
-				const internalStep = agentStep - 1;
-				const totalScenes = typeof lessonSpec !== "undefined" && lessonSpec && lessonSpec.scenes ? lessonSpec.scenes.length : 0;
-				const beforeScene = currentSceneIndex;
-				const beforeStep = currentStepIndex;
-				console.log("%c📍 navigate_to: %cagent: scene=" + agentScene + " step=" + agentStep + " → internal: scene=" + internalScene + " step=" + internalStep + " | before: scene=" + (beforeScene + 1) + " step=" + (beforeStep + 1) + " | totalScenes=" + totalScenes, "color: #ff8844; font-weight: bold", "color: #ccc");
-				if (internalScene < 0 || internalScene >= totalScenes) console.error("📍 navigate_to REJECTED: scene " + agentScene + " out of bounds (1-" + totalScenes + ")");
-				else if (typeof navigateTo === "function") {
-					navigateTo(internalScene, internalStep);
-					if (typeof window.algebenchEnsureSceneVisible === "function") window.algebenchEnsureSceneVisible();
-					console.log("%c📍 navigate_to result: %cnow at scene " + (currentSceneIndex + 1) + " step " + (currentStepIndex + 1) + (currentSceneIndex === beforeScene && currentStepIndex === beforeStep ? " ⚠️ NO CHANGE" : ""), "color: #ff8844; font-weight: bold", "color: #ccc");
-				}
-			} else if (tc.name === "set_camera") {
-				const viewName = tc.args.view;
-				if (viewName && typeof CAMERA_VIEWS !== "undefined") {
-					const key = viewName.toLowerCase().replace(/\s+/g, "-");
-					if (CAMERA_VIEWS[key]) animateCamera(key, 800);
-					else {
-						const btn = findCamButton(key);
-						if (btn) btn.click();
-					}
-				} else if (tc.args.position || tc.args.target) {
-					const tgt = tc.args.target || [
-						0,
-						0,
-						0
-					];
-					let pos = tc.args.position;
-					const zoom = tc.args.zoom;
-					if (!pos && typeof camera !== "undefined" && typeof controls !== "undefined" && typeof worldCameraToData === "function") {
-						const curPosData = worldCameraToData([
-							camera.position.x,
-							camera.position.y,
-							camera.position.z
-						]);
-						const curTgtData = worldCameraToData([
-							controls.target.x,
-							controls.target.y,
-							controls.target.z
-						]);
-						pos = [
-							tgt[0] + (curPosData[0] - curTgtData[0]),
-							tgt[1] + (curPosData[1] - curTgtData[1]),
-							tgt[2] + (curPosData[2] - curTgtData[2])
-						];
-					} else if (!pos) pos = [
-						tgt[0],
-						tgt[1] + 50,
-						tgt[2] + 50
-					];
-					if (pos) {
-						const dx = pos[0] - tgt[0], dy = pos[1] - tgt[1], dz = pos[2] - tgt[2];
-						Math.sqrt(dx * dx + dy * dy + dz * dz);
-						if (zoom != null && zoom > 0) {
-							const s = 1 / zoom;
-							pos = [
-								tgt[0] + dx * s,
-								tgt[1] + dy * s,
-								tgt[2] + dz * s
-							];
-						}
-					}
-					if (typeof CAMERA_VIEWS !== "undefined" && typeof animateCamera === "function") {
-						const wPos = typeof dataCameraToWorld === "function" ? dataCameraToWorld(pos) : pos;
-						const wTgt = typeof dataCameraToWorld === "function" ? dataCameraToWorld(tgt) : tgt;
-						const sceneUp = typeof camera !== "undefined" && camera ? [
-							camera.up.x,
-							camera.up.y,
-							camera.up.z
-						] : [
-							0,
-							1,
-							0
-						];
-						CAMERA_VIEWS["__agent"] = {
-							position: wPos,
-							target: wTgt,
-							up: sceneUp
-						};
-						animateCamera("__agent", 800);
-					}
-				}
-			} else if (tc.name === "build_scene") {
+			for (const tc of data.toolCalls) if (tc.name === "navigate_to") navigateToPlace(tc.args);
+			else if (tc.name === "set_camera") moveCamera(tc.args);
+			else if (tc.name === "build_scene") {
 				if (tc.result && tc.result.status === "error") console.log("build_scene: skipped —", tc.result.error || "refused by the server");
 				else {
 					const said = await runBuildSceneTool(tc);
 					if (said) builderTurns.push(said);
 				}
-			} else if (tc.name === "set_sliders") {
-				const values = tc.args.values || {};
-				const promises = Object.entries(values).map(([id, target]) => typeof animateSlider === "function" ? animateSlider(id, parseFloat(String(target)), 800) : Promise.resolve(false));
-				await Promise.all(promises);
-			} else if (tc.name === "set_preset_prompts") setPresetPrompts$1(tc.args.prompts || []);
+			} else if (tc.name === "set_sliders") await moveSliders(tc.args);
+			else if (tc.name === "set_preset_prompts") setPresetPrompts$1(tc.args.prompts || []);
 			else if (tc.name === "set_info_overlay") {
 				if (tc.args.id) {
 					if (typeof addInfoOverlay === "function") addInfoOverlay(tc.args.id, tc.args.content || "", tc.args.position || "top-left");
@@ -67067,7 +67223,11 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 			"mem_set"
 		];
 		if ((data.toolCalls || []).some((tc) => memToolNames.includes(tc.name))) updateMemoryStatus();
-		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
+		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) {
+			const reading = beforeReply(text);
+			if (reading) await reading;
+			if (!abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
+		}
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
 		if (!abort?.signal.aborted && !dropped?.signal.aborted) {
 			const teaching = chatMode?.id === LEARNING_MODE_INFO.teach.id;
@@ -67091,7 +67251,9 @@ async function _runTurn(text, { silent, noTools, display, typed, asked, replay, 
 			return;
 		}
 		console.error("%c🤖 Chat error: %c" + err, "color: #ff4444; font-weight: bold", "color: #ccc", err);
-		addChatMessage("assistant", err instanceof TypeError && /fetch|network|connect/i.test(err.message) ? "Failed to reach AI service. Check your connection." : "Error processing response: " + err.message);
+		const msg = err instanceof TypeError && /fetch|network|connect/i.test(err.message) ? "Failed to reach AI service. Check your connection." : "Error processing response: " + err.message;
+		chatFailure = msg;
+		addChatMessage("assistant", msg);
 		if (chatHistory.length && chatHistory[chatHistory.length - 1].role === "user") chatHistory.pop();
 	}
 	if (autoTurnAbort === abort) autoTurnAbort = null;
@@ -67639,8 +67801,15 @@ window.algebenchTTSActive = function() {
 	}
 	return Date.now() - ttsLastHeard < TTS_GAP_MS;
 };
-window.algebenchStopTTS = function() {
-	dropPreparedSpeech();
+/** Seconds until the speech now sounding is over, 0 when it is; null while that is not known: it is still arriving, or
+*  more of it follows. */
+window.algebenchSpeechLeft = function() {
+	const p = _ensureTTSPlayer();
+	if (ttsAbortController || ttsPausedByUser || preparedSpeech.size) return null;
+	if (!p?._ctx || !p.isPlaying()) return 0;
+	return Math.max(0, p._scheduleEndTime - p._ctx.currentTime);
+};
+function stopLocalSpeech() {
 	++ttsRequestId;
 	ttsPausedByUser = false;
 	ttsHasOutputFile = false;
@@ -67650,11 +67819,25 @@ window.algebenchStopTTS = function() {
 	}
 	const p = _ensureTTSPlayer();
 	if (p) p.stop();
+}
+window.addEventListener("algebench:participants", () => {
+	if (presenterSpeechMuted(soundingSpeaker) && (ttsAbortController || ttsPausedByUser || ttsPlayer && ttsPlayer._state !== "idle")) {
+		stopLocalSpeech();
+		setSpeaking(null);
+	}
+});
+window.algebenchStopTTS = function() {
+	dropPreparedSpeech();
+	stopLocalSpeech();
 	fetch("/api/tts/kill", { method: "POST" }).catch(() => {});
 };
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
 window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null, verbatim = false) {
 	voice ??= leadVoice();
+	if (presenterSpeechMuted(voice?.speaker)) {
+		if (typeof onEnd === "function") window.setTimeout(onEnd, readingMs(text));
+		return;
+	}
 	if (verbatim && voice?.mode !== "silent") {
 		const v = speechVoice(voice);
 		voice = {
@@ -67665,7 +67848,11 @@ window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null, 
 			mode: "read"
 		};
 	}
-	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: { owner } }));
+	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: {
+		owner,
+		text,
+		speaker: voice?.speaker
+	} }));
 	if (voice?.mode === "silent") {
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS();
 		silentSpeaker = voice.speaker ?? "";
@@ -67794,7 +67981,7 @@ function drained(res) {
 *  most (the beat about to speak and the one after it); an older one is dropped. */
 window.algebenchPrepareSpeech = function(text, voice = null) {
 	voice ??= leadVoice();
-	if (voice?.mode === "silent") return;
+	if (presenterSpeechMuted(voice?.speaker) || voice?.mode === "silent") return;
 	const clean = speechText(stripGlossaryMarkers(text)), key = speechKey(clean, voice);
 	if (!clean || preparedSpeech.has(key) || !_ensureTTSPlayer()) return;
 	while (preparedSpeech.size >= 2) {
@@ -67811,7 +67998,7 @@ window.algebenchPrepareSpeech = function(text, voice = null) {
 	});
 };
 async function speakText(text, { explicit = false, voice = null } = {}) {
-	if (selectedTtsMode === "silent" && !explicit) return;
+	if (presenterSpeechMuted(voice?.speaker) || selectedTtsMode === "silent" && !explicit) return;
 	const clean = speechText(stripGlossaryMarkers(text));
 	if (!clean) return;
 	const myId = ++ttsRequestId;
@@ -67826,6 +68013,7 @@ async function speakText(text, { explicit = false, voice = null } = {}) {
 		ttsAbortController = null;
 	}
 	player.stop();
+	soundingSpeaker = voice?.speaker || "presenter";
 	const key = speechKey(clean, voice);
 	const ready = preparedSpeech.get(key);
 	preparedSpeech.delete(key);
@@ -67835,7 +68023,6 @@ async function speakText(text, { explicit = false, voice = null } = {}) {
 	try {
 		response = await (ready?.response ?? requestSpeech(clean, abort, voice));
 		if (!response.ok || ttsRequestId !== myId) return;
-		soundingSpeaker = voice?.speaker || "presenter";
 		silentUntil = 0;
 		ttsHasOutputFile = response.headers.get("X-TTS-Has-Output-File") === "1";
 		await player.playStreamWithAbort(response, abort);
@@ -67872,9 +68059,11 @@ async function speakText(text, { explicit = false, voice = null } = {}) {
 var _lastContextJson = "";
 function logContextIfChanged() {
 	const context = buildChatContext();
+	const { currentTime: _clock, ...stable } = context;
+	const key = JSON.stringify(stable);
+	if (key === _lastContextJson) return;
+	_lastContextJson = key;
 	const json = JSON.stringify(context, null, 2);
-	if (json === _lastContextJson) return;
-	_lastContextJson = json;
 	localStorage.setItem("algebench-chat-context", json);
 	window.dispatchEvent(new CustomEvent("algebench-context-changed", { detail: {
 		context,
@@ -68074,14 +68263,16 @@ async function drawDiagramInChat(asked, aboutCode, kind = "") {
 	const file = codeView()?.file;
 	const spec = typeof lessonSpec !== "undefined" ? lessonSpec : null;
 	const scene = spec?.scenes?.[typeof currentSceneIndex !== "undefined" ? currentSceneIndex : 0];
-	const preset = illustrationPreset(kind);
+	const preset = illustrationPreset(kind), topic = preset ? visualTopic(asked, preset, aboutCode && !!file) : asked;
+	const context = [
+		`Lesson: ${spec?.title ?? ""}`,
+		`Scene: ${scene?.title ?? ""}`,
+		...preset?.wholeScene ? [sceneDigest(scene)] : []
+	].join("\n");
+	diagramsDrawing++;
 	const made = await requestDiagram({
-		topic: preset ? visualTopic(asked, preset, aboutCode && !!file) : asked,
-		context: [
-			`Lesson: ${spec?.title ?? ""}`,
-			`Scene: ${scene?.title ?? ""}`,
-			...preset?.wholeScene ? [sceneDigest(scene)] : []
-		].join("\n"),
+		topic,
+		context,
 		...aboutCode && file ? {
 			code: {
 				path: file.path,
@@ -68089,9 +68280,11 @@ async function drawDiagramInChat(asked, aboutCode, kind = "") {
 			},
 			structure: file.structure
 		} : {}
+	}).finally(() => {
+		diagramsDrawing--;
 	});
 	if ("reason" in made) {
-		body.textContent = `I couldn't draw that diagram: ${made.reason}`;
+		body.textContent = chatFailure = `I couldn't draw that diagram: ${made.reason}`;
 		return;
 	}
 	body.replaceChildren(diagramCard(made, { path: file?.path }));
@@ -68238,7 +68431,7 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 //#endregion
 //#region src/chime.ts
 /**
-* Short synthesized cues (no audio files), at the speech volume and silent while speech is muted.
+* Short synthesized cues (no audio files), at the speech volume except for the independent live tool tick.
 *
 * - join / leave: as in a conference call, two soft notes a fifth apart, rising as a participant joins and falling
 *   as one leaves.
@@ -68248,6 +68441,8 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 *   reward, quieter than achieve so a run of lines never tires the ear.
 * - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
 *   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
+* - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
+*   liveOpen: one very soft note in a long silence, the session is still open.
 */
 var ctx = null;
 var CUES = {
@@ -68293,15 +68488,65 @@ var CUES = {
 		ring: .38,
 		wave: "sine",
 		peak: .08
+	},
+	/** C5, E5, G5, and back down: a line opening, a line closing. */
+	liveStart: {
+		notes: [
+			523.3,
+			659.3,
+			784
+		],
+		step: .1,
+		ring: .36,
+		wave: "triangle",
+		peak: .14
+	},
+	liveEnd: {
+		notes: [
+			784,
+			659.3,
+			523.3
+		],
+		step: .1,
+		ring: .36,
+		wave: "triangle",
+		peak: .14
+	},
+	/** A short, quiet tick when the live voice calls a tool. */
+	liveTool: {
+		notes: [1250],
+		step: 0,
+		attack: .005,
+		ring: .18,
+		wave: "sine",
+		peak: .07
+	},
+	/** One low E5: barely there. */
+	liveOpen: {
+		notes: [659.3],
+		step: 0,
+		ring: .6,
+		wave: "sine",
+		peak: .05
 	}
 };
+/** Unlock Web Audio during the click, before Live waits for the network. */
+function prepareChimes() {
+	try {
+		if (!ctx || ctx.state === "closed") ctx = new AudioContext();
+		if (ctx.state !== "running") ctx.resume().catch(() => {});
+		return ctx;
+	} catch {
+		return null;
+	}
+}
 function playChime(kind) {
-	const volume = window.algebenchSpeechVolume?.() ?? .5;
+	const volume = kind === "liveTool" ? 1 : window.algebenchSpeechVolume?.() ?? .5;
 	if (volume <= 0) return;
 	const cue = CUES[kind];
 	try {
-		ctx ??= new AudioContext();
-		if (ctx.state === "suspended") ctx.resume();
+		const ctx = prepareChimes();
+		if (!ctx) return;
 		const t0 = ctx.currentTime + .02, peak = cue.peak * volume;
 		cue.notes.forEach((freq, i) => {
 			const osc = ctx.createOscillator(), gain = ctx.createGain();
@@ -68309,7 +68554,7 @@ function playChime(kind) {
 			osc.frequency.value = freq;
 			const at = t0 + i * cue.step;
 			gain.gain.setValueAtTime(0, at);
-			gain.gain.linearRampToValueAtTime(peak, at + .012);
+			gain.gain.linearRampToValueAtTime(peak, at + (cue.attack ?? .012));
 			gain.gain.exponentialRampToValueAtTime(1e-4, at + cue.ring);
 			osc.connect(gain).connect(ctx.destination);
 			osc.start(at);
@@ -68948,14 +69193,14 @@ function createQuestionLayer(o) {
 * (Guide me, Ask): this panel only shows the structure and keeps the open derivation and step in the shared store
 * (code-derivations.ts), which the chat context carries. The caller places `root`.
 */
-function el$2(tag, cls, text) {
+function el$3(tag, cls, text) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	if (text !== void 0) e.textContent = text;
 	return e;
 }
 function button(cls, text, title, onClick) {
-	const b = el$2("button", cls, text);
+	const b = el$3("button", cls, text);
 	b.type = "button";
 	b.title = title;
 	b.addEventListener("click", onClick);
@@ -68968,16 +69213,16 @@ function askButton(title, prompt) {
 	return b;
 }
 function createDerivationView(hooks) {
-	const root = el$2("div", "cp-deriv");
+	const root = el$3("div", "cp-deriv");
 	root.hidden = true;
 	root.setAttribute("role", "region");
 	root.setAttribute("aria-label", "Derivations");
-	const head = el$2("div", "side-section-head side-section-foldable cp-deriv-head");
+	const head = el$3("div", "side-section-head side-section-foldable cp-deriv-head");
 	head.insertAdjacentHTML("beforeend", hooks.section.icon);
 	const back = button("side-head-btn cp-deriv-back", "‹", "Back", () => goBack?.());
-	const headTitle = el$2("span", "side-section-title", "Derivations");
-	const summary = el$2("span", "cp-deriv-summary");
-	const progress = el$2("span", "cp-deriv-progress");
+	const headTitle = el$3("span", "side-section-title", "Derivations");
+	const summary = el$3("span", "cp-deriv-summary");
+	const progress = el$3("span", "cp-deriv-progress");
 	const fold = hooks.section.foldButton();
 	fold.addEventListener("click", (e) => {
 		e.stopPropagation();
@@ -68992,7 +69237,7 @@ function createDerivationView(hooks) {
 	head.addEventListener("click", (e) => {
 		if (!e.target.closest("button")) setFolded(!folded);
 	});
-	const body = el$2("div", "cp-deriv-body");
+	const body = el$3("div", "cp-deriv-body");
 	root.append(head, body);
 	let offered = [], arriving = [], fromName = "", goBack;
 	function show(title, content, backTo) {
@@ -69009,10 +69254,10 @@ function createDerivationView(hooks) {
 	/** The intents with a derivation leaving the code in hand, or arriving at it. */
 	function showIntents() {
 		setActiveDerivation(null);
-		const list = el$2("div", "cp-deriv-intents");
+		const list = el$3("div", "cp-deriv-intents");
 		for (const g of groupByIntent([...offered, ...arriving])) {
 			const b = button("cp-deriv-intent", "", g.blurb || g.label, () => showEnds(g.intent));
-			b.append(el$2("span", "cp-deriv-icon", g.icon), el$2("span", "cp-deriv-intent-label", g.label), el$2("span", "cp-deriv-count", String(g.derivations.length)));
+			b.append(el$3("span", "cp-deriv-icon", g.icon), el$3("span", "cp-deriv-intent-label", g.label), el$3("span", "cp-deriv-count", String(g.derivations.length)));
 			list.append(b);
 		}
 		show(fromName, list);
@@ -69020,19 +69265,19 @@ function createDerivationView(hooks) {
 	/** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources).
 	*  With a single intent there is no list of intents to go back to. */
 	function showEnds(intent, single = false) {
-		const info = intentInfo(intent), menu = el$2("div", "cp-deriv-menu");
+		const info = intentInfo(intent), menu = el$3("div", "cp-deriv-menu");
 		const group = (label, ds, cls) => {
 			if (!ds.length) return;
-			menu.append(el$2("div", "cp-deriv-group-label", label));
-			const list = el$2("div", "cp-deriv-targets cp-deriv-choices");
+			menu.append(el$3("div", "cp-deriv-group-label", label));
+			const list = el$3("div", "cp-deriv-targets cp-deriv-choices");
 			for (const d of ds) {
 				const leaps = leapCount(d), [from, to] = hooks.ends(d);
 				const b = button(`cp-deriv-target cp-deriv-choice${cls}`, "", d.description ?? d.title, () => open(d, () => showEnds(intent, single)));
-				const route = el$2("span", "cp-deriv-choice-route");
-				route.append(el$2("code", "cp-deriv-target-to", `${from} → ${to}`));
-				if (leaps) route.append(el$2("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
-				b.append(el$2("span", "cp-deriv-target-title", d.title), route);
-				const wrap = el$2("div", "cp-deriv-choice-wrap");
+				const route = el$3("span", "cp-deriv-choice-route");
+				route.append(el$3("code", "cp-deriv-target-to", `${from} → ${to}`));
+				if (leaps) route.append(el$3("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
+				b.append(el$3("span", "cp-deriv-target-title", d.title), route);
+				const wrap = el$3("div", "cp-deriv-choice-wrap");
 				wrap.append(b, askButton("Ask AI what this derivation is about", () => `What is the derivation “${d.title}” (${from} → ${to}) about? Say in a few sentences what changes and why it is worth doing, without walking through its steps yet.${d.description ? ` Its description: “${d.description}”` : ""}`));
 				list.append(wrap);
 			}
@@ -69049,41 +69294,41 @@ function createDerivationView(hooks) {
 			step: null
 		});
 		const info = intentInfo(d.intent), [from, to] = hooks.names(d);
-		const card = el$2("div", "cp-deriv-card");
-		const route = el$2("div", "cp-deriv-route");
-		route.append(el$2("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$2("code", "", from), el$2("span", "cp-deriv-arrow", "→"), el$2("code", "", to));
+		const card = el$3("div", "cp-deriv-card");
+		const route = el$3("div", "cp-deriv-route");
+		route.append(el$3("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$3("code", "", from), el$3("span", "cp-deriv-arrow", "→"), el$3("code", "", to));
 		card.append(route);
 		if (d.description) {
-			const desc = el$2("div", "cp-deriv-desc", d.description);
+			const desc = el$3("div", "cp-deriv-desc", d.description);
 			desc.append(askButton("Ask AI about this description", () => `About the derivation “${d.title}” (${from} → ${to}): explain this in more detail, with a small example: “${d.description}”`));
 			card.append(desc);
 		}
 		if (d.concepts?.length) {
-			const concepts = el$2("div", "cp-deriv-concepts");
-			for (const id of d.concepts) concepts.append(el$2("span", "cp-deriv-concept", hooks.conceptLabel(id)));
+			const concepts = el$3("div", "cp-deriv-concepts");
+			for (const id of d.concepts) concepts.append(el$3("span", "cp-deriv-concept", hooks.conceptLabel(id)));
 			card.append(concepts);
 		}
-		const actions = el$2("div", "cp-deriv-actions");
+		const actions = el$3("div", "cp-deriv-actions");
 		actions.append(button("cp-deriv-guide", "✦ Explain", "The tutor presents the derivation in the chat, step by step, leaps included. ⌘-click to edit the request first", (e) => hooks.ask(hooks.guidePrompt(d), e)));
 		if (hooks.codeIt) actions.append(button("cp-deriv-code", "⌨ Code it", `Start from ${from} in Type along and watch it turned into ${to}, one step at a time`, () => hooks.codeIt(d)));
 		if (hooks.letMeCode) actions.append(button("cp-deriv-code cp-deriv-mine", "✎ Let me code", `Start from ${from} in Type along and turn it into ${to} yourself; Pair with me or Hint help step by step`, () => hooks.letMeCode(d)));
 		if (hooks.sideBySide) actions.append(button("cp-deriv-side", "⇋ Side by side", `Set ${from} and ${to} side by side and compare them`, () => hooks.sideBySide(d)));
 		card.append(actions);
-		const steps = el$2("ol", "cp-deriv-steps");
+		const steps = el$3("ol", "cp-deriv-steps");
 		d.steps.forEach((s) => {
-			const li = el$2("li", `cp-deriv-step${s.leap ? " cp-deriv-is-leap" : ""}`);
+			const li = el$3("li", `cp-deriv-step${s.leap ? " cp-deriv-is-leap" : ""}`);
 			li.dataset.step = s.id;
-			const row = el$2("div", "cp-deriv-step-row");
+			const row = el$3("div", "cp-deriv-step-row");
 			const pick = button("cp-deriv-step-title", s.title, "Make this the step you are on", () => select(s.id));
 			row.append(pick);
-			if (s.leap) row.append(el$2("span", "cp-deriv-leap-badge", "✦ Leap"));
+			if (s.leap) row.append(el$3("span", "cp-deriv-leap-badge", "✦ Leap"));
 			row.append(button("cp-deriv-step-ask", "?", `Ask the tutor about this step. ⌘-click to edit the question first`, (e) => {
 				select(s.id);
 				hooks.ask(hooks.stepPrompt(d, s.id), e);
 			}));
 			li.append(row);
 			if (s.description) {
-				const desc = el$2("div", "cp-deriv-step-desc", s.description);
+				const desc = el$3("div", "cp-deriv-step-desc", s.description);
 				desc.append(askButton("Ask AI about this step", () => {
 					select(s.id);
 					return hooks.stepPrompt(d, s.id);
@@ -69091,9 +69336,9 @@ function createDerivationView(hooks) {
 				li.append(desc);
 			}
 			if (s.leap) {
-				const insight = el$2("div", "cp-deriv-insight");
+				const insight = el$3("div", "cp-deriv-insight");
 				const reveal = button("cp-deriv-reveal", "Reveal the insight", "Try to say what makes this step possible first", () => {
-					insight.replaceChildren(el$2("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight), askButton("Ask AI why this insight holds", () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
+					insight.replaceChildren(el$3("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight), askButton("Ask AI why this insight holds", () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
 				});
 				insight.append(reveal);
 				li.append(insight);
@@ -70664,6 +70909,7 @@ function setupCodePractice() {
 				...derivingBrief() ? { derivation: derivingBrief() } : {},
 				...attempt.achieved?.length ? { achieved: attempt.achieved.slice(-60) } : {},
 				...visualContext() ? { visual: visualContext() } : {},
+				...liveContext(),
 				...invited.length ? {
 					participants: invited,
 					...heardOn.get(key)?.length ? { heard: heardOn.get(key) } : {}
@@ -72201,6 +72447,7 @@ function setupCodePractice() {
 				cursor: caretLine() + 1,
 				hint_level: pairing ? hintLevel() : "direct",
 				recent_turns: recentTurns(),
+				...liveContext(),
 				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {},
 				request: `[Never typed or shown as asked: ${situation} Say it in one short sentence of your own that suits this moment, with no set phrase. Type nothing, select nothing, give no hint yet.]`,
 				...extra
@@ -73698,6 +73945,7 @@ function setupCodePractice() {
 		try {
 			const cast = participants();
 			const quizCast = () => ({
+				...liveContext(),
 				...cast.length ? { participants: forExpert() } : {},
 				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
 			});
@@ -73741,6 +73989,7 @@ function setupCodePractice() {
 			}) : await invokeExpert("code_assist", {
 				...where,
 				scope,
+				...liveContext(),
 				...cast.length ? { participants: forExpert() } : {},
 				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {},
 				...extra.derivation ?? derivingBrief() ? { derivation: extra.derivation ?? derivingBrief() } : {},
@@ -75029,7 +75278,7 @@ function searchEmoji(query) {
 	}
 	return out;
 }
-var el$1 = (tag, cls = "", text = "") => {
+var el$2 = (tag, cls = "", text = "") => {
 	const e = document.createElement(tag);
 	if (cls) e.className = cls;
 	if (text) e.textContent = text;
@@ -75037,24 +75286,24 @@ var el$1 = (tag, cls = "", text = "") => {
 };
 /** A picker: a button showing `value` that opens the panel below it; picking an emoji calls `onPick` and closes it. */
 function emojiPicker(value, onPick) {
-	const root = el$1("div", "emoji-picker");
-	const btn = el$1("button", "emoji-picker-btn", value);
+	const root = el$2("div", "emoji-picker");
+	const btn = el$2("button", "emoji-picker-btn", value);
 	btn.type = "button";
 	btn.setAttribute("aria-haspopup", "dialog");
 	btn.setAttribute("aria-expanded", "false");
 	btn.title = "Pick an emoji";
-	const panel = el$1("div", "emoji-panel");
+	const panel = el$2("div", "emoji-panel");
 	panel.hidden = true;
 	panel.setAttribute("role", "dialog");
 	panel.setAttribute("aria-label", "Emoji");
-	const search = el$1("input", "emoji-search");
+	const search = el$2("input", "emoji-search");
 	search.type = "search";
 	search.placeholder = "Search emoji";
 	search.maxLength = 32;
 	search.autocomplete = "off";
-	const tabs = el$1("div", "emoji-tabs");
+	const tabs = el$2("div", "emoji-tabs");
 	tabs.setAttribute("role", "tablist");
-	const grid = el$1("div", "emoji-grid");
+	const grid = el$2("div", "emoji-grid");
 	panel.append(search, tabs, grid);
 	root.append(btn, panel);
 	let current = value;
@@ -75063,7 +75312,7 @@ function emojiPicker(value, onPick) {
 		btn.textContent = e;
 	};
 	const cell = (e) => {
-		const b = el$1("button", "emoji-cell", e);
+		const b = el$2("button", "emoji-cell", e);
 		b.type = "button";
 		b.classList.toggle("on", e === current);
 		b.addEventListener("click", () => {
@@ -75078,17 +75327,17 @@ function emojiPicker(value, onPick) {
 		const q = search.value.trim();
 		if (q) {
 			const found = searchEmoji(q);
-			grid.replaceChildren(...found.length ? found.map(cell) : [el$1("div", "emoji-none", "No emoji found")]);
+			grid.replaceChildren(...found.length ? found.map(cell) : [el$2("div", "emoji-none", "No emoji found")]);
 			return;
 		}
 		grid.replaceChildren(...CATEGORIES.flatMap((c) => {
-			const h = el$1("div", "emoji-heading", c.name);
+			const h = el$2("div", "emoji-heading", c.name);
 			h.dataset.category = c.name;
 			return [h, ...c.emoji.map(([e]) => cell(e))];
 		}));
 	};
 	for (const c of CATEGORIES) {
-		const t = el$1("button", "emoji-tab", c.icon);
+		const t = el$2("button", "emoji-tab", c.icon);
 		t.type = "button";
 		t.title = c.name;
 		t.setAttribute("role", "tab");
@@ -75171,7 +75420,7 @@ var MODES = [
 	["silent", "Silent"]
 ];
 var MODE_TITLE = "Read: verbatim · Perform: the character interprets first · Silent: shown, not spoken";
-var el = (tag, cls = "", text = "") => {
+var el$1 = (tag, cls = "", text = "") => {
 	const e = document.createElement(tag);
 	if (cls) e.className = cls;
 	if (text) e.textContent = text;
@@ -75181,20 +75430,20 @@ var characterLabel = (id) => String(window.GeminiVoiceCharacterSelector?.CHARACT
 var modeLabel = (m) => MODES.find(([v]) => v === m)?.[1] ?? m;
 /**
 * The character field: a button opening the chat's own character palette (the shared selector's CharacterPicker:
-* search, groups, recents), in a palette of its own so the chat's character is left alone.
+* search, groups, recents), in a palette of its own so the chat's character is left alone. `more`: options before the
+* shared ones (the live voice, live-voice/button.ts, has one for no character).
 */
-function characterField(onPick) {
-	const button = el("button", "chat-control-btn style-btn invite-character");
+function characterField(onPick, { storageKey = "algebenchInviteCharacter", defaultId = "joker", more = [] } = {}) {
+	const button = el$1("button", "chat-control-btn style-btn invite-character");
 	button.type = "button";
-	button.id = "invite-character";
-	const palette = el("div", "style-palette invite-palette");
+	const palette = el$1("div", "style-palette invite-palette");
 	palette.hidden = true;
-	const search = el("input", "style-search");
+	const search = el$1("input", "style-search");
 	search.type = "text";
 	search.placeholder = "Search characters...";
-	const list = el("div", "style-list");
+	const list = el$1("div", "style-list");
 	palette.append(search, list);
-	const backdrop = el("div", "style-backdrop invite-palette-backdrop");
+	const backdrop = el$1("div", "style-backdrop invite-palette-backdrop");
 	backdrop.hidden = true;
 	document.body.append(backdrop, palette);
 	const lib = window.GeminiVoiceCharacterSelector;
@@ -75218,12 +75467,12 @@ function characterField(onPick) {
 		searchEl: search,
 		listEl: list,
 		backdropEl: backdrop,
-		options: lib.CHARACTER_OPTIONS,
+		options: [...more, ...lib.CHARACTER_OPTIONS],
 		groupMap: lib.CHARACTER_GROUPS,
 		groupOrder: lib.CHARACTER_GROUP_ORDER,
-		storageKey: "algebenchInviteCharacter",
+		storageKey,
 		recentsKey: "algebenchTtsCharacterRecents",
-		defaultId: "joker",
+		defaultId,
 		hotkey: "\0",
 		onChange: (id) => {
 			if (ready) onPick(id);
@@ -75232,7 +75481,8 @@ function characterField(onPick) {
 	picker.init();
 	ready = true;
 	const paint = () => {
-		button.textContent = characterLabel(picker.getValue());
+		const id = String(picker.getValue());
+		button.textContent = more.find((o) => o.id === id)?.label ?? characterLabel(id);
 		button.title = "Character: how it sounds (search with the palette)";
 	};
 	const update = picker.updateButton.bind(picker);
@@ -75263,6 +75513,7 @@ async function greet(p) {
 	let text = "";
 	try {
 		text = ((await invokeExpert("participant_greeting", {
+			...liveContext(),
 			role: p.role,
 			name: p.name,
 			character: characterLabel(p.character),
@@ -75275,9 +75526,9 @@ async function greet(p) {
 	if (msg) {
 		const body = msg.querySelector(".msg-body") ?? msg;
 		body.classList.add("ai-present-msg");
-		const line = el("p", "ai-present-line ai-present-guest ai-greeting");
+		const line = el$1("p", "ai-present-line ai-present-guest ai-greeting");
 		line.style.setProperty("--speaker-hue", String(p.hue));
-		line.append(speakerTag(p), el("span", "", text));
+		line.append(speakerTag(p), el$1("span", "", text));
 		body.replaceChildren(line);
 		line.scrollIntoView({ block: "nearest" });
 	}
@@ -75290,7 +75541,7 @@ async function greet(p) {
 function setupInvite() {
 	const toolbar = document.getElementById("chat-tts-controls");
 	if (!toolbar || document.getElementById("invite-btn")) return;
-	const btn = el("button", "chat-control-btn invite-btn");
+	const btn = el$1("button", "chat-control-btn invite-btn");
 	btn.id = "invite-btn";
 	btn.type = "button";
 	btn.setAttribute("aria-haspopup", "dialog");
@@ -75299,42 +75550,43 @@ function setupInvite() {
 	btn.title = "Invite an AI participant into the presentation: a Critic, a Curious Student, a Skeptic, ...";
 	const anchor = document.getElementById("proof-toggle-btn") ?? document.getElementById("chat-settings-btn");
 	toolbar.insertBefore(btn, anchor);
-	const pop = el("div", "invite-popover");
+	const pop = el$1("div", "invite-popover");
 	pop.id = "invite-popover";
 	pop.hidden = true;
 	pop.setAttribute("role", "dialog");
 	pop.setAttribute("aria-label", "Invite a participant");
-	const head = el("div", "invite-head", "Invite to the presentation");
+	const head = el$1("div", "invite-head", "Invite to the presentation");
 	const field = (label, control) => {
-		const f = el("label", "invite-field");
-		f.append(el("span", "invite-label", label), control);
+		const f = el$1("label", "invite-field");
+		f.append(el$1("span", "invite-label", label), control);
 		return f;
 	};
-	const roleSel = el("select", "invite-role");
+	const roleSel = el$1("select", "invite-role");
 	roleSel.id = "invite-role";
-	const summary = el("div", "invite-summary");
+	const summary = el$1("div", "invite-summary");
 	const charField = characterField((id) => {
 		character = id;
 		const voice = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.defaultVoice;
 		if (voice) voiceSel.value = voice;
 		remember();
 	});
+	charField.button.id = "invite-character";
 	let character = "";
 	const setCharacter = (id) => {
 		character = id;
 		charField.set(id);
 	};
-	const voiceSel = el("select");
+	const voiceSel = el$1("select");
 	voiceSel.id = "invite-voice";
-	const modeSel = el("select");
+	const modeSel = el$1("select");
 	modeSel.id = "invite-mode";
 	modeSel.title = MODE_TITLE;
 	for (const [v, t] of MODES) {
-		const o = el("option", "", t);
+		const o = el$1("option", "", t);
 		o.value = v;
 		modeSel.append(o);
 	}
-	const nameIn = el("input", "invite-name");
+	const nameIn = el$1("input", "invite-name");
 	nameIn.id = "invite-name";
 	nameIn.type = "text";
 	nameIn.maxLength = 32;
@@ -75348,34 +75600,34 @@ function setupInvite() {
 		emoji = e;
 		picker.set(e);
 	};
-	const custom = el("div", "invite-custom");
-	const styleIn = el("textarea", "invite-style");
+	const custom = el$1("div", "invite-custom");
+	const styleIn = el$1("textarea", "invite-style");
 	styleIn.id = "invite-style";
 	styleIn.rows = 3;
 	styleIn.maxLength = 300;
-	const styleCount = el("div", "invite-count");
+	const styleCount = el$1("div", "invite-count");
 	const paintCount = () => {
 		const n = styleIn.value.length;
 		styleCount.textContent = `${n}/300`;
 		styleCount.classList.toggle("near", n > 255);
 	};
 	styleIn.addEventListener("input", paintCount);
-	const taken = el("div", "invite-taken", "That name is taken: a role or someone in the session has it.");
+	const taken = el$1("div", "invite-taken", "That name is taken: a role or someone in the session has it.");
 	taken.hidden = true;
-	const reset = el("button", "invite-reset", "Use the role’s defaults");
+	const reset = el$1("button", "invite-reset", "Use the role’s defaults");
 	reset.type = "button";
-	const go = el("button", "invite-go", "Invite");
+	const go = el$1("button", "invite-go", "Invite");
 	go.type = "button";
-	const full = el("div", "invite-full", `The session is full (4 participants).`);
-	const status = el("div", "invite-status");
-	const actions = el("div", "invite-actions");
+	const full = el$1("div", "invite-full", `The session is full (4 participants).`);
+	const status = el$1("div", "invite-status");
+	const actions = el$1("div", "invite-actions");
 	actions.append(reset, go);
-	const details = el("div", "invite-details");
+	const details = el$1("div", "invite-details");
 	details.append(field("Character", charField.button), field("Voice", voiceSel), field("Delivery", modeSel));
-	const emojiField = el("div", "invite-field");
-	emojiField.append(el("span", "invite-label", "Emoji"), picker.el);
+	const emojiField = el$1("div", "invite-field");
+	emojiField.append(el$1("span", "invite-label", "Emoji"), picker.el);
 	custom.append(field("Name", nameIn), taken, emojiField);
-	const styleWrap = el("div", "invite-style-wrap");
+	const styleWrap = el$1("div", "invite-style-wrap");
 	styleWrap.append(styleIn, styleCount);
 	const styleField = field("Style", styleWrap);
 	styleField.classList.add("invite-style-field");
@@ -75478,7 +75730,7 @@ function setupInvite() {
 		}
 		status.textContent = "";
 		roleSel.replaceChildren(...roles.map((r) => {
-			const o = el("option", "", `${r.emoji ? `${r.emoji} ` : ""}${r.label}`);
+			const o = el$1("option", "", `${r.emoji ? `${r.emoji} ` : ""}${r.label}`);
 			o.value = r.id;
 			return o;
 		}));
@@ -75635,7 +75887,7 @@ function setupInvite() {
 	window.addEventListener("resize", () => {
 		if (!pop.hidden) place();
 	});
-	const strip = el("div", "participants-strip");
+	const strip = el$1("div", "participants-strip");
 	strip.id = "participants-strip";
 	strip.setAttribute("aria-label", "In this presentation");
 	const bar = document.getElementById("status-bar");
@@ -75645,17 +75897,17 @@ function setupInvite() {
 		bar.insertBefore(strip, where ?? kg);
 	} else toolbar.after(strip);
 	const chip = (name, meta, id, hue) => {
-		const c = el("span", "participant-chip");
+		const c = el$1("span", "participant-chip");
 		c.dataset.speaker = id;
 		if (hue !== null) c.style.setProperty("--speaker-hue", String(hue));
 		else c.classList.add("presenter");
-		const dot = el("span", "participant-dot");
+		const dot = el$1("span", "participant-dot");
 		dot.addEventListener("click", (e) => {
 			if (!c.classList.contains("speaking")) return;
 			e.stopPropagation();
 			window.algebenchStopSpeech?.();
 		});
-		c.append(dot, el("span", "participant-name", name));
+		c.append(dot, el$1("span", "participant-name", name));
 		c.title = meta;
 		return c;
 	};
@@ -75671,7 +75923,7 @@ function setupInvite() {
 		const presenterName = characterLabel(localStorage.getItem("algebenchTtsCharacter") ?? "") || "Presenter";
 		const off = presenterMuted(), standIn = lead();
 		const presenter = chip("🎙 Presenter", `The presenter: ${presenterName}, the chat’s own character and voice`, "presenter", null);
-		presenter.append(muteButton("the presenter", off, off ? "it presents again from the next dialog" : "the first unmuted participant presents in its place from the next dialog", () => setPresenterMuted(!off)));
+		presenter.append(muteButton("the presenter", off, off ? "restore its voice for upcoming lines" : "silence it now. The first unmuted participant can present upcoming lines", () => setPresenterMuted(!off)));
 		presenter.classList.toggle("muted", off);
 		const pName = presenter.querySelector(".participant-name");
 		pName.classList.add("editable");
@@ -75690,8 +75942,8 @@ function setupInvite() {
 				editPresenter();
 			}
 		});
-		if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : " · muted, but no one unmuted can present: it still does";
-		const items = [el("span", "participants-label", "In session"), presenter];
+		if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : " · muted · text only";
+		const items = [el$1("span", "participants-label", "In session"), presenter];
 		for (const p of ps) {
 			const c = chip(`${p.emoji ? `${p.emoji} ` : ""}${p.name}`, `${p.name}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);
 			const m = muteButton(p.name, !!p.muted, p.muted ? "it takes part in the next dialogs again" : "left out of the next dialogs, kept in the session", () => setMuted(p.id, !p.muted));
@@ -75699,7 +75951,7 @@ function setupInvite() {
 			if (p.muted) c.title += " · muted";
 			if (p.id === standIn?.id) {
 				c.classList.add("leading");
-				c.querySelector(".participant-name").prepend(el("span", "participant-lead", "🎙"));
+				c.querySelector(".participant-name").prepend(el$1("span", "participant-lead", "🎙"));
 				c.title += " · presenting in place of the muted presenter";
 			}
 			const name = c.querySelector(".participant-name");
@@ -75719,7 +75971,7 @@ function setupInvite() {
 					edit();
 				}
 			});
-			const x = el("button", "participant-remove", "×");
+			const x = el$1("button", "participant-remove", "×");
 			x.type = "button";
 			x.title = `Remove ${p.name} from the presentation`;
 			x.setAttribute("aria-label", x.title);
@@ -75736,7 +75988,7 @@ function setupInvite() {
 	};
 	/** A chip's mute button: muting only changes what is generated next; what was said plays back as it was. */
 	const muteButton = (who, muted, then, toggle) => {
-		const m = el("button", "participant-mute");
+		const m = el$1("button", "participant-mute");
 		m.type = "button";
 		m.setAttribute("aria-pressed", String(muted));
 		m.innerHTML = muted ? MUTED_ICON : SPEAKER_ICON;
@@ -75760,6 +76012,2648 @@ function setupInvite() {
 	window.addEventListener("algebench:presenter", paint);
 	window.addEventListener("algebench:speaker", (e) => lightSpeaker(e.detail.id));
 	window.setInterval(() => lightSpeaker(speakingNow()), 300);
+	paint();
+}
+//#endregion
+//#region src/live-voice/type-along.ts
+/** Only disclose elements already visible. Full display and earned progress are separate. */
+function visualProgress(surfaces) {
+	return surfaces.filter((s) => s.visible && s.where.startsWith("Visual Cue")).map((s) => {
+		const model = normalizeDiagram(s.diagram);
+		const ids = new Set(elementIds(model));
+		const given = new Set(model.diagram?.given ?? []);
+		const revealed = [...new Set(s.revealed)].filter((id) => ids.has(id));
+		const shown = s.mode === "full" ? [...ids] : revealed;
+		return {
+			kind: s.recipe ? "Algorithm Recipe" : "Illustration",
+			file: s.path,
+			title: s.title || s.diagram?.title,
+			mode: s.mode,
+			total: ids.size,
+			revealed: revealed.length,
+			initially_shown: revealed.filter((id) => given.has(id)).length,
+			unlocked_elements: revealed.filter((id) => !given.has(id)).slice(-40),
+			visible_count: shown.length,
+			visible_elements: shown.slice(-40)
+		};
+	});
+}
+/** Default to text even when Live uses look after an ambiguous request. */
+function typeAlongNeedsPicture(target) {
+	return target === "typealong";
+}
+//#endregion
+//#region src/live-voice/focus.ts
+var last;
+var change = 0;
+function chooseFocus(full, code, graph, split, touched) {
+	if (full) return "typealong";
+	if (touched === "viewport" && (!graph || split)) return "viewport";
+	if (code) return "code";
+	return graph ? "graph" : "viewport";
+}
+function visible(selector) {
+	const el = document.querySelector(selector);
+	return el?.checkVisibility({ checkVisibilityCSS: true }) ? el : null;
+}
+function focusTarget() {
+	if (typeof document === "undefined") return "viewport";
+	if (visible(".code-practice.cp-focus") || last === "typealong" && visible(".code-practice.open")) return "typealong";
+	return chooseFocus(false, !!visible("#scene-dock-panel.open #dock-tab-code.active"), !!visible("#graph-viewport"), !!document.getElementById("viewport")?.classList.contains("graph-docked"), last);
+}
+/** In split layouts, follow the last interaction, not a passive mouseover. */
+function trackFocus() {
+	const touch = (event) => {
+		const el = event.target;
+		if (!(el instanceof Element)) return;
+		const area = el.closest(".code-practice") ? "typealong" : el.closest("#dock-tab-code, [data-dock-tab=\"code\"]") ? "code" : el.closest("#graph-viewport, #dock-tab-graph, [data-dock-tab=\"graph\"]") ? "graph" : el.closest("#mathbox-wrapper, [data-dock-tab=\"scenes\"]") ? "viewport" : void 0;
+		if (!area) return;
+		if (event.type !== "scroll" && event.type !== "input") last = area;
+		if (area !== "viewport") change++;
+	};
+	for (const name of [
+		"pointerdown",
+		"wheel",
+		"keydown",
+		"input",
+		"scroll"
+	]) document.addEventListener(name, touch, {
+		capture: true,
+		passive: true
+	});
+	for (const name of ["algebench:viewchange", "algebench:codetabchange"]) window.addEventListener(name, () => {
+		last = void 0;
+		change++;
+	});
+	window.addEventListener("algebench:selectionchange", () => {
+		change++;
+	});
+}
+function focusKey() {
+	const area = focusTarget();
+	return area === "viewport" ? area : area + ":" + change;
+}
+function draftStatus(text, start, end) {
+	const row = text.slice(0, start).split("\n");
+	const lines = text.split("\n");
+	const startOffset = Math.max(0, Math.min(start - 3e3, text.length - 6e3));
+	const first = startOffset ? text.lastIndexOf("\n", startOffset - 1) + 1 : 0;
+	const offset = start - first < 6e3 ? first : startOffset;
+	return {
+		line: row.length,
+		column: (row.at(-1)?.length ?? 0) + 1,
+		lines: lines.length,
+		selection: text.slice(start, end).slice(0, 400) || void 0,
+		draft_from_line: text.slice(0, offset).split("\n").length,
+		draft: text.slice(offset, offset + 6e3),
+		truncated: text.length > 6e3
+	};
+}
+/** Read the visible exercise, never the underlying lesson's answer. */
+function focusStatus(ctx) {
+	const area = focusTarget();
+	if (area === "typealong") {
+		const fullscreen = !!visible(".code-practice.cp-focus");
+		const root = fullscreen ? ".code-practice.cp-focus" : ".code-practice.open";
+		const text = (sel) => visible(root + " " + sel)?.innerText.trim() || void 0;
+		const input = document.querySelector(root + " .cp-input");
+		const readable = input && !input.closest(".cp-hunt-dark");
+		const visibleDiagrams = visualProgress(ctx.runtime?.structure?.visible ?? []);
+		const marked = (kind) => Array.from(document.querySelectorAll(root + " .cp-mark." + kind + " .cp-n"), (n) => Number(n.textContent)).filter(Number.isFinite).slice(0, 50);
+		return {
+			focus: "Type Along",
+			fullscreen,
+			task: text(".cp-target-choose > span"),
+			progress: text(".cp-total"),
+			summary: text(".cp-code-summary"),
+			visual_cue: {
+				visible: !!visible(root + " .cp-visual"),
+				diagrams: visibleDiagrams
+			},
+			...readable && !document.querySelector(root + ".cp-hunting") ? {
+				partial_lines: marked("fuzzy"),
+				unmatched_lines: marked("miss")
+			} : {},
+			review: text(".cp-report")?.slice(-850),
+			editor: readable ? draftStatus(input.value, input.selectionStart, input.selectionEnd) : "hidden"
+		};
+	}
+	if (area === "code") {
+		const code = ctx.runtime?.activeCode;
+		return {
+			focus: "Code",
+			file: code?.path,
+			section: code?.section?.title,
+			running: code?.lines.slice(0, 6),
+			selected_lines: Array.from(document.querySelectorAll("#dock-tab-code .code-line.selected"), (e) => e.dataset.line).slice(0, 30)
+		};
+	}
+	if (area === "graph") {
+		const graph = ctx.runtime?.graphPanel;
+		return {
+			focus: "Semantic graph",
+			step: graph?.stepNumber,
+			selected_node: graph?.selectedNode,
+			zoom: graph?.zoom
+		};
+	}
+	return { focus: "Main viewport" };
+}
+//#endregion
+//#region src/live-voice/farewell.ts
+/** Only the automatic stop gets a spoken sign-off. */
+var SILENCE_END = "It ended by itself after two minutes of silence.";
+var phrases = /* @__PURE__ */ new Map([
+	["Turkish", ["tr-TR", "Görüşürüz!"]],
+	["Türkçe", ["tr-TR", "Görüşürüz!"]],
+	["English (UK)", ["en-GB", "See you soon!"]],
+	["Spanish", ["es", "¡Hasta pronto!"]],
+	["Chinese (Simplified)", ["zh-CN", "再见！"]],
+	["Hindi", ["hi", "फिर मिलेंगे।"]],
+	["Arabic", ["ar", "إلى اللقاء!"]],
+	["French", ["fr", "À bientôt !"]],
+	["Bengali", ["bn", "আবার দেখা হবে।"]],
+	["Portuguese", ["pt", "Até logo!"]],
+	["Russian", ["ru", "До встречи!"]],
+	["Urdu", ["ur", "پھر ملیں گے۔"]],
+	["Indonesian", ["id", "Sampai jumpa!"]],
+	["German", ["de", "Bis bald!"]],
+	["Japanese", ["ja", "またね！"]],
+	["Korean", ["ko", "또 만나요!"]],
+	["Vietnamese", ["vi", "Hẹn gặp lại!"]],
+	["Italian", ["it", "A presto!"]],
+	["Persian", ["fa", "خداحافظ!"]],
+	["Polish", ["pl", "Do zobaczenia!"]],
+	["Dutch", ["nl", "Tot ziens!"]],
+	["Swedish", ["sv", "Vi ses!"]],
+	["Norwegian", ["nb", "Vi sees!"]],
+	["Finnish", ["fi", "Nähdään!"]],
+	["Hungarian", ["hu", "Viszlát!"]],
+	["Hebrew", ["he", "להתראות!"]]
+]);
+function farewell(reason, language) {
+	if (reason !== "It ended by itself after two minutes of silence.") return null;
+	return phrases.get(language) ?? ["en-US", "See you soon!"];
+}
+/** The mic and billed session are already closed. Never delay a stop for speech. */
+function signOff(reason, language, chime) {
+	const words = farewell(reason, language);
+	if (!words) return chime();
+	try {
+		const synth = window.speechSynthesis;
+		if (!synth || synth.speaking || synth.pending) return chime();
+		const utterance = new SpeechSynthesisUtterance(words[1]);
+		utterance.lang = words[0];
+		utterance.onend = utterance.onerror = chime;
+		synth.speak(utterance);
+	} catch {
+		chime();
+	}
+}
+//#endregion
+//#region src/live-voice/picture.ts
+/**
+* A picture of the scene as it looks now, for the live voice: the 3D canvas with the labels, captions and panels that
+* lie over it. Drawn by the page itself, so the browser asks the learner for no screen sharing. The panels are HTML,
+* copied with their computed styles into an SVG image; web fonts do not reach it, so maths may look a little plainer.
+*/
+var LONGEST = 1280;
+/** Google refuses more than 64 KiB in one message, base64 included. */
+var MAX_BYTES$1 = 46e3;
+var FRAME_MS = 1e3;
+/** The least time between two pictures sent: Google drops those that come faster than one a second. */
+var FRAME_GAP_MS = 1100;
+/** A copy of `source` that looks the same outside the page: its styles written on it, its canvases as images. */
+function copy(source) {
+	if (!source.checkVisibility?.({ checkVisibilityCSS: true })) return null;
+	if (source instanceof HTMLCanvasElement) {
+		const img = document.createElement("img");
+		try {
+			img.src = source.toDataURL();
+		} catch {
+			return null;
+		}
+		img.setAttribute("style", styles(source));
+		return img;
+	}
+	const out = source.cloneNode(false);
+	if (out instanceof HTMLImageElement && !out.src.startsWith("data:")) return null;
+	out.setAttribute("style", styles(source));
+	if (source instanceof HTMLInputElement) out.setAttribute("value", source.value);
+	for (const child of source.childNodes) {
+		const c = child instanceof Element ? copy(child) : child.cloneNode();
+		if (c instanceof Element && (source.scrollTop || source.scrollLeft)) c.setAttribute("style", c.getAttribute("style") + `;translate:${-source.scrollLeft}px ${-source.scrollTop}px;`);
+		if (c) out.append(c);
+	}
+	return out;
+}
+function styles(e) {
+	const s = getComputedStyle(e);
+	let text = "";
+	for (const name of s) {
+		const value = s.getPropertyValue(name);
+		if (!value.includes("url(")) text += `${name}:${value};`;
+	}
+	return `${text}animation:none;transition:none;`;
+}
+/** The 3D canvas's pixels last only until its frame is shown: read within the frame that drew them. */
+function nextFrame() {
+	return new Promise((resolve, reject) => {
+		const timer = setTimeout(() => reject(/* @__PURE__ */ new Error("The page is in the background, so it is not being drawn.")), FRAME_MS);
+		requestAnimationFrame(() => {
+			clearTimeout(timer);
+			resolve();
+		});
+	});
+}
+var pictureTargets = [
+	"viewport",
+	"notebook",
+	"code",
+	"graph",
+	"typealong"
+];
+function pictureSource(target, graph, split) {
+	if (target === "typealong") return "Type Along · Full screen";
+	if (target === "code") return "Code";
+	if (target === "notebook") return "Notebook";
+	if (target === "graph") return "Semantic graph";
+	if (!graph) return "Main viewport";
+	return split ? "Main viewport + Semantic graph" : "Semantic graph";
+}
+/** Capture the active surface as a whole, including the editor and review in focus mode. */
+async function scenePicture(target, code) {
+	await nextFrame();
+	const viewport = document.getElementById("viewport");
+	const graph = document.getElementById("graph-viewport");
+	const source = target === "typealong" && !document.querySelector(".code-practice.cp-focus") ? "Type Along" : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains("graph-docked"));
+	const view = target === "typealong" ? document.querySelector(".code-practice.open") : target === "viewport" ? viewport : target === "graph" ? graph : document.querySelector("#scene-dock-panel.open #dock-tab-" + target + ".active");
+	const { width, height } = view?.getBoundingClientRect() ?? {
+		width: 0,
+		height: 0
+	};
+	if (!view || !width || !height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + " is not open on screen.");
+	const body = copy(view);
+	if (!body) throw new Error("The scene is not on screen now.");
+	body.style.position = "relative";
+	body.style.inset = "auto";
+	body.style.margin = "0";
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(body)}</foreignObject></svg>`;
+	const image = new Image();
+	image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+	await image.decode();
+	const canvas = document.createElement("canvas"), draw = canvas.getContext("2d");
+	for (let scale = Math.min(2, LONGEST / Math.max(width, height));; scale *= .8) {
+		canvas.width = Math.round(width * scale);
+		const strip = Math.max(28, Math.round(Math.max(width, height) * scale * .05));
+		canvas.height = Math.round(height * scale) + strip;
+		draw.fillStyle = getComputedStyle(document.body).backgroundColor;
+		draw.fillRect(0, 0, canvas.width, canvas.height);
+		draw.drawImage(image, 0, strip, canvas.width, canvas.height - strip);
+		draw.fillStyle = "#101827";
+		draw.fillRect(0, 0, canvas.width, strip);
+		draw.fillStyle = "#fff";
+		draw.textBaseline = "middle";
+		draw.font = "bold " + Math.floor(strip * .78) + "px monospace";
+		draw.fillText(code, 6, strip / 2, canvas.width - 12);
+		const offset = Math.ceil(strip * 2.15);
+		draw.font = Math.floor(strip * .55) + "px sans-serif";
+		if (canvas.width > offset + 60) draw.fillText(source, offset, strip / 2, canvas.width - offset - 6);
+		for (const quality of [
+			.8,
+			.6,
+			.45
+		]) {
+			const jpeg = canvas.toDataURL("image/jpeg", quality).split(",")[1];
+			if (jpeg.length * .75 <= MAX_BYTES$1) return {
+				jpeg,
+				source
+			};
+		}
+	}
+}
+//#endregion
+//#region src/live-voice/check.ts
+/** `asked` and `now` by slider id. A slider stands on its nearest step, and never past its ends. */
+function checkSliders(asked, now) {
+	const off = Object.keys(asked).filter((id) => {
+		const s = now[id];
+		return !s || !(Math.abs(s.value - asked[id]) <= (s.step ?? 0) / 2 + 1e-6);
+	});
+	if (!off.length) return { ok: true };
+	const pick = (from) => Object.fromEntries(off.map((id) => [id, from(id)]));
+	const past = off.some((id) => now[id] && (asked[id] > now[id].max || asked[id] < now[id].min));
+	return {
+		ok: false,
+		asked: pick((id) => asked[id]),
+		now: pick((id) => now[id]?.value ?? "no such slider now"),
+		...past ? { note: `It goes only so far: ${off.map((id) => `${id} from ${now[id]?.min} to ${now[id]?.max}`).join(", ")}.` } : {}
+	};
+}
+function checkPlace(asked, now) {
+	return asked.scene === now.scene && asked.step === now.step ? { ok: true } : {
+		ok: false,
+		asked,
+		now
+	};
+}
+/** A relative zoom has no absolute camera position, especially in orthographic mode. */
+function checkZoom(factor, apply) {
+	if (typeof factor !== "number" || !Number.isFinite(factor) || factor <= 0 || factor === 1) return {
+		ok: false,
+		note: "No zoom change requested. Use a positive factor below 1 for out, above 1 for in."
+	};
+	const actual = apply(factor);
+	if (actual === null) return {
+		ok: false,
+		note: "Camera unavailable or still moving. Stop and tell the learner once."
+	};
+	if (Math.abs(actual - factor) <= 1e-6 * factor && actual !== 1) return {
+		ok: true,
+		now: actual
+	};
+	return {
+		ok: false,
+		asked: factor,
+		now: actual,
+		note: "Zoom limited. Report the actual factor once and stop."
+	};
+}
+/** Where the camera should stand and where it does, as [x, y, z]; near enough is within a fiftieth of the distance
+*  between it and what it looks at. */
+function checkCamera(asked, now, distance) {
+	return Math.hypot(...asked.map((v, i) => v - now[i])) <= Math.max(distance, 1e-6) / 50 ? { ok: true } : {
+		ok: false,
+		note: "The camera did not get there. Something else moved it, or the learner did."
+	};
+}
+//#endregion
+//#region src/live-voice/verify-view.ts
+function verifyView(key) {
+	const tracking = state.followCamState ?? state.cameraExprState;
+	if (tracking) return {
+		ok: tracking.viewKey === key,
+		asked: key,
+		now: tracking.viewKey
+	};
+	const goal = state.CAMERA_VIEWS[key], pos = state.camera?.position, target = state.controls?.target;
+	if (!goal || !pos || !target || state.cameraAnimating) return {
+		ok: false,
+		asked: key,
+		note: "Camera not settled or tracking did not start."
+	};
+	const distance = Math.hypot(pos.x - target.x, pos.y - target.y, pos.z - target.z);
+	const position = checkCamera(goal.position, [
+		pos.x,
+		pos.y,
+		pos.z
+	], distance);
+	if (!position.ok) return position;
+	return checkCamera(goal.target, [
+		target.x,
+		target.y,
+		target.z
+	], distance);
+}
+function verifyLock(wanted, requireFollow) {
+	const following = !!state.followCamState;
+	return {
+		ok: state.followCamAngleLock === wanted && (!requireFollow || following),
+		asked: wanted,
+		now: {
+			enabled: state.followCamAngleLock,
+			following
+		}
+	};
+}
+/** Capture the intended change before clicking. Only a matching readback counts as success. */
+function observeButton(el, active) {
+	const equals = (asked, read) => () => {
+		const now = read();
+		return {
+			ok: now === asked,
+			asked,
+			now
+		};
+	};
+	const directional = (read, direction) => {
+		const before = read();
+		return () => {
+			const now = read();
+			return {
+				ok: (now - before) * direction > 0,
+				asked: direction > 0 ? "increase" : "decrease",
+				now
+			};
+		};
+	};
+	if (el.id === "follow-angle-lock-toggle") {
+		const wanted = !state.followCamAngleLock;
+		return () => verifyLock(wanted, false);
+	}
+	if (el.id === "settings-toggle") return equals(!active, () => {
+		const panel = document.getElementById("settings-panel");
+		return panel ? !panel.classList.contains("hidden") : void 0;
+	});
+	if (el.id === "nav-play") return equals(!el.classList.contains("playing"), () => !!state.autoPlayTimer);
+	if (el.id === "nav-share") {
+		const copied = el.classList.contains("copied");
+		return equals(true, () => !copied && el.classList.contains("copied"));
+	}
+	if (el.id === "nav-next" || el.id === "nav-prev") {
+		const scene = state.currentSceneIndex, step = state.currentStepIndex;
+		const direction = el.id === "nav-next" ? 1 : -1;
+		return () => ({
+			ok: (state.currentSceneIndex - scene || state.currentStepIndex - step) * direction > 0,
+			now: {
+				scene: state.currentSceneIndex + 1,
+				step: state.currentStepIndex + 1
+			}
+		});
+	}
+	if (el.dataset.proj) return equals(el.dataset.proj, () => {
+		const cam = state.camera;
+		return cam?.isOrthographicCamera ? "orthographic" : cam?.isPerspectiveCamera ? "perspective" : void 0;
+	});
+	if (el.dataset.param && el.dataset.dir) {
+		const param = el.dataset.param;
+		return directional(() => Number(state.displayParams[param]), el.dataset.dir === "+" ? 1 : -1);
+	}
+	if (el.classList.contains("slider-play-btn")) return equals(el.title === "Play animation", () => state.sceneSliders[el.dataset.sliderId ?? ""]?._loopPlaying ?? false);
+	if (active !== void 0) return equals(String(!active), () => el.isConnected ? el.getAttribute("aria-pressed") ?? el.getAttribute("aria-checked") ?? el.getAttribute("aria-expanded") : null);
+	const action = el.getAttribute("aria-label");
+	if (action === "Play execution" || action === "Pause execution") return equals(action === "Play execution" ? "Pause execution" : "Play execution", () => el.getAttribute("aria-label"));
+	if (action === "Next execution state" || action === "Previous execution state") return directional(() => Number.parseInt(document.querySelector("#state-player output")?.textContent ?? ""), action.startsWith("Next") ? 1 : -1);
+	return () => ({
+		ok: false,
+		note: "The action has no verifiable result. Do not report success."
+	});
+}
+//#endregion
+//#region src/live-voice/camera-views.ts
+/** Use the same controls as the learner, including follow, expression and reset buttons. */
+function cameraButtons(root = document) {
+	return Array.from(root.querySelectorAll("#camera-buttons .cam-btn[data-view]")).filter((b) => !b.disabled && !b.hidden).map((button) => ({
+		button,
+		key: button.dataset.view ?? "",
+		name: button.dataset.viewName || button.textContent?.trim() || button.dataset.view || ""
+	}));
+}
+var normalize$1 = (s) => s.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+function chooseCamera(request, root = document) {
+	const views = cameraButtons(root);
+	const match = views.find((v) => v.name === request) ?? views.find((v) => normalize$1(v.name) === normalize$1(request) || normalize$1(v.key) === normalize$1(request));
+	if (!match) throw new Error(`Unknown view. Choose one of: ${views.map((v) => v.name).join(", ")}.`);
+	const b = match.button;
+	if (!(b.classList.contains("cam-btn-follow") && b.classList.contains("active"))) b.click();
+	return match;
+}
+/** The lock can be armed even before a follow camera is selected. */
+function angleLock(action, root = document) {
+	const button = root.querySelector("#follow-angle-lock-toggle");
+	if (!button || button.disabled || button.hidden) return void 0;
+	const enabled = () => button.classList.contains("active");
+	if (action !== void 0) {
+		if (action !== "on" && action !== "off" && action !== "toggle") throw new Error("Use angle_lock on, off or toggle.");
+		const wanted = action === "toggle" ? !enabled() : action === "on";
+		if (enabled() !== wanted) button.click();
+		if (enabled() !== wanted) throw new Error("Angle Lock did not change.");
+	}
+	return {
+		enabled: enabled(),
+		following: button.classList.contains("cam-active")
+	};
+}
+//#endregion
+//#region src/live-voice/viewport.ts
+/** Only controls inside the 3D viewport. Never use model input as a selector. */
+var normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
+var ids = /* @__PURE__ */ new WeakMap();
+var nextId = 0;
+function label(el) {
+	if (el.id === "follow-angle-lock-toggle") return "Angle Lock";
+	if (el.id === "nav-play") return el.classList.contains("playing") ? "Pause" : "Play";
+	if (el.classList.contains("sp-btn")) {
+		const param = el.dataset.param?.replace(/[A-Z]/g, (c) => " " + c.toLowerCase());
+		return (el.dataset.dir === "+" ? "Increase " : "Decrease ") + param;
+	}
+	if (el.classList.contains("slider-play-btn")) return el.title + " " + el.dataset.sliderId;
+	return el.dataset.viewName || el.getAttribute("aria-label") || el.dataset.tip || el.textContent?.trim() || el.title || el.id;
+}
+function buttons(root) {
+	const wrapper = root.querySelector("#mathbox-wrapper");
+	if (!wrapper) return [];
+	const items = [];
+	for (const el of wrapper.querySelectorAll("button, [role=\"button\"], #settings-toggle")) {
+		if (el.matches(":disabled") || el.closest("[hidden], [inert], [aria-disabled=\"true\"], [aria-hidden=\"true\"]") || !el.getClientRects().length || !el.checkVisibility({
+			checkOpacity: true,
+			checkVisibilityCSS: true
+		})) continue;
+		const name = label(el);
+		if (!name) continue;
+		if (!ids.has(el)) ids.set(el, ++nextId);
+		const pressed = el.getAttribute("aria-pressed") ?? el.getAttribute("aria-checked") ?? el.getAttribute("aria-expanded");
+		const active = pressed !== null ? pressed === "true" : el.matches(".cam-btn, .proj-btn, #settings-toggle, #follow-angle-lock-toggle") ? el.classList.contains("active") : void 0;
+		items.push({
+			el,
+			name,
+			active,
+			id: "v" + ids.get(el)
+		});
+	}
+	return items;
+}
+function viewportButtons(root = document) {
+	return buttons(root).map(({ id, name, active }) => ({
+		id,
+		name,
+		active
+	}));
+}
+function pressViewportButton(request, root = document) {
+	const available = buttons(root);
+	const matches = available.filter((b) => normalize(b.name) === normalize(request));
+	const byId = available.find((b) => b.id === request);
+	if (!byId && matches.length > 1) throw new Error("Ambiguous button. Ask which one, then use its id.");
+	const match = byId ?? matches[0];
+	if (!match) throw new Error("Button unavailable. Check the current viewport buttons.");
+	if (match.el.classList.contains("cam-btn")) {
+		const view = chooseCamera(match.name, root);
+		return {
+			name: match.name,
+			verify: () => verifyView(view.key),
+			camera: true
+		};
+	}
+	const verify = observeButton(match.el, match.active);
+	match.el.click();
+	return {
+		name: match.name,
+		verify,
+		camera: false
+	};
+}
+//#endregion
+//#region src/live-voice/chat-target.ts
+/** Address by visible name, just as a learner would type it into Chat. */
+function addressedMessage(value, prompt) {
+	const prefix = /^([^,:\n]+)[,:]\s*/u.exec(prompt);
+	const normalize = (v) => v.trim().toLowerCase();
+	const key = normalize(typeof value === "string" && value ? value : value === void 0 || value === "" ? prefix?.[1] ?? "" : "");
+	const matches = voiceRoster().filter((p) => normalize(p.name) === key);
+	if (!matches.length && (value === void 0 || value === "")) return null;
+	const [target] = matches;
+	if (!target || matches.length !== 1) {
+		const here = voiceRoster().map((p) => p.name + (p.muted ? " (muted)" : "")).join(", ");
+		throw new Error(`No message sent: clarify the recipient's name. In the session now: ${here}.`);
+	}
+	if (target.muted) throw new Error("That recipient is muted. No message sent.");
+	const body = prefix && normalize(prefix[1] ?? "") === key ? prompt.slice(prefix[0].length) : prompt;
+	if (!body.trim()) throw new Error("The message is empty.");
+	return {
+		name: target.name,
+		text: target.name + ", " + body.trim()
+	};
+}
+//#endregion
+//#region src/live-voice/app-context.ts
+/**
+* What the live voice is told of the app: the lesson when a session opens, and one section at a time when it asks
+* (its `get_status` tool). Built from the chat's own context snapshot, cut down: a live session keeps all it reads for
+* its whole length, so everything here has a limit.
+*/
+var OUTLINE_MAX = 7e3;
+var LESSON_MAX = 2e4;
+var STEP_MAX = 220;
+var clip = (text, max) => text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+/** `value` itself when small enough, else the start of its JSON. */
+function limited(value, max) {
+	if (value === void 0 || value === null) return void 0;
+	const json = JSON.stringify(value);
+	return json.length <= max ? value : clip(json, max);
+}
+var known = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== void 0 && v !== "" && !(Array.isArray(v) && !v.length)));
+/** The lesson's scenes and steps by number. */
+function outline(ctx) {
+	const lines = [];
+	for (const scene of ctx.sceneTree ?? []) {
+		lines.push(`Scene ${scene.sceneNumber}: ${scene.title}`);
+		for (const step of scene.steps ?? []) lines.push(`  Step ${step.stepNumber}: ${step.title}`);
+	}
+	return clip(lines.join("\n"), OUTLINE_MAX);
+}
+/** What a step's elements are called, the unnamed left out. */
+var names$1 = (elements) => (Array.isArray(elements) ? elements : []).map((e) => e.label || e.id).filter((n) => typeof n === "string").slice(0, 10).map((n) => clip(n, 40));
+/** The run the scene plays, if it has one: where its trace slider (the player under the scene) stands, and the state of
+*  things at that moment. */
+function runStatus(ctx) {
+	const { playback, simulationState } = ctx.runtime ?? {};
+	return known({
+		trace: playback && {
+			slider: playback.slider,
+			at: playback.value,
+			first: playback.min,
+			last: playback.max
+		},
+		state: simulationState ? clip(simulationState, 3e3) : void 0
+	});
+}
+/** Where the learner is and what is there. Step 0 is the scene before any step. */
+function sceneStatus(ctx) {
+	const rt = ctx.runtime ?? {}, scene = ctx.sceneTree?.find((s) => s.sceneNumber === ctx.sceneNumber);
+	const views = typeof document === "undefined" ? void 0 : cameraButtons();
+	const steps = scene?.steps ?? [], step = rt.stepNumber ?? 0;
+	const sliders = Object.entries(rt.sliders ?? {}).filter(([, s]) => Number.isFinite(s.value)).map(([id, s]) => ({
+		id,
+		label: s.label ?? id,
+		value: s.value,
+		min: s.min,
+		max: s.max
+	}));
+	return known({
+		lesson: ctx.lessonTitle,
+		scene: ctx.sceneNumber,
+		of_scenes: ctx.totalScenes,
+		scene_title: scene?.title,
+		step,
+		of_steps: steps.length,
+		step_title: steps[step - 1]?.title,
+		shows: clip(rt.currentCaption || steps[step - 1]?.description || "", 1200) || void 0,
+		steps: steps.map((st, i) => known({
+			step: st.stepNumber,
+			title: st.title,
+			...st.stepNumber === step ? { learner_is_here: true } : {},
+			about: clip(st.description, STEP_MAX),
+			adds: names$1(ctx.currentScene?.steps?.[i]?.add)
+		})),
+		viewport_buttons: typeof document === "undefined" ? void 0 : viewportButtons(),
+		sliders,
+		camera_views: views?.map((v) => v.name) ?? rt.cameraViews,
+		angle_lock: typeof document === "undefined" ? void 0 : angleLock(),
+		active_camera: views?.find((v) => v.button.classList.contains("active"))?.name,
+		visible: rt.visibleElements?.slice(0, 30).map((e) => clip(e.label, 60)),
+		values_on_screen: rt.screenValues?.slice(0, 20).map((v) => clip(v, 120)),
+		...runStatus(ctx),
+		viewing: rt.userViewing
+	});
+}
+/** What else is on screen beside the scene: the document, the code, diagrams, animations, the notebook and the rest.
+*  Only what is there now. `looking`: the title of the diagram in front of the learner, told first. */
+function screenStatus(ctx, looking = "") {
+	const rt = ctx.runtime ?? {}, code = rt.activeCode, markdown = ctx.currentScene?.markdown;
+	const attention = focusStatus(ctx);
+	if (attention.focus === "Type Along") return { attention };
+	const isIt = (d) => !!looking && (d.title || d.diagram?.title) === looking;
+	return known({
+		attention,
+		document: typeof markdown === "string" ? clip(markdown, 3e3) : void 0,
+		code: code && known({
+			file: code.path,
+			section: code.section?.title,
+			running_now: code.lines.map((l) => `${l.line}: ${clip(l.text, 200)}`),
+			source: `from line ${code.scope.from}:\n${clip(code.scope.source, 2500)}`
+		}),
+		diagrams: [...rt.structure?.visible ?? []].sort((a, b) => Number(isIt(b)) - Number(isIt(a))).slice(0, 3).map((d) => limited(d, 2e3)),
+		other_diagrams: rt.structure?.available.slice(0, 5).map((d) => limited(d, 200)),
+		animations: rt.animations?.map((a) => ({
+			title: a.title,
+			now: clip(a.brief, 1200)
+		})),
+		proof: limited(rt.proof, 2e3),
+		code_derivation: limited(rt.codeDerivations, 1e3),
+		notebook: limited(rt.notebook, 1500),
+		knowledge_graph: rt.knowledgeGraph?.open ? limited(rt.knowledgeGraph, 1500) : void 0,
+		math_graph: rt.graphPanel?.open ? limited(rt.graphPanel, 1500) : void 0
+	});
+}
+/** The lesson as the session starts with it. */
+function lessonText(ctx) {
+	if (focusTarget() === "typealong") return clip(JSON.stringify({ attention: focusStatus(ctx) }), LESSON_MAX);
+	const { camera_views, active_camera, angle_lock, viewport_buttons, ...scene } = sceneStatus(ctx);
+	if (!ctx.lessonTitle && !ctx.sceneTree?.length && !camera_views) return "";
+	const { attention, ...screen } = screenStatus(ctx);
+	const cameras = JSON.stringify({
+		attention,
+		camera_views,
+		active_camera,
+		angle_lock,
+		viewport_buttons
+	});
+	return clip(`${ctx.lessonTitle ?? "Untitled lesson"}\n${cameras}\n\n${outline(ctx)}\n\nNow, as the session starts:\n${JSON.stringify({
+		...scene,
+		...screen
+	})}`, LESSON_MAX);
+}
+/** The chat's last messages: the newest, what is usually asked about, at more length. */
+function chatStatus({ messages, working, failure }) {
+	return {
+		still_working: working,
+		...failure ? { last_request_failed: clip(failure, 500) } : {},
+		messages: messages.map((m, i) => ({
+			from: m.role === "user" ? "learner" : "tutor",
+			text: clip(m.text, i === messages.length - 1 ? 3e3 : 500)
+		}))
+	};
+}
+//#endregion
+//#region src/live-voice/library.ts
+/**
+* What the lesson has besides its scenes, for the live voice's `get_status` "library": its illustrations, animations
+* and code files as a list, and one of them with its content. Items go by a short name (`i3`, `a1`, `c2`), as a visual's
+* own id is 32 digits nobody should have to repeat.
+*/
+var LIST_MAX = 60;
+var CONTENT_MAX = 6e3;
+var SOURCE_MAX = 8e3;
+/** The open notebook's own pictures. Those of a question's options, evaluation and attempts are left out: they can give
+*  its answer away. */
+var notebookKept = (notebook) => notebookVisuals(notebook).filter((v) => /^cells\/[^/]+\/(diagram|animation)$/.test(v.address)).map(({ kind, content }) => ({
+	kind,
+	content,
+	where: `the notebook "${notebook?.name ?? ""}"`
+}));
+var list = (v) => Array.isArray(v) ? v : [];
+function libraryItems(spec, kept = []) {
+	const lesson = spec ?? {}, files = list(lesson.codeFiles);
+	/** An address names its scene, step or file by id, or by position. */
+	const find = (entries, segment = "") => {
+		const token = decodeURIComponent(segment), i = entries.findIndex((e) => e?.id === token);
+		return i >= 0 ? i : Number(token);
+	};
+	const out = [], count = {
+		illustration: 0,
+		animation: 0
+	}, seen = /* @__PURE__ */ new Set();
+	const add = (kind, content, where, scene) => {
+		const key = visualIdOf(content) ?? String(content.title ?? "");
+		if (key && seen.has(key)) return;
+		seen.add(key);
+		out.push({
+			item: `${kind[0]}${++count[kind]}`,
+			kind,
+			title: String(content.title ?? kind),
+			where,
+			key,
+			content,
+			...scene ? { scene } : {}
+		});
+	};
+	for (const { address, kind, content } of lessonVisuals(spec)) {
+		const [place, a, , b] = address.split("/");
+		if (place === "scenes") {
+			const s = find(list(lesson.scenes), a), st = find(list(list(lesson.scenes)[s]?.steps), b);
+			add(kind, content, `scene ${s + 1}, step ${st + 1}`, s + 1);
+		} else add(kind, content, `code file ${String(files[find(files, a)]?.path ?? a)}`);
+	}
+	for (const k of kept) add(k.kind, k.content, k.where);
+	files.forEach((f, i) => {
+		const path = String(f.path ?? f.id ?? `file ${i + 1}`);
+		out.push({
+			item: `c${i + 1}`,
+			kind: "code",
+			title: path,
+			where: "the lesson",
+			key: path,
+			content: f
+		});
+	});
+	return out;
+}
+var onScreen = (i, shown) => i.kind === "code" ? i.key === shown.code : shown.visuals.has(i.key) || shown.visuals.has(i.title);
+var lookedAt = (i, shown) => i.kind === "illustration" && i.title === shown.looking && onScreen(i, shown);
+/** The list: what is on screen first, then the open scene's, then the rest. */
+function libraryList(items, shown, scene) {
+	const rank = (i) => lookedAt(i, shown) ? -1 : onScreen(i, shown) ? 0 : i.scene === scene ? 1 : 2;
+	const of = (kind, max) => {
+		const all = items.filter((i) => i.kind === kind).sort((a, b) => rank(a) - rank(b));
+		return {
+			total: all.length,
+			...all.length > max ? { not_listed: `${all.length - max}: search for them with a word in \`item\`` } : {},
+			items: all.slice(0, max).map((i) => ({
+				item: i.item,
+				title: i.title.slice(0, 100),
+				where: i.where,
+				...onScreen(i, shown) ? { on_screen: true } : {},
+				...lookedAt(i, shown) ? { looking_at: true } : {}
+			}))
+		};
+	};
+	return {
+		illustrations: of("illustration", LIST_MAX),
+		animations: of("animation", LIST_MAX),
+		code: of("code", LIST_MAX)
+	};
+}
+/** The item of this name; else those whose title or place has all these words: one with its content, several as a list. */
+function libraryFind(items, asked, shown, codeHidden = false) {
+	const words = asked.toLowerCase().split(/\s+/).filter(Boolean);
+	if (items.some((i) => i.item === words.join(" "))) return libraryItem(items, asked, shown, codeHidden);
+	const found = items.filter((i) => {
+		const text = `${i.title} ${i.where}`.toLowerCase();
+		return words.every((w) => text.includes(w));
+	});
+	if (found.length > 1) return { found: libraryList(found, shown) };
+	return libraryItem(items, found[0]?.item ?? asked, shown, codeHidden);
+}
+/** One item with what is in it. `codeHidden`: the learner hid the open file's code, to write it themselves. */
+function libraryItem(items, name, shown, codeHidden = false) {
+	const i = items.find((x) => x.item === name.trim().toLowerCase());
+	if (!i) throw new Error(`Nothing here is called ${name}. Titles are in the lesson's language: try one word of it, or call get_status "library" without an item for the list.`);
+	const is = onScreen(i, shown), about = {
+		item: i.item,
+		kind: i.kind,
+		title: i.title,
+		where: i.where,
+		on_screen: is
+	};
+	if (i.kind === "code") {
+		const source = String(i.content.source ?? "");
+		return {
+			...about,
+			language: i.content.language,
+			...is && codeHidden ? { hidden: "The learner hid this code to write it themselves: give hints, not the code." } : {},
+			source: source.length > SOURCE_MAX ? `${source.slice(0, SOURCE_MAX)}…` : source
+		};
+	}
+	const { id: _id, title: _title, ...rest } = i.content, json = JSON.stringify(rest);
+	return {
+		...about,
+		content: json.length > CONTENT_MAX ? `${json.slice(0, CONTENT_MAX)}…` : rest
+	};
+}
+//#endregion
+//#region src/live-voice/in-view.ts
+var shownArea = (b, frame) => Math.max(0, Math.min(b.right, frame.right) - Math.max(b.left, frame.left)) * Math.max(0, Math.min(b.bottom, frame.bottom) - Math.max(b.top, frame.top));
+/** The first of the drawings with the largest area inside `frame`, null when none is. */
+function mostInView(drawings, frame) {
+	let best = null, most = 0;
+	for (const d of drawings) {
+		const area = shownArea(d.box, frame);
+		if (area > most) {
+			best = d;
+			most = area;
+		}
+	}
+	return best;
+}
+//#endregion
+//#region src/live-voice/app.ts
+/**
+* What the live voice can do in AlgeBench: a handler for each tool the server declares (backend/live_voice.py
+* `app_tools`). Each answers with what is true after it ran, and throws what the model can act on when it cannot run:
+* the model sees nothing, and speaks from these answers.
+*/
+var CHAT_MESSAGES = 4;
+/** How long a question to the chat waits for its outcome, so that the model hears of it without asking. */
+var ANSWER_MS = 6e4;
+var chat = () => window.algebenchChatStatus?.(CHAT_MESSAGES) ?? {
+	messages: [],
+	working: false,
+	failure: ""
+};
+var sleep = (ms) => new Promise((resolve) => {
+	setTimeout(resolve, ms);
+});
+/** The answer is being heard as this arrives. */
+var READ_ALOUD = {
+	answered: true,
+	being_read_aloud_now: true
+};
+/** A change is read back once whatever it set off has had its say. */
+var CHECK_MS = 200;
+/** A camera move takes 800 ms (app-tools.ts). */
+var CAMERA_MS = 1e3;
+var context = () => window.algebenchBuildChatContext();
+var CODE_VIEWS = {
+	files: "Files",
+	tree: "Execution tree",
+	structure: "Illustration",
+	animation: "Animation"
+};
+/** The title of the illustration in front of the learner, where the Illustration tab is scrolled to; '' for none. */
+function lookingAt() {
+	const pane = codePanelView() === "structure" ? document.querySelector(".code-structure") : null;
+	if (!pane) return "";
+	const frame = {
+		left: 0,
+		top: 0,
+		right: innerWidth,
+		bottom: innerHeight
+	};
+	for (let el = pane; el && el !== document.body; el = el.parentElement) {
+		if (getComputedStyle(el).overflow === "visible") continue;
+		const r = el.getBoundingClientRect();
+		frame.left = Math.max(frame.left, r.left);
+		frame.top = Math.max(frame.top, r.top);
+		frame.right = Math.min(frame.right, r.right);
+		frame.bottom = Math.min(frame.bottom, r.bottom);
+	}
+	return mostInView([structureForPresenter(), ...illustrationsForPresenter()].flatMap((d) => d?.rendered.svg ? [{
+		title: String(d.rendered.diagram?.title ?? ""),
+		box: d.rendered.svg.getBoundingClientRect()
+	}] : []), frame)?.title ?? "";
+}
+/** The page open in each side panel, by the names on their tabs. */
+function openPages() {
+	const text = (selector) => document.querySelector(selector)?.textContent?.trim() ?? "";
+	const dock = document.getElementById("scene-dock-panel")?.classList.contains("open") ? text(".dock-tab.active") : "";
+	const view = codePanelView(), rt = context().runtime;
+	const pictures = [...(rt?.structure?.visible ?? []).map((d) => d.title ?? d.diagram?.title), ...(rt?.animations ?? []).map((a) => `${a.title} (animation)`)].filter(Boolean);
+	const looking = lookingAt();
+	return {
+		left: dock ? view ? `${dock}, on its ${CODE_VIEWS[view] ?? view} tab` : dock : "closed",
+		...pictures.length ? { pictures_open: pictures.join(" · ") } : {},
+		...looking ? { looking_at: looking } : {},
+		right: document.querySelector(".panel-tab.active")?.checkVisibility?.() ? text(".panel-tab.active") : "closed"
+	};
+}
+/** What of the library is on screen now. */
+function shownNow() {
+	const rt = context().runtime ?? {}, visuals = /* @__PURE__ */ new Set();
+	for (const s of rt.structure?.visible ?? []) {
+		const d = s.diagram;
+		for (const name of [
+			visualIdOf(d),
+			d?.title,
+			s.title
+		]) if (typeof name === "string" && name) visuals.add(name);
+	}
+	for (const a of rt.animations ?? []) visuals.add(a.title);
+	const code = codePanelView() ? shownCodePath() : "";
+	const looking = lookingAt();
+	return {
+		visuals,
+		...code ? { code } : {},
+		...looking ? { looking } : {}
+	};
+}
+/** The illustrations and animations the lesson itself does not have: made on this page, pinned for this
+*  lesson, or in the open notebook. A
+*  browser that keeps nothing (a private window) has no pins. */
+async function keptVisuals() {
+	const lesson = lessonId();
+	const [animations, illustrations] = await Promise.all([animationStore.listLesson(lesson).catch(() => []), illustrationStore.all().catch(() => [])]);
+	return [
+		...generatedVisuals().map((v) => ({
+			kind: v.kind,
+			content: v.content,
+			where: "made on this page"
+		})),
+		...animations.map((p) => ({
+			kind: "animation",
+			content: {
+				title: p.title,
+				...p.animation
+			},
+			where: "pinned by the learner"
+		})),
+		...illustrations.filter((p) => p.lesson === lesson).map((p) => ({
+			kind: "illustration",
+			content: p.diagram,
+			where: "pinned by the learner"
+		})),
+		...notebookKept(activeNotebook())
+	];
+}
+function whole(args, name, from, to, what) {
+	const n = Number(args[name]);
+	if (!Number.isInteger(n) || n < from || n > to) throw new Error(`There is no ${what} ${String(args[name])}: they go from ${from} to ${to}.`);
+	return n;
+}
+function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState }) {
+	let known = context().lessonTitle;
+	const scene = () => {
+		const ctx = context(), changed = ctx.lessonTitle !== known;
+		known = ctx.lessonTitle;
+		return {
+			...sceneStatus(ctx),
+			...changed ? { new_lesson_outline: outline(ctx) } : {}
+		};
+	};
+	async function statusSection(args) {
+		if (args.section === "time") return {};
+		if (focusTarget() === "typealong" && (!args.section || args.section === "scene" || args.section === "viewport")) return { attention: focusStatus(context()) };
+		if (args.section === "viewport") return {
+			viewport_buttons: viewportButtons(),
+			angle_lock: angleLock()
+		};
+		if (args.section === "library") {
+			const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
+			if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector(".code-veiled"));
+			return {
+				open_pages: openPages(),
+				...libraryList(items, shown, context().sceneNumber)
+			};
+		}
+		if (args.section === "chat") return chatStatus(chat());
+		return {
+			open_pages: openPages(),
+			...scene(),
+			...screenStatus(context(), lookingAt())
+		};
+	}
+	/** What the learner is shown: only what the check found done. */
+	const report = (check, what) => {
+		did(check.ok ? what : `Not done: ${what}`);
+		return check;
+	};
+	return {
+		async navigate_to(args) {
+			const tree = context().sceneTree ?? [];
+			if (!tree.length) throw new Error("No lesson is open.");
+			const n = whole(args, "scene", 1, tree.length, "scene");
+			const steps = tree[n - 1].steps?.length ?? 0;
+			const step = args.step === void 0 ? 0 : whole(args, "step", 0, steps, `step in scene ${n},`);
+			navigateToPlace({
+				scene: n,
+				step
+			});
+			await sleep(CHECK_MS);
+			const now = scene();
+			const check = checkPlace({
+				scene: n,
+				step
+			}, {
+				scene: context().sceneNumber,
+				step: context().runtime?.stepNumber
+			});
+			return {
+				check: report(check, `Scene ${n}${step ? `, step ${step}` : ""}`),
+				...now
+			};
+		},
+		async set_sliders(args) {
+			const sliders = Object.fromEntries(Object.entries(context().runtime?.sliders ?? {}).filter(([, s]) => Number.isFinite(s.value)));
+			const wanted = args.values && typeof args.values === "object" ? Object.entries(args.values) : [];
+			const ids = Object.keys(sliders);
+			if (!ids.length) throw new Error("This step has no sliders.");
+			const bad = wanted.filter(([id, v]) => !Object.hasOwn(sliders, id) || v === null || v === "" || !Number.isFinite(Number(v)));
+			if (!wanted.length || bad.length) throw new Error(`Give numbers for these slider ids: ${ids.join(", ")}.`);
+			await moveSliders({ values: Object.fromEntries(wanted) });
+			await sleep(CHECK_MS);
+			const now = context().runtime?.sliders ?? {};
+			const asked = Object.fromEntries(wanted.map(([id, v]) => [id, Number(v)]));
+			const check = checkSliders(asked, now);
+			report(check, wanted.map(([id]) => `${now[id]?.label ?? id} → ${String(+asked[id].toFixed(3))}`).join(", "));
+			return {
+				check,
+				values: Object.fromEntries(wanted.map(([id]) => [id, now[id]?.value])),
+				...runStatus(context())
+			};
+		},
+		async set_camera(args) {
+			if (args.angle_lock !== void 0) {
+				if (args.zoom !== void 0 || args.position || args.target) throw new Error("Set angle_lock separately from zoom or coordinates.");
+				const action = args.angle_lock;
+				if (action !== "on" && action !== "off" && action !== "toggle") throw new Error("Use angle_lock on, off or toggle.");
+				const before = angleLock();
+				if (!before) throw new Error("Angle Lock is unavailable.");
+				const wanted = action === "toggle" ? !before.enabled : action === "on";
+				const view = typeof args.view === "string" && args.view ? chooseCamera(args.view) : void 0;
+				angleLock(action);
+				await sleep(view ? CAMERA_MS : CHECK_MS);
+				const lock = verifyLock(wanted, before.following && !view);
+				const pose = view && verifyView(view.key);
+				const check = pose && !pose.ok ? pose : lock;
+				return {
+					check: report(check, "Angle Lock " + (wanted ? "on" : "off")),
+					angle_lock: angleLock(),
+					camera_check: pose
+				};
+			}
+			if (args.zoom !== void 0 && !args.position && !args.target) {
+				if (args.view) return { check: {
+					ok: false,
+					note: "Use zoom alone to change the current view."
+				} };
+				const check = checkZoom(args.zoom, zoomCurrentView);
+				return { check: report(check, typeof args.zoom === "number" && args.zoom < 1 ? "Zoom out" : "Zoom in") };
+			}
+			let name = "";
+			let key = "__agent";
+			if (typeof args.view === "string" && args.view) ({key, name} = chooseCamera(args.view));
+			else {
+				const point = (v) => v === void 0 || Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n));
+				if (!args.position && !args.target || !point(args.position) || !point(args.target)) throw new Error(`Give a view (${cameraButtons().map((v) => v.name).join(", ")}), or a position or target as [x, y, z].`);
+				moveCamera(args);
+			}
+			await sleep(CAMERA_MS);
+			const check = verifyView(key);
+			return {
+				check: report(check, `Camera${name ? `: ${name}` : " moved"}`),
+				angle_lock: angleLock()
+			};
+		},
+		async press_viewport_button(args) {
+			const pressed = pressViewportButton(String(args.button ?? ""));
+			await sleep(pressed.camera ? CAMERA_MS : CHECK_MS);
+			const check = pressed.verify();
+			return {
+				check: report(check, pressed.name),
+				viewport_buttons: viewportButtons(),
+				angle_lock: angleLock()
+			};
+		},
+		async send_to_chat(args) {
+			const prompt = String(args.prompt ?? "").trim(), hidden = String(args.hidden ?? "").trim();
+			if (!prompt) throw new Error("prompt is empty.");
+			if (!window.algebenchChatAvailable?.()) throw new Error("The chat is not available.");
+			const target = addressedMessage(args.recipient, prompt);
+			if (target) {
+				openChatPanel();
+				let posted = false;
+				const sent = window.sendChatMessage(target.text, { onPosted: () => {
+					posted = true;
+					did("Chat → " + target.name);
+					queueMicrotask(() => readback(target.text, sent));
+				} });
+				sent.then((ok) => {
+					if (!ok || chat().failure) did("Chat request failed");
+				}, () => did("Chat request failed"));
+				return {
+					recipient: target.name,
+					message: target.text,
+					sent_to_chat: posted,
+					queued: !posted,
+					reply_pending: true,
+					wait_for_learner: true
+				};
+			}
+			let over = false;
+			const finished = () => {
+				over = true;
+			};
+			window.sendChatMessage(hidden ? `${prompt}\n\n${hidden}` : prompt, hidden ? { display: prompt } : {}).then(finished, finished);
+			openChatPanel();
+			did("Asked the chat");
+			for (const until = Date.now() + ANSWER_MS; !over || chat().working || presenting();) {
+				if (appSpeaking()) return READ_ALOUD;
+				if (Date.now() > until) return {
+					sent: true,
+					still_working: true
+				};
+				await sleep(250);
+			}
+			await sleep(500);
+			if (appSpeaking()) return READ_ALOUD;
+			const { failure, messages } = chat();
+			if (failure) {
+				did("The chat failed");
+				throw new Error(`The chat did not answer. The learner sees: "${failure}" Tell them, and offer to try again.`);
+			}
+			return {
+				answered: true,
+				answer: messages.at(-1)?.role === "assistant" ? messages.at(-1).text.slice(0, 1500) : ""
+			};
+		},
+		async get_status(args) {
+			did("Checking status");
+			return {
+				...await statusSection(args),
+				currentTime: localTime()
+			};
+		},
+		get_participants() {
+			did("Checking participants");
+			return voiceStatus(liveState());
+		},
+		async look(args) {
+			const focus = focusTarget();
+			if (focus === "typealong" && !typeAlongNeedsPicture(args.target)) {
+				did("Type Along status");
+				return {
+					attention: focusStatus(context()),
+					source: "Type Along text",
+					picture_sent: false
+				};
+			}
+			const target = focus === "typealong" ? focus : pictureTargets.find((t) => t === (args.target ?? focus));
+			if (!target) throw new Error("Unknown picture source.");
+			const source = await showPicture(target);
+			did("Picture sent · " + source);
+			return {
+				source,
+				attention: focusStatus(context()),
+				next: "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture."
+			};
+		},
+		confirm_picture(args) {
+			const check = verifyPicture(args.code);
+			did(check.ok ? "Picture verified · " + check.source : "Latest picture not verified");
+			return { check };
+		},
+		end_session() {
+			hangUp();
+			return {
+				hanging_up: true,
+				now: "Say goodbye in a few words."
+			};
+		}
+	};
+}
+//#endregion
+//#region src/live-voice/unheard.ts
+/** Kept in full, the latest; a tool's result stays in the session and is paid for again on every turn. */
+var MAX$1 = 4e3;
+/** On the picture: as much as stays readable in one message to Google. */
+var CARD_MAX = 1200;
+var MAX_BYTES = 46e3;
+var Unheard = class {
+	constructor() {
+		this.lines = [];
+	}
+	add(who, text) {
+		const said = text.replace(/\s+/g, " ").trim();
+		if (said) this.lines = latest([...this.lines, {
+			who,
+			text: said
+		}], MAX$1);
+	}
+	get some() {
+		return this.lines.length > 0;
+	}
+	read() {
+		return this.lines.map((l) => ({ ...l }));
+	}
+	clear() {
+		this.lines = [];
+	}
+};
+/** The end of it, as far back as `max` characters go. */
+function latest(lines, max) {
+	const out = [];
+	let left = max;
+	for (const l of [...lines].reverse()) {
+		if (left <= 0) break;
+		out.unshift(l.text.length <= left ? l : {
+			who: l.who,
+			text: `…${l.text.slice(-left)}`
+		});
+		left -= l.text.length;
+	}
+	return out;
+}
+/** The words as a picture: a base64 JPEG small enough for one message. */
+function unheardCard(lines) {
+	const canvas = document.createElement("canvas"), draw = canvas.getContext("2d");
+	const width = 960, margin = 28, line = 34, font = "25px sans-serif";
+	draw.font = font;
+	const rows = [{
+		text: "SAID WHILE YOU WERE SILENT",
+		bold: true
+	}];
+	for (const { who, text } of latest(lines, CARD_MAX)) {
+		rows.push({
+			text: `${who}:`,
+			bold: true
+		});
+		let row = "";
+		for (const word of text.split(" ")) if (row && draw.measureText(`${row} ${word}`).width > 904) {
+			rows.push({ text: row });
+			row = word;
+		} else row = row ? `${row} ${word}` : word;
+		rows.push({ text: row });
+	}
+	const height = rows.length * line + 56;
+	for (let scale = 1;; scale *= .85) {
+		canvas.width = Math.round(width * scale);
+		canvas.height = Math.round(height * scale);
+		draw.scale(scale, scale);
+		draw.fillStyle = "#fff";
+		draw.fillRect(0, 0, width, height);
+		draw.fillStyle = "#000";
+		draw.textBaseline = "top";
+		rows.forEach((r, i) => {
+			draw.font = r.bold ? `bold ${font}` : font;
+			draw.fillText(r.text, margin, margin + i * line);
+		});
+		for (const quality of [
+			.8,
+			.6,
+			.45
+		]) {
+			const jpeg = canvas.toDataURL("image/jpeg", quality).split(",")[1];
+			if (jpeg.length * .75 <= MAX_BYTES) return jpeg;
+		}
+	}
+}
+//#endregion
+//#region src/live-voice/greeting.ts
+/**
+* "Say hi to Deniz": the live model says it passes a mere greeting on, and never calls the tool (0 of 9 tries on
+* 2026-12-23, whatever its instruction said; a question to the same person went every time). So the page reads that one
+* request in the learner's words and sends it itself. Turkish and English; anything more than a greeting is the model's.
+*/
+var set = (words) => new Set(words.split(" "));
+var HELLO = {
+	selam: "Selam!",
+	selami: "Selam!",
+	selamimi: "Selam!",
+	selamlar: "Selam!",
+	selamlarimi: "Selam!",
+	selamla: "Selam!",
+	merhaba: "Merhaba!",
+	hi: "Hi!",
+	hello: "Hello!",
+	hey: "Hey!",
+	greet: "Hello!"
+};
+var TELL = set("soyle soyler soylesene soyleyin soylemeni ilet iletir iletsene iletmeni yaz yazar yazsana gonder gonderir gondersene yolla yollar ver verir de der selamla say tell send write pass give greet");
+var FILLER = set("misin misiniz musun lutfen benden benim bizden bizim icin adima bir bi da ya hadi peki tamam evet simdi sonra tekrar istiyorum rica ediyorum e a ye ya te ta can could would you please to a the in on for me my from again now ok okay yes and i want");
+/** "Çete" and the like are how speech recognition writes "chat'e". */
+var CHAT = set("chat chate cet cete sohbet sohbete");
+var EVERYONE = {
+	herkese: "Herkese selam!",
+	hepsine: "Herkese selam!",
+	everyone: "Hello, everyone!",
+	everybody: "Hello, everyone!"
+};
+/** Small letters without accents: what was heard is written with and without them. */
+var plain = (text) => (text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+/** Letters that one language's ear writes for another's: "Kritik" is Critic, "Prezenter" is Presenter. */
+var sound = (word) => word.replace(/ /g, "").replace(/ph/g, "f").replace(/ck|[cq]/g, "k").replace(/z/g, "s").replace(/w/g, "v").replace(/y/g, "i").replace(/(.)\1/g, "$1");
+function distance(a, b) {
+	let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+	for (let i = 1; i <= a.length; i++) {
+		const next = [i];
+		for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+		row = next;
+	}
+	return row[b.length];
+}
+/** The one name these words sound like, with or without the Turkish "to" at the end; none when two are as near. */
+function heardAs(words, names) {
+	const said = [words, words.replace(/ ?[yn]?[aei]$/, "")].map(sound);
+	const near = names.map((name) => {
+		const n = sound(plain(name));
+		return {
+			name,
+			off: n ? Math.min(...said.map((s) => distance(s, n))) / n.length : 1
+		};
+	}).sort((a, b) => a.off - b.off);
+	return near[0] && near[0].off <= .25 && !(near[1] && near[1].off - near[0].off < .2) ? near[0].name : "";
+}
+/** The one these words name: '' for the chat, null when it is nobody clearly. `exact`: not merely like it. */
+function addressee(words, names, exact = false) {
+	if (!words) return null;
+	const name = names.find((n) => new RegExp(`^${plain(n)}(?: ?[yn]?[aei])?$`, "u").test(words));
+	if (name) return name;
+	if (/^(?:ch?[aei]?ti?|sohbet)(?: ?[yn]?[aei])?$/.test(words)) return "";
+	return exact || words.split(" ").length > 3 ? null : heardAs(words, names) || null;
+}
+/** Whom to greet and how. `name` is empty when it is a greeting to pass on but it is unclear to whom; `chat` when it is
+*  for the chat or for everyone. Null when the words are anything else. */
+function greetingRequest(text, names) {
+	let rest = ` ${plain(text)} `;
+	const found = [];
+	for (const name of [...names].sort((a, b) => b.length - a.length)) {
+		const p = plain(name);
+		const at = p ? new RegExp(` ${p}(?: ?[yn]?[aei])? `, "u") : null;
+		if (at?.test(rest)) {
+			found.push(name);
+			rest = rest.replace(at, " ");
+		}
+	}
+	const words = rest.trim().split(" ").filter(Boolean);
+	const hello = words.map((w) => Object.hasOwn(HELLO, w) ? HELLO[w] : "").find(Boolean);
+	if (!hello || !words.some((w) => TELL.has(w))) return null;
+	const other = words.filter((w) => !Object.hasOwn(HELLO, w) && !TELL.has(w) && !FILLER.has(w) && !CHAT.has(w) && !Object.hasOwn(EVERYONE, w));
+	if (found.length > 1) return other.length ? null : {
+		name: "",
+		hello
+	};
+	if (found.length) return other.length ? null : {
+		name: found[0],
+		hello
+	};
+	if (other.length > 2) return null;
+	if (other.length) return {
+		name: heardAs(other.join(" "), names),
+		hello
+	};
+	const all = words.find((w) => Object.hasOwn(EVERYONE, w));
+	if (all) return {
+		name: "",
+		hello: EVERYONE[all],
+		chat: true
+	};
+	return words.some((w) => CHAT.has(w)) ? {
+		name: "",
+		hello,
+		chat: true
+	} : {
+		name: "",
+		hello
+	};
+}
+/** A message that is only a greeting. */
+var onlyHello = (text) => typeof text === "string" && Object.hasOwn(HELLO, plain(text));
+//#endregion
+//#region src/live-voice/ask.ts
+/**
+* "Ask the chat ..." said to the live voice, sent by the page itself: the model gets there seconds later, after saying
+* that it is about to. Only the plain form, with the question after the request; anything else is left to the model.
+*/
+var ASK = new Set("sor sorar sorsana sorabilir".split(" "));
+/** Between the request and the question. */
+var LINK = new Set("misin misiniz lutfen bir bi sunu su bakalim benim icin".split(" "));
+/** Said before the request without changing it. */
+var LEAD = new Set("lutfen simdi hadi peki tamam evet ya bir bi sen ok okay please now yes can could would you".split(" "));
+/** `name` is empty for the chat itself. The question is in the learner's own words. */
+function askRequest(text, names) {
+	const words = [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({
+		word: plain(m[0]),
+		at: m.index,
+		end: m.index + m[0].length
+	}));
+	const verb = words.findIndex((w, i) => i < 9 && (ASK.has(w.word) || w.word === "ask"));
+	if (verb < 0) return null;
+	let to, from;
+	if (words[verb].word === "ask") {
+		if (!words.slice(0, verb).every((w) => LEAD.has(w.word))) return null;
+		const start = words[verb + 1]?.word === "the" ? verb + 2 : verb + 1;
+		let n = 3;
+		while (n && addressee(words.slice(start, start + n).map((w) => w.word).join(" "), names, true) === null) n--;
+		if (!n) return null;
+		to = words.slice(start, start + n).map((w) => w.word);
+		from = start + n;
+	} else {
+		let start = 0;
+		while (start < verb && LEAD.has(words[start].word)) start++;
+		to = words.slice(start, verb).map((w) => w.word);
+		while (to.length && LINK.has(to.at(-1))) to.pop();
+		from = verb + 1;
+		while (from < words.length && LINK.has(words[from].word)) from++;
+	}
+	const name = addressee(to.join(" "), names);
+	if (name === null || words.length - from < 2) return null;
+	const question = text.slice(words[from].at).trim();
+	return {
+		name,
+		question: question[0].toLocaleUpperCase() + question.slice(1)
+	};
+}
+//#endregion
+//#region src/live-voice/floor.ts
+/**
+* One voice at a time: while the app speaks (the chat reading its answer, the presenter walking through one), the live
+* voice is silenced and its microphone held, so it neither talks over it nor answers it.
+*/
+/** The live voice, unheard, is waited for no longer than this: Google does not always say when it stopped. */
+var LIVE_MS = 4e3;
+var Floor = class {
+	constructor() {
+		this.taken = false;
+		this.appAt = 0;
+	}
+	/** `speaking`: the app's voice sounds now. `presenting`: a walk-through is under way, silent between its steps too.
+	*  `live`: the live voice is saying something, unheard: it gets the floor back once that is over, not mid-sentence. */
+	update(speaking, presenting, live, now) {
+		if (speaking || this.taken && presenting) {
+			this.taken = true;
+			this.appAt = now;
+		} else if (!live || now - this.appAt > LIVE_MS) this.taken = false;
+		return this.taken;
+	}
+};
+//#endregion
+//#region src/live-voice/silence.ts
+/**
+* How long a live session has been silent, and what to do about it. A session bills while it is open, so one nobody
+* uses says so with a soft tone, twice, then ends.
+*/
+var REMIND_MS = [6e4, 9e4];
+var END_MS = 12e4;
+var Silence = class {
+	constructor(now) {
+		this.reminded = 0;
+		this.since = now;
+	}
+	/** Someone spoke, or something is going on. */
+	broken(now) {
+		this.since = now;
+		this.reminded = 0;
+	}
+	/** What is due now, each once. */
+	due(now) {
+		const quiet = now - this.since;
+		if (quiet >= END_MS) return "end";
+		if (this.reminded < REMIND_MS.length && quiet >= REMIND_MS[this.reminded]) {
+			this.reminded++;
+			return "remind";
+		}
+		return null;
+	}
+};
+//#endregion
+//#region src/live-voice/view-watch.ts
+/**
+* When to send the live voice a new picture of the scene without being asked: as the session starts, and each time the
+* view has changed and settled. A view that keeps changing (a run playing) is sent now and then on the way.
+*/
+/** Longer than the move to another step or camera view takes, so the picture is of where it ended. */
+var SETTLED_MS = 1e3;
+var MOVING_MS = 4e3;
+var ViewWatch = class {
+	constructor() {
+		this.sent = null;
+		this.retryAt = 0;
+		this.latest = "";
+		this.changedAt = 0;
+		this.movingSince = 0;
+	}
+	/** Only a frame accepted by the open data channel counts as sent. */
+	delivered(view) {
+		this.sent = view;
+		this.movingSince = 0;
+		this.retryAt = 0;
+	}
+	failed(now) {
+		this.retryAt = now + MOVING_MS;
+	}
+	/** Whether to send one now. `view`: anything that differs when the view does. */
+	due(view, now) {
+		if (view !== this.latest) {
+			this.latest = view;
+			this.changedAt = now;
+		}
+		if (view === this.sent) {
+			this.movingSince = 0;
+			return false;
+		}
+		this.movingSince ||= now;
+		if (this.sent !== null && now - this.changedAt < SETTLED_MS && now - this.movingSince < MOVING_MS) return false;
+		return now >= this.retryAt;
+	}
+};
+/** Snapshot by value, including tensor cells edited in place. */
+function sliderKey(sliders) {
+	return JSON.stringify(Object.entries(sliders).map(([id, s]) => [id, s.values ?? s.value]));
+}
+//#endregion
+//#region src/live-voice/picture-receipt.ts
+/** The current number travels only as pixels, never in a prompt or tool result. */
+var PictureReceipt = class {
+	constructor() {
+		this.used = /* @__PURE__ */ new Set();
+	}
+	nextCode() {
+		let code;
+		do
+			code = String(1e3 + Math.floor(Math.random() * 9e3));
+		while (this.used.has(code));
+		this.used.add(code);
+		return code;
+	}
+	sent(code, source) {
+		this.latest = {
+			code,
+			source
+		};
+	}
+	verify(value) {
+		const ok = !!this.latest && String(value ?? "").trim() === this.latest.code;
+		return ok ? {
+			ok,
+			source: this.latest?.source
+		} : {
+			ok,
+			note: "Latest picture not verified. Do not describe a previous image or guess."
+		};
+	}
+};
+//#endregion
+//#region src/live-voice/screen-request.ts
+/** Explicit requests only. Text arrives in fragments, sometimes mid-word. */
+function asksToLook(text) {
+	const words = text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/ı/g, "i").replace(/[^a-z0-9]+/g, " ").trim();
+	return /^(?:(?:lutfen|simdi|bir|bi|tekrar|yeniden|hadi) )*(?:ekrana|ekranima|sahneye|goruntuye) (?:(?:bir|bi|tekrar|yeniden|simdi|lutfen) )*(?:bak|baksana|bakabilir misin|bakar misin|goz at)(?: lutfen)?$/.test(words) || /^(?:please )?(?:look at|check) (?:my |the )?(?:screen|scene|viewport)(?: again| now| please)?$/.test(words);
+}
+/** Coalesce the model's look and the local shortcut for the same utterance.
+* A new learner turn or a second explicit look always requests a fresh frame. */
+var ScreenRequest = class {
+	constructor(capture) {
+		this.capture = capture;
+	}
+	reset() {
+		clearTimeout(this.timer);
+		this.request = void 0;
+	}
+	update(text) {
+		clearTimeout(this.timer);
+		if (asksToLook(text) && !this.request) this.timer = setTimeout(() => {
+			const target = focusTarget();
+			if (target === "typealong") return;
+			const result = this.capture(target);
+			this.request = {
+				source: "voice",
+				at: Date.now(),
+				target,
+				result
+			};
+			result.catch(() => {});
+		}, 200);
+	}
+	look(target = focusTarget()) {
+		clearTimeout(this.timer);
+		const result = this.request?.source === "voice" && this.request.target === target && Date.now() - this.request.at < 4e3 ? this.request.result : this.capture(target);
+		this.request = {
+			source: "tool",
+			at: Date.now(),
+			target,
+			result
+		};
+		return result;
+	}
+};
+//#endregion
+//#region src/live-voice/memory.ts
+/** Turns kept word for word once older ones are summed up, and how many gather before that is worth a request. */
+var KEEP = 12;
+var FULL = 20;
+var CHUNK_MAX = 3e4;
+var PREFIX = "algebench.liveMemory.";
+var spoken = (l) => l.who !== "Did";
+/** One line a turn: what one speaker said in several pieces is joined. */
+function turns(lines) {
+	const out = [];
+	for (const l of lines) {
+		const text = l.text.trim(), last = out.at(-1);
+		if (!text) continue;
+		if (last && spoken(l) && last.who === l.who && last.as === l.as) last.text += ` ${text}`;
+		else out.push({
+			...l,
+			text
+		});
+	}
+	return out;
+}
+/** How many lines, from the oldest, are to be summed up now: none until there are more than FULL turns. */
+function overdue(lines) {
+	const at = lines.flatMap((l, i) => spoken(l) ? [i] : []);
+	if (at.length <= FULL) return 0;
+	let end = at[at.length - KEEP];
+	const asked = lines.slice(0, end + 1).map((l) => l.who).lastIndexOf("Learner");
+	if (asked > 0) end = asked;
+	let size = 0;
+	for (let i = 0; i < end; i++) {
+		size += asText([lines[i]]).length + 1;
+		if (size > CHUNK_MAX) return Math.max(1, i);
+	}
+	return end;
+}
+var asText = (lines) => lines.map((l) => `${l.who}: ${l.text}`).join("\n");
+/** The last turns for a new session, without what was said as another character: given that, it goes on in its manner. */
+function recent(lines, character) {
+	return asText(lines.filter((l) => l.who !== "You" || (l.as ?? "") === character)).slice(-6e3);
+}
+function loadMemory(lesson) {
+	try {
+		const m = JSON.parse(localStorage.getItem(PREFIX + lesson) ?? "null");
+		return m && typeof m.summary === "string" && Array.isArray(m.lines) ? m : null;
+	} catch {
+		return null;
+	}
+}
+function saveMemory(lesson, m) {
+	try {
+		localStorage.setItem(PREFIX + lesson, JSON.stringify(m));
+	} catch (e) {
+		console.warn("[live voice] the conversation is not kept:", e);
+	}
+}
+function deleteMemory(lesson) {
+	try {
+		localStorage.removeItem(PREFIX + lesson);
+	} catch {}
+}
+var folding = /* @__PURE__ */ new Map();
+/** Sum up what is overdue; how many lines were. When that fails the turns stay as they are, for the next time. */
+function foldMemory(lesson, summarise) {
+	const running = folding.get(lesson);
+	if (running) return running;
+	let done = 0;
+	const work = (async () => {
+		for (let m = loadMemory(lesson); m; m = loadMemory(lesson)) {
+			const n = overdue(m.lines);
+			if (!n) return;
+			const summary = await summarise(m.summary, asText(m.lines.slice(0, n)).slice(0, CHUNK_MAX));
+			const now = loadMemory(lesson);
+			if (now?.id !== m.id || now.summary !== m.summary || !summary) return;
+			saveMemory(lesson, {
+				...now,
+				summary,
+				lines: now.lines.slice(n)
+			});
+			done += n;
+		}
+	})().catch((e) => {
+		console.warn("[live voice] no summary of the earlier conversation:", e);
+	}).then(() => {
+		folding.delete(lesson);
+		return done;
+	});
+	folding.set(lesson, work);
+	return work;
+}
+//#endregion
+//#region src/live-voice/transcript.ts
+/**
+* The conversation's words, from the session's transcript events, and what was done in it: a change of voice, which needs
+* a new session, goes on from where it was, and the next conversation remembers it (memory.ts).
+*/
+var MAX = 6e3;
+var Transcript = class {
+	constructor() {
+		this.lines = [];
+		this.character = "";
+		this.version = 0;
+	}
+	add(event) {
+		const id = String(event.transcript_id ?? "");
+		if (event.event_type?.startsWith("output.transcript.")) this.version++;
+		if (event.event_type === "output.transcript.start") {
+			this.lines.push(event.source === "user" ? {
+				id,
+				who: "Learner",
+				text: ""
+			} : {
+				id,
+				who: "You",
+				text: "",
+				...this.character ? { as: this.character } : {}
+			});
+			if (event.source === "user") return "";
+		} else if (event.event_type === "output.transcript.delta") {
+			const line = [...this.lines].reverse().find((l) => l.id === id);
+			if (line) line.text += String(event.text ?? "");
+			if (line?.who === "Learner" || line?.who === "Team") return line.text;
+		}
+	}
+	clear() {
+		this.lines = [];
+	}
+	/** What was just heard is the app's own voice, not the learner. */
+	byTeam() {
+		const last = [...this.lines].reverse().find((l) => l.who === "Learner");
+		if (last) last.who = "Team";
+	}
+	/** Whether this event is about the model's own words. */
+	isModel(event) {
+		return [...this.lines].reverse().find((l) => l.id === String(event.transcript_id ?? ""))?.who === "You";
+	}
+	did(text) {
+		this.lines.push({
+			id: "",
+			who: "Did",
+			text
+		});
+		this.version++;
+	}
+	all() {
+		return turns(this.lines.map(({ who, text, as }) => ({
+			who,
+			text,
+			...as ? { as } : {}
+		})));
+	}
+	/** The end of it, as far back as fits, without what was said as another character: given that, it goes on in its manner. */
+	tail() {
+		const text = asText(this.all().filter((l) => l.who !== "You" || (l.as ?? "") === this.character));
+		return text.length <= MAX ? text : text.slice(-6e3);
+	}
+};
+//#endregion
+//#region src/live-voice/button.ts
+/**
+* The live voice's button, beside the session strip in the status bar (only with `--live-voice`): pressed, it starts a
+* session; while one is on it is a chip like the participants', with the time, a mute and an end button, and pressing
+* it opens the voice menu. A voice and a character (the chat's own, from gemini-live-tools) are fixed when a session
+* opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
+*/
+var VOICE_KEY = "algebench.liveVoice";
+var CHARACTER_KEY = "algebench.liveCharacter";
+/** No character: the voice as it is. */
+var NATURAL = "natural";
+/** How long what a tool did stays on the chip. */
+var NOTE_MS = 5e3;
+/** The learner has finished asking for a greeting to be passed on, once no more words come for this long. */
+var GREETING_MS = 1500;
+/** The model hears this much of the end of what the app says: enough to wake it, and to see the words before it answers. */
+var CUE_S = 3.5;
+/** The model is mid-sentence while its words came no longer ago than this. */
+var WORD_MS = 800;
+/** The model's own call for what the page has just asked comes within this. */
+var ASKED_MS = 2e4;
+/** What is heard is written down a little after it was said. */
+var CUE_MS = 1e3;
+/** A picture sent this shortly before standby was not seen. */
+var ASLEEP_MS = 3e3;
+/** The model may still send the same greeting this much later. */
+var GREETED_MS = 3e5;
+/** The conversation is stored this often, so that a page that crashes loses little of it. */
+var SAVE_MS = 3e3;
+/** A new session waits this long for the summary of the last one, then starts without. */
+var FOLD_MS = 5e3;
+/** As the learner reads them. */
+var SPEAKERS = {
+	Learner: "You",
+	You: "Live voice",
+	Team: "Team",
+	Did: "Done"
+};
+/** What a tool only looked up is not worth remembering. */
+var LOOKED_UP = /^(Checking|Picture|Latest picture|Type Along)/;
+/** The goodbye is let finish before hanging up: it may start after the tool call that ends the session. */
+var GOODBYE_MIN_MS = 1500;
+var GOODBYE_MAX_MS = 8e3;
+var MIC = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"5.8\" y=\"1.5\" width=\"4.4\" height=\"7.5\" rx=\"2.2\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M3.3 7.5a4.7 4.7 0 009.4 0M8 12.2v2.3\"/></svg>";
+var MIC_OFF = MIC.replace("</svg>", "<path d=\"M2.5 2.5l11 11\"/></svg>");
+function el(tag, cls, text = "") {
+	const e = document.createElement(tag);
+	e.className = cls;
+	e.textContent = text;
+	return e;
+}
+function setupLiveVoice() {
+	const voices = (document.body.dataset.liveVoice ?? "").split(" ").filter(Boolean);
+	const strip = document.getElementById("participants-strip");
+	if (!voices.length || voices[0].startsWith("__") || !strip) return;
+	trackFocus();
+	const chip = el("span", "participant-chip live-chip");
+	const name = el("span", "participant-name");
+	name.tabIndex = 0;
+	name.setAttribute("role", "button");
+	const note = el("span", "live-note");
+	note.setAttribute("role", "status");
+	const mute = el("button", "participant-mute"), end = el("button", "participant-remove", "×");
+	mute.type = end.type = "button";
+	end.title = "End the live voice";
+	end.setAttribute("aria-label", end.title);
+	chip.append(el("span", "participant-dot"), name, note, mute, end);
+	strip.after(chip);
+	const pop = el("div", "invite-popover live-popover");
+	pop.hidden = true;
+	pop.setAttribute("role", "dialog");
+	pop.setAttribute("aria-label", "Live voice");
+	const status = el("div", "live-status");
+	const field = el("label", "invite-field"), select = el("select", "");
+	select.append(...voices.map((v) => new Option(v, v)));
+	field.append(el("span", "invite-label", "Voice"), select);
+	let character = NATURAL;
+	const characters = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS ?? [];
+	const charField = characterField((id) => {
+		character = id;
+		transcript.character = id === NATURAL ? "" : id;
+		const voice = characters.find((o) => o.id === id)?.defaultVoice ?? voices[0];
+		if (voices.includes(voice)) select.value = voice;
+		changeVoice();
+	}, {
+		storageKey: CHARACTER_KEY,
+		defaultId: NATURAL,
+		more: [{
+			id: NATURAL,
+			label: "Natural",
+			group: "Core"
+		}]
+	});
+	const charRow = el("label", "invite-field");
+	charRow.append(el("span", "invite-label", "Character"), charField.button);
+	const act = el("button", "invite-go");
+	act.type = "button";
+	const actions = el("div", "invite-actions");
+	actions.append(act);
+	const told = el("details", "live-told"), toldList = el("div", "live-told-list");
+	const toldTitle = el("summary", "", "What it knows");
+	told.append(toldTitle, toldList);
+	const past = el("details", "live-told"), pastWhen = el("span", ""), pastText = el("pre", "");
+	const forget = el("button", "invite-go", "Delete");
+	forget.type = "button";
+	forget.title = "Delete the kept conversation of this lesson";
+	past.append(el("summary", "", "Earlier conversation"), pastWhen, pastText, forget);
+	for (const d of [told, past]) d.addEventListener("toggle", () => {
+		pop.classList.toggle("wide", told.open || past.open);
+	});
+	const head = el("div", "invite-head live-head", "Live voice");
+	head.title = "Drag to move";
+	pop.append(head, status, charRow, field, past, told, actions);
+	document.body.append(pop);
+	let saved = null;
+	try {
+		saved = localStorage.getItem(VOICE_KEY);
+		const c = localStorage.getItem(CHARACTER_KEY);
+		if (c && characters.some((o) => o.id === c)) character = c;
+	} catch {}
+	charField.set(character);
+	select.value = saved && voices.includes(saved) ? saved : voices[0];
+	let state = "idle", liveAt = 0, muted = false, asleep = false, speaking = false;
+	/** The session is being replaced by one with another voice: no end tone, and the conversation goes on. */
+	let changing = false;
+	const readback = new Readback();
+	/** A message was passed on to someone in the chat: silent until it is answered and read out, not until later. */
+	let handedOff = null;
+	function resumeLive() {
+		handedOff = null;
+		client.setVolume(floor.taken ? 0 : 1);
+	}
+	let ticking = 0, noteTimer = 0;
+	let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
+	const transcript = new Transcript();
+	transcript.character = character === NATURAL ? "" : character;
+	/** The lesson the session began in, and what was remembered of it then. */
+	let lesson = "", before = null, savedVersion = 0, savedAt = 0;
+	const newMemory = () => ({
+		id: crypto.randomUUID(),
+		at: 0,
+		summary: "",
+		lines: []
+	});
+	function remember() {
+		if (transcript.version === savedVersion) return;
+		savedVersion = transcript.version;
+		savedAt = Date.now();
+		const said = transcript.all();
+		if (!said.length) return;
+		before ??= newMemory();
+		saveMemory(lesson, {
+			...before,
+			at: savedAt,
+			lines: [...before.lines, ...said]
+		});
+	}
+	async function summarise(summary, lines) {
+		const res = await fetch("/api/live/summary", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				language: getLanguage(),
+				summary,
+				lines
+			})
+		});
+		const data = await res.json().catch(() => ({}));
+		if (!res.ok || !data.summary) throw new Error(data.error ?? `The server refused (${res.status}).`);
+		return data.summary;
+	}
+	/** The kept conversation of the lesson talked about, or of the one open now. */
+	const pastLesson = () => state === "idle" ? lessonId() : lesson;
+	function showPast() {
+		const m = loadMemory(pastLesson());
+		past.hidden = !m;
+		if (!m) return;
+		pastWhen.textContent = `${new Date(m.at).toLocaleString()} · kept only in this browser`;
+		const text = [m.summary && `Summary\n${m.summary}`, m.lines.length ? `Last turns\n${m.lines.map((l) => `${SPEAKERS[l.who]}: ${l.text}`).join("\n")}` : ""].filter(Boolean).join("\n\n");
+		if (pastText.textContent !== text) pastText.textContent = text;
+	}
+	past.addEventListener("toggle", showPast);
+	forget.addEventListener("click", () => {
+		deleteMemory(pastLesson());
+		if (state !== "idle") {
+			before = newMemory();
+			transcript.clear();
+			savedVersion = transcript.version;
+		}
+		showPast();
+		paint();
+	});
+	let receipt = new PictureReceipt();
+	const screenRequest = new ScreenRequest((target) => showScene(true, target));
+	const tools = {};
+	const unheard = new Unheard();
+	let card = "", shown = {
+		jpeg: "",
+		at: 0
+	};
+	/** The team spoke last, so the live voice may join in. Not after a coach's hint or a page read out of the notebook. */
+	let joinIn = false;
+	const TEAM = [
+		"chat",
+		"presenter",
+		"participant"
+	];
+	/** Until then what is heard is the team's last words, not the learner's. */
+	let cueUntil = 0, fromTeam = false;
+	/** It is hearing them now, since then, while they still sound. */
+	let cueing = false, cueAt = 0;
+	/** The model's last word, and the start of what it is saying: Google does not say when it stops speaking. */
+	let wordAt = 0, utteranceAt = 0;
+	const drawCard = () => {
+		try {
+			card = unheardCard(unheard.read());
+		} catch (e) {
+			console.warn("[live voice] no picture of what was said:", e);
+		}
+	};
+	window.addEventListener("algebench:voice", (e) => {
+		const { owner, text, speaker } = e.detail;
+		if (state !== "live" || !text || owner === "live") return;
+		joinIn = TEAM.includes(owner);
+		unheard.add(voiceRoster().find((p) => p.id === speaker)?.name ?? "Presenter", text);
+	});
+	function showUnheard() {
+		const jpeg = card, of = liveAt;
+		card = "";
+		const send = () => {
+			if (state !== "live" || liveAt !== of || floor.taken && !cueing || !client.showPicture(jpeg)) return false;
+			nextFrameAt = Date.now() + FRAME_GAP_MS;
+			return true;
+		};
+		if (!send()) return;
+		autoAfter = Date.now() + 3 * FRAME_GAP_MS;
+		logPicture(jpeg, "what was said");
+		shown = {
+			jpeg,
+			at: Date.now()
+		};
+		setTimeout(send, FRAME_GAP_MS);
+	}
+	let greetingTimer = 0, greeted = {
+		name: "",
+		at: 0
+	};
+	let sendToChat;
+	function passGreeting(text) {
+		clearTimeout(greetingTimer);
+		const asked = greetingRequest(text, voiceRoster().map((p) => p.name)), of = liveAt;
+		if (!asked) return;
+		greetingTimer = window.setTimeout(() => {
+			if (state !== "live" || liveAt !== of) return;
+			if (!asked.name && !asked.chat) {
+				showNote("Greeting not sent: name unclear");
+				tell("Greeting not sent, name unclear", text.trim());
+				return;
+			}
+			greeted = {
+				name: asked.name,
+				at: Date.now()
+			};
+			tell("The app sent the greeting", `${asked.name || "Chat"}: ${asked.hello}`);
+			Promise.resolve().then(() => sendToChat?.({
+				...asked.name ? { recipient: asked.name } : {},
+				prompt: asked.hello
+			})).catch((e) => {
+				greeted = {
+					name: "",
+					at: 0
+				};
+				showNote(e instanceof Error ? e.message : String(e));
+			});
+		}, GREETING_MS);
+	}
+	let askTimer = 0, asked = null;
+	function passQuestion(text) {
+		clearTimeout(askTimer);
+		const ask = askRequest(text, voiceRoster().map((p) => p.name)), of = liveAt;
+		if (!ask) return;
+		askTimer = window.setTimeout(() => {
+			if (state !== "live" || liveAt !== of || !sendToChat) return;
+			tell("The app asked", `${ask.name || "Chat"}: ${ask.question}`);
+			const result = Promise.resolve(sendToChat({
+				...ask.name ? { recipient: ask.name } : {},
+				prompt: ask.question
+			}));
+			asked = {
+				at: Date.now(),
+				result
+			};
+			result.catch((e) => {
+				showNote(e instanceof Error ? e.message : String(e));
+			});
+		}, GREETING_MS);
+	}
+	const calls = /* @__PURE__ */ new Map();
+	let count = 0;
+	const history = el("button", "participant-mute", "☷");
+	history.type = "button";
+	history.title = "The last conversation";
+	history.setAttribute("aria-label", history.title);
+	history.hidden = true;
+	history.addEventListener("click", (e) => {
+		e.stopPropagation();
+		if (toldList.childElementCount) told.open = true;
+		else past.open = true;
+		if (pop.hidden) open("Not connected");
+		else close();
+	});
+	chip.append(history);
+	function beginCall(event) {
+		const args = parseArgs(event.arguments);
+		const detail = args?.recipient ?? args?.section ?? args?.target;
+		const title = (/* @__PURE__ */ new Date()).toLocaleTimeString() + " · " + String(event.name) + (typeof detail === "string" ? " · " + detail : "");
+		const row = el("details", ""), summary = el("summary", ""), resultText = el("pre", "");
+		row.append(summary, el("pre", "", "Arguments\n" + JSON.stringify(args ?? event.arguments, null, 2)), resultText);
+		const update = (state, result) => {
+			summary.textContent = title + " · " + state;
+			resultText.hidden = result === void 0;
+			resultText.textContent = result === void 0 ? "" : "Result\n" + JSON.stringify(result, null, 2);
+		};
+		update("Running");
+		calls.set(event.call_id, update);
+		toldList.append(row);
+		toldTitle.textContent = "What it knows · " + ++count + (count === 1 ? " tool call" : " tool calls");
+	}
+	function logPicture(jpeg, source) {
+		tell("Picture · " + source, "");
+		const img = new Image();
+		img.alt = source;
+		img.src = `data:image/jpeg;base64,${jpeg}`;
+		toldList.lastElementChild.querySelector("pre").replaceWith(img);
+	}
+	function tell(what, text) {
+		const item = el("details", ""), at = (/* @__PURE__ */ new Date()).toLocaleTimeString();
+		item.append(el("summary", "", text ? `${at} · ${what} · ${text.length.toLocaleString()} characters` : `${at} · ${what}`), el("pre", "", text));
+		toldList.append(item);
+		if (what.startsWith("Picture ·")) {
+			item.classList.add("live-picture");
+			const pictures = toldList.querySelectorAll(".live-picture");
+			if (pictures.length > 100) pictures[0]?.remove();
+		}
+	}
+	const showNote = (text) => {
+		note.textContent = note.title = text;
+		clearTimeout(noteTimer);
+		noteTimer = window.setTimeout(() => {
+			note.textContent = note.title = "";
+		}, NOTE_MS);
+	};
+	function hangUp() {
+		resumeLive();
+		const asked = Date.now(), of = liveAt;
+		const wait = window.setInterval(() => {
+			const waited = Date.now() - asked;
+			if (state === "live" && liveAt === of && (waited < GOODBYE_MIN_MS || speaking && waited < GOODBYE_MAX_MS)) return;
+			clearInterval(wait);
+			if (liveAt === of) client.stop();
+		}, 200);
+	}
+	const characterName = () => character === NATURAL ? "Natural" : String(characters.find((o) => o.id === character)?.label ?? character);
+	let requestedVoice = "", requestedCharacter = "";
+	async function openSession() {
+		requestedVoice = select.value;
+		requestedCharacter = characterName();
+		if (!changing) {
+			lesson = lessonId();
+			const fold = foldMemory(lesson, summarise);
+			await Promise.race([fold, new Promise((resolve) => {
+				setTimeout(resolve, FOLD_MS);
+			})]);
+			const known = before = loadMemory(lesson);
+			fold.then((n) => {
+				const m = loadMemory(lesson);
+				if (known && before === known && m?.id === known.id && m.summary !== known.summary) before = {
+					...known,
+					summary: m.summary,
+					lines: known.lines.slice(n)
+				};
+			});
+		}
+		const res = await fetch("/api/live/app-session", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				language: getLanguage(),
+				voice: requestedVoice,
+				character_name: requestedCharacter,
+				character: character === NATURAL ? "" : character,
+				earlier: transcript.tail(),
+				summary: before?.summary ?? "",
+				before: recent(before?.lines ?? [], transcript.character),
+				last_talked: before?.at ? localTime(new Date(before.at)) : "",
+				roster: voiceRoster(),
+				lesson: lessonText(window.algebenchBuildChatContext())
+			})
+		});
+		const data = await res.json().catch(() => ({}));
+		if (!res.ok || !data.interactionId || !data.authToken) throw new Error(data.error ?? (typeof data.detail === "string" ? data.detail : `The server refused (${res.status}).`));
+		tell("At the start", data.instruction ?? "");
+		return {
+			interactionId: data.interactionId,
+			authToken: data.authToken
+		};
+	}
+	function onEvent(direction, event) {
+		if (direction === "out") {
+			if (event.event_type === "function_result") {
+				const id = String(event.call_id);
+				calls.get(id)?.(event.is_error ? "Error" : "Returned", event.result);
+				calls.delete(id);
+			}
+			return;
+		}
+		if (isToolCall(event)) {
+			beginCall(event);
+			playChime("liveTool");
+		}
+		const type = event.event_type ?? "";
+		if (type === "media.standby" || type === "media.active") {
+			asleep = type === "media.standby";
+			if (asleep) {
+				speaking = false;
+				if (Date.now() - shown.at < ASLEEP_MS) card ||= shown.jpeg;
+				if (Date.now() < cueUntil) client.repeatCue();
+			}
+			paint();
+		}
+		if (type === "output.audio.start" || type === "output.audio.stop") {
+			speaking = type.endsWith("start");
+			paint();
+		}
+		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
+		const words = transcript.add(event);
+		if (type.startsWith("output.transcript.") && transcript.isModel(event)) {
+			if (type.endsWith("start")) utteranceAt = Date.now();
+			if (type.endsWith("delta")) wordAt = Date.now();
+		}
+		if (words === "") {
+			fromTeam = Date.now() < cueUntil;
+			if (fromTeam) transcript.byTeam();
+		}
+		const learner = fromTeam ? void 0 : words;
+		if (event.event_type === "function_call" && event.name === "send_to_chat") {
+			clearTimeout(greetingTimer);
+			clearTimeout(askTimer);
+		}
+		if (learner !== void 0 && state === "live") {
+			passGreeting(learner);
+			passQuestion(learner);
+		}
+		if (learner === "") {
+			screenRequest.reset();
+			if (asked) asked.at = 0;
+		} else if (learner && state === "live" && !muted && !floor.taken) screenRequest.update(learner);
+	}
+	function onState(next, reason) {
+		const was = state;
+		state = next;
+		if (state !== "live") readback.finish();
+		if (state === "idle") {
+			for (const update of calls.values()) update("Interrupted");
+			calls.clear();
+		}
+		setLiveVoiceName(next === "live" ? requestedVoice : "", next === "live" ? requestedCharacter : "");
+		clearInterval(ticking);
+		screenRequest.reset();
+		if (next === "live") {
+			liveAt = Date.now();
+			silence = new Silence(liveAt);
+			watch = new ViewWatch();
+			receipt = new PictureReceipt();
+			nextFrameAt = autoAfter = 0;
+			unheard.clear();
+			card = "";
+			joinIn = fromTeam = cueing = false;
+			wordAt = utteranceAt = 0;
+			asked = null;
+			shown = {
+				jpeg: "",
+				at: 0
+			};
+			cueUntil = 0;
+			queued = false;
+			pending = null;
+			floor = new Floor();
+			if (!changing) muted = false;
+			client.setMuted(muted);
+			resumeLive();
+			asleep = speaking = changing = false;
+			ticking = window.setInterval(tick, 200);
+			tick();
+			playChime("liveStart");
+		}
+		if (next === "idle") {
+			asleep = speaking = false;
+			if (was !== "ending") changing = false;
+			if (!changing) {
+				muted = false;
+				remember();
+				transcript.clear();
+				savedVersion = transcript.version;
+				foldMemory(lesson, summarise).then(showPast);
+				if (was !== "connecting") signOff(reason, getLanguage(), () => {
+					if (state === "idle") playChime("liveEnd");
+				});
+				if (reason) open(reason);
+				else close();
+			}
+		}
+		paint();
+	}
+	/** What the scene shows, in short: changes when it does. */
+	const view = () => [
+		focusKey(),
+		lessonSpec?.title,
+		currentSceneIndex,
+		currentStepIndex,
+		sliderKey(sceneSliders)
+	].join("|");
+	let nextFrameAt = 0, autoAfter = 0, queued = false;
+	let pending = null;
+	async function sendScene(session, frames, target) {
+		const delay = nextFrameAt - Date.now();
+		if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+		if (session !== watch || state !== "live") throw new Error("Session ended.");
+		if (frames === 2 && (target === "typealong" || target !== focusTarget())) return "";
+		const snapshot = view(), code = receipt.nextCode();
+		const { jpeg, source } = await scenePicture(target, code);
+		for (let i = 0; i < frames; i++) {
+			const wait = nextFrameAt - Date.now();
+			if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+			if (session !== watch || state !== "live" || asleep || floor.taken || document.hidden) {
+				if (i) return source;
+				throw new Error("Picture paused until Live is active.");
+			}
+			if (frames === 2 && (target === "typealong" || target !== focusTarget())) return "";
+			if (focusTarget() === "typealong" && target !== "typealong") throw new Error("Type Along is now in focus.");
+			if (!client.showPicture(jpeg)) throw new Error("The Live data channel is not open.");
+			nextFrameAt = Date.now() + FRAME_GAP_MS;
+			if (frames === 3) autoAfter = Date.now() + 5e3;
+			if (!i) {
+				receipt.sent(code, source);
+				if (target === focusTarget()) {
+					session.delivered(snapshot);
+					queued = false;
+				}
+				logPicture(jpeg, source);
+				showNote("Picture sent · " + source);
+			}
+		}
+		return source;
+	}
+	async function showScene(manual = false, target = focusTarget()) {
+		const session = watch;
+		while (pending) await pending.catch(() => {});
+		if (session !== watch || state !== "live") throw new Error("Session ended.");
+		pending = sendScene(session, manual ? 3 : 2, target);
+		try {
+			return await pending;
+		} catch (e) {
+			if (session === watch && state === "live") {
+				if (target === focusTarget()) session.failed(Date.now());
+				showNote("Picture not sent");
+				console.warn("[live voice] no picture of the scene:", e);
+			}
+			throw e;
+		} finally {
+			if (session === watch) pending = null;
+		}
+	}
+	function tick() {
+		const now = Date.now(), before = floor.taken, left = window.algebenchSpeechLeft?.() ?? null;
+		const tts = !!window.algebenchTTSActive?.() && left !== 0;
+		if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
+		const other = floor.update(tts || !!handedOff, presenting(), now - wordAt < WORD_MS && !(cueing && utteranceAt > cueAt), now);
+		if (other && !cueing && left && left <= CUE_S && joinIn && unheard.some && !window.algebenchChatStatus?.(1).working) {
+			const player = window._ensureTTSPlayer();
+			if (client.cueNow(!player || player.isMuted() ? 0 : player.getVolume())) {
+				cueing = true;
+				cueAt = now;
+				cueUntil = now + left * 1e3 + CUE_MS;
+				drawCard();
+			}
+		}
+		if (other !== before) {
+			client.setVolume(other ? 0 : 1);
+			if (!other && unheard.some && !cueing) drawCard();
+		}
+		if (card && (!other || cueing) && !asleep && now >= nextFrameAt) showUnheard();
+		if (other !== before) {
+			client.holdMic(other, !other && joinIn && unheard.some && !(cueing && !asleep));
+			joinIn &&= other;
+			cueing = false;
+		}
+		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
+		if (!pending && now >= autoAfter && focusTarget() !== "typealong" && watch.due(view(), now)) {
+			if (!asleep && !other && !document.hidden) showScene().catch(() => {});
+			else if (!queued) {
+				queued = true;
+				showNote(asleep ? "Picture queued · speak to wake" : "Picture queued");
+			}
+		}
+		if (now - savedAt > SAVE_MS) remember();
+		const due = silence.due(now);
+		if (due === "remind") playChime("liveOpen");
+		if (due === "end") client.stop(SILENCE_END);
+		paint();
+	}
+	const client = new LiveClient({
+		openSession,
+		tools,
+		onHeard: () => {
+			silence.broken(Date.now());
+		},
+		appVoice: () => window._ensureTTSPlayer()?.getMediaStream() ?? null,
+		onCue: (ms) => {
+			cueUntil = Date.now() + ms + CUE_MS;
+		},
+		onState,
+		onEvent
+	});
+	function start() {
+		prepareChimes();
+		close();
+		if (!changing) {
+			toldList.replaceChildren();
+			count = 0;
+			toldTitle.textContent = "What it knows";
+		}
+		Object.assign(tools, appTools({
+			did: (what) => {
+				showNote(what);
+				if (!LOOKED_UP.test(what)) transcript.did(what);
+			},
+			hangUp,
+			showPicture: (target) => screenRequest.look(target),
+			verifyPicture: (code) => receipt.verify(code),
+			appSpeaking: () => floor.taken,
+			readback: (text, answered) => {
+				if (state !== "live") return;
+				const handoff = { answered: false }, over = () => {
+					handoff.answered = true;
+				};
+				handedOff = handoff;
+				answered.then(over, over);
+				client.setVolume(0);
+				readback.begin(text, (done) => window.algebenchSpeakText(text, done, "live", {
+					character: character === NATURAL ? "" : character,
+					voice: requestedVoice,
+					mode: "read",
+					speaker: "live"
+				}, true));
+			},
+			liveState: () => ({
+				waiting: floor.taken,
+				muted,
+				asleep,
+				speaking: speaking && !handedOff
+			})
+		}));
+		sendToChat = tools.send_to_chat;
+		tools.send_to_chat = (args) => {
+			if (asked && Date.now() - asked.at < ASKED_MS) {
+				const { result } = asked;
+				asked = null;
+				return result;
+			}
+			if (!(Date.now() - greeted.at < GREETED_MS && (args.recipient ?? "") === greeted.name && onlyHello(args.prompt))) return sendToChat(args);
+			greeted = {
+				name: "",
+				at: 0
+			};
+			return {
+				recipient: args.recipient,
+				sent_to_chat: true,
+				already_sent: true,
+				wait_for_learner: true
+			};
+		};
+		for (const [name, run] of Object.entries(tools)) tools[name] = async (args) => {
+			const result = await run(args);
+			if (floor.taken || !unheard.some || !result || typeof result !== "object") return result;
+			const said_while_you_were_silent = unheard.read();
+			unheard.clear();
+			return {
+				...result,
+				said_while_you_were_silent
+			};
+		};
+		client.start();
+	}
+	async function changeVoice() {
+		try {
+			localStorage.setItem(VOICE_KEY, select.value);
+		} catch {}
+		if (state !== "live") {
+			paint();
+			return;
+		}
+		changing = true;
+		await client.stop();
+		if (changing) start();
+	}
+	function paint() {
+		const on = state !== "idle", s = Math.floor((Date.now() - liveAt) / 1e3);
+		chip.dataset.state = state;
+		const waiting = state === "live" && floor.taken;
+		chip.dataset.asleep = String(asleep || waiting);
+		chip.classList.toggle("speaking", state === "live" && speaking && !handedOff && !waiting);
+		chip.classList.toggle("muted", muted);
+		const busy = changing ? "Changing voice…" : state === "connecting" ? "Connecting…" : "Ending…";
+		const label = !on ? changing ? busy : `${characterName()} · Talk live` : state === "live" ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${waiting ? " · waiting" : ""}` : busy;
+		if (name.textContent !== label) name.textContent = label;
+		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : speaking && !handedOff ? "Speaking" : "Listening"} · press to change the voice or character`;
+		mute.hidden = state !== "live";
+		end.hidden = !on;
+		history.hidden = on || !(toldList.childElementCount || loadMemory(lessonId()));
+		const icon = muted ? "off" : "on";
+		if (mute.dataset.icon !== icon) {
+			mute.dataset.icon = icon;
+			mute.innerHTML = muted ? MIC_OFF : MIC;
+			mute.title = muted ? "Unmute the microphone" : "Mute the microphone";
+			mute.setAttribute("aria-label", mute.title);
+			mute.setAttribute("aria-pressed", String(muted));
+		}
+		act.textContent = on ? "End" : "Talk live";
+		act.classList.toggle("live-end", on);
+		charField.button.disabled = select.disabled = state === "connecting" || state === "ending";
+	}
+	function open(message = "Another character or voice reconnects; the conversation goes on.") {
+		status.textContent = message;
+		pop.hidden = false;
+		showPast();
+		paint();
+		place();
+	}
+	/** Where the learner dragged it to; until then it stands above the chip. */
+	let moved = null;
+	function place() {
+		if (pop.hidden) return;
+		const at = chip.getBoundingClientRect();
+		const { left, top } = moved ?? {
+			left: at.left,
+			top: at.top - 6 - pop.offsetHeight
+		};
+		pop.style.left = `${Math.round(Math.max(8, Math.min(left, innerWidth - pop.offsetWidth - 8)))}px`;
+		pop.style.top = `${Math.round(Math.max(8, Math.min(top, innerHeight - pop.offsetHeight - 8)))}px`;
+	}
+	new ResizeObserver(place).observe(pop);
+	window.addEventListener("resize", place);
+	head.addEventListener("pointerdown", (e) => {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		const box = pop.getBoundingClientRect(), dx = e.clientX - box.left, dy = e.clientY - box.top;
+		const move = (m) => {
+			moved = {
+				left: m.clientX - dx,
+				top: m.clientY - dy
+			};
+			place();
+		};
+		const done = () => {
+			head.removeEventListener("pointermove", move);
+			head.removeEventListener("pointerup", done);
+			head.removeEventListener("pointercancel", done);
+		};
+		head.setPointerCapture(e.pointerId);
+		head.addEventListener("pointermove", move);
+		head.addEventListener("pointerup", done);
+		head.addEventListener("pointercancel", done);
+	});
+	function close() {
+		charField.close();
+		pop.hidden = true;
+	}
+	const stop = () => {
+		changing = false;
+		client.stop();
+	};
+	const press = () => {
+		if (state === "idle") {
+			if (!changing) start();
+		} else if (pop.hidden) {
+			open();
+			select.focus();
+		} else close();
+	};
+	chip.addEventListener("click", (e) => {
+		if (e.shiftKey) {
+			playChime("liveTool");
+			showNote("Tool sound test");
+			return;
+		}
+		press();
+	});
+	name.addEventListener("keydown", (e) => {
+		if (e.key === "Enter" || e.key === " ") {
+			e.preventDefault();
+			press();
+		}
+	});
+	mute.addEventListener("click", (e) => {
+		e.stopPropagation();
+		muted = !muted;
+		client.setMuted(muted);
+		paint();
+	});
+	end.addEventListener("click", (e) => {
+		e.stopPropagation();
+		stop();
+	});
+	act.addEventListener("click", () => {
+		if (state === "idle") start();
+		else stop();
+	});
+	select.addEventListener("change", () => {
+		changeVoice();
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!pop.hidden && !pop.contains(e.target) && !charField.palette.contains(e.target) && !charField.backdrop.contains(e.target) && !chip.contains(e.target)) close();
+	}, true);
+	document.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape" || pop.hidden || !charField.palette.hidden) return;
+		e.stopPropagation();
+		close();
+		name.focus();
+	}, true);
 	paint();
 }
 //#endregion
@@ -76118,15 +79012,15 @@ var OUTCOME$1 = {
 };
 /** The current step's card, when it is a visual-learning activity: its visuals, how it went, and the way in. */
 function visualLearningCard(step) {
-	const box = el$5("div", "plan-assess plan-visual"), a = step.activity;
-	box.appendChild(el$5("div", "plan-muted", "The tutor draws this for you and talks it through in the chat."));
+	const box = el$6("div", "plan-assess plan-visual"), a = step.activity;
+	box.appendChild(el$6("div", "plan-muted", "The tutor draws this for you and talks it through in the chat."));
 	if (a.visuals.length) {
-		const list = el$5("div", "plan-visuals");
+		const list = el$6("div", "plan-visuals");
 		for (const id of a.visuals) {
 			const is = visualName(id);
 			if (!is) {
 				if (names.has(id)) {
-					const gone = el$5("span", "plan-visual-gone", "No longer kept here");
+					const gone = el$6("span", "plan-visual-gone", "No longer kept here");
 					gone.title = "This visual is not in this browser any more. Continue the activity to have a new one made.";
 					list.appendChild(gone);
 				}
@@ -76145,15 +79039,15 @@ function visualLearningCard(step) {
 		box.appendChild(list);
 	}
 	if (a.outcome) {
-		const [label, cls] = OUTCOME$1[a.outcome.result], line = el$5("div", "plan-assess-result");
-		const tag = el$5("span", `plan-outcome ${cls}`, label);
+		const [label, cls] = OUTCOME$1[a.outcome.result], line = el$6("div", "plan-assess-result");
+		const tag = el$6("span", `plan-outcome ${cls}`, label);
 		tag.title = "How the tutor read your answers. It does not count as an assessment.";
 		line.appendChild(tag);
 		box.appendChild(line);
 		if (a.outcome.summary) box.appendChild(elMath("div", "plan-current-why", a.outcome.summary));
 	}
 	if (!a.startedAt) {
-		const row = el$5("div", "plan-tools");
+		const row = el$6("div", "plan-tools");
 		row.appendChild(button$2("Start", () => beginVisual(step.id), {
 			cls: "plan-btn-primary",
 			title: "The tutor starts this activity in the chat"
@@ -76468,24 +79362,24 @@ var OUTCOME = {
 };
 var percent = (x) => `${Math.round(x * 100)}%`;
 function status(text) {
-	return el$5("div", "plan-guide-status", text);
+	return el$6("div", "plan-guide-status", text);
 }
 /** The current step's card, when the step is an assessment: what it checks, where it stands, and the way on. */
 function assessmentCard(step) {
-	const box = el$5("div", "plan-assess");
+	const box = el$6("div", "plan-assess");
 	const n = step.activity.questions, where = step.activity.mode === "chat" ? "a quiz in the chat" : "in the notebook";
 	if (step.activity.criterion) {
 		const c = elMath("div", "plan-assess-criterion", step.activity.criterion);
-		c.prepend(el$5("span", "plan-assess-label", "What your answers should show: "));
+		c.prepend(el$6("span", "plan-assess-label", "What your answers should show: "));
 		box.appendChild(c);
 	}
-	box.appendChild(el$5("div", "plan-muted", `${n} question${n === 1 ? "" : "s"}, ${where}`));
-	const last = lastAttempt(step), doing = busy.get(step.id), row = el$5("div", "plan-tools");
+	box.appendChild(el$6("div", "plan-muted", `${n} question${n === 1 ? "" : "s"}, ${where}`));
+	const last = lastAttempt(step), doing = busy.get(step.id), row = el$6("div", "plan-tools");
 	if (last && !step.activity.run) {
 		const [label, cls] = OUTCOME[last.outcome];
-		const line = el$5("div", "plan-assess-result");
-		line.appendChild(el$5("span", `plan-outcome ${cls}`, label));
-		line.appendChild(el$5("span", "plan-muted", `${percent(last.score)}${step.activity.attempts.length > 1 ? ` · attempt ${step.activity.attempts.length}` : ""}`));
+		const line = el$6("div", "plan-assess-result");
+		line.appendChild(el$6("span", `plan-outcome ${cls}`, label));
+		line.appendChild(el$6("span", "plan-muted", `${percent(last.score)}${step.activity.attempts.length > 1 ? ` · attempt ${step.activity.attempts.length}` : ""}`));
 		box.appendChild(line);
 		if (last.note) box.appendChild(elMath("div", "plan-current-why", last.note));
 		if (step.activity.mode === "notebook") box.appendChild(questionRows(last.answers.map((a, i) => answeredRow(a.key, i, a.score)), host.render));
@@ -76532,7 +79426,7 @@ function assessmentCard(step) {
 			cls: last ? "" : "plan-btn-primary",
 			title: step.activity.mode === "chat" ? "The tutor asks you the questions in the chat" : "Write the first question in the notebook"
 		}));
-		if (failed.has(step.id)) box.appendChild(el$5("div", "plan-muted", failed.get(step.id)));
+		if (failed.has(step.id)) box.appendChild(el$6("div", "plan-muted", failed.get(step.id)));
 		if (last && last.outcome !== "passed" && !last.note && !answered(step, last)) row.appendChild(button$2("Suggest changes", () => void askForRevision(step.id), { title: "Ask the planner what to add or change after this result. Nothing changes until you apply it." }));
 	}
 	if (row.childNodes.length) box.appendChild(row);
@@ -76577,20 +79471,20 @@ var OP_LABEL = {
 function proposalCard(plan) {
 	const rev = proposedRevision(plan);
 	if (!rev) return null;
-	const box = el$5("section", "plan-proposal");
+	const box = el$6("section", "plan-proposal");
 	box.setAttribute("aria-label", "Proposed changes to the plan");
-	box.appendChild(el$5("div", "plan-current-meta", "Proposed changes"));
+	box.appendChild(el$6("div", "plan-current-meta", "Proposed changes"));
 	if (rev.rationale) box.appendChild(elMath("div", "plan-current-why", rev.rationale));
 	const titles = new Map(plan.steps.map((s) => [s.id, s.title]));
-	const list = el$5("ul", "plan-ops");
+	const list = el$6("ul", "plan-ops");
 	let before = null;
 	for (const o of rev.ops) {
-		const li = el$5("li", `plan-op plan-op-${o.op}`);
-		li.appendChild(el$5("span", "plan-op-label", OP_LABEL[o.op]));
-		const head = el$5("div", "plan-op-body");
+		const li = el$6("li", `plan-op plan-op-${o.op}`);
+		li.appendChild(el$6("span", "plan-op-label", OP_LABEL[o.op]));
+		const head = el$6("div", "plan-op-body");
 		if (o.op === "insert" && o.new) head.appendChild(host.outline(o.new));
 		else if (o.op === "replace" && o.new) {
-			const both = el$5("div", "plan-op-both");
+			const both = el$6("div", "plan-op-both");
 			both.appendChild(elMath("del", "plan-op-old", o.title));
 			both.appendChild(host.outline(o.new));
 			head.appendChild(both);
@@ -76605,7 +79499,7 @@ function proposalCard(plan) {
 		list.appendChild(li);
 	}
 	box.appendChild(list);
-	const row = el$5("div", "plan-tools");
+	const row = el$6("div", "plan-tools");
 	row.appendChild(button$2("Apply changes", () => decide$1(plan, rev.checkpoint, rev.id, true), {
 		cls: "plan-btn-primary",
 		title: "Change the rest of the plan as shown. Steps you have done stay as they are."
@@ -76629,21 +79523,21 @@ function objectivesSummary(plan) {
 function objectivesSection(plan, opts) {
 	const all = objectiveStandings(plan);
 	if (!all.length) return null;
-	const box = el$5("details", "plan-objectives");
+	const box = el$6("details", "plan-objectives");
 	box.open = opts.open;
 	box.addEventListener("toggle", () => opts.onToggle(box.open));
-	const head = el$5("summary", "plan-section-label", "Objectives");
+	const head = el$6("summary", "plan-section-label", "Objectives");
 	if (opts.standings !== false) {
-		head.appendChild(el$5("span", "plan-objectives-count", objectivesSummary(plan).replace(" objectives", "")));
+		head.appendChild(el$6("span", "plan-objectives-count", objectivesSummary(plan).replace(" objectives", "")));
 		head.title = "What you will be able to do. Walking the steps does not count here: only assessments do.";
 	}
 	box.appendChild(head);
-	const list = el$5("ul", "plan-objective-list");
+	const list = el$6("ul", "plan-objective-list");
 	for (const { objective, standing } of all) {
-		const li = el$5("li", "plan-objective");
-		const row = el$5("div", "plan-objective-row");
+		const li = el$6("li", "plan-objective");
+		const row = el$6("div", "plan-objective-row");
 		row.appendChild(elMath("span", "plan-objective-text", objective.text));
-		if (opts.standings !== false) row.appendChild(el$5("span", `plan-outcome ${STANDING[standing][1]}`, STANDING[standing][0]));
+		if (opts.standings !== false) row.appendChild(el$6("span", `plan-outcome ${STANDING[standing][1]}`, STANDING[standing][0]));
 		li.appendChild(row);
 		if (objective.criterion) li.appendChild(elMath("div", "plan-muted", objective.criterion));
 		list.appendChild(li);
@@ -77279,9 +80173,9 @@ function askTitle(label, value, submit, ok = "Create") {
 }
 function titleForm() {
 	const a = ui.asking;
-	const form = el$5("form", "plan-ask");
-	const label = el$5("label", "plan-ask-label", a.label);
-	const input = el$5("input", "plan-ask-input");
+	const form = el$6("form", "plan-ask");
+	const label = el$6("label", "plan-ask-label", a.label);
+	const input = el$6("input", "plan-ask-input");
 	input.id = "plan-ask-input";
 	label.htmlFor = input.id;
 	form.appendChild(label);
@@ -77291,7 +80185,7 @@ function titleForm() {
 		a.value = input.value;
 	});
 	form.appendChild(input);
-	const row = el$5("div", "plan-tools");
+	const row = el$6("div", "plan-tools");
 	const ok = button$2(a.ok, () => form.requestSubmit(), {
 		cls: "plan-btn-primary",
 		title: OK_TITLE[a.ok] ?? `${a.ok} (Enter)`
@@ -77421,11 +80315,11 @@ function cancelPlanning() {
 	render();
 }
 function renderPlanning(body) {
-	const box = el$5("div", "plan-planning");
-	box.appendChild(el$5("div", "plan-planning-text", "Planning a path to"));
+	const box = el$6("div", "plan-planning");
+	box.appendChild(el$6("div", "plan-planning-text", "Planning a path to"));
 	box.appendChild(elMath("div", "plan-preview-title", ui.planning ?? ""));
-	box.appendChild(el$5("div", "plan-guide-status", "Looking at what you already know and which lessons teach this… it takes about ten seconds."));
-	const row = el$5("div", "plan-tools");
+	box.appendChild(el$6("div", "plan-guide-status", "Looking at what you already know and which lessons teach this… it takes about ten seconds."));
+	const row = el$6("div", "plan-tools");
 	row.appendChild(button$2("Cancel", cancelPlanning, {
 		cls: "plan-btn-ghost",
 		title: "Stop planning — nothing is saved"
@@ -77435,8 +80329,8 @@ function renderPlanning(body) {
 }
 function renderPreview(body) {
 	const { plan, caveat } = ui.preview;
-	const box = el$5("div", "plan-preview");
-	box.appendChild(el$5("div", "plan-current-meta", `AI plan · ${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"}`));
+	const box = el$6("div", "plan-preview");
+	box.appendChild(el$6("div", "plan-current-meta", `AI plan · ${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"}`));
 	box.appendChild(elMath("div", "plan-preview-title", plan.title));
 	if (caveat) box.appendChild(elMath("div", "plan-notice", caveat));
 	const goals = objectivesSection(plan, {
@@ -77446,7 +80340,7 @@ function renderPreview(body) {
 	});
 	if (goals) box.appendChild(goals);
 	box.appendChild(previewSteps(plan.steps, homeLesson(plan)));
-	const row = el$5("div", "plan-tools plan-preview-actions");
+	const row = el$6("div", "plan-tools plan-preview-actions");
 	const keep = () => {
 		ui.preview = null;
 		persist([plan]);
@@ -77475,9 +80369,9 @@ function renderPreview(body) {
 }
 /** Planned steps with their reasons, a sub-plan's steps inside it. */
 function previewSteps(steps, home) {
-	const ol = el$5("ol", "plan-preview-steps");
+	const ol = el$6("ol", "plan-preview-steps");
 	for (const s of steps) {
-		const li = el$5("li", "plan-preview-step");
+		const li = el$6("li", "plan-preview-step");
 		li.appendChild(stepHead(s, home));
 		if (s.why) li.appendChild(elMath("div", "plan-current-why", s.why));
 		const nested = nestedPlan(s);
@@ -77487,10 +80381,10 @@ function previewSteps(steps, home) {
 	return ol;
 }
 function stepHead(s, home) {
-	const head = el$5("div", "plan-preview-step-head");
+	const head = el$6("div", "plan-preview-step-head");
 	head.appendChild(stepTitle("plan-preview-step-title", s));
 	const glyph = KIND_GLYPH[stepKind(s)];
-	if (glyph) head.appendChild(el$5("span", "plan-step-kind", glyph));
+	if (glyph) head.appendChild(el$6("span", "plan-step-kind", glyph));
 	const chip = lessonChip(s, home);
 	if (chip) head.appendChild(chip);
 	return head;
@@ -77529,7 +80423,7 @@ function lessonAhead(root) {
 function lessonChip(s, home) {
 	const lesson = otherLesson(s, home);
 	if (!lesson) return null;
-	const chip = el$5("span", "plan-lesson-chip", lesson);
+	const chip = el$6("span", "plan-lesson-chip", lesson);
 	chip.title = `This step is in another lesson: ${lesson}. Its arrow opens that lesson.`;
 	return chip;
 }
@@ -77654,14 +80548,14 @@ function iconButton(label, icon, onClick, opts = {}) {
 }
 function progressBar(p) {
 	const pr = progress(p, lookup);
-	const wrap = el$5("div", "plan-progress");
-	const bar = el$5("div", "plan-progress-bar");
-	const fill = el$5("div", "plan-progress-fill");
+	const wrap = el$6("div", "plan-progress");
+	const bar = el$6("div", "plan-progress-bar");
+	const fill = el$6("div", "plan-progress-fill");
 	fill.style.width = `${Math.round(pr.fraction * 100)}%`;
 	bar.appendChild(fill);
 	wrap.appendChild(bar);
 	const done = Number.isInteger(pr.done) ? String(pr.done) : pr.done.toFixed(1);
-	const text = el$5("span", "plan-progress-text", `${done}/${pr.total}`);
+	const text = el$6("span", "plan-progress-text", `${done}/${pr.total}`);
 	text.title = `${done} of ${pr.total} steps done · ${Math.round(pr.fraction * 100)}%`;
 	wrap.appendChild(text);
 	return wrap;
@@ -77721,19 +80615,19 @@ function renderWalk(root, body) {
 	const home = homeLesson(root);
 	const live = () => plans.get(root.id) ?? root;
 	body.classList.add("plan-walk");
-	const top = el$5("div", "plan-top");
+	const top = el$6("div", "plan-top");
 	top.dataset.step = cur?.id ?? "";
 	body.appendChild(top);
-	const head = el$5("div", "plan-head");
+	const head = el$6("div", "plan-head");
 	if (crumbs.length > 1) {
-		const bc = el$5("div", "plan-breadcrumb");
+		const bc = el$6("div", "plan-breadcrumb");
 		crumbs.slice(0, -1).forEach((c, i) => {
-			if (i) bc.appendChild(el$5("span", "plan-crumb-sep", "›"));
+			if (i) bc.appendChild(el$6("span", "plan-crumb-sep", "›"));
 			bc.appendChild(elMath("span", "plan-crumb", c.title));
 		});
 		head.appendChild(bc);
 	}
-	const titleRow = el$5("div", "plan-title-row");
+	const titleRow = el$6("div", "plan-title-row");
 	titleRow.appendChild(elMath("div", "plan-title", crumbs[crumbs.length - 1]?.title ?? root.title));
 	titleRow.appendChild(jsonButton(root));
 	titleRow.appendChild(button$2("All plans", () => {
@@ -77748,16 +80642,16 @@ function renderWalk(root, body) {
 	top.appendChild(head);
 	const elsewhere = cur && otherLesson(cur, home);
 	if (cur) {
-		const card = el$5("div", "plan-current");
+		const card = el$6("div", "plan-current");
 		const last = crumbs[crumbs.length - 1];
 		const what = stepKind(cur), kind = what === "step" ? "" : ` · ${KIND_LABEL[what]}`;
-		card.appendChild(el$5("div", "plan-current-meta", `Step ${last.stepNumber} of ${last.stepCount}${kind}`));
+		card.appendChild(el$6("div", "plan-current-meta", `Step ${last.stepNumber} of ${last.stepCount}${kind}`));
 		card.appendChild(elMath("div", "plan-current-title", cur.title || "(untitled)"));
-		if (elsewhere) card.appendChild(el$5("div", "plan-elsewhere", `In another lesson: ${elsewhere}`));
+		if (elsewhere) card.appendChild(el$6("div", "plan-elsewhere", `In another lesson: ${elsewhere}`));
 		if (cur.why) card.appendChild(elMath("div", "plan-current-why", cur.why));
-		if (ui.guide && ui.guideThinking) card.appendChild(el$5("div", "plan-guide-status", "AI guide is thinking about this step…"));
+		if (ui.guide && ui.guideThinking) card.appendChild(el$6("div", "plan-guide-status", "AI guide is thinking about this step…"));
 		if (ui.introducing === cur.id) {
-			const row = el$5("div", "plan-tools");
+			const row = el$6("div", "plan-tools");
 			row.appendChild(button$2("Continue", () => skipIntro(cur.id), {
 				cls: "plan-btn-primary",
 				title: "Skip the introduction: the check question comes next"
@@ -77770,9 +80664,9 @@ function renderWalk(root, body) {
 		if (isExplain(cur) || isVisualLearning(cur) && (cur.activity.startedAt || cur.activity.check)) card.appendChild(checkLink(cur));
 		if (isSubplan(cur)) {
 			const sub = "nested" in cur.subplan ? cur.subplan.nested : plans.get(cur.subplan.planId);
-			card.appendChild(el$5("div", "plan-current-why", sub ? `${sub.steps.length} step${sub.steps.length === 1 ? "" : "s"}${"planId" in cur.subplan ? " · linked plan" : ""}` : "This linked plan was deleted — importing it again brings the link back."));
+			card.appendChild(el$6("div", "plan-current-why", sub ? `${sub.steps.length} step${sub.steps.length === 1 ? "" : "s"}${"planId" in cur.subplan ? " · linked plan" : ""}` : "This linked plan was deleted — importing it again brings the link back."));
 			if (!sub) {
-				const row = el$5("div", "plan-tools");
+				const row = el$6("div", "plan-tools");
 				const holder = findInner(root, last.planId) ?? root;
 				if (holder.steps.length > 1) row.appendChild(button$2("Remove this step", () => removeStep(cur.id), {
 					cls: "plan-btn-danger",
@@ -77802,7 +80696,7 @@ function renderWalk(root, body) {
 	if (goals) top.appendChild(goals);
 	const unreached = unreachedNow(cur);
 	if (unreached && isExplain(cur)) {
-		const off = el$5("div", "plan-offstep", unreached.missing === "lesson" ? `The lesson “${lessonName(cur.activity.ref.lesson, cur.activity.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.` : "This step couldn’t be found. The lesson may have changed.");
+		const off = el$6("div", "plan-offstep", unreached.missing === "lesson" ? `The lesson “${lessonName(cur.activity.ref.lesson, cur.activity.lessonTitle)}” couldn’t be opened. It may have been removed or renamed.` : "This step couldn’t be found. The lesson may have changed.");
 		off.appendChild(button$2("Try again", () => apply({
 			changed: [],
 			go: resumeView(currentStep(live(), lookup) ?? cur)
@@ -77812,7 +80706,7 @@ function renderWalk(root, body) {
 		}));
 		body.appendChild(off);
 	} else if (!ui.onStep && cur && hasPlace(cur) && elsewhere && cur.activity.ref.lesson !== currentBuiltin()) {
-		const off = el$5("div", "plan-offstep", "This step isn’t open yet.");
+		const off = el$6("div", "plan-offstep", "This step isn’t open yet.");
 		off.appendChild(button$2("Open lesson", () => apply(jumpTo(live(), lookup, cur.id, now())), {
 			cls: "plan-btn-primary plan-btn-icon",
 			icon: ICON_OPEN,
@@ -77821,7 +80715,7 @@ function renderWalk(root, body) {
 		}));
 		body.appendChild(off);
 	} else if (!ui.onStep && cur && hasPlace(cur)) {
-		const off = el$5("div", "plan-offstep", "You’re exploring off the plan.");
+		const off = el$6("div", "plan-offstep", "You’re exploring off the plan.");
 		off.appendChild(button$2("Back to step", () => apply({
 			changed: [],
 			go: resumeView(currentStep(live(), lookup) ?? cur)
@@ -77831,7 +80725,7 @@ function renderWalk(root, body) {
 		}));
 		body.appendChild(off);
 	}
-	const nav = el$5("div", "plan-nav");
+	const nav = el$6("div", "plan-nav");
 	const depth = crumbs.length;
 	const atStart = crumbs[crumbs.length - 1]?.stepNumber === 1;
 	nav.appendChild(iconButton("Back", ICON_BACK, () => apply(back(live(), lookup, now())), {
@@ -77866,7 +80760,7 @@ function renderWalk(root, body) {
 		icon: atEnd ? ICON_FINISH : ICON_FORWARD,
 		iconAfter: true
 	});
-	if (ahead) fwd.querySelector("span").after(el$5("span", "plan-nav-lesson", `${atEnd ? "back " : ""}to ${aheadName}`));
+	if (ahead) fwd.querySelector("span").after(el$6("span", "plan-nav-lesson", `${atEnd ? "back " : ""}to ${aheadName}`));
 	nav.appendChild(fwd);
 	nav.appendChild(iconButton(depth > 1 ? "Return" : "Leave", ICON_RETURN, () => {
 		if (depth > 1) ui.returnedFrom = {
@@ -77882,7 +80776,7 @@ function renderWalk(root, body) {
 	}, { title: depth > 1 ? "Return: leave this sub-plan without finishing it, back to where you entered it" : "Leave: stop walking this plan (it stays saved) and go back to where you started" }));
 	if (ui.finished) {
 		const shown = objectivesSummary(root);
-		const fin = el$5("div", "plan-finished", `You reached the end of this plan.${shown ? ` ${shown}.` : ""}`);
+		const fin = el$6("div", "plan-finished", `You reached the end of this plan.${shown ? ` ${shown}.` : ""}`);
 		fin.appendChild(button$2("Mark plan complete", () => completePlan(root.id), {
 			cls: "plan-btn-primary",
 			title: "Mark the whole plan done — it stays in your plans"
@@ -77891,7 +80785,7 @@ function renderWalk(root, body) {
 	}
 	body.appendChild(nav);
 	if (inner) {
-		const list = el$5("ol", "plan-steps");
+		const list = el$6("ol", "plan-steps");
 		const curIdx = cur ? inner.steps.findIndex((s) => s.id === cur.id) : -1;
 		body.appendChild(stepsHeader(list, inner === root ? "Steps" : "Steps in this sub-plan", inner.steps.length, curIdx >= 0 ? {
 			n: curIdx + 1,
@@ -77902,8 +80796,8 @@ function renderWalk(root, body) {
 		for (const s of inner.steps) {
 			const shown = shownState(s);
 			const isCur = !!cur && s.id === cur.id;
-			const li = el$5("li", `plan-step plan-step-${shown}${isCur ? " plan-step-current" : ""}`);
-			const jump = el$5("button", "plan-step-jump");
+			const li = el$6("li", `plan-step plan-step-${shown}${isCur ? " plan-step-current" : ""}`);
+			const jump = el$6("button", "plan-step-jump");
 			jump.type = "button";
 			if (isCur) jump.setAttribute("aria-current", "step");
 			const markEl = elHtml("span", "plan-step-mark", STATE_MARK[shown] ?? STATE_MARK.todo);
@@ -77923,7 +80817,7 @@ function renderWalk(root, body) {
 			jump.appendChild(stepTitle("plan-step-title", s));
 			const what = stepKind(s);
 			if (KIND_GLYPH[what]) {
-				const k = el$5("span", "plan-step-kind", KIND_GLYPH[what]);
+				const k = el$6("span", "plan-step-kind", KIND_GLYPH[what]);
 				k.title = KIND_LABEL[what] ?? what;
 				jump.appendChild(k);
 			}
@@ -77947,7 +80841,7 @@ function renderWalk(root, body) {
 					"↓",
 					"Move this step down"
 				]]) {
-					const mv = el$5("button", "plan-step-move", glyph);
+					const mv = el$6("button", "plan-step-move", glyph);
 					mv.type = "button";
 					mv.title = label;
 					mv.setAttribute("aria-label", `${label}: ${s.title}`);
@@ -77958,7 +80852,7 @@ function renderWalk(root, body) {
 					});
 					li.appendChild(mv);
 				}
-				const rm = el$5("button", "plan-step-remove", "×");
+				const rm = el$6("button", "plan-step-remove", "×");
 				rm.type = "button";
 				rm.title = nestedPlan(s) ? "Remove this step (and the sub-plan in it) from the plan" : "Remove this step from the plan";
 				rm.setAttribute("aria-label", rm.title);
@@ -77972,7 +80866,7 @@ function renderWalk(root, body) {
 		}
 		body.appendChild(list);
 	}
-	const tools = el$5("div", "plan-tools plan-foot");
+	const tools = el$6("div", "plan-tools plan-foot");
 	tools.appendChild(restartButton(root));
 	tools.appendChild(button$2("+ This view", addCurrentView, {
 		cls: "plan-btn-ghost",
@@ -77990,7 +80884,7 @@ function renderWalk(root, body) {
 	}));
 	const others = [...plans.values()].filter((p) => p.id !== root.id && !crumbs.some((c) => c.planId === p.id));
 	if (others.length && !full) {
-		const sel = el$5("select", "plan-select");
+		const sel = el$6("select", "plan-select");
 		sel.title = "Add one of your other plans as a sub-plan step here";
 		sel.appendChild(new Option("+ Link a plan…", ""));
 		for (const p of others) sel.appendChild(new Option(p.title, p.id));
@@ -78029,7 +80923,7 @@ function restartButton(p) {
 	});
 }
 function glossaryCard(step) {
-	const box = el$5("div", "plan-glossary");
+	const box = el$6("div", "plan-glossary");
 	const key = step.activity.ref.glossary ?? "";
 	const onLesson = captureViewState().builtin === step.activity.ref.lesson;
 	const g = getActiveGlossary();
@@ -78037,7 +80931,7 @@ function glossaryCard(step) {
 	const entry = resolved ? g[resolved] : void 0;
 	const name = entry ? glossaryTermName(resolved, entry) : key;
 	box.appendChild(elMath("div", "plan-glossary-term", name));
-	box.appendChild(entry ? elHtml("div", "plan-glossary-def", renderMarkdown$1(entry.markdown || "")) : el$5("div", "plan-muted", "Open the lesson to see this definition."));
+	box.appendChild(entry ? elHtml("div", "plan-glossary-def", renderMarkdown$1(entry.markdown || "")) : el$6("div", "plan-muted", "Open the lesson to see this definition."));
 	if (!onLesson) box.appendChild(button$2("Open lesson", () => void go({ builtin: step.activity.ref.lesson }), {
 		cls: "plan-btn-link",
 		title: "Open the lesson this term belongs to, to read its definition"
@@ -78094,22 +80988,22 @@ function jsonButton(p) {
 }
 function renderList(body) {
 	const all = [...plans.values()].sort((a, b) => b.updatedAt - a.updatedAt);
-	const top = el$5("div", "plan-list-toolbar");
+	const top = el$6("div", "plan-list-toolbar");
 	top.appendChild(button$2("New plan", newPlanFromGoal, {
 		cls: "plan-btn-primary plan-btn-small",
 		icon: ICON_SPARK,
 		title: "Say what you want to understand, and the AI plans a path to it through the lessons"
 	}));
-	const search = el$5("input", "plan-search");
+	const search = el$6("input", "plan-search");
 	if (all.length) top.appendChild(search);
-	const tools = el$5("span", "plan-list-tools");
+	const tools = el$6("span", "plan-list-tools");
 	tools.appendChild(listIcon(ICON_PLUS, "New plan from this view: start a plan by hand, with what you are looking at as its first step", createPlanFromHere));
 	tools.appendChild(listIcon(ICON_IMPORT, "Import plans from a plan file (.json) someone shared or you exported", importFile));
 	if (all.length) tools.appendChild(listIcon(ICON_EXPORT, "Export all your plans as one file, to back up or share", () => exportAll(all.map((p) => p.id))));
 	top.appendChild(tools);
 	body.appendChild(top);
 	if (!all.length) {
-		body.appendChild(el$5("div", "plan-empty", "No plans yet. A plan is a path to something you want to understand, built from lesson steps, proofs and terms — with sub-plans for anything you need first."));
+		body.appendChild(el$6("div", "plan-empty", "No plans yet. A plan is a path to something you want to understand, built from lesson steps, proofs and terms — with sub-plans for anything you need first."));
 		return;
 	}
 	search.type = "search";
@@ -78117,10 +81011,10 @@ function renderList(body) {
 	search.title = "Find a plan by its title or its steps";
 	search.setAttribute("aria-label", "Search plans");
 	search.value = ui.listQuery;
-	const chips = el$5("div", "plan-filter");
+	const chips = el$6("div", "plan-filter");
 	chips.setAttribute("role", "radiogroup");
 	chips.setAttribute("aria-label", "Show plans");
-	const list = el$5("ul", "plan-list");
+	const list = el$6("ul", "plan-list");
 	const fill = () => {
 		const q = ui.listQuery.trim().toLowerCase();
 		list.innerHTML = "";
@@ -78143,17 +81037,17 @@ function renderList(body) {
 			const n = c.querySelector(".plan-chip-count");
 			if (n) n.textContent = String(counts[c.dataset.filter]);
 		}
-		if (!shown) list.appendChild(el$5("li", "plan-empty plan-list-empty", q ? "No plans match." : "No plans here."));
+		if (!shown) list.appendChild(el$6("li", "plan-empty plan-list-empty", q ? "No plans match." : "No plans here."));
 	};
 	for (const [key, label, tip] of LIST_FILTERS) {
-		const c = el$5("button", `plan-chip${ui.listFilter === key ? " plan-chip-on" : ""}`);
+		const c = el$6("button", `plan-chip${ui.listFilter === key ? " plan-chip-on" : ""}`);
 		c.type = "button";
 		c.dataset.filter = key;
 		c.title = tip;
 		c.setAttribute("role", "radio");
 		c.setAttribute("aria-checked", ui.listFilter === key ? "true" : "false");
-		c.appendChild(el$5("span", void 0, label));
-		c.appendChild(el$5("span", "plan-chip-count"));
+		c.appendChild(el$6("span", void 0, label));
+		c.appendChild(el$6("span", "plan-chip-count"));
 		c.addEventListener("click", () => {
 			ui.listFilter = key;
 			for (const o of chips.children) {
@@ -78174,20 +81068,20 @@ function renderList(body) {
 }
 /** One plan in the list: click it to continue; its other actions show on hover or focus. */
 function planRow(p) {
-	const li = el$5("li", `plan-item plan-item-${planFilter(p)}`);
-	const open = el$5("button", "plan-item-open");
+	const li = el$6("li", `plan-item plan-item-${planFilter(p)}`);
+	const open = el$6("button", "plan-item-open");
 	open.type = "button";
 	open.title = p.nav ? "Continue this plan where you left off" : "Start this plan from its first step";
-	const head = el$5("span", "plan-item-head");
+	const head = el$6("span", "plan-item-head");
 	head.appendChild(elMath("span", "plan-item-title", p.title));
 	const where = planFilter(p);
-	if (where === "complete") head.appendChild(el$5("span", "plan-badge", "complete"));
-	else if (where === "progress") head.appendChild(el$5("span", "plan-badge plan-badge-live", "in progress"));
+	if (where === "complete") head.appendChild(el$6("span", "plan-badge", "complete"));
+	else if (where === "progress") head.appendChild(el$6("span", "plan-badge plan-badge-live", "in progress"));
 	open.appendChild(head);
 	open.appendChild(progressBar(p));
 	open.addEventListener("click", () => startWalking(p.id));
 	li.appendChild(open);
-	const actions = el$5("div", "plan-item-actions");
+	const actions = el$6("div", "plan-item-actions");
 	actions.appendChild(p.status === "complete" ? listIcon(ICON_RETURN, "Reopen: mark this plan not complete again, keeping its progress", () => reopenPlan(p.id)) : listIcon(ICON_FINISH, "Mark complete: mark this plan done without walking the rest of it", () => completePlan(p.id)));
 	actions.appendChild(ui.confirmRestart === p.id ? button$2("Restart?", () => restart(p.id), {
 		cls: "plan-btn-armed plan-btn-small",
@@ -78247,7 +81141,7 @@ function render() {
 	body.classList.remove("plan-walk");
 	const root = active();
 	if (ui.mode === "walk" && !root) ui.mode = "list";
-	const switcher = el$5("div", "plan-switch");
+	const switcher = el$6("div", "plan-switch");
 	if (ui.mode !== "walk" && root) switcher.appendChild(button$2(root.title, () => {
 		ui.mode = "walk";
 		render();
@@ -78257,8 +81151,8 @@ function render() {
 		title: `Back to “${root.title}”`
 	}));
 	if (switcher.childNodes.length) body.appendChild(switcher);
-	if (ui.storageError) body.appendChild(el$5("div", "plan-notice plan-notice-error", ui.storageError));
-	if (ui.notice) body.appendChild(el$5("div", "plan-notice", ui.notice));
+	if (ui.storageError) body.appendChild(el$6("div", "plan-notice plan-notice-error", ui.storageError));
+	if (ui.notice) body.appendChild(el$6("div", "plan-notice", ui.notice));
 	if (ui.asking) body.appendChild(titleForm());
 	else if (ui.planning) renderPlanning(body);
 	else if (ui.preview) renderPreview(body);
@@ -78554,9 +81448,9 @@ async function askCheck(stepId) {
 }
 /** The current explanation step's check question: where it stands, and the way to it (as an assessment's card has). */
 function checkLink(s) {
-	const c = s.activity.check, box = el$5("div", "plan-check");
+	const c = s.activity.check, box = el$6("div", "plan-check");
 	if (checking.has(s.id)) {
-		box.appendChild(el$5("div", "plan-guide-status", "Writing the check question…"));
+		box.appendChild(el$6("div", "plan-guide-status", "Writing the check question…"));
 		return box;
 	}
 	if (!c && ui.introducing === s.id) return box;
@@ -78740,14 +81634,14 @@ function collapseButton() {
 }
 /** One wrapper for the floating header's buttons, so they can be re-rendered in place. */
 function floatingHeaderButtons() {
-	const wrap = el$5("span", "plan-header-btns");
+	const wrap = el$6("span", "plan-header-btns");
 	for (const b of headerButtons()) wrap.appendChild(b);
 	return wrap;
 }
 function openPanel(remember = true) {
 	if (isOpen()) return;
 	if (remember) saveShown(true);
-	const body = el$5("div", "plan-panel-body");
+	const body = el$6("div", "plan-panel-body");
 	dom.body = body;
 	ui.mode = active() ? "walk" : "list";
 	if (ui.docked) mountDocked(body);
@@ -78780,7 +81674,7 @@ function mountDocked(body) {
 		mountFloating(body);
 		return;
 	}
-	const host = el$5("section", "plan-docked plan-panel");
+	const host = el$6("section", "plan-docked plan-panel");
 	host.id = "plan-dock-host";
 	host.setAttribute("aria-label", "Learning Plan");
 	host.appendChild(dockResizeHandle(host));
@@ -78788,7 +81682,7 @@ function mountDocked(body) {
 	if (h) host.style.height = `${h}px`;
 	host.classList.toggle("plan-dock-collapsed", ui.dockCollapsed);
 	const head = elHtml("div", "side-section-head plan-docked-head", `${PLAN_ICON}<span class="side-section-title">Learning Plan</span>`);
-	const btns = el$5("span", "plan-docked-btns");
+	const btns = el$6("span", "plan-docked-btns");
 	for (const b of headerButtons()) btns.appendChild(b);
 	head.appendChild(btns);
 	head.addEventListener("click", (e) => {
@@ -78864,8 +81758,8 @@ var STEPS_STEP_PX = 24;
 * Both are remembered.
 */
 function stepsHeader(list, label, count, current) {
-	const head = el$5("div", "plan-steps-head");
-	const grip = el$5("div", "plan-steps-resize");
+	const head = el$6("div", "plan-steps-head");
+	const grip = el$6("div", "plan-steps-resize");
 	grip.setAttribute("role", "separator");
 	grip.setAttribute("aria-orientation", "horizontal");
 	grip.setAttribute("aria-label", "Resize the step list");
@@ -78874,7 +81768,7 @@ function stepsHeader(list, label, count, current) {
 	const toggle = elHtml("button", "plan-section-label plan-steps-toggle", `<span>${label}</span><span class="plan-steps-count">${ui.stepsCollapsed && current ? `${current.n}/${count}` : count}</span>${ui.stepsCollapsed ? ICON_EXPAND : ICON_COLLAPSE}`);
 	if (ui.stepsCollapsed && current) {
 		const shown = shownState(current.step);
-		const now = el$5("span", `plan-steps-now plan-step-${shown}`);
+		const now = el$6("span", `plan-steps-now plan-step-${shown}`);
 		now.appendChild(elHtml("span", "plan-step-mark", STATE_MARK[shown] ?? STATE_MARK.todo));
 		now.appendChild(stepTitle("plan-steps-now-title", current.step));
 		toggle.insertBefore(now, toggle.querySelector("svg"));
@@ -78935,7 +81829,7 @@ function stepsHeader(list, label, count, current) {
 * the plan's natural height. The height is remembered.
 */
 function dockResizeHandle(host) {
-	const handle = el$5("div", "plan-dock-resize");
+	const handle = el$6("div", "plan-dock-resize");
 	handle.setAttribute("role", "separator");
 	handle.setAttribute("aria-orientation", "horizontal");
 	handle.setAttribute("aria-label", "Resize the learning plan");
@@ -79006,7 +81900,7 @@ function dockedVisible() {
 function planLayer() {
 	let layer = document.getElementById("plan-layer");
 	if (!layer) {
-		layer = el$5("div");
+		layer = el$6("div");
 		layer.id = "plan-layer";
 		document.body.appendChild(layer);
 	}
@@ -79178,7 +82072,7 @@ async function setupPlanUi() {
 		view: () => captureViewState({ includeCamera: true }),
 		outline: (step) => {
 			const root = active(), home = root ? homeLesson(root) : "";
-			const box = el$5("div", "plan-op-step");
+			const box = el$6("div", "plan-op-step");
 			box.appendChild(stepHead(step, home));
 			const nested = nestedPlan(step);
 			if (nested) box.appendChild(previewSteps(nested.steps, home));
@@ -80092,6 +82986,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	setupPresenter();
 	setupChatSettings();
 	setupInvite();
+	setupLiveVoice();
 	setupFocusCamera();
 	setupStepPlayer();
 	setupCaptionDrag();

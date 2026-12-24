@@ -149,6 +149,46 @@ export const isDefault = (role: Role, cfg: RoleConfig) => cfg.character === role
 let session: Participant[] = read<Participant[]>(() => sessionStorage, SESSION_KEY, [])
     .filter(p => p && typeof p.id === 'string' && typeof p.role === 'string' && isMode(p.mode)).slice(0, MAX_PARTICIPANTS);
 
+// The live connection owns this name. Never persist it or cast it as a generated speaker.
+let connectedVoice = '', connectedCharacter = '';
+export const liveVoiceName = () => connectedCharacter;
+export function setLiveVoiceName(voice: string, character = ''): void {
+    const name = voice ? character.trim() || 'Natural' : '';
+    if (connectedVoice === voice && connectedCharacter === name) return;
+    connectedVoice = voice;
+    connectedCharacter = name;
+    window.algebenchRefreshPromptContext?.('live voice');
+}
+
+export function voiceRoster() {
+    const presenting = lead()?.id, current = speakingNow();
+    return [{ id: 'presenter', name: 'Presenter', role: 'tutor', muted: presenterMuted(), presenting: !presenterMuted() },
+        ...participants().map(p => ({ id: p.id, name: p.name, role: p.role, voice: p.voice, mode: p.mode,
+            muted: !!p.muted, presenting: p.id === presenting }))].map(p => ({
+        ...p, status: current === p.id ? ('mode' in p && p.mode === 'silent' ? 'text_only' : 'speaking')
+            : p.muted ? 'muted' : 'mode' in p && p.mode === 'silent' ? 'text_only' : 'idle',
+    }));
+}
+
+/** Snapshot on demand. Muting the microphone does not mute the assistant's output. */
+export function voiceStatus({ waiting, muted, asleep, speaking }: {
+    waiting: boolean; muted: boolean; asleep: boolean; speaking: boolean;
+}) {
+    const others = voiceRoster();
+    const status = waiting ? 'waiting' : asleep ? 'standby' : speaking ? 'speaking' : muted ? 'idle' : 'listening';
+    const live = connectedVoice ? { name: liveVoiceName(), voice: connectedVoice, role: 'live_voice', status,
+        microphone_muted: muted, listening_enabled: !muted && !waiting } : null;
+    return { your_name: liveVoiceName(), live, others,
+        speaking_now: live?.status === 'speaking' ? live.name : others.find(p => p.status === 'speaking')?.name ?? 'nobody' };
+}
+
+/** Keep the complete team separate from the subset allowed to speak in generated turns. */
+export const liveContext = () => ({
+    ...(session.length || connectedVoice || presenterOff ? { roster: voiceRoster() } : {}),
+    ...(connectedVoice ? { live_voice: connectedVoice } : {}),
+    ...(connectedCharacter ? { live_character: connectedCharacter } : {}),
+});
+
 let presenterOff = read<boolean>(() => sessionStorage, PRESENTER_KEY, false) === true;
 
 function changed() {
@@ -213,9 +253,11 @@ export function setMuted(id: string, muted: boolean): void {
 
 // ── The presenter, and who stands in for it ──
 
-/** Whether the learner muted the presenter (the chat's own voice). Like a participant's mute, it changes only what
- *  is generated next. */
+/** Whether the learner muted the presenter's own voice. */
 export const presenterMuted = () => presenterOff;
+
+/** Check after resolving a stand-in, so muting the presenter leaves guest voices alone. */
+export const presenterSpeechMuted = (speaker?: string) => presenterOff && (!speaker || speaker === 'presenter');
 
 /** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
 export function setPresenterMuted(muted: boolean): void {
@@ -226,7 +268,7 @@ export function setPresenterMuted(muted: boolean): void {
 
 /** Who presents among `cast` (by default, the session now): null for the presenter itself, or, the presenter muted,
  *  the first unmuted participant, who then says the presenter's lines in its own character and voice (it is no
- *  longer a separate voice beside it). With no one unmuted, the presenter presents, muted or not: someone must. */
+ *  longer a separate voice beside it). Without a stand-in the muted presenter contributes text only. */
 export function lead(cast: readonly Participant[] = session): Participant | null {
     if (!presenterOff) return null;
     const p = cast.find(x => !x.muted);

@@ -10,6 +10,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.experts.microfeedback import MAX_ACHIEVED, Achieved, VisualContext
+from backend.live_names import SessionContext
 from backend.experts.participants import MAX_STYLE, Participants
 
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, OpenNote, PracticeSection
@@ -24,7 +25,7 @@ class DerivationState(BaseModel):
     code: str = Field(min_length=1, max_length=MAX_CODE_CHARS)
 
 
-class CodeAssistRequest(BaseModel):
+class CodeAssistRequest(SessionContext):
     model_config = ConfigDict(extra="forbid")
 
     language: str = Field(default="", max_length=40)

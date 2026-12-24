@@ -77,7 +77,7 @@ def render_inputs(req: CodeAssistRequest) -> dict:
         "section": section,
         "typed": _numbered(req.typed) if req.typed.strip() else "(empty)",
         "issues": "\n".join(f"line {n.line}: {n.note}" for n in req.issues),
-        "request": "\n".join(filter(None, [req.request.strip(), presenter_manner(req.presenter_style)])),
+        "request": "\n".join(filter(None, [req.request.strip(), presenter_manner(req.presenter_style), req.team_note()])),
         "cursor": f"line {req.cursor}" if req.cursor else "unknown",
         "presenter": "on" if req.present else "off",
         "hint_level": req.hint_level,
@@ -91,7 +91,7 @@ def render_inputs(req: CodeAssistRequest) -> dict:
         # Only with someone invited: without it the assistant's prompt is the one it always was.
         **({"participants": brief(req.participants)} if shared(req) else {}),
         # The learner speaking to a participant: it takes the floor.
-        **({"request": "\n".join(filter(None, [req.request.strip(), floor_note(to), presenter_manner(req.presenter_style)]))}
+        **({"request": "\n".join(filter(None, [req.request.strip(), floor_note(to), presenter_manner(req.presenter_style), req.team_note()]))}
            if shared(req) and (to := addressed(req.request, req.participants)) else {}),
     }
 

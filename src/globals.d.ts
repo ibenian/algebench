@@ -183,6 +183,7 @@ interface WindowEventMap {
 /** One entry of `CHARACTER_OPTIONS` from voice-character-selector.js. */
 interface GeminiCharacterOption {
   id: string;
+  label?: string;
   defaultVoice?: string;
   [key: string]: unknown;
 }
@@ -246,6 +247,8 @@ interface GeminiTTSAudioPlayer {
   _state: 'idle' | 'loading' | 'playing';
   /** Internal AudioContext; absent until the first play. */
   _ctx: AudioContext | null;
+  /** When, on that context's clock, the audio received so far ends. */
+  _scheduleEndTime: number;
   isPlaying(): boolean;
   isMuted(): boolean;
   getVolume(): number;
@@ -269,6 +272,12 @@ interface GeminiTTSPlayerLib {
 // Built by src/chat.ts and published as window.algebenchBuildChatContext,
 // which src/json-browser.js reads. Declared here (rather than exported from
 // chat.ts) because chat.ts is a side-effecting entry module with no exports.
+
+interface AlgeBenchChatStatus {
+  messages: { role: 'user' | 'assistant'; text: string }[];
+  working: boolean;
+  failure: string;
+}
 
 interface AlgeBenchChatSceneTreeStep {
   stepNumber: number;
@@ -349,6 +358,7 @@ interface AlgeBenchChatRuntimeContext {
 }
 
 interface AlgeBenchChatContext {
+  currentTime?: string;
   lessonTitle?: string;
   totalScenes?: number;
   sceneNumber?: number;
@@ -517,7 +527,7 @@ interface Window {
   setupChat: () => void;
   initChatTtsControls: () => void;
   /** Resolves false when turned away because a turn is already in flight. */
-  sendChatMessage: (text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean; teachNext?: boolean; presents?: boolean }) => Promise<boolean>;
+  sendChatMessage: (text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean; teachNext?: boolean; presents?: boolean; onPosted?: () => void }) => Promise<boolean>;
   /** True while a chat turn is in flight (chat.ts). */
   algebenchChatBusy?: () => boolean;
   algebenchChatAvailable?: () => boolean;
@@ -539,6 +549,9 @@ interface Window {
 
   // Assigned explicitly by chat.js today, and still explicitly by chat.ts.
   algebenchBuildChatContext: () => AlgeBenchChatContext;
+  /** The last `count` turns of the chat, oldest first; whether it is still answering or drawing; why the last request
+   *  failed, else empty. */
+  algebenchChatStatus?: (count: number) => AlgeBenchChatStatus;
   algebenchGetTTSAudioStream: () => MediaStream | null;
   algebenchIsTTSSpeaking: () => boolean;
   algebenchIsTTSPaused: () => boolean;
@@ -551,6 +564,7 @@ interface Window {
   /** Drop the reply being waited for and silence the voice (as Esc in the chat box). */
   algebenchStopReply?: () => boolean;
   algebenchTTSActive?: () => boolean;
+  algebenchSpeechLeft?: () => number | null;
   /** Whether state narration (step player) is on. */
   algebenchNarrating?: () => boolean;
   /** `owner` names who is speaking ('chat' by default): the others stop on 'algebench:voice'. `voice`: spoken as
@@ -588,7 +602,7 @@ interface Window {
 declare function switchPanelTab(tabName: string): void;
 
 /** Send a message to the AI chat (chat.ts). */
-declare function sendChatMessage(text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean; teachNext?: boolean; presents?: boolean }): Promise<boolean>;
+declare function sendChatMessage(text: string, opts?: { silent?: boolean; noTools?: boolean; display?: string; asked?: boolean; teachNext?: boolean; presents?: boolean; onPosted?: () => void }): Promise<boolean>;
 
 /** Replace the preset-prompt buttons under the chat input (chat.ts). */
 declare function setPresetPrompts(prompts: string[] | null | undefined): void;

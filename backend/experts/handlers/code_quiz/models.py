@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, PracticeSection
 from backend.experts.modules.code_quiz.intent import MAX_TEXT
+from backend.live_names import SessionContext
 from backend.experts.participants import MAX_STYLE, Participant
 
 
@@ -27,7 +28,7 @@ class QuizTurn(BaseModel):
     answer: str = Field(default="", max_length=1000)
 
 
-class CodeQuizRequest(BaseModel):
+class CodeQuizRequest(SessionContext):
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["ask", "grade"] = "ask"

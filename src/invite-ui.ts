@@ -13,7 +13,7 @@ import { invokeExpert } from '/expert-client.js';
 import { presenting } from '/presenter.js';
 import { playChime } from '/chime.js';
 import { emojiPicker } from '/emoji-picker.js';
-import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, customIdentity, nameTaken, invite, isDefault, lead, saveCustomIdentity, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, update, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
+import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, customIdentity, liveContext, nameTaken, invite, isDefault, lead, saveCustomIdentity, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, update, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
 
 const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
 const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
@@ -32,10 +32,11 @@ const modeLabel = (m: DeliveryMode) => MODES.find(([v]) => v === m)?.[1] ?? m;
 
 /**
  * The character field: a button opening the chat's own character palette (the shared selector's CharacterPicker:
- * search, groups, recents), in a palette of its own so the chat's character is left alone.
+ * search, groups, recents), in a palette of its own so the chat's character is left alone. `more`: options before the
+ * shared ones (the live voice, live-voice/button.ts, has one for no character).
  */
-function characterField(onPick: (id: string) => void): {button: HTMLButtonElement; palette: HTMLElement; backdrop: HTMLElement; set: (id: string) => void; close: () => void} {
-    const button = el('button', 'chat-control-btn style-btn invite-character');button.type = 'button';button.id = 'invite-character';
+export function characterField(onPick: (id: string) => void, {storageKey = 'algebenchInviteCharacter', defaultId = 'joker', more = []}: {storageKey?: string; defaultId?: string; more?: GeminiCharacterOption[]} = {}): {button: HTMLButtonElement; palette: HTMLElement; backdrop: HTMLElement; set: (id: string) => void; close: () => void} {
+    const button = el('button', 'chat-control-btn style-btn invite-character');button.type = 'button';
     const palette = el('div', 'style-palette invite-palette');palette.hidden = true;
     const search = el('input', 'style-search');search.type = 'text';search.placeholder = 'Search characters...';
     const list = el('div', 'style-list');
@@ -49,14 +50,14 @@ function characterField(onPick: (id: string) => void): {button: HTMLButtonElemen
     }
     let ready = false;
     const picker = new lib.CharacterPicker({buttonEl: button, paletteEl: palette, searchEl: search, listEl: list, backdropEl: backdrop,
-        options: lib.CHARACTER_OPTIONS, groupMap: lib.CHARACTER_GROUPS, groupOrder: lib.CHARACTER_GROUP_ORDER,
+        options: [...more, ...lib.CHARACTER_OPTIONS], groupMap: lib.CHARACTER_GROUPS, groupOrder: lib.CHARACTER_GROUP_ORDER,
         // Its own value, the chat's recents: what the learner picked lately is at hand here too. No hotkey of its own.
-        storageKey: 'algebenchInviteCharacter', recentsKey: 'algebenchTtsCharacterRecents', defaultId: 'joker', hotkey: '\u0000',
+        storageKey, recentsKey: 'algebenchTtsCharacterRecents', defaultId, hotkey: '\u0000',
         onChange: (id: string) => { if (ready) onPick(id); }});
     picker.init();
     ready = true;
     // Shown as a name only: the popup is narrow.
-    const paint = () => { button.textContent = characterLabel(picker.getValue());button.title = 'Character: how it sounds (search with the palette)'; };
+    const paint = () => { const id = String(picker.getValue());button.textContent = more.find(o => o.id === id)?.label ?? characterLabel(id);button.title = 'Character: how it sounds (search with the palette)'; };
     const update = picker.updateButton.bind(picker);
     picker.updateButton = (id: string) => { update(id);paint(); };
     paint();
@@ -73,7 +74,7 @@ async function greet(p: Participant): Promise<void> {
     const topic = [ctx?.lessonTitle, document.querySelector('#scene-title, .scene-title')?.textContent].filter(Boolean).join(': ').slice(0, 300);
     let text = '';
     try {
-        const out = await invokeExpert('participant_greeting', {role: p.role, name: p.name, character: characterLabel(p.character), style: p.style ?? '', topic}) as {greeting?: string};
+        const out = await invokeExpert('participant_greeting', {...liveContext(), role: p.role, name: p.name, character: characterLabel(p.character), style: p.style ?? '', topic}) as {greeting?: string};
         text = (out.greeting ?? '').trim();
     } catch { /* the plain hello below */ }
     text ||= `Hi, I'm the ${p.name}. Glad to join you!`;
@@ -123,6 +124,7 @@ export function setupInvite(): void {
         if (voice) voiceSel.value = voice;
         remember();
     });
+    charField.button.id = 'invite-character';
     let character = '';
     const setCharacter = (id: string) => { character = id;charField.set(id); };
     const voiceSel = el('select');voiceSel.id = 'invite-voice';
@@ -333,11 +335,11 @@ export function setupInvite(): void {
         btn.querySelector('span')!.textContent = ps.length ? `Invite · ${ps.length}` : 'Invite';
         if (!ps.length && !bar) { strip.replaceChildren();return; }
         const presenterName = characterLabel(localStorage.getItem('algebenchTtsCharacter') ?? '') || 'Presenter';
-        // The presenter muted: the first unmuted participant presents in its place (with no one to, it still does).
+        // The presenter muted: the first unmuted participant presents in its place (otherwise text only).
         const off = presenterMuted(), standIn = lead();
         const presenter = chip('🎙 Presenter', `The presenter: ${presenterName}, the chat’s own character and voice`, 'presenter', null);
-        presenter.append(muteButton('the presenter', off, off ? 'it presents again from the next dialog'
-            : 'the first unmuted participant presents in its place from the next dialog', () => setPresenterMuted(!off)));
+        presenter.append(muteButton('the presenter', off, off ? 'restore its voice for upcoming lines'
+            : 'silence it now. The first unmuted participant can present upcoming lines', () => setPresenterMuted(!off)));
         presenter.classList.toggle('muted', off);
         // Its name opens its settings: the chat's character, voice and delivery (its manner is its character's).
         const pName = presenter.querySelector<HTMLElement>('.participant-name')!;
@@ -346,7 +348,7 @@ export function setupInvite(): void {
         const editPresenter = () => { if (presenterEdit && !pop.hidden) close();else void openPresenter(presenter); };
         pName.addEventListener('click', editPresenter);
         pName.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault();editPresenter(); } });
-        if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : ' · muted, but no one unmuted can present: it still does';
+        if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : ' · muted · text only';
         const items: HTMLElement[] = [el('span', 'participants-label', 'In session'), presenter];
         for (const p of ps) {
             const c = chip(`${p.emoji ? `${p.emoji} ` : ''}${p.name}`, `${p.name}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);

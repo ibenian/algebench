@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AlgeBench — Live voice trial</title>
+  <!-- Served only with the live-voice launch flag. Its CSP forbids inline script. -->
+  <link rel="stylesheet" href="/tokens.css?v=__APP_VERSION__">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page-bg); color: var(--text-color); font-family: var(--font-body); line-height: 1.5; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 20px; display: grid; gap: 20px; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    p { margin: 0; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    button, select { min-height: 40px; padding: 0 14px; font: inherit; color: var(--btn-fg); background: var(--btn-bg);
+                     border: 1px solid var(--border-color); border-radius: 6px; }
+    button { cursor: pointer; }
+    button:disabled, select:disabled { opacity: .5; cursor: default; }
+    :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+    #talk { border-color: var(--accent-color); }
+    [data-state="live"] #talk { background: var(--accent-color); color: var(--page-bg); }
+    #clock { margin-left: auto; font-variant-numeric: tabular-nums; }
+    #slider { flex: 1; min-width: 180px; accent-color: var(--accent-color); }
+    #value { min-width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; }
+    #log { height: 320px; overflow: auto; padding: 10px; background: var(--panel-bg); border: 1px solid var(--border-color);
+           border-radius: 6px; font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+    #log .out { color: var(--accent-color); }
+  </style>
+</head>
+<body data-state="idle">
+  <main>
+    <h1>Live voice trial</h1>
+    <p>Talk with the model, interrupt it, and ask it to move the slider ("set a to 2"). A connected session costs about
+      $0.09 a minute, silence included, and ends by itself after 5 minutes. What you say goes to Google.</p>
+    <div class="row">
+      <button id="talk" type="button">Talk live</button>
+      <button id="mute" type="button" aria-pressed="false" disabled>Mute microphone</button>
+      <label class="row">Language
+        <select id="language">
+          <option value="English">English</option>
+          <option value="Turkish">Türkçe</option>
+          <option value="">Not set</option>
+        </select>
+      </label>
+      <label class="row">Voice
+        <select id="voice">
+          <option value="Fola">Fola (default)</option>
+          <option value="Zephyr">Zephyr (bright)</option>
+          <option value="Puck">Puck (upbeat)</option>
+          <option value="Charon">Charon (informative)</option>
+          <option value="Kore">Kore (firm)</option>
+          <option value="Fenrir">Fenrir (excitable)</option>
+          <option value="Leda">Leda (youthful)</option>
+          <option value="Orus">Orus (firm)</option>
+          <option value="Aoede">Aoede (breezy)</option>
+          <option value="Callirrhoe">Callirrhoe (easy-going)</option>
+          <option value="Autonoe">Autonoe (bright)</option>
+          <option value="Enceladus">Enceladus (breathy)</option>
+          <option value="Iapetus">Iapetus (clear)</option>
+          <option value="Umbriel">Umbriel (easy-going)</option>
+          <option value="Algieba">Algieba (smooth)</option>
+          <option value="Despina">Despina (smooth)</option>
+          <option value="Erinome">Erinome (clear)</option>
+          <option value="Algenib">Algenib (gravelly)</option>
+          <option value="Rasalgethi">Rasalgethi (informative)</option>
+          <option value="Laomedeia">Laomedeia (upbeat)</option>
+          <option value="Achernar">Achernar (soft)</option>
+          <option value="Alnilam">Alnilam (firm)</option>
+          <option value="Schedar">Schedar (even)</option>
+          <option value="Gacrux">Gacrux (mature)</option>
+          <option value="Pulcherrima">Pulcherrima (forward)</option>
+          <option value="Achird">Achird (friendly)</option>
+          <option value="Zubenelgenubi">Zubenelgenubi (casual)</option>
+          <option value="Vindemiatrix">Vindemiatrix (gentle)</option>
+          <option value="Sadachbia">Sadachbia (lively)</option>
+          <option value="Sadaltager">Sadaltager (knowledgeable)</option>
+          <option value="Sulafat">Sulafat (warm)</option>
+        </select>
+      </label>
+      <span id="clock"></span>
+    </div>
+    <p id="status" role="status">Not connected.</p>
+    <div class="row">
+      <label for="slider">a</label>
+      <input id="slider" type="range" min="0" max="10" step="0.1" value="5">
+      <span id="value"></span>
+    </div>
+    <div id="log" tabindex="0" aria-label="Event log"></div>
+  </main>
+  <script type="module" src="/live-lab.js?v=__APP_VERSION__"></script>
+</body>
+</html>

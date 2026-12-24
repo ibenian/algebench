@@ -10,7 +10,9 @@ import logging
 import re
 
 import dspy
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from backend.live_names import SessionContext
 
 from backend.experts.llm_config import scoped_lm
 from backend.experts.participants import MAX_STYLE, ROLES
@@ -23,7 +25,7 @@ _LM = scoped_lm(reasoning_effort="disable")
 _MARKER = re.compile(r"\[\[\s*##.*?##\s*\]\]")
 
 
-class ParticipantGreetingRequest(BaseModel):
+class ParticipantGreetingRequest(SessionContext):
     model_config = ConfigDict(extra="forbid")
 
     role: str = Field(min_length=1, max_length=24)
@@ -66,7 +68,7 @@ def participant_greeting(req: ParticipantGreetingRequest) -> dict:
         with _LM():
             out = dspy.Predict(GreetSig)(name=req.name or role.label, role=role.purpose,
                                          attitude=" ".join((req.style or role.style).split()),
-                                         character=req.character or role.character, topic=req.topic)
+                                         character=req.character or role.character, topic="\n".join(filter(None, [req.topic, req.team_note()])))
         text = re.sub(r"[*_`#\"“”]", "", _MARKER.sub("", str(out.greeting or ""))).strip().splitlines()[0:1]
         greeting = text[0].strip()[:240] if text else ""
     except Exception:

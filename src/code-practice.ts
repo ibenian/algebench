@@ -59,7 +59,7 @@ import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
-import { forExpert, lead, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { forExpert, lead, liveContext, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
 /** The picker's value for typing the whole file as one block. */
 const WHOLE_FILE = 'file';
@@ -1166,7 +1166,7 @@ export function setupCodePractice(): void {
                 ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
                 ...(attempt.achieved?.length ? {achieved: attempt.achieved.slice(-MAX_ACHIEVED)} : {}),
                 ...(visualContext() ? {visual: visualContext()} : {}),
-                ...(invited.length ? {participants: invited, ...(heardOn.get(key)?.length ? {heard: heardOn.get(key)} : {})} : {}),
+                ...liveContext(), ...(invited.length ? {participants: invited, ...(heardOn.get(key)?.length ? {heard: heardOn.get(key)} : {})} : {}),
             }) as {result?: Review; reason?: string; compare?: boolean};
             waiting.remove();
             if (seq !== reviewSeq) return;
@@ -2175,7 +2175,7 @@ export function setupCodePractice(): void {
             const out = await Promise.race([
                 invokeExpert('code_assist', {language: current.file.language ?? '', expected: block, first_line: current.from, typed: input.value,
                     scope: 'ask', cursor: caretLine() + 1, hint_level: pairing ? hintLevel() : 'direct', recent_turns: recentTurns(),
-                    ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}),
+                    ...liveContext(), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}),
                     request: `[Never typed or shown as asked: ${situation} Say it in one short sentence of your own that suits this moment, `
                         + 'with no set phrase. Type nothing, select nothing, give no hint yet.]', ...extra}),
                 sleep(12000).then(() => null),
@@ -3209,7 +3209,7 @@ export function setupCodePractice(): void {
             // Who is in the session as the turn is asked: its steps are said as they were then.
             const cast = participants();
             // The session's participants, who may chip in while a question is set up or an answer explained.
-            const quizCast = () => ({...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})});
+            const quizCast = () => ({...liveContext(), ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})});
             const where = {language: current.file.language ?? '', expected: block, first_line: current.from,
                 section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null, typed: input.value};
             // Finishing a line needs no model: the reference has the line.
@@ -3221,7 +3221,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : [], ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...liveContext(), ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : [], ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
                     // Pairing: what was celebrated already, so the turn names only new achievements.

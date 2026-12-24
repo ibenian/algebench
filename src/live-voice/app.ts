@@ -1,0 +1,288 @@
+import { typeAlongNeedsPicture } from '/live-voice/type-along.js';
+import { focusTarget, focusStatus } from '/live-voice/focus.js';
+import { pictureTargets, type PictureTarget } from '/live-voice/picture.js';
+import { verifyView, verifyLock } from '/live-voice/verify-view.js';
+/**
+ * What the live voice can do in AlgeBench: a handler for each tool the server declares (backend/live_voice.py
+ * `app_tools`). Each answers with what is true after it ran, and throws what the model can act on when it cannot run:
+ * the model sees nothing, and speaks from these answers.
+ */
+import { moveCamera, moveSliders, navigateToPlace } from '/app-tools.js';
+import { pressViewportButton, viewportButtons } from '/live-voice/viewport.js';
+import { zoomCurrentView } from '/camera.js';
+import { angleLock, cameraButtons, chooseCamera } from '/live-voice/camera-views.js';
+import { openChatPanel } from '/labels.js';
+import { localTime } from '/local-time.js';
+import { addressedMessage } from '/live-voice/chat-target.js';
+import { voiceStatus } from '/participants.js';
+import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
+import { presenting } from '/presenter.js';
+import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
+import { codePanelView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
+import { lessonId } from '/lesson-id.js';
+import { libraryFind, libraryItems, libraryList, notebookKept, type KeptVisual, type Shown } from '/live-voice/library.js';
+import { mostInView } from '/live-voice/in-view.js';
+import { activeNotebook } from '/notebook/ops.js';
+import { animationStore } from '/structure/animation-store.js';
+import { illustrationStore } from '/structure/illustration-store.js';
+import { generatedVisuals, visualIdOf, type VisualContent } from '/visual-identity.js';
+import type { ToolArgs, ToolHandler } from '/live-voice/tool-calls.js';
+
+const CHAT_MESSAGES = 4;
+/** How long a question to the chat waits for its outcome, so that the model hears of it without asking. */
+const ANSWER_MS = 60_000;
+
+const chat = (): AlgeBenchChatStatus => window.algebenchChatStatus?.(CHAT_MESSAGES) ?? { messages: [], working: false, failure: '' };
+const sleep = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
+
+
+/** The answer is being heard as this arrives. */
+const READ_ALOUD = { answered: true, being_read_aloud_now: true };
+/** A change is read back once whatever it set off has had its say. */
+const CHECK_MS = 200;
+/** A camera move takes 800 ms (app-tools.ts). */
+const CAMERA_MS = 1_000;
+
+/** `did`: shown to the learner, what really happened whatever the voice says. `hangUp`: ends the session. */
+export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0] }
+
+const context = () => window.algebenchBuildChatContext();
+
+const CODE_VIEWS: Record<string, string> = { files: 'Files', tree: 'Execution tree', structure: 'Illustration', animation: 'Animation' };
+
+/** The title of the illustration in front of the learner, where the Illustration tab is scrolled to; '' for none. */
+function lookingAt(): string {
+    const pane = codePanelView() === 'structure' ? document.querySelector('.code-structure') : null;
+    if (!pane) return '';
+    // Only what every box around the page leaves in sight.
+    const frame = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    for (let el: Element | null = pane; el && el !== document.body; el = el.parentElement) {
+        if (getComputedStyle(el).overflow === 'visible') continue;
+        const r = el.getBoundingClientRect();
+        frame.left = Math.max(frame.left, r.left); frame.top = Math.max(frame.top, r.top);
+        frame.right = Math.min(frame.right, r.right); frame.bottom = Math.min(frame.bottom, r.bottom);
+    }
+    const drawings = [structureForPresenter(), ...illustrationsForPresenter()].flatMap(d => d?.rendered.svg
+        ? [{ title: String(d.rendered.diagram?.title ?? ''), box: d.rendered.svg.getBoundingClientRect() }] : []);
+    return mostInView(drawings, frame)?.title ?? '';
+}
+
+/** The page open in each side panel, by the names on their tabs. */
+function openPages(): Record<string, string> {
+    const text = (selector: string) => document.querySelector(selector)?.textContent?.trim() ?? '';
+    const dock = document.getElementById('scene-dock-panel')?.classList.contains('open') ? text('.dock-tab.active') : '';
+    const view = codePanelView(), rt = context().runtime;
+    const pictures = [...(rt?.structure?.visible ?? []).map(d => d.title ?? (d.diagram as VisualContent | undefined)?.title), ...(rt?.animations ?? []).map(a => `${a.title} (animation)`)].filter(Boolean);
+    const looking = lookingAt();
+    return {
+        left: dock ? view ? `${dock}, on its ${CODE_VIEWS[view] ?? view} tab` : dock : 'closed',
+        ...(pictures.length ? { pictures_open: pictures.join(' · ') } : {}),
+        ...(looking ? { looking_at: looking } : {}),
+        right: document.querySelector('.panel-tab.active')?.checkVisibility?.() ? text('.panel-tab.active') : 'closed',
+    };
+}
+
+/** What of the library is on screen now. */
+function shownNow(): Shown {
+    const rt = context().runtime ?? {}, visuals = new Set<string>();
+    for (const s of rt.structure?.visible ?? []) {
+        const d = s.diagram as VisualContent | undefined;
+        for (const name of [visualIdOf(d), d?.title, s.title]) if (typeof name === 'string' && name) visuals.add(name);
+    }
+    for (const a of rt.animations ?? []) visuals.add(a.title);
+    const code = codePanelView() ? shownCodePath() : '';   // under every tab of the panel
+    const looking = lookingAt();
+    return { visuals, ...(code ? { code } : {}), ...(looking ? { looking } : {}) };
+}
+
+/** The illustrations and animations the lesson itself does not have: made on this page, pinned for this
+ *  lesson, or in the open notebook. A
+ *  browser that keeps nothing (a private window) has no pins. */
+async function keptVisuals(): Promise<KeptVisual[]> {
+    const lesson = lessonId();
+    const [animations, illustrations] = await Promise.all([
+        animationStore.listLesson(lesson).catch(() => []), illustrationStore.all().catch(() => []),
+    ]);
+    return [
+        ...generatedVisuals().map(v => ({ kind: v.kind, content: v.content, where: 'made on this page' })),
+        ...animations.map(p => ({ kind: 'animation' as const, content: { title: p.title, ...p.animation } as VisualContent, where: 'pinned by the learner' })),
+        ...illustrations.filter(p => p.lesson === lesson).map(p => ({ kind: 'illustration' as const, content: p.diagram as VisualContent, where: 'pinned by the learner' })),
+        ...notebookKept(activeNotebook()),
+    ];
+}
+
+function whole(args: ToolArgs, name: string, from: number, to: number, what: string): number {
+    const n = Number(args[name]);
+    if (!Number.isInteger(n) || n < from || n > to) throw new Error(`There is no ${what} ${String(args[name])}: they go from ${from} to ${to}.`);
+    return n;
+}
+
+export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState }: AppToolHooks): Record<string, ToolHandler> {
+    // The outline the session began with is this lesson's: another one opened since comes with its own.
+    let known = context().lessonTitle;
+    const scene = () => {
+        const ctx = context(), changed = ctx.lessonTitle !== known;
+        known = ctx.lessonTitle;
+        return { ...sceneStatus(ctx), ...(changed ? { new_lesson_outline: outline(ctx) } : {}) };
+    };
+    async function statusSection(args: ToolArgs) {
+        if (args.section === 'time') return {};
+        if (focusTarget() === 'typealong' && (!args.section || args.section === 'scene' || args.section === 'viewport')) {
+            return { attention: focusStatus(context()) };
+        }
+        if (args.section === 'viewport') return { viewport_buttons: viewportButtons(), angle_lock: angleLock() };
+        if (args.section === 'library') {
+            const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
+            if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector('.code-veiled'));
+            return { open_pages: openPages(), ...libraryList(items, shown, context().sceneNumber) };
+        }
+        if (args.section === 'chat') return chatStatus(chat());
+        return { open_pages: openPages(), ...scene(), ...screenStatus(context(), lookingAt()) };
+    }
+    /** What the learner is shown: only what the check found done. */
+    const report = (check: Check, what: string) => { did(check.ok ? what : `Not done: ${what}`); return check; };
+    return {
+        async navigate_to(args) {
+            const tree = context().sceneTree ?? [];
+            if (!tree.length) throw new Error('No lesson is open.');
+            const n = whole(args, 'scene', 1, tree.length, 'scene');
+            const steps = tree[n - 1]!.steps?.length ?? 0;
+            const step = args.step === undefined ? 0 : whole(args, 'step', 0, steps, `step in scene ${n},`);
+            navigateToPlace({ scene: n, step });
+            await sleep(CHECK_MS);
+            const now = scene();
+            const check = checkPlace({ scene: n, step }, { scene: context().sceneNumber, step: context().runtime?.stepNumber });
+            return { check: report(check, `Scene ${n}${step ? `, step ${step}` : ''}`), ...now };
+        },
+        async set_sliders(args) {
+            // A tensor's slider has no one number to set.
+            const sliders = Object.fromEntries(Object.entries(context().runtime?.sliders ?? {}).filter(([, s]) => Number.isFinite(s.value)));
+            const wanted = args.values && typeof args.values === 'object' ? Object.entries(args.values) : [];
+            const ids = Object.keys(sliders);
+            if (!ids.length) throw new Error('This step has no sliders.');
+            const bad = wanted.filter(([id, v]) => !Object.hasOwn(sliders, id) || v === null || v === '' || !Number.isFinite(Number(v)));
+            if (!wanted.length || bad.length) throw new Error(`Give numbers for these slider ids: ${ids.join(', ')}.`);
+            await moveSliders({ values: Object.fromEntries(wanted) });
+            await sleep(CHECK_MS);
+            const now = context().runtime?.sliders ?? {};
+            const asked = Object.fromEntries(wanted.map(([id, v]) => [id, Number(v)]));
+            const check = checkSliders(asked, now);
+            report(check, wanted.map(([id]) => `${now[id]?.label ?? id} → ${String(+asked[id]!.toFixed(3))}`).join(', '));
+            // What the move led to: on a run, the state at its new moment.
+            return { check, values: Object.fromEntries(wanted.map(([id]) => [id, now[id]?.value])), ...runStatus(context()) };
+        },
+        async set_camera(args) {
+            if (args.angle_lock !== undefined) {
+                if (args.zoom !== undefined || args.position || args.target) throw new Error('Set angle_lock separately from zoom or coordinates.');
+                const action = args.angle_lock;
+                if (action !== 'on' && action !== 'off' && action !== 'toggle') throw new Error('Use angle_lock on, off or toggle.');
+                const before = angleLock();
+                if (!before) throw new Error('Angle Lock is unavailable.');
+                const wanted = action === 'toggle' ? !before.enabled : action === 'on';
+                const view = typeof args.view === 'string' && args.view ? chooseCamera(args.view) : undefined;
+                angleLock(action);
+                await sleep(view ? CAMERA_MS : CHECK_MS);
+                const lock = verifyLock(wanted, before.following && !view);
+                const pose = view && verifyView(view.key);
+                const check = pose && !pose.ok ? pose : lock;
+                return { check: report(check, 'Angle Lock ' + (wanted ? 'on' : 'off')), angle_lock: angleLock(), camera_check: pose };
+            }
+            if (args.zoom !== undefined && !args.position && !args.target) {
+                if (args.view) return { check: { ok: false, note: 'Use zoom alone to change the current view.' } };
+                const check = checkZoom(args.zoom, zoomCurrentView);
+                return { check: report(check, typeof args.zoom === 'number' && args.zoom < 1 ? 'Zoom out' : 'Zoom in') };
+            }
+            let name = '';
+            // A move to a position is a view of its own, the one moveCamera makes.
+            let key = '__agent';
+            if (typeof args.view === 'string' && args.view) {
+                ({ key, name } = chooseCamera(args.view));
+            } else {
+                const point = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 3 && v.every(n => Number.isFinite(n)));
+                if ((!args.position && !args.target) || !point(args.position) || !point(args.target)) {
+                    throw new Error(`Give a view (${cameraButtons().map(v => v.name).join(', ')}), or a position or target as [x, y, z].`);
+                }
+                moveCamera(args);
+            }
+            await sleep(CAMERA_MS);
+            const check = verifyView(key);
+            return { check: report(check, `Camera${name ? `: ${name}` : ' moved'}`), angle_lock: angleLock() };
+        },
+        async press_viewport_button(args) {
+            const pressed = pressViewportButton(String(args.button ?? ''));
+            await sleep(pressed.camera ? CAMERA_MS : CHECK_MS);
+            const check = pressed.verify();
+            return { check: report(check, pressed.name), viewport_buttons: viewportButtons(), angle_lock: angleLock() };
+        },
+        async send_to_chat(args) {
+            const prompt = String(args.prompt ?? '').trim(), hidden = String(args.hidden ?? '').trim();
+            if (!prompt) throw new Error('prompt is empty.');
+            if (!window.algebenchChatAvailable?.()) throw new Error('The chat is not available.');
+            const target = addressedMessage(args.recipient, prompt);
+            if (target) {
+                openChatPanel();
+                let posted = false;
+                const sent = window.sendChatMessage(target.text, { onPosted: () => {
+                    posted = true;
+                    did('Chat → ' + target.name);
+                    // After this call returns: `sent` is not there yet when the chat posts at once.
+                    queueMicrotask(() => readback(target.text, sent));
+                } });
+                // The reply belongs to Chat. Never treat a pending turn as a missing reply.
+                void sent.then(ok => {
+                    if (!ok || chat().failure) did('Chat request failed');
+                }, () => did('Chat request failed'));
+                return { recipient: target.name, message: target.text, sent_to_chat: posted, queued: !posted, reply_pending: true, wait_for_learner: true };
+            }
+            let over = false;
+            const finished = () => { over = true; };
+            void window.sendChatMessage(hidden ? `${prompt}\n\n${hidden}` : prompt, hidden ? { display: prompt } : {}).then(finished, finished);
+            openChatPanel();
+            did('Asked the chat');
+            // `over` is the reply; what it draws, or a walk-through, comes after it.
+            for (const until = Date.now() + ANSWER_MS; !over || chat().working || presenting();) {
+                if (appSpeaking()) return READ_ALOUD;
+                if (Date.now() > until) return { sent: true, still_working: true };
+                await sleep(250);
+            }
+            // Reading it aloud starts a moment after it.
+            await sleep(500);
+            if (appSpeaking()) return READ_ALOUD;
+            const { failure, messages } = chat();
+            if (failure) {
+                did('The chat failed');
+                throw new Error(`The chat did not answer. The learner sees: "${failure}" Tell them, and offer to try again.`);
+            }
+            return { answered: true, answer: messages.at(-1)?.role === 'assistant' ? messages.at(-1)!.text.slice(0, 1500) : '' };
+        },
+        async get_status(args) {
+            did('Checking status');
+            return { ...await statusSection(args), currentTime: localTime() };
+        },
+        get_participants() {
+            did('Checking participants');
+            return voiceStatus(liveState());
+        },
+        async look(args) {
+            const focus = focusTarget();
+            if (focus === 'typealong' && !typeAlongNeedsPicture(args.target)) {
+                did('Type Along status');
+                return { attention: focusStatus(context()), source: 'Type Along text', picture_sent: false };
+            }
+            const target = focus === 'typealong' ? focus : pictureTargets.find(t => t === (args.target ?? focus));
+            if (!target) throw new Error('Unknown picture source.');
+            const source = await showPicture(target);
+            did('Picture sent · ' + source);
+            return { source, attention: focusStatus(context()), next: 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.' };
+        },
+        confirm_picture(args) {
+            const check = verifyPicture(args.code);
+            did(check.ok ? 'Picture verified · ' + check.source : 'Latest picture not verified');
+            return { check };
+        },
+        end_session() {
+            hangUp();
+            return { hanging_up: true, now: 'Say goodbye in a few words.' };
+        },
+    };
+}
