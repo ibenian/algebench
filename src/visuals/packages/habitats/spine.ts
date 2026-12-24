@@ -70,9 +70,14 @@ export function serviceSpine(surfaces: ReturnType<typeof surfaceLibrary>) {
     capsule = new THREE.Group();
   root.add(capsule);
   const box = new THREE.BoxGeometry();
-  const frame = batch(root, box, tubeLighting(surfaces.brushedSteel()));
+  // Closed frame and capsule boxes only expose their outward faces.
+  // Glass still needs both sides for views from inside the tube.
+  const steel = tubeLighting(surfaces.brushedSteel());
+  const paint = tubeLighting(surfaces.coatedMetal());
+  steel.side = paint.side = THREE.FrontSide;
+  const frame = batch(root, box, steel);
   const lamps = batch(root, box, surfaces.lightStrip());
-  const pod = batch(capsule, box, tubeLighting(surfaces.coatedMetal()));
+  const pod = batch(capsule, box, paint);
   const signals = batch(capsule, box, surfaces.lightStrip());
   // Eight transparent strips alternate with opaque, load-bearing ribs.
   // Each pane spans one bay between the transverse pressure frames.
@@ -100,8 +105,12 @@ export function serviceSpine(surfaces: ReturnType<typeof surfaceLibrary>) {
     side: THREE.DoubleSide,
   });
   const panes = batch(root, arc(5, pitch - rib), glass);
-  const shell = batch(root, arc(5.1, rib), surfaces.paintedMetal());
-  const lining = batch(root, arc(4.95, rib), tubeLighting(surfaces.interior()));
+  const outer = surfaces.paintedMetal();
+  const inner = tubeLighting(surfaces.interior());
+  outer.side = THREE.FrontSide;
+  inner.side = THREE.BackSide;
+  const shell = batch(root, arc(5.1, rib), outer);
+  const lining = batch(root, arc(4.95, rib), inner);
   function bulkhead(z: number) {
     const panel = tubeLighting(surfaces.coatedMetal());
     panel.color.setHex(0x8995a6);

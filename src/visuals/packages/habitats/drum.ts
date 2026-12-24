@@ -24,8 +24,11 @@ export function drum(
   const endFace = options.stacked ? new THREE.PlaneGeometry() : box;
   const radialFace = options.stacked
     ? new THREE.PlaneGeometry().rotateY(Math.PI / 2) : box;
+  // Boxes are closed solids. Keep the thin rim panels double-sided.
+  const solid = surfaces.paintedMetal();
+  solid.side = THREE.FrontSide;
   const glass = batch(root, endFace, surfaces.warmGlass()),
-    panels = batch(root, box, metal),
+    panels = batch(root, box, solid),
     lights = batch(root, box, glow);
   const skin = options.stacked ? batch(root, radialFace, metal) : panels;
   const trim = options.stacked ? batch(root, endFace, metal) : panels;
@@ -48,6 +51,7 @@ export function drum(
   markers.finish();
   const illumination = rimLighting(R + 10, N, count, options.accent ?? 0xb6eaff);
   illumination.apply(metal);
+  illumination.apply(solid);
   glow.defines.RIM_LIGHT = 1;
   const daylight = drumDaylight(R, N);
   const strips = ceilingStrips(R - 5.70, 12.5, 2);
@@ -196,30 +200,48 @@ export function drum(
         panels.add(a, R - 6, 0, 4, 4, 6, dark);
       }
     }
-    for (const [r, z, w, c] of [
-      [1, 0, 29, white],
-      [0.88, 0, 34, dark],
-      [0.72, 0, 36, white],
-      [0.56, 0, 39, dark],
-      [0.38, 0, 40, 0x526179],
-    ] as const) {
-      if (options.stacked && hub * r <= 7) continue;
-      const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64, 1, options.stacked).rotateX(
-        Math.PI / 2,
-      );
+    // Only the exposed steps of the collar need shading. Continuous nested
+    // cylinders would shade the same pixels repeatedly with logarithmic depth.
+    const bore = options.stacked ? 7 : 0;
+    const steps = [
+      [hub, 14.5, white],
+      [hub * 0.88, 17, dark],
+      [hub * 0.72, 18, white],
+      [hub * 0.56, 19.5, dark],
+      [hub * 0.38, 20, 0x526179],
+    ] as const;
+    let previous = 0;
+    for (const [i, [radius, half, color]] of steps.entries()) {
+      if (radius <= bore) break;
+      const inner = Math.max(bore, steps[i + 1]?.[0] ?? 0);
       const mat = surfaces.paintedMetal();
-      mat.color.setHex(c);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.z = z;
-      root.add(mesh);
-      if (options.stacked) {
-        const cap = new THREE.RingGeometry(7, hub * r, 64);
-        for (const sign of [-1, 1]) {
-          const end = new THREE.Mesh(cap, mat);
-          end.position.z = sign * w / 2;
-          root.add(end);
+      mat.color.setHex(color);
+      mat.side = THREE.FrontSide;
+      const height = previous ? half - previous : 2 * half;
+      const wall = new THREE.CylinderGeometry(radius, radius, height, 64, 1, true)
+        .rotateX(Math.PI / 2);
+      const cap = new THREE.RingGeometry(inner, radius, 64);
+      for (const sign of [-1, 1]) {
+        if (previous || sign === 1) {
+          const band = new THREE.Mesh(wall, mat);
+          band.position.z = previous ? sign * (half + previous) / 2 : 0;
+          root.add(band);
         }
+        const end = new THREE.Mesh(cap, mat);
+        end.position.z = sign * half;
+        if (sign < 0) end.rotation.x = Math.PI;
+        root.add(end);
       }
+      previous = half;
+    }
+    if (bore && previous) {
+      const lining = surfaces.paintedMetal();
+      lining.side = THREE.BackSide;
+      lining.color.setHex(dark);
+      root.add(new THREE.Mesh(
+        new THREE.CylinderGeometry(bore, bore, 2 * previous, 64, 1, true)
+          .rotateX(Math.PI / 2), lining,
+      ));
     }
     for (let j = 0; j < 32; j++)
       panels.add(

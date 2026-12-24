@@ -357,7 +357,9 @@ function drum(R, surfaces, options = {}) {
 	const box = new THREE.BoxGeometry();
 	const endFace = options.stacked ? new THREE.PlaneGeometry() : box;
 	const radialFace = options.stacked ? new THREE.PlaneGeometry().rotateY(Math.PI / 2) : box;
-	const glass = batch(root, endFace, surfaces.warmGlass()), panels = batch(root, box, metal), lights = batch(root, box, glow);
+	const solid = surfaces.paintedMetal();
+	solid.side = THREE.FrontSide;
+	const glass = batch(root, endFace, surfaces.warmGlass()), panels = batch(root, box, solid), lights = batch(root, box, glow);
 	const skin = options.stacked ? batch(root, radialFace, metal) : panels;
 	const trim = options.stacked ? batch(root, endFace, metal) : panels;
 	const bars = options.stacked ? batch(root, radialFace, glow) : lights;
@@ -375,6 +377,7 @@ function drum(R, surfaces, options = {}) {
 	markers.finish();
 	const illumination = rimLighting(R + 10, N, count, options.accent ?? 11987711);
 	illumination.apply(metal);
+	illumination.apply(solid);
 	glow.defines.RIM_LIGHT = 1;
 	const daylight = drumDaylight(R, N);
 	const strips = ceilingStrips(R - 5.7, 12.5, 2);
@@ -453,53 +456,62 @@ function drum(R, surfaces, options = {}) {
 				panels.add(a, R - 6, 0, 4, 4, 6, dark);
 			}
 		}
-		for (const [r, z, w, c] of [
+		const bore = options.stacked ? 7 : 0;
+		const steps = [
 			[
-				1,
-				0,
-				29,
+				hub,
+				14.5,
 				white
 			],
 			[
-				.88,
-				0,
-				34,
+				hub * .88,
+				17,
 				dark
 			],
 			[
-				.72,
-				0,
-				36,
+				hub * .72,
+				18,
 				white
 			],
 			[
-				.56,
-				0,
-				39,
+				hub * .56,
+				19.5,
 				dark
 			],
 			[
-				.38,
-				0,
-				40,
+				hub * .38,
+				20,
 				5398905
 			]
-		]) {
-			if (options.stacked && hub * r <= 7) continue;
-			const geo = new THREE.CylinderGeometry(hub * r, hub * r, w, 64, 1, options.stacked).rotateX(Math.PI / 2);
+		];
+		let previous = 0;
+		for (const [i, [radius, half, color]] of steps.entries()) {
+			if (radius <= bore) break;
+			const inner = Math.max(bore, steps[i + 1]?.[0] ?? 0);
 			const mat = surfaces.paintedMetal();
-			mat.color.setHex(c);
-			const mesh = new THREE.Mesh(geo, mat);
-			mesh.position.z = z;
-			root.add(mesh);
-			if (options.stacked) {
-				const cap = new THREE.RingGeometry(7, hub * r, 64);
-				for (const sign of [-1, 1]) {
-					const end = new THREE.Mesh(cap, mat);
-					end.position.z = sign * w / 2;
-					root.add(end);
+			mat.color.setHex(color);
+			mat.side = THREE.FrontSide;
+			const height = previous ? half - previous : 2 * half;
+			const wall = new THREE.CylinderGeometry(radius, radius, height, 64, 1, true).rotateX(Math.PI / 2);
+			const cap = new THREE.RingGeometry(inner, radius, 64);
+			for (const sign of [-1, 1]) {
+				if (previous || sign === 1) {
+					const band = new THREE.Mesh(wall, mat);
+					band.position.z = previous ? sign * (half + previous) / 2 : 0;
+					root.add(band);
 				}
+				const end = new THREE.Mesh(cap, mat);
+				end.position.z = sign * half;
+				if (sign < 0) end.rotation.x = Math.PI;
+				root.add(end);
 			}
+			previous = half;
+		}
+		if (bore && previous) {
+			const lining = surfaces.paintedMetal();
+			lining.side = THREE.BackSide;
+			lining.color.setHex(dark);
+			root.add(new THREE.Mesh(new THREE.CylinderGeometry(bore, bore, 2 * previous, 64, 1, true).rotateX(Math.PI / 2), lining));
 		}
 		for (let j = 0; j < 32; j++) panels.add(j * tau / 32, hub, 0, 1, hub * .16, 24, j % 4 ? white : dark);
 	}
@@ -1334,9 +1346,12 @@ function serviceSpine(surfaces) {
 	const root = new THREE.Group(), capsule = new THREE.Group();
 	root.add(capsule);
 	const box = new THREE.BoxGeometry();
-	const frame = batch(root, box, tubeLighting(surfaces.brushedSteel()));
+	const steel = tubeLighting(surfaces.brushedSteel());
+	const paint = tubeLighting(surfaces.coatedMetal());
+	steel.side = paint.side = THREE.FrontSide;
+	const frame = batch(root, box, steel);
 	const lamps = batch(root, box, surfaces.lightStrip());
-	const pod = batch(capsule, box, tubeLighting(surfaces.coatedMetal()));
+	const pod = batch(capsule, box, paint);
 	const signals = batch(capsule, box, surfaces.lightStrip());
 	const pitch = Math.PI / 4, rib = .24;
 	function arc(r, angle) {
@@ -1352,8 +1367,12 @@ function serviceSpine(surfaces) {
 		side: THREE.DoubleSide
 	});
 	const panes = batch(root, arc(5, pitch - rib), glass);
-	const shell = batch(root, arc(5.1, rib), surfaces.paintedMetal());
-	const lining = batch(root, arc(4.95, rib), tubeLighting(surfaces.interior()));
+	const outer = surfaces.paintedMetal();
+	const inner = tubeLighting(surfaces.interior());
+	outer.side = THREE.FrontSide;
+	inner.side = THREE.BackSide;
+	const shell = batch(root, arc(5.1, rib), outer);
+	const lining = batch(root, arc(4.95, rib), inner);
 	function bulkhead(z) {
 		const panel = tubeLighting(surfaces.coatedMetal());
 		panel.color.setHex(9016742);
