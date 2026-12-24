@@ -60797,7 +60797,7 @@ async function runVisuals(calls, about, wanted) {
 //#endregion
 //#region src/presentation-chips.ts
 /** The latest walk-through's chips: one set at a time, for the step it was about. */
-var latest = null;
+var latest$1 = null;
 var repaint = () => {};
 /** How the prompts row is drawn again when a chip changes. */
 function onPresentationChipsChange(fn) {
@@ -60806,7 +60806,7 @@ function onPresentationChipsChange(fn) {
 /** A walk-through has played: its chips are offered (replacing the last one's). */
 function offerPresentationChips(asked, said) {
 	if (!said.trim()) return;
-	latest = {
+	latest$1 = {
 		asked,
 		said,
 		scene: state.currentSceneIndex,
@@ -60943,14 +60943,14 @@ function animationChip(p) {
 }
 /** The chips, first in the suggested prompts; none when the step on screen is not the one the walk-through was about. */
 function presentationChips() {
-	const p = latest;
+	const p = latest$1;
 	if (!p || p.scene !== state.currentSceneIndex || p.step !== state.currentStepIndex) return [];
 	return [checkChip(p), animationChip(p)];
 }
 if (typeof window !== "undefined") window.addEventListener(JUDGED_EVENT, (e) => {
 	const a = e.detail;
-	if (!latest || a?.source !== "notebook" || !a.cell || a.cell !== latest.check.cell) return;
-	latest.check.tone = quickCheckTone(a.score);
+	if (!latest$1 || a?.source !== "notebook" || !a.cell || a.cell !== latest$1.check.cell) return;
+	latest$1.check.tone = quickCheckTone(a.score);
 	repaint();
 });
 //#endregion
@@ -67840,7 +67840,11 @@ window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null, 
 			mode: "read"
 		};
 	}
-	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: { owner } }));
+	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: {
+		owner,
+		text,
+		speaker: voice?.speaker
+	} }));
 	if (voice?.mode === "silent") {
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS();
 		silentSpeaker = voice.speaker ?? "";
@@ -76156,7 +76160,7 @@ function focusStatus(ctx) {
 */
 var LONGEST = 1280;
 /** Google refuses more than 64 KiB in one message, base64 included. */
-var MAX_BYTES = 46e3;
+var MAX_BYTES$1 = 46e3;
 var FRAME_MS = 1e3;
 /** The least time between two pictures sent: Google drops those that come faster than one a second. */
 var FRAME_GAP_MS = 1100;
@@ -76262,7 +76266,7 @@ async function scenePicture(target, code) {
 			.45
 		]) {
 			const jpeg = canvas.toDataURL("image/jpeg", quality).split(",")[1];
-			if (jpeg.length * .75 <= MAX_BYTES) return {
+			if (jpeg.length * .75 <= MAX_BYTES$1) return {
 				jpeg,
 				source
 			};
@@ -77189,6 +77193,92 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readba
 	};
 }
 //#endregion
+//#region src/live-voice/unheard.ts
+/** Kept in full, the latest; a tool's result stays in the session and is paid for again on every turn. */
+var MAX$1 = 4e3;
+/** On the picture: as much as stays readable in one message to Google. */
+var CARD_MAX = 1200;
+var MAX_BYTES = 46e3;
+var Unheard = class {
+	constructor() {
+		this.lines = [];
+	}
+	add(who, text) {
+		const said = text.replace(/\s+/g, " ").trim();
+		if (said) this.lines = latest([...this.lines, {
+			who,
+			text: said
+		}], MAX$1);
+	}
+	get some() {
+		return this.lines.length > 0;
+	}
+	read() {
+		return this.lines.map((l) => ({ ...l }));
+	}
+	clear() {
+		this.lines = [];
+	}
+};
+/** The end of it, as far back as `max` characters go. */
+function latest(lines, max) {
+	const out = [];
+	let left = max;
+	for (const l of [...lines].reverse()) {
+		if (left <= 0) break;
+		out.unshift(l.text.length <= left ? l : {
+			who: l.who,
+			text: `…${l.text.slice(-left)}`
+		});
+		left -= l.text.length;
+	}
+	return out;
+}
+/** The words as a picture: a base64 JPEG small enough for one message. */
+function unheardCard(lines) {
+	const canvas = document.createElement("canvas"), draw = canvas.getContext("2d");
+	const width = 960, margin = 28, line = 34, font = "25px sans-serif";
+	draw.font = font;
+	const rows = [{
+		text: "SAID WHILE YOU WERE SILENT",
+		bold: true
+	}];
+	for (const { who, text } of latest(lines, CARD_MAX)) {
+		rows.push({
+			text: `${who}:`,
+			bold: true
+		});
+		let row = "";
+		for (const word of text.split(" ")) if (row && draw.measureText(`${row} ${word}`).width > 904) {
+			rows.push({ text: row });
+			row = word;
+		} else row = row ? `${row} ${word}` : word;
+		rows.push({ text: row });
+	}
+	const height = rows.length * line + 56;
+	for (let scale = 1;; scale *= .85) {
+		canvas.width = Math.round(width * scale);
+		canvas.height = Math.round(height * scale);
+		draw.scale(scale, scale);
+		draw.fillStyle = "#fff";
+		draw.fillRect(0, 0, width, height);
+		draw.fillStyle = "#000";
+		draw.textBaseline = "top";
+		rows.forEach((r, i) => {
+			draw.font = r.bold ? `bold ${font}` : font;
+			draw.fillText(r.text, margin, margin + i * line);
+		});
+		for (const quality of [
+			.8,
+			.6,
+			.45
+		]) {
+			const jpeg = canvas.toDataURL("image/jpeg", quality).split(",")[1];
+			if (jpeg.length * .75 <= MAX_BYTES) return jpeg;
+		}
+	}
+}
+//#endregion
 //#region src/live-voice/greeting.ts
 /**
 * "Say hi to Deniz": the live model says it passes a mere greeting on, and never calls the tool (0 of 9 tries on
@@ -77517,6 +77607,10 @@ var NOTE_MS = 5e3;
 /** The learner has finished asking for a greeting to be passed on, once no more words come for this long. */
 var GREETING_MS = 1500;
 /** The model may still send the same greeting this much later. */
+/** What is heard is written down a little after it was said. */
+var CUE_MS = 1e3;
+/** A picture sent this shortly before standby was not seen. */
+var ASLEEP_MS = 3e3;
 var GREETED_MS = 3e5;
 /** The goodbye is let finish before hanging up: it may start after the tool call that ends the session. */
 var GOODBYE_MIN_MS = 1500;
@@ -77611,6 +77705,43 @@ function setupLiveVoice() {
 	let receipt = new PictureReceipt();
 	const screenRequest = new ScreenRequest((target) => showScene(true, target));
 	const tools = {};
+	const unheard = new Unheard();
+	let card = "", shown = {
+		jpeg: "",
+		at: 0
+	};
+	/** The team spoke last, so the live voice may join in. Not after a coach's hint or a page read out of the notebook. */
+	let joinIn = false;
+	const TEAM = [
+		"chat",
+		"presenter",
+		"participant"
+	];
+	/** Until then what is heard is the team's last words, not the learner's. */
+	let cueUntil = 0, fromTeam = false;
+	window.addEventListener("algebench:voice", (e) => {
+		const { owner, text, speaker } = e.detail;
+		if (state !== "live" || !text || owner === "live") return;
+		joinIn = TEAM.includes(owner);
+		unheard.add(voiceRoster().find((p) => p.id === speaker)?.name ?? "Presenter", text);
+	});
+	function showUnheard() {
+		const jpeg = card, of = liveAt;
+		card = "";
+		const send = () => {
+			if (state !== "live" || liveAt !== of || floor.taken || !client.showPicture(jpeg)) return false;
+			nextFrameAt = Date.now() + FRAME_GAP_MS;
+			return true;
+		};
+		if (!send()) return;
+		autoAfter = Date.now() + 3 * FRAME_GAP_MS;
+		logPicture(jpeg, "what was said");
+		shown = {
+			jpeg,
+			at: Date.now()
+		};
+		setTimeout(send, FRAME_GAP_MS);
+	}
 	let greetingTimer = 0, greeted = {
 		name: "",
 		at: 0
@@ -77750,7 +77881,11 @@ function setupLiveVoice() {
 		const type = event.event_type ?? "";
 		if (type === "media.standby" || type === "media.active") {
 			asleep = type === "media.standby";
-			if (asleep) speaking = false;
+			if (asleep) {
+				speaking = false;
+				if (Date.now() - shown.at < ASLEEP_MS) card ||= shown.jpeg;
+				if (Date.now() < cueUntil) client.repeatCue();
+			}
 			paint();
 		}
 		if (type === "output.audio.start" || type === "output.audio.stop") {
@@ -77758,7 +77893,9 @@ function setupLiveVoice() {
 			paint();
 		}
 		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
-		const learner = transcript.add(event);
+		const words = transcript.add(event);
+		if (words === "") fromTeam = Date.now() < cueUntil;
+		const learner = fromTeam ? void 0 : words;
 		if (event.event_type === "function_call" && event.name === "send_to_chat") clearTimeout(greetingTimer);
 		if (learner !== void 0 && state === "live") passGreeting(learner);
 		if (learner === "") screenRequest.reset();
@@ -77781,6 +77918,14 @@ function setupLiveVoice() {
 			watch = new ViewWatch();
 			receipt = new PictureReceipt();
 			nextFrameAt = autoAfter = 0;
+			unheard.clear();
+			card = "";
+			joinIn = fromTeam = false;
+			shown = {
+				jpeg: "",
+				at: 0
+			};
+			cueUntil = 0;
 			queued = false;
 			pending = null;
 			floor = new Floor();
@@ -77872,7 +78017,16 @@ function setupLiveVoice() {
 		const other = floor.update(tts || !!handedOff, presenting(), speaking, now);
 		if (other !== before) {
 			client.setVolume(other ? 0 : 1);
-			client.holdMic(other);
+			if (!other && unheard.some) try {
+				card = unheardCard(unheard.read());
+			} catch (e) {
+				console.warn("[live voice] no picture of what was said:", e);
+			}
+		}
+		if (card && !other && !asleep && now >= nextFrameAt) showUnheard();
+		if (other !== before) {
+			client.holdMic(other, !other && joinIn && unheard.some);
+			joinIn &&= other;
 		}
 		if (speaking || other || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (!pending && now >= autoAfter && focusTarget() !== "typealong" && watch.due(view(), now)) {
@@ -77893,6 +78047,10 @@ function setupLiveVoice() {
 		maxMs: MAX_MS,
 		onHeard: () => {
 			silence.broken(Date.now());
+		},
+		appVoice: () => window._ensureTTSPlayer()?.getMediaStream() ?? null,
+		onCue: (ms) => {
+			cueUntil = Date.now() + ms + CUE_MS;
 		},
 		onState,
 		onEvent
@@ -77945,6 +78103,16 @@ function setupLiveVoice() {
 				sent_to_chat: true,
 				already_sent: true,
 				wait_for_learner: true
+			};
+		};
+		for (const [name, run] of Object.entries(tools)) tools[name] = async (args) => {
+			const result = await run(args);
+			if (floor.taken || !unheard.some || !result || typeof result !== "object") return result;
+			const said_while_you_were_silent = unheard.read();
+			unheard.clear();
+			return {
+				...result,
+				said_while_you_were_silent
 			};
 		};
 		client.start();

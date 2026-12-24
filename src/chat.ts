@@ -2369,7 +2369,7 @@ window.algebenchSpeakText = function(text, onEnd, owner = 'chat', voice = null, 
         const v = speechVoice(voice);
         voice = { ...(voice ?? {}), character: v.character, voice: v.voice, style: v.style, mode: 'read' };
     }
-    window.dispatchEvent(new CustomEvent('algebench:voice', {detail: {owner}}));
+    window.dispatchEvent(new CustomEvent('algebench:voice', {detail: {owner, text, speaker: voice?.speaker}}));
     // A participant who is silent: shown, not spoken. The voice before it stops, and the turn goes on after about
     // as long as reading the words takes.
     if (voice?.mode === 'silent') {

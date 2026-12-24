@@ -92,14 +92,25 @@ function speechParts(samples, rate) {
 * The microphone as the model hears it. While the app itself speaks (the chat's answer, the presenter) it is held: the
 * model hears silence, and what the learner says is recorded in the page. Once the app is done the model is given that
 * speech, and only then answers it. What is said while it is being given waits its turn behind it.
+*
+* When the learner said nothing meanwhile, the model can be given the last words the app spoke instead: only speech
+* wakes it from standby (a picture or a tone does not), and hearing a colleague finish is its cue to join in.
 */
+/** As loud as a voice at the microphone, whatever volume the app's own voice is set to. */
+var TAIL_PEAK = .5;
 var HeldMic = class {
-	/** `onHeard`: speech was kept and is on its way to the model. */
-	constructor(mic, onHeard) {
+	/** `onHeard`: speech was kept and is on its way to the model. `appVoice`: the app's own speech; `onCue`: its last
+	*  words are on their way to the model, for so many ms. */
+	constructor(mic, onHeard, appVoice, onCue) {
 		this.mic = mic;
 		this.onHeard = onHeard;
+		this.appVoice = appVoice;
+		this.onCue = onCue;
 		this.ctx = new AudioContext();
 		this.recorder = null;
+		this.appRecorder = null;
+		this.cue = false;
+		this.tail = /* @__PURE__ */ new Float32Array(0);
 		this.pending = /* @__PURE__ */ new Float32Array(0);
 		this.playing = null;
 		this.held = false;
@@ -111,20 +122,33 @@ var HeldMic = class {
 		this.stream = this.out.stream;
 		this.ctx.resume();
 	}
-	hold(on) {
+	/** `cue`: on release, let the model hear the app's last words unless the learner has spoken. */
+	hold(on, cue = false) {
 		if (on === this.held || this.closed) return;
 		this.held = on;
+		this.cue = cue;
 		if (on) {
 			this.live.gain.value = 0;
 			this.playing?.stop();
 			if (!this.recorder) this.record();
+			this.recordApp();
 		} else if (!this.passing) this.passOn();
+	}
+	/** The app's last words once more: the model fell asleep as it was given them. */
+	repeatCue() {
+		if (this.held || this.closed || !this.tail.length) return;
+		this.onCue?.(this.tail.length / this.ctx.sampleRate * 1e3);
+		const speech = this.tail;
+		this.tail = /* @__PURE__ */ new Float32Array(0);
+		this.play(speech);
 	}
 	close() {
 		this.closed = true;
 		this.playing?.stop();
 		if (this.recorder?.state === "recording") this.recorder.stop();
 		this.recorder = null;
+		if (this.appRecorder?.state === "recording") this.appRecorder.stop();
+		this.appRecorder = null;
 		this.pending = /* @__PURE__ */ new Float32Array(0);
 		this.ctx.close();
 	}
@@ -137,10 +161,38 @@ var HeldMic = class {
 			console.warn("[live voice] cannot keep what is said meanwhile:", e);
 		}
 	}
+	recordApp() {
+		if (this.appRecorder?.state === "recording") this.appRecorder.stop();
+		this.appRecorder = null;
+		const voice = this.appVoice?.();
+		if (!voice) return;
+		try {
+			this.appRecorder = new MediaRecorder(voice);
+			this.appRecorder.start();
+		} catch (e) {
+			this.appRecorder = null;
+			console.warn("[live voice] cannot keep what the app says:", e);
+		}
+	}
 	/** What was said since the last time; recording goes on. */
 	async take() {
 		const recorder = this.recorder;
 		if (!recorder || recorder.state !== "recording") return /* @__PURE__ */ new Float32Array(0);
+		const said = this.finish(recorder);
+		this.record();
+		return said;
+	}
+	/** The app's last words, as loud as a voice at the microphone; empty when it was not heard at all. */
+	async appTail() {
+		const recorder = this.appRecorder;
+		this.appRecorder = null;
+		if (!recorder || recorder.state !== "recording") return /* @__PURE__ */ new Float32Array(0);
+		const tail = (await this.finish(recorder)).slice(-3 * this.ctx.sampleRate);
+		const peak = tail.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+		return peak ? tail.map((v) => v * TAIL_PEAK / peak) : tail;
+	}
+	/** Stop a recording and return the speech in it. */
+	async finish(recorder) {
 		const parts = [];
 		const stopped = new Promise((resolve) => {
 			recorder.onstop = () => {
@@ -151,7 +203,6 @@ var HeldMic = class {
 			parts.push(e.data);
 		};
 		recorder.stop();
-		this.record();
 		await stopped;
 		const sound = await this.ctx.decodeAudioData(await new Blob(parts).arrayBuffer());
 		return speechParts(sound.getChannelData(0), sound.sampleRate);
@@ -171,6 +222,16 @@ var HeldMic = class {
 				this.pending = all.slice(-45 * this.ctx.sampleRate);
 			}
 			if (this.held) break;
+			const cue = this.cue;
+			this.cue = false;
+			if (this.appRecorder) this.tail = await this.appTail().catch(() => /* @__PURE__ */ new Float32Array(0));
+			const tail = this.tail;
+			if (this.closed || this.held) break;
+			if (cue && !this.pending.length && tail.length) {
+				this.onCue?.(tail.length / this.ctx.sampleRate * 1e3);
+				await this.play(tail);
+				continue;
+			}
 			if (!this.pending.length) {
 				if (this.recorder?.state === "recording") this.recorder.stop();
 				this.recorder = null;
@@ -178,14 +239,14 @@ var HeldMic = class {
 				break;
 			}
 			this.onHeard?.();
-			await this.play();
+			this.pending = this.pending.slice(await this.play(this.pending));
 		}
 		this.passing = false;
 	}
-	/** Give the model `pending`; stopped by the app speaking again, the rest stays there. */
-	async play() {
-		const sound = this.ctx.createBuffer(1, this.pending.length, this.ctx.sampleRate);
-		sound.copyToChannel(this.pending, 0);
+	/** Give the model this speech; how much of it was given, less than all when the app speaks again. */
+	async play(speech) {
+		const sound = this.ctx.createBuffer(1, speech.length, this.ctx.sampleRate);
+		sound.getChannelData(0).set(speech);
 		const source = this.playing = this.ctx.createBufferSource();
 		source.buffer = sound;
 		source.connect(this.out);
@@ -197,8 +258,7 @@ var HeldMic = class {
 			source.start();
 		});
 		this.playing = null;
-		const heard = this.held ? Math.round((this.ctx.currentTime - from) * this.ctx.sampleRate) : this.pending.length;
-		this.pending = this.pending.slice(heard);
+		return this.held ? Math.round((this.ctx.currentTime - from) * this.ctx.sampleRate) : speech.length;
 	}
 };
 //#endregion
@@ -324,7 +384,7 @@ var LiveClient = class {
 				return;
 			}
 			this.mic = mic;
-			this.held = new HeldMic(mic, this.options.onHeard);
+			this.held = new HeldMic(mic, this.options.onHeard, this.options.appVoice, this.options.onCue);
 			clearTimeout(this.timer);
 			this.timer = window.setTimeout(() => this.close("Connecting took too long."), CONNECT_MS);
 			const session = await this.options.openSession();
@@ -359,8 +419,11 @@ var LiveClient = class {
 		});
 	}
 	/** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
-	holdMic(on) {
-		this.held?.hold(on);
+	holdMic(on, cue = false) {
+		this.held?.hold(on, cue);
+	}
+	repeatCue() {
+		this.held?.repeatCue();
 	}
 	/** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */
 	showPicture(jpeg) {
