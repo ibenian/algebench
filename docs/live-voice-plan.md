@@ -17,7 +17,7 @@ worth keeping ends up in the chat panel.
 | Activation | Off by default. A server flag, `--live-voice`, turns it on; meant for local use |
 | Where it appears | Its own button in the bottom session strip, not a role in the Invite popup |
 | Chat | The assistant posts to the normal chat (visible prompt plus optional hidden prompt) and reads the latest replies |
-| Transcript | The spoken conversation is not saved as text |
+| Transcript | Kept per lesson in this browser only (`localStorage`): the last turns word for word, older ones as a summary. The learner can read and delete it |
 | Chat speech (TTS) | Keeps working. The live assistant pauses while it plays, then carries on |
 | `build_scene` | Left out |
 | Language | The app's language setting goes into the session instruction. No fallback model for now |
@@ -108,6 +108,14 @@ The learner can read all of it, word for word, under "What it knows" in the voic
 
 The model calls it when it needs to, not every turn.
 
+## Remembering earlier conversations
+
+A new session is given what was talked about in this lesson before (`src/live-voice/memory.ts`). The browser keeps the
+turns, with a short line for each thing the voice did in the app. Once there are more than 20 turns, all but the last 12
+go to `/api/live/summary`, where the chat's model folds them into one summary of at most 150 words; so most sessions
+cost no request, and what a session is given does not grow. It happens when a session ends, or before the next one if
+the page was closed. "Earlier conversation" in the voice menu shows all of it, with a Delete button.
+
 ## Sharing the floor with the chat's voices
 
 Chat replies and invited participants keep speaking. The live assistant must know about it, not merely be turned down.
@@ -145,7 +153,7 @@ forgotten tab is the main risk, and the budget is shared with the chat.
   15 proposed; Google accepts the setting) and show it on the badge from its `media.standby` and `media.active` events.
   Not sending audio from the browser would save nothing: the bill is for connected time, not for sound. Paid tier only.
 - A browser timer ends the session after about 2 minutes of silence, even if the model forgets to.
-- A hard limit per session, proposed at 15 minutes.
+- No limit on a session's length: one in use never ends by itself. Chat speech left paused counts as silence.
 - Closing the page ends the session. Google does not document how an abrupt close is billed, so we test it.
 - Without `--live-voice`, the token endpoint does not exist and the button is not shown.
 - The endpoint answers only local requests, checks the origin, and is rate limited.
@@ -268,8 +276,8 @@ Seven sessions on 2026-12-22 in the app itself, synthetic Turkish speech, one at
 - **Hanging up:** should the browser end the session itself after a goodbye, and how would it know one in any language?
 
 - **Voice:** which of the 31 should be the default, and should it follow the chat character's voice?
-- **Limits:** are 2 minutes of silence and 15 minutes in total right?
-- **Reconnects:** Google may ask a long session to reconnect. The 15-minute limit probably avoids it.
+- **Reconnects:** Google keeps an active session up to 24 hours, but may ask it to reconnect for maintenance
+  (`interaction.requires_reconnection`). Not handled: the session then ends and the learner starts it again.
 
 ## Sources
 

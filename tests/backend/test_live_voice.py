@@ -152,6 +152,27 @@ def test_a_new_voice_goes_on_from_the_conversation(calls):
     assert "<earlier>\nLearner: hello\n</earlier>" in calls[0][1]["system_instruction"]
 
 
+def test_it_remembers_the_last_conversation(calls):
+    text = lambda body: (client().post(APP_URL, json=body), calls[-2][1]["system_instruction"])[1]
+    known = text({"summary": "Roots were hard.", "before": "Learner: Why?", "last_talked": "2026-12-22T10:00:00+03:00 [Europe/Istanbul]"})
+    assert "Roots were hard." in known and "Learner: Why?" in known and "last at 2026-12-22T10" in known
+    assert "<remembered>" not in text({})
+
+
+def test_older_turns_are_summed_up(calls, monkeypatch):
+    seen = []
+    monkeypatch.setattr(live_voice, "_post", lambda path, body, key: seen.append((path, body)) or {
+        "candidates": [{"content": {"parts": [{"text": "hm", "thought": True}, {"text": " Short. "}]}}]})
+    res = client().post("/api/live/summary", json={"language": "Turkish", "summary": "Old.", "lines": "Learner: Hi"})
+    assert res.json() == {"summary": "Short."} and res.headers["cache-control"] == "no-store"
+    (path, body), = seen
+    assert path.endswith(":generateContent") and "Write in Turkish" in body["system_instruction"]["parts"][0]["text"]
+    assert "Old." in body["contents"][0]["parts"][0]["text"] and "Learner: Hi" in body["contents"][0]["parts"][0]["text"]
+    monkeypatch.setattr(live_voice, "_post", lambda *_: {"candidates": []})
+    assert client().post("/api/live/summary", json={"lines": "Learner: Hi"}).status_code == 502
+    assert client("192.168.1.20").post("/api/live/summary", json={"lines": "Learner: Hi"}).status_code == 403
+
+
 def test_the_app_session_is_for_this_machine_with_the_flag(calls):
     assert client("192.168.1.20").post(APP_URL, json={}).status_code == 403
     c = TestClient(server.create_app(), base_url="http://localhost", client=("127.0.0.1", 5000))

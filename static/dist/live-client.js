@@ -1,55 +1,3 @@
-//#region src/live-voice/farewell.ts
-/** Only the two automatic stops get a spoken sign-off. */
-var SILENCE_END = "It ended by itself after two minutes of silence.";
-var TIME_END = "The time limit was reached.";
-var phrases = /* @__PURE__ */ new Map([
-	["Turkish", ["tr-TR", "Görüşürüz!"]],
-	["Türkçe", ["tr-TR", "Görüşürüz!"]],
-	["English (UK)", ["en-GB", "See you soon!"]],
-	["Spanish", ["es", "¡Hasta pronto!"]],
-	["Chinese (Simplified)", ["zh-CN", "再见！"]],
-	["Hindi", ["hi", "फिर मिलेंगे।"]],
-	["Arabic", ["ar", "إلى اللقاء!"]],
-	["French", ["fr", "À bientôt !"]],
-	["Bengali", ["bn", "আবার দেখা হবে।"]],
-	["Portuguese", ["pt", "Até logo!"]],
-	["Russian", ["ru", "До встречи!"]],
-	["Urdu", ["ur", "پھر ملیں گے۔"]],
-	["Indonesian", ["id", "Sampai jumpa!"]],
-	["German", ["de", "Bis bald!"]],
-	["Japanese", ["ja", "またね！"]],
-	["Korean", ["ko", "또 만나요!"]],
-	["Vietnamese", ["vi", "Hẹn gặp lại!"]],
-	["Italian", ["it", "A presto!"]],
-	["Persian", ["fa", "خداحافظ!"]],
-	["Polish", ["pl", "Do zobaczenia!"]],
-	["Dutch", ["nl", "Tot ziens!"]],
-	["Swedish", ["sv", "Vi ses!"]],
-	["Norwegian", ["nb", "Vi sees!"]],
-	["Finnish", ["fi", "Nähdään!"]],
-	["Hungarian", ["hu", "Viszlát!"]],
-	["Hebrew", ["he", "להתראות!"]]
-]);
-function farewell(reason, language) {
-	if (reason !== "It ended by itself after two minutes of silence." && reason !== "The time limit was reached.") return null;
-	return phrases.get(language) ?? ["en-US", "See you soon!"];
-}
-/** The mic and billed session are already closed. Never delay a stop for speech. */
-function signOff(reason, language, chime) {
-	const words = farewell(reason, language);
-	if (!words) return chime();
-	try {
-		const synth = window.speechSynthesis;
-		if (!synth || synth.speaking || synth.pending) return chime();
-		const utterance = new SpeechSynthesisUtterance(words[1]);
-		utterance.lang = words[0];
-		utterance.onend = utterance.onerror = chime;
-		synth.speak(utterance);
-	} catch {
-		chime();
-	}
-}
-//#endregion
 //#region src/live-voice/speech-parts.ts
 /** The spoken parts of a recording, the silence between them left out, so that what was said is passed on without the wait. */
 var WINDOW_S = .03;
@@ -311,7 +259,7 @@ async function answerToolCall(event, handlers) {
 *
 * Generic on purpose (docs/live-voice-plan.md moves it to gemini-live-tools): the app says how to get a session from
 * its server and which tools it answers. A connected session is billed per minute, silence included, so every way out
-* of one goes through `stop`, and one left open ends by itself after `maxMs`.
+* of one goes through `stop`. An app that ends one nobody uses (silence.ts) needs no limit; another gives `maxMs`.
 */
 var API = "https://generativelanguage.googleapis.com/v1beta";
 var CONNECT_MS = 2e4;
@@ -488,8 +436,8 @@ var LiveClient = class {
 		this.options.onEvent?.("in", event);
 		if (event.event_type === "interaction.connected" && this.state === "connecting") {
 			clearTimeout(this.timer);
-			this.timer = window.setTimeout(() => {
-				this.stop(TIME_END);
+			if (this.options.maxMs) this.timer = window.setTimeout(() => {
+				this.stop("The time limit was reached.");
 			}, this.options.maxMs);
 			this.setState("live");
 		} else if (event.event_type === "interaction.completed") {
@@ -522,6 +470,6 @@ var LiveClient = class {
 	}
 };
 //#endregion
-export { signOff as a, SILENCE_END as i, isToolCall as n, parseArgs as r, LiveClient as t };
+export { isToolCall as n, parseArgs as r, LiveClient as t };
 
 //# sourceMappingURL=live-client.js.map

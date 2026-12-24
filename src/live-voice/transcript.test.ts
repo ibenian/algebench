@@ -21,13 +21,26 @@ test('for another character, only what the learner said', () => {
     const t = new Transcript();
     say(t, '1', 'user', 'Hello');
     say(t, '2', 'model', 'Howdy, partner!');
-    t.forgetManner();
+    t.character = 'cowboy';
     assert.equal(t.tail(), 'Learner: Hello');
+    say(t, '3', 'model', 'Howdy again');
+    assert.equal(t.tail(), 'Learner: Hello\nYou: Howdy again');
+    assert.deepEqual(t.all().map(l => l.as), [undefined, undefined, 'cowboy']);
+});
+
+test('the team is not the learner, and what was done is kept in its place', () => {
+    const t = new Transcript();
+    say(t, '1', 'user', 'Set a to 7');
+    t.did('a = 7');
+    t.add({ event_type: 'output.transcript.start', transcript_id: '2', source: 'user' });
+    t.byTeam();
+    t.add({ event_type: 'output.transcript.delta', transcript_id: '2', text: 'Look at this' });
+    assert.equal(t.tail(), 'Learner: Set a to 7\nDid: a = 7\nTeam: Look at this');
 });
 
 test('a long conversation keeps its end', () => {
     const t = new Transcript();
-    for (let i = 0; i < 100; i++) say(t, String(i), 'user', `${i} ${'z'.repeat(100)}`);
+    for (let i = 0; i < 100; i++) say(t, String(i), i % 2 ? 'user' : 'model', `${i} ${'z'.repeat(100)}`);
     assert.equal(t.tail().length, 6000);
     assert.match(t.tail(), /Learner: 99 z+$/);
 });

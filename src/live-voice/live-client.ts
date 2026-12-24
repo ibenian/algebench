@@ -4,9 +4,8 @@
  *
  * Generic on purpose (docs/live-voice-plan.md moves it to gemini-live-tools): the app says how to get a session from
  * its server and which tools it answers. A connected session is billed per minute, silence included, so every way out
- * of one goes through `stop`, and one left open ends by itself after `maxMs`.
+ * of one goes through `stop`. An app that ends one nobody uses (silence.ts) needs no limit; another gives `maxMs`.
  */
-import { TIME_END } from '/live-voice/farewell.js';
 import { HeldMic } from '/live-voice/held-mic.js';
 import { answerToolCall, type LiveEvent, type ToolHandler } from '/live-voice/tool-calls.js';
 
@@ -27,7 +26,8 @@ export interface LiveSession { interactionId: string; authToken: string }
 export interface LiveClientOptions {
     openSession: () => Promise<LiveSession>;
     tools: Readonly<Record<string, ToolHandler>>;
-    maxMs: number;
+    /** End every session after this long. */
+    maxMs?: number;
     /** `reason` says why a session ended or never started; empty when the learner ended it. */
     onState?: (state: LiveState, reason: string) => void;
     /** What the learner said while the microphone was held is now given to the model. */
@@ -181,7 +181,7 @@ export class LiveClient {
         this.options.onEvent?.('in', event);
         if (event.event_type === 'interaction.connected' && this.state === 'connecting') {
             clearTimeout(this.timer);
-            this.timer = window.setTimeout(() => { void this.stop(TIME_END); }, this.options.maxMs);
+            if (this.options.maxMs) this.timer = window.setTimeout(() => { void this.stop('The time limit was reached.'); }, this.options.maxMs);
             this.setState('live');
         } else if (event.event_type === 'interaction.completed') {
             if (this.completed) this.completed(); else this.close('The session ended.');

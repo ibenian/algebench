@@ -8373,5 +8373,6 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .live-told-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 50vh; overflow: auto; }
 .live-told img { display: block; max-width: 100%; margin: 4px 0; border-radius: 7px; }
 .live-told pre { margin: 4px 0; padding: 8px; font: 11px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--text-color) 6%, transparent); border-radius: 7px; user-select: text; }
+.live-told > .invite-go { margin-top: 2px; }
 .live-popover .live-status { font-size: 0.78em; line-height: 1.4; }
 .live-popover .live-end { border-color: #ff5a4e; background: color-mix(in srgb, #ff5a4e 18%, transparent); }

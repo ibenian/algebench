@@ -1,12 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { farewell, SILENCE_END, TIME_END, signOff } from './farewell.js';
+import { farewell, SILENCE_END, signOff } from './farewell.js';
 
-test('automatic timeouts say goodbye in the selected language', () => {
-    for (const reason of [SILENCE_END, TIME_END]) {
-        assert.deepEqual(farewell(reason, 'Turkish'), ['tr-TR', 'Görüşürüz!']);
-        assert.deepEqual(farewell(reason, 'English (US)'), ['en-US', 'See you soon!']);
-    }
+test('the automatic stop says goodbye in the selected language', () => {
+    assert.deepEqual(farewell(SILENCE_END, 'Turkish'), ['tr-TR', 'Görüşürüz!']);
+    assert.deepEqual(farewell(SILENCE_END, 'English (US)'), ['en-US', 'See you soon!']);
 });
 
 test('manual end, voice replacement and network errors add no farewell', () => {

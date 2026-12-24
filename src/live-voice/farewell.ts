@@ -1,6 +1,5 @@
-/** Only the two automatic stops get a spoken sign-off. */
+/** Only the automatic stop gets a spoken sign-off. */
 export const SILENCE_END = 'It ended by itself after two minutes of silence.';
-export const TIME_END = 'The time limit was reached.';
 
 const phrases = new Map<string, [string, string]>([
     ['Turkish', ['tr-TR', 'Görüşürüz!']], ['Türkçe', ['tr-TR', 'Görüşürüz!']],
@@ -19,7 +18,7 @@ const phrases = new Map<string, [string, string]>([
 ]);
 
 export function farewell(reason: string, language: string): [string, string] | null {
-    if (reason !== SILENCE_END && reason !== TIME_END) return null;
+    if (reason !== SILENCE_END) return null;
     return phrases.get(language) ?? ['en-US', 'See you soon!'];
 }
 

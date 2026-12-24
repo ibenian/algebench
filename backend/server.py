@@ -2066,7 +2066,7 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
     if live_voice:
         fastapp.include_router(build_live_voice_router(
             static_dir=static_dir, get_api_key=lambda: GEMINI_API_KEY,
-            get_app_version=get_app_version, rate_limit=_live_rate_limit,
+            get_app_version=get_app_version, rate_limit=_live_rate_limit, summary_model=GEMINI_MODEL,
         ))
 
     @fastapp.get("/chat.js")

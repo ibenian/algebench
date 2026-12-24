@@ -1,6 +1,6 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
 import { A as PLAY_ICON, B as WINDOW_DOCK_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, H as WINDOW_FULLSCREEN_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_POPUP_ICON, V as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_CLOSE_ICON } from "./theme.js";
-import { a as signOff, i as SILENCE_END, n as isToolCall, r as parseArgs, t as LiveClient } from "./live-client.js";
+import { n as isToolCall, r as parseArgs, t as LiveClient } from "./live-client.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -68573,7 +68573,7 @@ function playChime(kind) {
 var isCue = (e) => "cue" in e;
 var TOTAL_MS = 2700;
 var MIN_MS = 850;
-var MAX_MS$1 = 1400;
+var MAX_MS = 1400;
 /**
 * What plays, in the coach's order: the achievements not celebrated before (by concept; the server checks this too,
 * this keeps a stale reply from repeating one), each concept once, at most `MAX_CELEBRATIONS` (past that the least
@@ -68603,7 +68603,7 @@ function planFeedback(found, celebrated, cues) {
 		i
 	})).sort((x, y) => (y.a.importance ?? 1) - (x.a.importance ?? 1) || x.i - y.i).slice(3).map((x) => x.a));
 	const played = wins.filter((a) => !dropped.has(a));
-	const each = played.length ? Math.max(MIN_MS, Math.min(MAX_MS$1, Math.round((TOTAL_MS - 120 * (played.length - 1)) / played.length))) : 0;
+	const each = played.length ? Math.max(MIN_MS, Math.min(MAX_MS, Math.round((TOTAL_MS - 120 * (played.length - 1)) / played.length))) : 0;
 	return kept.filter((e) => !dropped.has(e)).map((e) => "visual_cue" in e ? {
 		cue: e.visual_cue,
 		ms: 650
@@ -76152,6 +76152,57 @@ function focusStatus(ctx) {
 	return { focus: "Main viewport" };
 }
 //#endregion
+//#region src/live-voice/farewell.ts
+/** Only the automatic stop gets a spoken sign-off. */
+var SILENCE_END = "It ended by itself after two minutes of silence.";
+var phrases = /* @__PURE__ */ new Map([
+	["Turkish", ["tr-TR", "Görüşürüz!"]],
+	["Türkçe", ["tr-TR", "Görüşürüz!"]],
+	["English (UK)", ["en-GB", "See you soon!"]],
+	["Spanish", ["es", "¡Hasta pronto!"]],
+	["Chinese (Simplified)", ["zh-CN", "再见！"]],
+	["Hindi", ["hi", "फिर मिलेंगे।"]],
+	["Arabic", ["ar", "إلى اللقاء!"]],
+	["French", ["fr", "À bientôt !"]],
+	["Bengali", ["bn", "আবার দেখা হবে।"]],
+	["Portuguese", ["pt", "Até logo!"]],
+	["Russian", ["ru", "До встречи!"]],
+	["Urdu", ["ur", "پھر ملیں گے۔"]],
+	["Indonesian", ["id", "Sampai jumpa!"]],
+	["German", ["de", "Bis bald!"]],
+	["Japanese", ["ja", "またね！"]],
+	["Korean", ["ko", "또 만나요!"]],
+	["Vietnamese", ["vi", "Hẹn gặp lại!"]],
+	["Italian", ["it", "A presto!"]],
+	["Persian", ["fa", "خداحافظ!"]],
+	["Polish", ["pl", "Do zobaczenia!"]],
+	["Dutch", ["nl", "Tot ziens!"]],
+	["Swedish", ["sv", "Vi ses!"]],
+	["Norwegian", ["nb", "Vi sees!"]],
+	["Finnish", ["fi", "Nähdään!"]],
+	["Hungarian", ["hu", "Viszlát!"]],
+	["Hebrew", ["he", "להתראות!"]]
+]);
+function farewell(reason, language) {
+	if (reason !== "It ended by itself after two minutes of silence.") return null;
+	return phrases.get(language) ?? ["en-US", "See you soon!"];
+}
+/** The mic and billed session are already closed. Never delay a stop for speech. */
+function signOff(reason, language, chime) {
+	const words = farewell(reason, language);
+	if (!words) return chime();
+	try {
+		const synth = window.speechSynthesis;
+		if (!synth || synth.speaking || synth.pending) return chime();
+		const utterance = new SpeechSynthesisUtterance(words[1]);
+		utterance.lang = words[0];
+		utterance.onend = utterance.onerror = chime;
+		synth.speak(utterance);
+	} catch {
+		chime();
+	}
+}
+//#endregion
 //#region src/live-voice/picture.ts
 /**
 * A picture of the scene as it looks now, for the live voice: the 3D canvas with the labels, captions and panels that
@@ -77554,38 +77605,155 @@ var ScreenRequest = class {
 	}
 };
 //#endregion
+//#region src/live-voice/memory.ts
+/** Turns kept word for word once older ones are summed up, and how many gather before that is worth a request. */
+var KEEP = 12;
+var FULL = 20;
+var CHUNK_MAX = 3e4;
+var PREFIX = "algebench.liveMemory.";
+var spoken = (l) => l.who !== "Did";
+/** One line a turn: what one speaker said in several pieces is joined. */
+function turns(lines) {
+	const out = [];
+	for (const l of lines) {
+		const text = l.text.trim(), last = out.at(-1);
+		if (!text) continue;
+		if (last && spoken(l) && last.who === l.who && last.as === l.as) last.text += ` ${text}`;
+		else out.push({
+			...l,
+			text
+		});
+	}
+	return out;
+}
+/** How many lines, from the oldest, are to be summed up now: none until there are more than FULL turns. */
+function overdue(lines) {
+	const at = lines.flatMap((l, i) => spoken(l) ? [i] : []);
+	if (at.length <= FULL) return 0;
+	let end = at[at.length - KEEP];
+	const asked = lines.slice(0, end + 1).map((l) => l.who).lastIndexOf("Learner");
+	if (asked > 0) end = asked;
+	let size = 0;
+	for (let i = 0; i < end; i++) {
+		size += asText([lines[i]]).length + 1;
+		if (size > CHUNK_MAX) return Math.max(1, i);
+	}
+	return end;
+}
+var asText = (lines) => lines.map((l) => `${l.who}: ${l.text}`).join("\n");
+/** The last turns for a new session, without what was said as another character: given that, it goes on in its manner. */
+function recent(lines, character) {
+	return asText(lines.filter((l) => l.who !== "You" || (l.as ?? "") === character)).slice(-6e3);
+}
+function loadMemory(lesson) {
+	try {
+		const m = JSON.parse(localStorage.getItem(PREFIX + lesson) ?? "null");
+		return m && typeof m.summary === "string" && Array.isArray(m.lines) ? m : null;
+	} catch {
+		return null;
+	}
+}
+function saveMemory(lesson, m) {
+	try {
+		localStorage.setItem(PREFIX + lesson, JSON.stringify(m));
+	} catch (e) {
+		console.warn("[live voice] the conversation is not kept:", e);
+	}
+}
+function deleteMemory(lesson) {
+	try {
+		localStorage.removeItem(PREFIX + lesson);
+	} catch {}
+}
+var folding = /* @__PURE__ */ new Map();
+/** Sum up what is overdue; how many lines were. When that fails the turns stay as they are, for the next time. */
+function foldMemory(lesson, summarise) {
+	const running = folding.get(lesson);
+	if (running) return running;
+	let done = 0;
+	const work = (async () => {
+		for (let m = loadMemory(lesson); m; m = loadMemory(lesson)) {
+			const n = overdue(m.lines);
+			if (!n) return;
+			const summary = await summarise(m.summary, asText(m.lines.slice(0, n)).slice(0, CHUNK_MAX));
+			const now = loadMemory(lesson);
+			if (now?.id !== m.id || now.summary !== m.summary || !summary) return;
+			saveMemory(lesson, {
+				...now,
+				summary,
+				lines: now.lines.slice(n)
+			});
+			done += n;
+		}
+	})().catch((e) => {
+		console.warn("[live voice] no summary of the earlier conversation:", e);
+	}).then(() => {
+		folding.delete(lesson);
+		return done;
+	});
+	folding.set(lesson, work);
+	return work;
+}
+//#endregion
 //#region src/live-voice/transcript.ts
+/**
+* The conversation's words, from the session's transcript events, and what was done in it: a change of voice, which needs
+* a new session, goes on from where it was, and the next conversation remembers it (memory.ts).
+*/
 var MAX = 6e3;
 var Transcript = class {
 	constructor() {
 		this.lines = [];
+		this.character = "";
+		this.version = 0;
 	}
 	add(event) {
 		const id = String(event.transcript_id ?? "");
+		if (event.event_type?.startsWith("output.transcript.")) this.version++;
 		if (event.event_type === "output.transcript.start") {
-			this.lines.push({
+			this.lines.push(event.source === "user" ? {
 				id,
-				who: event.source === "user" ? "Learner" : "You",
+				who: "Learner",
 				text: ""
+			} : {
+				id,
+				who: "You",
+				text: "",
+				...this.character ? { as: this.character } : {}
 			});
-			if (this.lines.length > 200) this.lines.shift();
 			if (event.source === "user") return "";
 		} else if (event.event_type === "output.transcript.delta") {
-			const line = this.lines.find((l) => l.id === id);
+			const line = [...this.lines].reverse().find((l) => l.id === id);
 			if (line) line.text += String(event.text ?? "");
-			if (line?.who === "Learner") return line.text;
+			if (line?.who === "Learner" || line?.who === "Team") return line.text;
 		}
 	}
 	clear() {
 		this.lines = [];
 	}
-	/** Leave out what the model said: given its own lines, it goes on in the manner they were said in. */
-	forgetManner() {
-		this.lines = this.lines.filter((l) => l.who === "Learner");
+	/** What was just heard is the app's own voice, not the learner. */
+	byTeam() {
+		const last = [...this.lines].reverse().find((l) => l.who === "Learner");
+		if (last) last.who = "Team";
 	}
-	/** The end of it, as far back as fits. */
+	did(text) {
+		this.lines.push({
+			id: "",
+			who: "Did",
+			text
+		});
+		this.version++;
+	}
+	all() {
+		return turns(this.lines.map(({ who, text, as }) => ({
+			who,
+			text,
+			...as ? { as } : {}
+		})));
+	}
+	/** The end of it, as far back as fits, without what was said as another character: given that, it goes on in its manner. */
 	tail() {
-		const text = this.lines.filter((l) => l.text.trim()).map((l) => `${l.who}: ${l.text.trim()}`).join("\n");
+		const text = asText(this.all().filter((l) => l.who !== "You" || (l.as ?? "") === this.character));
 		return text.length <= MAX ? text : text.slice(-6e3);
 	}
 };
@@ -77597,7 +77765,6 @@ var Transcript = class {
 * it opens the voice menu. A voice and a character (the chat's own, from gemini-live-tools) are fixed when a session
 * opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
 */
-var MAX_MS = 9e5;
 var VOICE_KEY = "algebench.liveVoice";
 var CHARACTER_KEY = "algebench.liveCharacter";
 /** No character: the voice as it is. */
@@ -77606,12 +77773,25 @@ var NATURAL = "natural";
 var NOTE_MS = 5e3;
 /** The learner has finished asking for a greeting to be passed on, once no more words come for this long. */
 var GREETING_MS = 1500;
-/** The model may still send the same greeting this much later. */
 /** What is heard is written down a little after it was said. */
 var CUE_MS = 1e3;
 /** A picture sent this shortly before standby was not seen. */
 var ASLEEP_MS = 3e3;
+/** The model may still send the same greeting this much later. */
 var GREETED_MS = 3e5;
+/** The conversation is stored this often, so that a page that crashes loses little of it. */
+var SAVE_MS = 3e3;
+/** A new session waits this long for the summary of the last one, then starts without. */
+var FOLD_MS = 5e3;
+/** As the learner reads them. */
+var SPEAKERS = {
+	Learner: "You",
+	You: "Live voice",
+	Team: "Team",
+	Did: "Done"
+};
+/** What a tool only looked up is not worth remembering. */
+var LOOKED_UP = /^(Checking|Picture|Latest picture|Type Along)/;
 /** The goodbye is let finish before hanging up: it may start after the tool call that ends the session. */
 var GOODBYE_MIN_MS = 1500;
 var GOODBYE_MAX_MS = 8e3;
@@ -77652,7 +77832,7 @@ function setupLiveVoice() {
 	const characters = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS ?? [];
 	const charField = characterField((id) => {
 		character = id;
-		transcript.forgetManner();
+		transcript.character = id === NATURAL ? "" : id;
 		const voice = characters.find((o) => o.id === id)?.defaultVoice ?? voices[0];
 		if (voices.includes(voice)) select.value = voice;
 		changeVoice();
@@ -77674,12 +77854,17 @@ function setupLiveVoice() {
 	const told = el("details", "live-told"), toldList = el("div", "live-told-list");
 	const toldTitle = el("summary", "", "What it knows");
 	told.append(toldTitle, toldList);
-	told.addEventListener("toggle", () => {
-		pop.classList.toggle("wide", told.open);
+	const past = el("details", "live-told"), pastWhen = el("span", ""), pastText = el("pre", "");
+	const forget = el("button", "invite-go", "Delete");
+	forget.type = "button";
+	forget.title = "Delete the kept conversation of this lesson";
+	past.append(el("summary", "", "Earlier conversation"), pastWhen, pastText, forget);
+	for (const d of [told, past]) d.addEventListener("toggle", () => {
+		pop.classList.toggle("wide", told.open || past.open);
 	});
 	const head = el("div", "invite-head live-head", "Live voice");
 	head.title = "Drag to move";
-	pop.append(head, status, charRow, field, told, actions);
+	pop.append(head, status, charRow, field, past, told, actions);
 	document.body.append(pop);
 	let saved = null;
 	try {
@@ -77702,6 +77887,63 @@ function setupLiveVoice() {
 	let ticking = 0, noteTimer = 0;
 	let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
 	const transcript = new Transcript();
+	transcript.character = character === NATURAL ? "" : character;
+	/** The lesson the session began in, and what was remembered of it then. */
+	let lesson = "", before = null, savedVersion = 0, savedAt = 0;
+	const newMemory = () => ({
+		id: crypto.randomUUID(),
+		at: 0,
+		summary: "",
+		lines: []
+	});
+	function remember() {
+		if (transcript.version === savedVersion) return;
+		savedVersion = transcript.version;
+		savedAt = Date.now();
+		const said = transcript.all();
+		if (!said.length) return;
+		before ??= newMemory();
+		saveMemory(lesson, {
+			...before,
+			at: savedAt,
+			lines: [...before.lines, ...said]
+		});
+	}
+	async function summarise(summary, lines) {
+		const res = await fetch("/api/live/summary", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				language: getLanguage(),
+				summary,
+				lines
+			})
+		});
+		const data = await res.json().catch(() => ({}));
+		if (!res.ok || !data.summary) throw new Error(data.error ?? `The server refused (${res.status}).`);
+		return data.summary;
+	}
+	/** The kept conversation of the lesson talked about, or of the one open now. */
+	const pastLesson = () => state === "idle" ? lessonId() : lesson;
+	function showPast() {
+		const m = loadMemory(pastLesson());
+		past.hidden = !m;
+		if (!m) return;
+		pastWhen.textContent = `${new Date(m.at).toLocaleString()} · kept only in this browser`;
+		const text = [m.summary && `Summary\n${m.summary}`, m.lines.length ? `Last turns\n${m.lines.map((l) => `${SPEAKERS[l.who]}: ${l.text}`).join("\n")}` : ""].filter(Boolean).join("\n\n");
+		if (pastText.textContent !== text) pastText.textContent = text;
+	}
+	past.addEventListener("toggle", showPast);
+	forget.addEventListener("click", () => {
+		deleteMemory(pastLesson());
+		if (state !== "idle") {
+			before = newMemory();
+			transcript.clear();
+			savedVersion = transcript.version;
+		}
+		showPast();
+		paint();
+	});
 	let receipt = new PictureReceipt();
 	const screenRequest = new ScreenRequest((target) => showScene(true, target));
 	const tools = {};
@@ -77779,13 +78021,14 @@ function setupLiveVoice() {
 	let count = 0;
 	const history = el("button", "participant-mute", "☷");
 	history.type = "button";
-	history.title = "What it knows · last session";
+	history.title = "The last conversation";
 	history.setAttribute("aria-label", history.title);
 	history.hidden = true;
 	history.addEventListener("click", (e) => {
 		e.stopPropagation();
-		told.open = true;
-		if (pop.hidden) open("Last session on this page");
+		if (toldList.childElementCount) told.open = true;
+		else past.open = true;
+		if (pop.hidden) open("Not connected");
 		else close();
 	});
 	chip.append(history);
@@ -77844,6 +78087,22 @@ function setupLiveVoice() {
 	async function openSession() {
 		requestedVoice = select.value;
 		requestedCharacter = characterName();
+		if (!changing) {
+			lesson = lessonId();
+			const fold = foldMemory(lesson, summarise);
+			await Promise.race([fold, new Promise((resolve) => {
+				setTimeout(resolve, FOLD_MS);
+			})]);
+			const known = before = loadMemory(lesson);
+			fold.then((n) => {
+				const m = loadMemory(lesson);
+				if (known && before === known && m?.id === known.id && m.summary !== known.summary) before = {
+					...known,
+					summary: m.summary,
+					lines: known.lines.slice(n)
+				};
+			});
+		}
 		const res = await fetch("/api/live/app-session", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -77853,6 +78112,9 @@ function setupLiveVoice() {
 				character_name: requestedCharacter,
 				character: character === NATURAL ? "" : character,
 				earlier: transcript.tail(),
+				summary: before?.summary ?? "",
+				before: recent(before?.lines ?? [], transcript.character),
+				last_talked: before?.at ? localTime(new Date(before.at)) : "",
 				roster: voiceRoster(),
 				lesson: lessonText(window.algebenchBuildChatContext())
 			})
@@ -77894,7 +78156,10 @@ function setupLiveVoice() {
 		}
 		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
 		const words = transcript.add(event);
-		if (words === "") fromTeam = Date.now() < cueUntil;
+		if (words === "") {
+			fromTeam = Date.now() < cueUntil;
+			if (fromTeam) transcript.byTeam();
+		}
 		const learner = fromTeam ? void 0 : words;
 		if (event.event_type === "function_call" && event.name === "send_to_chat") clearTimeout(greetingTimer);
 		if (learner !== void 0 && state === "live") passGreeting(learner);
@@ -77942,7 +78207,10 @@ function setupLiveVoice() {
 			if (was !== "ending") changing = false;
 			if (!changing) {
 				muted = false;
+				remember();
 				transcript.clear();
+				savedVersion = transcript.version;
+				foldMemory(lesson, summarise).then(showPast);
 				if (was !== "connecting") signOff(reason, getLanguage(), () => {
 					if (state === "idle") playChime("liveEnd");
 				});
@@ -78028,7 +78296,7 @@ function setupLiveVoice() {
 			client.holdMic(other, !other && joinIn && unheard.some);
 			joinIn &&= other;
 		}
-		if (speaking || other || window.algebenchChatStatus?.(1).working) silence.broken(now);
+		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (!pending && now >= autoAfter && focusTarget() !== "typealong" && watch.due(view(), now)) {
 			if (!asleep && !other && !document.hidden) showScene().catch(() => {});
 			else if (!queued) {
@@ -78036,6 +78304,7 @@ function setupLiveVoice() {
 				showNote(asleep ? "Picture queued · speak to wake" : "Picture queued");
 			}
 		}
+		if (now - savedAt > SAVE_MS) remember();
 		const due = silence.due(now);
 		if (due === "remind") playChime("liveOpen");
 		if (due === "end") client.stop(SILENCE_END);
@@ -78044,7 +78313,6 @@ function setupLiveVoice() {
 	const client = new LiveClient({
 		openSession,
 		tools,
-		maxMs: MAX_MS,
 		onHeard: () => {
 			silence.broken(Date.now());
 		},
@@ -78064,7 +78332,10 @@ function setupLiveVoice() {
 			toldTitle.textContent = "What it knows";
 		}
 		Object.assign(tools, appTools({
-			did: showNote,
+			did: (what) => {
+				showNote(what);
+				if (!LOOKED_UP.test(what)) transcript.did(what);
+			},
 			hangUp,
 			showPicture: (target) => screenRequest.look(target),
 			verifyPicture: (code) => receipt.verify(code),
@@ -78142,7 +78413,7 @@ function setupLiveVoice() {
 		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : speaking && !handedOff ? "Speaking" : "Listening"} · press to change the voice or character`;
 		mute.hidden = state !== "live";
 		end.hidden = !on;
-		history.hidden = on || !toldList.childElementCount;
+		history.hidden = on || !(toldList.childElementCount || loadMemory(lessonId()));
 		const icon = muted ? "off" : "on";
 		if (mute.dataset.icon !== icon) {
 			mute.dataset.icon = icon;
@@ -78158,6 +78429,7 @@ function setupLiveVoice() {
 	function open(message = "Another character or voice reconnects; the conversation goes on.") {
 		status.textContent = message;
 		pop.hidden = false;
+		showPast();
 		paint();
 		place();
 	}
