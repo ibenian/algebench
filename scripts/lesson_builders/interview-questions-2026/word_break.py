@@ -189,17 +189,18 @@ def recursion_trace(source, slots, memo):
     under = [[k for k, s in enumerate(slots) if s['up'] == p] for p in range(len(slots))]
     known = lambda: 'suffix' if len(solved) == 1 else 'suffixes'
 
-    def emit(line, message, cur=-1, seen=0):
+    def emit(line, message, cur=-1, seen=0, cached=False):
         tone = [NOW if k == cur else WAIT if k in waiting else state[k] for k in range(len(slots))]
         frames.append({'line': line, 'message': message, 'tone': tone, 'seen': seen, 'suffixes': len({s['i'] for s in slots[:seen]}),
-                       'i': slots[cur]['i'] if cur >= 0 else None, 'calls': list(st['calls']), 'callText': list(st['callText'])})
+                       # The code's own i and j: a cached answer is read by the call above it, trying this suffix.
+                       'i': slots[slots[cur]['up'] if cached else cur]['i'] if cur >= 0 else None, 'j': slots[cur]['i'] if cached else None, 'calls': list(st['calls']), 'callText': list(st['callText'])})
 
     def go(k, line):
         s = slots[k]
         text, again = s['t'], bool(s['again'])
         if memo and again:
             state[k] = AGAIN
-            emit(site, f'"{text}" again. The cache has the answer, False, so nothing below it is called.', k, k + 1)
+            emit(site, f'"{text}" again. The cache has the answer, False, so nothing below it is called.', k, k + 1, cached=True)
             return
         st['calls'].append(line)
         st['callText'].append(f"splits({s['i']})")
@@ -241,7 +242,7 @@ def table_trace(source, limited):
     def emit(line, message, i=-1, j=-1, hit=0):
         lit = bar_of.get((j, i), -1) if hit else -1
         frames.append({'line': line, 'message': message, 'ok': ['T' if v else 'F' for v in ok], 'i': i, 'j': j, 'hit': hit, 'lookups': lookups,
-                       'low': max(0, i - longest) if limited and i > 0 else 0, 'bars': [LIT if k == lit else b for k, b in enumerate(bars)],
+                       'can': list(ok), 'low': max(0, i - longest) if limited and i > 0 else 0, 'bars': [LIT if k == lit else b for k, b in enumerate(bars)],
                        'piece': S[j:i] if j >= 0 else ''})
 
     emit(L('ok = [True]'), 'ok[0] is true: the empty string needs no words. Fill the rest from left to right.'
@@ -287,7 +288,7 @@ def trie_trace():
     def emit(line, message, j=-1, i=-1, prefix=None, miss=0):
         path = [TRIE_AT[prefix[:k]] for k in range(len(prefix) + 1)] if prefix is not None else []
         frames.append({'line': line, 'message': message, 'ok': ['T' if v else 'F' for v in ok], 'j': j, 'i': i, 'miss': miss, 'letters': letters,
-                       'at': path[-1] if path else -1, 'path': path})
+                       'can': list(ok), 'at': path[-1] if path else -1, 'path': path})
 
     emit(L('ok = [True]'), 'The words share one trie: green ends a word. Start at position 0, which needs no words.')
     for j in range(N):
@@ -749,7 +750,10 @@ def steps(card_ids, keep):
         file('wb-all', 'word_break_all', ALL_SOURCE, sections_all(), annotations_all(), structure_all(), recipe_all(), locations=at(every, 'all-sentences', 'All sentences')),
     ]
     side = lambda prefix, items, y, gap=0.8: [note(f'{prefix}-{i}', t, [1.8, round(y - gap * i, 3), 0], c, 12) for i, (t, c) in enumerate(items)]
-    follow = lambda name, file_id, entry=None: {'file': file_id, 'lineExpr': col(name, 'line'), **({'callsExpr': col(name, 'calls'), 'callEntryLine': entry} if entry else {})}
+    # What the code's conditions read that a run doesn't record, or records as the scene draws it (ok as T and F).
+    names = lambda name, s, words: {'s': repr(s), 'words': repr(words), **({'ok': col(name, 'can')} if name in (TABLE, LONGEST, TRIE_RUN) else {})}
+    follow = lambda name, file_id, entry=None: {'file': file_id, 'lineExpr': col(name, 'line'),
+                                                'codeNames': names(name, *((SLOW, SLOW_WORDS) if name in (BRUTE, MEMO) else (S, WORDS))), **({'callsExpr': col(name, 'calls'), 'callEntryLine': entry} if entry else {})}
     plain = f"'{SOFT}'"
     # The insight's example: ok[7] from ok[3] and "sand".
     sand = next(b['k'] for b in BARS if b['t'] == 'sand')

@@ -75,6 +75,22 @@ test('indexing is Python indexing: negative, nested, strings, dicts', () => {
     assert.throws(() => py('u[3]', { u: [1] }), /out of range/, 'an IndexError gives no value');
 });
 
+test('slices are Python slices, of strings and lists', () => {
+    const row = { s: 'catsand', a: [1, 2, 3, 4], i: 3, j: 7, words: ['cat', 'sand'] };
+    assert.equal(py('s[i:j]', row), 'sand');
+    assert.equal(py('s[i:j] in words', row), true);
+    assert.equal(py('s[i:j - 1] in words', row), false);
+    assert.equal(py('s[:3]', row), 'cat');
+    assert.equal(py('s[-4:]', row), 'sand');
+    assert.equal(py('s[5:2]', row), '', 'an empty slice');
+    assert.equal(py('s[2:99]', row), 'tsand', 'past the end stops there');
+    assert.deepEqual(py('a[1:3]', row), [2, 3]);
+    assert.deepEqual(py('a[::-1]', row), [4, 3, 2, 1]);
+    assert.deepEqual(py('a[::2]', row), [1, 3]);
+    assert.equal(py('a[1:][0]', row), 2);
+    assert.throws(() => watchExpr('a[1:2:3:4]', 'trace', ['a']), WatchError);
+});
+
 test("a call to the code's own function has no value, only when reached", () => {
     assert.equal(py('u == 0 and dfs(v)', { u: 1, v: 2 }), false);
     assert.throws(() => py('dls(u, {u})', { u: 0 }), (e: unknown) => e instanceof PendingCall || /has not returned yet/.test(String(e)), 'a set among its arguments');

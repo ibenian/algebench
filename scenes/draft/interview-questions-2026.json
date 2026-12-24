@@ -33345,6 +33345,7 @@
             "seen": 0,
             "suffixes": 0,
             "i": null,
+            "j": null,
             "calls": [],
             "callText": []
           },
@@ -33355,6 +33356,7 @@
             "seen": 1,
             "suffixes": 1,
             "i": 0,
+            "j": null,
             "calls": [12],
             "callText": ["splits(0)"]
           },
@@ -33365,6 +33367,7 @@
             "seen": 2,
             "suffixes": 2,
             "i": 1,
+            "j": null,
             "calls": [12, 8],
             "callText": ["splits(0)", "splits(1)"]
           },
@@ -33375,6 +33378,7 @@
             "seen": 3,
             "suffixes": 3,
             "i": 2,
+            "j": null,
             "calls": [12, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(2)"]
           },
@@ -33385,6 +33389,7 @@
             "seen": 4,
             "suffixes": 4,
             "i": 3,
+            "j": null,
             "calls": [12, 8, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
           },
@@ -33395,6 +33400,7 @@
             "seen": 5,
             "suffixes": 5,
             "i": 4,
+            "j": null,
             "calls": [12, 8, 8, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)", "splits(4)"]
           },
@@ -33405,6 +33411,7 @@
             "seen": 5,
             "suffixes": 5,
             "i": 3,
+            "j": null,
             "calls": [12, 8, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
           },
@@ -33415,6 +33422,7 @@
             "seen": 6,
             "suffixes": 5,
             "i": 4,
+            "j": null,
             "calls": [12, 8, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(4)"]
           },
@@ -33425,6 +33433,7 @@
             "seen": 6,
             "suffixes": 5,
             "i": 2,
+            "j": null,
             "calls": [12, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(2)"]
           },
@@ -33435,6 +33444,7 @@
             "seen": 7,
             "suffixes": 5,
             "i": 3,
+            "j": null,
             "calls": [12, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(3)"]
           },
@@ -33445,6 +33455,7 @@
             "seen": 8,
             "suffixes": 5,
             "i": 4,
+            "j": null,
             "calls": [12, 8, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(3)", "splits(4)"]
           },
@@ -33455,6 +33466,7 @@
             "seen": 8,
             "suffixes": 5,
             "i": 3,
+            "j": null,
             "calls": [12, 8, 8],
             "callText": ["splits(0)", "splits(1)", "splits(3)"]
           },
@@ -33465,6 +33477,7 @@
             "seen": 8,
             "suffixes": 5,
             "i": 1,
+            "j": null,
             "calls": [12, 8],
             "callText": ["splits(0)", "splits(1)"]
           },
@@ -33475,6 +33488,7 @@
             "seen": 9,
             "suffixes": 5,
             "i": 2,
+            "j": null,
             "calls": [12, 8],
             "callText": ["splits(0)", "splits(2)"]
           },
@@ -33485,6 +33499,7 @@
             "seen": 10,
             "suffixes": 5,
             "i": 3,
+            "j": null,
             "calls": [12, 8, 8],
             "callText": ["splits(0)", "splits(2)", "splits(3)"]
           },
@@ -33495,6 +33510,7 @@
             "seen": 11,
             "suffixes": 5,
             "i": 4,
+            "j": null,
             "calls": [12, 8, 8, 8],
             "callText": ["splits(0)", "splits(2)", "splits(3)", "splits(4)"]
           },
@@ -33505,6 +33521,7 @@
             "seen": 11,
             "suffixes": 5,
             "i": 3,
+            "j": null,
             "calls": [12, 8, 8],
             "callText": ["splits(0)", "splits(2)", "splits(3)"]
           },
@@ -33515,6 +33532,7 @@
             "seen": 12,
             "suffixes": 5,
             "i": 4,
+            "j": null,
             "calls": [12, 8, 8],
             "callText": ["splits(0)", "splits(2)", "splits(4)"]
           },
@@ -33525,6 +33543,7 @@
             "seen": 12,
             "suffixes": 5,
             "i": 2,
+            "j": null,
             "calls": [12, 8],
             "callText": ["splits(0)", "splits(2)"]
           },
@@ -33535,6 +33554,7 @@
             "seen": 12,
             "suffixes": 5,
             "i": 0,
+            "j": null,
             "calls": [12],
             "callText": ["splits(0)"]
           },
@@ -33545,6 +33565,7 @@
             "seen": 12,
             "suffixes": 5,
             "i": null,
+            "j": null,
             "calls": [],
             "callText": []
           }
@@ -33557,6 +33578,7 @@
             "seen": 0,
             "suffixes": 0,
             "i": null,
+            "j": null,
             "calls": [],
             "callText": []
           },
@@ -33567,6 +33589,7 @@
             "seen": 1,
             "suffixes": 1,
             "i": 0,
+            "j": null,
             "calls": [16],
             "callText": ["splits(0)"]
           },
@@ -33577,6 +33600,7 @@
             "seen": 2,
             "suffixes": 2,
             "i": 1,
+            "j": null,
             "calls": [16, 12],
             "callText": ["splits(0)", "splits(1)"]
           },
@@ -33587,6 +33611,7 @@
             "seen": 3,
             "suffixes": 3,
             "i": 2,
+            "j": null,
             "calls": [16, 12, 12],
             "callText": ["splits(0)", "splits(1)", "splits(2)"]
           },
@@ -33597,6 +33622,7 @@
             "seen": 4,
             "suffixes": 4,
             "i": 3,
+            "j": null,
             "calls": [16, 12, 12, 12],
             "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
           },
@@ -33607,6 +33633,7 @@
             "seen": 5,
             "suffixes": 5,
             "i": 4,
+            "j": null,
             "calls": [16, 12, 12, 12, 12],
             "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)", "splits(4)"]
           },
@@ -33617,6 +33644,7 @@
             "seen": 5,
             "suffixes": 5,
             "i": 3,
+            "j": null,
             "calls": [16, 12, 12, 12],
             "callText": ["splits(0)", "splits(1)", "splits(2)", "splits(3)"]
           },
@@ -33626,7 +33654,8 @@
             "tone": [3, 3, 3, 1, 1, 2, 0, 0],
             "seen": 6,
             "suffixes": 5,
-            "i": 4,
+            "i": 2,
+            "j": 4,
             "calls": [16, 12, 12],
             "callText": ["splits(0)", "splits(1)", "splits(2)"]
           },
@@ -33637,6 +33666,7 @@
             "seen": 6,
             "suffixes": 5,
             "i": 2,
+            "j": null,
             "calls": [16, 12, 12],
             "callText": ["splits(0)", "splits(1)", "splits(2)"]
           },
@@ -33646,7 +33676,8 @@
             "tone": [3, 3, 1, 1, 1, 4, 2, 0],
             "seen": 7,
             "suffixes": 5,
-            "i": 3,
+            "i": 1,
+            "j": 3,
             "calls": [16, 12],
             "callText": ["splits(0)", "splits(1)"]
           },
@@ -33657,6 +33688,7 @@
             "seen": 7,
             "suffixes": 5,
             "i": 1,
+            "j": null,
             "calls": [16, 12],
             "callText": ["splits(0)", "splits(1)"]
           },
@@ -33666,7 +33698,8 @@
             "tone": [3, 1, 1, 1, 1, 4, 4, 2],
             "seen": 8,
             "suffixes": 5,
-            "i": 2,
+            "i": 0,
+            "j": 2,
             "calls": [16],
             "callText": ["splits(0)"]
           },
@@ -33677,6 +33710,7 @@
             "seen": 8,
             "suffixes": 5,
             "i": 0,
+            "j": null,
             "calls": [16],
             "callText": ["splits(0)"]
           },
@@ -33687,6 +33721,7 @@
             "seen": 8,
             "suffixes": 5,
             "i": null,
+            "j": null,
             "calls": [],
             "callText": []
           }
@@ -33700,6 +33735,7 @@
             "j": -1,
             "hit": 0,
             "lookups": 0,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [0, 0, 0, 0, 0],
             "piece": ""
@@ -33712,6 +33748,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 1,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [0, 0, 0, 0, 0],
             "piece": "c"
@@ -33724,6 +33761,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 2,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [0, 0, 0, 0, 0],
             "piece": "ca"
@@ -33736,6 +33774,7 @@
             "j": 0,
             "hit": 1,
             "lookups": 3,
+            "can": [true, false, false, true, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [2, 0, 0, 0, 0],
             "piece": "cat"
@@ -33748,6 +33787,7 @@
             "j": 0,
             "hit": 1,
             "lookups": 4,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 2, 0, 0, 0],
             "piece": "cats"
@@ -33760,6 +33800,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 5,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 1, 0, 0, 0],
             "piece": "catsa"
@@ -33772,6 +33813,7 @@
             "j": 3,
             "hit": 0,
             "lookups": 6,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 1, 0, 0, 0],
             "piece": "sa"
@@ -33784,6 +33826,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 7,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 1, 0, 0, 0],
             "piece": "a"
@@ -33796,6 +33839,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 8,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 1, 0, 0, 0],
             "piece": "catsan"
@@ -33808,6 +33852,7 @@
             "j": 3,
             "hit": 0,
             "lookups": 9,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 1, 0, 0, 0],
             "piece": "san"
@@ -33820,6 +33865,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 10,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 1, 0, 0, 0],
             "piece": "an"
@@ -33832,6 +33878,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 11,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 1, 0, 0, 0],
             "piece": "catsand"
@@ -33844,6 +33891,7 @@
             "j": 3,
             "hit": 1,
             "lookups": 12,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 2, 0, 0],
             "piece": "sand"
@@ -33856,6 +33904,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 13,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "catsandd"
@@ -33868,6 +33917,7 @@
             "j": 3,
             "hit": 0,
             "lookups": 14,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "sandd"
@@ -33880,6 +33930,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 15,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "andd"
@@ -33892,6 +33943,7 @@
             "j": 7,
             "hit": 0,
             "lookups": 16,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "d"
@@ -33904,6 +33956,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 17,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "catsanddo"
@@ -33916,6 +33969,7 @@
             "j": 3,
             "hit": 0,
             "lookups": 18,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "sanddo"
@@ -33928,6 +33982,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 19,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "anddo"
@@ -33940,6 +33995,7 @@
             "j": 7,
             "hit": 0,
             "lookups": 20,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "do"
@@ -33952,6 +34008,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 21,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "catsanddog"
@@ -33964,6 +34021,7 @@
             "j": 3,
             "hit": 0,
             "lookups": 22,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "sanddog"
@@ -33976,6 +34034,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 23,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 0,
             "bars": [1, 1, 1, 0, 0],
             "piece": "anddog"
@@ -33988,6 +34047,7 @@
             "j": 7,
             "hit": 1,
             "lookups": 24,
+            "can": [true, false, false, true, true, false, false, true, false, false, true],
             "low": 0,
             "bars": [1, 1, 1, 0, 2],
             "piece": "dog"
@@ -34000,6 +34060,7 @@
             "j": -1,
             "hit": 0,
             "lookups": 24,
+            "can": [true, false, false, true, true, false, false, true, false, false, true],
             "low": 0,
             "bars": [1, 1, 1, 0, 1],
             "piece": ""
@@ -34014,6 +34075,7 @@
             "j": -1,
             "hit": 0,
             "lookups": 0,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [0, 0, 0, 0, 0],
             "piece": ""
@@ -34026,6 +34088,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 1,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [0, 0, 0, 0, 0],
             "piece": "c"
@@ -34038,6 +34101,7 @@
             "j": 0,
             "hit": 0,
             "lookups": 2,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [0, 0, 0, 0, 0],
             "piece": "ca"
@@ -34050,6 +34114,7 @@
             "j": 0,
             "hit": 1,
             "lookups": 3,
+            "can": [true, false, false, true, false, false, false, false, false, false, false],
             "low": 0,
             "bars": [2, 0, 0, 0, 0],
             "piece": "cat"
@@ -34062,6 +34127,7 @@
             "j": 0,
             "hit": 1,
             "lookups": 4,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 0,
             "bars": [1, 2, 0, 0, 0],
             "piece": "cats"
@@ -34074,6 +34140,7 @@
             "j": 3,
             "hit": 0,
             "lookups": 5,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 1,
             "bars": [1, 1, 0, 0, 0],
             "piece": "sa"
@@ -34086,6 +34153,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 6,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 1,
             "bars": [1, 1, 0, 0, 0],
             "piece": "a"
@@ -34098,6 +34166,7 @@
             "j": 3,
             "hit": 0,
             "lookups": 7,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 2,
             "bars": [1, 1, 0, 0, 0],
             "piece": "san"
@@ -34110,6 +34179,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 8,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "low": 2,
             "bars": [1, 1, 0, 0, 0],
             "piece": "an"
@@ -34122,6 +34192,7 @@
             "j": 3,
             "hit": 1,
             "lookups": 9,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 3,
             "bars": [1, 1, 2, 0, 0],
             "piece": "sand"
@@ -34134,6 +34205,7 @@
             "j": 4,
             "hit": 0,
             "lookups": 10,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 4,
             "bars": [1, 1, 1, 0, 0],
             "piece": "andd"
@@ -34146,6 +34218,7 @@
             "j": 7,
             "hit": 0,
             "lookups": 11,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 4,
             "bars": [1, 1, 1, 0, 0],
             "piece": "d"
@@ -34158,6 +34231,7 @@
             "j": 7,
             "hit": 0,
             "lookups": 12,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "low": 5,
             "bars": [1, 1, 1, 0, 0],
             "piece": "do"
@@ -34170,6 +34244,7 @@
             "j": 7,
             "hit": 1,
             "lookups": 13,
+            "can": [true, false, false, true, true, false, false, true, false, false, true],
             "low": 6,
             "bars": [1, 1, 1, 0, 2],
             "piece": "dog"
@@ -34182,6 +34257,7 @@
             "j": -1,
             "hit": 0,
             "lookups": 13,
+            "can": [true, false, false, true, true, false, false, true, false, false, true],
             "low": 0,
             "bars": [1, 1, 1, 0, 1],
             "piece": ""
@@ -34196,6 +34272,7 @@
             "i": -1,
             "miss": 0,
             "letters": 0,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "at": -1,
             "path": []
           },
@@ -34207,6 +34284,7 @@
             "i": 0,
             "miss": 0,
             "letters": 1,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "at": 1,
             "path": [0, 1]
           },
@@ -34218,6 +34296,7 @@
             "i": 1,
             "miss": 0,
             "letters": 2,
+            "can": [true, false, false, false, false, false, false, false, false, false, false],
             "at": 2,
             "path": [0, 1, 2]
           },
@@ -34229,6 +34308,7 @@
             "i": 2,
             "miss": 0,
             "letters": 3,
+            "can": [true, false, false, true, false, false, false, false, false, false, false],
             "at": 3,
             "path": [0, 1, 2, 3]
           },
@@ -34240,6 +34320,7 @@
             "i": 3,
             "miss": 0,
             "letters": 4,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "at": 4,
             "path": [0, 1, 2, 3, 4]
           },
@@ -34251,6 +34332,7 @@
             "i": 4,
             "miss": 1,
             "letters": 5,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "at": 4,
             "path": [0, 1, 2, 3, 4]
           },
@@ -34262,6 +34344,7 @@
             "i": 3,
             "miss": 0,
             "letters": 6,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "at": 8,
             "path": [0, 8]
           },
@@ -34273,6 +34356,7 @@
             "i": 4,
             "miss": 0,
             "letters": 7,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "at": 9,
             "path": [0, 8, 9]
           },
@@ -34284,6 +34368,7 @@
             "i": 5,
             "miss": 0,
             "letters": 8,
+            "can": [true, false, false, true, true, false, false, false, false, false, false],
             "at": 10,
             "path": [0, 8, 9, 10]
           },
@@ -34295,6 +34380,7 @@
             "i": 6,
             "miss": 0,
             "letters": 9,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 11,
             "path": [0, 8, 9, 10, 11]
           },
@@ -34306,6 +34392,7 @@
             "i": 7,
             "miss": 1,
             "letters": 10,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 11,
             "path": [0, 8, 9, 10, 11]
           },
@@ -34317,6 +34404,7 @@
             "i": 4,
             "miss": 0,
             "letters": 11,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 5,
             "path": [0, 5]
           },
@@ -34328,6 +34416,7 @@
             "i": 5,
             "miss": 0,
             "letters": 12,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 6,
             "path": [0, 5, 6]
           },
@@ -34339,6 +34428,7 @@
             "i": 6,
             "miss": 0,
             "letters": 13,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 7,
             "path": [0, 5, 6, 7]
           },
@@ -34350,6 +34440,7 @@
             "i": 7,
             "miss": 1,
             "letters": 14,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 7,
             "path": [0, 5, 6, 7]
           },
@@ -34361,6 +34452,7 @@
             "i": 7,
             "miss": 0,
             "letters": 15,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 12,
             "path": [0, 12]
           },
@@ -34372,6 +34464,7 @@
             "i": 8,
             "miss": 0,
             "letters": 16,
+            "can": [true, false, false, true, true, false, false, true, false, false, false],
             "at": 13,
             "path": [0, 12, 13]
           },
@@ -34383,6 +34476,7 @@
             "i": 9,
             "miss": 0,
             "letters": 17,
+            "can": [true, false, false, true, true, false, false, true, false, false, true],
             "at": 14,
             "path": [0, 12, 13, 14]
           },
@@ -34394,6 +34488,7 @@
             "i": -1,
             "miss": 0,
             "letters": 17,
+            "can": [true, false, false, true, true, false, false, true, false, false, true],
             "at": -1,
             "path": []
           }
@@ -34908,7 +35003,13 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 20, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "wb-brute", "lineExpr": "dataTable('wb_brute', frame, 'line')", "callsExpr": "dataTable('wb_brute', frame, 'calls')", "callEntryLine": 4},
+          "codeRef": {
+            "file": "wb-brute",
+            "lineExpr": "dataTable('wb_brute', frame, 'line')",
+            "codeNames": {"s": "'aaaab'", "words": "['a', 'aa']"},
+            "callsExpr": "dataTable('wb_brute', frame, 'calls')",
+            "callEntryLine": 4
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -34997,7 +35098,13 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 13, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "wb-memo", "lineExpr": "dataTable('wb_memo', frame, 'line')", "callsExpr": "dataTable('wb_memo', frame, 'calls')", "callEntryLine": 8},
+          "codeRef": {
+            "file": "wb-memo",
+            "lineExpr": "dataTable('wb_memo', frame, 'line')",
+            "codeNames": {"s": "'aaaab'", "words": "['a', 'aa']"},
+            "callsExpr": "dataTable('wb_memo', frame, 'calls')",
+            "callEntryLine": 8
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -35235,7 +35342,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 25, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "wb", "lineExpr": "dataTable('wb_table', frame, 'line')"},
+          "codeRef": {
+            "file": "wb",
+            "lineExpr": "dataTable('wb_table', frame, 'line')",
+            "codeNames": {"s": "'catsanddog'", "words": "['cat', 'cats', 'and', 'sand', 'dog']", "ok": "dataTable('wb_table', frame, 'can')"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -35381,7 +35492,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 14, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "wb-longest", "lineExpr": "dataTable('wb_longest', frame, 'line')"},
+          "codeRef": {
+            "file": "wb-longest",
+            "lineExpr": "dataTable('wb_longest', frame, 'line')",
+            "codeNames": {"s": "'catsanddog'", "words": "['cat', 'cats', 'and', 'sand', 'dog']", "ok": "dataTable('wb_longest', frame, 'can')"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -35527,7 +35642,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 18, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "wb-trie", "lineExpr": "dataTable('wb_trie_run', frame, 'line')"},
+          "codeRef": {
+            "file": "wb-trie",
+            "lineExpr": "dataTable('wb_trie_run', frame, 'line')",
+            "codeNames": {"s": "'catsanddog'", "words": "['cat', 'cats', 'and', 'sand', 'dog']", "ok": "dataTable('wb_trie_run', frame, 'can')"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -35634,7 +35753,13 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 12, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "wb-all", "lineExpr": "dataTable('wb_all', frame, 'line')", "callsExpr": "dataTable('wb_all', frame, 'calls')", "callEntryLine": 8},
+          "codeRef": {
+            "file": "wb-all",
+            "lineExpr": "dataTable('wb_all', frame, 'line')",
+            "codeNames": {"s": "'catsanddog'", "words": "['cat', 'cats', 'and', 'sand', 'dog']"},
+            "callsExpr": "dataTable('wb_all', frame, 'calls')",
+            "callEntryLine": 8
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}

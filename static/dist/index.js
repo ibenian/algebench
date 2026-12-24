@@ -38104,7 +38104,7 @@ function illustrationPresetTopic(preset, path, ask) {
 * translated into a math.js expression over the step's trace table (each name becomes that column at the
 * current frame) and then evaluated in the sandbox like any lesson expression, with WATCH_SCOPE: the few helpers that
 * give it Python's meaning where math.js's differs (truthiness and short-circuit `and` / `or`, `==` on strings and
-* lists, `is None`, negative and nested indexing, `dict.get`). Pure, so it is testable.
+* lists, `is None`, negative and nested indexing, slices, `dict.get`). Pure, so it is testable.
 */
 /** Why a selection can't be watched, in words for the reader. */
 var WatchError = class extends Error {};
@@ -38134,7 +38134,8 @@ var OPS = [
 	"}",
 	",",
 	"=",
-	"."
+	".",
+	":"
 ];
 function tokenize(src) {
 	const out = [];
@@ -38225,6 +38226,17 @@ function pyAt(seq, key) {
 	if (isDict(s) && String(k) in s) return s[String(k)];
 	throw new Error("not subscriptable");
 }
+/** Python's `seq[start:stop:step]` of a list or a string: a bound left out is null, one past the end stops there. */
+function pySlice(seq, start, stop, step) {
+	const s = plain$2(seq), by = step === null ? 1 : Number(step);
+	if (!Array.isArray(s) && typeof s !== "string") throw new Error("not sliceable");
+	if (![start, stop].every((v) => v === null || Number.isInteger(v)) || !Number.isInteger(by) || !by) throw new Error("slice bounds must be whole numbers");
+	const n = s.length, low = by > 0 ? 0 : -1, high = by > 0 ? n : n - 1;
+	const bound = (v, none) => v === null ? none : Math.max(low, Math.min(high, v < 0 ? v + n : v));
+	const from = bound(start, by > 0 ? low : high), to = bound(stop, by > 0 ? high : low), out = [];
+	for (let i = from; by > 0 ? i < to : i > to; i += by) out.push(s[i]);
+	return typeof s === "string" ? out.join("") : out;
+}
 /** Python's `x in c`: a dict's key, a list's item, a substring. A dict the run records as its list of keys is that
 *  list (keyIndex matches a key as the lesson's dicts do, tuples too). */
 function pyIn(container, x) {
@@ -38260,6 +38272,7 @@ var WATCH_SCOPE = {
 	pyTruth,
 	pyEq,
 	pyAt,
+	pySlice,
 	pyLen,
 	pyGet,
 	pyIn,
@@ -38350,9 +38363,13 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 		for (;;) {
 			if (isOp("[")) {
 				k++;
-				const i = or();
+				const parts = [isOp(":") ? "null" : or()];
+				while (isOp(":") && parts.length < 3) {
+					k++;
+					parts.push(isOp(":") || isOp("]") ? "null" : or());
+				}
 				expect("]");
-				e = `pyAt(${e}, ${i})`;
+				e = parts.length === 1 ? `pyAt(${e}, ${parts[0]})` : `pySlice(${e}, ${parts[0]}, ${parts[1]}, ${parts[2] ?? "null"})`;
 				continue;
 			}
 			if (isOp(".")) {

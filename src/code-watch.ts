@@ -4,7 +4,7 @@
  * translated into a math.js expression over the step's trace table (each name becomes that column at the
  * current frame) and then evaluated in the sandbox like any lesson expression, with WATCH_SCOPE: the few helpers that
  * give it Python's meaning where math.js's differs (truthiness and short-circuit `and` / `or`, `==` on strings and
- * lists, `is None`, negative and nested indexing, `dict.get`). Pure, so it is testable.
+ * lists, `is None`, negative and nested indexing, slices, `dict.get`). Pure, so it is testable.
  */
 
 import { keyIndex } from '/objects/dict-keys.js';
@@ -19,7 +19,7 @@ export class PendingCall extends Error {}
 
 type Tok = { kind: 'num' | 'str' | 'name' | 'op'; text: string };
 
-const OPS = ['**', '//', '==', '!=', '<=', '>=', '+', '-', '*', '/', '%', '<', '>', '(', ')', '[', ']', '{', '}', ',', '=', '.'];
+const OPS = ['**', '//', '==', '!=', '<=', '>=', '+', '-', '*', '/', '%', '<', '>', '(', ')', '[', ']', '{', '}', ',', '=', '.', ':'];
 
 function tokenize(src: string): Tok[] {
     const out: Tok[] = [];
@@ -91,6 +91,19 @@ function pyAt(seq: unknown, key: unknown): unknown {
     throw new Error('not subscriptable');
 }
 
+/** Python's `seq[start:stop:step]` of a list or a string: a bound left out is null, one past the end stops there. */
+function pySlice(seq: unknown, start: unknown, stop: unknown, step: unknown): unknown {
+    const s = plain(seq), by = step === null ? 1 : Number(step);
+    if (!Array.isArray(s) && typeof s !== 'string') throw new Error('not sliceable');
+    if (![start, stop].every(v => v === null || Number.isInteger(v)) || !Number.isInteger(by) || !by) throw new Error('slice bounds must be whole numbers');
+    // Going back, the bounds run from the last item to one before the first.
+    const n = s.length, low = by > 0 ? 0 : -1, high = by > 0 ? n : n - 1;
+    const bound = (v: unknown, none: number) => v === null ? none : Math.max(low, Math.min(high, (v as number) < 0 ? (v as number) + n : (v as number)));
+    const from = bound(start, by > 0 ? low : high), to = bound(stop, by > 0 ? high : low), out: unknown[] = [];
+    for (let i = from; by > 0 ? i < to : i > to; i += by) out.push(s[i]);
+    return typeof s === 'string' ? out.join('') : out;
+}
+
 /** Python's `x in c`: a dict's key, a list's item, a substring. A dict the run records as its list of keys is that
  *  list (keyIndex matches a key as the lesson's dicts do, tuples too). */
 function pyIn(container: unknown, x: unknown): boolean {
@@ -123,7 +136,7 @@ function pyAttr(obj: unknown, name: unknown): unknown {
 
 /** The helpers watch expressions call: given to the evaluator with them (code-panel.ts), never to a lesson's own. */
 export const WATCH_SCOPE = {
-    pyTruth, pyEq, pyAt, pyLen, pyGet, pyIn, pyAttr,
+    pyTruth, pyEq, pyAt, pySlice, pyLen, pyGet, pyIn, pyAttr,
     pyCall: (call: unknown): never => { throw new PendingCall(`${String(call)} has not returned yet`); },
     pyIsNone: (v: unknown) => plain(v) === null || plain(v) === undefined,
 } as const;
@@ -189,7 +202,15 @@ export function watchExpr(python: string, table: string, names: readonly string[
     function postfix(): string {
         let e = atom();
         for (;;) {
-            if (isOp('[')) { k++;const i = or();expect(']');e = `pyAt(${e}, ${i})`;continue; }
+            if (isOp('[')) {
+                k++;
+                // `[i]`, or a slice: up to three parts between colons, any of them left out.
+                const parts = [isOp(':') ? 'null' : or()];
+                while (isOp(':') && parts.length < 3) { k++;parts.push(isOp(':') || isOp(']') ? 'null' : or()); }
+                expect(']');
+                e = parts.length === 1 ? `pyAt(${e}, ${parts[0]})` : `pySlice(${e}, ${parts[0]}, ${parts[1]}, ${parts[2] ?? 'null'})`;
+                continue;
+            }
             if (isOp('.')) {
                 // A dict's get(key, default); any other method or attribute isn't something a run records.
                 const name = toks[k + 1];
