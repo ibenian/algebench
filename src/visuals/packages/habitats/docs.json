@@ -6,6 +6,7 @@
       "description": "Generate the drum, walker and interior. Sample the promenade in metres for a position, inward normal and forward tangent.",
       "example": "scenes/rotating-habitat.json",
       "coordinates": "Metres, origin at the hub, spin about Z with isotropic scaling. Floor R from 20 to 1000 m, shell R + 10 m, end faces at z = ±25 m.",
+      "multiDisk": "The alternative stack adapter reads disk_a_rim through disk_c_rim as animated XYZ floor markers and matching _freight cylinders for depot extents. Without a declared _freight cylinder, a visible _floor_1 and _rim show a single hoop with only the Walker camera. Each _walker drives its own camera. The spine_carrier drives both the elevator and its observation camera. Each disk uses its own _car position for radial transport. Distances are in metres along the shared Z axis.",
       "required": {
         "hull_shell": "Visible cylindrical hull. Removing it hides the visual controls.",
         "strut_e_top": "Visible animated axial strut at radius R. Its centre in the XY plane determines radius and rotation."

@@ -1,3 +1,4 @@
+import { stackTemplate } from "/visuals/adapters/stack.js";
 import {
   freightRail,
   rotatingDepot,
@@ -20,12 +21,15 @@ type Ring = keyof typeof rings;
 // Connect AlgeBench lesson roles to a procedural model without exposing the
 // lesson, browser or viewer to the asset library.
 export function drumTemplate(): Template {
+  const stack = stackTemplate();
   const assets = new Map<Ring, ReturnType<typeof rotatingDrum>>();
   let railway: ReturnType<typeof freightRail> | undefined;
   let terminal: ReturnType<typeof rotatingTerminal> | undefined;
   let cargo: ReturnType<typeof rotatingDepot> | undefined;
   return {
-    mount({ declares, mesh, position, trajectory, unit }, surfaces) {
+    mount(bindings, surfaces) {
+      const { declares, mesh, position, trajectory, unit } = bindings;
+      if (declares("disk_a_rim")) return stack.mount(bindings, surfaces);
       if (!declares("hull_shell") || !declares("strut_e_top")) return;
       const levels: Ring[] = [];
       for (const level of ["middle", "inner"] as const) {
@@ -361,6 +365,7 @@ export function drumTemplate(): Template {
       return objects;
     },
     dispose: () => {
+      stack.dispose?.();
       for (const asset of assets.values()) asset.dispose();
       assets.clear();
       railway?.dispose();

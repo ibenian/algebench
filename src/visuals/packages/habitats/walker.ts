@@ -18,16 +18,21 @@ export function suitedWalker(box: BufferGeometry, material: Material) {
       transparent: true,
       depthWrite: false,
       vertexShader: `
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
         varying vec2 foot;
         void main() {
           foot = uv - 0.5;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+          #include <logdepthbuf_vertex>
         }`,
       fragmentShader: `
+        #include <logdepthbuf_pars_fragment>
         varying vec2 foot;
         void main() {
           vec2 p = vec2(foot.x, abs(foot.y) - 0.094);
           float shade = 0.54 * exp(-82. * dot(p,p)) + 0.28 * exp(-24. * dot(foot,foot));
+          #include <logdepthbuf_fragment>
           gl_FragColor = vec4(0.,0.,0.,shade);
         }`,
     }),

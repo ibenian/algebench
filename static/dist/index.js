@@ -334,7 +334,21 @@ var boundTableReader = createBoundTableReader(tableEpoch);
 var tableExpressions = /* @__PURE__ */ new Map();
 var exprState = state;
 var _mathjs = math.create(math.all);
+var spins = /* @__PURE__ */ new Map();
+function spinPhase(channel, rpm, time) {
+	if (!Number.isInteger(channel) || channel < 0 || channel >= 64 || !Number.isFinite(rpm) || !Number.isFinite(time)) return NaN;
+	const last = spins.get(channel);
+	const rad = Math.PI / 30;
+	const angle = !last || time < last.time ? time * rpm * rad : last.angle + (time - last.time) * last.rpm * rad;
+	spins.set(channel, {
+		time,
+		angle,
+		rpm
+	});
+	return angle;
+}
 var _MATHJS_EXTENSIONS = {
+	spinPhase,
 	arrayValues,
 	arrayResult,
 	arrayCount,
@@ -494,6 +508,7 @@ async function importDomains(importList) {
 	}
 }
 function setActiveSceneFunctions(scene) {
+	spins.clear();
 	exprState.activeSceneExprFunctions = {};
 	exprState.activeSceneFunctionDefs = [];
 	const defs = scene && Array.isArray(scene.functions) ? scene.functions : [];
@@ -8371,13 +8386,17 @@ var shade = (shader) => {
     #endif`).replace("#include <tonemapping_fragment>", `vec3 film = ACESFilmicToneMapping(max(gl_FragColor.rgb, vec3(0.0)));
     gl_FragColor.rgb = pow(film, vec3(1.0/2.2));`);
 };
-function surfaceLibrary() {
-	const environment = { value: null };
+function surfaceLibrary(originZ = 0, shared = {
+	environment: { value: null },
+	textures: /* @__PURE__ */ new Map()
+}) {
+	const { environment, textures } = shared;
 	const compile = (shader, renderer) => {
 		shader.uniforms.reflectionSky = environment;
+		shader.uniforms.originZ = { value: originZ };
+		shader.vertexShader = "uniform float originZ;\n" + shader.vertexShader;
 		shade(shader, renderer);
 	};
-	const textures = /* @__PURE__ */ new Map();
 	function map(name, paint) {
 		const existing = textures.get(name);
 		if (existing) return existing;
@@ -8402,6 +8421,7 @@ function surfaceLibrary() {
 		return material;
 	}
 	return {
+		atZ: (z) => surfaceLibrary(z, shared),
 		environment,
 		paintedMetal: () => {
 			const material = new THREE.MeshPhongMaterial({
@@ -8569,6 +8589,9 @@ function createBloom() {
 	};
 }
 // src/visuals/core/flight.ts
+function detailPixelScale(bufferHeight, pixelRatio, projectionY, parallel, unit) {
+	return .5 * (bufferHeight / pixelRatio) * Math.abs(projectionY) * (parallel ? unit : 1);
+}
 function cameraChoices(visible) {
 	const owners = visible.filter((o) => o.flight);
 	return owners.flatMap((owner) => {
@@ -8677,7 +8700,10 @@ function createViewer(environment) {
 		world,
 		renderer() {
 			if (!renderer) {
-				renderer = new THREE.WebGLRenderer({ antialias: true });
+				renderer = new THREE.WebGLRenderer({
+					antialias: true,
+					logarithmicDepthBuffer: true
+				});
 				renderer.shadowMap.enabled = true;
 				renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 			}
@@ -8773,6 +8799,7 @@ function mountViewer({ state, unit }, objects, assets) {
 		};
 	}
 	const focus = new THREE.Vector3();
+	const eye = new THREE.Vector3();
 	const models = new THREE.Group();
 	models.scale.setScalar(unit);
 	world.add(models);
@@ -8781,14 +8808,14 @@ function mountViewer({ state, unit }, objects, assets) {
 	let candidates = [];
 	let route;
 	let preset;
-	let flight = false, progress = 0, last = 0, offset = 0, yaw = 0, pitch = 0;
+	let flight = false, progress = 0, last = 0, offset = 0, previousOffset = 0, yaw = 0, pitch = 0;
 	const camera = new THREE.PerspectiveCamera(), saved = new THREE.Camera();
 	const keys = /* @__PURE__ */ new Set();
 	const cameras = flightPanel(panel, (owner, view) => {
 		route = owner;
 		preset = view;
 		keys.clear();
-		offset = view.distance ?? 0;
+		previousOffset = offset = view.distance ?? 0;
 		yaw = view.yaw ?? 0;
 		pitch = view.pitch ?? 0;
 	});
@@ -8893,6 +8920,7 @@ function mountViewer({ state, unit }, objects, assets) {
 	};
 	const before = scene.onBeforeRender, after = scene.onAfterRender;
 	let changed = false;
+	let scienceLayers;
 	scene.onBeforeRender = function(...args) {
 		before.apply(this, args);
 		state.visualCamera = null;
@@ -8947,11 +8975,13 @@ function mountViewer({ state, unit }, objects, assets) {
 		progress = !realistic ? exitProgress * blend : THREE.MathUtils.clamp(progress + dt * (flight ? 1 : -1) * .55, 0, 1);
 		for (const object of visible) object.update(object === route ? progress : 0);
 		fit.disabled = progress > 0;
-		const message = flight ? "W/S or scroll · Drag to look · Esc to exit" : preferredXRay ? visible.find((o) => o.xrayHint)?.xrayHint ?? "" : "";
+		const message = flight ? preset?.hint?.() ?? "W/S or scroll · Drag to look · Esc to exit" : preferredXRay ? visible.find((o) => o.xrayHint)?.xrayHint ?? "" : "";
 		if (hint.textContent !== message) hint.textContent = message;
 		if (progress > 0 && route && preset) {
 			offset += (Number(keys.has("w")) - Number(keys.has("s"))) * dt * 6;
 			yaw += (Number(keys.has("d")) - Number(keys.has("a"))) * dt;
+			if (preset.constrain) offset = preset.constrain(offset, previousOffset);
+			previousOffset = offset;
 			const frame = preset.path(offset);
 			route.root.updateWorldMatrix(true, false);
 			const matrix = route.root.matrixWorld;
@@ -8980,11 +9010,17 @@ function mountViewer({ state, unit }, objects, assets) {
 			source.matrixWorldInverse.copy(camera.matrixWorldInverse);
 			source.projectionMatrix.copy(camera.projectionMatrix);
 		}
+		if (opacity === 0) return;
 		camera.matrixAutoUpdate = false;
 		camera.matrix.copy(source.matrixWorld);
 		camera.matrixWorldNeedsUpdate = true;
 		camera.projectionMatrix.copy(source.projectionMatrix);
 		assets.illuminate(visible.find((o) => o.sky)?.sky, renderer, source, state.mainDirLight ?? void 0, w, h);
+		eye.setFromMatrixPosition(source.matrixWorld).divideScalar(unit);
+		const projection = source.projectionMatrix.elements;
+		const parallel = projection[15] === 1;
+		const pixelScale = detailPixelScale(h, state.renderer?.getPixelRatio() ?? 1, projection[5] ?? 1, parallel, unit);
+		for (const object of visible) object.detail?.(eye.x, eye.y, eye.z, pixelScale, parallel);
 		models.updateMatrixWorld(true);
 		const interior = progress > .95 && preset?.interior;
 		models.traverseVisible((mesh) => {
@@ -8995,7 +9031,6 @@ function mountViewer({ state, unit }, objects, assets) {
 		const shadowBounds = modelBounds(visible);
 		const extent = Math.max(unit, shadowBounds.radius);
 		focus.copy(state.controls?.target ?? shadowBounds.center);
-		const projection = source.projectionMatrix.elements;
 		let radius = detailRadius(extent, unit, source.position.distanceTo(focus), projection[0] ?? 1, projection[5] ?? 1, projection[15] === 1);
 		if (radius >= extent) focus.copy(shadowBounds.center);
 		const reach = interior ? 32 : 90;
@@ -9009,8 +9044,16 @@ function mountViewer({ state, unit }, objects, assets) {
 		renderer.render(world, camera);
 		assets.bloom(w, h);
 		camera.matrixAutoUpdate = true;
+		if (opacity === 1) {
+			scienceLayers = source.layers.mask;
+			source.layers.disableAll();
+		}
 	};
 	scene.onAfterRender = function(...args) {
+		if (scienceLayers !== void 0) {
+			args[2].layers.mask = scienceLayers;
+			scienceLayers = void 0;
+		}
 		if (changed) {
 			const source = args[2];
 			source.matrixWorld.copy(saved.matrixWorld);

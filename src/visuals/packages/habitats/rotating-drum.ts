@@ -10,7 +10,7 @@ export function rotatingDrum(
   options?: Parameters<typeof drum>[2],
 ) {
   const models = variantCache(
-    3,
+    options?.stacked ? 1 : 3,
     (radius: number) => drum(radius, surfaces, options),
     (model) => release(model.root),
   );
@@ -42,6 +42,9 @@ export function rotatingDrum(
       model.ports.visible = showPorts;
       model.deck.visible = interior > 0.35;
       model.windows.visible = interior < 0.8;
+    },
+    detail(x: number, y: number, z: number) {
+      model?.detail(x, y, z);
     },
     dispose: models.dispose,
   };
