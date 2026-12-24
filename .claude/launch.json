@@ -10,6 +10,7 @@
         "5738",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5738,
@@ -24,6 +25,7 @@
         "5737",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5737,
@@ -35,6 +37,7 @@
       "runtimeArgs": [
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5743,
@@ -49,6 +52,7 @@
         "5752",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5752,
@@ -64,6 +68,7 @@
         "--port",
         "5741",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5741
@@ -75,6 +80,7 @@
         "scenes/artemis-ii-mission-simulation.json",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 8785,
@@ -89,6 +95,7 @@
         "5754",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5754,
@@ -103,6 +110,7 @@
         "5731",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5731
@@ -114,6 +122,7 @@
         "scenes/atmospheric-entry-physics.json",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5732
@@ -127,6 +136,7 @@
         "5733",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5733
@@ -140,6 +150,7 @@
         "5734",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5734
@@ -153,6 +164,7 @@
         "5735",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5735
@@ -166,6 +178,7 @@
         "5736",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5736
@@ -212,6 +225,7 @@
         "--port",
         "5751",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5751,
@@ -226,6 +240,7 @@
         "5753",
         "--server-only",
         "--debug",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5753,
@@ -240,6 +255,7 @@
         "5761",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5761,
@@ -254,6 +270,7 @@
         "5762",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5762,
@@ -268,6 +285,7 @@
         "5755",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5755,
@@ -282,6 +300,7 @@
         "5763",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5763,
@@ -296,6 +315,7 @@
         "5764",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5764,
@@ -310,6 +330,7 @@
         "5765",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5765,
@@ -324,6 +345,7 @@
         "5766",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5766,
@@ -338,6 +360,7 @@
         "5767",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5767,
@@ -352,6 +375,7 @@
         "5768",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5768,
@@ -366,6 +390,7 @@
         "5769",
         "--debug",
         "--server-only",
+        "--live-voice",
         "--skip-tour"
       ],
       "port": 5769,
