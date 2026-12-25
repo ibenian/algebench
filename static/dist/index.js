@@ -48973,10 +48973,24 @@ function roleConfig(role) {
 		style: typeof p.style === "string" ? p.style.slice(0, 300) : role.style ?? ""
 	};
 }
-/** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
+/** The name a ready-made role's participant goes by: the learner's for it, else its label. */
+var roleName = (role) => {
+	const name = read(() => localStorage, PREFS_KEY, {})[role.id]?.name;
+	return typeof name === "string" && name.trim().slice(0, 32) || role.label;
+};
+/** `base`, or with a number when someone in the session (but `except`) has it: "Skeptic", then "Skeptic 2". */
+function freeName(base, except = "") {
+	let name = base;
+	for (let n = 2; nameTaken(name, [], except); n++) name = `${base.slice(0, 29).trim()} ${n}`;
+	return name;
+}
+/** Remember the learner's configuration for a role, its name included (left out: as it was): only what differs from
+*  its defaults (all of it the defaults: forgotten). */
 function saveRoleConfig(role, cfg) {
 	const prefs = read(() => localStorage, PREFS_KEY, {});
 	const diff = {};
+	const name = (cfg.name ?? prefs[role.id]?.name ?? "").trim().slice(0, 32);
+	if (name && name !== role.label) diff.name = name;
 	if (cfg.character !== role.character) diff.character = cfg.character;
 	if (cfg.voice !== role.voice) diff.voice = cfg.voice;
 	if (cfg.mode !== role.mode) diff.mode = cfg.mode;
@@ -49028,7 +49042,7 @@ function idFromName(name) {
 	return id && !RESERVED$1.has(id) ? id : "custom";
 }
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
-var isDefault = (role, cfg) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode && (cfg.style ?? "").trim() === (role.style ?? "");
+var isDefault = (role, cfg) => (cfg.name || role.label) === role.label && cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode && (cfg.style ?? "").trim() === (role.style ?? "");
 var session = read(() => sessionStorage, SESSION_KEY, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
 var connectedVoice = "";
 var connectedCharacter = "";
@@ -49094,23 +49108,25 @@ function changed() {
 }
 /** Who is in the session, in the order they joined. */
 var participants = () => session.map((p) => ({ ...p }));
+/** The roles whose labels a participant in `role` can't go by: all but its own (a Skeptic may be called that). */
+var otherRoles = (role, all) => all.filter((r) => r.custom || r.id !== role);
 /** Invite a participant in `role`, configured as `cfg`. Its id is the role's (with a number when the role is there
-*  already), the name its role's label. A custom role's participant is `who`: the learner's name (its id made from
-*  it) and emoji. Null when the session is full, or a custom one has no name. */
+*  already); its name is the learner's (`who`), else what they call that role, else the role's label. A custom role's
+*  participant is `who` altogether: its name (its id made from it) and emoji. Null when the session is full, the name
+*  is taken, or a custom one has none. */
 function invite(role, cfg, who) {
 	if (session.length >= 4) return null;
-	const own = role.custom ? (who?.name ?? "").trim().slice(0, 32) : "";
-	if (role.custom && (!own || nameTaken(own, roles ?? []))) return null;
+	const given = (who?.name ?? "").trim().slice(0, 32), own = role.custom ? given : "";
+	if (role.custom && !given || given && nameTaken(given, otherRoles(role.id, roles ?? []))) return null;
 	const base = own ? idFromName(own) : role.id;
 	const taken = new Set(session.map((p) => p.id));
 	let id = base, n = 2;
 	while (taken.has(id)) id = `${base.slice(0, 20)}-${n++}`;
-	const label = own || role.label;
 	const used = new Set(session.map((p) => p.hue));
 	const p = {
 		id,
 		role: role.id,
-		name: own || (n > 2 ? `${label} ${n - 1}` : label),
+		name: given || freeName(roleName(role)),
 		emoji: own ? who?.emoji || role.emoji : role.emoji,
 		hue: HUES.find((h) => !used.has(h)) ?? HUES[session.length % HUES.length],
 		...cfg,
@@ -49121,14 +49137,14 @@ function invite(role, cfg, who) {
 	changed();
 	return { ...p };
 }
-/** Change an invited participant's configuration: how it sounds, its attitude and (a custom one's) its name and
+/** Change an invited participant's configuration: how it sounds, its attitude, its name and (a custom one's)
 *  emoji. Its id, role and colour stay, so what it said keeps its attribution. Like muting, it changes what is
 *  generated and spoken next; a replay plays as it was. Null when there is no such participant or the name is taken. */
 function update$1(id, cfg, who, roleList = roles ?? []) {
 	const p = session.find((x) => x.id === id);
 	if (!p) return null;
 	const name = who?.name.trim().slice(0, 32);
-	if (who && (!name || nameTaken(name, roleList, id))) return null;
+	if (who && (!name || nameTaken(name, otherRoles(p.role, roleList), id))) return null;
 	const next = {
 		...p,
 		character: cfg.character,
@@ -77014,7 +77030,7 @@ async function greet(p) {
 			topic
 		})).greeting ?? "").trim();
 	} catch {}
-	text ||= `Hi, I'm the ${p.name}. Glad to join you!`;
+	text ||= `Hi, ${p.name} here. Glad to join you!`;
 	const msg = window.addChatMessage?.("assistant", "");
 	if (msg) {
 		const body = msg.querySelector(".msg-body") ?? msg;
@@ -77091,7 +77107,6 @@ function setupInvite() {
 	nameIn.id = "invite-name";
 	nameIn.type = "text";
 	nameIn.maxLength = 32;
-	nameIn.placeholder = "e.g. Cat on the Keyboard";
 	nameIn.autocomplete = "off";
 	let emoji = "";
 	const picker = emojiPicker("✨", (e) => {
@@ -77158,7 +77173,18 @@ function setupInvite() {
 	/** Whether the name in the field is someone else's: a role, another of the learner's own, or in the session. */
 	const isTaken = () => {
 		const mine = savedNow();
-		return nameTaken(nameIn.value, [...roles, ...saved.filter((s) => s.id !== mine?.id).map((s) => ({ label: s.name }))], editing?.id);
+		return nameTaken(nameIn.value, [...otherRoles(role()?.id ?? "", roles), ...saved.filter((s) => s.id !== mine?.id).map((s) => ({ label: s.name }))], editing?.id);
+	};
+	/** The name in the field as a ready-made role's preference: the number that tells two of them apart left out. */
+	const nameToKeep = (r) => {
+		const name = nameIn.value.trim();
+		return [roleName(r), r.label].find((n) => name === freeName(n, editing?.id)) ?? name;
+	};
+	/** The fields that differ between a ready-made role and a custom one: the emoji, and what the name may be. */
+	const paintNaming = (r) => {
+		custom.hidden = false;
+		emojiField.hidden = !r.custom;
+		nameIn.placeholder = r.custom ? "e.g. Cat on the Keyboard" : r.label;
 	};
 	/** Keep one of the learner's own as the fields have it now. */
 	const keep = (id, createdAt) => {
@@ -77181,7 +77207,10 @@ function setupInvite() {
 	});
 	const paintReset = () => {
 		const r = role();
-		reset.hidden = presenterEdit || !r || !!savedNow() || isDefault(r, config());
+		reset.hidden = presenterEdit || !r || !!savedNow() || isDefault(r, r.custom ? config() : {
+			...config(),
+			name: nameToKeep(r)
+		});
 	};
 	/** The role's configuration (the learner's preferences for it, else its defaults) into the fields. */
 	const showRole = () => {
@@ -77193,11 +77222,9 @@ function setupInvite() {
 		}
 		const mine = savedNow(), from = r.custom ? mine ?? draft : null;
 		summary.textContent = mine ? "Your own participant: changes to it are kept" : r.summary;
-		custom.hidden = !r.custom;
-		if (r.custom) {
-			nameIn.value = from?.name ?? "";
-			pickEmoji(from?.emoji || r.emoji);
-		}
+		paintNaming(r);
+		nameIn.value = r.custom ? from?.name ?? "" : freeName(roleName(r));
+		pickEmoji(from?.emoji || r.emoji);
 		paintFull();
 		paintDelete();
 		const cfg = from ?? roleConfig(r);
@@ -77212,11 +77239,9 @@ function setupInvite() {
 	/** A participant being edited, as it is: its configuration, and (a custom one) its name and emoji. */
 	const showParticipant = (p, r) => {
 		summary.textContent = r.summary;
-		custom.hidden = !r.custom;
-		if (r.custom) {
-			nameIn.value = p.name;
-			pickEmoji(p.emoji || r.emoji);
-		}
+		paintNaming(r);
+		nameIn.value = p.name;
+		pickEmoji(p.emoji || r.emoji);
 		setCharacter(p.character);
 		voiceSel.value = p.voice;
 		modeSel.value = p.mode;
@@ -77237,7 +77262,10 @@ function setupInvite() {
 					keep(mine.id, mine.createdAt);
 					paintOptions();
 				}
-			} else if (!r.custom) saveRoleConfig(r, config());
+			} else if (!r.custom) saveRoleConfig(r, {
+				...config(),
+				name: isTaken() ? roleName(r) : nameToKeep(r)
+			});
 		}
 		paintReset();
 	};
@@ -77324,6 +77352,10 @@ function setupInvite() {
 		modeSel.value = r.mode;
 		styleIn.value = r.style ?? "";
 		paintCount();
+		if (!r.custom) {
+			nameIn.value = freeName(r.label, editing?.id);
+			paintFull();
+		}
 		remember();
 	});
 	const fill = async () => {
@@ -77369,11 +77401,11 @@ function setupInvite() {
 	/** Invite is off when the session is full, or a custom participant has no name yet. */
 	const paintFull = () => {
 		const isFull = !editing && !presenterEdit && participants().length >= 4;
-		const custom = !presenterEdit && !!role()?.custom, clash = custom && isTaken();
+		const custom = !presenterEdit && !!role()?.custom, clash = !presenterEdit && isTaken();
 		taken.hidden = !clash;
 		nameIn.setAttribute("aria-invalid", String(clash));
 		full.hidden = !isFull;
-		go.disabled = isFull || custom && (!nameIn.value.trim() || clash);
+		go.disabled = isFull || clash || custom && !nameIn.value.trim();
 	};
 	nameIn.addEventListener("input", () => {
 		const was = taken.hidden;
@@ -77488,8 +77520,11 @@ function setupInvite() {
 			name: nameIn.value.trim(),
 			emoji,
 			saved: savedId
-		} : void 0;
-		if (r.custom && (!who?.name || isTaken())) {
+		} : {
+			name: nameIn.value.trim() || freeName(r.label, editing?.id),
+			emoji: ""
+		};
+		if (!who.name || isTaken()) {
 			nameIn.focus();
 			return;
 		}
@@ -77503,7 +77538,7 @@ function setupInvite() {
 			return;
 		}
 		const from = anchorEl, joined = invite(r, config(), who);
-		if (joined && who) {
+		if (joined && r.custom) {
 			keep(savedId, mine?.createdAt ?? Date.now());
 			if (!mine) {
 				nameIn.value = "";
@@ -77512,7 +77547,7 @@ function setupInvite() {
 		}
 		if (joined) {
 			close();
-			if (who && !mine) draft = null;
+			if (r.custom && !mine) draft = null;
 			from.focus();
 			playChime("join");
 			greet(joined);
@@ -77543,6 +77578,11 @@ function setupInvite() {
 		bar.insertBefore(strip, where ?? kg);
 		strip.after(stripBtn);
 	} else toolbar.after(strip);
+	/** The role of one the learner named otherwise, for its tooltip (known once the roles are loaded). */
+	const roleNote = (p) => {
+		const r = roles.find((x) => x.id === p.role);
+		return r && !r.custom && r.label !== p.name ? ` (${r.label})` : "";
+	};
 	const chip = (name, meta, id, hue) => {
 		const c = el$1("span", "participant-chip");
 		c.dataset.speaker = id;
@@ -77592,7 +77632,7 @@ function setupInvite() {
 		if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : " · muted · text only";
 		const items = [el$1("span", "participants-label", "In session"), presenter];
 		for (const p of ps) {
-			const c = chip(`${p.emoji ? `${p.emoji} ` : ""}${p.name}`, `${p.name}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);
+			const c = chip(`${p.emoji ? `${p.emoji} ` : ""}${p.name}`, `${p.name}${roleNote(p)}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);
 			const m = muteButton(p.name, !!p.muted, p.muted ? "it takes part in the next dialogs again" : "left out of the next dialogs, kept in the session", () => setMuted(p.id, !p.muted));
 			c.classList.toggle("muted", !!p.muted);
 			if (p.muted) c.title += " · muted";

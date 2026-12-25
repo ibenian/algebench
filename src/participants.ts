@@ -89,7 +89,7 @@ const isMode = (m: unknown): m is DeliveryMode => m === 'read' || m === 'perform
 
 // ── Role preferences (level 2) ──
 
-type Prefs = Record<string, Partial<RoleConfig>>;
+type Prefs = Record<string, Partial<RoleConfig & {name: string}>>;
 
 /** The longest style, a participant's or the presenter's: a sentence or two (the server's MAX_STYLE). */
 export const MAX_STYLE = 300;
@@ -101,10 +101,26 @@ export function roleConfig(role: Role): RoleConfig {
         style: typeof p.style === 'string' ? p.style.slice(0, MAX_STYLE) : role.style ?? ''};
 }
 
-/** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
-export function saveRoleConfig(role: Role, cfg: RoleConfig): void {
+/** The name a ready-made role's participant goes by: the learner's for it, else its label. */
+export const roleName = (role: Role): string => {
+    const name = read<Prefs>(() => localStorage, PREFS_KEY, {})[role.id]?.name;
+    return (typeof name === 'string' && name.trim().slice(0, MAX_NAME)) || role.label;
+};
+
+/** `base`, or with a number when someone in the session (but `except`) has it: "Skeptic", then "Skeptic 2". */
+export function freeName(base: string, except = ''): string {
+    let name = base;
+    for (let n = 2; nameTaken(name, [], except); n++) name = `${base.slice(0, MAX_NAME - 3).trim()} ${n}`;
+    return name;
+}
+
+/** Remember the learner's configuration for a role, its name included (left out: as it was): only what differs from
+ *  its defaults (all of it the defaults: forgotten). */
+export function saveRoleConfig(role: Role, cfg: RoleConfig & {name?: string}): void {
     const prefs = read<Prefs>(() => localStorage, PREFS_KEY, {});
-    const diff: Partial<RoleConfig> = {};
+    const diff: Prefs[string] = {};
+    const name = (cfg.name ?? prefs[role.id]?.name ?? '').trim().slice(0, MAX_NAME);
+    if (name && name !== role.label) diff.name = name;
     if (cfg.character !== role.character) diff.character = cfg.character;
     if (cfg.voice !== role.voice) diff.voice = cfg.voice;
     if (cfg.mode !== role.mode) diff.mode = cfg.mode;
@@ -144,7 +160,7 @@ export function idFromName(name: string): string {
 }
 
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
-export const isDefault = (role: Role, cfg: RoleConfig) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode
+export const isDefault = (role: Role, cfg: RoleConfig & {name?: string}) => (cfg.name || role.label) === role.label && cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode
     && (cfg.style ?? '').trim() === (role.style ?? '');
 
 // ── The session (level 3) ──
@@ -203,34 +219,37 @@ function changed() {
 /** Who is in the session, in the order they joined. */
 export const participants = (): Participant[] => session.map(p => ({...p}));
 
+/** The roles whose labels a participant in `role` can't go by: all but its own (a Skeptic may be called that). */
+export const otherRoles = (role: string, all: readonly Role[]): Role[] => all.filter(r => r.custom || r.id !== role);
+
 /** Invite a participant in `role`, configured as `cfg`. Its id is the role's (with a number when the role is there
- *  already), the name its role's label. A custom role's participant is `who`: the learner's name (its id made from
- *  it) and emoji. Null when the session is full, or a custom one has no name. */
+ *  already); its name is the learner's (`who`), else what they call that role, else the role's label. A custom role's
+ *  participant is `who` altogether: its name (its id made from it) and emoji. Null when the session is full, the name
+ *  is taken, or a custom one has none. */
 export function invite(role: Role, cfg: RoleConfig, who?: Identity): Participant | null {
     if (session.length >= MAX_PARTICIPANTS) return null;
-    const own = role.custom ? (who?.name ?? '').trim().slice(0, MAX_NAME) : '';
-    if (role.custom && (!own || nameTaken(own, roles ?? []))) return null;
+    const given = (who?.name ?? '').trim().slice(0, MAX_NAME), own = role.custom ? given : '';
+    if (role.custom && !given || given && nameTaken(given, otherRoles(role.id, roles ?? []))) return null;
     const base = own ? idFromName(own) : role.id;
     const taken = new Set(session.map(p => p.id));
     let id = base, n = 2;
     while (taken.has(id)) id = `${base.slice(0, 20)}-${n++}`;
-    const label = own || role.label;
     const used = new Set(session.map(p => p.hue));
-    const p: Participant = {id, role: role.id, name: own || (n > 2 ? `${label} ${n - 1}` : label), emoji: own ? who?.emoji || role.emoji : role.emoji,
+    const p: Participant = {id, role: role.id, name: given || freeName(roleName(role)), emoji: own ? who?.emoji || role.emoji : role.emoji,
         hue: HUES.find(h => !used.has(h)) ?? HUES[session.length % HUES.length]!, ...cfg, style: (cfg.style ?? '').trim().slice(0, MAX_STYLE), ...(own && who?.saved ? {saved: who.saved} : {})};
     session = [...session, p];
     changed();
     return {...p};
 }
 
-/** Change an invited participant's configuration: how it sounds, its attitude and (a custom one's) its name and
+/** Change an invited participant's configuration: how it sounds, its attitude, its name and (a custom one's)
  *  emoji. Its id, role and colour stay, so what it said keeps its attribution. Like muting, it changes what is
  *  generated and spoken next; a replay plays as it was. Null when there is no such participant or the name is taken. */
 export function update(id: string, cfg: RoleConfig, who?: Identity, roleList: readonly Role[] = roles ?? []): Participant | null {
     const p = session.find(x => x.id === id);
     if (!p) return null;
     const name = who?.name.trim().slice(0, MAX_NAME);
-    if (who && (!name || nameTaken(name, roleList, id))) return null;
+    if (who && (!name || nameTaken(name, otherRoles(p.role, roleList), id))) return null;
     const next: Participant = {...p, character: cfg.character, voice: cfg.voice, mode: cfg.mode, style: (cfg.style ?? '').trim().slice(0, MAX_STYLE),
         ...(who ? {name: name!, emoji: who.emoji || p.emoji} : {})};
     session = session.map(x => x.id === id ? next : x);

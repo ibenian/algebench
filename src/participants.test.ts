@@ -158,6 +158,29 @@ test('a custom participant goes by the name and emoji the learner gave it, and i
     for (const p of P.participants()) P.remove(p.id);
 });
 
+test('a ready-made role goes by its label until the learner names it', () => {
+    for (const p of P.participants()) P.remove(p.id);
+    assert.equal(P.roleName(skeptic), 'Skeptic');
+    const a = P.invite(skeptic, P.roleConfig(skeptic), {name: 'Ada', emoji: ''})!;
+    // Named, it is still the Skeptic to the expert, and keeps the role's emoji and id.
+    assert.deepEqual([a.id, a.role, a.name, a.emoji, a.saved], ['skeptic', 'skeptic', 'Ada', '🤨', undefined]);
+    assert.deepEqual(P.forExpert()[0], {id: 'skeptic', role: 'skeptic', name: 'Ada', style: 'Doubtful.'});
+    assert.equal(P.invite(student, P.roleConfig(student), {name: 'ada', emoji: ''}), null, 'a name is one participant’s');
+    // It may go by its own role's label, not by another's.
+    assert.equal(P.update(a.id, P.roleConfig(skeptic), {name: 'Curious Student', emoji: ''}, [skeptic, student]), null);
+    assert.equal(P.update(a.id, P.roleConfig(skeptic), {name: 'Skeptic', emoji: ''}, [skeptic, student])?.name, 'Skeptic');
+    // The learner's name for a role is remembered with its other preferences, and numbered when in the session.
+    P.saveRoleConfig(skeptic, {...P.roleConfig(skeptic), name: ' Ada '});
+    P.saveRoleConfig(skeptic, {...P.roleConfig(skeptic), voice: 'Leda'});
+    assert.equal(P.roleName(skeptic), 'Ada', 'another change leaves the name');
+    assert.equal(P.invite(skeptic, P.roleConfig(skeptic))?.name, 'Ada');
+    assert.equal(P.invite(skeptic, P.roleConfig(skeptic))?.name, 'Ada 2');
+    assert.equal(P.isDefault(skeptic, {...skeptic, name: 'Ada'}), false);
+    P.saveRoleConfig(skeptic, {...skeptic, name: ''});
+    assert.equal(P.roleName(skeptic), 'Skeptic', 'no name: its label again');
+    for (const p of P.participants()) P.remove(p.id);
+});
+
 test('the custom participant remembered in the old place is moved once', () => {
     const custom: import('./participants.ts').Role = {id: 'custom', label: 'Custom', summary: '', character: 'curious', voice: 'Puck', mode: 'read', emoji: '✨', style: '', custom: true};
     localStorage.setItem('algebench-custom-participant', JSON.stringify({name: ' Grandma ', emoji: '👵'}));

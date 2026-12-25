@@ -55,8 +55,9 @@ class GreetSig(dspy.Signature):
 
 def fallback(role_id: str, name: str = "") -> str:
     role = ROLES.get(role_id)
-    who = name or (role.label if role else "a participant")
-    return f"Hi, I'm the {who}. Glad to join you!"
+    # Named by the learner, or after its role ("the Skeptic").
+    who = f"the {role.label}" if role and name in ("", role.label) else name or "a participant"
+    return f"Hi, I'm {who}. Glad to join you!"
 
 
 @register_handler("participant_greeting", request_model=ParticipantGreetingRequest, speaks=True)

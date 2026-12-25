@@ -310,6 +310,8 @@ def test_a_participant_greets_in_one_plain_line_and_always_says_hello(monkeypatc
         raise RuntimeError("down")
     monkeypatch.setattr(g.dspy, "Predict", boom)
     assert g.participant_greeting(g.ParticipantGreetingRequest(role="critic", name="Critic"))["greeting"] == "Hi, I'm the Critic. Glad to join you!"
+    # Named by the learner: by that name, not "the Ada".
+    assert g.participant_greeting(g.ParticipantGreetingRequest(role="critic", name="Ada"))["greeting"] == "Hi, I'm Ada. Glad to join you!"
     assert "Glad to join" in g.participant_greeting(g.ParticipantGreetingRequest(role="jester"))["greeting"]
 
 
