@@ -192,6 +192,7 @@ def recursion_trace(source, slots, memo):
     def emit(line, message, cur=-1, seen=0, cached=False):
         tone = [NOW if k == cur else WAIT if k in waiting else state[k] for k in range(len(slots))]
         frames.append({'line': line, 'message': message, 'tone': tone, 'seen': seen, 'suffixes': len({s['i'] for s in slots[:seen]}),
+                       'from': slots[cur]['i'] if cur >= 0 else -1,
                        # The code's own i and j: a cached answer is read by the call above it, trying this suffix.
                        'i': slots[slots[cur]['up'] if cached else cur]['i'] if cur >= 0 else None, 'j': slots[cur]['i'] if cached else None, 'calls': list(st['calls']), 'callText': list(st['callText'])})
 
@@ -394,9 +395,9 @@ def label(id, text, position):
     return {'id': id, 'type': 'expression_label', 'position': position, 'textExpr': text}
 
 
-def letters(y, color):
+def letters(y, color, table='wb_s', n=N):
     """The string, a letter between each two positions."""
-    return row('wb-s', 's', str(N), "dataTable('wb_s', idx, 't')", y, N, size=1.0, codeSymbol='s', colorExpr=color) | {'focus': 'always'}
+    return row('wb-s', 's', str(n), f"dataTable('{table}', idx, 't')", y, n, size=1.0, codeSymbol='s', colorExpr=color) | {'focus': 'always'}
 
 
 def ok_row(table, y, color):
@@ -420,7 +421,10 @@ def dictionary(y, color):
 
 def tree_elements(table, slots, key):
     c = lambda name: col(table, name)
-    return [tree('wb-tree', slots, f"dataTable('wb_tone', arrayAt({c('tone')}, idx), 'c')", count=c('seen'), width=1.45, height=0.62),
+    # The suffix asked about, lit in the string: what is before it is already taken.
+    asked = f"{c('from')} >= 0 and idx >= {c('from')} ? '{GOLD}' : '{SOFT}'"
+    return [letters(7.5, asked, 'wb_slow', len(SLOW)) | {'showIndices': True},
+            tree('wb-tree', slots, f"dataTable('wb_tone', arrayAt({c('tone')}, idx), 'c')", count=c('seen'), width=1.45, height=0.62),
             label('wb-count', f"concat('calls: ', string({c('seen')}), '   different suffixes: ', string({c('suffixes')}))", [1.8, 5.7, 0]),
             {'id': 'wb-calls', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'calls', 'itemType': 'text', 'origin': [-1.5, -2.9, 0], 'cellSize': 1.6,
              'showTop': False, 'containerColor': PINK, 'fontSize': 14, 'axisLabels': 'plane', 'color': PINK,
@@ -732,7 +736,7 @@ def steps(card_ids, keep):
     clear = [{'id': '*'}, {'type': 'slider'}]
     slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
     data = {BRUTE: brute, MEMO: memo, TABLE: table, LONGEST: longest, TRIE_RUN: trie, ALL: every,
-            'wb_full': FULL, 'wb_kept': KEPT, 'wb_trie': TRIE, 'wb_s': [{'t': ch} for ch in S], 'wb_words': [{'t': w} for w in WORDS],
+            'wb_full': FULL, 'wb_kept': KEPT, 'wb_trie': TRIE, 'wb_s': [{'t': ch} for ch in S], 'wb_slow': [{'t': ch} for ch in SLOW], 'wb_words': [{'t': w} for w in WORDS],
             **{f'wb_bars{n}': [b for b in BARS if len(b['t']) == n] for n in {len(b['t']) for b in BARS}},
             'wb_tone': [{'c': c} for c in TONES], 'wb_light': [{'c': c} for c in (SOFT, TEAL, GOLD, PINK)],
             'wb_bar_tone': [{'c': c} for c in (GAP, NODE_DONE, NODE_NOW)],

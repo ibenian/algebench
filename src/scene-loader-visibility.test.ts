@@ -198,6 +198,13 @@ test('only trackers before the one being undone count', () => {
     assert.deepEqual([...removalsStillInForce([s1, {}, s3, later], s3)], ['a']);
 });
 
+test('a removal from before two redeclarations does not hold back the replaced instance', () => {
+    // Word Break: s shown at step 1, removed at 2, declared again at 4, 5 and 6. Going back from 6, its tracker is
+    // already off the list, and what comes back is step 5's s, which nothing has removed.
+    const shows = {elementIds: ['s']}, removes = {elementIds: ['tree'], removedIds: ['s']};
+    assert.deepEqual([...removalsStillInForce([shows, removes, {}, shows, {elementIds: ['s']}], {elementIds: ['s']})], []);
+});
+
 // ----- generic visibleExpr -----
 
 test('visibleExpr hides an element when false and shows it again when true', () => {

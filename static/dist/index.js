@@ -47048,8 +47048,7 @@ function removeStepTracker(tracker) {
 		if (r && r._animState) unregisterAnimUpdater(r._animState);
 	}
 	if (tracker.replacedElements) {
-		const stillRemoved = /* @__PURE__ */ new Set();
-		for (const t of sceneState.stepTrackers) if (t.removedIds) for (const id of t.removedIds) stillRemoved.add(id);
+		const stillRemoved = removalsStillInForce(sceneState.stepTrackers, tracker);
 		for (const [id, savedReg] of Object.entries(tracker.replacedElements)) {
 			sceneState.elementRegistry[id] = savedReg;
 			if (!stillRemoved.has(id)) showElementById(id);

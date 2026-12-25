@@ -711,12 +711,10 @@ function removeStepTracker(tracker: StepTracker): void {
 
     // Restore any elements that were replaced (same id reused) by this step.
     // The replaced element's registry entry was saved in tracker.replacedElements;
-    // restore it if no remaining tracker still has the id in its removedIds.
+    // restore it unless an earlier step's removal of it is still in force: one
+    // from before the step that declared the replaced element says nothing of it.
     if (tracker.replacedElements) {
-        const stillRemoved = new Set();
-        for (const t of sceneState.stepTrackers) {
-            if (t.removedIds) for (const id of t.removedIds) stillRemoved.add(id);
-        }
+        const stillRemoved = removalsStillInForce(sceneState.stepTrackers, tracker);
         for (const [id, savedReg] of Object.entries(tracker.replacedElements)) {
             sceneState.elementRegistry[id] = savedReg;
             if (!stillRemoved.has(id)) showElementById(id);

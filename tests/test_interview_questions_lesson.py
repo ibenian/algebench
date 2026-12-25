@@ -304,3 +304,10 @@ def test_the_first_covering_window_never_ends_earlier():
     mw = load('min_window')
     assert mw.ENDS == [5, 10, 10, 10, 10, 10, 12, 12, 12, 12]       # what the insight step says of the bars
     assert mw.window_trace()[-1]['moves'] <= 2 * mw.N
+
+
+def test_every_word_break_step_that_works_on_the_string_shows_it():
+    lesson = json.loads(build.render())
+    scene = next(s for s in lesson['scenes'] if s.get('id') == 'word-break')
+    without = [step['id'] for step in scene['steps'] if not any(e.get('id') == 'wb-s' for e in step['add'])]
+    assert without == ['practice'], 'only the list of what to practise next has no string'
