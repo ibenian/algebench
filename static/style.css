@@ -7744,6 +7744,10 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .invite-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .invite-reset { margin-right: auto; padding: 0; border: 0; background: none; color: var(--accent-color); font-size: 0.72em; cursor: pointer; }
 .invite-reset[hidden] { display: none; }
+.invite-delete { align-self: flex-start; padding: 0; border: 0; background: none; color: #ff8a7a; font-size: 0.72em; cursor: pointer; }
+.invite-delete:hover { text-decoration: underline; }
+.invite-delete.armed { font-weight: 700; text-decoration: underline; }
+.invite-delete[hidden] { display: none; }
 .invite-custom { display: flex; flex-direction: column; gap: 6px; }
 .invite-custom[hidden] { display: none; }
 .invite-field[hidden], .invite-summary[hidden] { display: none; }
@@ -7823,6 +7827,10 @@ body.dock-fullscreen #viewport { visibility: hidden; }
     border: 0; background: none; font-family: var(--font-sans, inherit); font-size: 10.5px; }
 #status-bar > .participants-strip[hidden] { display: flex !important; visibility: hidden; }
 #status-bar .participants-label { font-size: 9.5px; }
+/* The strip's Invite button (invite-ui.ts): dashed, a place for someone not here yet. */
+.session-invite-btn { flex: 0 0 auto; margin: 0 8px 0 0; padding: 0 8px; border: 1px dashed color-mix(in srgb, var(--accent-color) 60%, transparent); border-radius: 999px; background: none; color: var(--accent-color);
+    font-family: var(--font-sans, inherit); font-size: 10.5px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.session-invite-btn:hover, .session-invite-btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent-color) 16%, transparent); border-style: solid; }
 #status-bar .participant-chip { flex: 0 0 auto; padding: 0 3px 0 7px; line-height: 16px; white-space: nowrap; }
 #status-bar .participant-dot { width: 6px; height: 6px; }
 #status-bar .participant-remove { font-size: 12px; padding: 0 3px; }

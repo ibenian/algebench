@@ -89,7 +89,8 @@ export function setupLiveVoice(): void {
     end.title = 'End the live voice';
     end.setAttribute('aria-label', end.title);
     chip.append(el('span', 'participant-dot'), name, note, mute, end);
-    strip.after(chip);
+    // After the strip and its Invite button, which belongs to it.
+    (document.getElementById('session-invite-btn') ?? strip).after(chip);
 
     // ── The popup: the voice, and why a session ended by itself ──
     const pop = el('div', 'invite-popover live-popover');

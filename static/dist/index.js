@@ -33232,9 +33232,9 @@ var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-
 * Per browser, as the other stores are: a private window or cleared site data starts empty, and a browser that
 * refuses IndexedDB makes every call reject (pinning then does nothing).
 */
-var DB_NAME$7 = "algebench-illustrations";
-var DB_VERSION$7 = 1;
-var STORE$6 = "pinned";
+var DB_NAME$8 = "algebench-illustrations";
+var DB_VERSION$8 = 1;
+var STORE$7 = "pinned";
 var illustrationWhere = (at) => `${at.lesson}|${at.path}`;
 /** A pin's key from what the diagram draws (FNV-1a over its JSON, without its own id): pinned again, it is the same
 *  pin. The key names the record; the diagram's `id` names the illustration wherever it is kept. */
@@ -33248,13 +33248,13 @@ function illustrationIdOf(diagram) {
 }
 /** Pins changed (saved or deleted): lists refresh. */
 var PINNED_ILLUSTRATIONS_EVENT = "algebench:pinnedillustrations";
-function promised$7(req) {
+function promised$8(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$7(tx) {
+function done$8(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -33275,12 +33275,12 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$7, DB_VERSION$7);
+			const req = factory.open(DB_NAME$8, DB_VERSION$8);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$6)) d.createObjectStore(STORE$6, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$7)) d.createObjectStore(STORE$7, { keyPath: "id" }).createIndex("where", "where");
 			};
-			return promised$7(req);
+			return promised$8(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -33298,24 +33298,24 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).index("where").getAll(illustrationWhere(at)))).filter(usable$3).map(named$2).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).index("where").getAll(illustrationWhere(at)))).filter(usable$3).map(named$2).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async all() {
-			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).getAll())).filter(usable$3).map(named$2);
+			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).getAll())).filter(usable$3).map(named$2);
 		},
 		async get(id) {
-			const r = await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).get(id));
+			const r = await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).get(id));
 			return usable$3(r) ? named$2(r) : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$6, "readwrite");
-			tx.objectStore(STORE$6).put(rec);
-			await done$7(tx);
+			const tx = (await conn()).transaction(STORE$7, "readwrite");
+			tx.objectStore(STORE$7).put(rec);
+			await done$8(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$6, "readwrite");
-			tx.objectStore(STORE$6).delete(id);
-			await done$7(tx);
+			const tx = (await conn()).transaction(STORE$7, "readwrite");
+			tx.objectStore(STORE$7).delete(id);
+			await done$8(tx);
 		}
 	};
 }
@@ -33512,9 +33512,9 @@ function pinnedIllustrationsButton(at, open) {
 	};
 }
 // src/structure/animation-store.ts
-var DB_NAME$6 = "algebench-animations";
-var DB_VERSION$6 = 2;
-var STORE$5 = "pinned";
+var DB_NAME$7 = "algebench-animations";
+var DB_VERSION$7 = 2;
+var STORE$6 = "pinned";
 var SUGGESTIONS = "suggestions";
 var whereOf = (at) => `${at.lesson}|${at.place}`;
 /** A pin's key from the animation itself (FNV-1a over its JSON, without its own id): the same animation, pinned again from wherever it is
@@ -33527,13 +33527,13 @@ function pinIdOf(animation) {
 	}
 	return `anim-c${h.toString(36)}`;
 }
-function promised$6(req) {
+function promised$7(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$6(tx) {
+function done$7(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -33554,13 +33554,13 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$6, DB_VERSION$6);
+			const req = factory.open(DB_NAME$7, DB_VERSION$7);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$5)) d.createObjectStore(STORE$5, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$6)) d.createObjectStore(STORE$6, { keyPath: "id" }).createIndex("where", "where");
 				if (!d.objectStoreNames.contains(SUGGESTIONS)) d.createObjectStore(SUGGESTIONS, { keyPath: "key" });
 			};
-			return promised$6(req);
+			return promised$7(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -33578,36 +33578,36 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).index("where").getAll(whereOf(at)))).filter(usable$2).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).index("where").getAll(whereOf(at)))).filter(usable$2).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async all() {
-			return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).getAll())).filter(usable$2).map(named$1);
+			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).getAll())).filter(usable$2).map(named$1);
 		},
 		async listLesson(lesson) {
-			return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).getAll())).filter(usable$2).filter((r) => r.lesson === lesson).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).getAll())).filter(usable$2).filter((r) => r.lesson === lesson).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async get(id) {
-			const r = await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).get(id));
+			const r = await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).get(id));
 			return usable$2(r) ? named$1(r) : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$5, "readwrite");
-			tx.objectStore(STORE$5).put(rec);
-			await done$6(tx);
+			const tx = (await conn()).transaction(STORE$6, "readwrite");
+			tx.objectStore(STORE$6).put(rec);
+			await done$7(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$5, "readwrite");
-			tx.objectStore(STORE$5).delete(id);
-			await done$6(tx);
+			const tx = (await conn()).transaction(STORE$6, "readwrite");
+			tx.objectStore(STORE$6).delete(id);
+			await done$7(tx);
 		},
 		async suggestions(key) {
-			const r = await promised$6((await conn()).transaction(SUGGESTIONS, "readonly").objectStore(SUGGESTIONS).get(key));
+			const r = await promised$7((await conn()).transaction(SUGGESTIONS, "readonly").objectStore(SUGGESTIONS).get(key));
 			return r && r.key === key && Array.isArray(r.suggestions) && r.suggestions.length ? r : null;
 		},
 		async saveSuggestions(rec) {
 			const tx = (await conn()).transaction(SUGGESTIONS, "readwrite");
 			tx.objectStore(SUGGESTIONS).put(rec);
-			await done$6(tx);
+			await done$7(tx);
 		}
 	};
 }
@@ -39515,35 +39515,35 @@ function truthOf(value) {
 	return null;
 }
 // src/watch-store.ts
-var DB_NAME$5 = "algebench-watches";
-var DB_VERSION$5 = 1;
-var STORE$4 = "watches";
+var DB_NAME$6 = "algebench-watches";
+var DB_VERSION$6 = 1;
+var STORE$5 = "watches";
 var watchKey = (w) => [
 	w.lesson,
 	w.file,
 	w.line,
 	w.expr
 ].join("\0");
-function promised$5(req) {
+function promised$6(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$5(tx) {
+function done$6(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
 		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
 	});
 }
-function openDb$2(factory) {
-	const req = factory.open(DB_NAME$5, DB_VERSION$5);
+function openDb$3(factory) {
+	const req = factory.open(DB_NAME$6, DB_VERSION$6);
 	req.onupgradeneeded = () => {
 		const db = req.result;
-		if (!db.objectStoreNames.contains(STORE$4)) db.createObjectStore(STORE$4, { keyPath: "key" }).createIndex("lesson", "lesson");
+		if (!db.objectStoreNames.contains(STORE$5)) db.createObjectStore(STORE$5, { keyPath: "key" }).createIndex("lesson", "lesson");
 	};
-	return promised$5(req);
+	return promised$6(req);
 }
 var valid = (w) => !!w && typeof w.lesson === "string" && typeof w.file === "string" && Number.isInteger(w.line) && typeof w.expr === "string";
 /** In memory, for a browser without IndexedDB: the watches last the session. */
@@ -39565,7 +39565,7 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	if (!factory) return memoryStore$1();
 	let db = null;
 	const conn = () => {
-		db ??= openDb$2(factory).then((d) => {
+		db ??= openDb$3(factory).then((d) => {
 			d.onversionchange = () => {
 				d.close();
 				db = null;
@@ -39584,7 +39584,7 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	return {
 		async list(lesson) {
 			try {
-				return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
+				return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
 					lesson,
 					file,
 					line,
@@ -39596,22 +39596,22 @@ function createWatchStore(factory = globalThis.indexedDB) {
 		},
 		async add(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$4, "readwrite");
-				tx.objectStore(STORE$4).put({
+				const tx = (await conn()).transaction(STORE$5, "readwrite");
+				tx.objectStore(STORE$5).put({
 					...w,
 					key: watchKey(w),
 					addedAt: Date.now()
 				});
-				await done$5(tx);
+				await done$6(tx);
 			} catch {
 				await fallback.add(w);
 			}
 		},
 		async remove(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$4, "readwrite");
-				tx.objectStore(STORE$4).delete(watchKey(w));
-				await done$5(tx);
+				const tx = (await conn()).transaction(STORE$5, "readwrite");
+				tx.objectStore(STORE$5).delete(watchKey(w));
+				await done$6(tx);
 			} catch {
 				await fallback.remove(w);
 			}
@@ -39619,9 +39619,9 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	};
 }
 // src/pseudocode-store.ts
-var DB_NAME$4 = "algebench-pseudocode";
-var DB_VERSION$4 = 1;
-var STORE$3 = "pinned";
+var DB_NAME$5 = "algebench-pseudocode";
+var DB_VERSION$5 = 1;
+var STORE$4 = "pinned";
 var pseudocodeWhere = (at) => `${at.lesson}|${at.path}`;
 /** A source's identity (FNV-1a over its text, and its length). */
 function sourceKeyOf(source) {
@@ -39632,13 +39632,13 @@ function sourceKeyOf(source) {
 	}
 	return `${source.length}-${h.toString(36)}`;
 }
-function promised$4(req) {
+function promised$5(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$4(tx) {
+function done$5(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -39654,12 +39654,12 @@ function createPseudocodeStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$4, DB_VERSION$4);
+			const req = factory.open(DB_NAME$5, DB_VERSION$5);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$3)) d.createObjectStore(STORE$3, { keyPath: "where" });
+				if (!d.objectStoreNames.contains(STORE$4)) d.createObjectStore(STORE$4, { keyPath: "where" });
 			};
-			return promised$4(req);
+			return promised$5(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -39677,18 +39677,18 @@ function createPseudocodeStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async get(at) {
-			const r = await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(pseudocodeWhere(at)));
+			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(pseudocodeWhere(at)));
 			return usable$1(r) ? r : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$3, "readwrite");
-			tx.objectStore(STORE$3).put(rec);
-			await done$4(tx);
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).put(rec);
+			await done$5(tx);
 		},
 		async delete(at) {
-			const tx = (await conn()).transaction(STORE$3, "readwrite");
-			tx.objectStore(STORE$3).delete(pseudocodeWhere(at));
-			await done$4(tx);
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).delete(pseudocodeWhere(at));
+			await done$5(tx);
 		}
 	};
 }
@@ -48985,20 +48985,21 @@ function saveRoleConfig(role, cfg) {
 	else delete prefs[role.id];
 	write(() => localStorage, PREFS_KEY, prefs);
 }
-/** The name and emoji the learner last gave a custom participant (for the next one), or none yet. */
-function customIdentity() {
+/** The one custom participant remembered before they were kept in the browser's database, with its configuration:
+*  read once, to move it there, and forgotten here. Null when there is none. */
+function takeOldCustom(role) {
 	const v = read(() => localStorage, CUSTOM_KEY, {});
-	return {
-		name: typeof v.name === "string" ? v.name.slice(0, 32) : "",
-		emoji: typeof v.emoji === "string" ? v.emoji : ""
-	};
-}
-/** Remember a custom participant's name and emoji, offered again the next time Custom is picked. */
-function saveCustomIdentity(who) {
-	write(() => localStorage, CUSTOM_KEY, {
-		name: who.name.trim().slice(0, 32),
-		emoji: who.emoji
-	});
+	const cfg = roleConfig(role);
+	saveRoleConfig(role, role);
+	try {
+		localStorage.removeItem(CUSTOM_KEY);
+	} catch {}
+	const name = typeof v.name === "string" ? v.name.trim().slice(0, 32) : "";
+	return name ? {
+		...cfg,
+		name,
+		emoji: typeof v.emoji === "string" && v.emoji ? v.emoji : role.emoji
+	} : null;
 }
 /** Whether a custom participant can't take `name`: a role's (`roles`, their labels) or a participant's in the
 *  session already, whatever the case and spacing. */
@@ -49113,7 +49114,8 @@ function invite(role, cfg, who) {
 		emoji: own ? who?.emoji || role.emoji : role.emoji,
 		hue: HUES.find((h) => !used.has(h)) ?? HUES[session.length % HUES.length],
 		...cfg,
-		style: (cfg.style ?? "").trim().slice(0, 300)
+		style: (cfg.style ?? "").trim().slice(0, 300),
+		...own && who?.saved ? { saved: who.saved } : {}
 	};
 	session = [...session, p];
 	changed();
@@ -58408,8 +58410,8 @@ function createMasteryOverlay(deps) {
 	};
 }
 // src/notebook/store.ts
-var DB_NAME$3 = "algebench-notebook";
-var DB_VERSION$3 = 1;
+var DB_NAME$4 = "algebench-notebook";
+var DB_VERSION$4 = 1;
 var NOTEBOOKS = "notebooks";
 var PROGRESS = "progress";
 var savedListeners = /* @__PURE__ */ new Set();
@@ -58426,13 +58428,13 @@ function onProgressSaved(fn) {
 		savedListeners.delete(fn);
 	};
 }
-function promised$3(req) {
+function promised$4(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$3(tx) {
+function done$4(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -58457,13 +58459,13 @@ function createNotebookStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$3, DB_VERSION$3);
+			const req = factory.open(DB_NAME$4, DB_VERSION$4);
 			req.onupgradeneeded = () => {
 				const d = req.result;
 				if (!d.objectStoreNames.contains(NOTEBOOKS)) d.createObjectStore(NOTEBOOKS, { keyPath: "id" }).createIndex("updatedAt", "updatedAt");
 				if (!d.objectStoreNames.contains(PROGRESS)) d.createObjectStore(PROGRESS, { keyPath: "concept" });
 			};
-			return promised$3(req).then((d) => {
+			return promised$4(req).then((d) => {
 				d.onversionchange = () => {
 					d.close();
 					db = null;
@@ -58480,12 +58482,12 @@ function createNotebookStore(factory = globalThis.indexedDB) {
 		return db;
 	};
 	const read = async (store, f) => {
-		return promised$3(f((await conn()).transaction(store, "readonly").objectStore(store)));
+		return promised$4(f((await conn()).transaction(store, "readonly").objectStore(store)));
 	};
 	const write = async (store, f) => {
 		const tx = (await conn()).transaction(store, "readwrite");
 		f(tx.objectStore(store));
-		return done$3(tx);
+		return done$4(tx);
 	};
 	return {
 		async list() {
@@ -61659,16 +61661,16 @@ function animationFocus(said) {
 	return `The walk-through the student just watched said: ${said.trim().slice(0, 6e3)}`;
 }
 // src/visual-store.ts
-var DB_NAME$2 = "algebench-visuals";
-var DB_VERSION$2 = 1;
-var STORE$2 = "visuals";
-function promised$2(req) {
+var DB_NAME$3 = "algebench-visuals";
+var DB_VERSION$3 = 1;
+var STORE$3 = "visuals";
+function promised$3(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$2(tx) {
+function done$3(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -61684,11 +61686,11 @@ function createVisualStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$2, DB_VERSION$2);
+			const req = factory.open(DB_NAME$3, DB_VERSION$3);
 			req.onupgradeneeded = () => {
-				if (!req.result.objectStoreNames.contains(STORE$2)) req.result.createObjectStore(STORE$2, { keyPath: "id" });
+				if (!req.result.objectStoreNames.contains(STORE$3)) req.result.createObjectStore(STORE$3, { keyPath: "id" });
 			};
-			return promised$2(req);
+			return promised$3(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -61706,19 +61708,19 @@ function createVisualStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async get(id) {
-			const r = await promised$2((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).get(id));
+			const r = await promised$3((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(id));
 			return usable(r) ? r : null;
 		},
 		async save(visual) {
-			const tx = (await conn()).transaction(STORE$2, "readwrite");
-			tx.objectStore(STORE$2).put(visual);
-			await done$2(tx);
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			tx.objectStore(STORE$3).put(visual);
+			await done$3(tx);
 		},
 		async delete(ids) {
 			if (!ids.length) return;
-			const tx = (await conn()).transaction(STORE$2, "readwrite");
-			for (const id of ids) tx.objectStore(STORE$2).delete(id);
-			await done$2(tx);
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			for (const id of ids) tx.objectStore(STORE$3).delete(id);
+			await done$3(tx);
 		}
 	};
 }
@@ -64069,7 +64071,7 @@ function paint() {
 		box.setAttribute("aria-label", "Modes on");
 	}
 	const strip = document.getElementById("participants-strip");
-	const after = strip?.parentElement === bar ? strip : document.getElementById("context-status");
+	const after = strip?.parentElement === bar ? document.getElementById("session-invite-btn") ?? strip : document.getElementById("context-status");
 	if (box.parentElement !== bar || box.previousElementSibling !== after) bar.insertBefore(box, after?.nextSibling ?? null);
 	box.hidden = !all.length;
 	if (now === shown) return;
@@ -69718,34 +69720,34 @@ window.sendWelcomeMessage = sendWelcomeMessage;
 window.renderMemoryPopup = renderMemoryPopup;
 window.updateMemoryStatus = updateMemoryStatus;
 // src/practice-store.ts
-var DB_NAME$1 = "algebench-practice";
-var DB_VERSION$1 = 1;
-var STORE$1 = "attempts";
+var DB_NAME$2 = "algebench-practice";
+var DB_VERSION$2 = 1;
+var STORE$2 = "attempts";
 var attemptKey = (lesson, file, block) => [
 	lesson,
 	file,
 	block
 ].join("\0");
-function promised$1(req) {
+function promised$2(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$1(tx) {
+function done$2(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
 		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
 	});
 }
-function openDb$1(factory) {
-	const req = factory.open(DB_NAME$1, DB_VERSION$1);
+function openDb$2(factory) {
+	const req = factory.open(DB_NAME$2, DB_VERSION$2);
 	req.onupgradeneeded = () => {
 		const db = req.result;
-		if (!db.objectStoreNames.contains(STORE$1)) db.createObjectStore(STORE$1, { keyPath: "key" }).createIndex("lesson", "lesson");
+		if (!db.objectStoreNames.contains(STORE$2)) db.createObjectStore(STORE$2, { keyPath: "key" }).createIndex("lesson", "lesson");
 	};
-	return promised$1(req);
+	return promised$2(req);
 }
 /** In memory, for a browser without IndexedDB: attempts last the session. */
 function memoryStore() {
@@ -69768,7 +69770,7 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 	if (!factory) return memoryStore();
 	let db = null;
 	const conn = () => {
-		db ??= openDb$1(factory).then((d) => {
+		db ??= openDb$2(factory).then((d) => {
 			d.onversionchange = () => {
 				d.close();
 				db = null;
@@ -69787,15 +69789,15 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 	return {
 		async get(lesson, file, block) {
 			try {
-				return (await promised$1((await conn()).transaction(STORE$1, "readonly").objectStore(STORE$1).get(attemptKey(lesson, file, block))))?.attempt ?? await fallback.get(lesson, file, block);
+				return (await promised$2((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).get(attemptKey(lesson, file, block))))?.attempt ?? await fallback.get(lesson, file, block);
 			} catch {
 				return fallback.get(lesson, file, block);
 			}
 		},
 		async put(lesson, file, block, attempt) {
 			try {
-				const tx = (await conn()).transaction(STORE$1, "readwrite");
-				tx.objectStore(STORE$1).put({
+				const tx = (await conn()).transaction(STORE$2, "readwrite");
+				tx.objectStore(STORE$2).put({
 					key: attemptKey(lesson, file, block),
 					lesson,
 					file,
@@ -69803,18 +69805,18 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 					attempt,
 					updatedAt: Date.now()
 				});
-				await done$1(tx);
+				await done$2(tx);
 			} catch {
 				await fallback.put(lesson, file, block, attempt);
 			}
 		},
 		async take(key) {
 			try {
-				const tx = (await conn()).transaction(STORE$1, "readwrite");
-				const store = tx.objectStore(STORE$1);
-				const row = await promised$1(store.get(key));
+				const tx = (await conn()).transaction(STORE$2, "readwrite");
+				const store = tx.objectStore(STORE$2);
+				const row = await promised$2(store.get(key));
 				if (row) store.delete(key);
-				await done$1(tx);
+				await done$2(tx);
 				return row?.attempt;
 			} catch {
 				return fallback.take(key);
@@ -76821,16 +76823,87 @@ function emojiPicker(value, onPick) {
 		close
 	};
 }
+// src/participant-store.ts
+var DB_NAME$1 = "algebench-participants";
+var DB_VERSION$1 = 1;
+var STORE$1 = "custom";
+var newSavedId = () => `own-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+var promised$1 = (req) => new Promise((resolve, reject) => {
+	req.onsuccess = () => resolve(req.result);
+	req.onerror = () => reject(req.error);
+});
+var done$1 = (tx) => new Promise((resolve, reject) => {
+	tx.oncomplete = () => resolve();
+	tx.onerror = () => reject(tx.error);
+	tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+});
+function openDb$1(factory) {
+	const req = factory.open(DB_NAME$1, DB_VERSION$1);
+	req.onupgradeneeded = () => {
+		if (!req.result.objectStoreNames.contains(STORE$1)) req.result.createObjectStore(STORE$1, { keyPath: "id" });
+	};
+	return promised$1(req);
+}
+var readable = (p) => !!p && typeof p.id === "string" && typeof p.name === "string" && !!p.name.trim();
+function createParticipantStore(factory = globalThis.indexedDB) {
+	const unsaved = /* @__PURE__ */ new Map();
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available"));
+		db ??= openDb$1(factory).then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	return {
+		async list() {
+			let rows = [];
+			try {
+				rows = (await promised$1((await conn()).transaction(STORE$1, "readonly").objectStore(STORE$1).getAll())).filter(readable);
+			} catch {}
+			return [...rows.filter((r) => !unsaved.has(r.id)), ...unsaved.values()].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+		},
+		async put(p) {
+			try {
+				const tx = (await conn()).transaction(STORE$1, "readwrite");
+				tx.objectStore(STORE$1).put(p);
+				await done$1(tx);
+				unsaved.delete(p.id);
+			} catch (e) {
+				console.warn("Custom participant kept for this page only:", e);
+				unsaved.set(p.id, p);
+			}
+		},
+		async delete(id) {
+			unsaved.delete(id);
+			if (!factory) return;
+			const tx = (await conn()).transaction(STORE$1, "readwrite");
+			tx.objectStore(STORE$1).delete(id);
+			await done$1(tx);
+		}
+	};
+}
 // src/invite-ui.ts
 /**
 * Inviting AI participants into a presentation, as one would invite someone into a call: the Invite button in the
-* chat toolbar opens a compact popup (role first, then character, voice and delivery mode, filled from the role), and
+* chat toolbar, or the one at the end of the session strip, opens a compact popup (role first, then character, voice and delivery mode, filled from the role), and
 * the session strip in the bottom status bar (visible whatever panel is open) shows who is in the session (the presenter and each participant), lights who
 * is speaking, and removes a participant.
 *
 * Characters and voices are the chat's own (the shared voice-character selector); delivery is the chat's Read /
 * Perform / Silent. Picking a role fills the rest with the learner's preferences for it, or its defaults; changing
-* them is remembered for that role (participants.ts).
+* them is remembered for that role (participants.ts). A custom participant is kept once invited (participant-store.ts)
+* and offered beside the roles from then on, until the learner deletes it here; each session still invites its own.
 */
 var SPEAKER_ICON = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z\"/></svg>";
 var MUTED_ICON = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z\"/><path d=\"M10.5 5.5l4 5m0-5l-4 5\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\"/></svg>";
@@ -76958,6 +77031,8 @@ async function greet(p) {
 	}
 	window.algebenchSpeakText?.(text, void 0, "participant", voiceOf(p));
 }
+/** The role list's value for one of the learner's own: apart from any role's id. */
+var savedValue = (id) => `saved:${id}`;
 function setupInvite() {
 	const toolbar = document.getElementById("chat-tts-controls");
 	if (!toolbar || document.getElementById("invite-btn")) return;
@@ -76970,6 +77045,12 @@ function setupInvite() {
 	btn.title = "Invite an AI participant into the presentation: a Critic, a Curious Student, a Skeptic, ...";
 	const anchor = document.getElementById("proof-toggle-btn") ?? document.getElementById("chat-settings-btn");
 	toolbar.insertBefore(btn, anchor);
+	const stripBtn = el$1("button", "session-invite-btn", "+ Invite");
+	stripBtn.id = "session-invite-btn";
+	stripBtn.type = "button";
+	stripBtn.setAttribute("aria-haspopup", "dialog");
+	stripBtn.setAttribute("aria-expanded", "false");
+	stripBtn.title = "Invite a participant into this session: a ready-made one, one of your own, or a new one";
 	const pop = el$1("div", "invite-popover");
 	pop.id = "invite-popover";
 	pop.hidden = true;
@@ -77015,6 +77096,7 @@ function setupInvite() {
 	let emoji = "";
 	const picker = emojiPicker("✨", (e) => {
 		emoji = e;
+		remember();
 	});
 	const pickEmoji = (e) => {
 		emoji = e;
@@ -77032,10 +77114,13 @@ function setupInvite() {
 		styleCount.classList.toggle("near", n > 255);
 	};
 	styleIn.addEventListener("input", paintCount);
-	const taken = el$1("div", "invite-taken", "That name is taken: a role or someone in the session has it.");
+	const taken = el$1("div", "invite-taken", "That name is taken: a role, one of your own or someone in the session has it.");
 	taken.hidden = true;
 	const reset = el$1("button", "invite-reset", "Use the role’s defaults");
 	reset.type = "button";
+	const del = el$1("button", "invite-delete");
+	del.type = "button";
+	del.id = "invite-delete";
 	const go = el$1("button", "invite-go", "Invite");
 	go.type = "button";
 	const full = el$1("div", "invite-full", `The session is full (4 participants).`);
@@ -77052,17 +77137,42 @@ function setupInvite() {
 	const styleField = field("Style", styleWrap);
 	styleField.classList.add("invite-style-field");
 	const roleField = field("Role", roleSel);
-	pop.append(head, roleField, summary, custom, styleField, details, actions, full, status);
+	pop.append(head, roleField, summary, custom, styleField, details, del, actions, full, status);
 	document.body.append(pop);
 	let roles = [];
 	let filled = false;
+	/** The learner's own participants, as last read from the store. */
+	let saved = [];
+	const store = createParticipantStore();
+	/** A new custom participant not invited yet, kept while the page is open so closing the popup loses nothing. */
+	let draft = null;
 	/** The participant being edited (its chip clicked), or null: inviting a new one. */
 	let editing = null;
 	/** The presenter's settings are open: its character, voice and delivery only (its manner is its character's). */
 	let presenterEdit = false;
 	/** What the popup opens from and is placed under: the Invite button, or the chip of the one being edited. */
 	let anchorEl = btn;
-	const role = () => roles.find((r) => r.id === roleSel.value) ?? null;
+	/** The one of the learner's own that is picked (or being edited), or null: a role, or a new custom one. */
+	const savedNow = () => saved.find((s) => savedValue(s.id) === roleSel.value) ?? null;
+	const role = () => roles.find((r) => savedNow() ? r.custom : r.id === roleSel.value) ?? null;
+	/** Whether the name in the field is someone else's: a role, another of the learner's own, or in the session. */
+	const isTaken = () => {
+		const mine = savedNow();
+		return nameTaken(nameIn.value, [...roles, ...saved.filter((s) => s.id !== mine?.id).map((s) => ({ label: s.name }))], editing?.id);
+	};
+	/** Keep one of the learner's own as the fields have it now. */
+	const keep = (id, createdAt) => {
+		const next = {
+			id,
+			createdAt,
+			name: nameIn.value.trim(),
+			emoji,
+			...config(),
+			style: styleIn.value.trim()
+		};
+		saved = saved.some((s) => s.id === id) ? saved.map((s) => s.id === id ? next : s) : [...saved, next];
+		store.put(next);
+	};
 	const config = () => ({
 		character,
 		voice: voiceSel.value,
@@ -77071,7 +77181,7 @@ function setupInvite() {
 	});
 	const paintReset = () => {
 		const r = role();
-		reset.hidden = presenterEdit || !r || isDefault(r, config());
+		reset.hidden = presenterEdit || !r || !!savedNow() || isDefault(r, config());
 	};
 	/** The role's configuration (the learner's preferences for it, else its defaults) into the fields. */
 	const showRole = () => {
@@ -77081,15 +77191,16 @@ function setupInvite() {
 			showParticipant(editing, r);
 			return;
 		}
-		summary.textContent = r.summary;
+		const mine = savedNow(), from = r.custom ? mine ?? draft : null;
+		summary.textContent = mine ? "Your own participant: changes to it are kept" : r.summary;
 		custom.hidden = !r.custom;
 		if (r.custom) {
-			const who = customIdentity();
-			nameIn.value = who.name;
-			pickEmoji(who.emoji || r.emoji);
+			nameIn.value = from?.name ?? "";
+			pickEmoji(from?.emoji || r.emoji);
 		}
 		paintFull();
-		const cfg = roleConfig(r);
+		paintDelete();
+		const cfg = from ?? roleConfig(r);
 		setCharacter(cfg.character);
 		voiceSel.value = cfg.voice;
 		modeSel.value = cfg.mode;
@@ -77114,16 +77225,92 @@ function setupInvite() {
 		styleIn.placeholder = r.custom ? "How it behaves and when it jumps in: e.g. grumbles about units, blunt but fair; jumps in when a unit is skipped" : "Its attitude, its manner, and when it jumps in";
 		paintFull();
 		paintReset();
+		paintDelete();
 	};
 	/** A change to a field is the learner's preference for this role, remembered for the next time it is picked (not
-	*  while editing one participant: that one alone changes, when saved). */
+	*  while editing one participant: it changes when saved). One of the learner's own keeps the change itself. */
 	const remember = () => {
-		const r = role();
-		if (r && !editing && !presenterEdit) saveRoleConfig(r, config());
+		const r = role(), mine = savedNow();
+		if (r && !editing && !presenterEdit) {
+			if (mine) {
+				if (nameIn.value.trim() && !isTaken()) {
+					keep(mine.id, mine.createdAt);
+					paintOptions();
+				}
+			} else if (!r.custom) saveRoleConfig(r, config());
+		}
 		paintReset();
 	};
+	nameIn.addEventListener("change", remember);
+	/** What the popup can invite: the roles, the learner's own, and a new custom one. Those of their own in the
+	*  session already are marked, and can't be invited twice. */
+	const paintOptions = () => {
+		const was = roleSel.value;
+		const option = (value, emoji, text) => {
+			const o = el$1("option", "", `${emoji ? `${emoji} ` : ""}${text}`);
+			o.value = value;
+			return o;
+		};
+		const group = (label, options) => {
+			const g = el$1("optgroup");
+			g.label = label;
+			g.append(...options);
+			return g;
+		};
+		const items = [group("Ready-made", roles.filter((r) => !r.custom).map((r) => option(r.id, r.emoji, r.label)))];
+		const own = saved.map((s) => {
+			const here = nameTaken(s.name), o = option(savedValue(s.id), s.emoji, here ? `${s.name} (in session)` : s.name);
+			o.disabled = here;
+			return o;
+		});
+		items.push(group("Your own", [...own, ...roles.filter((r) => r.custom).map((r) => option(r.id, r.emoji, "New custom participant…"))]));
+		roleSel.replaceChildren(...items);
+		const again = [...roleSel.options].find((o) => o.value === was && !o.disabled);
+		roleSel.value = (again ?? roleSel.options[0])?.value ?? "";
+	};
+	let armed = 0;
+	const paintDelete = () => {
+		window.clearTimeout(armed);
+		armed = 0;
+		const mine = presenterEdit ? null : savedNow();
+		del.hidden = !mine;
+		del.classList.remove("armed");
+		del.textContent = "Delete from your own";
+		del.title = editing ? "It stays in this session, but won’t be offered again" : "It won’t be offered again";
+	};
+	del.addEventListener("click", async () => {
+		const mine = savedNow();
+		if (!mine) return;
+		if (!armed) {
+			del.textContent = `Delete ${mine.name} for good?`;
+			del.classList.add("armed");
+			armed = window.setTimeout(paintDelete, 4e3);
+			return;
+		}
+		window.clearTimeout(armed);
+		armed = 0;
+		try {
+			await store.delete(mine.id);
+		} catch {
+			paintDelete();
+			status.textContent = `Couldn’t delete ${mine.name}. Try again.`;
+			return;
+		}
+		saved = saved.filter((s) => s.id !== mine.id);
+		paintOptions();
+		if (editing) {
+			roleSel.value = editing.role;
+			paintDelete();
+			paintReset();
+		} else {
+			showRole();
+			roleSel.focus();
+		}
+		place();
+	});
 	roleSel.addEventListener("change", () => {
 		showRole();
+		place();
 		if (role()?.custom) nameIn.focus();
 	});
 	voiceSel.addEventListener("change", remember);
@@ -77140,7 +77327,11 @@ function setupInvite() {
 		remember();
 	});
 	const fill = async () => {
-		if (filled) return true;
+		if (filled) {
+			saved = await store.list();
+			paintOptions();
+			return true;
+		}
 		status.textContent = "Loading roles…";
 		try {
 			roles = await loadRoles();
@@ -77149,11 +77340,18 @@ function setupInvite() {
 			return false;
 		}
 		status.textContent = "";
-		roleSel.replaceChildren(...roles.map((r) => {
-			const o = el$1("option", "", `${r.emoji ? `${r.emoji} ` : ""}${r.label}`);
-			o.value = r.id;
-			return o;
-		}));
+		saved = await store.list();
+		const own = roles.find((r) => r.custom), old = own && takeOldCustom(own);
+		if (old && !saved.some((s) => s.name === old.name)) {
+			const moved = {
+				...old,
+				id: newSavedId(),
+				createdAt: Date.now()
+			};
+			saved = [...saved, moved];
+			store.put(moved);
+		}
+		paintOptions();
 		const lib = window.GeminiVoiceCharacterSelector;
 		if (lib) lib.setupVoiceSelect(voiceSel, {
 			includeSystem: false,
@@ -77171,13 +77369,17 @@ function setupInvite() {
 	/** Invite is off when the session is full, or a custom participant has no name yet. */
 	const paintFull = () => {
 		const isFull = !editing && !presenterEdit && participants().length >= 4;
-		const custom = !presenterEdit && !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles, editing?.id);
-		taken.hidden = !isTaken;
-		nameIn.setAttribute("aria-invalid", String(isTaken));
+		const custom = !presenterEdit && !!role()?.custom, clash = custom && isTaken();
+		taken.hidden = !clash;
+		nameIn.setAttribute("aria-invalid", String(clash));
 		full.hidden = !isFull;
-		go.disabled = isFull || custom && (!nameIn.value.trim() || isTaken);
+		go.disabled = isFull || custom && (!nameIn.value.trim() || clash);
 	};
-	nameIn.addEventListener("input", paintFull);
+	nameIn.addEventListener("input", () => {
+		const was = taken.hidden;
+		paintFull();
+		if (taken.hidden !== was) place();
+	});
 	nameIn.addEventListener("keydown", (e) => {
 		if (e.key === "Enter" && !go.disabled) {
 			e.preventDefault();
@@ -77201,11 +77403,13 @@ function setupInvite() {
 		roleSel.title = p ? "The role stays: remove and invite again for another" : "";
 		pop.classList.toggle("editing", !!p);
 		pop.hidden = false;
-		btn.setAttribute("aria-expanded", String(!p));
+		expanded(p ? null : from);
 		paintFull();
+		paintDelete();
 		place();
 		if (await fill()) {
-			if (p) roleSel.value = p.role;
+			if (editing !== p || pop.hidden) return;
+			if (p) roleSel.value = saved.some((s) => s.id === p.saved) ? savedValue(p.saved) : p.role;
 			showRole();
 			place();
 			(role()?.custom ? nameIn : p ? styleIn : roleSel).focus();
@@ -77228,7 +77432,8 @@ function setupInvite() {
 		]) f.hidden = true;
 		styleField.hidden = false;
 		pop.hidden = false;
-		btn.setAttribute("aria-expanded", "false");
+		expanded(null);
+		paintDelete();
 		if (!await fill()) return;
 		const v = window.algebenchPresenterVoice?.get();
 		if (v) {
@@ -77246,15 +77451,26 @@ function setupInvite() {
 	};
 	const close = () => {
 		if (pop.hidden) return;
+		if (!editing && !presenterEdit && role()?.custom && !savedNow()) draft = {
+			...config(),
+			name: nameIn.value,
+			emoji
+		};
 		picker.close();
 		charField.close();
+		paintDelete();
 		pop.hidden = true;
 		editing = null;
 		presenterEdit = false;
-		btn.setAttribute("aria-expanded", "false");
+		expanded(null);
 	};
-	btn.addEventListener("click", () => {
-		if (pop.hidden || editing || presenterEdit) open();
+	const inviters = [btn, stripBtn];
+	/** Which of the two Invite buttons has the popup open, or none. */
+	const expanded = (by) => {
+		for (const b of inviters) b.setAttribute("aria-expanded", String(b === by));
+	};
+	for (const b of inviters) b.addEventListener("click", () => {
+		if (pop.hidden || editing || presenterEdit || anchorEl !== b) open(null, b);
 		else close();
 	});
 	go.addEventListener("click", () => {
@@ -77267,32 +77483,42 @@ function setupInvite() {
 		}
 		const r = role();
 		if (!r) return;
+		const mine = savedNow(), savedId = mine?.id ?? newSavedId();
 		const who = r.custom ? {
 			name: nameIn.value.trim(),
-			emoji
+			emoji,
+			saved: savedId
 		} : void 0;
-		if (r.custom && (!who?.name || nameTaken(who.name, roles, editing?.id))) {
+		if (r.custom && (!who?.name || isTaken())) {
 			nameIn.focus();
 			return;
 		}
 		if (editing) {
 			const from = anchorEl, id = editing.id;
 			if (update$1(id, config(), who, roles)) {
+				if (mine) keep(mine.id, mine.createdAt);
 				close();
 				(strip.querySelector(`[data-speaker="${CSS.escape(id)}"] .participant-name`) ?? from).focus();
 			} else paintFull();
 			return;
 		}
-		const joined = invite(r, config(), who);
-		if (joined && who) saveCustomIdentity(who);
+		const from = anchorEl, joined = invite(r, config(), who);
+		if (joined && who) {
+			keep(savedId, mine?.createdAt ?? Date.now());
+			if (!mine) {
+				nameIn.value = "";
+				roleSel.selectedIndex = 0;
+			}
+		}
 		if (joined) {
 			close();
-			btn.focus();
+			if (who && !mine) draft = null;
+			from.focus();
 			playChime("join");
 			greet(joined);
 		} else paintFull();
 	});
-	const inside = (t) => pop.contains(t) || btn.contains(t) || anchorEl.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
+	const inside = (t) => pop.contains(t) || inviters.some((b) => b.contains(t)) || anchorEl.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
 	document.addEventListener("pointerdown", (e) => {
 		if (!pop.hidden && !inside(e.target)) close();
 	}, true);
@@ -77315,6 +77541,7 @@ function setupInvite() {
 		const where = document.getElementById("debug-status-text"), kg = document.getElementById("kg-status");
 		if (where && kg) bar.insertBefore(where, kg);
 		bar.insertBefore(strip, where ?? kg);
+		strip.after(stripBtn);
 	} else toolbar.after(strip);
 	const chip = (name, meta, id, hue) => {
 		const c = el$1("span", "participant-chip");
@@ -79287,7 +79514,7 @@ function setupLiveVoice() {
 	end.title = "End the live voice";
 	end.setAttribute("aria-label", end.title);
 	chip.append(el("span", "participant-dot"), name, note, mute, end);
-	strip.after(chip);
+	(document.getElementById("session-invite-btn") ?? strip).after(chip);
 	const pop = el("div", "invite-popover live-popover");
 	pop.hidden = true;
 	pop.setAttribute("role", "dialog");

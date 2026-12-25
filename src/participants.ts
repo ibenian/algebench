@@ -10,6 +10,7 @@
  * Three levels of configuration:
  *   1. the role's defaults, from the server's registry (backend/experts/participants.py);
  *   2. the learner's preferences per role, remembered when they change a default in the popup;
+ *      A custom participant is the learner's own, kept whole in the browser (participant-store.ts);
  *   3. the participant as invited: its configuration is fixed for the session (and kept across a reload of the tab).
  */
 import { invokeExpert } from '/expert-client.js';
@@ -34,8 +35,8 @@ export interface Role {
 /** How a role is set up: how it sounds, and its attitude. */
 export type RoleConfig = SpeechVoice & {style: string};
 
-/** A custom participant as the learner made it: its name and emoji. */
-export interface Identity { name: string; emoji: string }
+/** A custom participant as the learner made it: its name and emoji, and the id it is kept under (participant-store.ts). */
+export interface Identity { name: string; emoji: string; saved?: string }
 
 /** The longest name a custom participant takes. */
 export const MAX_NAME = 32;
@@ -50,6 +51,8 @@ export interface Participant extends SpeechVoice {
     hue: number;
     /** Its attitude and manner, as set when it was invited. */
     style?: string;
+    /** A custom one's record among the learner's own (participant-store.ts): changing it changes that too. */
+    saved?: string;
     /** Muted: still in the session, but left out of what is generated from now on (a replay still has its lines). */
     muted?: boolean;
 }
@@ -110,15 +113,15 @@ export function saveRoleConfig(role: Role, cfg: RoleConfig): void {
     write(() => localStorage, PREFS_KEY, prefs);
 }
 
-/** The name and emoji the learner last gave a custom participant (for the next one), or none yet. */
-export function customIdentity(): Identity {
+/** The one custom participant remembered before they were kept in the browser's database, with its configuration:
+ *  read once, to move it there, and forgotten here. Null when there is none. */
+export function takeOldCustom(role: Role): (RoleConfig & Identity) | null {
     const v = read<Partial<Identity>>(() => localStorage, CUSTOM_KEY, {});
-    return {name: typeof v.name === 'string' ? v.name.slice(0, MAX_NAME) : '', emoji: typeof v.emoji === 'string' ? v.emoji : ''};
-}
-
-/** Remember a custom participant's name and emoji, offered again the next time Custom is picked. */
-export function saveCustomIdentity(who: Identity): void {
-    write(() => localStorage, CUSTOM_KEY, {name: who.name.trim().slice(0, MAX_NAME), emoji: who.emoji});
+    const cfg = roleConfig(role);
+    saveRoleConfig(role, role);
+    try { localStorage.removeItem(CUSTOM_KEY); } catch { /* storage off */ }
+    const name = typeof v.name === 'string' ? v.name.trim().slice(0, MAX_NAME) : '';
+    return name ? {...cfg, name, emoji: typeof v.emoji === 'string' && v.emoji ? v.emoji : role.emoji} : null;
 }
 
 /** Whether a custom participant can't take `name`: a role's (`roles`, their labels) or a participant's in the
@@ -214,7 +217,7 @@ export function invite(role: Role, cfg: RoleConfig, who?: Identity): Participant
     const label = own || role.label;
     const used = new Set(session.map(p => p.hue));
     const p: Participant = {id, role: role.id, name: own || (n > 2 ? `${label} ${n - 1}` : label), emoji: own ? who?.emoji || role.emoji : role.emoji,
-        hue: HUES.find(h => !used.has(h)) ?? HUES[session.length % HUES.length]!, ...cfg, style: (cfg.style ?? '').trim().slice(0, MAX_STYLE)};
+        hue: HUES.find(h => !used.has(h)) ?? HUES[session.length % HUES.length]!, ...cfg, style: (cfg.style ?? '').trim().slice(0, MAX_STYLE), ...(own && who?.saved ? {saved: who.saved} : {})};
     session = [...session, p];
     changed();
     return {...p};

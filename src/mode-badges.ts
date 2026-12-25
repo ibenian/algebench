@@ -35,7 +35,8 @@ function paint(): void {
     }
     // Right of the session strip (who is in the session, then what mode it is in), else beside CTX.
     const strip = document.getElementById('participants-strip');
-    const after = strip?.parentElement === bar ? strip : document.getElementById('context-status');
+    // Its Invite button (invite-ui.ts) belongs to the strip: the modes come after it.
+    const after = strip?.parentElement === bar ? document.getElementById('session-invite-btn') ?? strip : document.getElementById('context-status');
     if (box.parentElement !== bar || box.previousElementSibling !== after) bar.insertBefore(box, after?.nextSibling ?? null);
     box.hidden = !all.length;
     if (now === shown) return;

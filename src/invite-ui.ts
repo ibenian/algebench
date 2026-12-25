@@ -1,19 +1,21 @@
 /**
  * Inviting AI participants into a presentation, as one would invite someone into a call: the Invite button in the
- * chat toolbar opens a compact popup (role first, then character, voice and delivery mode, filled from the role), and
+ * chat toolbar, or the one at the end of the session strip, opens a compact popup (role first, then character, voice and delivery mode, filled from the role), and
  * the session strip in the bottom status bar (visible whatever panel is open) shows who is in the session (the presenter and each participant), lights who
  * is speaking, and removes a participant.
  *
  * Characters and voices are the chat's own (the shared voice-character selector); delivery is the chat's Read /
  * Perform / Silent. Picking a role fills the rest with the learner's preferences for it, or its defaults; changing
- * them is remembered for that role (participants.ts).
+ * them is remembered for that role (participants.ts). A custom participant is kept once invited (participant-store.ts)
+ * and offered beside the roles from then on, until the learner deletes it here; each session still invites its own.
  */
 import { INVITE_ICON } from '/icons.js';
 import { invokeExpert } from '/expert-client.js';
 import { presenting } from '/presenter.js';
 import { playChime } from '/chime.js';
 import { emojiPicker } from '/emoji-picker.js';
-import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, customIdentity, liveContext, nameTaken, invite, isDefault, lead, saveCustomIdentity, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, update, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
+import { createParticipantStore, newSavedId, type SavedParticipant } from '/participant-store.js';
+import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, liveContext, nameTaken, invite, isDefault, lead, takeOldCustom, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, update, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
 
 const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
 const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
@@ -97,6 +99,9 @@ async function greet(p: Participant): Promise<void> {
     window.algebenchSpeakText?.(text, undefined, 'participant', voiceOf(p));
 }
 
+/** The role list's value for one of the learner's own: apart from any role's id. */
+const savedValue = (id: string) => `saved:${id}`;
+
 export function setupInvite(): void {
     const toolbar = document.getElementById('chat-tts-controls');
     if (!toolbar || document.getElementById('invite-btn')) return;
@@ -109,6 +114,12 @@ export function setupInvite(): void {
     btn.title = 'Invite an AI participant into the presentation: a Critic, a Curious Student, a Skeptic, ...';
     const anchor = document.getElementById('proof-toggle-btn') ?? document.getElementById('chat-settings-btn');
     toolbar.insertBefore(btn, anchor);
+
+    // The same, at the end of the session strip: in reach whatever panel is open.
+    const stripBtn = el('button', 'session-invite-btn', '+ Invite');
+    stripBtn.id = 'session-invite-btn';stripBtn.type = 'button';
+    stripBtn.setAttribute('aria-haspopup', 'dialog');stripBtn.setAttribute('aria-expanded', 'false');
+    stripBtn.title = 'Invite a participant into this session: a ready-made one, one of your own, or a new one';
 
     // ── The popup ──
     const pop = el('div', 'invite-popover');
@@ -134,7 +145,7 @@ export function setupInvite(): void {
     const nameIn = el('input', 'invite-name');nameIn.id = 'invite-name';nameIn.type = 'text';nameIn.maxLength = MAX_NAME;
     nameIn.placeholder = 'e.g. Cat on the Keyboard';nameIn.autocomplete = 'off';
     let emoji = '';
-    const picker = emojiPicker('✨', e => { emoji = e; });
+    const picker = emojiPicker('✨', e => { emoji = e;remember(); });
     const pickEmoji = (e: string) => { emoji = e;picker.set(e); };
     const custom = el('div', 'invite-custom');
     // Its attitude, in words: a preset role's filled in (and changeable), a custom one's the learner's own.
@@ -143,8 +154,10 @@ export function setupInvite(): void {
     const styleCount = el('div', 'invite-count');
     const paintCount = () => { const n = styleIn.value.length;styleCount.textContent = `${n}/${MAX_STYLE}`;styleCount.classList.toggle('near', n > MAX_STYLE * .85); };
     styleIn.addEventListener('input', paintCount);
-    const taken = el('div', 'invite-taken', 'That name is taken: a role or someone in the session has it.');taken.hidden = true;
+    const taken = el('div', 'invite-taken', 'That name is taken: a role, one of your own or someone in the session has it.');taken.hidden = true;
     const reset = el('button', 'invite-reset', 'Use the role’s defaults');reset.type = 'button';
+    // One of the learner's own, deleted for good: asked for a second click.
+    const del = el('button', 'invite-delete');del.type = 'button';del.id = 'invite-delete';
     const go = el('button', 'invite-go', 'Invite');go.type = 'button';
     const full = el('div', 'invite-full', `The session is full (${MAX_PARTICIPANTS} participants).`);
     const status = el('div', 'invite-status');
@@ -156,31 +169,49 @@ export function setupInvite(): void {
     const styleWrap = el('div', 'invite-style-wrap');styleWrap.append(styleIn, styleCount);
     const styleField = field('Style', styleWrap);styleField.classList.add('invite-style-field');
     const roleField = field('Role', roleSel);
-    pop.append(head, roleField, summary, custom, styleField, details, actions, full, status);
+    pop.append(head, roleField, summary, custom, styleField, details, del, actions, full, status);
     document.body.append(pop);
 
     let roles: Role[] = [];
     let filled = false;
+    /** The learner's own participants, as last read from the store. */
+    let saved: SavedParticipant[] = [];
+    const store = createParticipantStore();
+    /** A new custom participant not invited yet, kept while the page is open so closing the popup loses nothing. */
+    let draft: (RoleConfig & {name: string; emoji: string}) | null = null;
     /** The participant being edited (its chip clicked), or null: inviting a new one. */
     let editing: Participant | null = null;
     /** The presenter's settings are open: its character, voice and delivery only (its manner is its character's). */
     let presenterEdit = false;
     /** What the popup opens from and is placed under: the Invite button, or the chip of the one being edited. */
     let anchorEl: HTMLElement = btn;
-    const role = () => roles.find(r => r.id === roleSel.value) ?? null;
+    /** The one of the learner's own that is picked (or being edited), or null: a role, or a new custom one. */
+    const savedNow = () => saved.find(s => savedValue(s.id) === roleSel.value) ?? null;
+    const role = () => roles.find(r => savedNow() ? r.custom : r.id === roleSel.value) ?? null;
+    /** Whether the name in the field is someone else's: a role, another of the learner's own, or in the session. */
+    const isTaken = () => {
+        const mine = savedNow();
+        return nameTaken(nameIn.value, [...roles, ...saved.filter(s => s.id !== mine?.id).map(s => ({label: s.name}))], editing?.id);
+    };
+    /** Keep one of the learner's own as the fields have it now. */
+    const keep = (id: string, createdAt: number) => {
+        const next: SavedParticipant = {id, createdAt, name: nameIn.value.trim(), emoji, ...config(), style: styleIn.value.trim()};
+        saved = saved.some(s => s.id === id) ? saved.map(s => s.id === id ? next : s) : [...saved, next];
+        void store.put(next);
+    };
     const config = (): RoleConfig => ({character, voice: voiceSel.value, mode: modeSel.value as DeliveryMode, style: styleIn.value});
-    const paintReset = () => { const r = role();reset.hidden = presenterEdit || !r || isDefault(r, config()); };
+    const paintReset = () => { const r = role();reset.hidden = presenterEdit || !r || !!savedNow() || isDefault(r, config()); };
     /** The role's configuration (the learner's preferences for it, else its defaults) into the fields. */
     const showRole = () => {
         const r = role();
         if (!r) return;
         if (editing) { showParticipant(editing, r);return; }
-        summary.textContent = r.summary;
-        // Custom: the name and emoji given last time, to keep or change.
+        const mine = savedNow(), from = r.custom ? mine ?? draft : null;
+        summary.textContent = mine ? 'Your own participant: changes to it are kept' : r.summary;
         custom.hidden = !r.custom;
-        if (r.custom) { const who = customIdentity();nameIn.value = who.name;pickEmoji(who.emoji || r.emoji); }
-        paintFull();
-        const cfg = roleConfig(r);
+        if (r.custom) { nameIn.value = from?.name ?? '';pickEmoji(from?.emoji || r.emoji); }
+        paintFull();paintDelete();
+        const cfg = from ?? roleConfig(r);
         setCharacter(cfg.character);voiceSel.value = cfg.voice;modeSel.value = cfg.mode;styleIn.value = cfg.style;paintCount();
         styleIn.placeholder = r.custom ? 'How it behaves and when it jumps in: e.g. grumbles about units, blunt but fair; jumps in when a unit is skipped' : 'Its attitude, its manner, and when it jumps in';
         paintReset();
@@ -192,12 +223,62 @@ export function setupInvite(): void {
         if (r.custom) { nameIn.value = p.name;pickEmoji(p.emoji || r.emoji); }
         setCharacter(p.character);voiceSel.value = p.voice;modeSel.value = p.mode;styleIn.value = p.style ?? '';paintCount();
         styleIn.placeholder = r.custom ? 'How it behaves and when it jumps in: e.g. grumbles about units, blunt but fair; jumps in when a unit is skipped' : 'Its attitude, its manner, and when it jumps in';
-        paintFull();paintReset();
+        paintFull();paintReset();paintDelete();
     };
     /** A change to a field is the learner's preference for this role, remembered for the next time it is picked (not
-     *  while editing one participant: that one alone changes, when saved). */
-    const remember = () => { const r = role();if (r && !editing && !presenterEdit) saveRoleConfig(r, config());paintReset(); };
-    roleSel.addEventListener('change', () => { showRole();if (role()?.custom) nameIn.focus(); });
+     *  while editing one participant: it changes when saved). One of the learner's own keeps the change itself. */
+    const remember = () => {
+        const r = role(), mine = savedNow();
+        if (r && !editing && !presenterEdit) {
+            if (mine) { if (nameIn.value.trim() && !isTaken()) { keep(mine.id, mine.createdAt);paintOptions(); } }
+            else if (!r.custom) saveRoleConfig(r, config());
+        }
+        paintReset();
+    };
+    nameIn.addEventListener('change', remember);
+    /** What the popup can invite: the roles, the learner's own, and a new custom one. Those of their own in the
+     *  session already are marked, and can't be invited twice. */
+    const paintOptions = () => {
+        const was = roleSel.value;
+        const option = (value: string, emoji: string, text: string) => { const o = el('option', '', `${emoji ? `${emoji} ` : ''}${text}`);o.value = value;return o; };
+        const group = (label: string, options: HTMLElement[]) => { const g = el('optgroup');g.label = label;g.append(...options);return g; };
+        const items = [group('Ready-made', roles.filter(r => !r.custom).map(r => option(r.id, r.emoji, r.label)))];
+        const own = saved.map(s => {
+            const here = nameTaken(s.name), o = option(savedValue(s.id), s.emoji, here ? `${s.name} (in session)` : s.name);
+            o.disabled = here;
+            return o;
+        });
+        items.push(group('Your own', [...own, ...roles.filter(r => r.custom).map(r => option(r.id, r.emoji, 'New custom participant…'))]));
+        roleSel.replaceChildren(...items);
+        const again = [...roleSel.options].find(o => o.value === was && !o.disabled);
+        roleSel.value = (again ?? roleSel.options[0])?.value ?? '';
+    };
+    let armed = 0;
+    const paintDelete = () => {
+        window.clearTimeout(armed);armed = 0;
+        const mine = presenterEdit ? null : savedNow();
+        del.hidden = !mine;del.classList.remove('armed');
+        del.textContent = 'Delete from your own';
+        del.title = editing ? 'It stays in this session, but won’t be offered again' : 'It won’t be offered again';
+    };
+    del.addEventListener('click', async () => {
+        const mine = savedNow();
+        if (!mine) return;
+        if (!armed) {
+            del.textContent = `Delete ${mine.name} for good?`;del.classList.add('armed');
+            armed = window.setTimeout(paintDelete, 4000);
+            return;
+        }
+        window.clearTimeout(armed);armed = 0;
+        try { await store.delete(mine.id); } catch { paintDelete();status.textContent = `Couldn’t delete ${mine.name}. Try again.`;return; }
+        saved = saved.filter(s => s.id !== mine.id);
+        paintOptions();
+        // Being edited, it stays in the session with what the fields say; otherwise the list starts over.
+        if (editing) { roleSel.value = editing.role;paintDelete();paintReset(); } else { showRole();roleSel.focus(); }
+        place();
+    });
+    // The form's height changes with the role: placed again, so one opened above the status bar stays on screen.
+    roleSel.addEventListener('change', () => { showRole();place();if (role()?.custom) nameIn.focus(); });
     voiceSel.addEventListener('change', remember);
     styleIn.addEventListener('change', remember);
     modeSel.addEventListener('change', remember);
@@ -209,11 +290,18 @@ export function setupInvite(): void {
     });
 
     const fill = async () => {
-        if (filled) return true;
+        if (filled) { saved = await store.list();paintOptions();return true; }
         status.textContent = 'Loading roles…';
         try { roles = await loadRoles(); } catch { status.textContent = 'Couldn’t load the roles. Try again.';return false; }
         status.textContent = '';
-        roleSel.replaceChildren(...roles.map(r => { const o = el('option', '', `${r.emoji ? `${r.emoji} ` : ''}${r.label}`);o.value = r.id;return o; }));
+        saved = await store.list();
+        const own = roles.find(r => r.custom), old = own && takeOldCustom(own);
+        if (old && !saved.some(s => s.name === old.name)) {
+            const moved: SavedParticipant = {...old, id: newSavedId(), createdAt: Date.now()};
+            saved = [...saved, moved];
+            void store.put(moved);
+        }
+        paintOptions();
         const lib = window.GeminiVoiceCharacterSelector;
         if (lib) lib.setupVoiceSelect(voiceSel, {includeSystem: false, defaultValue: 'Charon'});
         filled = roles.length > 0;
@@ -230,11 +318,11 @@ export function setupInvite(): void {
     /** Invite is off when the session is full, or a custom participant has no name yet. */
     const paintFull = () => {
         const isFull = !editing && !presenterEdit && participants().length >= MAX_PARTICIPANTS;
-        const custom = !presenterEdit && !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles, editing?.id);
-        taken.hidden = !isTaken;nameIn.setAttribute('aria-invalid', String(isTaken));
-        full.hidden = !isFull;go.disabled = isFull || (custom && (!nameIn.value.trim() || isTaken));
+        const custom = !presenterEdit && !!role()?.custom, clash = custom && isTaken();
+        taken.hidden = !clash;nameIn.setAttribute('aria-invalid', String(clash));
+        full.hidden = !isFull;go.disabled = isFull || (custom && (!nameIn.value.trim() || clash));
     };
-    nameIn.addEventListener('input', paintFull);
+    nameIn.addEventListener('input', () => { const was = taken.hidden;paintFull();if (taken.hidden !== was) place(); });
     nameIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault();go.click(); } });
     /** Open the popup: to invite someone (no `p`), or to change `p`, invited already (its role fixed). */
     const open = async (p: Participant | null = null, from: HTMLElement = btn) => {
@@ -245,10 +333,11 @@ export function setupInvite(): void {
         pop.setAttribute('aria-label', p ? `Change ${p.name}` : 'Invite a participant');
         roleSel.disabled = !!p;roleSel.title = p ? 'The role stays: remove and invite again for another' : '';
         pop.classList.toggle('editing', !!p);
-        pop.hidden = false;btn.setAttribute('aria-expanded', String(!p));
-        paintFull();place();
+        pop.hidden = false;expanded(p ? null : from);
+        paintFull();paintDelete();place();
         if (await fill()) {
-            if (p) roleSel.value = p.role;
+            if (editing !== p || pop.hidden) return;
+            if (p) roleSel.value = saved.some(s => s.id === p.saved) ? savedValue(p.saved!) : p.role;
             showRole();place();(role()?.custom ? nameIn : p ? styleIn : roleSel).focus();
         }
     };
@@ -260,7 +349,7 @@ export function setupInvite(): void {
         pop.setAttribute('aria-label', 'Change the presenter');pop.classList.add('editing');
         for (const f of [roleField, summary, custom]) f.hidden = true;
         styleField.hidden = false;
-        pop.hidden = false;btn.setAttribute('aria-expanded', 'false');
+        pop.hidden = false;expanded(null);paintDelete();
         if (!await fill()) return;
         const v = window.algebenchPresenterVoice?.get();
         if (v) { setCharacter(v.character);voiceSel.value = v.voice;modeSel.value = v.mode;styleIn.value = v.style ?? '';paintCount(); }
@@ -268,8 +357,16 @@ export function setupInvite(): void {
         styleIn.placeholder = 'Optional, on top of its character: e.g. feels a bit grumpy today';
         paintFull();paintReset();place();charField.button.focus();
     };
-    const close = () => { if (pop.hidden) return;picker.close();charField.close();pop.hidden = true;editing = null;presenterEdit = false;btn.setAttribute('aria-expanded', 'false'); };
-    btn.addEventListener('click', () => { if (pop.hidden || editing || presenterEdit) void open();else close(); });
+    const close = () => {
+        if (pop.hidden) return;
+        // A new custom one, half made: there when the popup is opened again.
+        if (!editing && !presenterEdit && role()?.custom && !savedNow()) draft = {...config(), name: nameIn.value, emoji};
+        picker.close();charField.close();paintDelete();pop.hidden = true;editing = null;presenterEdit = false;expanded(null);
+    };
+    const inviters = [btn, stripBtn];
+    /** Which of the two Invite buttons has the popup open, or none. */
+    const expanded = (by: HTMLElement | null) => { for (const b of inviters) b.setAttribute('aria-expanded', String(b === by)); };
+    for (const b of inviters) b.addEventListener('click', () => { if (pop.hidden || editing || presenterEdit || anchorEl !== b) void open(null, b);else close(); });
     go.addEventListener('click', () => {
         if (presenterEdit) {
             const from = anchorEl;
@@ -279,20 +376,24 @@ export function setupInvite(): void {
         }
         const r = role();
         if (!r) return;
-        const who = r.custom ? {name: nameIn.value.trim(), emoji} : undefined;
-        if (r.custom && (!who?.name || nameTaken(who.name, roles, editing?.id))) { nameIn.focus();return; }
+        const mine = savedNow(), savedId = mine?.id ?? newSavedId();
+        const who = r.custom ? {name: nameIn.value.trim(), emoji, saved: savedId} : undefined;
+        if (r.custom && (!who?.name || isTaken())) { nameIn.focus();return; }
         if (editing) {
             const from = anchorEl, id = editing.id;
-            if (update(id, config(), who, roles)) { close();(strip.querySelector<HTMLElement>(`[data-speaker="${CSS.escape(id)}"] .participant-name`) ?? from).focus(); }
+            if (update(id, config(), who, roles)) { if (mine) keep(mine.id, mine.createdAt);close();(strip.querySelector<HTMLElement>(`[data-speaker="${CSS.escape(id)}"] .participant-name`) ?? from).focus(); }
             else paintFull();
             return;
         }
-        const joined = invite(r, config(), who);
-        if (joined && who) saveCustomIdentity(who);
-        if (joined) { close();btn.focus();playChime('join');void greet(joined); } else paintFull();
+        const from = anchorEl, joined = invite(r, config(), who);
+        if (joined && who) {
+            keep(savedId, mine?.createdAt ?? Date.now());
+            if (!mine) { nameIn.value = '';roleSel.selectedIndex = 0; }
+        }
+        if (joined) { close();if (who && !mine) draft = null;from.focus();playChime('join');void greet(joined); } else paintFull();
     });
     // The character palette lives outside the popup (on the body, never clipped): a click in it is a click in the popup.
-    const inside = (t: Node) => pop.contains(t) || btn.contains(t) || anchorEl.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
+    const inside = (t: Node) => pop.contains(t) || inviters.some(b => b.contains(t)) || anchorEl.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
     document.addEventListener('pointerdown', e => { if (!pop.hidden && !inside(e.target as Node)) close(); }, true);
     // Escape closes it wherever the focus is (it may have stayed on the chip that opened it, or on the page). The
     // character palette or the emoji panel, open over it, takes Escape first and closes alone.
@@ -313,6 +414,8 @@ export function setupInvite(): void {
         const where = document.getElementById('debug-status-text'), kg = document.getElementById('kg-status');
         if (where && kg) bar.insertBefore(where, kg);
         bar.insertBefore(strip, where ?? kg);
+        // Its last item, but outside it: a full strip is cut off at its end, and this must stay in reach.
+        strip.after(stripBtn);
     } else toolbar.after(strip);
     const chip = (name: string, meta: string, id: string, hue: number | null) => {
         const c = el('span', 'participant-chip');c.dataset.speaker = id;

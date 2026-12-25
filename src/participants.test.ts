@@ -132,7 +132,7 @@ test('the presenter muted, the first unmuted participant presents in its place',
     for (const p of P.participants()) P.remove(p.id);
 });
 
-test('a custom participant goes by the name and emoji the learner gave it, remembered for next time', () => {
+test('a custom participant goes by the name and emoji the learner gave it, and its record goes with it', () => {
     for (const p of P.participants()) P.remove(p.id);
     const custom: import('./participants.ts').Role = {id: 'custom', label: 'Custom', summary: '', character: 'curious', voice: 'Puck', mode: 'read', emoji: '✨', style: '', custom: true};
     assert.equal(P.invite(custom, P.roleConfig(custom), {name: '  ', emoji: '🦉'}), null, 'no name, no participant');
@@ -151,9 +151,20 @@ test('a custom participant goes by the name and emoji the learner gave it, remem
     assert.equal(P.idFromName('Öğretmen'), 'ogretmen');
     // Kept in the session like any participant.
     assert.ok(JSON.parse(sessionStorage.getItem('algebench-participants')!).some((p: {id: string}) => p.id === 'devils_advocate'));
-    P.saveCustomIdentity({name: 'Grandma', emoji: '👵'});
-    assert.deepEqual(P.customIdentity(), {name: 'Grandma', emoji: '👵'});
+    const c = P.invite(custom, P.roleConfig(custom), {name: 'Grandma', emoji: '👵', saved: 'own-1'})!;
+    assert.equal(c.saved, 'own-1');
+    assert.equal(P.update(c.id, P.roleConfig(custom), {name: 'Nana', emoji: '👵'})?.saved, 'own-1', 'renamed, still that one');
+    assert.equal(a.saved, undefined);
     for (const p of P.participants()) P.remove(p.id);
+});
+
+test('the custom participant remembered in the old place is moved once', () => {
+    const custom: import('./participants.ts').Role = {id: 'custom', label: 'Custom', summary: '', character: 'curious', voice: 'Puck', mode: 'read', emoji: '✨', style: '', custom: true};
+    localStorage.setItem('algebench-custom-participant', JSON.stringify({name: ' Grandma ', emoji: '👵'}));
+    P.saveRoleConfig(custom, {character: 'curious', voice: 'Leda', mode: 'read', style: 'Plain words.'});
+    assert.deepEqual(P.takeOldCustom(custom), {name: 'Grandma', emoji: '👵', character: 'curious', voice: 'Leda', mode: 'read', style: 'Plain words.'});
+    assert.equal(P.takeOldCustom(custom), null);
+    assert.equal(P.roleConfig(custom).voice, 'Puck', 'a new custom one starts from the defaults');
 });
 
 test('an invited participant can be reconfigured; it keeps its id, role and colour', () => {
