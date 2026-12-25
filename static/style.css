@@ -6960,6 +6960,7 @@ body:has(.push-array) #legend { display: none; }
 .cp-target { color: var(--muted-color); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The function being typed: what the code is, so it reads first. */
 .cp-target-fn { color: var(--accent-color); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 700; }
+.cp-target-recognised .cp-target-fn::before { content: "✓ "; }
 .cp-target-pick { font: inherit; color: var(--text-color, #ddd); background: transparent; border: 1px solid var(--border-color, rgba(255,255,255,.18)); border-radius: 4px; padding: 1px 4px; max-width: 100%; cursor: pointer; }
 /* Several functions: the header reads as with one, plus a ▾; the native picker lies unseen over it and takes the click. */
 .cp-target-choose { position: relative; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }

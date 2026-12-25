@@ -109,6 +109,10 @@ def is_pseudocode(language: str) -> bool:
     return language.strip().lower() in ("pseudocode", "pseudo")
 
 
+#: With alternatives, how alike the text is to `expected` says nothing, and must not pull the choice towards it.
+ANY_SOLUTION = "not measured: theirs may be any accepted solution, so judge by reading it"
+
+
 PSEUDOCODE_NOTE = (
     "PSEUDOCODE EXERCISE: `expected` is structured English pseudocode, not a programming language, and the learner "
     "is writing the same mechanism IN THEIR OWN WORDS. Judge meaning only. Their sentences, line breaks, names and "
@@ -129,12 +133,18 @@ def missing_lines(req: CodePracticeRequest) -> list[tuple[int, str]]:
     a, b = req.first_line, req.first_line + len(lines) - 1
     if req.section:
         a, b = max(a, req.section.start), min(b, req.section.end)
-    if is_pseudocode(req.language):
-        return []   # own words: no reference line is "missing" by its text; the coach reads for meaning
+    if is_pseudocode(req.language) or req.alternatives:
+        # Own words, or maybe another solution: no reference line is "missing" by its text; the coach reads for meaning.
+        return []
     covered = {m.reference for m in req.match if m.reference}
     return [(n, lines[n - req.first_line].strip()) for n in range(a, b + 1)
             if n not in covered and lines[n - req.first_line].strip()
             and not lines[n - req.first_line].lstrip().startswith(("#", "//"))]
+
+
+def name_issues(req: CodePracticeRequest) -> list[tuple[int, str]]:
+    """Names the typed code reads but never defines, which no accepted solution leaves undefined either."""
+    return undefined_names(req.typed, req.expected, req.language, [a.code for a in req.alternatives])
 
 
 #: At most this many participants' remarks after a review, each this long.
@@ -184,7 +194,7 @@ def render_inputs(req: CodePracticeRequest) -> dict:
             "insight before the change).\n" + req.derivation.strip())]))
     if is_pseudocode(req.language):
         section = "\n\n".join(filter(None, [section, PSEUDOCODE_NOTE]))
-    match = "" if is_pseudocode(req.language) else "\n".join(
+    match = "" if is_pseudocode(req.language) or req.alternatives else "\n".join(
         f"typed line {m.typed}: " + (f"{m.score}% like reference line {m.reference}" if m.reference else "no matching reference line")
         for m in req.match)
     return {
@@ -192,14 +202,16 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         "expected": _numbered(req.expected, req.first_line),
         "section": section,
         "typed": _numbered(req.typed, marked=changed_lines(req.previous, req.typed)),
-        "match": match or ("not measured: pseudocode is compared by meaning" if is_pseudocode(req.language) else "not measured"),
+        "match": match or ("not measured: pseudocode is compared by meaning" if is_pseudocode(req.language)
+                           else ANY_SOLUTION if req.alternatives else "not measured"),
         "attempts": str(req.attempts),
         "hints": "on" if req.hints else "off",
         "presenter": "on" if req.present else "off",
         "notes": learner_notes(req.typed, changed_lines(req.previous, req.typed)),
         "changes": changes_since(req.previous, req.typed),
-        "name_issues": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
-        "missing": "\n".join(f"line {n}: {text}" for n, text in missing_lines(req)),
+        "name_issues": "\n".join(f"line {line}: {msg}" for line, msg in name_issues(req)),
+        "missing": ANY_SOLUTION if req.alternatives and not is_pseudocode(req.language)
+                   else "\n".join(f"line {n}: {text}" for n, text in missing_lines(req)),
         "open_issues": "\n".join(f"line {n.line}: {n.note}" for n in carried_notes(req.previous, req.typed, req.open_notes)),
         "participants": "\n".join(filter(None, [cast_inputs(req), req.team_note()])),
         "achieved": achieved_input(req.achieved),
@@ -227,7 +239,7 @@ def code_practice(req: CodePracticeRequest) -> dict:
         # A follow-up is about what changed: remarks on lines already reviewed are dropped, and the issues
         # still open there are carried over (kept on their lines, hinted at in `reminder`).
         # A name left undefined breaks its line wherever the change was (a parameter renamed above it).
-        broken = {line for line, _ in undefined_names(req.typed, req.expected, req.language)}
+        broken = {line for line, _ in name_issues(req)}
         fresh = [n for n in review.line_notes if n.line in focus or n.line in broken]
         still = [n for n in carried_notes(req.previous, req.typed, req.open_notes) if n.line not in focus and n.line not in broken
                  and n.line not in review.settled]

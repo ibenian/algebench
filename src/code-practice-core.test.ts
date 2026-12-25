@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { similarity, alignLines, scorePractice, finishedScore, focusSection, finishLine, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
+import { similarity, alignLines, scorePractice, rescorePractice, finishedScore, focusSection, finishLine, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
 
 const REF = ['def f(n):', '    # sum it', '    total = 0', '    for i in range(n):', '        total += i', '', '    return total'].join('\n');
 const sections = [{id: 'init', title: 'Start at zero', from: 11, to: 12}, {id: 'loop', title: 'Add each', from: 13, to: 14}, {id: 'ret', title: 'Answer', from: 16, to: 16}];
@@ -193,4 +193,15 @@ test('SQL comments are not typed: a comment line is neutral, a trailing one igno
     assert.ok(isNeutral('-- Two sessions.') && isNeutral('--'));
     assert.ok(!isNeutral('--i;'));
     assert.equal(similarity('COMMIT;', 'COMMIT;  -- releases every lock'), 1);
+});
+
+test('recognised as another solution, the same typing is scored against that one', () => {
+    const mine = 'def order(n):\n    out = try_all(n)\n    return out', other = 'def order_dfs(n):\n    seen = set()\n    for v in range(n):\n        visit(v, seen)\n    return seen';
+    const typed = 'def order(n):\n    seen = set()\n    for v in range(n):\n        visit(v, seen)\n    return seen';
+    const own = scorePractice(mine, 10, typed, new Set());
+    assert.ok(own.total < 100);
+    assert.equal(rescorePractice(other, typed, new Set(), own).total, 100, 'its own function name is fine');
+    assert.equal(rescorePractice(other, typed, new Set([2]), own).lines.find(l => l.line === 2)!.score, 100 * PEEK_FACTOR, 'a line Compare showed');
+    const helped = scorePractice(mine, 10, typed, new Set(), [], new Set([10]));
+    assert.equal(rescorePractice(other, typed, new Set(), helped).lines[0]!.score, 100 * ASSIST_FACTOR, 'the AI\'s line stays the AI\'s');
 });

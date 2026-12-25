@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import builtins
 import symtable
+from collections.abc import Iterable
 
 _BUILTINS = frozenset(dir(builtins))
 
@@ -54,14 +55,16 @@ def _free_names(tree_and_text: tuple[ast.Module, str]) -> dict[str, int]:
     return first
 
 
-def undefined_names(typed: str, expected: str, language: str) -> list[tuple[int, str]]:
+def undefined_names(typed: str, expected: str, language: str, others: Iterable[str] = ()) -> list[tuple[int, str]]:
     """``(line, message)`` for each name the typed code reads but never defines, which the reference code
-    doesn't leave undefined: a rename not carried through, or a variable that was never set."""
+    doesn't leave undefined: a rename not carried through, or a variable that was never set. ``others``: more
+    accepted solutions, whose undefined names (an import kept out of the exercise) are as fine."""
     if language.strip().lower() not in ("python", "py", "python3"):
         return []
     mine, theirs = _parse(typed), _parse(expected)
     if not mine or not theirs:
         return []
     allowed = set(_free_names(theirs)) | _BUILTINS
+    allowed.update(*(_free_names(tree) for tree in map(_parse, others) if tree))
     return sorted((line, f"`{name}` is read here, but nothing in this code defines it")
                   for name, line in _free_names(mine).items() if name not in allowed)

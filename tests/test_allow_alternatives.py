@@ -80,3 +80,25 @@ def test_the_model_call_uses_the_alternatives_signature_only_with_alternatives()
     assert "reference" not in compare_intent._comparer(False, False).predict.signature.output_fields
     assert "settled" in practice_intent._coach(True).predict.signature.output_fields
     assert "settled" not in practice_intent._coach().predict.signature.output_fields
+
+
+PY_KAHN = {"id": "alt:kahn", "label": "Kahn", "code": "def find_order(n, pre):\n    queue = deque()\n    return list(queue)"}
+PY_BASE = dict(language="python", expected="def brute(n, pre):\n    for p in permutations(range(n)):\n        return p", first_line=4,
+               typed="def order(n, pre):\n    q = deque()\n    return done", match=[{"typed": 1, "score": 60, "reference": 4}])
+
+
+def test_code_that_may_be_any_solution_is_not_measured_against_this_one(monkeypatch):
+    inputs = practice.render_inputs(CodePracticeRequest(**PY_BASE, alternatives=[PY_KAHN]))
+    assert inputs["match"] == inputs["missing"] == practice.ANY_SOLUTION
+    assert "`done`" in inputs["name_issues"] and "deque" not in inputs["name_issues"], "another solution's import is no slip"
+    monkeypatch.setattr(practice, "review_code", lambda **kw: CodeReview(reference="A1", verdict="correct", score=100, complete=True))
+    out = practice.code_practice(CodePracticeRequest(**PY_BASE, alternatives=[PY_KAHN]))["result"]
+    assert (out["score"], out["verdict"], out["complete"], out["reference"]) == (100, "correct", True, "alt:kahn")
+
+
+def test_code_without_alternatives_is_measured_as_before(monkeypatch):
+    inputs = practice.render_inputs(CodePracticeRequest(**PY_BASE))
+    assert "60% like reference line 4" in inputs["match"] and "line 5:" in inputs["missing"] and "deque" in inputs["name_issues"]
+    monkeypatch.setattr(practice, "review_code", lambda **kw: CodeReview(verdict="correct", score=100))
+    out = practice.code_practice(CodePracticeRequest(**PY_BASE))["result"]
+    assert (out["score"], out["verdict"]) == (90, "close")

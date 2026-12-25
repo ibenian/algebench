@@ -64250,6 +64250,23 @@ function scorePractice(reference, first, typedText, peeked, sections = [], assis
 	};
 }
 /**
+* The same typing scored against another solution (Allow alternatives, once theirs is recognised): `reference`'s lines
+* count from 1, and `seen` holds those that were on screen. What the assistant typed, or typed part of, is known by
+* `own`, the score against the block's own code: a line it had a hand in there keeps that here.
+*/
+function rescorePractice(reference, typedText, seen, own) {
+	const plain = scorePractice(reference, 1, typedText, seen);
+	const helped = new Map(own.lines.flatMap((l) => l.typed != null && (l.assisted || l.paired) ? [[l.typed, l]] : []));
+	const by = plain.lines.flatMap((l) => {
+		const h = l.typed != null ? helped.get(l.typed) : void 0;
+		return h ? [{
+			line: l.line,
+			h
+		}] : [];
+	});
+	return by.length ? scorePractice(reference, 1, typedText, seen, [], new Set(by.filter((x) => x.h.assisted).map((x) => x.line)), new Map(by.filter((x) => x.h.paired).map((x) => [x.line, x.h.share]))) : plain;
+}
+/**
 * What finished code says about the learner, 0 to 1, or null when too little of it was theirs to judge. Typed as the
 * reference has it: the practice score. Right in their own way: the coach's score, less the share seen or helped with.
 */
@@ -66143,6 +66160,47 @@ function blockAlternatives(files, at) {
 		};
 	}
 	return null;
+}
+/**
+* A function with the top-level ones its file defines for it (a `Node` class, a helper it calls, and theirs), in the
+* file's order: what it takes to write that solution.
+*/
+function withHelpers(file, fn) {
+	const all = topLevelFunctions(file.source), names = /* @__PURE__ */ new Set([fn.name]);
+	for (const name of names) {
+		const text = linesOf(file, all.find((f) => f.name === name));
+		for (const f of all) if (new RegExp(`\\b${f.name}\\b`).test(text)) names.add(f.name);
+	}
+	return {
+		names,
+		code: all.filter((f) => names.has(f.name)).map((f) => linesOf(file, f)).join("\n\n\n")
+	};
+}
+/**
+* Allow alternatives on CODE: the group of the code in hand, each member with the helpers it needs. Only when what is
+* typed is one whole solution, its member's function and at most that function's helpers: a method, or a file with other
+* functions too, has no other solution that could stand in for all of it.
+*/
+function codeAlternatives(files, at) {
+	const group = blockAlternatives(files, at), file = files.find((f) => f.id === at.file);
+	if (!group || !file) return null;
+	const typed = topLevelFunctions(file.source).filter((f) => f.from <= at.to && f.to >= at.from);
+	const mine = typed.find((f) => f.name === group.here.name);
+	if (!mine || mine.from < at.from || mine.to > at.to) return null;
+	const needed = withHelpers(file, mine).names;
+	if (typed.some((f) => !needed.has(f.name))) return null;
+	const whole = (s) => {
+		const own = files.find((f) => s.id === `alt:${f.id}:${s.name}`);
+		return {
+			...s,
+			code: withHelpers(own, topLevelFunctions(own.source).find((f) => f.name === s.name)).code
+		};
+	};
+	return {
+		...group,
+		here: whole(group.here),
+		others: group.others.map(whole)
+	};
 }
 /** What the comparer is told of the two from the lesson: the problem, what to bring out, and each side's approach. */
 function alternativesFocus(group, left, right) {
@@ -71199,6 +71257,8 @@ function setupCodePractice() {
 		reviews: {},
 		celebrated: []
 	};
+	/** `score` is always against this block's own code; `shownScore` is what the learner sees: against the solution recognised as theirs, null while none is. */
+	let shownScore = null;
 	let score = null, tokens = [], tokenText = "";
 	/**
 	* A line's ✓ is rewarded as it appears: a ding, and its mark popping with a sparkle and the line glowing. The
@@ -71238,6 +71298,8 @@ function setupCodePractice() {
 		thinkStopped: "OK, I'll stop there. The notes and the code so far are yours to carry on with.",
 		huntOver: "OK, the hunt is over. Your code is back as you left it.",
 		debugStopped: "OK, I'll stop there. My notes and the code are yours to carry on with.",
+		approachTaken: "I see you are going with “{now}”, so I judge and score your code as that one.",
+		approachChanged: "You changed approach, from “{before}” to “{now}”. I judge and score your code as that one now.",
 		compareFirst: "Type some code first, then I can compare it with the original.",
 		askAnyTime: "OK. Ask me about them any time.",
 		keyboardYours: "OK, the keyboard is yours again."
@@ -71516,11 +71578,14 @@ function setupCodePractice() {
 	function showTarget(v) {
 		const name = v.file.path.split("/").pop(), blocks = v.running ? v.blocks() : [];
 		const label = (from, to) => `${name} · lines ${from}–${to}`;
+		const theirs = recognised(), theirFile = theirs ? solutionFile(theirs) : "";
 		const last = lastLine(v.file.source), whole = v.from === 1 && v.to >= last;
 		const fn = whole ? "entire file" : (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
 		const fnEl = el("span", "cp-target-fn");
-		fnEl.textContent = fn ?? "";
-		targetText.replaceChildren(...fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]);
+		fnEl.textContent = theirs?.name ?? fn ?? "";
+		targetText.classList.toggle("cp-target-recognised", !!theirs);
+		targetText.title = theirs ? `Your code is recognised as ${theirs.name} (${theirs.label}), so it is scored against that one, not ${fn ?? name}` : "";
+		targetText.replaceChildren(...theirs ? [fnEl, ` · ${theirFile} · ${theirs.label}`] : fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]);
 		const choice = blocks.length >= 2 || blocks.length === 1 && (blocks[0].from > 1 || blocks[0].to < last);
 		chooser.classList.toggle("cp-target-picking", choice);
 		if (!choice) {
@@ -71713,6 +71778,11 @@ function setupCodePractice() {
 			delete attempt.counted;
 			persist();
 		}
+		if (empty && attempt.solution) {
+			delete attempt.solution;
+			delete attempt.solutionSeen;
+			persist();
+		}
 		hadText = !empty;
 		const before = score;
 		score = scorePractice(block, current.from, input.value, new Set(attempt.peeked), sections, new Set(attempt.assisted), pairedShares());
@@ -71730,11 +71800,15 @@ function setupCodePractice() {
 		if (score.typedAll && !attempt.visualDone) queueMicrotask(() => completeVisual());
 		const cursor = input.value.slice(0, input.selectionStart).split("\n").length - 1;
 		const focus = focusSection(score, cursor, sections);
-		const scoreOfTyped = new Map(score.lines.filter((l) => l.typed != null).map((l) => [l.typed, l]));
+		const theirs = recognised(), open = allowing() && !attempt.solution && !empty;
+		const shown = theirs ? rescorePractice(theirs.code, input.value, new Set(attempt.solutionSeen?.[theirs.id]), score) : score;
+		shownScore = open ? null : shown;
+		showTarget(current);
+		const scoreOfTyped = new Map(shown.lines.filter((l) => l.typed != null).map((l) => [l.typed, l]));
 		const typedLines = input.value.split("\n");
 		const bands = sectionBands(typedLines.length);
 		gutter.replaceChildren(...typedLines.map((text, j) => {
-			const row = el("div", "cp-mark"), t = score.typed[j], line = scoreOfTyped.get(j);
+			const row = el("div", "cp-mark"), t = shown.typed[j], line = scoreOfTyped.get(j);
 			if (bands[j]) {
 				row.classList.add("cp-in-section");
 				row.style.setProperty("--section-tone", bands[j]);
@@ -71779,9 +71853,9 @@ function setupCodePractice() {
 			return row;
 		}));
 		paintLines(typedLines);
-		const prose = isPseudocode(current?.file.language);
+		const prose = isPseudocode(current?.file.language) || open;
 		root.classList.toggle("cp-prose", prose);
-		chips.replaceChildren(...score.sections.map((s) => {
+		chips.replaceChildren(...shown.sections.map((s) => {
 			const chip = el("span", "cp-chip");
 			chip.classList.toggle("focus", s.id === focus?.id);
 			chip.classList.toggle("done", s.score === 100);
@@ -71792,22 +71866,22 @@ function setupCodePractice() {
 			chip.title = `${s.title}: lines ${s.from}–${s.to}`;
 			return chip;
 		}));
-		chips.hidden = !score.sections.length;
-		const exact = score.lines.filter((l) => l.similarity === 1).length;
-		const seen = score.lines.filter((l) => l.peeked).length, helped = score.lines.filter((l) => l.assisted).length, together = score.lines.filter((l) => l.paired).length;
+		chips.hidden = !shown.sections.length || open;
+		const exact = shown.lines.filter((l) => l.similarity === 1).length;
+		const seen = shown.lines.filter((l) => l.peeked).length, helped = shown.lines.filter((l) => l.assisted).length, together = shown.lines.filter((l) => l.paired).length;
 		const written = input.value.split("\n").filter((l) => l.trim()).length;
-		codeSummary.textContent = prose ? `${written} line${written === 1 ? "" : "s"} · judged by meaning, not wording` : `${exact} of ${score.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ""}${together ? ` · ${together} AI + you` : ""}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ""}`;
+		codeSummary.textContent = open ? `${written} line${written === 1 ? "" : "s"} · solution not recognised yet` : prose ? `${written} line${written === 1 ? "" : "s"} · judged by meaning, not wording` : `${exact} of ${shown.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ""}${together ? ` · ${together} AI + you` : ""}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ""}`;
 		codeSummary.title = [
 			seen ? "Lines visible in the Code panel while you practised (marked with an eye) score half." : "",
 			together ? "Lines written with the AI in pair programming (spark and figure) score the share of them you typed." : "",
 			helped ? `Lines the AI assistant typed (marked with a spark) score ${100 * ASSIST_FACTOR}%.` : "",
 			seen || helped || together ? "Hide code and type them from memory for full marks." : ""
 		].filter(Boolean).join(" ");
-		total.textContent = `${score.total}%`;
-		total.style.setProperty("--fill", `${score.total * 3.6}deg`);
-		total.classList.toggle("done", score.total === 100);
+		total.textContent = open ? "–" : `${shown.total}%`;
+		total.style.setProperty("--fill", `${open ? 0 : shown.total * 3.6}deg`);
+		total.classList.toggle("done", !open && shown.total === 100);
 		total.removeAttribute("title");
-		total.setAttribute("aria-label", `Typed from memory: ${score.total}%`);
+		total.setAttribute("aria-label", open ? "Not scored yet: your solution is not recognised" : `Typed from memory: ${shown.total}%`);
 		if (!scoreTip.hidden) explainScore();
 		if (celebrate && before) cheerFor(before, score);
 	}
@@ -71818,7 +71892,7 @@ function setupCodePractice() {
 	*/
 	function sectionBands(count) {
 		const own = Array.from({ length: count }, (_, j) => {
-			const ref = score?.typed[j]?.reference;
+			const ref = shownScore === score ? score?.typed[j]?.reference : null;
 			return ref == null ? void 0 : sections.find((s) => ref >= s.from && ref <= s.to)?.id;
 		});
 		const out = [];
@@ -71838,7 +71912,7 @@ function setupCodePractice() {
 		const fresh = tokenText === input.value;
 		paint.replaceChildren(...lines.map((text, j) => {
 			const row = el("div", "cp-line");
-			const t = score?.typed[j];
+			const t = shownScore?.typed[j];
 			if (t && !t.neutral) row.classList.add(t.exact ? "exact" : t.reference != null ? "fuzzy" : text.trim() ? "miss" : "");
 			row.textContent = text || " ";
 			if (fresh && text) paintTokens(row, lineTokens(tokens, j + 1));
@@ -71878,7 +71952,12 @@ function setupCodePractice() {
 	total.setAttribute("aria-describedby", scoreTip.id);
 	function explainScore() {
 		if (!score) return;
-		const lines = score.lines, n = lines.length;
+		if (!shownScore) {
+			scoreTip.replaceChildren(Object.assign(el("div", "cp-tip-head"), { textContent: "Not scored yet" }), Object.assign(el("p", ""), { textContent: "Any of the lesson's solutions is accepted. Once the coach (or Compare) recognises which one you are writing, your code is scored against it." }));
+			return;
+		}
+		const scored = shownScore, theirs = recognised();
+		const lines = scored.lines, n = lines.length;
 		const exact = lines.filter((l) => l.similarity === 1).length, typed = lines.filter((l) => l.typed != null).length;
 		const seen = lines.filter((l) => l.peeked).length, helped = lines.filter((l) => l.assisted).length, together = lines.filter((l) => l.paired).length;
 		const row = (label, value) => {
@@ -71892,7 +71971,7 @@ function setupCodePractice() {
 		};
 		const p = (text) => Object.assign(el("p", ""), { textContent: text });
 		const head = el("div", "cp-tip-head");
-		head.textContent = `Typed from memory: ${score.total}%`;
+		head.textContent = `Typed from memory: ${scored.total}%`;
 		const rules = el("ul", "cp-tip-rules");
 		for (const t of [
 			"✓ exact line: 100 (spaces and trailing comments don't count)",
@@ -71907,13 +71986,14 @@ function setupCodePractice() {
 		now.append(row("Lines to type", String(n)), row("Exact", String(exact)), row("Close", String(typed - exact)), row("Not typed yet", String(n - typed)), row("Seen (count half)", String(seen)), row("AI + you (count your share)", String(together)), row(`AI-typed (count ${100 * ASSIST_FACTOR}%)`, String(helped)));
 		const parts = [
 			head,
-			p("The score is the average over the running block's lines (blank and comment lines aside):"),
+			...theirs ? [p(`Scored against ${theirs.name} (${theirs.label}), the solution yours is recognised as.`)] : [],
+			p("The score is the average over its lines (blank and comment lines aside):"),
 			rules,
 			now
 		];
-		if (score.sections.length) {
+		if (scored.sections.length) {
 			const secs = el("div", "cp-tip-now");
-			for (const x of score.sections) secs.append(row(x.title, `${x.score}%`));
+			for (const x of scored.sections) secs.append(row(x.title, `${x.score}%`));
 			parts.push(p("By section:"), secs);
 		}
 		if (seen || helped || together) parts.push(p("Hide code, then retype a seen, paired or AI-typed line (or Reset) to earn it in full."));
@@ -72073,7 +72153,7 @@ function setupCodePractice() {
 	async function review(force) {
 		if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || !input.value.trim() && !hintsOn()) return;
 		const cursor = input.value.slice(0, input.selectionStart).split("\n").length - 1;
-		const focus = isPseudocode(current.file.language) ? null : focusSection(score, cursor, sections);
+		const focus = isPseudocode(current.file.language) || allowing() ? null : focusSection(score, cursor, sections);
 		const signature = reviewKey(input.value);
 		if (!force && signature === lastReviewed) return;
 		lastReviewed = signature;
@@ -72138,6 +72218,7 @@ function setupCodePractice() {
 				attempt.reviewed = sent;
 				attempt.issues = out.result.line_notes;
 			}
+			if (alternatives.length && out.result) out.result.approach = recognise(out.result.reference);
 			persist();
 			const playedOn = key;
 			if (out.result) out.result.achievements = await celebrate(out.result.achievements, "review");
@@ -72223,6 +72304,7 @@ function setupCodePractice() {
 			body.append(part);
 		};
 		if (r.reply) md("cp-report-reply", r.reply);
+		if (r.approach) md("cp-report-text", r.approach);
 		if (r.commentary) md("cp-report-text", r.commentary);
 		if (r.reminder) md("cp-report-reminder", r.reminder);
 		const fresh = r.line_notes.filter((n) => !carried.has(n.note));
@@ -72257,6 +72339,7 @@ function setupCodePractice() {
 		})).filter((x) => !!x.who && !!x.say);
 		speakReview([
 			r.reply,
+			r.approach,
 			r.commentary,
 			r.reminder,
 			...fresh.map((n) => `Line ${n.line}: ${n.note}`),
@@ -73110,13 +73193,41 @@ function setupCodePractice() {
 	}) : null);
 	let codeItAt = null, resumeAfter = null, turnsOpen = 0;
 	/**
-	* Allow alternatives (pseudocode only): the learner may write any solution of the lesson's group, and need not say
-	* which. The review and Compare are given every member's pseudocode and judge by the one theirs fits; nothing about
-	* the choice is kept between them. Off while a derivation is being worked through: that has one target.
+	* Allow alternatives: the learner may write any solution of the lesson's group, and need not say which. The review
+	* and Compare are given every member (its code, or on pseudocode its pseudocode) and judge by the one theirs fits;
+	* nothing about the choice is kept between them. Off while a derivation is being worked through: that has one target.
 	*/
 	const pseudoMembers = () => current && isPseudocode(current.file.language) ? pseudocodeAlternatives(codePanelFiles(), current) : null;
-	const alternativesHere = () => deriving?.key !== key ? pseudoMembers() : null;
+	/** The group as it is judged by; a member's code is empty while its pseudocode is not written. */
+	const alternativesHere = () => !current || deriving?.key === key ? null : isPseudocode(current.file.language) ? pseudocodeGroup(codePanelFiles(), current) : codeAlternatives(lessonCode()?.codeFiles ?? [], {
+		file: current.file.id,
+		from: current.from,
+		to: current.to
+	});
 	const allowing = () => prefs.allowAlternatives === true && !!alternativesHere();
+	/** The other solution theirs is recognised as; null for this block's own, and while none is. */
+	const recognised = () => prefs.allowAlternatives === true && attempt.solution && attempt.solution !== "expected" ? alternativesHere()?.others.find((o) => o.id === attempt.solution && o.code) ?? null : null;
+	/** The coach or Compare said which solution theirs is: it is scored against that one from here on, and named in the
+	*  title bar. An answer that says none ("could still be several") leaves what was recognised before. Returns what
+	*  the coach says of it: that their approach changed, or which one it is when not this block's; else nothing. */
+	function recognise(id) {
+		const group = alternativesHere(), was = attempt.solution;
+		if (!id || id === was || !group || !input.value.trim()) return "";
+		attempt.solution = id;
+		persist();
+		render(false);
+		const label = (of) => of === "expected" ? group.here.label : group.others.find((o) => o.id === of)?.label ?? "";
+		const now = label(id), before = was ? label(was) : "";
+		return before && now ? ownLine("approachChanged", {
+			before,
+			now
+		}) : now && id !== "expected" ? ownLine("approachTaken", { now }) : "";
+	}
+	/** The name of the file a solution is in: its pseudocode's, when pseudocode is typed. */
+	function solutionFile(s) {
+		const file = lessonCode()?.codeFiles?.find((f) => f.id === refFromAltId(s.id)?.file);
+		return (file && isPseudocode(current?.file.language) ? pseudoPair(file, codePanelFiles()) ?? file : file)?.path.split("/").pop() ?? "";
+	}
 	/** The diagram on screen is this block's own solution: finishing another one doesn't reveal it. */
 	const onThisSolution = (r) => !r.reference || r.reference === "expected";
 	/** The missing pseudocode asked for, by block: once, until the option is switched on again. */
@@ -73138,19 +73249,19 @@ function setupCodePractice() {
 		const at = key;
 		await preparePseudocode();
 		if (key !== at) return [];
-		return (alternativesHere()?.others ?? []).flatMap((o) => o.pseudocode ? [{
+		return (alternativesHere()?.others ?? []).flatMap((o) => o.code ? [{
 			id: o.id,
 			label: o.label,
 			approach: (o.approach ?? "").slice(0, 600),
-			code: o.pseudocode
+			code: o.code
 		}] : []);
 	}
 	function paintAllowAlt() {
-		const group = alternativesHere(), on = prefs.allowAlternatives === true, missing = group?.others.filter((o) => o.pseudocode === null).length ?? 0;
+		const group = alternativesHere(), on = prefs.allowAlternatives === true, missing = group?.others.filter((o) => !o.code).length ?? 0;
 		allowAlt.hidden = !group;
 		allowAlt.setAttribute("aria-pressed", String(on));
 		allowAlt.textContent = on && preparingNow ? "Preparing alternatives…" : "Allow alternatives";
-		allowAlt.title = !on ? "Off: your pseudocode is judged against this solution. Click to accept any other solution the lesson has for this problem, without choosing one first" : preparingNow ? "Writing the pseudocode the other solutions are missing, to judge yours by" : `On: any of the lesson's ${(group?.others.length ?? 0) + 1} solutions to this problem is accepted${missing && preparing.has(key) ? ` (${missing} without pseudocode, so not checked; switch off and on to try again)` : ""}. Click to accept only this one`;
+		allowAlt.title = !on ? "Off: yours is judged against this solution. Click to accept any other solution the lesson has for this problem, without choosing one first" : preparingNow ? "Writing the pseudocode the other solutions are missing, to judge yours by" : `On: any of the lesson's ${(group?.others.length ?? 0) + 1} solutions to this problem is accepted${missing && preparing.has(key) ? ` (${missing} without pseudocode, so not checked; switch off and on to try again)` : ""}. Click to accept only this one`;
 	}
 	allowAlt.addEventListener("click", () => {
 		prefs.allowAlternatives = !prefs.allowAlternatives;
@@ -73158,6 +73269,7 @@ function setupCodePractice() {
 		preparing.delete(key);
 		attempt.reviewed = void 0;
 		attempt.issues = void 0;
+		delete attempt.solution;
 		notes = /* @__PURE__ */ new Map();
 		lastReviewed = "";
 		reviewSeq++;
@@ -74753,7 +74865,17 @@ function setupCodePractice() {
 			if (!out.result) throw new Error(out.reason ?? "No comparison came back.");
 			const other = alternatives.find((a) => a.id === out.result.reference);
 			const reference = (other?.code ?? block).split("\n"), blurred = current.hidden();
+			const approach = alternatives.length ? recognise(out.result.reference) : "";
 			if (!blurred && !other) markSeen();
+			if (!blurred && other) {
+				const left = scorePractice(other.code, 1, typed, /* @__PURE__ */ new Set()).lines.filter((l) => l.similarity !== 1).map((l) => l.line);
+				attempt.solutionSeen = {
+					...attempt.solutionSeen,
+					[other.id]: [.../* @__PURE__ */ new Set([...attempt.solutionSeen?.[other.id] ?? [], ...left])]
+				};
+				persist();
+				render(false);
+			}
 			const shown = {
 				result: out.result,
 				reference,
@@ -74773,7 +74895,7 @@ function setupCodePractice() {
 				badge.textContent = "✓ Same behaviour";
 				opening.append(badge, el("div", ""));
 			}
-			await say(out.result.summary, opening.lastElementChild ?? opening, run);
+			await say([approach, out.result.summary].filter(Boolean).join(" "), opening.lastElementChild ?? opening, run);
 			await walk(out.result.steps, run, bubble);
 			if (out.result.debrief?.length) {
 				const body = bubble("cp-assist-step cmp-debrief");

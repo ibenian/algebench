@@ -274,19 +274,29 @@ from it.
 
 ### Allow alternatives
 
-On pseudocode whose code belongs to a lesson's alternatives group (`codeFiles[].alternatives`), Type along offers
+On code that belongs to a lesson's alternatives group (`codeFiles[].alternatives`), and on its pseudocode, Type along offers
 **Allow alternatives**. Off (the default), the learner is judged against this block's own solution, as always. On, they may
 write any solution of the group, and never say which.
 
 - **The group is the lesson's own.** `pseudocodeAlternatives` (`src/code-alternatives.ts`) goes from the pseudocode to its
   code and to the group, from whichever member it is. It reads the panel's files, so authored, generated and pinned
   pseudocode are all found the same way. No algorithm is ever added to the group.
+- **On code** (`codeAlternatives`) it is offered when what is typed is one whole solution: the member's function with at
+  most the helpers it uses. A single method, or an entire file with other functions too, has no other solution that could
+  stand in for all of it. Each alternative is sent with its own helpers (a `Node` class). While it is on, the code is
+  reviewed whole, and no text match against this block is sent to the coach.
+- **The score** (the ring) is a text match, line by line, so it needs to know which solution to match. Until the coach or
+  Compare names one (`reference`) it shows "–". From then on the code is scored against that solution
+  (`rescorePractice`), and the title bar names it: ✓, its function, its file and its approach. Another answer later scores
+  it afresh; the coach says so as it happens ("You changed approach, from … to …"), at the start of its review or of Compare; "could be several" keeps the last one. It is kept with the attempt (`solution`), and goes when the editor is
+  emptied, on Reset, and when the option is switched. Lines Compare showed of that solution count as seen. The coach's
+  own % is separate: it judges the logic, by the same solution.
 - **Missing pseudocode** is written by the `pseudocode_generation` expert, as *Generate Pseudocode* does, for all the members
   without one in a single request (`programs`). It joins the panel's files, so it is written once per page.
 - **Judging.** The review (`code_practice`) and Compare (`code_compare`) get the others as `alternatives` and answer with
   `reference`: the solution they judged by, or empty while the text could still become several. Compare shows that one
   beside the learner's. The rules are shared in `backend/experts/alternatives.py`: one solution at a time, never parts of two.
-  Nothing about the choice is stored; each look is at the whole text. Without `alternatives` the experts are asked exactly what
+  The experts are never told the last choice; each look is at the whole text. Without `alternatives` the experts are asked exactly what
   they were before.
 
 **⇋ Alternatives**, the side-by-side view, opens on pseudocode too, on the same group: each member's pseudocode, what is

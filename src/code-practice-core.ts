@@ -146,6 +146,19 @@ export function scorePractice(reference: string, first: number, typedText: strin
         renamed: own.renamed};
 }
 
+/**
+ * The same typing scored against another solution (Allow alternatives, once theirs is recognised): `reference`'s lines
+ * count from 1, and `seen` holds those that were on screen. What the assistant typed, or typed part of, is known by
+ * `own`, the score against the block's own code: a line it had a hand in there keeps that here.
+ */
+export function rescorePractice(reference: string, typedText: string, seen: ReadonlySet<number>, own: PracticeScore): PracticeScore {
+    const plain = scorePractice(reference, 1, typedText, seen);
+    const helped = new Map(own.lines.flatMap(l => l.typed != null && (l.assisted || l.paired) ? [[l.typed, l] as const] : []));
+    const by = plain.lines.flatMap(l => { const h = l.typed != null ? helped.get(l.typed) : undefined;return h ? [{line: l.line, h}] : []; });
+    return by.length ? scorePractice(reference, 1, typedText, seen, [], new Set(by.filter(x => x.h.assisted).map(x => x.line)),
+        new Map(by.filter(x => x.h.paired).map(x => [x.line, x.h.share]))) : plain;
+}
+
 /** Under this, finished code was mostly the AI's (or copied): no sign of what the learner knows, so it isn't judged. */
 export const JUDGED_FROM = 0.4;
 

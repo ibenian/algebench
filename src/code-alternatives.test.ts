@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockAlternatives, pseudocodeAlternatives, pseudocodeGroup, pseudocodeRegion } from './code-alternatives.ts';
+import { blockAlternatives, codeAlternatives, pseudocodeAlternatives, pseudocodeGroup, pseudocodeRegion } from './code-alternatives.ts';
 import type { CodeFile } from './types/lesson.js';
 
 const lesson = JSON.parse(readFileSync(new URL('../scenes/draft/interview-questions-2026.json', import.meta.url), 'utf8')) as {codeFiles: CodeFile[]};
@@ -57,4 +57,29 @@ test('pseudocode opens side by side with the same group, each member\'s pseudoco
     assert.equal(g.here.code, mine.source);
     assert.deepEqual(g.others.map(o => o.code), ['', '', dfs.source], 'empty while it is not written');
     assert.equal(pseudocodeGroup(lesson.codeFiles, all(code('course-schedule'))), null, 'code has its own');
+});
+
+const fnAt = (id: string, name: string) => { const lines = code(id).source.split('\n'), from = lines.findIndex(l => l.startsWith(`def ${name}`) || l.startsWith(`class ${name}`)) + 1;
+    const next = lines.findIndex((l, k) => k >= from && /^\S/.test(l));return {file: id, from, to: next < 0 ? lines.length : next}; };
+const wholeFile = (id: string) => ({file: id, from: 1, to: code(id).source.split('\n').length});
+
+test('code accepts the others from any member, each with the helpers it needs', () => {
+    for (const [id, name] of Object.entries(MEMBERS)) {
+        const g = codeAlternatives(lesson.codeFiles, fnAt(id, name))!;
+        assert.equal(g.here.name, name);
+        assert.ok(g.others.length === 3 && g.others.every(o => o.code.startsWith(`def ${o.name}(`)));
+        assert.ok(!g.others.some(o => o.code.includes('def can_finish')), 'a function that only uses it is no helper');
+    }
+    const lru = codeAlternatives(lesson.codeFiles, wholeFile('lru-cache'))!;
+    assert.ok(lru.here.code.startsWith('class Node') && lru.here.code.includes('class LRUCache'), 'the file with its helper is one solution');
+    const mw = codeAlternatives(lesson.codeFiles, wholeFile('mw'))!;
+    assert.match(mw.others[0]!.code, /^def covers[^]*def min_window_brute/);
+});
+
+test('code that is not one whole solution has none', () => {
+    assert.equal(codeAlternatives(lesson.codeFiles, wholeFile('course-schedule')), null, 'can_finish is there too');
+    const lru = fnAt('lru-cache', 'LRUCache');
+    assert.equal(codeAlternatives(lesson.codeFiles, {...lru, from: lru.from + 5, to: lru.from + 9}), null, 'one method');
+    const mine = pseudo('course-schedule', 'Function Find-Order(n):\n    A');
+    assert.equal(codeAlternatives([...lesson.codeFiles, mine], {file: mine.id, from: 1, to: 2}), null, 'pseudocode has its own');
 });

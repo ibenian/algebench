@@ -114,6 +114,39 @@ export function blockAlternatives(files: CodeFile[], at: {file: string; from: nu
     return null;
 }
 
+/**
+ * A function with the top-level ones its file defines for it (a `Node` class, a helper it calls, and theirs), in the
+ * file's order: what it takes to write that solution.
+ */
+function withHelpers(file: CodeFile, fn: {name: string; from: number; to: number}): {names: Set<string>; code: string} {
+    const all = topLevelFunctions(file.source), names = new Set([fn.name]);
+    for (const name of names) {   // grows while it is walked: a helper's own helpers follow
+        const text = linesOf(file, all.find(f => f.name === name)!);
+        for (const f of all) if (new RegExp(`\\b${f.name}\\b`).test(text)) names.add(f.name);
+    }
+    return {names, code: all.filter(f => names.has(f.name)).map(f => linesOf(file, f)).join('\n\n\n')};
+}
+
+/**
+ * Allow alternatives on CODE: the group of the code in hand, each member with the helpers it needs. Only when what is
+ * typed is one whole solution, its member's function and at most that function's helpers: a method, or a file with other
+ * functions too, has no other solution that could stand in for all of it.
+ */
+export function codeAlternatives(files: CodeFile[], at: {file: string; from: number; to: number}): AltGroup | null {
+    const group = blockAlternatives(files, at), file = files.find(f => f.id === at.file);
+    if (!group || !file) return null;
+    const typed = topLevelFunctions(file.source).filter(f => f.from <= at.to && f.to >= at.from);
+    const mine = typed.find(f => f.name === group.here.name);
+    if (!mine || mine.from < at.from || mine.to > at.to) return null;
+    const needed = withHelpers(file, mine).names;
+    if (typed.some(f => !needed.has(f.name))) return null;
+    const whole = (s: AltSource): AltSource => {
+        const own = files.find(f => s.id === `alt:${f.id}:${s.name}`)!;
+        return {...s, code: withHelpers(own, topLevelFunctions(own.source).find(f => f.name === s.name)!).code};
+    };
+    return {...group, here: whole(group.here), others: group.others.map(whole)};
+}
+
 /** What the comparer is told of the two from the lesson: the problem, what to bring out, and each side's approach. */
 export function alternativesFocus(group: AltGroup, left: AltSource, right: AltSource): string {
     const side = (where: string, s: AltSource) => [`${where}, ${s.name}: ${s.label}.`, s.approach, s.when ? `When to choose it: ${s.when}` : ''].filter(Boolean).join(' ');
