@@ -169,9 +169,8 @@ def test_opened_again_it_knows_it_is_back_and_says_so(calls):
     back = text({"times": BACK, "summary": "Roots.", "character": "joker"})
     assert "opened again, 5 minutes later" in back and "the learner ended it" in back and NOW in back
     assert "call 2 of this session" in back and "15 minutes ago" in back
-    assert live_voice.WELCOME_BACK in back
-    # Nothing left that tells it to wait for the learner.
-    assert "Say nothing until the learner speaks" not in back and "Wait for the learner to speak first" not in back
+    # The last thing it reads: what comes before is no request, and its first words are the greeting.
+    assert back.endswith(f"{live_voice.BRIEFING}\n{live_voice.WELCOME_BACK}") and live_voice.WAIT not in back
     cut = text({"times": {**BACK, "previous": {**BACK["previous"], "ended_by": "problem"}}})
     assert "cut off by a problem" in cut
 
@@ -179,10 +178,10 @@ def test_opened_again_it_knows_it_is_back_and_says_so(calls):
     # Remembered from before calls were counted: not the first time, and not known how long ago.
     first = text({"times": {"now": NOW}, "summary": "Roots.", "character": "joker"})
     assert "first time the learner opens you" not in first and live_voice.WELCOME_BACK not in first
-    assert "Say nothing until the learner speaks" in first and "Wait for the learner to speak first" in first
+    assert first.endswith(f"{live_voice.BRIEFING}\n{live_voice.WAIT}")
     # A new voice: the same call goes on.
     same = text({"times": {"now": NOW, "call_started": THEN}, "earlier": "Learner: hello"})
-    assert "it was not closed" in same and live_voice.WELCOME_BACK not in same
+    assert "it was not closed" in same and same.endswith(live_voice.WAIT)
     assert "As you start it is" not in text({})
 
 
