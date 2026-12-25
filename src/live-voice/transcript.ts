@@ -8,7 +8,7 @@ import type { LiveEvent } from '/live-voice/tool-calls.js';
 const MAX = 6_000;   // the server's limit (AppSessionRequest.earlier)
 
 export class Transcript {
-    private lines: (MemoryLine & { id: string })[] = [];
+    private lines: (MemoryLine & { id: string; at: number })[] = [];
     /** The character the model speaks as now; '' for none. */
     character = '';
     /** Goes up with each change. */
@@ -18,8 +18,8 @@ export class Transcript {
         const id = String(event.transcript_id ?? '');
         if (event.event_type?.startsWith('output.transcript.')) this.version++;
         if (event.event_type === 'output.transcript.start') {
-            this.lines.push(event.source === 'user' ? { id, who: 'Learner', text: '' }
-                : { id, who: 'You', text: '', ...(this.character ? { as: this.character } : {}) });
+            this.lines.push(event.source === 'user' ? { id, at: Date.now(), who: 'Learner', text: '' }
+                : { id, at: Date.now(), who: 'You', text: '', ...(this.character ? { as: this.character } : {}) });
             if (event.source === 'user') return '';
         } else if (event.event_type === 'output.transcript.delta') {
             const line = [...this.lines].reverse().find(l => l.id === id);
@@ -36,7 +36,10 @@ export class Transcript {
     /** Whether this event is about the model's own words. */
     isModel(event: LiveEvent): boolean { return [...this.lines].reverse().find(l => l.id === String(event.transcript_id ?? ''))?.who === 'You'; }
 
-    did(text: string): void { this.lines.push({ id: '', who: 'Did', text }); this.version++; }
+    did(text: string): void { this.lines.push({ id: '', at: Date.now(), who: 'Did', text }); this.version++; }
+
+    /** As it went, for the learner to read: each piece on its own, with when it began. */
+    log(): readonly (MemoryLine & { at: number })[] { return this.lines; }
 
     all(): MemoryLine[] { return turns(this.lines.map(({ who, text, as }) => ({ who, text, ...(as ? { as } : {}) }))); }
 

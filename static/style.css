@@ -320,7 +320,7 @@ html, body {
 #json-viewer-overlay {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
-    z-index: 10000;
+    z-index: 10055; /* over the live voice's window, which opens it */
     background: var(--panel-bg);
     display: flex;
     flex-direction: column;
@@ -5467,11 +5467,11 @@ body.tslider-scrubbing, body.tslider-scrubbing * { cursor: ew-resize !important;
 /* The plan's resize grip, as the Knowledge Graph popup's (.kg-layer-resize): diagonal lines on the bottom-right
    corner, whatever corner the panel is anchored to (dockable-panel's gripBottomRight). */
 .dockable-panel.dp-grip-br .dp-resize { left: auto; top: auto; right: 0; bottom: 0; cursor: nwse-resize; }
-.plan-panel .dp-resize { width: 16px; height: 16px; opacity: 0.7;
+.plan-panel .dp-resize, .live-popover .dp-resize { width: 16px; height: 16px; opacity: 0.7;
     background: linear-gradient(135deg, transparent 0 45%, var(--muted-color) 45% 52%, transparent 52% 64%,
                 var(--muted-color) 64% 71%, transparent 71% 83%, var(--muted-color) 83% 90%, transparent 90%); }
-.plan-panel .dp-resize::after { display: none; }
-.plan-panel .dp-resize:hover { opacity: 1; }
+.plan-panel .dp-resize::after, .live-popover .dp-resize::after { display: none; }
+.plan-panel .dp-resize:hover, .live-popover .dp-resize:hover { opacity: 1; }
 .plan-panel.plan-fullscreen .dp-resize { display: none; }
 .plan-panel { width: 320px; max-height: 70vh; }
 .plan-panel .dockable-panel-body { overflow-y: auto; }
@@ -8396,9 +8396,36 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .live-chip .live-note { max-width: 180px; overflow: hidden; text-overflow: ellipsis; opacity: .8; font-weight: 400; }
 .live-chip .live-note:empty { display: none; }
 #status-bar .live-chip [hidden] { display: none; }
-.live-popover { width: 250px; box-sizing: border-box; max-height: calc(100vh - 16px); overflow: auto; }
-.live-head { margin: -12px -12px 0; padding: 12px 12px 4px; cursor: move; touch-action: none; user-select: none; }
-.live-popover.wide { width: min(620px, calc(100vw - 16px)); }
+.live-popover[hidden], .live-popover [hidden] { display: none !important; }
+/* The popup's own layer, over the page and above the status bar; the window itself is a dockable panel. */
+#live-layer { position: fixed; inset: 0 0 28px; pointer-events: none; z-index: 10050; }
+#live-layer .dockable-panel.pos-bottom-left { bottom: 8px; left: 8px; }
+.live-popover { width: 270px; max-width: calc(100vw - 16px); font-size: 16px; line-height: 1.4; background: var(--panel-bg); box-shadow: var(--shadow-sm); }
+.live-popover .dockable-panel-header { border-bottom: 1px solid var(--border-color); }
+.live-popover .dp-title { font-size: 13px; }
+/* Only what is under the title bar scrolls, and each side for itself. */
+.live-popover .dockable-panel-body { display: flex; padding: 0; overflow: hidden; }
+.live-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; overflow: auto; }
+.live-main > * { flex-shrink: 0; }
+.live-side { flex: 0 0 34%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 14px; overflow: auto;
+    border-left: 1px solid var(--border-color); background: color-mix(in srgb, var(--text-color) 3%, transparent); font-size: 12px; }
+.live-side-state { font-weight: 600; }
+.live-side-state[data-state="live"] { color: #3fc48a; }
+.live-side-title { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+summary > .live-json { margin-left: 6px; vertical-align: middle; }
+.live-side-when { opacity: .6; font-size: 11px; font-variant-numeric: tabular-nums; }
+.live-side img { display: block; width: 100%; max-height: 300px; object-fit: contain; object-position: left top; margin-top: 4px; border-radius: 7px; }
+.live-side pre { margin: 4px 0 0; font: 10.5px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+/* The conversation as it goes (src/live-voice/button.ts): when, who, what. */
+.live-told-list.live-talk { max-height: 34vh; gap: 6px; padding-right: 4px; user-select: text; }
+.live-line { display: grid; grid-template-columns: 76px 84px 1fr; gap: 8px; line-height: 1.4; }
+.live-line[hidden] { display: none; }
+.live-line time { opacity: .5; font-variant-numeric: tabular-nums; }
+.live-line-who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-line[data-who="You"] .live-line-who { color: #3fc48a; }
+.live-line[data-who="Did"] { opacity: .6; }
+.live-line-text { overflow-wrap: anywhere; }
+.live-popover.wide { width: min(760px, calc(100vw - 16px)); }
 .live-told { font-size: 0.78em; }
 .live-told summary { cursor: pointer; opacity: .8; }
 .live-told-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 50vh; overflow: auto; }

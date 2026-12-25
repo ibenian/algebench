@@ -39,6 +39,16 @@ test('the team is not the learner, and what was done is kept in its place', () =
     assert.equal(t.tail(), 'Learner: Set a to 7\nDid: a = 7\nTeam: Look at this');
 });
 
+test('to read, each piece stands apart with its time', () => {
+    const t = new Transcript(), before = Date.now();
+    say(t, '1', 'model', 'One moment.');
+    say(t, '2', 'model', 'Still waiting.');
+    assert.deepEqual(t.log().map(l => [l.who, l.text]), [['You', 'One moment.'], ['You', 'Still waiting.']]);
+    assert.ok(t.log().every(l => l.at >= before));
+    // What is kept and told to the model has no times.
+    assert.deepEqual(t.all(), [{ who: 'You', text: 'One moment. Still waiting.' }]);
+});
+
 test('a long conversation keeps its end', () => {
     const t = new Transcript();
     for (let i = 0; i < 100; i++) say(t, String(i), i % 2 ? 'user' : 'model', `${i} ${'z'.repeat(100)}`);

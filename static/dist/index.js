@@ -79566,10 +79566,12 @@ var Transcript = class {
 		if (event.event_type === "output.transcript.start") {
 			this.lines.push(event.source === "user" ? {
 				id,
+				at: Date.now(),
 				who: "Learner",
 				text: ""
 			} : {
 				id,
+				at: Date.now(),
 				who: "You",
 				text: "",
 				...this.character ? { as: this.character } : {}
@@ -79596,10 +79598,15 @@ var Transcript = class {
 	did(text) {
 		this.lines.push({
 			id: "",
+			at: Date.now(),
 			who: "Did",
 			text
 		});
 		this.version++;
+	}
+	/** As it went, for the learner to read: each piece on its own, with when it began. */
+	log() {
+		return this.lines;
 	}
 	all() {
 		return turns(this.lines.map(({ who, text, as }) => ({
@@ -79645,6 +79652,7 @@ var GREETED_MS = 3e5;
 var SAVE_MS = 3e3;
 /** A new session waits this long for the summary of the last one, then starts without. */
 var FOLD_MS = 5e3;
+var GOES_ON = "Another character or voice reconnects; the conversation goes on.";
 /** As the learner reads them. */
 var SPEAKERS = {
 	Learner: "You",
@@ -79665,6 +79673,20 @@ function el(tag, cls, text = "") {
 	e.textContent = text;
 	return e;
 }
+/** Opens what `value` gives in the JSON browser. */
+function jsonButton$1(value, title) {
+	const b = el("button", "plan-head-btn live-json");
+	b.type = "button";
+	b.innerHTML = BRACES_ICON;
+	b.title = "Browse this status as JSON";
+	b.setAttribute("aria-label", b.title);
+	b.addEventListener("click", (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		showJson(value(), title);
+	});
+	return b;
+}
 function setupLiveVoice() {
 	const voices = (document.body.dataset.liveVoice ?? "").split(" ").filter(Boolean);
 	const strip = document.getElementById("participants-strip");
@@ -79682,10 +79704,7 @@ function setupLiveVoice() {
 	end.setAttribute("aria-label", end.title);
 	chip.append(el("span", "participant-dot"), name, note, mute, end);
 	(document.getElementById("session-invite-btn") ?? strip).after(chip);
-	const pop = el("div", "invite-popover live-popover");
-	pop.hidden = true;
-	pop.setAttribute("role", "dialog");
-	pop.setAttribute("aria-label", "Live voice");
+	const body = el("div", "live-main");
 	const status = el("div", "live-status");
 	const field = el("label", "invite-field"), select = el("select", "");
 	select.append(...voices.map((v) => new Option(v, v)));
@@ -79722,13 +79741,61 @@ function setupLiveVoice() {
 	forget.type = "button";
 	forget.title = "Delete the kept conversation of this lesson";
 	past.append(el("summary", "", "Earlier conversation"), pastWhen, pastText, forget);
-	for (const d of [told, past]) d.addEventListener("toggle", () => {
-		pop.classList.toggle("wide", told.open || past.open);
+	const talk = el("details", "live-told"), talkList = el("div", "live-told-list live-talk");
+	talk.open = talk.hidden = true;
+	talk.append(el("summary", "", "Conversation"), talkList);
+	const side = el("aside", "live-side"), sideState = el("div", "live-side-state");
+	const seen = el("section", ""), seenWhen = el("div", "live-side-when"), seenImg = new Image();
+	const read = el("section", ""), readWhen = el("div", "live-side-when"), readText = el("pre", "");
+	seen.append(el("div", "live-side-title", "Last picture"), seenWhen, seenImg);
+	let lastStatus = null;
+	const readHead = el("div", "live-side-title", "Last status");
+	readHead.append(jsonButton$1(() => lastStatus, "Live voice status"));
+	read.append(readHead, readWhen, readText);
+	side.append(sideState, seen, read);
+	function clearSide() {
+		side.hidden = seen.hidden = read.hidden = true;
+		paintWide();
+	}
+	const paintWide = () => {
+		pop.classList.toggle("wide", !side.hidden || told.open || past.open || talk.open && !talk.hidden);
+	};
+	for (const d of [
+		talk,
+		told,
+		past
+	]) d.addEventListener("toggle", paintWide);
+	body.append(status, charRow, field, talk, past, told, actions);
+	const shut = el("button", "plan-head-btn");
+	shut.type = "button";
+	shut.title = "Close (Esc)";
+	shut.setAttribute("aria-label", "Close");
+	shut.innerHTML = WINDOW_CLOSE_ICON;
+	shut.addEventListener("click", () => {
+		close();
 	});
-	const head = el("div", "invite-head live-head", "Live voice");
-	head.title = "Drag to move";
-	pop.append(head, status, charRow, field, past, told, actions);
-	document.body.append(pop);
+	const layer = el("div", "");
+	layer.id = "live-layer";
+	document.body.append(layer);
+	const panel = createDockablePanel({
+		persistKey: "live-voice",
+		corner: "bottom-left",
+		title: "Live voice",
+		bodyEl: body,
+		container: layer,
+		headerButtons: [shut],
+		titleAlwaysVisible: true,
+		gripBottomRight: true,
+		minWidth: 250,
+		minHeight: 160
+	});
+	const pop = panel.el;
+	pop.classList.add("live-popover");
+	pop.hidden = true;
+	pop.setAttribute("role", "dialog");
+	pop.setAttribute("aria-label", "Live voice");
+	panel.bodyContainer.append(side);
+	clearSide();
 	let saved = null;
 	try {
 		saved = localStorage.getItem(VOICE_KEY);
@@ -79798,6 +79865,43 @@ function setupLiveVoice() {
 		if (pastText.textContent !== text) pastText.textContent = text;
 	}
 	past.addEventListener("toggle", showPast);
+	/** The rows of the conversation, one per line of the transcript. */
+	let rows = [], talkVersion = -1;
+	function clearTalk() {
+		rows = [];
+		talkVersion = -1;
+		talkList.replaceChildren();
+		talk.hidden = true;
+		paintWide();
+	}
+	function showTalk() {
+		if (talkVersion === transcript.version) return;
+		talkVersion = transcript.version;
+		const atEnd = talkList.scrollHeight - talkList.scrollTop - talkList.clientHeight < 40;
+		transcript.log().forEach((l, i) => {
+			if (!rows[i]) {
+				const row = el("div", "live-line"), text = el("span", "live-line-text");
+				const who = l.as ? String(characters.find((o) => o.id === l.as)?.label ?? SPEAKERS.You) : SPEAKERS[l.who];
+				row.append(el("time", "", new Date(l.at).toLocaleTimeString()), el("span", "live-line-who", who), text);
+				talkList.append(row);
+				rows[i] = {
+					row,
+					text
+				};
+			}
+			const { row, text } = rows[i];
+			if (row.dataset.who !== l.who) {
+				row.dataset.who = l.who;
+				if (!l.as) row.querySelector(".live-line-who").textContent = SPEAKERS[l.who];
+			}
+			const said = l.text.trim();
+			if (text.textContent !== said) text.textContent = said;
+			row.hidden = !said;
+		});
+		talk.hidden = !rows.some((r) => !r.row.hidden);
+		paintWide();
+		if (atEnd) talkList.scrollTop = talkList.scrollHeight;
+	}
 	forget.addEventListener("click", () => {
 		deleteMemory(pastLesson());
 		if (state !== "idle") {
@@ -79805,6 +79909,7 @@ function setupLiveVoice() {
 			transcript.clear();
 			savedVersion = transcript.version;
 		}
+		clearTalk();
 		showPast();
 		paint();
 	});
@@ -79917,15 +80022,18 @@ function setupLiveVoice() {
 	let count = 0;
 	const history = el("button", "participant-mute", "☷");
 	history.type = "button";
-	history.title = "The last conversation";
+	history.title = "The conversation";
 	history.setAttribute("aria-label", history.title);
 	history.hidden = true;
 	history.addEventListener("click", (e) => {
 		e.stopPropagation();
-		if (toldList.childElementCount) told.open = true;
-		else past.open = true;
-		if (pop.hidden) open("Not connected");
-		else close();
+		if (!pop.hidden) {
+			close();
+			return;
+		}
+		open(state === "idle" ? "Not connected" : void 0);
+		if (talk.hidden) past.open = true;
+		else talk.open = true;
 	});
 	chip.append(history);
 	function beginCall(event) {
@@ -79938,6 +80046,13 @@ function setupLiveVoice() {
 			summary.textContent = title + " · " + state;
 			resultText.hidden = result === void 0;
 			resultText.textContent = result === void 0 ? "" : "Result\n" + JSON.stringify(result, null, 2);
+			if (event.name === "get_status" && state === "Returned") {
+				readWhen.textContent = (/* @__PURE__ */ new Date()).toLocaleTimeString() + (typeof args?.section === "string" ? " · " + args.section : "");
+				readText.textContent = JSON.stringify(result, null, 2);
+				read.hidden = false;
+				lastStatus = result;
+				summary.append(jsonButton$1(() => result, "Live voice status"));
+			}
 		};
 		update("Running");
 		toolCalls.set(event.call_id, update);
@@ -80090,6 +80205,7 @@ function setupLiveVoice() {
 		clearInterval(ticking);
 		screenRequest.reset();
 		if (next === "live") {
+			if (!pop.hidden) status.textContent = GOES_ON;
 			liveAt = Date.now();
 			calls.begin(liveAt);
 			silence = new Silence(liveAt);
@@ -80124,14 +80240,16 @@ function setupLiveVoice() {
 				muted = false;
 				calls.end(reason);
 				remember();
+				showTalk();
 				transcript.clear();
+				talkVersion = transcript.version;
 				savedVersion = transcript.version;
 				foldMemory(lesson, summarise).then(showPast);
 				if (was !== "connecting") signOff(reason, getLanguage(), () => {
 					if (state === "idle") playChime("liveEnd");
 				});
 				if (reason) open(reason);
-				else close();
+				else if (!pop.hidden) status.textContent = "The call ended.";
 			}
 		}
 		paint();
@@ -80172,6 +80290,10 @@ function setupLiveVoice() {
 					queued = false;
 				}
 				logPicture(jpeg, source);
+				seenWhen.textContent = `${(/* @__PURE__ */ new Date()).toLocaleTimeString()} · ${source}`;
+				seenImg.alt = source;
+				seenImg.src = `data:image/jpeg;base64,${jpeg}`;
+				seen.hidden = false;
 				showNote("Picture sent · " + source);
 			}
 		}
@@ -80252,8 +80374,11 @@ function setupLiveVoice() {
 	});
 	function start() {
 		prepareChimes();
-		close();
+		charField.close();
+		if (!pop.hidden) status.textContent = "Connecting…";
 		if (!changing) {
+			clearTalk();
+			clearSide();
 			toldList.replaceChildren();
 			toldNone.hidden = false;
 			count = 0;
@@ -80344,10 +80469,19 @@ function setupLiveVoice() {
 		const busy = changing ? "Changing voice…" : state === "connecting" ? "Connecting…" : "Ending…";
 		const label = !on ? changing ? busy : `${characterName()} · Talk live` : state === "live" ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${waiting ? " · waiting" : ""}` : busy;
 		if (name.textContent !== label) name.textContent = label;
-		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : speaking && !handedOff ? "Speaking" : "Listening"} · press to change the voice or character`;
+		const doing = waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : speaking && !handedOff ? "Speaking" : "Listening";
+		if (state === "live" && side.hidden) {
+			side.hidden = false;
+			paintWide();
+		}
+		const now = state === "live" ? doing : on ? busy : "The call ended";
+		if (sideState.textContent !== now) sideState.textContent = now;
+		sideState.dataset.state = state;
+		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${doing} · press to change the voice or character`;
 		mute.hidden = state !== "live";
 		end.hidden = !on;
-		history.hidden = on || !(toldList.childElementCount || loadMemory(lessonId()));
+		history.hidden = !on && !(rows.length || transcript.log().length || loadMemory(lessonId()));
+		showTalk();
 		const icon = muted ? "off" : "on";
 		if (mute.dataset.icon !== icon) {
 			mute.dataset.icon = icon;
@@ -80360,48 +80494,31 @@ function setupLiveVoice() {
 		act.classList.toggle("live-end", on);
 		charField.button.disabled = select.disabled = state === "connecting" || state === "ending";
 	}
-	function open(message = "Another character or voice reconnects; the conversation goes on.") {
+	function open(message = GOES_ON) {
 		status.textContent = message;
 		pop.hidden = false;
+		panel.setCollapsed(false);
 		showPast();
 		paint();
-		place();
+		talkList.scrollTop = talkList.scrollHeight;
+		fit();
 	}
-	/** Where the learner dragged it to; until then it stands above the chip. */
-	let moved = null;
-	function place() {
+	function fit() {
 		if (pop.hidden) return;
-		const at = chip.getBoundingClientRect();
-		const { left, top } = moved ?? {
-			left: at.left,
-			top: at.top - 6 - pop.offsetHeight
-		};
-		pop.style.left = `${Math.round(Math.max(8, Math.min(left, innerWidth - pop.offsetWidth - 8)))}px`;
-		pop.style.top = `${Math.round(Math.max(8, Math.min(top, innerHeight - pop.offsetHeight - 8)))}px`;
+		const box = pop.getBoundingClientRect(), room = panel.getCorner().includes("bottom") ? box.bottom : innerHeight - box.top;
+		const sized = !!pop.style.height, atEnd = talkList.scrollHeight - talkList.scrollTop - talkList.clientHeight < 40;
+		pop.style.maxHeight = `${Math.max(120, Math.round(Math.min(room - 8, sized ? Infinity : innerHeight * .7)))}px`;
+		const rest = actions.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 12 - talkList.offsetHeight;
+		talkList.style.maxHeight = sized ? `${Math.max(120, Math.round(body.clientHeight - rest))}px` : "";
+		if (atEnd) talkList.scrollTop = talkList.scrollHeight;
 	}
-	new ResizeObserver(place).observe(pop);
-	window.addEventListener("resize", place);
-	head.addEventListener("pointerdown", (e) => {
-		if (e.button !== 0) return;
-		e.preventDefault();
-		const box = pop.getBoundingClientRect(), dx = e.clientX - box.left, dy = e.clientY - box.top;
-		const move = (m) => {
-			moved = {
-				left: m.clientX - dx,
-				top: m.clientY - dy
-			};
-			place();
-		};
-		const done = () => {
-			head.removeEventListener("pointermove", move);
-			head.removeEventListener("pointerup", done);
-			head.removeEventListener("pointercancel", done);
-		};
-		head.setPointerCapture(e.pointerId);
-		head.addEventListener("pointermove", move);
-		head.addEventListener("pointerup", done);
-		head.addEventListener("pointercancel", done);
-	});
+	new ResizeObserver(fit).observe(pop);
+	window.addEventListener("resize", fit);
+	for (const d of [
+		talk,
+		told,
+		past
+	]) d.addEventListener("toggle", fit);
 	function close() {
 		charField.close();
 		pop.hidden = true;
@@ -80449,11 +80566,9 @@ function setupLiveVoice() {
 	select.addEventListener("change", () => {
 		changeVoice();
 	});
-	document.addEventListener("pointerdown", (e) => {
-		if (!pop.hidden && !pop.contains(e.target) && !charField.palette.contains(e.target) && !charField.backdrop.contains(e.target) && !chip.contains(e.target)) close();
-	}, true);
 	document.addEventListener("keydown", (e) => {
 		if (e.key !== "Escape" || pop.hidden || !charField.palette.hidden) return;
+		if (e.defaultPrevented || document.querySelector("#json-viewer-overlay:not(.hidden)")) return;
 		e.stopPropagation();
 		close();
 		name.focus();
