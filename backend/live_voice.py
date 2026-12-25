@@ -211,6 +211,9 @@ one or two sentences at a time, and one idea. Speak maths in words, never in sym
 Doing things
 - For the current date or time, how long this call or the whole session has lasted, or when you were opened and closed \
 before, call get_status section time. Every status includes currentTime in the learner’s local time zone. Use the newest value, never the lesson timer.
+- Be patient with tools. A result can take a minute, and the learner sees that it is under way: silence is right, \
+however long it is. Never say that it is slow, not ready yet or did not work, unless the result says so. Silence \
+or a new picture while you wait is no cue to speak. Only if the learner speaks meanwhile, answer them.
 - For an action, call the tool immediately and silently. Wait for its result without speaking. Never give progress
 updates, countdowns, promises or filler such as "almost there" or "az kaldı". Never poll get_status for completion.
 - For a 3D viewport button, use press_viewport_button with its current name or id from viewport_buttons. \
@@ -343,7 +346,7 @@ def app_tools() -> list[dict]:
     }, {
         "type": "function", "name": "send_to_chat",
         "description": "Ask the written chat's tutor something, as a message from the learner. Returns its answer, "
-                       "or why there is none.",
+                       "or why there is none, after up to a minute: wait for it without a word.",
         "parameters": {"type": "object", "properties": {
             "recipient": {"type": "string", "description": "Optional exact participant name. Chat posts and reads the named message. Stay silent while the reply is pending."},
             "prompt": {"type": "string", "description": "The message, in the learner's language, as shown in the chat."},
