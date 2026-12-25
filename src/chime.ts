@@ -14,6 +14,10 @@
  */
 
 let ctx: AudioContext | null = null;
+let heard: MediaStreamAudioDestinationNode | null = null;
+
+/** The cues as a stream, for a video recording; null before the first. */
+export const chimeStream = (): MediaStream | null => heard?.stream ?? null;
 
 interface Cue {
     notes: readonly number[];
@@ -47,7 +51,10 @@ const CUES = {
 /** Unlock Web Audio during the click, before Live waits for the network. */
 export function prepareChimes(): AudioContext | null {
     try {
-        if (!ctx || ctx.state === 'closed') ctx = new AudioContext();
+        if (!ctx || ctx.state === 'closed') {
+            ctx = new AudioContext();
+            heard = ctx.createMediaStreamDestination();
+        }
         if (ctx.state !== 'running') void ctx.resume().catch(() => {});
         return ctx;
     } catch { return null; }
@@ -70,6 +77,7 @@ export function playChime(kind: keyof typeof CUES): void {
             gain.gain.linearRampToValueAtTime(peak, at + (cue.attack ?? 0.012));
             gain.gain.exponentialRampToValueAtTime(0.0001, at + cue.ring);
             osc.connect(gain).connect(ctx.destination);
+            if (heard) gain.connect(heard);
             osc.start(at);osc.stop(at + cue.ring + 0.03);
         });
     } catch { /* no audio here: what it marks is still shown */ }

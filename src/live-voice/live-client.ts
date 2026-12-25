@@ -7,6 +7,7 @@
  * of one goes through `stop`. An app that ends one nobody uses (silence.ts) needs no limit; another gives `maxMs`.
  */
 import { HeldMic } from '/live-voice/held-mic.js';
+import { setLiveVoice, setLiveVolume } from '/recording-audio.js';
 import { answerToolCall, type LiveEvent, type ToolHandler } from '/live-voice/tool-calls.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
@@ -95,6 +96,7 @@ export class LiveClient {
             });
             if (over()) { mic.getTracks().forEach(t => t.stop()); return; }
             this.mic = mic;
+            setLiveVoice('learner', mic);
             this.held = new HeldMic(mic, this.options.onHeard, this.options.appVoice, this.options.onCue);
             // From here, not from the start: the microphone has its own limit above.
             clearTimeout(this.timer);
@@ -139,7 +141,7 @@ export class LiveClient {
     showPicture(jpeg: string): boolean { return this.send({ event_type: 'input.video.append', mime_type: 'image/jpeg', data: jpeg }); }
 
     /** How loud the model speaks, 0 to 1. */
-    setVolume(volume: number): void { this.audio.volume = volume; }
+    setVolume(volume: number): void { this.audio.volume = volume; setLiveVolume(volume); }
 
     private async connect({ interactionId, authToken }: LiveSession, over: () => boolean): Promise<void> {
         const pc = this.pc = new RTCPeerConnection();
@@ -156,7 +158,9 @@ export class LiveClient {
             if (!over() && pc.connectionState === 'failed') this.close('The connection was lost.');
         };
         pc.ontrack = e => {
-            this.audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+            const voice = e.streams[0] ?? new MediaStream([e.track]);
+            this.audio.srcObject = voice;
+            setLiveVoice('model', voice);
             this.audio.play().catch(() => { if (!over()) void this.stop('The browser blocked the sound.'); });
         };
         const heard = this.held!.stream;
@@ -208,6 +212,8 @@ export class LiveClient {
         this.held?.close();
         this.pc?.close();
         this.audio.srcObject = null;
+        setLiveVoice('learner', null);
+        setLiveVoice('model', null);
         this.pc = this.events = this.mic = this.held = this.completed = null;
         this.setState('idle', reason);
     }

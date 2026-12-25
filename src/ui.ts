@@ -7,6 +7,8 @@ import { state } from '/state.js';
 import { loadLesson, loadScene, stopAutoPlay, showSceneDockScenesTab } from '/scene-loader.js';
 import { parseViewState } from '/view-state.js';
 import type { LessonSpec } from '/scene-loader.js';
+import { chimeStream } from '/chime.js';
+import { startRecordingAudio, type RecordingAudio } from '/recording-audio.js';
 import { LessonPicker, builtinIdFromPath } from '/lesson-picker.js';
 import type { LessonSummary } from '/lesson-picker.js';
 
@@ -438,7 +440,11 @@ function getExportBaseName(): string {
     return sanitizeFilename(title);
 }
 
+let recordingAudio: RecordingAudio | null = null;
+
 function cleanupVideoRecording(): void {
+    recordingAudio?.stop();
+    recordingAudio = null;
     if (state.videoRecordingStream) {
         state.videoRecordingStream.getTracks().forEach(track => track.stop());
         state.videoRecordingStream = null;
@@ -454,7 +460,7 @@ function updateVideoRecordButtonUI(): void {
         btn.title = 'Stop recording';
     } else {
         btn.classList.remove('active');
-        btn.title = 'Record current tab video with TTS audio';
+        btn.title = 'Record current tab video with its speech, and with Live Voice both sides of the conversation (your microphone too)';
     }
 }
 
@@ -473,18 +479,13 @@ async function startVideoExport(): Promise<void> {
                 displaySurface: 'browser',
                 cursor: 'never',
             },
-            audio: true,
+            audio: false,   // the sound is mixed from its sources (recording-audio.ts)
             preferCurrentTab: true,
         } as TabCaptureOptions);
 
-        const tracks = [...displayStream.getTracks()];
-        const getTTSStream = window.algebenchGetTTSAudioStream;
-        if (typeof getTTSStream === 'function' && displayStream.getAudioTracks().length === 0) {
-            const ttsStream = getTTSStream();
-            if (ttsStream) tracks.push(...ttsStream.getAudioTracks());
-        }
-        const combinedStream = new MediaStream(tracks);
         state.videoRecordingStream = displayStream;
+        recordingAudio = startRecordingAudio({ speech: () => window.algebenchGetTTSAudioStream?.() ?? null, chimes: chimeStream });
+        const combinedStream = new MediaStream([...displayStream.getVideoTracks(), recordingAudio.track]);
 
         const selected = pickVideoRecorderFormat();
         if (!selected) throw new Error('No supported recorder format');

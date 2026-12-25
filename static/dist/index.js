@@ -1,6 +1,6 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
 import { A as PLAY_ICON, B as WINDOW_DOCK_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, H as WINDOW_FULLSCREEN_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_POPUP_ICON, V as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_CLOSE_ICON } from "./theme.js";
-import { n as isToolCall, r as parseArgs, t as LiveClient } from "./live-client.js";
+import { i as startRecordingAudio, n as isToolCall, r as parseArgs, t as LiveClient } from "./live-client.js";
 // \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -52753,6 +52753,146 @@ function getStack() {
 function getCursor() {
 	return stack.getCursor();
 }
+// src/chime.ts
+/**
+* Short synthesized cues (no audio files), at the speech volume except for the independent live tool tick.
+*
+* - join / leave: as in a conference call, two soft notes a fifth apart, rising as a participant joins and falling
+*   as one leaves.
+* - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
+*   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
+* - line: Type along's, a line typed exactly right (its ✓): one quick, light "ding" of two high notes, the smallest
+*   reward, quieter than achieve so a run of lines never tires the ear.
+* - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
+*   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
+* - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
+*   liveOpen: one very soft note in a long silence, the session is still open.
+*/
+var ctx = null;
+var heard = null;
+/** The cues as a stream, for a video recording; null before the first. */
+var chimeStream = () => heard?.stream ?? null;
+var CUES = {
+	/** G5 and C6: bright enough to notice over speech, soft enough not to startle. */
+	join: {
+		notes: [784, 1046.5],
+		step: .13,
+		ring: .42,
+		wave: "sine",
+		peak: .18
+	},
+	leave: {
+		notes: [1046.5, 784],
+		step: .13,
+		ring: .42,
+		wave: "sine",
+		peak: .18
+	},
+	/** E6, G♯6, B6: a fast major arpeggio, a triangle wave's bell, short and soft: a small moment. */
+	achieve: {
+		notes: [
+			1318.5,
+			1661.2,
+			1975.5
+		],
+		step: .065,
+		ring: .3,
+		wave: "triangle",
+		peak: .09
+	},
+	/** G6 then C7, almost together: a light ding, sine, soft. */
+	line: {
+		notes: [1568, 2093],
+		step: .045,
+		ring: .2,
+		wave: "sine",
+		peak: .06
+	},
+	/** D6, G6: a rounded "here it is", sine, soft. */
+	reveal: {
+		notes: [1174.7, 1568],
+		step: .08,
+		ring: .38,
+		wave: "sine",
+		peak: .08
+	},
+	/** C5, E5, G5, and back down: a line opening, a line closing. */
+	liveStart: {
+		notes: [
+			523.3,
+			659.3,
+			784
+		],
+		step: .1,
+		ring: .36,
+		wave: "triangle",
+		peak: .14
+	},
+	liveEnd: {
+		notes: [
+			784,
+			659.3,
+			523.3
+		],
+		step: .1,
+		ring: .36,
+		wave: "triangle",
+		peak: .14
+	},
+	/** A short, quiet tick when the live voice calls a tool. */
+	liveTool: {
+		notes: [1250],
+		step: 0,
+		attack: .005,
+		ring: .18,
+		wave: "sine",
+		peak: .07
+	},
+	/** One low E5: barely there. */
+	liveOpen: {
+		notes: [659.3],
+		step: 0,
+		ring: .6,
+		wave: "sine",
+		peak: .05
+	}
+};
+/** Unlock Web Audio during the click, before Live waits for the network. */
+function prepareChimes() {
+	try {
+		if (!ctx || ctx.state === "closed") {
+			ctx = new AudioContext();
+			heard = ctx.createMediaStreamDestination();
+		}
+		if (ctx.state !== "running") ctx.resume().catch(() => {});
+		return ctx;
+	} catch {
+		return null;
+	}
+}
+function playChime(kind) {
+	const volume = kind === "liveTool" ? 1 : window.algebenchSpeechVolume?.() ?? .5;
+	if (volume <= 0) return;
+	const cue = CUES[kind];
+	try {
+		const ctx = prepareChimes();
+		if (!ctx) return;
+		const t0 = ctx.currentTime + .02, peak = cue.peak * volume;
+		cue.notes.forEach((freq, i) => {
+			const osc = ctx.createOscillator(), gain = ctx.createGain();
+			osc.type = cue.wave;
+			osc.frequency.value = freq;
+			const at = t0 + i * cue.step;
+			gain.gain.setValueAtTime(0, at);
+			gain.gain.linearRampToValueAtTime(peak, at + (cue.attack ?? .012));
+			gain.gain.exponentialRampToValueAtTime(1e-4, at + cue.ring);
+			osc.connect(gain).connect(ctx.destination);
+			if (heard) gain.connect(heard);
+			osc.start(at);
+			osc.stop(at + cue.ring + .03);
+		});
+	} catch {}
+}
 // src/lesson-picker.ts
 var RECENTS_KEY = "algebenchLessonRecents";
 var SHOW_DRAFTS_KEY = "algebenchLessonShowDrafts";
@@ -53456,7 +53596,10 @@ function updateVideoExportFormatUI() {
 function getExportBaseName() {
 	return sanitizeFilename(state.lessonSpec && state.lessonSpec.title || state.currentSpec && state.currentSpec.title || "algebench-export");
 }
+var recordingAudio = null;
 function cleanupVideoRecording() {
+	recordingAudio?.stop();
+	recordingAudio = null;
 	if (state.videoRecordingStream) {
 		state.videoRecordingStream.getTracks().forEach((track) => track.stop());
 		state.videoRecordingStream = null;
@@ -53471,7 +53614,7 @@ function updateVideoRecordButtonUI() {
 		btn.title = "Stop recording";
 	} else {
 		btn.classList.remove("active");
-		btn.title = "Record current tab video with TTS audio";
+		btn.title = "Record current tab video with its speech, and with Live Voice both sides of the conversation (your microphone too)";
 	}
 }
 async function startVideoExport() {
@@ -53486,17 +53629,15 @@ async function startVideoExport() {
 				displaySurface: "browser",
 				cursor: "never"
 			},
-			audio: true,
+			audio: false,
 			preferCurrentTab: true
 		});
-		const tracks = [...displayStream.getTracks()];
-		const getTTSStream = window.algebenchGetTTSAudioStream;
-		if (typeof getTTSStream === "function" && displayStream.getAudioTracks().length === 0) {
-			const ttsStream = getTTSStream();
-			if (ttsStream) tracks.push(...ttsStream.getAudioTracks());
-		}
-		const combinedStream = new MediaStream(tracks);
 		state.videoRecordingStream = displayStream;
+		recordingAudio = startRecordingAudio({
+			speech: () => window.algebenchGetTTSAudioStream?.() ?? null,
+			chimes: chimeStream
+		});
+		const combinedStream = new MediaStream([...displayStream.getVideoTracks(), recordingAudio.track]);
 		const selected = pickVideoRecorderFormat();
 		if (!selected) throw new Error("No supported recorder format");
 		state.videoRecordingMime = selected.containerMime;
@@ -69598,139 +69739,6 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 			}
 		}
 	};
-}
-// src/chime.ts
-/**
-* Short synthesized cues (no audio files), at the speech volume except for the independent live tool tick.
-*
-* - join / leave: as in a conference call, two soft notes a fifth apart, rising as a participant joins and falling
-*   as one leaves.
-* - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
-*   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
-* - line: Type along's, a line typed exactly right (its ✓): one quick, light "ding" of two high notes, the smallest
-*   reward, quieter than achieve so a run of lines never tires the ear.
-* - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
-*   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
-* - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
-*   liveOpen: one very soft note in a long silence, the session is still open.
-*/
-var ctx = null;
-var CUES = {
-	/** G5 and C6: bright enough to notice over speech, soft enough not to startle. */
-	join: {
-		notes: [784, 1046.5],
-		step: .13,
-		ring: .42,
-		wave: "sine",
-		peak: .18
-	},
-	leave: {
-		notes: [1046.5, 784],
-		step: .13,
-		ring: .42,
-		wave: "sine",
-		peak: .18
-	},
-	/** E6, G♯6, B6: a fast major arpeggio, a triangle wave's bell, short and soft: a small moment. */
-	achieve: {
-		notes: [
-			1318.5,
-			1661.2,
-			1975.5
-		],
-		step: .065,
-		ring: .3,
-		wave: "triangle",
-		peak: .09
-	},
-	/** G6 then C7, almost together: a light ding, sine, soft. */
-	line: {
-		notes: [1568, 2093],
-		step: .045,
-		ring: .2,
-		wave: "sine",
-		peak: .06
-	},
-	/** D6, G6: a rounded "here it is", sine, soft. */
-	reveal: {
-		notes: [1174.7, 1568],
-		step: .08,
-		ring: .38,
-		wave: "sine",
-		peak: .08
-	},
-	/** C5, E5, G5, and back down: a line opening, a line closing. */
-	liveStart: {
-		notes: [
-			523.3,
-			659.3,
-			784
-		],
-		step: .1,
-		ring: .36,
-		wave: "triangle",
-		peak: .14
-	},
-	liveEnd: {
-		notes: [
-			784,
-			659.3,
-			523.3
-		],
-		step: .1,
-		ring: .36,
-		wave: "triangle",
-		peak: .14
-	},
-	/** A short, quiet tick when the live voice calls a tool. */
-	liveTool: {
-		notes: [1250],
-		step: 0,
-		attack: .005,
-		ring: .18,
-		wave: "sine",
-		peak: .07
-	},
-	/** One low E5: barely there. */
-	liveOpen: {
-		notes: [659.3],
-		step: 0,
-		ring: .6,
-		wave: "sine",
-		peak: .05
-	}
-};
-/** Unlock Web Audio during the click, before Live waits for the network. */
-function prepareChimes() {
-	try {
-		if (!ctx || ctx.state === "closed") ctx = new AudioContext();
-		if (ctx.state !== "running") ctx.resume().catch(() => {});
-		return ctx;
-	} catch {
-		return null;
-	}
-}
-function playChime(kind) {
-	const volume = kind === "liveTool" ? 1 : window.algebenchSpeechVolume?.() ?? .5;
-	if (volume <= 0) return;
-	const cue = CUES[kind];
-	try {
-		const ctx = prepareChimes();
-		if (!ctx) return;
-		const t0 = ctx.currentTime + .02, peak = cue.peak * volume;
-		cue.notes.forEach((freq, i) => {
-			const osc = ctx.createOscillator(), gain = ctx.createGain();
-			osc.type = cue.wave;
-			osc.frequency.value = freq;
-			const at = t0 + i * cue.step;
-			gain.gain.setValueAtTime(0, at);
-			gain.gain.linearRampToValueAtTime(peak, at + (cue.attack ?? .012));
-			gain.gain.exponentialRampToValueAtTime(1e-4, at + cue.ring);
-			osc.connect(gain).connect(ctx.destination);
-			osc.start(at);
-			osc.stop(at + cue.ring + .03);
-		});
-	} catch {}
 }
 // src/code-microfeedback.ts
 /**

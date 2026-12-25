@@ -200,6 +200,9 @@ ten sessions of about 40 seconds, five English and five Turkish. Small numbers, 
   - So the app must show what really happened, and nothing that matters may rest on a spoken confirmation.
 - **Voices:** 31 work, each tried; Google lists none for Duplex. It accepts any name when the session is created and
   then drops the connection, so our server checks the name first. The voice is fixed for the session.
+- **Video recording:** the Record button mixes one track (`src/recording-audio.ts`) from the sources: the app's speech and
+  chimes, the model, and the learner's microphone while a session has it open and unmuted. The shared tab's sound is not used: the
+  browser cancels echo in it, and the model went missing from real recordings.
 - **Microphone:** one that never opens left the page waiting, so the client gives up after 10 s (60 s while the browser
   may be asking) and says what to do.
 - **Thinking level `low` did not help**, so the default stays.

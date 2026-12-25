@@ -1,3 +1,68 @@
+// src/recording-audio.ts
+var live = /* @__PURE__ */ new Map();
+var modelVolume = 1;
+var changed = null;
+/** A live voice session has this voice (LiveClient), or no longer has it. */
+function setLiveVoice(who, stream) {
+	if (stream) live.set(who, stream);
+	else live.delete(who);
+	changed?.();
+}
+/** How loud the page plays the model: 0 while the app itself speaks. */
+function setLiveVolume(volume) {
+	modelVolume = volume;
+	changed?.();
+}
+/** The app's own sounds have a stream from the first one on: looked for this often. */
+var LOOK_MS = 200;
+/**
+* `app`: the app's own sounds by name (its speech, its chimes), null while there has been none. One recording at a time.
+*/
+function startRecordingAudio(app) {
+	const ctx = new AudioContext(), out = ctx.createMediaStreamDestination();
+	const silence = ctx.createConstantSource();
+	silence.offset.value = 0;
+	silence.connect(out);
+	silence.start();
+	const inputs = /* @__PURE__ */ new Map();
+	const put = (name, stream, volume = 1) => {
+		let input = inputs.get(name);
+		if (input && input.stream !== stream) {
+			input.source.disconnect();
+			input.gain.disconnect();
+			inputs.delete(name);
+			input = void 0;
+		}
+		if (!stream) return;
+		if (!input) {
+			const source = ctx.createMediaStreamSource(stream), gain = ctx.createGain();
+			source.connect(gain).connect(out);
+			inputs.set(name, input = {
+				stream,
+				source,
+				gain
+			});
+		}
+		input.gain.gain.value = volume;
+	};
+	const update = () => {
+		for (const [name, stream] of Object.entries(app)) put(`app ${name}`, stream());
+		put("learner", live.get("learner") ?? null);
+		put("model", live.get("model") ?? null, modelVolume);
+	};
+	update();
+	changed = update;
+	const looking = setInterval(update, LOOK_MS);
+	ctx.resume();
+	return {
+		track: out.stream.getAudioTracks()[0],
+		stop() {
+			clearInterval(looking);
+			if (changed === update) changed = null;
+			ctx.close();
+		}
+	};
+}
 // src/live-voice/speech-parts.ts
 /** The spoken parts of a recording, the silence between them left out, so that what was said is passed on without the wait. */
 var WINDOW_S = .03;
@@ -366,6 +431,7 @@ var LiveClient = class {
 				return;
 			}
 			this.mic = mic;
+			setLiveVoice("learner", mic);
 			this.held = new HeldMic(mic, this.options.onHeard, this.options.appVoice, this.options.onCue);
 			clearTimeout(this.timer);
 			this.timer = window.setTimeout(() => this.close("Connecting took too long."), CONNECT_MS);
@@ -422,6 +488,7 @@ var LiveClient = class {
 	/** How loud the model speaks, 0 to 1. */
 	setVolume(volume) {
 		this.audio.volume = volume;
+		setLiveVolume(volume);
 	}
 	async connect({ interactionId, authToken }, over) {
 		const pc = this.pc = new RTCPeerConnection();
@@ -440,7 +507,9 @@ var LiveClient = class {
 			if (!over() && pc.connectionState === "failed") this.close("The connection was lost.");
 		};
 		pc.ontrack = (e) => {
-			this.audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+			const voice = e.streams[0] ?? new MediaStream([e.track]);
+			this.audio.srcObject = voice;
+			setLiveVoice("model", voice);
 			this.audio.play().catch(() => {
 				if (!over()) this.stop("The browser blocked the sound.");
 			});
@@ -499,6 +568,8 @@ var LiveClient = class {
 		this.held?.close();
 		this.pc?.close();
 		this.audio.srcObject = null;
+		setLiveVoice("learner", null);
+		setLiveVoice("model", null);
 		this.pc = this.events = this.mic = this.held = this.completed = null;
 		this.setState("idle", reason);
 	}
@@ -507,6 +578,6 @@ var LiveClient = class {
 		this.options.onState?.(state, reason);
 	}
 };
-export { isToolCall as n, parseArgs as r, LiveClient as t };
+export { startRecordingAudio as i, isToolCall as n, parseArgs as r, LiveClient as t };
 
 //# sourceMappingURL=live-client.js.map
