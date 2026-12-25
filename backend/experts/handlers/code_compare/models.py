@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.alternatives import MAX_ALTERNATIVES, Alternative
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS
 
 
@@ -15,6 +16,8 @@ class CodeCompareRequest(BaseModel):
     #: The reference code. Both sides are numbered from 1, as the split view shows them.
     expected: str = Field(min_length=1, max_length=MAX_CODE_CHARS)
     typed: str = Field(min_length=1, max_length=MAX_CODE_CHARS)
+    #: Allow alternatives: the other solutions accepted beside ``expected``. The one theirs fits best is the one compared with.
+    alternatives: list[Alternative] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
     recent_turns: str = Field(default="", max_length=3000)
     #: How much may be given away about the parts not yet right.
     hint_level: Literal["direct", "point", "question", "vague"] = "direct"

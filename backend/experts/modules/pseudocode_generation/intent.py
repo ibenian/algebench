@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.util.model_errors import model_error_message
 
-from .signature import PseudocodeGenerationSig
+from .signature import PseudocodeBatchSig, PseudocodeGenerationSig
 
 log = logging.getLogger(__name__)
 
@@ -33,9 +33,9 @@ class PseudocodeDraft(BaseModel):
 
 
 class Writer(dspy.Module):
-    def __init__(self):
+    def __init__(self, signature=PseudocodeGenerationSig):
         super().__init__()
-        self.predict = dspy.Predict(PseudocodeGenerationSig)
+        self.predict = dspy.Predict(signature)
 
     def forward(self, **inputs):
         with _LM(), dspy.context(adapter=make_adapter(line_oriented=True)):
@@ -43,14 +43,14 @@ class Writer(dspy.Module):
 
 
 @cache
-def _writer() -> Writer:
-    return Writer()
+def _writer(batch: bool = False) -> Writer:
+    return Writer(PseudocodeBatchSig if batch else PseudocodeGenerationSig)
 
 
 def write(**inputs) -> PseudocodeDraft:
-    """Ask the model for the pseudocode; one more ask if the answer can't be read."""
+    """Ask the model for the pseudocode (of several, given ``programs``); one more ask if the answer can't be read."""
     try:
-        out = retry_on_parse_error(lambda: _writer()(**inputs), label="pseudocode_generation")
+        out = retry_on_parse_error(lambda: _writer("programs" in inputs)(**inputs), label="pseudocode_generation")
     except Exception as e:
         log.exception("pseudocode_generation: the model call failed")
         return PseudocodeDraft(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")

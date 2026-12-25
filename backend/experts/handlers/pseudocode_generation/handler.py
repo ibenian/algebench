@@ -3,6 +3,7 @@
 Returns ``{"result": {"pseudocode": str, "sections": [{id, title, from, to, hint?}], "annotations": [...]}}`` or
 ``{"reason": ...}``. The annotations are the lesson's CodeAnnotation shape: a name, a block of lines, or an expression
 (a column range on one line).
+With ``programs`` instead of one ``source``, all are written in one call: ``{"results": [{"result"} or {"reason"}, …]}``, in order.
 The client keeps it in memory only; nothing is written or stored.
 
 The model marks the sections in the pseudocode (a ``@section <id>`` line above each); the ranges are worked out
@@ -24,7 +25,7 @@ import re
 from backend.experts.modules.pseudocode_generation.intent import write
 from backend.experts.registry import register_handler
 
-from .models import PseudocodeGenerationRequest, SourceAnnotation, SourceSection
+from .models import Program, PseudocodeGenerationRequest, SourceAnnotation, SourceSection
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +55,7 @@ def source_ids(sections: list[SourceSection]) -> list[str]:
     return list(dict.fromkeys(s.id for s in sections))
 
 
-def render_inputs(req: PseudocodeGenerationRequest, feedback: str = "none") -> dict:
+def render_inputs(req: Program, feedback: str = "none") -> dict:
     by_id = {s.id: s for s in req.sections}
     rows = [f"{i} | {by_id[i].title or i} | lines {by_id[i].from_}–{by_id[i].to}" + (f" | {by_id[i].hint}" if by_id[i].hint else "")
             for i in source_ids(req.sections)]
@@ -209,31 +210,85 @@ def parse_annotations(text: str, pseudocode: str, own: list[SourceAnnotation] = 
     return out, problems
 
 
-def result_sections(req: PseudocodeGenerationRequest, sections: list[tuple[str, int, int]]) -> list[dict]:
+def result_sections(req: Program, sections: list[tuple[str, int, int]]) -> list[dict]:
     """The pseudocode's sections, in its line order: the program's ids, titles and hints, on the pseudocode's lines."""
     by_id = {s.id: s for s in req.sections}
     return [{"id": sid, "title": by_id[sid].title or sid, "from": a, "to": b, **({"hint": by_id[sid].hint} if by_id[sid].hint else {})}
             for sid, a, b in sorted(sections, key=lambda s: s[1])]
 
 
+def checked(req: Program, pseudocode_text: str, annotations_text: str) -> tuple[dict | None, str]:
+    """One program's answer checked by rule: its result, or None with the feedback a retry gets."""
+    expected = source_ids(req.sections)
+    pseudocode, sections = split_marked(clean_pseudocode(pseudocode_text))
+    sections = sections if expected else []
+    problems = problems_of(pseudocode, sections, expected, covers_all(req.source, req.sections))
+    notes, note_problems = parse_annotations(annotations_text, pseudocode, req.annotations)
+    # A bad note is dropped, never asked again for on its own: only a retry the sections need carries it back.
+    if not problems:
+        if note_problems:
+            log.info("%s dropped %d hover note(s) that did not hold", LOG_TAG, len(note_problems))
+        return {"pseudocode": pseudocode, "sections": result_sections(req, sections), "annotations": notes}, ""
+    log.info("%s %s: %d section problem(s): %s", LOG_TAG, req.path or "program", len(problems), problems[0][:160])
+    return None, "\n".join(problems + note_problems) + "\n\nThe attempt's pseudocode, as written:\n" + pseudocode_text[:8000] + \
+        "\n\nIts annotations:\n" + (annotations_text[:4000] or "(none)")
+
+
+#: A program's marker in a batch's answer, alone on its line: `@program <n>`.
+PROGRAM_MARKER = re.compile(r"^\s*(?:===\s*)?@program\s+(\d+)\s*$", re.IGNORECASE)
+
+
+def split_programs(text: str) -> dict[int, str]:
+    """A batch's text by program number; what comes before the first marker belongs to none."""
+    parts: dict[int, list[str]] = {}
+    here: list[str] | None = None
+    for line in text.split("\n"):
+        if m := PROGRAM_MARKER.match(line):
+            here = parts.setdefault(int(m.group(1)), [])
+        elif here is not None:
+            here.append(line)
+    return {n: "\n".join(lines) for n, lines in parts.items()}
+
+
+def render_program(n: int, req: Program) -> str:
+    i = render_inputs(req)
+    return "\n".join([f"=== @program {n}", f"LANGUAGE: {i['language']}", "CONTEXT:", i["context"], "SECTIONS:", i["sections"],
+                      "ANNOTATIONS:", i["annotations"], "SOURCE:", i["source"]])
+
+
+def generate_all(programs: list[Program]) -> list[dict]:
+    """Every program's ``{"result"}`` or ``{"reason"}``, in order. One call writes them all; a retry is only for those
+    whose sections did not hold."""
+    done: dict[int, dict] = {}
+    feedback: dict[int, str] = {}
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        left = [n for n in range(1, len(programs) + 1) if n not in done]
+        out = write(programs="\n\n".join(render_program(n, programs[n - 1]) for n in left),
+                    feedback="\n\n".join(f"@program {n}\n{feedback[n]}" for n in left if n in feedback) or "none")
+        if out.error:
+            return [done.get(n, {"reason": out.error}) for n in range(1, len(programs) + 1)]
+        texts, notes = split_programs(out.pseudocode), split_programs(out.annotations)
+        for n in left:
+            result, feedback[n] = checked(programs[n - 1], texts.get(n, ""), notes.get(n, ""))
+            if result:
+                done[n] = {"result": result}
+        log.info("%s attempt %d/%d: %d of %d program(s) ok", LOG_TAG, attempt, MAX_ATTEMPTS, len(done), len(programs))
+        if len(done) == len(programs):
+            break
+    return [done.get(n, {"reason": FAILED}) for n in range(1, len(programs) + 1)]
+
+
 @register_handler("pseudocode_generation", request_model=PseudocodeGenerationRequest)
 def pseudocode_generation(req: PseudocodeGenerationRequest) -> dict:
-    expected, feedback, cover = source_ids(req.sections), "none", covers_all(req.source, req.sections)
+    if req.programs:
+        return {"results": generate_all(req.programs)}
+    feedback = "none"
     for attempt in range(1, MAX_ATTEMPTS + 1):
         out = write(**render_inputs(req, feedback))
         if out.error:
             return {"reason": out.error}
-        pseudocode, sections = split_marked(clean_pseudocode(out.pseudocode))
-        sections = sections if expected else []
-        problems = problems_of(pseudocode, sections, expected, cover)
-        notes, note_problems = parse_annotations(out.annotations, pseudocode, req.annotations)
-        log.info("%s attempt %d/%d: %s", LOG_TAG, attempt, MAX_ATTEMPTS,
-                 "ok" if not problems and not note_problems else f"{len(problems)} section, {len(note_problems)} note problem(s): {(problems + note_problems)[0][:160]}")
-        # A bad note is dropped, never asked again for on its own: only a retry the sections need carries it back.
-        if not problems:
-            if note_problems:
-                log.info("%s dropped %d hover note(s) that did not hold", LOG_TAG, len(note_problems))
-            return {"result": {"pseudocode": pseudocode, "sections": result_sections(req, sections), "annotations": notes}}
-        feedback = "\n".join(problems + note_problems) + "\n\nThe attempt's pseudocode, as written:\n" + out.pseudocode[:8000] + \
-            "\n\nIts annotations:\n" + (out.annotations[:4000] or "(none)")
+        result, feedback = checked(req, out.pseudocode, out.annotations)
+        log.info("%s attempt %d/%d: %s", LOG_TAG, attempt, MAX_ATTEMPTS, "ok" if result else "sections did not hold")
+        if result:
+            return {"result": result}
     return {"reason": FAILED}

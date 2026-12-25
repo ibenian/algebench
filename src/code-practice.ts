@@ -12,7 +12,7 @@
 import { setModes } from '/mode-badges.js';
 import { state } from '/state.js';
 import { navigateTo } from '/scene-loader.js';
-import { codeView, HIDE_CODE_ICON, setStructureReveal } from '/code-panel.js';
+import { codePanelFiles, codeView, ensurePseudocode, HIDE_CODE_ICON, setStructureReveal } from '/code-panel.js';
 import { WINDOW_EXIT_FULLSCREEN_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
 import { codeSections } from '/code-sections.js';
@@ -48,10 +48,10 @@ import type { Plan } from '/structure/animation.js';
 import { enableStructureAsk, structureRect } from '/structure/ask.js';
 import { scrollRectIntoView, seenWithin } from '/on-screen.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
-import { createCompareView, describePart } from '/code-compare.js';
+import { createCompareView, describePart, ORIGINAL_KIND } from '/code-compare.js';
 import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
-import { alternativesFocus, blockAlternatives, createAlternativesView, toView } from '/code-alternatives.js';
+import { alternativesFocus, blockAlternatives, createAlternativesView, pseudocodeAlternatives, pseudocodeGroup, toView } from '/code-alternatives.js';
 import type { AltGroup, AltResult, AltSource } from '/code-alternatives.js';
 import { activeDerivation, derivationBrief, derivationEndLabels, derivationEndNames, derivationProgress, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, incomingDerivations, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
 import type { CodeDerivation } from '/code-derivations.js';
@@ -137,7 +137,7 @@ interface QuizGrade { verdict: 'correct' | 'partly' | 'incorrect' | 'question'; 
 /** How long a voice may stay silent (preparing, or stuck) before its words are left on screen and the turn goes on. */
 const STALL_MS = 30000;
 const QUIZ_VERDICTS: Record<string, string> = {correct: 'Correct', partly: 'Partly right', incorrect: 'Not quite', question: 'Your question'};
-interface Review { complete?: boolean; score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[]; achievements?: Achievement[];
+interface Review { complete?: boolean; /** Allow alternatives: the solution it was judged by; empty while the text fits several. */ reference?: string; score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[]; achievements?: Achievement[];
     /** What invited participants say after the review, in their roles. */
     remarks?: {speaker: string; say: string}[] }
 
@@ -193,7 +193,7 @@ function paintFold(b: HTMLButtonElement, folded: boolean, title: string) {
 export function setupCodePractice(): void {
     const doc = document.getElementById('tab-doc');
     if (!doc) return;
-    const prefs = loadJson<{coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
+    const prefs = loadJson<{allowAlternatives?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
         /** Visual Cue's presentation (never what is revealed): its tab, docked or not and how wide, and how much it shows. */
         visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode; recipeFolded?: boolean; structureFolded?: boolean}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
@@ -234,11 +234,12 @@ export function setupCodePractice(): void {
     hide.insertAdjacentHTML('afterbegin', HIDE_CODE_ICON);
     const coach = tool('✦ Coach', 'The coach reviews your code on each new line and after a 5 s pause');
     const hint = tool('Hint', 'Hints: the coach also says how to begin and what to write next. Off, it only comments on what you typed');
+    const allowAlt = tool('', '');allowAlt.classList.add('cp-allow-alt');allowAlt.hidden = true;
     const reset = tool('Reset', 'Start this block again');
     // Speaker, as on the state player: the coach's commentary is read aloud while it is on.
     const speak = tool('', '');speak.classList.add('cp-speak');
     speak.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
-    tools.append(hide, coach, hint, speak, reset);
+    tools.append(hide, coach, hint, allowAlt, speak, reset);
     head.insertAdjacentHTML('beforeend', ICON_TYPE);
     head.append(title, target, toggle);
     const bodyEl = el('div', 'cp-body');
@@ -539,7 +540,7 @@ export function setupCodePractice(): void {
     /** The coach speaks: the speaker on, and only while Type along can be seen. */
     const speakOn = () => speakPressed() && shownNow();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
-    const savePrefs = () => saveJson(VIEW_KEY, {coach: coachOn(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
+    const savePrefs = () => saveJson(VIEW_KEY, {allowAlternatives: prefs.allowAlternatives, coach: coachOn(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
         reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
         visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
@@ -1135,7 +1136,7 @@ export function setupCodePractice(): void {
     window.setInterval(watchPeeks, 500);
 
     /** Only a change to the code itself calls for a review: not Enter's new indented line, nor a move of the cursor. */
-    const reviewKey = (text: string) => `${hintsOn()}\n${text.split('\n').map(l => l.trimEnd()).join('\n').trimEnd()}`;
+    const reviewKey = (text: string) => `${hintsOn()}${allowing() ? '+alternatives' : ''}\n${text.split('\n').map(l => l.trimEnd()).join('\n').trimEnd()}`;
     async function review(force: boolean) {
         // With hints, an empty editor is a beginning: the coach says how to start.
         // While a question waits for its answer, the coach holds its tongue: the answer is the learner's own.
@@ -1156,10 +1157,13 @@ export function setupCodePractice(): void {
         waiting.querySelector('.chat-loading')!.innerHTML = '<span></span><span></span><span></span>';
         reportSummary.textContent = 'reviewing…';
         try {
+            const alternatives = allowing() ? await acceptedAlternatives() : [];
+            // Writing them took a moment: a newer review, or another block, took over meanwhile.
+            if (seq !== reviewSeq || !current || !score) { waiting.remove();return; }
             const out = await invokeExpert('code_practice', {
                 language: current.file.language ?? '', expected: block, first_line: current.from,
                 section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null,
-                typed: input.value, ...(attempt.reviewed != null ? {previous: attempt.reviewed, open_notes: (attempt.issues ?? []).slice(0, 40)} : {}),
+                typed: sent, ...(alternatives.length ? {alternatives} : {}), ...(attempt.reviewed != null ? {previous: attempt.reviewed, open_notes: (attempt.issues ?? []).slice(0, 40)} : {}),
                 match: score.typed.map((t, j) => ({typed: j + 1, score: Math.round(100 * t.similarity), ...(t.reference != null ? {reference: t.reference} : {})}))
                     .filter((_, j) => !score!.typed[j]!.neutral).slice(0, 400),
                 attempts: attempt.reviews[id] ?? 0, hints: hintsOn(), present: presenterOn(),
@@ -1182,7 +1186,7 @@ export function setupCodePractice(): void {
             if (out.result) out.result.achievements = await celebrate(out.result.achievements, 'review');
             if (out.result && key === playedOn) await markDone(out.result, focus);
             // The coach found the whole block written and correct: the code is complete (Visual Cue shows it all).
-            if (out.result?.complete && key === playedOn) { completeVisual();countFinished(out.result.score); }
+            if (out.result?.complete && key === playedOn) { if (onThisSolution(out.result)) completeVisual();countFinished(out.result.score); }
             if (key !== playedOn) return;   // another block was opened meanwhile: this review was about the last one
             showReview(out, focus, before, cast);
         } catch (e) {
@@ -1233,10 +1237,10 @@ export function setupCodePractice(): void {
         const ok = meaningOk.get(key) ?? new Set<string>();meaningOk.set(key, ok);
         if (perfect) ok.add(focus?.id ?? '*');else ok.delete(focus?.id ?? '*');
         if (!attempt.celebrated.includes('block') && (ok.has('*') || (sections.length > 0 && sections.every(sec => ok.has(sec.id)))))
-            { showCheer('meaning', '🏆 Correct: the whole block works, written your own way. Well done!', true);completeVisual();countFinished(r.score);offerNextBlock(); }
+            { showCheer('meaning', '🏆 Correct: the whole block works, written your own way. Well done!', true);if (onThisSolution(r)) completeVisual();countFinished(r.score);offerNextBlock(); }
         // The whole block judged correct (not one section), whatever the score's points for style: the code is complete,
         // so Visual Cue shows the whole diagram, as it does once the code is typed exactly.
-        else if (r.verdict === 'correct' && !focus) { completeVisual();countFinished(r.score); }
+        else if (r.verdict === 'correct' && !focus) { if (onThisSolution(r)) completeVisual();countFinished(r.score); }
         reportGrip.classList.toggle('perfect', perfect);
         const about = el('span', 'cp-report-about');about.textContent = focus ? focus.title : 'The whole block';
         top.append(badge, about);
@@ -1581,13 +1585,15 @@ export function setupCodePractice(): void {
     // Compare: the original beside their code, in the editor's place, while the agent walks through the difference.
     const compareHost = el('div', 'cp-compare');
     editor.after(compareHost);
-    const compareView = createCompareView({host: compareHost, charWidth: () => { measure();return charWidth; }, hand: {trace: pointerTrace, moveTo: pointerTo, done: pointerDone}, ask: askAboutPart});
+    let compareTitle = 'Original';
+    const compareView = createCompareView({host: compareHost, charWidth: () => { measure();return charWidth; }, hand: {trace: pointerTrace, moveTo: pointerTo, done: pointerDone}, ask: askAboutPart,
+        kind: {...ORIGINAL_KIND, titles: () => [compareTitle, 'Your code']}});
     const compareTool = tool('⇄ Compare', '');
     compareTool.classList.add('cp-coach-only');
     tools.insertBefore(compareTool, reset);
     // Pairing rests while the split is open, and goes on when it closes.
     // The comparison on screen, to show again for a replay of a turn about it.
-    let compareShown: {result: CompareResult; reference: string[]; typed: string; language: string; blurred: boolean; blockKey: string} | null = null;
+    let compareShown: {result: CompareResult; reference: string[]; typed: string; language: string; blurred: boolean; blockKey: string; title?: string} | null = null;
     let comparing = false, comparedText = '', askAbout: CompareMatch | null = null, pairAfterCompare = false;
     function paintCompareTool() {
         compareTool.textContent = comparing ? '✕ Close compare' : '⇄ Compare';compareTool.setAttribute('aria-pressed', String(comparing));
@@ -1856,19 +1862,66 @@ export function setupCodePractice(): void {
     // Where it was opened from, to go back to on close: focus mode or not, the panel folded or open.
     let altFrom = {focused: false, open: true};
     let alternating = false, altShown: {left: AltSource; right: AltSource} | null = null, altAbout: CompareMatch | null = null;
-    const altGroup = (): AltGroup | null => altOverride ?? (current ? blockAlternatives((state.lessonSpec as LessonFormat | null)?.codeFiles ?? [], {file: current.file.id, from: current.from, to: current.to}) : null);
+    /** Of code, the lesson's group; of its pseudocode, the same group with each member's pseudocode. */
+    const altGroup = (): AltGroup | null => altOverride ?? (current ? isPseudocode(current.file.language) ? pseudocodeGroup(codePanelFiles(), current) : blockAlternatives((state.lessonSpec as LessonFormat | null)?.codeFiles ?? [], {file: current.file.id, from: current.from, to: current.to}) : null);
     // Code it, stopped partway (a question asked meanwhile, or Take back): which derivation, on which block, and how
     // many of its steps were done. Resuming asks the expert again, from the code as it is NOW (the learner may have
     // changed it) through the steps that are left.
     interface CodeItAt { id: string; key: string; done: number }
     let codeItAt: CodeItAt | null = null, resumeAfter: CodeItAt | null = null, turnsOpen = 0;
-    /** Offered only on code the lesson gives alternatives for, with how many. */
+    /**
+     * Allow alternatives (pseudocode only): the learner may write any solution of the lesson's group, and need not say
+     * which. The review and Compare are given every member's pseudocode and judge by the one theirs fits; nothing about
+     * the choice is kept between them. Off while a derivation is being worked through: that has one target.
+     */
+    const pseudoMembers = () => current && isPseudocode(current.file.language) ? pseudocodeAlternatives(codePanelFiles(), current) : null;
+    const alternativesHere = () => deriving?.key !== key ? pseudoMembers() : null;
+    const allowing = () => prefs.allowAlternatives === true && !!alternativesHere();
+    /** The diagram on screen is this block's own solution: finishing another one doesn't reveal it. */
+    const onThisSolution = (r: Review) => !r.reference || r.reference === 'expected';
+    /** The missing pseudocode asked for, by block: once, until the option is switched on again. */
+    const preparing = new Map<string, Promise<void>>();let preparingNow = 0;
+    async function preparePseudocode() {
+        const at = key, missing = pseudoMembers()?.others.filter(o => o.pseudocode === null) ?? [];
+        if (missing.length && !preparing.has(at)) {
+            preparingNow++;
+            preparing.set(at, ensurePseudocode([...new Set(missing.map(o => o.file))]).finally(() => { preparingNow--;paintAltTool(); }));
+            paintAltTool();
+        }
+        await preparing.get(at);
+    }
+    async function acceptedAlternatives(): Promise<{id: string; label: string; approach: string; code: string}[]> {
+        const at = key;
+        await preparePseudocode();
+        if (key !== at) return [];
+        return (alternativesHere()?.others ?? []).flatMap(o => o.pseudocode ? [{id: o.id, label: o.label, approach: (o.approach ?? '').slice(0, 600), code: o.pseudocode}] : []);
+    }
+    function paintAllowAlt() {
+        const group = alternativesHere(), on = prefs.allowAlternatives === true, missing = group?.others.filter(o => o.pseudocode === null).length ?? 0;
+        allowAlt.hidden = !group;
+        allowAlt.setAttribute('aria-pressed', String(on));
+        allowAlt.textContent = on && preparingNow ? 'Preparing alternatives…' : 'Allow alternatives';
+        allowAlt.title = !on ? 'Off: your pseudocode is judged against this solution. Click to accept any other solution the lesson has for this problem, without choosing one first'
+            : preparingNow ? 'Writing the pseudocode the other solutions are missing, to judge yours by'
+            : `On: any of the lesson's ${(group?.others.length ?? 0) + 1} solutions to this problem is accepted${missing && preparing.has(key) ? ` (${missing} without pseudocode, so not checked; switch off and on to try again)` : ''}. Click to accept only this one`;
+    }
+    allowAlt.addEventListener('click', () => {
+        prefs.allowAlternatives = !prefs.allowAlternatives;savePrefs();preparing.delete(key);
+        // What was said before was judged the other way: the next review looks at the whole afresh.
+        attempt.reviewed = undefined;attempt.issues = undefined;notes = new Map();lastReviewed = '';reviewSeq++;persist();render(false);
+        paintAllowAlt();
+        if (allowing()) void acceptedAlternatives();
+        if (input.value.trim()) void review(false);
+    });
+    let altOpening = false;   // clicked, and waiting for pseudocode still to be written
+    /** Offered only on code the lesson gives alternatives for (or its pseudocode), with how many. */
     function paintAltTool() {
         const group = alternating ? null : altGroup();
         altTool.hidden = !alternating && !group;
-        altTool.textContent = alternating ? '✕ Close alternatives' : `⇋ Alternatives · ${group?.others.length ?? 0}`;altTool.setAttribute('aria-pressed', String(alternating));
+        altTool.textContent = alternating ? '✕ Close alternatives' : altOpening ? 'Preparing alternatives…' : `⇋ Alternatives · ${group?.others.length ?? 0}`;altTool.setAttribute('aria-pressed', String(alternating));
         altTool.title = alternating ? 'Back to your code (Esc)'
             : `${group?.title ?? ''}: compare ${group?.here.name ?? ''} (${group?.here.label ?? ''}) side by side with\n${group?.others.map(o => `• ${o.name} (${o.label})`).join('\n') ?? ''}`;
+        paintAllowAlt();
         // Shown with Alternatives and on every change of the code in hand, so Derivations follows the same block.
         paintNextTool();
     }
@@ -1888,7 +1941,7 @@ export function setupCodePractice(): void {
         if (!altFrom.open && root.classList.contains('open')) flipOpen();
         if (!root.hidden) input.focus();
     }
-    altTool.addEventListener('click', () => { if (alternating) closeAlternatives();else openAlternatives(); });
+    altTool.addEventListener('click', () => { if (alternating) closeAlternatives();else void openAlternatives(); });
     // Question: point at code (a line, more lines, or a box round any part) and ask about it beside it.
     const questionTool = tool('? Question', 'Ask about a piece of code: click a line (shift-click for more lines) or drag a box round any part, then type beside it: a question, an issue you see, or a change to make (Esc to cancel)');
     // Question, then Help me (Take back in its place on the assistant's turn), then the comparisons.
@@ -2917,14 +2970,18 @@ export function setupCodePractice(): void {
         const typed = input.value.trimEnd();
         if (!typed.trim()) { offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: ownLine('compareFirst')})));return; }
         await compareTurn(announce ? 'Compare my code with the original.' : '', async (run, bubble) => {
-            const out = await invokeExpert('code_compare', {language: current!.file.language ?? '', expected: block, typed, recent_turns: recentTurns(), canvas: canvasOn(), hint_level: hintLevel()}) as {result?: CompareResult; reason?: string};
+            const alternatives = allowing() ? await acceptedAlternatives() : [];
+            if (assisting !== run) throw new Stopped();
+            const out = await invokeExpert('code_compare', {language: current!.file.language ?? '', expected: block, typed, ...(alternatives.length ? {alternatives} : {}), recent_turns: recentTurns(), canvas: canvasOn(), hint_level: hintLevel()}) as {result?: CompareResult; reason?: string};
             if (assisting !== run) throw new Stopped();
             if (!out.result) throw new Error(out.reason ?? 'No comparison came back.');
             // The original is on screen from here: what isn't right yet is seen, so correcting it scores as seen.
             // With Hide code on, what isn't done yet stays blurred: nothing they still have to write has been seen.
-            const reference = block.split('\n'), blurred = current!.hidden();
-            if (!blurred) markSeen();
-            const shown = {result: out.result, reference, typed, language: current!.file.language ?? '', blurred, blockKey: key};
+            // Another accepted solution fits theirs best: that one is shown, and nothing of this block's own is seen.
+            const other = alternatives.find(a => a.id === out.result!.reference);
+            const reference = (other?.code ?? block).split('\n'), blurred = current!.hidden();
+            if (!blurred && !other) markSeen();
+            const shown = {result: out.result, reference, ...(other ? {title: `Original · ${other.label}`} : {}), typed, language: current!.file.language ?? '', blurred, blockKey: key};
             showCompare(shown);setRecordPrepare(() => showCompare(shown));
             reportSummary.textContent = '✦ comparing with the original';
             const opening = bubble('cp-assist-plan');
@@ -2945,6 +3002,7 @@ export function setupCodePractice(): void {
         if (s.blockKey !== key) return false;
         closeAlternatives();setFocus(true);
         comparing = true;comparedText = s.typed;compareShown = s;root.classList.add('cp-comparing');paintCompareTool();
+        compareTitle = s.title ?? 'Original';
         compareView.show(s.result, s.reference, s.typed.split('\n'), s.language, s.blurred);
         compareView.setVisible(canvasOn());
         return true;
@@ -2955,7 +3013,7 @@ export function setupCodePractice(): void {
         const about = askAbout, shownNow = compareShown;
         await compareTurn(about ? `About ${describePart(about)}: ${question}` : question, async (run, bubble) => {
             if (shownNow) setRecordPrepare(() => showCompare(shownNow));
-            const out = await invokeExpert('code_compare', {language: current!.file.language ?? '', expected: block, typed: comparedText, recent_turns: recentTurns(), canvas: canvasOn(), question, hint_level: hintLevel(),
+            const out = await invokeExpert('code_compare', {language: current!.file.language ?? '', expected: compareShown?.reference.join('\n') ?? block, typed: comparedText, recent_turns: recentTurns(), canvas: canvasOn(), question, hint_level: hintLevel(),
                 comparison: compareView.describe().slice(0, 8000), about: about ? `${describePart(about)}: ${about.verdict}${about.comment ? `: ${about.comment}` : ''}`.slice(0, 600) : ''}) as {result?: CompareResult; reason?: string};
             if (assisting !== run) throw new Stopped();
             if (!out.result) throw new Error(out.reason ?? 'No answer came back.');
@@ -3008,9 +3066,20 @@ export function setupCodePractice(): void {
         }
     }
     /** Alternatives opens on the lesson's group: the first other way on the left, the code in hand on the right, compared at once. */
-    function openAlternatives() {
-        const group = altGroup();
-        if (!current || !score || assisting || !group) return;
+    async function openAlternatives() {
+        let group = altGroup();
+        if (!current || !score || assisting || altOpening || !group) return;
+        // On pseudocode, what the others are missing is written first, all in one request.
+        if (group.others.some(o => !o.code)) {
+            const at = key;
+            if (!preparingNow) preparing.delete(at);   // asked for again: what failed before gets another try
+            altOpening = true;paintAltTool();
+            try { await preparePseudocode(); } finally { altOpening = false;paintAltTool(); }
+            group = altGroup();
+            if (key !== at || !current || !score || assisting || alternating || !group) return;
+            group = {...group, others: group.others.filter(o => o.code)};
+            if (!group.others.length) { message('assistant', Object.assign(el('div', 'cp-report-reason'), {textContent: 'Couldn\'t write the other solutions\' pseudocode this time. Try again.'}));return; }
+        }
         enterAlternatives(group, group.others[0]!.id, 'scene');
         void compareAlternatives();
     }
@@ -3027,7 +3096,7 @@ export function setupCodePractice(): void {
         // The derivation card goes in with the approaches, so the title bar folds it away with them.
         alt.info.append(derivation.root);
         const here = {...group.here, id: 'scene'};
-        alt.setSources(group.title, [here, ...group.others], left, right);
+        alt.setSources(group.title, [here, ...group.others.filter(o => o.code)], left, right);
     }
     /** Two alternatives and their comparison, as shown: for a replay to show them again. */
     let altShownResult: {left: AltSource; right: AltSource; result: CompareResult; blockKey: string} | null = null;

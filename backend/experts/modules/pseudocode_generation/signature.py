@@ -76,4 +76,24 @@ class PseudocodeGenerationSig(dspy.Signature):
 #: The convention goes after the docstring (a docstring must be a plain literal to be one).
 PseudocodeGenerationSig = PseudocodeGenerationSig.with_instructions(f"{PseudocodeGenerationSig.instructions}\n{CONVENTION}")
 
+
+class PseudocodeBatchSig(dspy.Signature):
+    """Several programs."""
+
+    programs: str = dspy.InputField(desc="the programs, each opened by a line `=== @program <n>`, then its LANGUAGE, CONTEXT, SECTIONS, ANNOTATIONS and SOURCE as described")
+    feedback: str = dspy.InputField(desc="problems found in an earlier attempt at these programs, with that attempt; `none` on the first try")
+
+    plan: str = dspy.OutputField(desc="for each program, its algorithm in a few lines")
+    pseudocode: str = dspy.OutputField(desc="every program's pseudocode, each opened by its `@program <n>` line, by the convention, with a `@section <id>` line above each section; no fences, no line numbers")
+    pseudocode_annotations: str = dspy.OutputField(desc="every program's hover notes, each program's opened by its `@program <n>` line, one note per line in the forms above")
+
+
+#: The same writer for several programs in one call: the same rules, each program on its own.
+PseudocodeBatchSig = PseudocodeBatchSig.with_instructions(f"""{PseudocodeGenerationSig.instructions}
+
+SEVERAL PROGRAMS. `programs` holds more than one, numbered. Rewrite each by all the rules above, on its own, as if it were
+the only one: its own algorithm as its source has it, its own sections and notes. They may solve the same problem in different ways: never
+blend them, nor improve one with another's idea. In `pseudocode` and in `pseudocode_annotations`, put a line `@program <n>` (alone on its line)
+before each program's part, and give every program of `programs`, once, in order.""")
+
 INPUT_FIELDS = tuple(PseudocodeGenerationSig.input_fields)

@@ -7,6 +7,7 @@ from __future__ import annotations
 import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.alternatives import with_alternatives
 from backend.experts.modules.code_assist.canvas import CanvasMark
 
 
@@ -164,6 +165,13 @@ CodeCompareCanvasSig = (CodeCompareSig.with_instructions(f"{CodeCompareSig.instr
 
 CompareAskCanvasSig = (CompareAskSig.with_instructions(f"{CompareAskSig.instructions}\n\n{CANVAS_RULES}")
                        .with_updated_fields("steps", type_=list[CompareCanvasStep]))
+
+#: Allow alternatives: any accepted solution may be the one theirs is compared with. Only a comparison chooses; a question
+#: is about the one already on screen.
+_ALTERNATIVES = ("`matches` pair their lines with the lines of ONE solution, the one in `reference` (`original` while it is empty), and "
+                 "`original_from` and `original_to` are that solution's own line numbers, as is a step's line on the \"original\" side.")
+CodeCompareAltSig = with_alternatives(CodeCompareSig, "original", _ALTERNATIVES)
+CodeCompareAltCanvasSig = with_alternatives(CodeCompareCanvasSig, "original", _ALTERNATIVES)
 
 INPUT_FIELDS = tuple(CodeCompareSig.input_fields)
 ASK_FIELDS = tuple(CompareAskSig.input_fields)

@@ -146,3 +146,35 @@ def test_a_repeated_block_end_is_placed_by_the_other_end():
 def test_an_unquoted_phrase_written_once_is_kept_as_an_expression():
     notes, bad = h.parse_annotations("Allow(u) | The check.", PSEUDO)
     assert bad == [] and notes == [{"line": 4, "col": 9, "endCol": 17, "text": "The check."}]
+
+
+def _program(path, **kw) -> dict:
+    return {"source": SOURCE, "language": "python", "path": path, "sections": SECTIONS, **kw}
+
+
+def test_several_programs_are_written_in_one_call_each_with_its_own(monkeypatch):
+    from backend.experts.modules.pseudocode_generation.signature import PseudocodeBatchSig
+    calls = _stub(monkeypatch, [PseudocodeDraft(pseudocode=f"@program 1\n{MARKED}\n@program 2\n{MARKED.replace('Allow', 'Admit')}",
+                                                annotations="@program 1\nb | the buckets\n@program 2\nt | the tokens")])
+    out = h.pseudocode_generation(PseudocodeGenerationRequest(programs=[_program("a.py"), _program("b.py")]))["results"]
+    assert len(calls) == 1 and set(calls[0]) == set(PseudocodeBatchSig.input_fields)
+    assert "=== @program 2" in calls[0]["programs"] and "File: b.py" in calls[0]["programs"]
+    assert ["Admit" in r["result"]["pseudocode"] for r in out] == [False, True]
+    assert [r["result"]["annotations"][0]["name"] for r in out] == ["b", "t"]
+    assert [s["id"] for s in out[1]["result"]["sections"]] == ["init", "decide"]
+
+
+def test_a_batch_retries_only_what_failed_and_keeps_the_rest(monkeypatch):
+    bad = MARKED.replace("@section decide", "@section refill")
+    calls = _stub(monkeypatch, [PseudocodeDraft(pseudocode=f"@program 1\n{MARKED}\n@program 2\n{bad}")] + [PseudocodeDraft(pseudocode=f"@program 2\n{bad}")] * 2)
+    out = h.pseudocode_generation(PseudocodeGenerationRequest(programs=[_program("a.py"), _program("b.py")]))["results"]
+    assert len(calls) == h.MAX_ATTEMPTS and "a.py" not in calls[1]["programs"] and "@program 2\nsection" in calls[1]["feedback"]
+    assert out[0]["result"]["pseudocode"] == PSEUDO and out[1] == {"reason": h.FAILED}
+
+
+def test_a_request_is_one_program_or_several():
+    import pytest
+    from pydantic import ValidationError
+    for bad in ({}, {"source": SOURCE, "programs": [_program("a.py")]}):
+        with pytest.raises(ValidationError):
+            PseudocodeGenerationRequest(**bad)

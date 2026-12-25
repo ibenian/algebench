@@ -146,6 +146,12 @@ export interface CodeView { file: CodeFile; from: number; to: number; running: b
     held?: boolean; blocks(): CodeBlock[]; jumpTo(block: CodeBlock): void; tone(sectionId: string): string | undefined; shown(): Set<number>; hidden(): boolean; setHidden(on: boolean): void }
 let view: CodeView | null = null;
 export const codeView = (): CodeView | null => view;
+/** The panel's files: the lesson's, and the pseudocode generated for them. */
+let panelFiles: () => readonly CodeFile[] = () => [], writePseudocode: (codes: CodeFile[]) => Promise<void> = async () => {};
+export const codePanelFiles = (): readonly CodeFile[] => panelFiles();
+/** Pseudocode for each of these code files that has none, written in one request, as Generate Pseudocode does for one.
+ *  A file it couldn't be written for is left without. */
+export const ensurePseudocode = (codes: CodeFile[]): Promise<void> => writePseudocode(codes);
 const PRESENT_CODE: [PresentCodeSetting, string][] = [['auto', 'Auto (the AI decides)'], ['with', 'Code + view'], ['only', 'Only code'], ['off', 'Off (no code pointing)']];
 
 /** What the presenter (presenter.ts) may point at in the code: the file executing now, its lines, and which run. */
@@ -978,36 +984,48 @@ export function setupCodePanel(): void {
             if(busy){const dots=document.createElement('div');dots.className='chat-loading';dots.innerHTML='<span></span><span></span><span></span>';status.append(dots,'Writing the pseudocode and its notes, and checking its sections…');}
             else if(error)status.textContent=error;
         };
-        go.addEventListener('click',()=>{void generatePseudo(code).then(()=>{if(emptyFor===code&&box.isConnected)paint();});paint();});
+        go.addEventListener('click',()=>{void generatePseudo([code]).then(()=>{if(emptyFor===code&&box.isConnected)paint();});paint();});
         box.append(head,what,go,status);body.replaceChildren(box);paint();
         paintPseudo();refreshBinding();
     }
-    async function generatePseudo(code:CodeFile){
-        const key=genKey(code);
-        if(generating.has(key))return generating.get(key);
-        generateErrors.delete(key);
-        const run=(async()=>{
+    /** Pseudocode for each code file that has none, all in one request; one already on its way is waited for. */
+    async function generatePseudo(codes:CodeFile[]){
+        const waiting=codes.flatMap(c=>generating.get(genKey(c))??[]);
+        const todo=codes.filter((c,k)=>codes.indexOf(c)===k&&!isPseudoFile(c)&&!pseudoPair(c,files)&&!generating.has(genKey(c)));
+        for(const c of todo)generateErrors.delete(genKey(c));
+        type Written={result?:{pseudocode:string;sections:CodeSection[];annotations?:CodeAnnotation[]};reason?:string};
+        const failed=(code:CodeFile,why:string)=>{generateErrors.set(genKey(code),`Couldn't generate it: ${why}`);console.warn(`[code ⇄ pseudocode] ${code.path}: generation failed:`,why);};
+        const at=lesson;
+        const run=!todo.length?Promise.resolve():(async()=>{
             try{
-                const out=await invokeExpert('pseudocode_generation',{source:code.source,language:(code as {language?:string}).language??'',path:code.path,
+                const programs=todo.map(code=>({source:code.source,language:(code as {language?:string}).language??'',path:code.path,
                     sections:(code.sections??[]).map(({id,title,from,to,hint})=>({id,title,from,to,...(hint?{hint}:{})})),
                     annotations:(code.annotations??[]).filter(a=>a.text&&(a.name||a.line)).map(({name,line,endLine,text,concepts})=>({name,line,endLine,text,concepts})),
-                    context:String((state.lessonSpec as {title?:unknown}|null)?.title??'')},{timeoutMs:240_000}) as {result?:{pseudocode:string;sections:CodeSection[];annotations?:CodeAnnotation[]};reason?:string};
-                if(!out.result?.pseudocode)throw new Error(out.reason||'No pseudocode came back.');
-                const file=generated.add(code,{pseudocode:out.result.pseudocode,sections:out.result.sections??[],...(out.result.annotations?.length?{annotations:out.result.annotations}:{})});
-                files=withPairedVisuals([...files.filter(f=>f.id!==file.id),file]);
+                    context:String((state.lessonSpec as {title?:unknown}|null)?.title??'')}));
+                const out=await invokeExpert('pseudocode_generation',programs.length===1?programs[0]!:{programs},{timeoutMs:240_000}) as Written&{results?:Written[]};
+                if(lesson!==at)return;   // another lesson was opened meanwhile: its files are not these
+                const made:CodeFile[]=[];
+                todo.forEach((code,k)=>{
+                    const one=programs.length===1?out:out.results?.[k];
+                    if(!one?.result?.pseudocode){failed(code,one?.reason||out.reason||'No pseudocode came back.');return;}
+                    const {pseudocode,sections,annotations}=one.result;
+                    made.push(generated.add(code,{pseudocode,sections:sections??[],...(annotations?.length?{annotations}:{})}));
+                });
+                if(!made.length)return;
+                const ids=new Set(made.map(f=>f.id)),kept=files.filter(f=>!ids.has(f.id));
+                files=[...kept,...withPairedVisuals([...kept,...made]).filter(f=>ids.has(f.id))];
                 tree.replaceChildren();build(fileTree(files),tree);
-                // Still waiting on it: shown now.
-                const made=files.find(f=>f.id===file.id)!;
-                if(emptyFor===code&&selected===code){cameFrom=code;open(made);}
-            }catch(e){
-                const why=e instanceof Error?e.message:String(e);
-                generateErrors.set(key,`Couldn't generate it: ${why}`);
-                console.warn('[code ⇄ pseudocode] generation failed:',why);
-            }finally{generating.delete(key);}
+                // Still waiting on one of them: shown now.
+                const code=emptyFor&&selected===emptyFor?emptyFor:undefined,shown=code&&files.find(f=>f.id===generated.get(code)?.id&&ids.has(f.id));
+                if(code&&shown){cameFrom=code;open(shown);}
+                else tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===selected?.id)));
+            }catch(e){for(const code of todo)failed(code,e instanceof Error?e.message:String(e));}
+            finally{for(const code of todo)generating.delete(genKey(code));}
         })();
-        generating.set(key,run);
-        return run;
+        for(const code of todo)generating.set(genKey(code),run);
+        await Promise.all([...waiting,run]);
     }
+    panelFiles=()=>files;writePseudocode=generatePseudo;
     /** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
      *  veil this put up comes down. Standalone pseudocode is left as it is. */
     function syncVeil(){

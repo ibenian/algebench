@@ -7,6 +7,8 @@
 import { createCompareView } from '/code-compare.js';
 import type { CompareKind, CompareMatch, CompareResult, CompareStep } from '/code-compare.js';
 import type { CanvasHand } from '/code-canvas.js';
+import { isPseudoPath, pseudoPair } from '/code-panel-model.js';
+import { mapRegion, sectionMap } from '/code-sections.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import type { CodeFile } from '/types/lesson.js';
 
@@ -36,26 +38,78 @@ export function topLevelFunctions(source: string): {name: string; from: number; 
     return out;
 }
 
+/** One member of a group as Allow alternatives uses it: its code, and its pseudocode when there is one. */
+export interface AltReference { id: string; name: string; label: string; approach?: string; when?: string; file: CodeFile; pseudocode: string | null }
+
+/** Every group with its members found in the lesson's code: a group is declared once, on any file. */
+function resolvedGroups(files: readonly CodeFile[]) {
+    const byId = new Map(files.map(f => [f.id, f]));
+    return files.flatMap(declaring => (declaring.alternatives ?? []).map(group => ({group, members: group.members.flatMap(m => {
+        const file = byId.get(m.file ?? declaring.id), fn = file && topLevelFunctions(file.source).find(f => f.name === m.function);
+        return file && fn ? [{m, file, fn, id: `alt:${file.id}:${m.function}`}] : [];
+    })})));
+}
+const linesOf = (file: CodeFile, at: {from: number; to: number}) => file.source.split('\n').slice(at.from - 1, at.to).join('\n').replace(/\s+$/, '');
+
+/**
+ * A function's lines in its file's pseudocode: by the sections both share, else under its own heading (`Function
+ * Find-Order(…)` for `find_order`), else the whole of it (one function, or nothing to tell them apart by).
+ */
+export function pseudocodeRegion(code: CodeFile, pseudo: CodeFile, fn: {name: string; from: number; to: number}): {from: number; to: number} {
+    const lines = pseudo.source.split('\n'), whole = {from: 1, to: lines.length};
+    if (topLevelFunctions(code.source).length < 2) return whole;
+    const region = mapRegion(sectionMap(code, pseudo), fn);
+    if (region) return {from: region.from, to: region.to};
+    const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const heads = lines.flatMap((text, k) => { const m = /^(?:procedure|function|algorithm)\s+([\w-]+)/i.exec(text);return m ? [{line: k + 1, name: plain(m[1]!)}] : []; });
+    const at = heads.findIndex(h => h.name === plain(fn.name));
+    return at < 0 ? whole : {from: heads[at]!.line, to: (heads[at + 1]?.line ?? lines.length + 1) - 1};
+}
+
+/**
+ * Allow alternatives: the group of the PSEUDOCODE in hand, found through the code it is paired with, from whichever
+ * member it is. `here` is that member; `others` the rest, each with its pseudocode, or null where none is written yet.
+ */
+export function pseudocodeAlternatives(files: readonly CodeFile[], at: {file: CodeFile; from: number; to: number}): {title: string; prompt: string; here: AltReference; others: AltReference[]} | null {
+    const code = isPseudoPath(at.file.path) ? pseudoPair(at.file, files) : null;
+    if (!code) return null;
+    for (const {group, members} of resolvedGroups(files)) {
+        const here = members.find(x => {
+            if (x.file.id !== code.id) return false;
+            const r = pseudocodeRegion(code, at.file, x.fn);
+            return r.from <= at.to && r.to >= at.from;
+        });
+        if (!here || members.length < 2) continue;
+        const reference = ({m, file, fn, id}: typeof here): AltReference => {
+            const pseudo = pseudoPair(file, files);
+            return {id, name: m.function, label: m.label, file, pseudocode: pseudo ? linesOf(pseudo, pseudocodeRegion(file, pseudo, fn)) : null,
+                ...(m.approach ? {approach: m.approach} : {}), ...(m.when ? {when: m.when} : {})};
+        };
+        return {title: group.title, prompt: group.prompt ?? '', here: reference(here), others: members.filter(x => x !== here).map(reference)};
+    }
+    return null;
+}
+
+/** That group as the side-by-side view takes it: the pseudocode is each member's code, empty while it is not written. */
+export function pseudocodeGroup(files: readonly CodeFile[], at: {file: CodeFile; from: number; to: number}): AltGroup | null {
+    const group = pseudocodeAlternatives(files, at);
+    if (!group) return null;
+    const source = ({id, name, label, approach, when, pseudocode}: AltReference): AltSource =>
+        ({id, name, label, code: pseudocode ?? '', ...(approach ? {approach} : {}), ...(when ? {when} : {})});
+    return {title: group.title, prompt: group.prompt, here: source(group.here), others: group.others.map(source)};
+}
+
 /**
  * The alternatives group the code in hand belongs to: a group (declared on any file) with a member whose function, in
  * `at`'s file, overlaps its lines. Members whose function can't be found are left out; null when nothing is left to compare.
  */
 export function blockAlternatives(files: CodeFile[], at: {file: string; from: number; to: number}): AltGroup | null {
-    const byId = new Map(files.map(f => [f.id, f]));
-    const find = (fileId: string, name: string) => {
-        const file = byId.get(fileId), fn = file && topLevelFunctions(file.source).find(f => f.name === name);
-        return fn ? {...fn, code: file!.source.split('\n').slice(fn.from - 1, fn.to).join('\n').replace(/\s+$/, '')} : null;
-    };
-    for (const file of files) {
-        for (const group of file.alternatives ?? []) {
-            const members = group.members.map(m => ({m, fileId: m.file ?? file.id, fn: find(m.file ?? file.id, m.function)}))
-                .filter((x): x is typeof x & {fn: NonNullable<typeof x.fn>} => !!x.fn);
-            const here = members.find(x => x.fileId === at.file && x.fn.from <= at.to && x.fn.to >= at.from);
-            if (!here || members.length < 2) continue;
-            const source = (x: typeof here): AltSource => ({id: `alt:${x.fileId}:${x.m.function}`, name: x.m.function, label: x.m.label, code: x.fn.code,
-                ...(x.m.approach ? {approach: x.m.approach} : {}), ...(x.m.when ? {when: x.m.when} : {})});
-            return {title: group.title, prompt: group.prompt ?? '', here: source(here), others: members.filter(x => x !== here).map(source)};
-        }
+    for (const {group, members} of resolvedGroups(files)) {
+        const here = members.find(x => x.file.id === at.file && x.fn.from <= at.to && x.fn.to >= at.from);
+        if (!here || members.length < 2) continue;
+        const source = ({m, file, fn, id}: typeof here): AltSource => ({id, name: m.function, label: m.label, code: linesOf(file, fn),
+            ...(m.approach ? {approach: m.approach} : {}), ...(m.when ? {when: m.when} : {})});
+        return {title: group.title, prompt: group.prompt ?? '', here: source(here), others: members.filter(x => x !== here).map(source)};
     }
     return null;
 }

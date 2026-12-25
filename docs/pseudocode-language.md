@@ -271,3 +271,26 @@ For each incoming request:
 For a pseudocode file the coach judges meaning (the same steps, in an order that gives the same behaviour, with the
 same decisions) and Type along shows no per-line text match. The learner's text is never run and no trace is made
 from it.
+
+### Allow alternatives
+
+On pseudocode whose code belongs to a lesson's alternatives group (`codeFiles[].alternatives`), Type along offers
+**Allow alternatives**. Off (the default), the learner is judged against this block's own solution, as always. On, they may
+write any solution of the group, and never say which.
+
+- **The group is the lesson's own.** `pseudocodeAlternatives` (`src/code-alternatives.ts`) goes from the pseudocode to its
+  code and to the group, from whichever member it is. It reads the panel's files, so authored, generated and pinned
+  pseudocode are all found the same way. No algorithm is ever added to the group.
+- **Missing pseudocode** is written by the `pseudocode_generation` expert, as *Generate Pseudocode* does, for all the members
+  without one in a single request (`programs`). It joins the panel's files, so it is written once per page.
+- **Judging.** The review (`code_practice`) and Compare (`code_compare`) get the others as `alternatives` and answer with
+  `reference`: the solution they judged by, or empty while the text could still become several. Compare shows that one
+  beside the learner's. The rules are shared in `backend/experts/alternatives.py`: one solution at a time, never parts of two.
+  Nothing about the choice is stored; each look is at the whole text. Without `alternatives` the experts are asked exactly what
+  they were before.
+
+**⇋ Alternatives**, the side-by-side view, opens on pseudocode too, on the same group: each member's pseudocode, what is
+missing written first.
+
+Allow alternatives is off while a derivation is being worked through, which has one target. Help me, pairing and the other assistant turns
+still work towards the block's own solution.

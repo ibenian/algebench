@@ -11,6 +11,7 @@ import difflib
 import logging
 import re
 
+from backend.experts.alternatives import alternatives_input, chosen
 from backend.experts.modules.code_practice.intent import review_code
 from backend.experts.registry import register_handler
 
@@ -211,6 +212,8 @@ def code_practice(req: CodePracticeRequest) -> dict:
     if not req.typed.strip() and not req.hints:
         return {"reason": NOTHING_TYPED}
     inputs = render_inputs(req)
+    if req.alternatives:
+        inputs["alternatives"] = alternatives_input(req.alternatives, _numbered)
     review = review_code(**inputs)
     if review.error:
         return {"reason": review.error}
@@ -226,7 +229,8 @@ def code_practice(req: CodePracticeRequest) -> dict:
         # A name left undefined breaks its line wherever the change was (a parameter renamed above it).
         broken = {line for line, _ in undefined_names(req.typed, req.expected, req.language)}
         fresh = [n for n in review.line_notes if n.line in focus or n.line in broken]
-        still = [n for n in carried_notes(req.previous, req.typed, req.open_notes) if n.line not in focus and n.line not in broken]
+        still = [n for n in carried_notes(req.previous, req.typed, req.open_notes) if n.line not in focus and n.line not in broken
+                 and n.line not in review.settled]
         # The whole block judged written and correct, with nothing new to say: the issues carried from before were
         # seen (they are in `open_issues`) and are resolved, though their own lines didn't change (a fix on the line
         # above settles a note on the line below). Kept, they would hold the code back from complete.
@@ -264,4 +268,5 @@ def code_practice(req: CodePracticeRequest) -> dict:
                  f"-{a.end_line}" if a.end_line else "", f", {a.text!r}" if a.text else "", a.message)
     for r in review.remarks:
         log.info("%s   💬 %s: %s", LOG_TAG, r.speaker, r.say)
-    return {"result": review.model_dump(exclude={"error", "compare"})}
+    review.reference = chosen(review.reference, req.alternatives)[0]
+    return {"result": review.model_dump(exclude={"error", "compare", "settled"} | (set() if req.alternatives else {"reference"}))}

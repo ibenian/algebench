@@ -39006,6 +39006,13 @@ function setStructureReveal(fn) {
 }
 var view = null;
 var codeView = () => view;
+/** The panel's files: the lesson's, and the pseudocode generated for them. */
+var panelFiles = () => [];
+var writePseudocode = async () => {};
+var codePanelFiles = () => panelFiles();
+/** Pseudocode for each of these code files that has none, written in one request, as Generate Pseudocode does for one.
+*  A file it couldn't be written for is left without. */
+var ensurePseudocode = (codes) => writePseudocode(codes);
 var PRESENT_CODE = [
 	["auto", "Auto (the AI decides)"],
 	["with", "Code + view"],
@@ -40309,7 +40316,7 @@ function setupCodePanel() {
 			} else if (error) status.textContent = error;
 		};
 		go.addEventListener("click", () => {
-			generatePseudo(code).then(() => {
+			generatePseudo([code]).then(() => {
 				if (emptyFor === code && box.isConnected) paint();
 			});
 			paint();
@@ -40320,13 +40327,19 @@ function setupCodePanel() {
 		paintPseudo();
 		refreshBinding();
 	}
-	async function generatePseudo(code) {
-		const key = genKey(code);
-		if (generating.has(key)) return generating.get(key);
-		generateErrors.delete(key);
-		const run = (async () => {
+	/** Pseudocode for each code file that has none, all in one request; one already on its way is waited for. */
+	async function generatePseudo(codes) {
+		const waiting = codes.flatMap((c) => generating.get(genKey(c)) ?? []);
+		const todo = codes.filter((c, k) => codes.indexOf(c) === k && !isPseudoFile(c) && !pseudoPair(c, files) && !generating.has(genKey(c)));
+		for (const c of todo) generateErrors.delete(genKey(c));
+		const failed = (code, why) => {
+			generateErrors.set(genKey(code), `Couldn't generate it: ${why}`);
+			console.warn(`[code ⇄ pseudocode] ${code.path}: generation failed:`, why);
+		};
+		const at = lesson;
+		const run = !todo.length ? Promise.resolve() : (async () => {
 			try {
-				const out = await invokeExpert("pseudocode_generation", {
+				const programs = todo.map((code) => ({
 					source: code.source,
 					language: code.language ?? "",
 					path: code.path,
@@ -40345,32 +40358,44 @@ function setupCodePanel() {
 						concepts
 					})),
 					context: String(state.lessonSpec?.title ?? "")
-				}, { timeoutMs: 24e4 });
-				if (!out.result?.pseudocode) throw new Error(out.reason || "No pseudocode came back.");
-				const file = generated.add(code, {
-					pseudocode: out.result.pseudocode,
-					sections: out.result.sections ?? [],
-					...out.result.annotations?.length ? { annotations: out.result.annotations } : {}
+				}));
+				const out = await invokeExpert("pseudocode_generation", programs.length === 1 ? programs[0] : { programs }, { timeoutMs: 24e4 });
+				if (lesson !== at) return;
+				const made = [];
+				todo.forEach((code, k) => {
+					const one = programs.length === 1 ? out : out.results?.[k];
+					if (!one?.result?.pseudocode) {
+						failed(code, one?.reason || out.reason || "No pseudocode came back.");
+						return;
+					}
+					const { pseudocode, sections, annotations } = one.result;
+					made.push(generated.add(code, {
+						pseudocode,
+						sections: sections ?? [],
+						...annotations?.length ? { annotations } : {}
+					}));
 				});
-				files = withPairedVisuals([...files.filter((f) => f.id !== file.id), file]);
+				if (!made.length) return;
+				const ids = new Set(made.map((f) => f.id)), kept = files.filter((f) => !ids.has(f.id));
+				files = [...kept, ...withPairedVisuals([...kept, ...made]).filter((f) => ids.has(f.id))];
 				tree.replaceChildren();
 				build(fileTree(files), tree);
-				const made = files.find((f) => f.id === file.id);
-				if (emptyFor === code && selected === code) {
+				const code = emptyFor && selected === emptyFor ? emptyFor : void 0, shown = code && files.find((f) => f.id === generated.get(code)?.id && ids.has(f.id));
+				if (code && shown) {
 					cameFrom = code;
-					open(made);
-				}
+					open(shown);
+				} else tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.file === selected?.id)));
 			} catch (e) {
-				const why = e instanceof Error ? e.message : String(e);
-				generateErrors.set(key, `Couldn't generate it: ${why}`);
-				console.warn("[code ⇄ pseudocode] generation failed:", why);
+				for (const code of todo) failed(code, e instanceof Error ? e.message : String(e));
 			} finally {
-				generating.delete(key);
+				for (const code of todo) generating.delete(genKey(code));
 			}
 		})();
-		generating.set(key, run);
-		return run;
+		for (const code of todo) generating.set(genKey(code), run);
+		await Promise.all([...waiting, run]);
 	}
+	panelFiles = () => files;
+	writePseudocode = generatePseudo;
 	/** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
 	*  veil this put up comes down. Standalone pseudocode is left as it is. */
 	function syncVeil() {
@@ -64997,34 +65022,121 @@ function topLevelFunctions(source) {
 	if (open) out.push(open);
 	return out;
 }
+/** Every group with its members found in the lesson's code: a group is declared once, on any file. */
+function resolvedGroups(files) {
+	const byId = new Map(files.map((f) => [f.id, f]));
+	return files.flatMap((declaring) => (declaring.alternatives ?? []).map((group) => ({
+		group,
+		members: group.members.flatMap((m) => {
+			const file = byId.get(m.file ?? declaring.id), fn = file && topLevelFunctions(file.source).find((f) => f.name === m.function);
+			return file && fn ? [{
+				m,
+				file,
+				fn,
+				id: `alt:${file.id}:${m.function}`
+			}] : [];
+		})
+	})));
+}
+var linesOf = (file, at) => file.source.split("\n").slice(at.from - 1, at.to).join("\n").replace(/\s+$/, "");
+/**
+* A function's lines in its file's pseudocode: by the sections both share, else under its own heading (`Function
+* Find-Order(…)` for `find_order`), else the whole of it (one function, or nothing to tell them apart by).
+*/
+function pseudocodeRegion(code, pseudo, fn) {
+	const lines = pseudo.source.split("\n"), whole = {
+		from: 1,
+		to: lines.length
+	};
+	if (topLevelFunctions(code.source).length < 2) return whole;
+	const region = mapRegion(sectionMap(code, pseudo), fn);
+	if (region) return {
+		from: region.from,
+		to: region.to
+	};
+	const plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+	const heads = lines.flatMap((text, k) => {
+		const m = /^(?:procedure|function|algorithm)\s+([\w-]+)/i.exec(text);
+		return m ? [{
+			line: k + 1,
+			name: plain(m[1])
+		}] : [];
+	});
+	const at = heads.findIndex((h) => h.name === plain(fn.name));
+	return at < 0 ? whole : {
+		from: heads[at].line,
+		to: (heads[at + 1]?.line ?? lines.length + 1) - 1
+	};
+}
+/**
+* Allow alternatives: the group of the PSEUDOCODE in hand, found through the code it is paired with, from whichever
+* member it is. `here` is that member; `others` the rest, each with its pseudocode, or null where none is written yet.
+*/
+function pseudocodeAlternatives(files, at) {
+	const code = isPseudoPath(at.file.path) ? pseudoPair(at.file, files) : null;
+	if (!code) return null;
+	for (const { group, members } of resolvedGroups(files)) {
+		const here = members.find((x) => {
+			if (x.file.id !== code.id) return false;
+			const r = pseudocodeRegion(code, at.file, x.fn);
+			return r.from <= at.to && r.to >= at.from;
+		});
+		if (!here || members.length < 2) continue;
+		const reference = ({ m, file, fn, id }) => {
+			const pseudo = pseudoPair(file, files);
+			return {
+				id,
+				name: m.function,
+				label: m.label,
+				file,
+				pseudocode: pseudo ? linesOf(pseudo, pseudocodeRegion(file, pseudo, fn)) : null,
+				...m.approach ? { approach: m.approach } : {},
+				...m.when ? { when: m.when } : {}
+			};
+		};
+		return {
+			title: group.title,
+			prompt: group.prompt ?? "",
+			here: reference(here),
+			others: members.filter((x) => x !== here).map(reference)
+		};
+	}
+	return null;
+}
+/** That group as the side-by-side view takes it: the pseudocode is each member's code, empty while it is not written. */
+function pseudocodeGroup(files, at) {
+	const group = pseudocodeAlternatives(files, at);
+	if (!group) return null;
+	const source = ({ id, name, label, approach, when, pseudocode }) => ({
+		id,
+		name,
+		label,
+		code: pseudocode ?? "",
+		...approach ? { approach } : {},
+		...when ? { when } : {}
+	});
+	return {
+		title: group.title,
+		prompt: group.prompt,
+		here: source(group.here),
+		others: group.others.map(source)
+	};
+}
 /**
 * The alternatives group the code in hand belongs to: a group (declared on any file) with a member whose function, in
 * `at`'s file, overlaps its lines. Members whose function can't be found are left out; null when nothing is left to compare.
 */
 function blockAlternatives(files, at) {
-	const byId = new Map(files.map((f) => [f.id, f]));
-	const find = (fileId, name) => {
-		const file = byId.get(fileId), fn = file && topLevelFunctions(file.source).find((f) => f.name === name);
-		return fn ? {
-			...fn,
-			code: file.source.split("\n").slice(fn.from - 1, fn.to).join("\n").replace(/\s+$/, "")
-		} : null;
-	};
-	for (const file of files) for (const group of file.alternatives ?? []) {
-		const members = group.members.map((m) => ({
-			m,
-			fileId: m.file ?? file.id,
-			fn: find(m.file ?? file.id, m.function)
-		})).filter((x) => !!x.fn);
-		const here = members.find((x) => x.fileId === at.file && x.fn.from <= at.to && x.fn.to >= at.from);
+	for (const { group, members } of resolvedGroups(files)) {
+		const here = members.find((x) => x.file.id === at.file && x.fn.from <= at.to && x.fn.to >= at.from);
 		if (!here || members.length < 2) continue;
-		const source = (x) => ({
-			id: `alt:${x.fileId}:${x.m.function}`,
-			name: x.m.function,
-			label: x.m.label,
-			code: x.fn.code,
-			...x.m.approach ? { approach: x.m.approach } : {},
-			...x.m.when ? { when: x.m.when } : {}
+		const source = ({ m, file, fn, id }) => ({
+			id,
+			name: m.function,
+			label: m.label,
+			code: linesOf(file, fn),
+			...m.approach ? { approach: m.approach } : {},
+			...m.when ? { when: m.when } : {}
 		});
 		return {
 			title: group.title,
@@ -69870,11 +69982,14 @@ function setupCodePractice() {
 	hide.insertAdjacentHTML("afterbegin", HIDE_CODE_ICON);
 	const coach = tool("✦ Coach", "The coach reviews your code on each new line and after a 5 s pause");
 	const hint = tool("Hint", "Hints: the coach also says how to begin and what to write next. Off, it only comments on what you typed");
+	const allowAlt = tool("", "");
+	allowAlt.classList.add("cp-allow-alt");
+	allowAlt.hidden = true;
 	const reset = tool("Reset", "Start this block again");
 	const speak = tool("", "");
 	speak.classList.add("cp-speak");
 	speak.innerHTML = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z\"/></svg>";
-	tools.append(hide, coach, hint, speak, reset);
+	tools.append(hide, coach, hint, allowAlt, speak, reset);
 	head.insertAdjacentHTML("beforeend", ICON_TYPE);
 	head.append(title, target, toggle);
 	const bodyEl = el("div", "cp-body");
@@ -70305,6 +70420,7 @@ function setupCodePractice() {
 	const speakOn = () => speakPressed() && shownNow();
 	const hintsOn = () => hint.getAttribute("aria-pressed") === "true";
 	const savePrefs = () => saveJson(VIEW_KEY, {
+		allowAlternatives: prefs.allowAlternatives,
 		coach: coachOn(),
 		hints: hintsOn(),
 		speak: speakPressed(),
@@ -71101,7 +71217,7 @@ function setupCodePractice() {
 	}
 	window.setInterval(watchPeeks, 500);
 	/** Only a change to the code itself calls for a review: not Enter's new indented line, nor a move of the cursor. */
-	const reviewKey = (text) => `${hintsOn()}\n${text.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd()}`;
+	const reviewKey = (text) => `${hintsOn()}${allowing() ? "+alternatives" : ""}\n${text.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd()}`;
 	async function review(force) {
 		if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || !input.value.trim() && !hintsOn()) return;
 		const cursor = input.value.slice(0, input.selectionStart).split("\n").length - 1;
@@ -71117,6 +71233,11 @@ function setupCodePractice() {
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
 		reportSummary.textContent = "reviewing…";
 		try {
+			const alternatives = allowing() ? await acceptedAlternatives() : [];
+			if (seq !== reviewSeq || !current || !score) {
+				waiting.remove();
+				return;
+			}
 			const out = await invokeExpert("code_practice", {
 				language: current.file.language ?? "",
 				expected: block,
@@ -71127,7 +71248,8 @@ function setupCodePractice() {
 					start: focus.from,
 					end: focus.to
 				} : null,
-				typed: input.value,
+				typed: sent,
+				...alternatives.length ? { alternatives } : {},
 				...attempt.reviewed != null ? {
 					previous: attempt.reviewed,
 					open_notes: (attempt.issues ?? []).slice(0, 40)
@@ -71169,7 +71291,7 @@ function setupCodePractice() {
 			if (out.result) out.result.achievements = await celebrate(out.result.achievements, "review");
 			if (out.result && key === playedOn) await markDone(out.result, focus);
 			if (out.result?.complete && key === playedOn) {
-				completeVisual();
+				if (onThisSolution(out.result)) completeVisual();
 				countFinished(out.result.score);
 			}
 			if (key !== playedOn) return;
@@ -71228,11 +71350,11 @@ function setupCodePractice() {
 		else ok.delete(focus?.id ?? "*");
 		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) {
 			showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
-			completeVisual();
+			if (onThisSolution(r)) completeVisual();
 			countFinished(r.score);
 			offerNextBlock();
 		} else if (r.verdict === "correct" && !focus) {
-			completeVisual();
+			if (onThisSolution(r)) completeVisual();
 			countFinished(r.score);
 		}
 		reportGrip.classList.toggle("perfect", perfect);
@@ -71715,6 +71837,7 @@ function setupCodePractice() {
 	});
 	const compareHost = el("div", "cp-compare");
 	editor.after(compareHost);
+	let compareTitle = "Original";
 	const compareView = createCompareView({
 		host: compareHost,
 		charWidth: () => {
@@ -71726,7 +71849,11 @@ function setupCodePractice() {
 			moveTo: pointerTo,
 			done: pointerDone
 		},
-		ask: askAboutPart
+		ask: askAboutPart,
+		kind: {
+			...ORIGINAL_KIND,
+			titles: () => [compareTitle, "Your code"]
+		}
 	});
 	const compareTool = tool("⇄ Compare", "");
 	compareTool.classList.add("cp-coach-only");
@@ -72123,19 +72250,80 @@ function setupCodePractice() {
 		open: true
 	};
 	let alternating = false, altShown = null, altAbout = null;
-	const altGroup = () => altOverride ?? (current ? blockAlternatives(state.lessonSpec?.codeFiles ?? [], {
+	/** Of code, the lesson's group; of its pseudocode, the same group with each member's pseudocode. */
+	const altGroup = () => altOverride ?? (current ? isPseudocode(current.file.language) ? pseudocodeGroup(codePanelFiles(), current) : blockAlternatives(state.lessonSpec?.codeFiles ?? [], {
 		file: current.file.id,
 		from: current.from,
 		to: current.to
 	}) : null);
 	let codeItAt = null, resumeAfter = null, turnsOpen = 0;
-	/** Offered only on code the lesson gives alternatives for, with how many. */
+	/**
+	* Allow alternatives (pseudocode only): the learner may write any solution of the lesson's group, and need not say
+	* which. The review and Compare are given every member's pseudocode and judge by the one theirs fits; nothing about
+	* the choice is kept between them. Off while a derivation is being worked through: that has one target.
+	*/
+	const pseudoMembers = () => current && isPseudocode(current.file.language) ? pseudocodeAlternatives(codePanelFiles(), current) : null;
+	const alternativesHere = () => deriving?.key !== key ? pseudoMembers() : null;
+	const allowing = () => prefs.allowAlternatives === true && !!alternativesHere();
+	/** The diagram on screen is this block's own solution: finishing another one doesn't reveal it. */
+	const onThisSolution = (r) => !r.reference || r.reference === "expected";
+	/** The missing pseudocode asked for, by block: once, until the option is switched on again. */
+	const preparing = /* @__PURE__ */ new Map();
+	let preparingNow = 0;
+	async function preparePseudocode() {
+		const at = key, missing = pseudoMembers()?.others.filter((o) => o.pseudocode === null) ?? [];
+		if (missing.length && !preparing.has(at)) {
+			preparingNow++;
+			preparing.set(at, ensurePseudocode([...new Set(missing.map((o) => o.file))]).finally(() => {
+				preparingNow--;
+				paintAltTool();
+			}));
+			paintAltTool();
+		}
+		await preparing.get(at);
+	}
+	async function acceptedAlternatives() {
+		const at = key;
+		await preparePseudocode();
+		if (key !== at) return [];
+		return (alternativesHere()?.others ?? []).flatMap((o) => o.pseudocode ? [{
+			id: o.id,
+			label: o.label,
+			approach: (o.approach ?? "").slice(0, 600),
+			code: o.pseudocode
+		}] : []);
+	}
+	function paintAllowAlt() {
+		const group = alternativesHere(), on = prefs.allowAlternatives === true, missing = group?.others.filter((o) => o.pseudocode === null).length ?? 0;
+		allowAlt.hidden = !group;
+		allowAlt.setAttribute("aria-pressed", String(on));
+		allowAlt.textContent = on && preparingNow ? "Preparing alternatives…" : "Allow alternatives";
+		allowAlt.title = !on ? "Off: your pseudocode is judged against this solution. Click to accept any other solution the lesson has for this problem, without choosing one first" : preparingNow ? "Writing the pseudocode the other solutions are missing, to judge yours by" : `On: any of the lesson's ${(group?.others.length ?? 0) + 1} solutions to this problem is accepted${missing && preparing.has(key) ? ` (${missing} without pseudocode, so not checked; switch off and on to try again)` : ""}. Click to accept only this one`;
+	}
+	allowAlt.addEventListener("click", () => {
+		prefs.allowAlternatives = !prefs.allowAlternatives;
+		savePrefs();
+		preparing.delete(key);
+		attempt.reviewed = void 0;
+		attempt.issues = void 0;
+		notes = /* @__PURE__ */ new Map();
+		lastReviewed = "";
+		reviewSeq++;
+		persist();
+		render(false);
+		paintAllowAlt();
+		if (allowing()) acceptedAlternatives();
+		if (input.value.trim()) review(false);
+	});
+	let altOpening = false;
+	/** Offered only on code the lesson gives alternatives for (or its pseudocode), with how many. */
 	function paintAltTool() {
 		const group = alternating ? null : altGroup();
 		altTool.hidden = !alternating && !group;
-		altTool.textContent = alternating ? "✕ Close alternatives" : `⇋ Alternatives · ${group?.others.length ?? 0}`;
+		altTool.textContent = alternating ? "✕ Close alternatives" : altOpening ? "Preparing alternatives…" : `⇋ Alternatives · ${group?.others.length ?? 0}`;
 		altTool.setAttribute("aria-pressed", String(alternating));
 		altTool.title = alternating ? "Back to your code (Esc)" : `${group?.title ?? ""}: compare ${group?.here.name ?? ""} (${group?.here.label ?? ""}) side by side with\n${group?.others.map((o) => `• ${o.name} (${o.label})`).join("\n") ?? ""}`;
+		paintAllowAlt();
 		paintNextTool();
 	}
 	paintAltTool();
@@ -73698,21 +73886,26 @@ function setupCodePractice() {
 			return;
 		}
 		await compareTurn(announce ? "Compare my code with the original." : "", async (run, bubble) => {
+			const alternatives = allowing() ? await acceptedAlternatives() : [];
+			if (assisting !== run) throw new Stopped();
 			const out = await invokeExpert("code_compare", {
 				language: current.file.language ?? "",
 				expected: block,
 				typed,
+				...alternatives.length ? { alternatives } : {},
 				recent_turns: recentTurns(),
 				canvas: canvasOn(),
 				hint_level: hintLevel()
 			});
 			if (assisting !== run) throw new Stopped();
 			if (!out.result) throw new Error(out.reason ?? "No comparison came back.");
-			const reference = block.split("\n"), blurred = current.hidden();
-			if (!blurred) markSeen();
+			const other = alternatives.find((a) => a.id === out.result.reference);
+			const reference = (other?.code ?? block).split("\n"), blurred = current.hidden();
+			if (!blurred && !other) markSeen();
 			const shown = {
 				result: out.result,
 				reference,
+				...other ? { title: `Original · ${other.label}` } : {},
 				typed,
 				language: current.file.language ?? "",
 				blurred,
@@ -73754,6 +73947,7 @@ function setupCodePractice() {
 		compareShown = s;
 		root.classList.add("cp-comparing");
 		paintCompareTool();
+		compareTitle = s.title ?? "Original";
 		compareView.show(s.result, s.reference, s.typed.split("\n"), s.language, s.blurred);
 		compareView.setVisible(canvasOn());
 		return true;
@@ -73766,7 +73960,7 @@ function setupCodePractice() {
 			if (shownNow) setRecordPrepare(() => showCompare(shownNow));
 			const out = await invokeExpert("code_compare", {
 				language: current.file.language ?? "",
-				expected: block,
+				expected: compareShown?.reference.join("\n") ?? block,
 				typed: comparedText,
 				recent_turns: recentTurns(),
 				canvas: canvasOn(),
@@ -73845,9 +74039,31 @@ function setupCodePractice() {
 		}
 	}
 	/** Alternatives opens on the lesson's group: the first other way on the left, the code in hand on the right, compared at once. */
-	function openAlternatives() {
-		const group = altGroup();
-		if (!current || !score || assisting || !group) return;
+	async function openAlternatives() {
+		let group = altGroup();
+		if (!current || !score || assisting || altOpening || !group) return;
+		if (group.others.some((o) => !o.code)) {
+			const at = key;
+			if (!preparingNow) preparing.delete(at);
+			altOpening = true;
+			paintAltTool();
+			try {
+				await preparePseudocode();
+			} finally {
+				altOpening = false;
+				paintAltTool();
+			}
+			group = altGroup();
+			if (key !== at || !current || !score || assisting || alternating || !group) return;
+			group = {
+				...group,
+				others: group.others.filter((o) => o.code)
+			};
+			if (!group.others.length) {
+				message("assistant", Object.assign(el("div", "cp-report-reason"), { textContent: "Couldn't write the other solutions' pseudocode this time. Try again." }));
+				return;
+			}
+		}
 		enterAlternatives(group, group.others[0].id, "scene");
 		compareAlternatives();
 	}
@@ -73879,7 +74095,7 @@ function setupCodePractice() {
 			...group.here,
 			id: "scene"
 		};
-		alt.setSources(group.title, [here, ...group.others], left, right);
+		alt.setSources(group.title, [here, ...group.others.filter((o) => o.code)], left, right);
 	}
 	/** Two alternatives and their comparison, as shown: for a replay to show them again. */
 	let altShownResult = null;

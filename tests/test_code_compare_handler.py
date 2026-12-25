@@ -104,7 +104,7 @@ def test_steps_are_capped_and_the_left_side_gets_no_words_or_shapes():
 
 def test_the_handler_answers_with_the_diff_or_a_reason(monkeypatch):
     answer = SimpleNamespace(summary="Close.", same_behaviour=False, matches=[_m(1, 3, 1, 2, "incorrect")], steps=[], closing="Over to you.")
-    monkeypatch.setattr(intent, "_comparer", lambda canvas=False: (lambda **_: answer))
+    monkeypatch.setattr(intent, "_comparer", lambda *_: (lambda **_: answer))
     out = h.code_compare(_req())["result"]
     assert out["summary"] == "Close." and len(out["matches"]) == 1
     monkeypatch.setattr(h, "compare_code", lambda *_, **__: intent.CodeCompare(error="down"))
@@ -113,7 +113,7 @@ def test_the_handler_answers_with_the_diff_or_a_reason(monkeypatch):
 
 def test_a_debrief_is_cleaned_and_capped(monkeypatch):
     answer = SimpleNamespace(summary="", same_behaviour=False, matches=[], steps=[], closing="", debrief=[" One. ", "", "Two.", "3", "4", "5"])
-    monkeypatch.setattr(intent, "_comparer", lambda canvas=False: (lambda **_: answer))
+    monkeypatch.setattr(intent, "_comparer", lambda *_: (lambda **_: answer))
     assert h.code_compare(_req())["result"]["debrief"] == ["One.", "Two.", "3", "4"]
 
 

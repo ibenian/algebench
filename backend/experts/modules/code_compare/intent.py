@@ -15,7 +15,7 @@ from backend.experts.llm_config import make_adapter, retry_on_parse_error, scope
 from backend.experts.modules.code_assist.canvas import clean_marks
 from backend.util.model_errors import model_error_message
 
-from .signature import CodeCompareCanvasSig, CodeCompareSig, CompareAskCanvasSig, CompareAskSig, CompareCanvasStep, CompareMatch, CompareStep, Pointing
+from .signature import CodeCompareAltCanvasSig, CodeCompareAltSig, CodeCompareCanvasSig, CodeCompareSig, CompareAskCanvasSig, CompareAskSig, CompareCanvasStep, CompareMatch, CompareStep, Pointing
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +40,8 @@ class CodeCompare(BaseModel):
     #: What to take away, said after the walk.
     debrief: list[str] = Field(default_factory=list)
     closing: str = ""
+    #: Allow alternatives: the solution it was compared with, as the model names it; empty while it fits several.
+    reference: str = ""
     #: Set when the CALL failed, so a crash isn't played as a comparison.
     error: str = ""
 
@@ -55,7 +57,9 @@ class Comparer(dspy.Module):
 
 
 @cache
-def _comparer(canvas: bool = False) -> Comparer:
+def _comparer(canvas: bool = False, alternatives: bool = False) -> Comparer:
+    if alternatives:
+        return Comparer(CodeCompareAltCanvasSig if canvas else CodeCompareAltSig)
     return Comparer(CodeCompareCanvasSig if canvas else CodeCompareSig)
 
 
@@ -147,14 +151,18 @@ def clean_steps(raw) -> list[CompareCanvasStep]:
     return steps[:MAX_STEPS]
 
 
-def compare_code(plain_original: str, plain_typed: str, /, canvas: bool = False, **inputs) -> CodeCompare:
-    """The plain code, for placing the matches; ``inputs`` are what the model reads (numbered)."""
+def compare_code(plain_original: str, plain_typed: str, /, canvas: bool = False, pick=None, **inputs) -> CodeCompare:
+    """The plain code, for placing the matches; ``inputs`` are what the model reads (numbered). With ``alternatives`` among
+    them, ``pick`` turns the model's ``reference`` into the plain code it compared with."""
     try:
-        out = retry_on_parse_error(lambda: _comparer(canvas)(**inputs), label="code_compare")
+        out = retry_on_parse_error(lambda: _comparer(canvas, "alternatives" in inputs)(**inputs), label="code_compare")
     except Exception as e:
         log.exception("code_compare: the model call failed")
         return CodeCompare(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
-    return CodeCompare(summary=_clean(out.summary), same_behaviour=bool(getattr(out, "same_behaviour", False)), closing=_clean(out.closing), debrief=[p for p in map(_clean, getattr(out, "debrief", None) or []) if p][:MAX_DEBRIEF],
+    reference = _clean(getattr(out, "reference", ""))
+    if pick:
+        plain_original = pick(reference)
+    return CodeCompare(reference=reference, summary=_clean(out.summary), same_behaviour=bool(getattr(out, "same_behaviour", False)), closing=_clean(out.closing), debrief=[p for p in map(_clean, getattr(out, "debrief", None) or []) if p][:MAX_DEBRIEF],
                        matches=clean_matches(out.matches, plain_original.split("\n"), plain_typed.split("\n")), steps=clean_steps(out.steps))
 
 

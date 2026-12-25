@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SourceSection(BaseModel):
@@ -29,7 +29,11 @@ class SourceAnnotation(BaseModel):
     concepts: Optional[dict[str, Any]] = None
 
 
-class PseudocodeGenerationRequest(BaseModel):
+#: Programs in one request: a lesson's alternatives to one problem, at most.
+MAX_PROGRAMS = 8
+
+
+class Program(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: The whole program.
@@ -44,3 +48,15 @@ class PseudocodeGenerationRequest(BaseModel):
     annotations: list[SourceAnnotation] = Field(default_factory=list, max_length=300)
     #: Anything else that helps: the lesson, what the code is for.
     context: str = Field(default="", max_length=4000)
+
+
+class PseudocodeGenerationRequest(Program):
+    """One program, or several (``programs``) written in one call."""
+    source: str = Field(default="", max_length=40_000)
+    programs: list[Program] = Field(default_factory=list, max_length=MAX_PROGRAMS)
+
+    @model_validator(mode="after")
+    def _one_or_several(self):
+        if bool(self.source) == bool(self.programs):
+            raise ValueError("give one program's source, or programs")
+        return self

@@ -16,7 +16,7 @@ from backend.util.model_errors import model_error_message
 
 from backend.experts.microfeedback import Achievement
 
-from .signature import CodePracticeSig, LineNote, Remark
+from .signature import CodePracticeAltSig, CodePracticeSig, LineNote, Remark
 
 log = logging.getLogger(__name__)
 
@@ -50,14 +50,18 @@ class CodeReview(BaseModel):
     achievements: list[Achievement] = Field(default_factory=list)
     #: What invited participants say after the review, in their roles (checked by the handler).
     remarks: list[Remark] = Field(default_factory=list)
+    #: Allow alternatives: the solution it was judged by, as the model names it (empty while it fits several), and the lines
+    #: of open issues that are no mistake in that one.
+    reference: str = ""
+    settled: list[int] = Field(default_factory=list)
     #: Set when the CALL failed, so a crash isn't shown as a review.
     error: str = ""
 
 
 class Coach(dspy.Module):
-    def __init__(self):
+    def __init__(self, signature=CodePracticeSig):
         super().__init__()
-        self.predict = dspy.Predict(CodePracticeSig)
+        self.predict = dspy.Predict(signature)
 
     def forward(self, **inputs):
         with _LM(), dspy.context(adapter=make_adapter()):
@@ -65,8 +69,8 @@ class Coach(dspy.Module):
 
 
 @cache
-def _coach() -> Coach:
-    return Coach()
+def _coach(alternatives: bool = False) -> Coach:
+    return Coach(CodePracticeAltSig if alternatives else CodePracticeSig)
 
 
 def _clean(text) -> str:
@@ -82,7 +86,7 @@ def _request(text) -> str:
 def review_code(**inputs) -> CodeReview:
     """Ask the model for a review; one more ask if the answer was malformed."""
     try:
-        out = retry_on_parse_error(lambda: _coach()(**inputs), label="code_practice")
+        out = retry_on_parse_error(lambda: _coach("alternatives" in inputs)(**inputs), label="code_practice")
     except Exception as e:
         log.exception("code_practice: the model call failed")
         return CodeReview(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
@@ -101,6 +105,8 @@ def review_code(**inputs) -> CodeReview:
         show=_request(getattr(out, "show", "")),
         compare=getattr(out, "compare", False) is True,
         complete=getattr(out, "complete", False) is True,
+        reference=_clean(getattr(out, "reference", "")),
+        settled=[n for n in (getattr(out, "settled", None) or []) if isinstance(n, int)],
         line_notes=[n for n in (out.line_notes or []) if isinstance(n, LineNote)][:MAX_NOTES],
         achievements=[a for a in (getattr(out, "achievements", None) or []) if isinstance(a, Achievement)],
         remarks=[r for r in (getattr(out, "remarks", None) or []) if isinstance(r, Remark)],

@@ -8,6 +8,7 @@ from __future__ import annotations
 import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.alternatives import with_alternatives
 from backend.experts.microfeedback import with_achievements
 from backend.experts.participants import ENSEMBLE, JUMPS_IN
 
@@ -205,5 +206,14 @@ CodePracticeSig = with_achievements(CodePracticeSig, (
     "In a review, \"what they just wrote\" is the + lines on a follow-up (everything on a first review), and an "
     "achievement may be on a line just before `section` (the learner moves on to the next section as they finish a "
     "line), whatever the section's verdict. A line you have a note on is still wrong."))
+
+#: Allow alternatives: the same coach, judging by whichever accepted solution the learner is on.
+CodePracticeAltSig = with_alternatives(CodePracticeSig, "expected", (
+    "`score`, `verdict`, `complete` and `direction` go by that one solution; while `reference` is empty, a correct start is \"partial\", never "
+    "\"off_track\", and `direction` asks for the next step in words that hold whichever way they go. An entry of `open_issues` that is no "
+    "mistake in the solution they are on now is settled: put its line in `settled`, and leave it out of `reminder`. `visual` shows the solution in "
+    "`expected`: with another in `reference`, a cue may name only an element theirs has too.")
+).append("settled", dspy.OutputField(desc="the line numbers from `open_issues` that are no mistake in the solution they are on now, as a JSON list; [] when all still hold"),
+         type_=list[int])
 
 INPUT_FIELDS = tuple(CodePracticeSig.input_fields)

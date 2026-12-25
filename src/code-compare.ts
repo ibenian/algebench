@@ -17,7 +17,9 @@ import type { CodeToken } from '/code-highlight.js';
 export interface CompareMatch { original_from: number; original_to: number; yours_from: number; yours_to: number; verdict: string; comment: string }
 export interface ComparePoint { side: string; line: number; text: string }
 export interface CompareStep { say: string; point?: ComparePoint; draw?: CodeMark[]; draw_original?: CodeMark[] }
-export interface CompareResult { summary: string; same_behaviour: boolean; matches: CompareMatch[]; steps: CompareStep[]; debrief: string[]; closing: string }
+export interface CompareResult { summary: string; same_behaviour: boolean; matches: CompareMatch[]; steps: CompareStep[]; debrief: string[]; closing: string;
+    /** Allow alternatives: the solution on the left (an AltReference id), "expected", or empty while theirs fits several. */
+    reference?: string }
 
 const SVG = 'http://www.w3.org/2000/svg';
 const LABELS: Record<string, string> = {exact: 'exact', equivalent: 'logically equivalent', alternate: 'alternate solution', incorrect: 'incorrect', missing: 'missing', extra: 'extra'};

@@ -2,11 +2,13 @@
 
 Returns ``{"result": {summary, same_behaviour, matches: [{original_from, original_to, yours_from, yours_to, verdict, comment}],
 steps: [{say, point, draw, draw_original}], debrief: [...], closing}}``, or ``{"reason": ...}`` when the comparer failed. Matches may cross; each
-line of both sides is in exactly one. With ``question``, it answers about the comparison on screen: only ``steps`` and
+line of both sides is in exactly one. With ``alternatives``, the result's ``reference`` says which solution the
+"original" side is: an alternative's id, "expected", or empty while theirs fits several (``expected`` is then compared). With ``question``, it answers about the comparison on screen: only ``steps`` and
 ``closing``, the answer.
 """
 from __future__ import annotations
 
+from backend.experts.alternatives import alternatives_input, chosen
 from backend.experts.handlers.code_practice.handler import PSEUDOCODE_NOTE, _numbered, is_pseudocode
 from backend.experts.modules.code_compare.intent import answer_question, compare_code
 from backend.experts.modules.code_compare.signature import Pointing
@@ -29,10 +31,10 @@ def render_inputs(req: CodeCompareRequest) -> dict:
             "hint_level": req.hint_level}
 
 
-def drop_comment_gaps(out, req: CodeCompareRequest) -> None:
+def drop_comment_gaps(out, original_text: str, typed_text: str) -> None:
     """In pseudocode a // comment explains, it isn't a step: a part of only comments with nothing on the other side is no
     gap, whatever the model said. It is left unjudged, as a blank line is."""
-    original, typed = req.expected.split("\n"), req.typed.split("\n")
+    original, typed = original_text.split("\n"), typed_text.split("\n")
     for m in out.matches:
         if m.verdict not in ("missing", "extra"):
             continue
@@ -62,11 +64,16 @@ def code_compare(req: CodeCompareRequest) -> dict:
         if out.error:
             return {"reason": out.error}
         within_hint_level(out, req)
-        return {"result": out.model_dump(exclude={"error"})}
-    out = compare_code(req.expected, req.typed, canvas=req.canvas, **render_inputs(req))
+        return {"result": out.model_dump(exclude={"error", "reference"})}
+    def original(reference: str) -> str:
+        other = chosen(reference, req.alternatives)[1]
+        return other.code if other else req.expected
+    others = {"pick": original, "alternatives": alternatives_input(req.alternatives, _numbered)} if req.alternatives else {}
+    out = compare_code(req.expected, req.typed, canvas=req.canvas, **others, **render_inputs(req))
     if out.error:
         return {"reason": out.error}
     if is_pseudocode(req.language):
-        drop_comment_gaps(out, req)
+        drop_comment_gaps(out, original(out.reference), req.typed)
     within_hint_level(out, req)
-    return {"result": out.model_dump(exclude={"error"})}
+    out.reference = chosen(out.reference, req.alternatives)[0]
+    return {"result": out.model_dump(exclude={"error"} if req.alternatives else {"error", "reference"})}
