@@ -94,6 +94,7 @@ class CodeCompareSig(dspy.Signature):
     Everything you say is spoken: short plain sentences, "you" and "your code". Never read code out symbol by symbol."""
 
     language: str = dspy.InputField(desc="the programming language")
+    exercise: str = dspy.InputField(desc="what kind of exercise this is, where that changes how to judge their text: it overrides the rules above; may be empty")
     original: str = dspy.InputField(desc="the original code, with line numbers")
     typed: str = dspy.InputField(desc="the learner's code, with line numbers")
     recent_turns: str = dspy.InputField(desc="the last few exchanges with the learner on this code, oldest first; may be empty")
@@ -121,6 +122,7 @@ class CompareAskSig(dspy.Signature):
     Everything you say is spoken: short plain sentences, "you" and "your code". Never read code out symbol by symbol."""
 
     language: str = dspy.InputField(desc="the programming language")
+    exercise: str = dspy.InputField(desc="what kind of exercise this is, where that changes how to judge their text: it overrides the rules above; may be empty")
     original: str = dspy.InputField(desc="the original code, with line numbers")
     typed: str = dspy.InputField(desc="the learner's code, with line numbers")
     comparison: str = dspy.InputField(desc="your comparison: each logical part, its lines on both sides, its verdict and comment")

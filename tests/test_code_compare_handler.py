@@ -23,6 +23,31 @@ def test_inputs_cover_the_signature_numbered_from_one():
     assert "  1 | def f(n):" in inputs["original"] and "  2 |     return 0" in inputs["typed"]
 
 
+def test_pseudocode_is_compared_by_the_reviews_rule():
+    from backend.experts.handlers.code_practice.handler import PSEUDOCODE_NOTE
+    for language in ("pseudocode", " Pseudo "):
+        rule = h.render_inputs(_req(language=language))["exercise"]
+        assert "IN THEIR OWN WORDS" in rule and "`original`" in rule and "`expected`" not in rule
+        assert rule.startswith(PSEUDOCODE_NOTE.replace("`expected`", "`original`"))
+    assert h.render_inputs(_req())["exercise"] == ""
+
+
+def test_a_comment_left_out_of_pseudocode_is_no_gap(monkeypatch):
+    original, typed = "// why\nAdd one\n// then\nReturn it", "add 1\n// mine\nand more"
+    raw = [(1, 1, 0, 0, "missing"), (2, 2, 1, 1, "equivalent"), (3, 4, 0, 0, "missing"), (0, 0, 2, 2, "extra"), (0, 0, 3, 3, "extra")]
+    monkeypatch.setattr(h, "compare_code", lambda *a, **kw: intent.CodeCompare(matches=[_m(*r, "Say why.") for r in raw]))
+    verdicts = lambda language: [m["verdict"] for m in h.code_compare(_req(language=language, expected=original, typed=typed))["result"]["matches"]]
+    assert verdicts("pseudocode") == ["exact", "equivalent", "missing", "exact", "extra"], "a step beside a comment is still a gap"
+    assert verdicts("python") == [r[4] for r in raw]
+
+
+def test_a_question_about_pseudocode_gets_the_rule_too(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(h, "answer_question", lambda canvas, **inputs: seen.update(inputs) or intent.CodeCompare(closing="Yes."))
+    h.code_compare(_req(language="pseudocode", question="Is my wording fine?"))
+    assert set(seen) == set(ASK_FIELDS) and "IN THEIR OWN WORDS" in seen["exercise"]
+
+
 def test_only_the_canvas_signature_hears_of_drawing():
     assert "draw" not in CodeCompareSig.instructions
     assert "draw" in CodeCompareCanvasSig.instructions

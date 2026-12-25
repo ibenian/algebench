@@ -7,7 +7,7 @@ line of both sides is in exactly one. With ``question``, it answers about the co
 """
 from __future__ import annotations
 
-from backend.experts.handlers.code_practice.handler import _numbered
+from backend.experts.handlers.code_practice.handler import PSEUDOCODE_NOTE, _numbered, is_pseudocode
 from backend.experts.modules.code_compare.intent import answer_question, compare_code
 from backend.experts.modules.code_compare.signature import Pointing
 from backend.experts.registry import register_handler
@@ -15,9 +15,30 @@ from backend.experts.registry import register_handler
 from .models import CodeCompareRequest
 
 
+#: The coach's rule for pseudocode (PSEUDOCODE_NOTE), so that Compare and the review judge the same text alike, in
+#: this comparison's own terms.
+PSEUDOCODE_EXERCISE = PSEUDOCODE_NOTE.replace("`expected`", "`original`") + (
+    "\nIn `matches`: a part of theirs that says the same behaviour in other words is \"equivalent\", however far the "
+    "wording is from the original, never \"incorrect\", \"extra\" or \"alternate\" for it. Wording, layout and leaving out the "
+    "original's // comments earn no step and no debrief point. \"missing\" and \"incorrect\" are for behaviour alone, and "
+    "`same_behaviour` is true when every behaviour is said. `hint_level` still limits what you may say about a gap.")
+
+
 def render_inputs(req: CodeCompareRequest) -> dict:
-    return {"language": req.language or "unknown", "original": _numbered(req.expected), "typed": _numbered(req.typed), "recent_turns": req.recent_turns.strip(),
+    return {"language": req.language or "unknown", "exercise": PSEUDOCODE_EXERCISE if is_pseudocode(req.language) else "", "original": _numbered(req.expected), "typed": _numbered(req.typed), "recent_turns": req.recent_turns.strip(),
             "hint_level": req.hint_level}
+
+
+def drop_comment_gaps(out, req: CodeCompareRequest) -> None:
+    """In pseudocode a // comment explains, it isn't a step: a part of only comments with nothing on the other side is no
+    gap, whatever the model said. It is left unjudged, as a blank line is."""
+    original, typed = req.expected.split("\n"), req.typed.split("\n")
+    for m in out.matches:
+        if m.verdict not in ("missing", "extra"):
+            continue
+        lines = original[m.original_from - 1:m.original_to] if m.verdict == "missing" else typed[m.yours_from - 1:m.yours_to]
+        if all(not line.strip() or line.lstrip().startswith("//") for line in lines):
+            m.verdict, m.comment = "exact", ""
 
 
 def within_hint_level(out, req: CodeCompareRequest) -> None:
@@ -45,5 +66,7 @@ def code_compare(req: CodeCompareRequest) -> dict:
     out = compare_code(req.expected, req.typed, canvas=req.canvas, **render_inputs(req))
     if out.error:
         return {"reason": out.error}
+    if is_pseudocode(req.language):
+        drop_comment_gaps(out, req)
     within_hint_level(out, req)
     return {"result": out.model_dump(exclude={"error"})}
