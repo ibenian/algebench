@@ -49,6 +49,17 @@ test('to read, each piece stands apart with its time', () => {
     assert.deepEqual(t.all(), [{ who: 'You', text: 'One moment. Still waiting.' }]);
 });
 
+test('what was said before a tool was called is shown, but not remembered', () => {
+    const t = new Transcript();
+    say(t, '1', 'model', 'Welcome back.');
+    say(t, '2', 'user', 'Can you see it?');
+    say(t, '3', 'model', 'No, I cannot. ');
+    t.add({ event_type: 'function_call', name: 'look' });
+    t.add({ event_type: 'output.transcript.delta', transcript_id: '3', text: 'There it is.' });
+    assert.equal(t.tail(), 'You: Welcome back.\nLearner: Can you see it?\nYou: There it is.');
+    assert.equal(t.log()[2]!.text, 'No, I cannot. There it is.');
+});
+
 test('a long conversation keeps its end', () => {
     const t = new Transcript();
     for (let i = 0; i < 100; i++) say(t, String(i), i % 2 ? 'user' : 'model', `${i} ${'z'.repeat(100)}`);

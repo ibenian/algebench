@@ -75,7 +75,6 @@ the live client call, with no change in behaviour.
 | `set_camera` | Change the view |
 | `send_to_chat` (new) | Post to the chat: a visible prompt and an optional hidden one |
 | `get_status` (new) | Read one focused part of the app's state |
-| `end_session` (new) | Hang up after saying goodbye |
 
 **Next, called directly:** `navigate_proof`, `open_lesson`, `show_concept`, `set_info_overlay`, `clear_info_overlays`,
 `set_language`, `control_coach`, and the server-side `eval_math`, `mem_get`, `mem_set` (these need a small endpoint).
@@ -147,7 +146,7 @@ we rely on lowering the voice plus `get_status`.
   and an end button.
 - **Tones:** new cues in `src/chime.ts`, distinct from the participants' join and leave: live start, live end, and a very
   soft reminder during long silences that the session is still open.
-- **Long silence:** after a few reminders the assistant says a short goodbye and calls `end_session`; then the end tone.
+- **Long silence:** after a few reminders the page ends the session, with a short goodbye.
   In standby the model may be unable to speak first; if so, the browser's timer ends the session with the tone alone.
 - **Errors:** microphone refused, connection lost or limit reached are said plainly, and the chat keeps working.
 
@@ -284,7 +283,11 @@ Seven sessions on 2026-12-22 in the app itself, synthetic Turkish speech, one at
   a retry offered (after 3 s and after 30 s), and a change of voice mid-conversation.
 - **Hanging up by voice does not:** `end_session` was never called in five goodbyes, with three wordings, with standby
   on and off. The model just says goodbye. The × and the 2 minutes of silence end the session.
-  Since then the instruction is firmer; it stays the model's call to make, in any language, not the page's.
+  Measured again on 2026-12-25 with `end_live_session`, ten short sessions, synthetic Turkish speech: with the app's
+  instruction, long or cut to a third, with or without the lesson, never called. With two sentences for an instruction, in
+  two sessions of three, once only at the second request. The model says "I am closing it, waiting for the result" and no
+  `function_call` comes. Unasked, it also says that it cannot see the video any more, though no instruction mentions video.
+  So the tool was removed: the assistant says goodbye and points to the ×.
 - **Skipped calls remain**, mostly for the first request. While a result is slow the model may also claim it early; it
   corrects itself when the result comes. The chip shows what really ran.
 - **Standby:** it woke for speech and the words that woke it were understood, both times.

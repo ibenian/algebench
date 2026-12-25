@@ -44,8 +44,8 @@ const CHECK_MS = 200;
 /** A camera move takes 800 ms (app-tools.ts). */
 const CAMERA_MS = 1_000;
 
-/** `did`: shown to the learner, what really happened whatever the voice says. `hangUp`: ends the session. */
-export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object }
+/** `did`: shown to the learner, what really happened whatever the voice says. */
+export interface AppToolHooks { did: (what: string) => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object }
 
 const context = () => window.algebenchBuildChatContext();
 
@@ -120,7 +120,7 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
 
 const CONFIRM = 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.';
 
-export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState, times }: AppToolHooks): Record<string, ToolHandler> {
+export function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times }: AppToolHooks): Record<string, ToolHandler> {
     // The outline the session began with is this lesson's: another one opened since comes with its own.
     let known = context().lessonTitle;
     const scene = () => {
@@ -291,10 +291,6 @@ export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking,
             const check = verifyPicture(args.code);
             did(check.ok ? 'Picture verified · ' + check.source : 'Latest picture not verified');
             return { check };
-        },
-        end_session() {
-            hangUp();
-            return { hanging_up: true, now: 'Say goodbye in a few words.' };
         },
     };
 }

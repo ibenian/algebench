@@ -1,19 +1,6 @@
 /** Only the automatic stop gets a spoken sign-off. */
 export const SILENCE_END = 'It ended by itself after two minutes of silence.';
 
-/** The model's goodbye begins only after the tool call that ends the session. */
-const BEGIN_MS = 2_000;
-/** Its last word still sounds for a moment after it is written down. */
-const LAST_WORD_MS = 1_000;
-const LONGEST_MS = 8_000;
-
-/** Whether to hang up now, the goodbye said or none coming. Google does not say when the model stops speaking: its
- * words tell. `asked`: when it called the tool; `wordAt`: its last word. */
-export function goodbyeOver(asked: number, wordAt: number, now: number): boolean {
-    if (now - asked >= LONGEST_MS) return true;
-    return wordAt > asked ? now - wordAt >= LAST_WORD_MS : now - asked >= BEGIN_MS;
-}
-
 const phrases = new Map<string, [string, string]>([
     ['Turkish', ['tr-TR', 'Görüşürüz!']], ['Türkçe', ['tr-TR', 'Görüşürüz!']],
     ['English (UK)', ['en-GB', 'See you soon!']], ['Spanish', ['es', '¡Hasta pronto!']],

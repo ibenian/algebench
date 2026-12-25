@@ -77847,17 +77847,6 @@ function focusStatus(ctx) {
 // src/live-voice/farewell.ts
 /** Only the automatic stop gets a spoken sign-off. */
 var SILENCE_END = "It ended by itself after two minutes of silence.";
-/** The model's goodbye begins only after the tool call that ends the session. */
-var BEGIN_MS = 2e3;
-/** Its last word still sounds for a moment after it is written down. */
-var LAST_WORD_MS = 1e3;
-var LONGEST_MS = 8e3;
-/** Whether to hang up now, the goodbye said or none coming. Google does not say when the model stops speaking: its
-* words tell. `asked`: when it called the tool; `wordAt`: its last word. */
-function goodbyeOver(asked, wordAt, now) {
-	if (now - asked >= LONGEST_MS) return true;
-	return wordAt > asked ? now - wordAt >= LAST_WORD_MS : now - asked >= BEGIN_MS;
-}
 var phrases = /* @__PURE__ */ new Map([
 	["Turkish", ["tr-TR", "Görüşürüz!"]],
 	["Türkçe", ["tr-TR", "Görüşürüz!"]],
@@ -78097,6 +78086,16 @@ function pictureSource(target, graph, split) {
 	if (!graph) return "Main viewport";
 	return split ? "Main viewport + Semantic graph" : "Semantic graph";
 }
+/** Shows the learner where the live voice looks: the edge of what was captured lights up and fades. Outside the captured
+* element, so never in a picture. */
+function flash(x, y, width, height) {
+	document.querySelector(".live-flash")?.remove();
+	const edge = document.createElement("div");
+	edge.className = "live-flash";
+	edge.style.cssText = `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+	edge.addEventListener("animationend", () => edge.remove());
+	document.body.append(edge);
+}
 /** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `box`:
 * drawn anew at that size, not enlarged, so its text is sharp. */
 async function scenePicture(target, code, box) {
@@ -78105,14 +78104,12 @@ async function scenePicture(target, code, box) {
 	const graph = document.getElementById("graph-viewport");
 	const source = target === "typealong" && !document.querySelector(".code-practice.cp-focus") ? "Type Along" : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains("graph-docked"));
 	const view = target === "typealong" ? document.querySelector(".code-practice.open") : target === "viewport" ? viewport : target === "graph" ? graph : document.querySelector("#scene-dock-panel.open #dock-tab-" + target + ".active");
-	const whole = view?.getBoundingClientRect() ?? {
-		width: 0,
-		height: 0
-	};
+	const whole = view?.getBoundingClientRect() ?? new DOMRect();
 	const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
 	if (!view || !width || !height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + " is not open on screen.");
 	const body = copy(view);
 	if (!body) throw new Error("The scene is not on screen now.");
+	flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
 	body.style.position = "relative";
 	body.style.inset = "auto";
 	body.style.margin = "0";
@@ -78863,7 +78860,7 @@ function whole(args, name, from, to, what) {
 	return n;
 }
 var CONFIRM = "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.";
-function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState, times }) {
+function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times }) {
 	let known = context().lessonTitle;
 	const scene = () => {
 		const ctx = context(), changed = ctx.lessonTitle !== known;
@@ -79099,13 +79096,6 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readba
 			const check = verifyPicture(args.code);
 			did(check.ok ? "Picture verified · " + check.source : "Latest picture not verified");
 			return { check };
-		},
-		end_session() {
-			hangUp();
-			return {
-				hanging_up: true,
-				now: "Say goodbye in a few words."
-			};
 		}
 	};
 }
@@ -79469,7 +79459,7 @@ var PictureReceipt = class {
 			source: this.latest?.source
 		} : {
 			ok,
-			note: "Latest picture not verified. Do not describe a previous image or guess."
+			note: "These are not the digits of the newest picture. Call look once more and read them there; describe only a picture that matches."
 		};
 	}
 };
@@ -79619,6 +79609,7 @@ var Transcript = class {
 	}
 	add(event) {
 		const id = String(event.transcript_id ?? "");
+		if (event.event_type === "function_call") this.guessed();
 		if (event.event_type?.startsWith("output.transcript.")) this.version++;
 		if (event.event_type === "output.transcript.start") {
 			this.lines.push(event.source === "user" ? {
@@ -79638,6 +79629,14 @@ var Transcript = class {
 			const line = [...this.lines].reverse().find((l) => l.id === id);
 			if (line) line.text += String(event.text ?? "");
 			if (line?.who === "Learner" || line?.who === "Team") return line.text;
+		}
+	}
+	/** What the model has said since it was last spoken to came before the tool it is calling only now: a guess, often a
+	* wrong one ("I cannot see that"). Remembered, it would be taken for a fact and said again. */
+	guessed() {
+		for (const l of [...this.lines].reverse()) {
+			if (l.who === "Learner" || l.who === "Team") return;
+			if (l.who === "You") l.early = l.text.length;
 		}
 	}
 	clear() {
@@ -79666,9 +79665,9 @@ var Transcript = class {
 		return this.lines;
 	}
 	all() {
-		return turns(this.lines.map(({ who, text, as }) => ({
+		return turns(this.lines.map(({ who, text, as, early }) => ({
 			who,
-			text,
+			text: text.slice(early ?? 0),
 			...as ? { as } : {}
 		})));
 	}
@@ -80138,18 +80137,6 @@ function setupLiveVoice() {
 			note.textContent = note.title = "";
 		}, NOTE_MS);
 	};
-	/** The call that is being ended: once is enough. */
-	let hangingUp = 0;
-	function hangUp() {
-		if (hangingUp === liveAt) return;
-		resumeLive();
-		const asked = Date.now(), of = hangingUp = liveAt;
-		const wait = window.setInterval(() => {
-			if (state === "live" && liveAt === of && !goodbyeOver(asked, wordAt, Date.now())) return;
-			clearInterval(wait);
-			if (liveAt === of) client.stop();
-		}, 200);
-	}
 	const characterName = () => character === NATURAL ? "Natural" : String(characters.find((o) => o.id === character)?.label ?? character);
 	let requestedVoice = "", requestedCharacter = "";
 	async function openSession() {
@@ -80453,7 +80440,6 @@ function setupLiveVoice() {
 				showNote(what);
 				if (!LOOKED_UP.test(what)) transcript.did(what);
 			},
-			hangUp,
 			showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target),
 			verifyPicture: (code) => receipt.verify(code),
 			appSpeaking: () => floor.taken,

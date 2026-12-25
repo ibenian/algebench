@@ -15,6 +15,6 @@ export class PictureReceipt {
     verify(value: unknown) {
         const ok = !!this.latest && String(value ?? '').trim() === this.latest.code;
         return ok ? { ok, source: this.latest?.source } :
-            { ok, note: 'Latest picture not verified. Do not describe a previous image or guess.' };
+            { ok, note: 'These are not the digits of the newest picture. Call look once more and read them there; describe only a picture that matches.' };
     }
 }

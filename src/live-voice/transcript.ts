@@ -8,7 +8,7 @@ import type { LiveEvent } from '/live-voice/tool-calls.js';
 const MAX = 6_000;   // the server's limit (AppSessionRequest.earlier)
 
 export class Transcript {
-    private lines: (MemoryLine & { id: string; at: number })[] = [];
+    private lines: (MemoryLine & { id: string; at: number; /** This much of it was said before a tool's result. */ early?: number })[] = [];
     /** The character the model speaks as now; '' for none. */
     character = '';
     /** Goes up with each change. */
@@ -16,6 +16,7 @@ export class Transcript {
 
     add(event: LiveEvent): string | undefined {
         const id = String(event.transcript_id ?? '');
+        if (event.event_type === 'function_call') this.guessed();
         if (event.event_type?.startsWith('output.transcript.')) this.version++;
         if (event.event_type === 'output.transcript.start') {
             this.lines.push(event.source === 'user' ? { id, at: Date.now(), who: 'Learner', text: '' }
@@ -25,6 +26,15 @@ export class Transcript {
             const line = [...this.lines].reverse().find(l => l.id === id);
             if (line) line.text += String(event.text ?? '');
             if (line?.who === 'Learner' || line?.who === 'Team') return line.text;
+        }
+    }
+
+    /** What the model has said since it was last spoken to came before the tool it is calling only now: a guess, often a
+     * wrong one ("I cannot see that"). Remembered, it would be taken for a fact and said again. */
+    private guessed(): void {
+        for (const l of [...this.lines].reverse()) {
+            if (l.who === 'Learner' || l.who === 'Team') return;
+            if (l.who === 'You') l.early = l.text.length;
         }
     }
 
@@ -41,7 +51,7 @@ export class Transcript {
     /** As it went, for the learner to read: each piece on its own, with when it began. */
     log(): readonly (MemoryLine & { at: number })[] { return this.lines; }
 
-    all(): MemoryLine[] { return turns(this.lines.map(({ who, text, as }) => ({ who, text, ...(as ? { as } : {}) }))); }
+    all(): MemoryLine[] { return turns(this.lines.map(({ who, text, as, early }) => ({ who, text: text.slice(early ?? 0), ...(as ? { as } : {}) }))); }
 
     /** The end of it, as far back as fits, without what was said as another character: given that, it goes on in its manner. */
     tail(): string {

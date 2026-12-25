@@ -67,6 +67,17 @@ export function pictureSource(target: PictureTarget, graph: boolean, split: bool
     return split ? 'Main viewport + Semantic graph' : 'Semantic graph';
 }
 
+/** Shows the learner where the live voice looks: the edge of what was captured lights up and fades. Outside the captured
+ * element, so never in a picture. */
+function flash(x: number, y: number, width: number, height: number): void {
+    document.querySelector('.live-flash')?.remove();
+    const edge = document.createElement('div');
+    edge.className = 'live-flash';
+    edge.style.cssText = `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+    edge.addEventListener('animationend', () => edge.remove());
+    document.body.append(edge);
+}
+
 /** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `box`:
  * drawn anew at that size, not enlarged, so its text is sharp. */
 export async function scenePicture(target: PictureTarget, code: string, box?: Box): Promise<{ jpeg: string; source: string }> {
@@ -76,11 +87,12 @@ export async function scenePicture(target: PictureTarget, code: string, box?: Bo
     const source = target === 'typealong' && !document.querySelector('.code-practice.cp-focus') ? 'Type Along' : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains('graph-docked'));
     const view = target === 'typealong' ? document.querySelector('.code-practice.open') : target === 'viewport' ? viewport : target === 'graph' ? graph :
         document.querySelector('#scene-dock-panel.open #dock-tab-' + target + '.active');
-    const whole = view?.getBoundingClientRect() ?? { width: 0, height: 0 };
+    const whole = view?.getBoundingClientRect() ?? new DOMRect();
     const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
     if (!view || !width || !height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + ' is not open on screen.');
     const body = copy(view) as HTMLElement | null;
     if (!body) throw new Error('The scene is not on screen now.');
+    flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
     body.style.position = 'relative';
     body.style.inset = 'auto';
     body.style.margin = '0';

@@ -6,7 +6,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  * opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
  */
 import { Calls } from '/live-voice/calls.js';
-import { goodbyeOver, SILENCE_END, signOff } from '/live-voice/farewell.js';
+import { SILENCE_END, signOff } from '/live-voice/farewell.js';
 import { presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
 import { setLiveVoiceName, voiceRoster } from '/participants.js';
@@ -430,19 +430,6 @@ export function setupLiveVoice(): void {
         noteTimer = window.setTimeout(() => { note.textContent = note.title = ''; }, NOTE_MS);
     };
 
-    /** The call that is being ended: once is enough. */
-    let hangingUp = 0;
-    function hangUp(): void {
-        if (hangingUp === liveAt) return;
-        resumeLive();
-        const asked = Date.now(), of = hangingUp = liveAt;
-        const wait = window.setInterval(() => {
-            if (state === 'live' && liveAt === of && !goodbyeOver(asked, wordAt, Date.now())) return;
-            clearInterval(wait);
-            if (liveAt === of) void client.stop();
-        }, 200);
-    }
-
     const characterName = () => character === NATURAL ? 'Natural' : String(characters.find(o => o.id === character)?.label ?? character);
     let requestedVoice = '', requestedCharacter = '';
     async function openSession(): Promise<LiveSession> {
@@ -704,7 +691,7 @@ export function setupLiveVoice(): void {
             count = 0;
             toldTitle.textContent = 'What it knows';
         }
-        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, hangUp, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken,
+        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken,
             readback: (text, answered) => {
                 if (state !== 'live') return;
                 const handoff: { answered: boolean } = { answered: false }, over = () => { handoff.answered = true; };
