@@ -790,7 +790,8 @@ export function setupJsonViewer(): void {
     showJson = (json, title) => {
         // The lesson's own bars (imports, counts, JavaScript found in it) say nothing about other data.
         for (const bar of [issuesPanel, importsBar, summaryBar]) bar?.classList.add('hidden');
-        fill(json, title);
+        // As it is in JSON: a field that is there but undefined is no part of it, and has nothing to show.
+        fill(JSON.parse(JSON.stringify(json) ?? 'null'), title);
         overlay.classList.remove('hidden');
     };
 
