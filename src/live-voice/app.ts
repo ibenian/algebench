@@ -44,7 +44,7 @@ const CHECK_MS = 200;
 const CAMERA_MS = 1_000;
 
 /** `did`: shown to the learner, what really happened whatever the voice says. `hangUp`: ends the session. */
-export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0] }
+export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object }
 
 const context = () => window.algebenchBuildChatContext();
 
@@ -117,7 +117,7 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
     return n;
 }
 
-export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState }: AppToolHooks): Record<string, ToolHandler> {
+export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState, times }: AppToolHooks): Record<string, ToolHandler> {
     // The outline the session began with is this lesson's: another one opened since comes with its own.
     let known = context().lessonTitle;
     const scene = () => {
@@ -126,7 +126,7 @@ export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking,
         return { ...sceneStatus(ctx), ...(changed ? { new_lesson_outline: outline(ctx) } : {}) };
     };
     async function statusSection(args: ToolArgs) {
-        if (args.section === 'time') return {};
+        if (args.section === 'time') return times();
         if (focusTarget() === 'typealong' && (!args.section || args.section === 'scene' || args.section === 'viewport')) {
             return { attention: focusStatus(context()) };
         }

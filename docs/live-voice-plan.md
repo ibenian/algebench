@@ -116,6 +116,14 @@ go to `/api/live/summary`, where the chat's model folds them into one summary of
 cost no request, and what a session is given does not grow. It happens when a session ends, or before the next one if
 the page was closed. "Earlier conversation" in the voice menu shows all of it, with a Delete button.
 
+## Knowing when it was opened and closed
+
+The browser keeps when each call began, ended and why (`src/live-voice/calls.ts`). A new call is told, in its
+instruction, the time now, how long ago it was closed, and how long the session has lasted: a session is one tab, a
+reload included, from its first call. After a return it is told to welcome the learner back without waiting for them,
+in a way that fits how long they were away. During a call `get_status` section `time` returns the clock, how long the
+call and the session have lasted, and the last calls. Another voice or character reconnects, but is the same call.
+
 ## Sharing the floor with the chat's voices
 
 Chat replies and invited participants keep speaking. The live assistant must know about it, not merely be turned down.

@@ -48929,7 +48929,7 @@ function mathHtml(body, open, katex) {
 	return `<span class="ai-note-raw">${esc$1(body)}</span>`;
 }
 var PREFS_KEY = "algebench-participant-prefs";
-var SESSION_KEY = "algebench-participants";
+var SESSION_KEY$1 = "algebench-participants";
 var PRESENTER_KEY = "algebench-presenter-muted";
 var CUSTOM_KEY = "algebench-custom-participant";
 /** Hues for the participants, in the order they join: apart from each other and from the presenter's accent. */
@@ -49043,7 +49043,7 @@ function idFromName(name) {
 }
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
 var isDefault = (role, cfg) => (cfg.name || role.label) === role.label && cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode && (cfg.style ?? "").trim() === (role.style ?? "");
-var session = read(() => sessionStorage, SESSION_KEY, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
+var session = read(() => sessionStorage, SESSION_KEY$1, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
 var connectedVoice = "";
 var connectedCharacter = "";
 var liveVoiceName = () => connectedCharacter;
@@ -49102,7 +49102,7 @@ var liveContext = () => ({
 });
 var presenterOff = read(() => sessionStorage, PRESENTER_KEY, false) === true;
 function changed() {
-	write(() => sessionStorage, SESSION_KEY, session);
+	write(() => sessionStorage, SESSION_KEY$1, session);
 	write(() => sessionStorage, PRESENTER_KEY, presenterOff);
 	window.dispatchEvent(new CustomEvent("algebench:participants", { detail: { participants: participants() } }));
 }
@@ -77894,6 +77894,133 @@ function signOff(reason, language, chime) {
 		chime();
 	}
 }
+// src/live-voice/calls.ts
+/**
+* When the live voice was opened and closed, in this browser, so that it knows it is back, how long it was away and how
+* long the learner has been talking with it. A session is what the learner does in one tab, a reload included; it begins
+* with the first call. A new voice or character reconnects but is the same call.
+*/
+var CALLS_KEY = "algebench.liveCalls";
+var SESSION_KEY = "algebench.liveSession";
+/** "40 seconds", "5 minutes", "2 hours 10 minutes", "3 days 4 hours". */
+function duration(ms) {
+	const some = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+	const two = (a, unit, b, smaller) => some(a, unit) + (b ? ` ${some(b, smaller)}` : "");
+	const s = Math.max(0, Math.round(ms / 1e3)), m = Math.round(s / 60), h = Math.floor(m / 60);
+	if (s < 60) return some(s, "second");
+	if (m < 60) return some(m, "minute");
+	return h < 24 ? two(h, "hour", m % 60, "minute") : two(Math.floor(h / 24), "day", h % 24, "hour");
+}
+var endedBy = (reason) => !reason ? "learner" : reason === "It ended by itself after two minutes of silence." ? "silence" : "problem";
+var isCall = (c) => !!c && [
+	c.start,
+	c.end,
+	c.session
+].every(Number.isFinite) && typeof c.reason === "string";
+var Calls = class {
+	constructor() {
+		this.current = null;
+	}
+	all() {
+		try {
+			const list = JSON.parse(localStorage.getItem(CALLS_KEY) ?? "[]");
+			return Array.isArray(list) ? list.filter(isCall) : [];
+		} catch {
+			return [];
+		}
+	}
+	session() {
+		try {
+			return Number(sessionStorage.getItem(SESSION_KEY)) || 0;
+		} catch {
+			return 0;
+		}
+	}
+	save() {
+		const c = this.current;
+		if (!c) return;
+		const others = this.all().filter((o) => o.start !== c.start || o.session !== c.session);
+		try {
+			localStorage.setItem(CALLS_KEY, JSON.stringify([...others, c].sort((a, b) => a.start - b.start).slice(-20)));
+		} catch {}
+	}
+	/** Connected. Nothing new when only the voice was changed. */
+	begin(now = Date.now()) {
+		if (this.current) return;
+		const session = this.session() || now;
+		try {
+			sessionStorage.setItem(SESSION_KEY, String(session));
+		} catch {}
+		this.current = {
+			start: now,
+			end: now,
+			reason: "",
+			session
+		};
+		this.save();
+	}
+	/** Still going on. */
+	beat(now = Date.now()) {
+		if (!this.current) return;
+		this.current.end = now;
+		this.save();
+	}
+	end(reason, now = Date.now()) {
+		if (!this.current) return;
+		this.current = {
+			...this.current,
+			end: now,
+			reason
+		};
+		this.save();
+		this.current = null;
+	}
+	/** For the instruction of the call about to begin, or of the one going on in another voice (`call_started`). */
+	atStart(now = Date.now()) {
+		const c = this.current, session = this.session(), calls = this.all();
+		const last = c ? void 0 : calls.at(-1);
+		return {
+			now: localTime(new Date(now)),
+			...c ? { call_started: localTime(new Date(c.start)) } : {},
+			...session ? {
+				session_started: localTime(new Date(session)),
+				session_for: duration(now - session),
+				calls: calls.filter((o) => o.session === session).length + (c ? 0 : 1)
+			} : {},
+			...last ? { previous: {
+				started: localTime(new Date(last.start)),
+				ended: localTime(new Date(last.end)),
+				lasted: duration(last.end - last.start),
+				away: duration(now - last.end),
+				ended_by: endedBy(last.reason)
+			} } : {}
+		};
+	}
+	/** For get_status, while a call is on: how long it has been, and the earlier ones. */
+	status(now = Date.now()) {
+		const c = this.current;
+		if (!c) return {};
+		const earlier = this.all().filter((o) => o.start < c.start);
+		return {
+			this_call: {
+				started: localTime(new Date(c.start)),
+				lasting: duration(now - c.start)
+			},
+			session: {
+				started: localTime(new Date(c.session)),
+				lasting: duration(now - c.session),
+				calls: earlier.filter((o) => o.session === c.session).length + 1
+			},
+			earlier_calls: earlier.slice(-5).map((o) => ({
+				started: localTime(new Date(o.start)),
+				ended: localTime(new Date(o.end)),
+				lasted: duration(o.end - o.start),
+				ended_by: endedBy(o.reason),
+				this_session: o.session === c.session
+			}))
+		};
+	}
+};
 // src/live-voice/picture.ts
 /**
 * A picture of the scene as it looks now, for the live voice: the 3D canvas with the labels, captions and panels that
@@ -78694,7 +78821,7 @@ function whole(args, name, from, to, what) {
 	if (!Number.isInteger(n) || n < from || n > to) throw new Error(`There is no ${what} ${String(args[name])}: they go from ${from} to ${to}.`);
 	return n;
 }
-function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState }) {
+function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState, times }) {
 	let known = context().lessonTitle;
 	const scene = () => {
 		const ctx = context(), changed = ctx.lessonTitle !== known;
@@ -78705,7 +78832,7 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readba
 		};
 	};
 	async function statusSection(args) {
-		if (args.section === "time") return {};
+		if (args.section === "time") return times();
 		if (focusTarget() === "typealong" && (!args.section || args.section === "scene" || args.section === "viewport")) return { attention: focusStatus(context()) };
 		if (args.section === "viewport") return {
 			viewport_buttons: viewportButtons(),
@@ -79588,7 +79715,8 @@ function setupLiveVoice() {
 	actions.append(act);
 	const told = el("details", "live-told"), toldList = el("div", "live-told-list");
 	const toldTitle = el("summary", "", "What it knows");
-	told.append(toldTitle, toldList);
+	const toldNone = el("div", "live-told-none", "Nothing yet: it is told the time, the lesson and who is here when a call connects.");
+	told.append(toldTitle, toldNone, toldList);
 	const past = el("details", "live-told"), pastWhen = el("span", ""), pastText = el("pre", "");
 	const forget = el("button", "invite-go", "Delete");
 	forget.type = "button";
@@ -79622,9 +79750,10 @@ function setupLiveVoice() {
 	let ticking = 0, noteTimer = 0;
 	let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
 	const transcript = new Transcript();
+	const calls = new Calls();
 	transcript.character = character === NATURAL ? "" : character;
 	/** The lesson the session began in, and what was remembered of it then. */
-	let lesson = "", before = null, savedVersion = 0, savedAt = 0;
+	let lesson = "", before = null, savedVersion = 0, savedAt = 0, beatAt = 0;
 	const newMemory = () => ({
 		id: crypto.randomUUID(),
 		at: 0,
@@ -79784,7 +79913,7 @@ function setupLiveVoice() {
 			});
 		}, GREETING_MS);
 	}
-	const calls = /* @__PURE__ */ new Map();
+	const toolCalls = /* @__PURE__ */ new Map();
 	let count = 0;
 	const history = el("button", "participant-mute", "☷");
 	history.type = "button";
@@ -79811,7 +79940,7 @@ function setupLiveVoice() {
 			resultText.textContent = result === void 0 ? "" : "Result\n" + JSON.stringify(result, null, 2);
 		};
 		update("Running");
-		calls.set(event.call_id, update);
+		toolCalls.set(event.call_id, update);
 		toldList.append(row);
 		toldTitle.textContent = "What it knows · " + ++count + (count === 1 ? " tool call" : " tool calls");
 	}
@@ -79826,6 +79955,7 @@ function setupLiveVoice() {
 		const item = el("details", ""), at = (/* @__PURE__ */ new Date()).toLocaleTimeString();
 		item.append(el("summary", "", text ? `${at} · ${what} · ${text.length.toLocaleString()} characters` : `${at} · ${what}`), el("pre", "", text));
 		toldList.append(item);
+		toldNone.hidden = true;
 		if (what.startsWith("Picture ·")) {
 			item.classList.add("live-picture");
 			const pictures = toldList.querySelectorAll(".live-picture");
@@ -79870,6 +80000,7 @@ function setupLiveVoice() {
 				};
 			});
 		}
+		const times = calls.atStart();
 		const res = await fetch("/api/live/app-session", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -79882,12 +80013,14 @@ function setupLiveVoice() {
 				summary: before?.summary ?? "",
 				before: recent(before?.lines ?? [], transcript.character),
 				last_talked: before?.at ? localTime(new Date(before.at)) : "",
+				times,
 				roster: voiceRoster(),
 				lesson: lessonText(window.algebenchBuildChatContext())
 			})
 		});
 		const data = await res.json().catch(() => ({}));
 		if (!res.ok || !data.interactionId || !data.authToken) throw new Error(data.error ?? (typeof data.detail === "string" ? data.detail : `The server refused (${res.status}).`));
+		tell(times.call_started ? "Time · the same call goes on" : times.previous ? `Time · opened again, ${times.previous.away} later` : "Time", data.times ?? "");
 		tell("At the start", data.instruction ?? "");
 		return {
 			interactionId: data.interactionId,
@@ -79898,8 +80031,8 @@ function setupLiveVoice() {
 		if (direction === "out") {
 			if (event.event_type === "function_result") {
 				const id = String(event.call_id);
-				calls.get(id)?.(event.is_error ? "Error" : "Returned", event.result);
-				calls.delete(id);
+				toolCalls.get(id)?.(event.is_error ? "Error" : "Returned", event.result);
+				toolCalls.delete(id);
 			}
 			return;
 		}
@@ -79950,14 +80083,15 @@ function setupLiveVoice() {
 		state = next;
 		if (state !== "live") readback.finish();
 		if (state === "idle") {
-			for (const update of calls.values()) update("Interrupted");
-			calls.clear();
+			for (const update of toolCalls.values()) update("Interrupted");
+			toolCalls.clear();
 		}
 		setLiveVoiceName(next === "live" ? requestedVoice : "", next === "live" ? requestedCharacter : "");
 		clearInterval(ticking);
 		screenRequest.reset();
 		if (next === "live") {
 			liveAt = Date.now();
+			calls.begin(liveAt);
 			silence = new Silence(liveAt);
 			watch = new ViewWatch();
 			receipt = new PictureReceipt();
@@ -79988,6 +80122,7 @@ function setupLiveVoice() {
 			if (was !== "ending") changing = false;
 			if (!changing) {
 				muted = false;
+				calls.end(reason);
 				remember();
 				transcript.clear();
 				savedVersion = transcript.version;
@@ -80093,6 +80228,10 @@ function setupLiveVoice() {
 			}
 		}
 		if (now - savedAt > SAVE_MS) remember();
+		if (now - beatAt > SAVE_MS) {
+			beatAt = now;
+			calls.beat(now);
+		}
 		const due = silence.due(now);
 		if (due === "remind") playChime("liveOpen");
 		if (due === "end") client.stop(SILENCE_END);
@@ -80116,6 +80255,7 @@ function setupLiveVoice() {
 		close();
 		if (!changing) {
 			toldList.replaceChildren();
+			toldNone.hidden = false;
 			count = 0;
 			toldTitle.textContent = "What it knows";
 		}
@@ -80148,7 +80288,8 @@ function setupLiveVoice() {
 				muted,
 				asleep,
 				speaking: speaking && !handedOff
-			})
+			}),
+			times: () => calls.status()
 		}));
 		sendToChat = tools.send_to_chat;
 		tools.send_to_chat = (args) => {

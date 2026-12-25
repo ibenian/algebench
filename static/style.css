@@ -8443,3 +8443,5 @@ body.dock-fullscreen #viewport { visibility: hidden; }
     #visual-tools label, #visual-tools button { padding-inline: 4px; }
 }
 #viewport #mathbox-wrapper > canvas[hidden] { display: none; }
+.live-told-none { font-size: 0.72em; opacity: .7; padding: 4px 0; }
+.live-told-none[hidden] { display: none; }

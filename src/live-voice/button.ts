@@ -5,6 +5,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  * it opens the voice menu. A voice and a character (the chat's own, from gemini-live-tools) are fixed when a session
  * opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
  */
+import { Calls } from '/live-voice/calls.js';
 import { SILENCE_END, signOff } from '/live-voice/farewell.js';
 import { presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
@@ -120,7 +121,8 @@ export function setupLiveVoice(): void {
     // All the model was told, word for word: it hears the learner and knows nothing else of the app.
     const told = el('details', 'live-told'), toldList = el('div', 'live-told-list');
     const toldTitle = el('summary', '', 'What it knows');
-    told.append(toldTitle, toldList);
+    const toldNone = el('div', 'live-told-none', 'Nothing yet: it is told the time, the lesson and who is here when a call connects.');
+    told.append(toldTitle, toldNone, toldList);
     // What was talked about before, as it is kept in this browser.
     const past = el('details', 'live-told'), pastWhen = el('span', ''), pastText = el('pre', '');
     const forget = el('button', 'invite-go', 'Delete');
@@ -156,11 +158,12 @@ export function setupLiveVoice(): void {
     let ticking = 0, noteTimer = 0;
     let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
     const transcript = new Transcript();
+    const calls = new Calls();
     transcript.character = character === NATURAL ? '' : character;
 
     // ── What is remembered of it, per lesson (memory.ts) ──
     /** The lesson the session began in, and what was remembered of it then. */
-    let lesson = '', before: Memory | null = null, savedVersion = 0, savedAt = 0;
+    let lesson = '', before: Memory | null = null, savedVersion = 0, savedAt = 0, beatAt = 0;
     const newMemory = (): Memory => ({ id: crypto.randomUUID(), at: 0, summary: '', lines: [] });
     function remember(): void {
         if (transcript.version === savedVersion) return;
@@ -284,7 +287,7 @@ export function setupLiveVoice(): void {
     }
 
     // Tool calls survive picture rotation, even if they never return.
-    const calls = new Map<string, (state: string, result?: unknown) => void>();
+    const toolCalls = new Map<string, (state: string, result?: unknown) => void>();
     let count = 0;
     const history = el('button', 'participant-mute', '☷');
     history.type = 'button';
@@ -311,7 +314,7 @@ export function setupLiveVoice(): void {
             resultText.textContent = result === undefined ? '' : 'Result\n' + JSON.stringify(result, null, 2);
         };
         update('Running');
-        calls.set(event.call_id, update);
+        toolCalls.set(event.call_id, update);
         toldList.append(row);
         toldTitle.textContent = 'What it knows · ' + (++count) + (count === 1 ? ' tool call' : ' tool calls');
     }
@@ -328,6 +331,7 @@ export function setupLiveVoice(): void {
         const item = el('details', ''), at = new Date().toLocaleTimeString();
         item.append(el('summary', '', text ? `${at} · ${what} · ${text.length.toLocaleString()} characters` : `${at} · ${what}`), el('pre', '', text));
         toldList.append(item);
+        toldNone.hidden = true;
         if (what.startsWith('Picture ·')) {
             item.classList.add('live-picture');
             const pictures = toldList.querySelectorAll('.live-picture');
@@ -368,18 +372,21 @@ export function setupLiveVoice(): void {
                 if (known && before === known && m?.id === known.id && m.summary !== known.summary) before = { ...known, summary: m.summary, lines: known.lines.slice(n) };
             });
         }
+        const times = calls.atStart();
         const res = await fetch('/api/live/app-session', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 language: getLanguage(), voice: requestedVoice, character_name: requestedCharacter, character: character === NATURAL ? '' : character, earlier: transcript.tail(),
                 summary: before?.summary ?? '', before: recent(before?.lines ?? [], transcript.character), last_talked: before?.at ? localTime(new Date(before.at)) : '',
-                roster: voiceRoster(), lesson: lessonText(window.algebenchBuildChatContext()),
+                times, roster: voiceRoster(), lesson: lessonText(window.algebenchBuildChatContext()),
             }),
         });
-        const data = await res.json().catch(() => ({})) as Partial<LiveSession> & { instruction?: string; error?: string; detail?: unknown };
+        const data = await res.json().catch(() => ({})) as Partial<LiveSession> & { instruction?: string; times?: string; error?: string; detail?: unknown };
         if (!res.ok || !data.interactionId || !data.authToken) {
             throw new Error(data.error ?? (typeof data.detail === 'string' ? data.detail : `The server refused (${res.status}).`));
         }
+        // In the instruction too, where it is hard to find.
+        tell(times.call_started ? 'Time · the same call goes on' : times.previous ? `Time · opened again, ${times.previous.away} later` : 'Time', data.times ?? '');
         tell('At the start', data.instruction ?? '');
         return { interactionId: data.interactionId, authToken: data.authToken };
     }
@@ -388,8 +395,8 @@ export function setupLiveVoice(): void {
         if (direction === 'out') {
             if (event.event_type === 'function_result') {
                 const id = String(event.call_id);
-                calls.get(id)?.(event.is_error ? 'Error' : 'Returned', event.result);
-                calls.delete(id);
+                toolCalls.get(id)?.(event.is_error ? 'Error' : 'Returned', event.result);
+                toolCalls.delete(id);
             }
             return;
         }
@@ -429,14 +436,15 @@ export function setupLiveVoice(): void {
         state = next;
         if (state !== 'live') readback.finish();
         if (state === 'idle') {
-            for (const update of calls.values()) update('Interrupted');
-            calls.clear();
+            for (const update of toolCalls.values()) update('Interrupted');
+            toolCalls.clear();
         }
         setLiveVoiceName(next === 'live' ? requestedVoice : '', next === 'live' ? requestedCharacter : '');
         clearInterval(ticking);
         screenRequest.reset();
         if (next === 'live') {
             liveAt = Date.now();
+            calls.begin(liveAt);
             silence = new Silence(liveAt);
             watch = new ViewWatch();
             receipt = new PictureReceipt();
@@ -466,6 +474,7 @@ export function setupLiveVoice(): void {
             if (was !== 'ending') changing = false;
             if (!changing) {
                 muted = false;
+                calls.end(reason);
                 remember();
                 transcript.clear();
                 savedVersion = transcript.version;
@@ -571,6 +580,7 @@ export function setupLiveVoice(): void {
             }
         }
         if (now - savedAt > SAVE_MS) remember();
+        if (now - beatAt > SAVE_MS) { beatAt = now; calls.beat(now); }
         const due = silence.due(now);
         if (due === 'remind') playChime('liveOpen');
         if (due === 'end') void client.stop(SILENCE_END);
@@ -586,6 +596,7 @@ export function setupLiveVoice(): void {
         close();
         if (!changing) {
             toldList.replaceChildren();
+            toldNone.hidden = false;
             count = 0;
             toldTitle.textContent = 'What it knows';
         }
@@ -600,7 +611,7 @@ export function setupLiveVoice(): void {
                     character: character === NATURAL ? '' : character, voice: requestedVoice, mode: 'read', speaker: 'live',
                 }, true));
             },
-            liveState: () => ({ waiting: floor.taken, muted, asleep, speaking: speaking && !handedOff }) }));
+            liveState: () => ({ waiting: floor.taken, muted, asleep, speaking: speaking && !handedOff }), times: () => calls.status() }));
         sendToChat = tools.send_to_chat;
         tools.send_to_chat = args => {
             if (asked && Date.now() - asked.at < ASKED_MS) {
