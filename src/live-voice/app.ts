@@ -1,6 +1,7 @@
 import { typeAlongNeedsPicture } from '/live-voice/type-along.js';
 import { focusTarget, focusStatus } from '/live-voice/focus.js';
 import { pictureTargets, type PictureTarget } from '/live-voice/picture.js';
+import { areaNamed, type Zoom } from '/live-voice/zoom.js';
 import { verifyView, verifyLock } from '/live-voice/verify-view.js';
 /**
  * What the live voice can do in AlgeBench: a handler for each tool the server declares (backend/live_voice.py
@@ -44,7 +45,7 @@ const CHECK_MS = 200;
 const CAMERA_MS = 1_000;
 
 /** `did`: shown to the learner, what really happened whatever the voice says. `hangUp`: ends the session. */
-export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object }
+export interface AppToolHooks { did: (what: string) => void; hangUp: () => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object }
 
 const context = () => window.algebenchBuildChatContext();
 
@@ -116,6 +117,8 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
     if (!Number.isInteger(n) || n < from || n > to) throw new Error(`There is no ${what} ${String(args[name])}: they go from ${from} to ${to}.`);
     return n;
 }
+
+const CONFIRM = 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.';
 
 export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState, times }: AppToolHooks): Record<string, ToolHandler> {
     // The outline the session began with is this lesson's: another one opened since comes with its own.
@@ -273,7 +276,16 @@ export function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking,
             if (!target) throw new Error('Unknown picture source.');
             const source = await showPicture(target);
             did('Picture sent · ' + source);
-            return { source, attention: focusStatus(context()), next: 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.' };
+            return { source, attention: focusStatus(context()), next: CONFIRM };
+        },
+        async zoom_picture(args) {
+            const area = areaNamed(args.area), focus = focusTarget();
+            const target = focus === 'typealong' ? focus : pictureTargets.find(t => t === (args.target ?? focus));
+            if (!area) throw new Error('Unknown area.');
+            if (!target) throw new Error('Unknown picture source.');
+            const source = await showPicture(target, { area, closer: args.closer === 'yes' });
+            did('Picture sent · ' + source);
+            return { source, next: CONFIRM };
         },
         confirm_picture(args) {
             const check = verifyPicture(args.code);

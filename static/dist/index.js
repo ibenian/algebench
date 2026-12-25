@@ -36777,7 +36777,7 @@ function setupJsonViewer() {
 			importsBar,
 			summaryBar
 		]) bar?.classList.add("hidden");
-		fill(json, title);
+		fill(JSON.parse(JSON.stringify(json) ?? "null"), title);
 		overlay.classList.remove("hidden");
 	};
 	btn.addEventListener("click", () => {
@@ -77847,6 +77847,17 @@ function focusStatus(ctx) {
 // src/live-voice/farewell.ts
 /** Only the automatic stop gets a spoken sign-off. */
 var SILENCE_END = "It ended by itself after two minutes of silence.";
+/** The model's goodbye begins only after the tool call that ends the session. */
+var BEGIN_MS = 2e3;
+/** Its last word still sounds for a moment after it is written down. */
+var LAST_WORD_MS = 1e3;
+var LONGEST_MS = 8e3;
+/** Whether to hang up now, the goodbye said or none coming. Google does not say when the model stops speaking: its
+* words tell. `asked`: when it called the tool; `wordAt`: its last word. */
+function goodbyeOver(asked, wordAt, now) {
+	if (now - asked >= LONGEST_MS) return true;
+	return wordAt > asked ? now - wordAt >= LAST_WORD_MS : now - asked >= BEGIN_MS;
+}
 var phrases = /* @__PURE__ */ new Map([
 	["Turkish", ["tr-TR", "Görüşürüz!"]],
 	["Türkçe", ["tr-TR", "Görüşürüz!"]],
@@ -78022,11 +78033,6 @@ var Calls = class {
 	}
 };
 // src/live-voice/picture.ts
-/**
-* A picture of the scene as it looks now, for the live voice: the 3D canvas with the labels, captions and panels that
-* lie over it. Drawn by the page itself, so the browser asks the learner for no screen sharing. The panels are HTML,
-* copied with their computed styles into an SVG image; web fonts do not reach it, so maths may look a little plainer.
-*/
 var LONGEST = 1280;
 /** Google refuses more than 64 KiB in one message, base64 included. */
 var MAX_BYTES$1 = 46e3;
@@ -78091,29 +78097,31 @@ function pictureSource(target, graph, split) {
 	if (!graph) return "Main viewport";
 	return split ? "Main viewport + Semantic graph" : "Semantic graph";
 }
-/** Capture the active surface as a whole, including the editor and review in focus mode. */
-async function scenePicture(target, code) {
+/** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `box`:
+* drawn anew at that size, not enlarged, so its text is sharp. */
+async function scenePicture(target, code, box) {
 	await nextFrame();
 	const viewport = document.getElementById("viewport");
 	const graph = document.getElementById("graph-viewport");
 	const source = target === "typealong" && !document.querySelector(".code-practice.cp-focus") ? "Type Along" : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains("graph-docked"));
 	const view = target === "typealong" ? document.querySelector(".code-practice.open") : target === "viewport" ? viewport : target === "graph" ? graph : document.querySelector("#scene-dock-panel.open #dock-tab-" + target + ".active");
-	const { width, height } = view?.getBoundingClientRect() ?? {
+	const whole = view?.getBoundingClientRect() ?? {
 		width: 0,
 		height: 0
 	};
+	const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
 	if (!view || !width || !height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + " is not open on screen.");
 	const body = copy(view);
 	if (!body) throw new Error("The scene is not on screen now.");
 	body.style.position = "relative";
 	body.style.inset = "auto";
 	body.style.margin = "0";
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(body)}</foreignObject></svg>`;
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${(box?.x ?? 0) * whole.width} ${(box?.y ?? 0) * whole.height} ${width} ${height}"><foreignObject width="${whole.width}" height="${whole.height}">${new XMLSerializer().serializeToString(body)}</foreignObject></svg>`;
 	const image = new Image();
 	image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 	await image.decode();
 	const canvas = document.createElement("canvas"), draw = canvas.getContext("2d");
-	for (let scale = Math.min(2, LONGEST / Math.max(width, height));; scale *= .8) {
+	for (let scale = Math.min(box ? 6 : 2, LONGEST / Math.max(width, height));; scale *= .8) {
 		canvas.width = Math.round(width * scale);
 		const strip = Math.max(28, Math.round(Math.max(width, height) * scale * .05));
 		canvas.height = Math.round(height * scale) + strip;
@@ -78141,6 +78149,39 @@ async function scenePicture(target, code) {
 			};
 		}
 	}
+}
+// src/live-voice/zoom.ts
+/** Each is half as wide and high as the picture, and overlaps the next: a near miss still shows what was meant. */
+var AREAS = {
+	"top left": [0, 0],
+	"top": [1, 0],
+	"top right": [2, 0],
+	"left": [0, 1],
+	"center": [1, 1],
+	"right": [2, 1],
+	"bottom left": [0, 2],
+	"bottom": [1, 2],
+	"bottom right": [2, 2]
+};
+/** Beyond this a picture shows only a few letters. */
+var SMALLEST = 1 / 8;
+function areaNamed(value) {
+	return typeof value === "string" && Object.hasOwn(AREAS, value) ? value : void 0;
+}
+function zoomBox(area, within = {
+	x: 0,
+	y: 0,
+	w: 1,
+	h: 1
+}) {
+	if (within.w / 2 < SMALLEST) throw new Error("This is as close as it gets.");
+	const [col, row] = AREAS[area];
+	return {
+		x: within.x + col * within.w / 4,
+		y: within.y + row * within.h / 4,
+		w: within.w / 2,
+		h: within.h / 2
+	};
 }
 // src/live-voice/check.ts
 /** `asked` and `now` by slider id. A slider stands on its nearest step, and never past its ends. */
@@ -78821,6 +78862,7 @@ function whole(args, name, from, to, what) {
 	if (!Number.isInteger(n) || n < from || n > to) throw new Error(`There is no ${what} ${String(args[name])}: they go from ${from} to ${to}.`);
 	return n;
 }
+var CONFIRM = "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.";
 function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readback, liveState, times }) {
 	let known = context().lessonTitle;
 	const scene = () => {
@@ -79035,7 +79077,22 @@ function appTools({ did, hangUp, showPicture, verifyPicture, appSpeaking, readba
 			return {
 				source,
 				attention: focusStatus(context()),
-				next: "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture."
+				next: CONFIRM
+			};
+		},
+		async zoom_picture(args) {
+			const area = areaNamed(args.area), focus = focusTarget();
+			const target = focus === "typealong" ? focus : pictureTargets.find((t) => t === (args.target ?? focus));
+			if (!area) throw new Error("Unknown area.");
+			if (!target) throw new Error("Unknown picture source.");
+			const source = await showPicture(target, {
+				area,
+				closer: args.closer === "yes"
+			});
+			did("Picture sent · " + source);
+			return {
+				source,
+				next: CONFIRM
 			};
 		},
 		confirm_picture(args) {
@@ -79662,9 +79719,6 @@ var SPEAKERS = {
 };
 /** What a tool only looked up is not worth remembering. */
 var LOOKED_UP = /^(Checking|Picture|Latest picture|Type Along)/;
-/** The goodbye is let finish before hanging up: it may start after the tool call that ends the session. */
-var GOODBYE_MIN_MS = 1500;
-var GOODBYE_MAX_MS = 8e3;
 var MIC = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"5.8\" y=\"1.5\" width=\"4.4\" height=\"7.5\" rx=\"2.2\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M3.3 7.5a4.7 4.7 0 009.4 0M8 12.2v2.3\"/></svg>";
 var MIC_OFF = MIC.replace("</svg>", "<path d=\"M2.5 2.5l11 11\"/></svg>");
 function el(tag, cls, text = "") {
@@ -80084,12 +80138,14 @@ function setupLiveVoice() {
 			note.textContent = note.title = "";
 		}, NOTE_MS);
 	};
+	/** The call that is being ended: once is enough. */
+	let hangingUp = 0;
 	function hangUp() {
+		if (hangingUp === liveAt) return;
 		resumeLive();
-		const asked = Date.now(), of = liveAt;
+		const asked = Date.now(), of = hangingUp = liveAt;
 		const wait = window.setInterval(() => {
-			const waited = Date.now() - asked;
-			if (state === "live" && liveAt === of && (waited < GOODBYE_MIN_MS || speaking && waited < GOODBYE_MAX_MS)) return;
+			if (state === "live" && liveAt === of && !goodbyeOver(asked, wordAt, Date.now())) return;
 			clearInterval(wait);
 			if (liveAt === of) client.stop();
 		}, 200);
@@ -80223,7 +80279,7 @@ function setupLiveVoice() {
 			};
 			cueUntil = 0;
 			queued = false;
-			pending = null;
+			pending = zoomed = null;
 			floor = new Floor();
 			if (!changing) muted = false;
 			client.setMuted(muted);
@@ -80264,13 +80320,17 @@ function setupLiveVoice() {
 	].join("|");
 	let nextFrameAt = 0, autoAfter = 0, queued = false;
 	let pending = null;
-	async function sendScene(session, frames, target) {
+	/** The part the last picture showed, if not the whole: a closer look goes on inside it. */
+	let zoomed = null;
+	async function sendScene(session, frames, target, zoom) {
 		const delay = nextFrameAt - Date.now();
 		if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
 		if (session !== watch || state !== "live") throw new Error("Session ended.");
 		if (frames === 2 && (target === "typealong" || target !== focusTarget())) return "";
 		const snapshot = view(), code = receipt.nextCode();
-		const { jpeg, source } = await scenePicture(target, code);
+		const box = zoom && zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : void 0);
+		const { jpeg, source: of } = await scenePicture(target, code, box);
+		const source = zoom ? `${of} · ${zoom.area}, ${Math.round(1 / box.w)}× closer` : of;
 		for (let i = 0; i < frames; i++) {
 			const wait = nextFrameAt - Date.now();
 			if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
@@ -80285,7 +80345,11 @@ function setupLiveVoice() {
 			if (frames === 3) autoAfter = Date.now() + 5e3;
 			if (!i) {
 				receipt.sent(code, source);
-				if (target === focusTarget()) {
+				zoomed = box ? {
+					target,
+					box
+				} : null;
+				if (!box && target === focusTarget()) {
 					session.delivered(snapshot);
 					queued = false;
 				}
@@ -80299,11 +80363,11 @@ function setupLiveVoice() {
 		}
 		return source;
 	}
-	async function showScene(manual = false, target = focusTarget()) {
+	async function showScene(manual = false, target = focusTarget(), zoom) {
 		const session = watch;
 		while (pending) await pending.catch(() => {});
 		if (session !== watch || state !== "live") throw new Error("Session ended.");
-		pending = sendScene(session, manual ? 3 : 2, target);
+		pending = sendScene(session, manual ? 3 : 2, target, zoom);
 		try {
 			return await pending;
 		} catch (e) {
@@ -80390,7 +80454,7 @@ function setupLiveVoice() {
 				if (!LOOKED_UP.test(what)) transcript.did(what);
 			},
 			hangUp,
-			showPicture: (target) => screenRequest.look(target),
+			showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target),
 			verifyPicture: (code) => receipt.verify(code),
 			appSpeaking: () => floor.taken,
 			readback: (text, answered) => {

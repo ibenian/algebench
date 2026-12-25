@@ -224,7 +224,9 @@ ten sessions of about 40 seconds, five English and five Turkish. Small numbers, 
 The assistant is shown a still picture of the scene as the session starts and each time the view settles after a change,
 and `look` takes a new one. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
 sharing. Google bills a second with a picture at $0.105 a minute instead of $0.09; each is sent for two or three seconds.
-Before this it described colours it had never seen. `get_status` also tells the scene's steps apart, says which one the
+`zoom_picture` takes one of a
+named part (`src/live-voice/zoom.ts`), drawn larger by the page while the learner's screen stays as it is; the 3D canvas
+itself is only enlarged. Before this it described colours it had never seen. `get_status` also tells the scene's steps apart, says which one the
 learner is on, and gives the trace slider with the state at that moment.
 
 ## Checking each change
@@ -282,14 +284,13 @@ Seven sessions on 2026-12-22 in the app itself, synthetic Turkish speech, one at
   a retry offered (after 3 s and after 30 s), and a change of voice mid-conversation.
 - **Hanging up by voice does not:** `end_session` was never called in five goodbyes, with three wordings, with standby
   on and off. The model just says goodbye. The × and the 2 minutes of silence end the session.
+  Since then the instruction is firmer; it stays the model's call to make, in any language, not the page's.
 - **Skipped calls remain**, mostly for the first request. While a result is slow the model may also claim it early; it
   corrects itself when the result comes. The chip shows what really ran.
 - **Standby:** it woke for speech and the words that woke it were understood, both times.
 - **A stopped server** cuts the chat's answer off, not the conversation, which goes to Google directly.
 
 ## Open questions
-
-- **Hanging up:** should the browser end the session itself after a goodbye, and how would it know one in any language?
 
 - **Voice:** which of the 31 should be the default, and should it follow the chat character's voice?
 - **Reconnects:** Google keeps an active session up to 24 hours, but may ask it to reconnect for maintenance

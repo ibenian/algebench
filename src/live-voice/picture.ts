@@ -3,6 +3,8 @@
  * lie over it. Drawn by the page itself, so the browser asks the learner for no screen sharing. The panels are HTML,
  * copied with their computed styles into an SVG image; web fonts do not reach it, so maths may look a little plainer.
  */
+import type { Box } from '/live-voice/zoom.js';
+
 const LONGEST = 1280;
 /** Google refuses more than 64 KiB in one message, base64 included. */
 const MAX_BYTES = 46_000;
@@ -65,28 +67,30 @@ export function pictureSource(target: PictureTarget, graph: boolean, split: bool
     return split ? 'Main viewport + Semantic graph' : 'Semantic graph';
 }
 
-/** Capture the active surface as a whole, including the editor and review in focus mode. */
-export async function scenePicture(target: PictureTarget, code: string): Promise<{ jpeg: string; source: string }> {
+/** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `box`:
+ * drawn anew at that size, not enlarged, so its text is sharp. */
+export async function scenePicture(target: PictureTarget, code: string, box?: Box): Promise<{ jpeg: string; source: string }> {
     await nextFrame();
     const viewport = document.getElementById('viewport');
     const graph = document.getElementById('graph-viewport');
     const source = target === 'typealong' && !document.querySelector('.code-practice.cp-focus') ? 'Type Along' : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains('graph-docked'));
     const view = target === 'typealong' ? document.querySelector('.code-practice.open') : target === 'viewport' ? viewport : target === 'graph' ? graph :
         document.querySelector('#scene-dock-panel.open #dock-tab-' + target + '.active');
-    const { width, height } = view?.getBoundingClientRect() ?? { width: 0, height: 0 };
+    const whole = view?.getBoundingClientRect() ?? { width: 0, height: 0 };
+    const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
     if (!view || !width || !height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + ' is not open on screen.');
     const body = copy(view) as HTMLElement | null;
     if (!body) throw new Error('The scene is not on screen now.');
     body.style.position = 'relative';
     body.style.inset = 'auto';
     body.style.margin = '0';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(body)}</foreignObject></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${(box?.x ?? 0) * whole.width} ${(box?.y ?? 0) * whole.height} ${width} ${height}"><foreignObject width="${whole.width}" height="${whole.height}">${new XMLSerializer().serializeToString(body)}</foreignObject></svg>`;
     const image = new Image();
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     await image.decode();
     const canvas = document.createElement('canvas'), draw = canvas.getContext('2d')!;
     // Smaller and coarser until it fits in a message.
-    for (let scale = Math.min(2, LONGEST / Math.max(width, height)); ; scale *= 0.8) {
+    for (let scale = Math.min(box ? 6 : 2, LONGEST / Math.max(width, height)); ; scale *= 0.8) {
         canvas.width = Math.round(width * scale);
         // Reserve a margin in the transmitted JPEG. Nothing covers the lesson.
         const strip = Math.max(28, Math.round(Math.max(width, height) * scale * 0.05));

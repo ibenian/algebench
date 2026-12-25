@@ -6,7 +6,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  * opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
  */
 import { Calls } from '/live-voice/calls.js';
-import { SILENCE_END, signOff } from '/live-voice/farewell.js';
+import { goodbyeOver, SILENCE_END, signOff } from '/live-voice/farewell.js';
 import { presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
 import { setLiveVoiceName, voiceRoster } from '/participants.js';
@@ -21,6 +21,7 @@ import { Unheard, unheardCard } from '/live-voice/unheard.js';
 import { askRequest } from '/live-voice/ask.js';
 import { greetingRequest, onlyHello } from '/live-voice/greeting.js';
 import { Floor } from '/live-voice/floor.js';
+import { zoomBox, type Box, type Zoom } from '/live-voice/zoom.js';
 import { createDockablePanel } from '/dockable-panel.js';
 import { BRACES_ICON, WINDOW_CLOSE_ICON } from '/icons.js';
 import { showJson } from '/json-browser.js';
@@ -63,8 +64,6 @@ const GOES_ON = 'Another character or voice reconnects; the conversation goes on
 const SPEAKERS = { Learner: 'You', You: 'Live voice', Team: 'Team', Did: 'Done' };
 /** What a tool only looked up is not worth remembering. */
 const LOOKED_UP = /^(Checking|Picture|Latest picture|Type Along)/;
-/** The goodbye is let finish before hanging up: it may start after the tool call that ends the session. */
-const GOODBYE_MIN_MS = 1_500, GOODBYE_MAX_MS = 8_000;
 
 const MIC = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5.8" y="1.5" width="4.4" height="7.5" rx="2.2" fill="currentColor" stroke="none"/><path d="M3.3 7.5a4.7 4.7 0 009.4 0M8 12.2v2.3"/></svg>';
 const MIC_OFF = MIC.replace('</svg>', '<path d="M2.5 2.5l11 11"/></svg>');
@@ -431,12 +430,14 @@ export function setupLiveVoice(): void {
         noteTimer = window.setTimeout(() => { note.textContent = note.title = ''; }, NOTE_MS);
     };
 
+    /** The call that is being ended: once is enough. */
+    let hangingUp = 0;
     function hangUp(): void {
+        if (hangingUp === liveAt) return;
         resumeLive();
-        const asked = Date.now(), of = liveAt;
+        const asked = Date.now(), of = hangingUp = liveAt;
         const wait = window.setInterval(() => {
-            const waited = Date.now() - asked;
-            if (state === 'live' && liveAt === of && (waited < GOODBYE_MIN_MS || (speaking && waited < GOODBYE_MAX_MS))) return;
+            if (state === 'live' && liveAt === of && !goodbyeOver(asked, wordAt, Date.now())) return;
             clearInterval(wait);
             if (liveAt === of) void client.stop();
         }, 200);
@@ -544,7 +545,7 @@ export function setupLiveVoice(): void {
             shown = { jpeg: '', at: 0 };
             cueUntil = 0;
             queued = false;
-            pending = null;
+            pending = zoomed = null;
             floor = new Floor();
             // Muted stays muted in the new voice's session: the microphone must not open by itself.
             if (!changing) muted = false;
@@ -580,16 +581,20 @@ export function setupLiveVoice(): void {
     const view = () => [focusKey(), lessonSpec?.title, currentSceneIndex, currentStepIndex, sliderKey(sceneSliders)].join('|');
     let nextFrameAt = 0, autoAfter = 0, queued = false;
     let pending: Promise<string> | null = null;
+    /** The part the last picture showed, if not the whole: a closer look goes on inside it. */
+    let zoomed: { target: PictureTarget; box: Box } | null = null;
 
     // Share the channel's rate limit with look. Log each capture once, even if the
     // pixels match the previous one (e.g. a docked slider outside the viewport).
-    async function sendScene(session: ViewWatch, frames: number, target: PictureTarget): Promise<string> {
+    async function sendScene(session: ViewWatch, frames: number, target: PictureTarget, zoom?: Zoom): Promise<string> {
         const delay = nextFrameAt - Date.now();
         if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
         if (session !== watch || state !== 'live') throw new Error('Session ended.');
         if (frames === 2 && (target === 'typealong' || target !== focusTarget())) return '';
         const snapshot = view(), code = receipt.nextCode();
-        const { jpeg, source } = await scenePicture(target, code);
+        const box = zoom && zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : undefined);
+        const { jpeg, source: of } = await scenePicture(target, code, box);
+        const source = zoom ? `${of} · ${zoom.area}, ${Math.round(1 / box!.w)}× closer` : of;
         for (let i = 0; i < frames; i++) {
             const wait = nextFrameAt - Date.now();
             if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
@@ -604,7 +609,9 @@ export function setupLiveVoice(): void {
             if (frames === 3) autoAfter = Date.now() + 5000;
             if (!i) {
                 receipt.sent(code, source);
-                if (target === focusTarget()) {
+                zoomed = box ? { target, box } : null;
+                // A part of the view is not the view.
+                if (!box && target === focusTarget()) {
                     session.delivered(snapshot);
                     queued = false;
                 }
@@ -619,11 +626,11 @@ export function setupLiveVoice(): void {
         return source;
     }
 
-    async function showScene(manual = false, target: PictureTarget = focusTarget()): Promise<string> {
+    async function showScene(manual = false, target: PictureTarget = focusTarget(), zoom?: Zoom): Promise<string> {
         const session = watch;
         while (pending) await pending.catch(() => {});
         if (session !== watch || state !== 'live') throw new Error('Session ended.');
-        pending = sendScene(session, manual ? 3 : 2, target);
+        pending = sendScene(session, manual ? 3 : 2, target, zoom);
         try { return await pending; }
         catch (e) {
             if (session === watch && state === 'live') {
@@ -697,7 +704,7 @@ export function setupLiveVoice(): void {
             count = 0;
             toldTitle.textContent = 'What it knows';
         }
-        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, hangUp, showPicture: target => screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken,
+        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, hangUp, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken,
             readback: (text, answered) => {
                 if (state !== 'live') return;
                 const handoff: { answered: boolean } = { answered: false }, over = () => { handoff.answered = true; };

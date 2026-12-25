@@ -156,6 +156,8 @@ def test_it_remembers_the_last_conversation(calls):
     text = lambda body: (client().post(APP_URL, json=body), calls[-2][1]["system_instruction"])[1]
     known = text({"summary": "Roots were hard.", "before": "Learner: Why?", "last_talked": "2026-12-22T10:00:00+03:00 [Europe/Istanbul]"})
     assert "Roots were hard." in known and "Learner: Why?" in known and "last at 2026-12-22T10" in known
+    # It would repeat its own old "I cannot see the screen" as a fact.
+    assert "What you said there about yourself is out of date" in known
     assert "<remembered>" not in text({})
 
 
@@ -221,7 +223,7 @@ def test_the_app_session_is_for_this_machine_with_the_flag(calls):
 def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     tools = live_voice.app_tools()
     names = [t["name"] for t in tools]
-    assert names == ["navigate_to", "set_sliders", "set_camera", "press_viewport_button", "send_to_chat", "get_status", "get_participants", "look", "confirm_picture", "end_session"]
+    assert names == ["navigate_to", "set_sliders", "set_camera", "press_viewport_button", "send_to_chat", "get_status", "get_participants", "look", "zoom_picture", "confirm_picture", "end_session"]
 
     chat = next(t for t in tools if t["name"] == "send_to_chat")
     assert "recipient" in chat["parameters"]["properties"]
