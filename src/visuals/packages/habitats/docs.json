@@ -1,0 +1,32 @@
+{
+  "name": "habitats",
+  "description": "Procedural visual templates for rotating habitats.",
+  "templates": {
+    "habitats/rotating-drum": {
+      "description": "Generate the drum, walker and interior. Sample the promenade in metres for a position, inward normal and forward tangent.",
+      "example": "scenes/rotating-habitat.json",
+      "coordinates": "Metres, origin at the hub, spin about Z with isotropic scaling. Floor R from 20 to 1000 m, shell R + 10 m, end faces at z = ±25 m.",
+      "multiDisk": "The alternative stack adapter reads disk_a_rim through disk_c_rim as animated XYZ floor markers and matching _freight cylinders for depot extents. Without a declared _freight cylinder, a visible _floor_1 and _rim show a single hoop with only the Walker camera. Each _walker drives its own camera. The spine_carrier drives both the elevator and its observation camera. Each disk uses its own _car position for radial transport. Distances are in metres along the shared Z axis.",
+      "required": {
+        "hull_shell": "Visible cylindrical hull. Removing it hides the visual controls.",
+        "strut_e_top": "Visible animated axial strut at radius R. Its centre in the XY plane determines radius and rotation."
+      },
+      "observer": "Use the first active position among person_walk, gravity_vec origin and person_stat. Before those steps, preview the authored person_walk trajectory. The deck is centred at z = 12.5 m.",
+      "concentric": "Optional middle_ and inner_ prefixes on hull_shell, strut_e_top and person_walk add independently visible floors. The outer drum owns the common hub and trusses. A visible hub_port adds the paired docking collars. Use the same rotation for every strut and keep the shells clear of each other and the hub.",
+      "depot": "depot_hull_shell controls visibility. Axial struts depot_inner, depot_first and depot_strut_e_top give the inner ceiling, first floor and outer boundary radii. depot_marker selects the inspected floor and depot_walker supplies the worker angle. Each enclosed level has a cargo aisle at z = 12.5 m.",
+      "terminal": "terminal_floor enables the aft cargo apron. terminal_strut supplies its radius and spin. The receiving_walker position sets the cargo patrol at z = -35 m, with dispatch half a turn away. receiving_port and dispatch_port locate the selected upper and lower docks. yard_walker follows the exterior catwalk behind the four pairs.",
+      "rail": "rail_track_0 enables the radial railway. rail_stop_0 through rail_stop_4 and the depot struts supply station positions. rail_car_0, carrier_nose and rail_destination animate the two opposed cars, axial carrier and platform signal.",
+      "daylight": "The shared directional light illuminates the rotating promenade through the end windows. The shader checks both the window opening and the cylindrical ceiling for each surface point. Ceiling strips add local diffuse light and soft reflections using the nearest tangent of each circular fixture. Their contribution falls with distance and remains independent of the Sun.",
+      "materials": [
+        "paintedMetal",
+        "coatedMetal",
+        "brushedSteel",
+        "matte",
+        "interior",
+        "warmGlass",
+        "lightStrip"
+      ],
+      "adapter": "src/visuals/adapters/habitats.ts"
+    }
+  }
+}

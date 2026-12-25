@@ -1,4 +1,4 @@
-//#region src/language.ts
+// src/language.ts
 var DEFAULT_LANGUAGE = "English (US)";
 var HEADER = "X-AlgeBench-Language";
 var STORAGE_KEY = "algebench.language";
@@ -83,8 +83,7 @@ function installLanguageHeader() {
 	};
 }
 if (typeof window !== "undefined" && typeof window.fetch === "function") installLanguageHeader();
-//#endregion
-//#region src/expert-client.ts
+// src/expert-client.ts
 var ExpertError = class extends Error {
 	constructor(message, { status = 0, retryAfter = null, detail = null, timedOut = false } = {}) {
 		super(message);
@@ -140,7 +139,6 @@ async function invokeExpert(name, body, { timeoutMs = 0 } = {}) {
 	}
 	return data;
 }
-//#endregion
 export { getLanguage as a, LANGUAGES as i, ExpertError as n, onLanguageChange as o, invokeExpert as r, setLanguage as s, DERIVE_TIMEOUT_MS as t };
 
 //# sourceMappingURL=expert-client.js.map

@@ -1,5 +1,5 @@
 import { _ as FULLSCREEN_ICON, d as CODE_ICON, i as persistTheme, n as applyTheme$1, o as validateProofData, r as initialTheme, s as ProofAnimator, t as THEMES, u as BRACES_ICON } from "./theme.js";
-//#region src/renderproof.ts
+// src/renderproof.ts
 var SLUG_RE = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/;
 var loadedProofs = [];
 var MAX_PROOFS = 12;
@@ -397,6 +397,5 @@ async function main() {
 	if (embedded) setupEmbedAutoResize();
 }
 main();
-//#endregion
 
 //# sourceMappingURL=renderproof.js.map

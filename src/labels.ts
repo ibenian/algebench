@@ -536,7 +536,7 @@ export function labelsForCodeLine(fileId: string, line: number): string[] {
 }
 
 export function updateLabels(): void {
-    const camera = labelsState.camera;
+    const camera = state.visualCamera ?? labelsState.camera;
     const renderer = labelsState.renderer;
     if (!camera || !renderer) return;
     const w = renderer.domElement.clientWidth;

@@ -50,6 +50,18 @@ jobs:
         with:
           python-version: '3.13'
 
+      # Some tests run the project's own tsc (scripts/graph_panel_assets.py), so
+      # it has to come from package-lock.json: runner images do not reliably ship
+      # a global one, and `npx tsc` then fetches an unrelated package.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Node dev dependencies
+        run: npm ci
+
       - name: Set up .venv
         run: ./scripts/setup-venv.sh
 

@@ -1,4 +1,4 @@
-//#region node_modules/cytoscape/dist/cytoscape.esm.mjs
+// node_modules/cytoscape/dist/cytoscape.esm.mjs
 /**
 * Copyright (c) 2016-2026, The Cytoscape Consortium.
 *
@@ -4976,8 +4976,8 @@ var affinityPropagation = function affinityPropagation(options) {
 	}
 	var e = new Array(n * opts.minIterations);
 	for (var _i7 = 0; _i7 < e.length; _i7++) e[_i7] = 0;
-	var iter;
-	for (iter = 0; iter < opts.maxIterations; iter++) {
+	var iter = 0;
+	for (; iter < opts.maxIterations; iter++) {
 		for (var _i8 = 0; _i8 < n; _i8++) {
 			var max = -Infinity, max2 = -Infinity, maxI = -1, AS = 0;
 			for (var _j = 0; _j < n; _j++) {
@@ -7319,8 +7319,8 @@ tokens.className = "(?:[\\w-]|(?:\\\\" + tokens.metaChar + "))+";
 tokens.value = tokens.string + "|" + tokens.number;
 tokens.id = tokens.variable;
 (function() {
-	var ops = tokens.comparatorOp.split("|"), op, i;
-	for (i = 0; i < ops.length; i++) {
+	var ops = tokens.comparatorOp.split("|"), op, i = 0;
+	for (; i < ops.length; i++) {
 		op = ops[i];
 		tokens.comparatorOp += "|@" + op;
 	}
@@ -13140,8 +13140,8 @@ styfn$5.getPropsList = function(propsObj) {
 styfn$5.getNonDefaultPropertiesHash = function(ele, propNames, seed) {
 	var hash = seed.slice();
 	var name, val, strVal, chVal;
-	var i, j;
-	for (i = 0; i < propNames.length; i++) {
+	var i = 0, j;
+	for (; i < propNames.length; i++) {
 		name = propNames[i];
 		val = ele.pstyle(name, false);
 		if (val == null) continue;
@@ -28366,7 +28366,6 @@ cytoscape.warnings = function(bool) {
 };
 cytoscape.version = version;
 cytoscape.stylesheet = cytoscape.Stylesheet = _Stylesheet;
-//#endregion
 export { cytoscape as default };
 
 //# sourceMappingURL=cytoscape.esm.js.map

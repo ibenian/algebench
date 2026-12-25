@@ -1,5 +1,5 @@
 import { t as LiveClient } from "./live-client.js";
-//#region src/live-lab.ts
+// src/live-lab.ts
 /**
 * /live-lab (only with `--live-voice`): the live voice proof of concept. Talk to the model, have it move one slider,
 * and read every event with its time, to judge the connection, the delay and the languages. See docs/live-voice-plan.md.
@@ -101,6 +101,5 @@ mute.addEventListener("click", () => {
 });
 slider.addEventListener("input", showValue);
 showValue();
-//#endregion
 
 //# sourceMappingURL=live-lab.js.map

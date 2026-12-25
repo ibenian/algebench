@@ -25,6 +25,12 @@
           "type": "string",
           "description": "Lesson title displayed in the UI header. Example: \"Eigenvalues & Eigenvectors\"."
         },
+        "import-visual": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/visualTemplate" },
+          "uniqueItems": true,
+          "description": "Built-in visual templates available to scenes with matching elements, e.g. [\"habitats/rotating-drum\"]. Omit or use an empty list for Scientific only."
+        },
         "import": {
           "type": "array",
           "items": {
@@ -88,6 +94,16 @@
       },
       "additionalProperties": false
     },
+    "visualBindings": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 },
+      "description": "Map visual roles to scene element IDs, e.g. {\"person_walk\": \"astronaut\"}. Omitted roles use their own names as IDs."
+    },
+    "visualTemplate": {
+      "type": "string",
+      "enum": ["habitats/rotating-drum"],
+      "description": "Optional built-in visual template name. Use habitats/rotating-drum for a Z-axis drum with hull_shell and strut_e_top. Scientific remains the default. Omit to load no visual package."
+    },
     "singleSceneFormat": {
       "type": "object",
       "description": "Single-scene format with top-level 'elements' (no 'scenes' array).",
@@ -111,6 +127,12 @@
         "prompt": {
           "type": "string",
           "description": "System prompt for the AI chat tutor in this scene."
+        },
+        "import-visual": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/visualTemplate" },
+          "uniqueItems": true,
+          "description": "Built-in visual templates available to scenes with matching elements, e.g. [\"habitats/rotating-drum\"]. Omit or use an empty list for Scientific only."
         },
         "import": {
           "type": "array",
@@ -167,6 +189,10 @@
         "data": {
           "$ref": "#/$defs/dataTable",
           "description": "Data tables accessible via dataTable() in expressions: dataTable('t', row, 'col') for one value, dataTable('t', 'col') for a column as a list."
+        },
+        "visualBindings": {
+          "$ref": "#/$defs/visualBindings",
+          "description": "Override default visual element IDs for this scene."
         },
         "starfield": {
           "$ref": "#/$defs/starfield",
@@ -253,6 +279,10 @@
         "data": {
           "$ref": "#/$defs/dataTable",
           "description": "Scene-level data tables. Override lesson-level tables with the same name."
+        },
+        "visualBindings": {
+          "$ref": "#/$defs/visualBindings",
+          "description": "Override default visual element IDs for this scene."
         },
         "starfield": {
           "$ref": "#/$defs/starfield",

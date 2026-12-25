@@ -1,6 +1,6 @@
-import { n as ExpertError, r as invokeExpert, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
 import { R as USER_ICON, a as wireThemeToggle, c as AI_ICON, d as CODE_ICON, n as applyTheme, o as validateProofData, r as initialTheme, s as ProofAnimator, u as BRACES_ICON } from "./theme.js";
-//#region src/proof-edit-tool.ts
+import { n as ExpertError, r as invokeExpert, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
+// src/proof-edit-tool.ts
 var UNDO_WORD = /^\s*(undo|revert)\s*$/i;
 var UNDO_MAX = 20;
 var VARIANT_LABELS = {
@@ -345,8 +345,7 @@ function formatBytes(n) {
 	if (n < 1e6) return `${(n / 1e3).toFixed(1)} KB`;
 	return `${(n / 1e6).toFixed(2)} MB`;
 }
-//#endregion
-//#region src/prove.ts
+// src/prove.ts
 var ID_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\/[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 var params = () => new URLSearchParams(location.search);
 /** Paint the on-load theme (?theme= > saved preference > dark). Theme helpers
@@ -1933,6 +1932,5 @@ async function main() {
 	applyDeriveDraft();
 }
 main();
-//#endregion
 
 //# sourceMappingURL=prove.js.map

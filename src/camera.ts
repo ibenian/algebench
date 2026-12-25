@@ -1744,6 +1744,7 @@ export function initMathBox(): void {
     function updateLoop() {
         cameraState.animationFrameId = requestAnimationFrame(updateLoop);
         const nowMs = performance.now();
+        state.visualTime = nowMs;
         runAnimUpdaters(nowMs);
         if (cameraState.cameraExprState) {
             updateExprCamera();

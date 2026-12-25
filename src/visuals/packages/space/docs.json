@@ -1,0 +1,12 @@
+{
+  "name": "space",
+  "description": "Procedural orbital backgrounds for visual templates.",
+  "components": {
+    "orbitalSky": {
+      "description": "Render a distant star field, Earth and Sun using the active camera and the shared Settings light. The viewer supplies a world-space directional light.",
+      "usage": "Use orbitalSky().texture as the background. Call update(renderer, camera, light, width, height) with drawing-buffer pixels and dispose() on lesson unload.",
+      "lighting": "The visual scene mirrors the direction, colour and intensity of mainDirLight. The same direction locates the Sun and lights Earth.",
+      "assumptions": "Earth has a fixed illustrative direction and angular radius of about 33 degrees. There is no orbital motion or translation parallax. Orthographic diagrams retain a perspective sky."
+    }
+  }
+}

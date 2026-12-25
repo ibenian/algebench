@@ -1,4 +1,4 @@
-//#region src/icons.ts
+// src/icons.ts
 /** { } View proof JSON. */
 var BRACES_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1\"/><path d=\"M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1\"/></svg>";
 /** < > Get embed script. */
@@ -77,8 +77,7 @@ var RECIPE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"
 var ILLUSTRATION_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8.5\" y=\"2.5\" width=\"7\" height=\"5.5\" rx=\"1\"/><rect x=\"2.5\" y=\"16\" width=\"7\" height=\"5.5\" rx=\"1\"/><rect x=\"14.5\" y=\"16\" width=\"7\" height=\"5.5\" rx=\"1\"/><path d=\"M12 8v4M6 16v-4h12v4\"/></svg>";
 /** Reading aloud: the notebook's speakers, the Learning Plan's AI guide and the tour's narration. */
 var SPEAKER_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z\"/></svg>";
-//#endregion
-//#region src/proof-animation/proof-animation.ts
+// src/proof-animation/proof-animation.ts
 var EASE = "cubic-bezier(0.42, 0, 0.58, 1)";
 var DECORATIONS = [".frac-line", ".sqrt svg"];
 var PAREN_RE = /^[()[\]|]$/;
@@ -2862,8 +2861,7 @@ var ProofAnimator = class {
 		else el.removeAttribute("data-tip");
 	}
 };
-//#endregion
-//#region src/proof-animation/validate-proof.ts
+// src/proof-animation/validate-proof.ts
 var MAX_STEPS = 300;
 var MAX_TERMS = 2e3;
 var MAX_STR = 5e4;
@@ -3006,8 +3004,7 @@ function validateProofData(data) {
 	if (dl) out.deeplink = dl;
 	return out;
 }
-//#endregion
-//#region src/theme.ts
+// src/theme.ts
 var THEMES = /* @__PURE__ */ new Set([
 	"dark",
 	"light",
@@ -3067,7 +3064,6 @@ function wireThemeToggle(btn, { key = THEME_KEY, onChange } = {}) {
 	});
 	return paint;
 }
-//#endregion
 export { PLAY_ICON as A, WINDOW_DOCK_ICON as B, KG_ICON as C, PAUSE_ICON as D, NEXT_ICON as E, SPEAKER_SVG as F, WINDOW_FULLSCREEN_ICON as H, TRASH_ICON as I, UNDOCK_ICON as L, RECIPE_ICON as M, SHARE_VIEW_ICON as N, PIN_ICON as O, SPEAKER_ICON as P, USER_ICON as R, INVITE_ICON as S, MORE_ICON as T, WINDOW_POPUP_ICON as U, WINDOW_EXIT_FULLSCREEN_ICON as V, FULLSCREEN_ICON as _, wireThemeToggle as a, GOTO_ICON as b, AI_ICON as c, CODE_ICON as d, COPIED_ICON as f, FIRST_ICON as g, DOCK_LEFT_ICON as h, persistTheme as i, PREV_ICON as j, PLAN_ICON as k, ANGLE_LOCK_ICON as l, DOCK_BOTTOM_ICON as m, applyTheme as n, validateProofData as o, COPY_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, FUNCTION_ANALYSIS_ICON as v, LAST_ICON as w, ILLUSTRATION_ICON as x, GEAR_ICON as y, WINDOW_CLOSE_ICON as z };
 
 //# sourceMappingURL=theme.js.map

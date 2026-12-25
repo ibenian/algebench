@@ -1,4 +1,4 @@
-//#region src/live-voice/speech-parts.ts
+// src/live-voice/speech-parts.ts
 /** The spoken parts of a recording, the silence between them left out, so that what was said is passed on without the wait. */
 var WINDOW_S = .03;
 /** Louder than this is speech: the microphone's own noise and echo suppression leave the rest quieter. */
@@ -34,8 +34,7 @@ function speechParts(samples, rate) {
 	}
 	return out;
 }
-//#endregion
-//#region src/live-voice/held-mic.ts
+// src/live-voice/held-mic.ts
 /**
 * The microphone as the model hears it. While the app itself speaks (the chat's answer, the presenter) it is held: the
 * model hears silence, and what the learner says is recorded in the page. Once the app is done the model is given that
@@ -246,8 +245,7 @@ var HeldMic = class {
 		return this.held ? Math.round((this.ctx.currentTime - from) * this.ctx.sampleRate) : speech.length;
 	}
 };
-//#endregion
-//#region src/live-voice/tool-calls.ts
+// src/live-voice/tool-calls.ts
 /** A call's arguments, sent as an object or as its JSON. Null when they are neither. */
 function parseArgs(raw) {
 	let args = raw ?? {};
@@ -288,8 +286,7 @@ async function answerToolCall(event, handlers) {
 		return answer({ error: e instanceof Error ? e.message : String(e) }, true);
 	}
 }
-//#endregion
-//#region src/live-voice/live-client.ts
+// src/live-voice/live-client.ts
 /**
 * A live voice session with Gemini Live Duplex, from the browser to Google over WebRTC: the microphone and the model's
 * voice as audio tracks, everything else as JSON on the `events` data channel. Plain fetch and RTCPeerConnection, no SDK.
@@ -510,7 +507,6 @@ var LiveClient = class {
 		this.options.onState?.(state, reason);
 	}
 };
-//#endregion
 export { isToolCall as n, parseArgs as r, LiveClient as t };
 
 //# sourceMappingURL=live-client.js.map

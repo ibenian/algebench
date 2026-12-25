@@ -1,4 +1,4 @@
-//#region src/embed-resizer.ts
+// src/embed-resizer.ts
 (function() {
 	function embeds() {
 		return document.querySelectorAll("iframe[data-algebench-embed]");
@@ -21,6 +21,5 @@
 	if (document.readyState === "complete") request();
 	else window.addEventListener("load", request);
 })();
-//#endregion
 
 //# sourceMappingURL=embed-resizer.js.map

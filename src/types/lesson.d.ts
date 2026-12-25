@@ -14,6 +14,10 @@
  */
 export type AlgeBenchLesson = LessonFormat | SingleSceneFormat;
 /**
+ * Optional built-in visual template name. Use habitats/rotating-drum for a Z-axis drum with hull_shell and strut_e_top. Scientific remains the default. Omit to load no visual package.
+ */
+export type VisualTemplate = 'habitats/rotating-drum';
+/**
  * Axis ranges as [[xMin,xMax],[yMin,yMax],[zMin,zMax]]. Default: [[-5,5],[-5,5],[-5,5]].
  *
  * @minItems 3
@@ -1868,6 +1872,10 @@ export interface LessonFormat {
    */
   title: string;
   /**
+   * Built-in visual templates available to scenes with matching elements, e.g. ["habitats/rotating-drum"]. Omit or use an empty list for Scientific only.
+   */
+  'import-visual'?: VisualTemplate[];
+  /**
    * Domain library names to import from static/domains/<name>/index.js. These register additional math functions available in expressions. Example: ["astrodynamics"].
    */
   import?: string[];
@@ -2233,6 +2241,7 @@ export interface Scene {
    */
   functions?: SceneFunction[];
   data?: DataTable1;
+  visualBindings?: VisualBindings;
   starfield?: Starfield;
   /**
    * Base scene elements rendered when the scene loads (before any steps).
@@ -2343,6 +2352,12 @@ export interface DataTable1 {
     | {
         [k: string]: unknown;
       };
+}
+/**
+ * Override default visual element IDs for this scene.
+ */
+export interface VisualBindings {
+  [k: string]: string;
 }
 /**
  * Background starfield configuration for space-themed scenes.
@@ -6439,6 +6454,10 @@ export interface SingleSceneFormat {
    */
   prompt?: string;
   /**
+   * Built-in visual templates available to scenes with matching elements, e.g. ["habitats/rotating-drum"]. Omit or use an empty list for Scientific only.
+   */
+  'import-visual'?: VisualTemplate[];
+  /**
    * Domain library names to import.
    */
   import?: string[];
@@ -6467,6 +6486,7 @@ export interface SingleSceneFormat {
    */
   functions?: SceneFunction[];
   data?: DataTable2;
+  visualBindings?: VisualBindings1;
   starfield?: Starfield1;
   /**
    * Base scene elements rendered on load.
@@ -6506,6 +6526,12 @@ export interface DataTable2 {
     | {
         [k: string]: unknown;
       };
+}
+/**
+ * Override default visual element IDs for this scene.
+ */
+export interface VisualBindings1 {
+  [k: string]: string;
 }
 /**
  * Background starfield configuration.
