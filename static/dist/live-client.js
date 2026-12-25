@@ -2,6 +2,22 @@
 var live = /* @__PURE__ */ new Map();
 var modelVolume = 1;
 var changed = null;
+var MIC_KEY = "algebenchRecordMic";
+/** Whether the learner's microphone is recorded: their choice, kept, and yes until they say no. */
+function recordsMic() {
+	try {
+		return localStorage.getItem(MIC_KEY) !== "off";
+	} catch {
+		return true;
+	}
+}
+/** Takes effect at once, also in a recording under way. The live voice hears them either way. */
+function setRecordMic(on) {
+	try {
+		localStorage.setItem(MIC_KEY, on ? "on" : "off");
+	} catch {}
+	changed?.();
+}
 /** A live voice session has this voice (LiveClient), or no longer has it. */
 function setLiveVoice(who, stream) {
 	if (stream) live.set(who, stream);
@@ -47,7 +63,7 @@ function startRecordingAudio(app) {
 	};
 	const update = () => {
 		for (const [name, stream] of Object.entries(app)) put(`app ${name}`, stream());
-		put("learner", live.get("learner") ?? null);
+		put("learner", recordsMic() ? live.get("learner") ?? null : null);
 		put("model", live.get("model") ?? null, modelVolume);
 	};
 	update();
@@ -578,6 +594,6 @@ var LiveClient = class {
 		this.options.onState?.(state, reason);
 	}
 };
-export { startRecordingAudio as i, isToolCall as n, parseArgs as r, LiveClient as t };
+export { setRecordMic as a, recordsMic as i, isToolCall as n, startRecordingAudio as o, parseArgs as r, LiveClient as t };
 
 //# sourceMappingURL=live-client.js.map

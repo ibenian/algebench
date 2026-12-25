@@ -1,12 +1,14 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { setLiveVoice, setLiveVolume, startRecordingAudio, type RecordingAudio } from '/recording-audio.js';
+import { recordsMic, setLiveVoice, setLiveVolume, setRecordMic, startRecordingAudio, type RecordingAudio } from '/recording-audio.js';
 
 // What reaches the recording: each stream's name with its volume.
 let heard: Map<object, { name: string; gain: { value: number } }>, closed: boolean, recording: RecordingAudio | null = null;
 const stream = (name: string) => ({ name }) as unknown as MediaStream;
 const now = () => [...heard.values()].map(h => `${h.name}:${h.gain.value}`).sort();
 
+const kept = new Map<string, string>();
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } } });
 Object.assign(globalThis, {
     AudioContext: class {
         createMediaStreamDestination() { return { stream: { getAudioTracks: () => ['mixed'] } }; }
@@ -23,7 +25,7 @@ Object.assign(globalThis, {
 
 beforeEach(() => {
     recording?.stop();recording = null;
-    heard = new Map();closed = false;
+    kept.clear();heard = new Map();closed = false;
     setLiveVoice('learner', null);setLiveVoice('model', null);setLiveVolume(1);
 });
 
@@ -42,6 +44,20 @@ test('a session that starts and ends while it records is in it from then until t
     assert.deepEqual(now(), ['mic:1', 'model:0'], 'silenced in the page, silent in the recording');
     setLiveVoice('learner', null);setLiveVoice('model', null);
     assert.deepEqual(now(), []);
+});
+
+test('the learner can leave their microphone out, also while it records', () => {
+    assert.ok(recordsMic());
+    setLiveVoice('learner', stream('mic'));setLiveVoice('model', stream('model'));
+    recording = startRecordingAudio({});
+    setRecordMic(false);
+    assert.deepEqual(now(), ['model:1']);
+    setRecordMic(true);
+    assert.deepEqual(now(), ['mic:1', 'model:1']);
+    setRecordMic(false);
+    recording.stop();heard.clear();
+    recording = startRecordingAudio({});
+    assert.deepEqual(now(), ['model:1'], 'kept for the next recording');
 });
 
 test('the app\'s speech is picked up once it first speaks', t => {

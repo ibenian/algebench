@@ -4,7 +4,7 @@
  *
  * Each is taken from its source, never from the shared tab's sound: the browser cancels echo and noise in that, and the
  * live voice can go missing from it. The learner's microphone is recorded while Live Voice has it open, and only then
- * (nothing here opens a microphone), silent while it is muted there.
+ * (nothing here opens a microphone), silent while it is muted there, and left out when they choose so (setRecordMic).
  */
 
 export type LiveSpeaker = 'learner' | 'model';
@@ -12,6 +12,19 @@ export type LiveSpeaker = 'learner' | 'model';
 const live = new Map<LiveSpeaker, MediaStream>();
 let modelVolume = 1;
 let changed: (() => void) | null = null;
+
+const MIC_KEY = 'algebenchRecordMic';
+
+/** Whether the learner's microphone is recorded: their choice, kept, and yes until they say no. */
+export function recordsMic(): boolean {
+    try { return localStorage.getItem(MIC_KEY) !== 'off'; } catch { return true; }
+}
+
+/** Takes effect at once, also in a recording under way. The live voice hears them either way. */
+export function setRecordMic(on: boolean): void {
+    try { localStorage.setItem(MIC_KEY, on ? 'on' : 'off'); } catch { /* not saved */ }
+    changed?.();
+}
 
 /** A live voice session has this voice (LiveClient), or no longer has it. */
 export function setLiveVoice(who: LiveSpeaker, stream: MediaStream | null): void {
@@ -59,7 +72,7 @@ export function startRecordingAudio(app: Readonly<Record<string, () => MediaStre
     };
     const update = () => {
         for (const [name, stream] of Object.entries(app)) put(`app ${name}`, stream());
-        put('learner', live.get('learner') ?? null);
+        put('learner', recordsMic() ? live.get('learner') ?? null : null);
         put('model', live.get('model') ?? null, modelVolume);
     };
     update();

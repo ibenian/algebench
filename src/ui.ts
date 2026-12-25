@@ -8,7 +8,7 @@ import { loadLesson, loadScene, stopAutoPlay, showSceneDockScenesTab } from '/sc
 import { parseViewState } from '/view-state.js';
 import type { LessonSpec } from '/scene-loader.js';
 import { chimeStream } from '/chime.js';
-import { startRecordingAudio, type RecordingAudio } from '/recording-audio.js';
+import { recordsMic, setRecordMic, startRecordingAudio, type RecordingAudio } from '/recording-audio.js';
 import { LessonPicker, builtinIdFromPath } from '/lesson-picker.js';
 import type { LessonSummary } from '/lesson-picker.js';
 
@@ -451,7 +451,21 @@ function cleanupVideoRecording(): void {
     }
 }
 
+function updateRecordMicUI(): void {
+    const on = recordsMic();
+    const option = document.getElementById('record-mic-option') as HTMLInputElement | null;
+    if (option) option.checked = on;
+    const btn = document.getElementById('btn-record-mic');
+    if (!btn) return;
+    btn.hidden = state.videoRecorder?.state !== 'recording';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.title = on ? 'Your microphone is recorded while Live Voice is on. Click to leave it out'
+        : 'Your microphone is left out of the recording. Click to include it';
+    btn.setAttribute('aria-label', 'Record my microphone');
+}
+
 function updateVideoRecordButtonUI(): void {
+    updateRecordMicUI();
     const btn = document.getElementById('btn-video-record');
     if (!btn) return;
     updateVideoExportFormatUI();
@@ -460,7 +474,7 @@ function updateVideoRecordButtonUI(): void {
         btn.title = 'Stop recording';
     } else {
         btn.classList.remove('active');
-        btn.title = 'Record current tab video with its speech, and with Live Voice both sides of the conversation (your microphone too)';
+        btn.title = 'Record current tab video with its speech, and with Live Voice both sides of the conversation';
     }
 }
 
@@ -566,6 +580,11 @@ export function setupVideoExportControls(): void {
             await startVideoExport();
         });
     });
+
+    menu.querySelector('.toolbar-menu-check')?.addEventListener('click', e => { e.stopPropagation(); });   // the menu stays open
+    const chooseMic = (on: boolean) => { setRecordMic(on); updateRecordMicUI(); };
+    document.getElementById('record-mic-option')?.addEventListener('change', e => { chooseMic((e.target as HTMLInputElement).checked); });
+    document.getElementById('btn-record-mic')?.addEventListener('click', () => { chooseMic(!recordsMic()); });
 
     document.addEventListener('click', () => {
         menu.classList.remove('open');

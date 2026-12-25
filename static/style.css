@@ -297,6 +297,19 @@ html, body {
     background: color-mix(in srgb, var(--accent-color) 22%, transparent);
 }
 
+/* The recording's microphone: a choice in the Record menu, and a button beside it while it records. */
+.toolbar-menu-check {
+    display: flex; align-items: center; gap: 7px;
+    margin-top: 4px; padding: 8px 16px 6px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-color); font-size: 0.85em; white-space: nowrap; cursor: pointer;
+}
+.toolbar-menu-check input { margin: 0; accent-color: var(--accent-color); }
+#btn-record-mic[hidden] { display: none; }
+#btn-record-mic svg { display: block; }
+#btn-record-mic[aria-pressed="true"] .mic-off { display: none; }
+#btn-record-mic[aria-pressed="false"] { opacity: .6; }
+
 #btn-show-json {
     font-family: var(--font-mono);
     font-weight: bold;

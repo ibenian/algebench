@@ -1,6 +1,6 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
 import { A as PLAY_ICON, B as WINDOW_DOCK_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, H as WINDOW_FULLSCREEN_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_POPUP_ICON, V as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_CLOSE_ICON } from "./theme.js";
-import { i as startRecordingAudio, n as isToolCall, r as parseArgs, t as LiveClient } from "./live-client.js";
+import { a as setRecordMic, i as recordsMic, n as isToolCall, o as startRecordingAudio, r as parseArgs, t as LiveClient } from "./live-client.js";
 // \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -53605,7 +53605,19 @@ function cleanupVideoRecording() {
 		state.videoRecordingStream = null;
 	}
 }
+function updateRecordMicUI() {
+	const on = recordsMic();
+	const option = document.getElementById("record-mic-option");
+	if (option) option.checked = on;
+	const btn = document.getElementById("btn-record-mic");
+	if (!btn) return;
+	btn.hidden = state.videoRecorder?.state !== "recording";
+	btn.setAttribute("aria-pressed", String(on));
+	btn.title = on ? "Your microphone is recorded while Live Voice is on. Click to leave it out" : "Your microphone is left out of the recording. Click to include it";
+	btn.setAttribute("aria-label", "Record my microphone");
+}
 function updateVideoRecordButtonUI() {
+	updateRecordMicUI();
 	const btn = document.getElementById("btn-video-record");
 	if (!btn) return;
 	updateVideoExportFormatUI();
@@ -53614,7 +53626,7 @@ function updateVideoRecordButtonUI() {
 		btn.title = "Stop recording";
 	} else {
 		btn.classList.remove("active");
-		btn.title = "Record current tab video with its speech, and with Live Voice both sides of the conversation (your microphone too)";
+		btn.title = "Record current tab video with its speech, and with Live Voice both sides of the conversation";
 	}
 }
 async function startVideoExport() {
@@ -53702,6 +53714,19 @@ function setupVideoExportControls() {
 			menu.classList.remove("open");
 			await startVideoExport();
 		});
+	});
+	menu.querySelector(".toolbar-menu-check")?.addEventListener("click", (e) => {
+		e.stopPropagation();
+	});
+	const chooseMic = (on) => {
+		setRecordMic(on);
+		updateRecordMicUI();
+	};
+	document.getElementById("record-mic-option")?.addEventListener("change", (e) => {
+		chooseMic(e.target.checked);
+	});
+	document.getElementById("btn-record-mic")?.addEventListener("click", () => {
+		chooseMic(!recordsMic());
 	});
 	document.addEventListener("click", () => {
 		menu.classList.remove("open");

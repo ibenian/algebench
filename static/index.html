@@ -48,7 +48,7 @@
         <div id="toolbar">
             <button class="tb-btn" id="btn-show-json" title="Show current scene JSON">{ }</button>
             <div id="video-export-format-dropdown" class="toolbar-dropdown">
-                <button class="tb-btn tb-btn-split" id="btn-video-record" title="Record current tab video with its speech, and with Live Voice both sides of the conversation (your microphone too)">
+                <button class="tb-btn tb-btn-split" id="btn-video-record" title="Record current tab video with its speech, and with Live Voice both sides of the conversation">
                     <span>Record <span id="video-export-format-label">(Auto)</span></span>
                     <span class="tb-btn-caret">&#9662;</span>
                 </button>
@@ -56,8 +56,10 @@
                     <button class="toolbar-menu-item" type="button" data-format="auto">Auto</button>
                     <button class="toolbar-menu-item" type="button" data-format="webm">WebM</button>
                     <button class="toolbar-menu-item" type="button" data-format="mp4">MP4</button>
+                    <label class="toolbar-menu-check" title="With Live Voice on, what you say is in the recording too"><input type="checkbox" id="record-mic-option"> Include my microphone</label>
                 </div>
             </div>
+            <button class="tb-btn icon-only" id="btn-record-mic" type="button" hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5.8" y="1.5" width="4.4" height="7.5" rx="2.2" fill="currentColor" stroke="none"/><path d="M3.3 7.5a4.7 4.7 0 009.4 0M8 12.2v2.3"/><path class="mic-off" d="M2 2l12 12"/></svg></button>
             <button class="tb-btn" id="btn-theme" title="Switch theme">&#9790;</button>
             <div id="explain-toggle" title="Toggle explanation panel (E)">&#9776;</div>
         </div>
