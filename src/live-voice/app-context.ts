@@ -64,9 +64,9 @@ export function sceneStatus(ctx: AlgeBenchChatContext): Record<string, unknown> 
             about: clip(st.description, STEP_MAX), adds: names(ctx.currentScene?.steps?.[i]?.add),
         })),
         viewport_buttons: typeof document === 'undefined' ? undefined : viewportButtons(),
-        sliders, camera_views: views?.map(v => v.name) ?? rt.cameraViews,
+        sliders, '3d_camera_views': views?.map(v => v.name) ?? rt.cameraViews,
         angle_lock: typeof document === 'undefined' ? undefined : angleLock(),
-        active_camera: views?.find(v => v.button.classList.contains('active'))?.name,
+        active_3d_camera: views?.find(v => v.button.classList.contains('active'))?.name,
         visible: rt.visibleElements?.slice(0, 30).map(e => clip(e.label, 60)),
         values_on_screen: rt.screenValues?.slice(0, 20).map(v => clip(v, 120)),
         ...runStatus(ctx),
@@ -102,11 +102,11 @@ export function screenStatus(ctx: AlgeBenchChatContext, looking = ''): Record<st
 /** The lesson as the session starts with it. */
 export function lessonText(ctx: AlgeBenchChatContext): string {
     if (focusTarget() === 'typealong') return clip(JSON.stringify({ attention: focusStatus(ctx) }), LESSON_MAX);
-    const { camera_views, active_camera, angle_lock, viewport_buttons, ...scene } = sceneStatus(ctx);
-    if (!ctx.lessonTitle && !ctx.sceneTree?.length && !camera_views) return '';
+    const { '3d_camera_views': views, active_3d_camera, angle_lock, viewport_buttons, ...scene } = sceneStatus(ctx);
+    if (!ctx.lessonTitle && !ctx.sceneTree?.length && !views) return '';
     // Keep the current camera choices before a potentially very long outline.
     const { attention, ...screen } = screenStatus(ctx);
-    const cameras = JSON.stringify({ attention, camera_views, active_camera, angle_lock, viewport_buttons });
+    const cameras = JSON.stringify({ attention, '3d_camera_views': views, active_3d_camera, angle_lock, viewport_buttons });
     return clip(`${ctx.lessonTitle ?? 'Untitled lesson'}\n${cameras}\n\n${outline(ctx)}\n\nNow, as the session starts:\n${JSON.stringify({ ...scene, ...screen })}`, LESSON_MAX);
 }
 

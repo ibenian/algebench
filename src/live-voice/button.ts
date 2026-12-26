@@ -579,9 +579,9 @@ export function setupLiveVoice(): void {
         if (session !== watch || state !== 'live') throw new Error('Session ended.');
         if (frames === 2 && (target === 'typealong' || target !== focusTarget())) return '';
         const snapshot = view(), code = receipt.nextCode();
-        const box = zoom && zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : undefined);
-        const { jpeg, source: of } = await scenePicture(target, code, box);
-        const source = zoom ? `${of} · ${zoom.area}, ${Math.round(1 / box!.w)}× closer` : of;
+        const part = zoom && ('thing' in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : undefined));
+        const { jpeg, source: of, box } = await scenePicture(target, code, part);
+        const source = !zoom ? of : 'thing' in zoom ? `${of} · ${zoom.thing.slice(0, 60)}` : `${of} · ${zoom.area}, ${Math.round(1 / box!.w)}× closer`;
         for (let i = 0; i < frames; i++) {
             const wait = nextFrameAt - Date.now();
             if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));

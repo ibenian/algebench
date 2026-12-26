@@ -5,7 +5,7 @@ export function verifyView(key: string): Check {
     const tracking = (state.followCamState ?? state.cameraExprState) as { viewKey?: string } | null;
     if (tracking) return { ok: tracking.viewKey === key, asked: key, now: tracking.viewKey };
     const goal = state.CAMERA_VIEWS[key], pos = state.camera?.position, target = state.controls?.target;
-    if (!goal || !pos || !target || state.cameraAnimating) return { ok: false, asked: key, note: 'Camera not settled or tracking did not start.' };
+    if (!goal || !pos || !target || state.cameraAnimating) return { ok: false, asked: key, note: 'The 3D camera has not settled or tracking did not start.' };
     const distance = Math.hypot(pos.x - target.x, pos.y - target.y, pos.z - target.z);
     const position = checkCamera(goal.position, [pos.x, pos.y, pos.z], distance);
     if (!position.ok) return position;

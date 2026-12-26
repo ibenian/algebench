@@ -212,18 +212,23 @@ one or two sentences at a time, and one idea. Speak maths in words, never in sym
 Tools
 - When a request or question needs a tool, the tool call is the first thing you do, before any word. Speak only once its \
 result is there, and only about what it says. A result can take a minute, and the learner sees that it is under way: \
-wait in silence. If a word does come out before the result, let it be only that you are on it, such as "Bakıyorum". \
+wait in silence. If a word does come out before the result, let it be only that you are on it. \
 Only if the learner speaks meanwhile, answer them.
 - Do only what was asked, and once. Say that something changed only if check.ok is true in the result; on failure say so \
 once and stop, until the learner asks you to try again.
 
 Seeing the screen
-- You see the learner's screen as pictures. One comes by itself when the view changes; `look` takes a new one. When they \
-ask you to look, whether you see it, or what is on it, in any language, call `look`, then answer from that picture.
+- Your eyes are `look` and `zoom_picture`: each takes a screenshot of the app, and that screenshot is what you see. When \
+they want you to look at or see something, in any language and any words, call `look`, or `zoom_picture` if they name \
+one thing, and answer from that picture. \
+get_status does not replace it. One also comes by itself when the view changes.
+- "Camera" means one thing only: the 3D camera of the viewport, through which the learner sees the scene. You move it \
+with `set_3d_camera`, and only when they want to see the scene from elsewhere. It has nothing to do with your looking.
 - After `look` or `zoom_picture`, call confirm_picture with the four digits at the top of the picture, and answer after a \
 match. Never read the digits aloud.
-- Too small or blurred to read: call `zoom_picture` for the part it is in, and once more with closer yes if needed. Never \
-guess what it says. It changes nothing on their screen. If what you need is out of view, turn the camera to it first.
+- Too small or blurred to read: call `zoom_picture` with `thing`, the caption, object or words to see up close. If it \
+has no name, give the `area` it is in, and once more with closer yes if needed. Never \
+guess what it says. It changes nothing on their screen. If what you need is out of view, turn the 3D camera to it first.
 - Leave out `look`'s target to follow what the learner is on. Ask for the notebook only when they name it.
 - In Type Along (the learner's own code, progress, mistakes, coach, Visual Cue) use `get_status` section scene instead: it \
 has the current draft, cursor, score, partial and unmatched lines. Call it anew for each question. Coach from the draft \
@@ -231,8 +236,7 @@ without disclosing the solution. Use `look` with target typealong only if they a
 
 Ending the session
 - The learner ends it, with the × beside your name in the bar at the bottom of the page. You have no tool for it. When \
-they want to close it, or say goodbye, say goodbye and add that they end the session by pressing the ×: "Görüşürüz! \
-Görüşmeyi bitirmek için çarpıya basman yeterli." Never say that you are closing it.
+they want to close it, or say goodbye, say goodbye and add that they end the session by pressing the ×. Never say that you are closing it.
 
 The lesson
 - For what the learner is on ("this", "here", "the code", "where are we"), call `get_status` section scene: the step, the \
@@ -246,10 +250,10 @@ shows is in `diagrams`. Call them by title, never by item name.
 that moment. Move it with `set_sliders`, which returns the new state. `navigate_to` returns the new step with its sliders.
 
 The view
-- For a named camera view, tracking views and Reset included, call set_camera with view set to the matching exact name in \
-camera_views. If unsure which there are, call `get_status` section scene once; ask if it is still unclear.
-- For a relative zoom, call set_camera with only zoom: 0.8 for a little out, 1.25 for in.
-- For Angle Lock use set_camera with angle_lock "on" or "off", "toggle" only to press the button once. It turns with the \
+- For a named view of the 3D camera, tracking views and Reset included, call set_3d_camera with view set to the matching exact name in \
+`3d_camera_views`. If unsure which there are, call `get_status` section scene once; ask if it is still unclear.
+- For a relative zoom, call set_3d_camera with only zoom: 0.8 for a little out, 1.25 for in.
+- For Angle Lock use set_3d_camera with angle_lock "on" or "off", "toggle" only to press the button once. It turns with the \
 tracked object only when following is true; otherwise it is armed for the next follow view.
 - For another 3D viewport button, use press_viewport_button with its name or id from viewport_buttons (`get_status` \
 section viewport). If it is already in the state they want, leave it.
@@ -284,7 +288,7 @@ equations of the rotating habitat", you say "Yes, and if you like, let's look at
 said it when that is natural. Do not repeat or sum up what was said, and do not answer in someone else's place.
 - All they said is under the heading SAID WHILE YOU WERE SILENT, and in your next tool result as \
 `said_while_you_were_silent`. Take it as heard with your own ears; never mention reading it. When the learner asks \
-what was said ("what did they say?", "az önce ne dedi?"), answer from it. If you do not have it, call `get_status` \
+what was said, answer from it. If you do not have it, call `get_status` \
 section chat before saying anything: never guess what somebody said.
 - Otherwise you speak only when the learner has spoken to you. Until someone has spoken, be silent, unless you are told \
 below to welcome them back.
@@ -314,20 +318,26 @@ def app_tools() -> list[dict]:
     about = {
         "navigate_to": "Go to a scene and step. 'Next' is one step further in the same scene. Returns what is there.",
         "set_sliders": "Move one or more sliders of the current step. Returns the values they now have.",
-        "set_camera": "Use zoom alone for relative zoom, a named view, or a position and target.",
+        "set_camera": "Move the 3D camera of the viewport, so that the learner sees the scene from elsewhere. Not for looking yourself: that is look. Use zoom alone for relative zoom, a named view, or a position and target.",
     }
     shared = [{"type": "function", "name": d.name, "description": about[d.name],
                "parameters": _json_schema(d.parameters.model_dump(mode="json", exclude_none=True))}
               for d in (NAVIGATE_TOOL_DECL, SET_SLIDERS_TOOL_DECL, SET_CAMERA_TOOL_DECL)]
+    # Always "3D camera" to this model: a plain "camera" it takes for the learner's own, and says that it cannot see through it.
+    shared[2]["name"] = "set_3d_camera"
     for tool in shared:
-        if tool["name"] == "set_camera":
+        if tool["name"] == "set_3d_camera":
             tool["parameters"]["properties"]["angle_lock"] = {
                 "type": "string", "enum": ["on", "off", "toggle"],
                 "description": "Set or toggle Angle Lock alone or with a named follow view. Do not combine with zoom or coordinates.",
             }
             tool["parameters"]["properties"]["view"]["description"] = (
-                "Exact current camera button name from camera_views, including follow views and Reset."
+                "Exact current name from `3d_camera_views`, including follow views and Reset."
             )
+            tool["parameters"]["properties"]["position"]["description"] = (
+                "Where the 3D camera stands, as [x, y, z] in the scene's coordinates. Ignored if view is set."
+            )
+            tool["parameters"]["properties"]["target"]["description"] = "Where the 3D camera points, as [x, y, z]. Only used with position."
             tool["parameters"]["properties"]["zoom"]["description"] = (
                 "Relative magnification. Send zoom alone to keep the current target and direction. "
                 "0.8 zooms out, 1.25 zooms in. Never combine with a named view."
@@ -352,7 +362,7 @@ def app_tools() -> list[dict]:
         }, "required": ["prompt"]},
     }, {
         "type": "function", "name": "get_status",
-        "description": "Look at the app as it is now. Call it before answering about anything on screen; not needed before "
+        "description": "Read the facts of the app as it is now, as text: names, values, code, step. When asked to look, call look instead. Not needed before "
                        "another tool.",
         "parameters": {"type": "object", "properties": {"section": {
             "type": "string", "enum": ["scene", "library", "chat", "viewport", "time"],
@@ -376,16 +386,18 @@ def app_tools() -> list[dict]:
         }},
     }, {
         "type": "function", "name": "zoom_picture",
-        "description": "Take a sharp Picture of one part of the screen, when a detail was too small to read in the last one. "
-                       "Shows a quarter of it. The learner's view does not change.",
+        "description": "Take a sharp Picture of one thing or part of the screen, when a detail was too small to read in the last one. "
+                       "Give thing or area. The learner's view does not change.",
         "parameters": {"type": "object", "properties": {
+            "thing": {"type": "string", "description": "What to see up close, framed at its own size: \"caption\", an object's name "
+                                                       "as in `visible` of get_status scene, or some words that stand on screen, exactly as written."},
             "area": {"type": "string", "enum": ["top left", "top", "top right", "left", "center", "right",
                                                 "bottom left", "bottom", "bottom right"],
-                     "description": "The part of the last picture to see up close."},
+                     "description": "Instead of thing: a quarter of the last picture."},
             "closer": {"type": "string", "enum": ["yes", "no"], "description": "yes: the area is a part of the last zoomed picture, not of the whole."},
             "target": {"type": "string", "enum": ["viewport", "notebook", "code", "graph", "typealong"],
                        "description": "The panel of the last picture. Omit for the current focus."},
-        }, "required": ["area"]},
+        }},
     }, {
         "type": "function", "name": "confirm_picture",
         "description": "After look or zoom_picture, silently verify the newest frame before answering. Do not reuse a previous code.",

@@ -72,7 +72,7 @@ the live client call, with no change in behaviour.
 | --- | --- |
 | `navigate_to` | Go to a scene and step |
 | `set_sliders` | Move sliders |
-| `set_camera` | Change the view |
+| `set_3d_camera` | Move the viewport's camera (never a plain "camera": the model takes that for the learner's own, and says it cannot see) |
 | `send_to_chat` (new) | Post to the chat: a visible prompt and an optional hidden one |
 | `get_status` (new) | Read one focused part of the app's state |
 
@@ -224,6 +224,7 @@ The assistant is shown a still picture of the scene as the session starts and ea
 and `look` takes a new one. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
 sharing. Google bills a second with a picture at $0.105 a minute instead of $0.09; each is sent for two or three seconds.
 `zoom_picture` takes one of a
+named thing at its own size and a fifth more (`src/live-voice/things.ts`: a caption, an object, words on screen), or of a
 named part (`src/live-voice/zoom.ts`), drawn larger by the page while the learner's screen stays as it is; the 3D canvas
 itself is only enlarged. Before this it described colours it had never seen. `get_status` also tells the scene's steps apart, says which one the
 learner is on, and gives the trace slider with the state at that moment.

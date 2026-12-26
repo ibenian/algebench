@@ -2743,7 +2743,7 @@ function nearestCellEdge(corners, from) {
 // src/label-tooltip.ts
 var tip = null;
 var owner = null;
-var shown$1 = "";
+var shown$2 = "";
 var GRACE_MS = 300;
 var hideTimer$1;
 var switchTimer$1;
@@ -2764,7 +2764,7 @@ function element() {
 			if (tip?.classList.contains("code-doc-askable")) hideCode();
 		});
 		document.body.append(tip);
-		shown$1 = "";
+		shown$2 = "";
 	}
 	return tip;
 }
@@ -2778,11 +2778,11 @@ function renderInto(tex, el) {
 	else el.textContent = tex;
 }
 function render$1(tex) {
-	if (tex === shown$1) return;
+	if (tex === shown$2) return;
 	const el = element();
 	el.classList.remove("code-doc-tooltip", "code-doc-askable");
 	renderInto(tex, el);
-	shown$1 = tex;
+	shown$2 = tex;
 }
 function hide() {
 	owner = null;
@@ -2839,7 +2839,7 @@ function showCodeSymbolTooltip(anchor, tex, docHtml = null, ask = null, title = 
 		return;
 	}
 	const key = docHtml || ask ? `${tex ?? ""}\0${docHtml ?? ""}\0${ask?.key ?? ""}\0${title ?? ""}\0${menu?.key ?? ""}` : null;
-	if (lingers && key !== shown$1) {
+	if (lingers && key !== shown$2) {
 		if (!overTip) switchTimer$1 = setTimeout(() => {
 			switchTimer$1 = void 0;
 			if (!overTip) placeCode(anchor, tex, docHtml, ask, title, menu, key);
@@ -2854,7 +2854,7 @@ function placeCode(anchor, tex, docHtml, ask, title, menu, key) {
 	owner = null;
 	const el = element();
 	if (key !== null) {
-		if (key !== shown$1) {
+		if (key !== shown$2) {
 			el.replaceChildren();
 			if (tex) {
 				const math = document.createElement("div");
@@ -2874,7 +2874,7 @@ function placeCode(anchor, tex, docHtml, ask, title, menu, key) {
 			el.append(doc);
 			if (ask?.footer) el.append(ask.footer());
 			if (menu) el.append(menu.make());
-			shown$1 = key;
+			shown$2 = key;
 		}
 	} else render$1(tex);
 	const r = anchor.getBoundingClientRect();
@@ -24650,11 +24650,11 @@ var setVisualKeeper = (f) => {
 /** Who keeps what is asked for now. Read when asking: by the time the visual is made, the learner may have moved on. */
 var visualKeeper = () => keeperNow();
 var isObj$4 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-var objects = (v) => (Array.isArray(v) ? v : []).map((x, i) => [x, i]).filter((e) => isObj$4(e[0]));
+var objects$1 = (v) => (Array.isArray(v) ? v : []).map((x, i) => [x, i]).filter((e) => isObj$4(e[0]));
 /** A list entry's own segment: its id when that is the first with it, else its position. */
 function segments(list) {
 	const used = /* @__PURE__ */ new Set();
-	return objects(list).map(([entry, i]) => {
+	return objects$1(list).map(([entry, i]) => {
 		const own = typeof entry.id === "string" && entry.id && !used.has(entry.id) ? entry.id : "";
 		if (own) used.add(own);
 		return {
@@ -24676,7 +24676,7 @@ function lessonVisuals(lesson) {
 	};
 	const own = (at, of, names) => {
 		for (const name of names) add(`${at}/${name}`, of[name]);
-		for (const [d, i] of objects(of.illustrations)) add(`${at}/illustrations/${i}`, d);
+		for (const [d, i] of objects$1(of.illustrations)) add(`${at}/illustrations/${i}`, d);
 	};
 	const spec = isObj$4(lesson) ? lesson : {};
 	for (const sc of segments(spec.scenes)) for (const st of segments(sc.entry.steps)) own(`scenes/${sc.at}/steps/${st.at}`, st.entry, ["structure"]);
@@ -24708,7 +24708,7 @@ function notebookVisuals(notebook) {
 			for (const o of segments(q.options)) pair(`${at}/options/${o.at}`, o.entry.visual);
 		}
 		if (isObj$4(e)) pair(`${at}/evaluation`, e.visual);
-		for (const a of segments(objects(c.entry.attempts).map(([x]) => x.evaluation))) pair(`${at}/attempts/${a.at}`, a.entry.visual);
+		for (const a of segments(objects$1(c.entry.attempts).map(([x]) => x.evaluation))) pair(`${at}/attempts/${a.at}`, a.entry.visual);
 	}
 	return out;
 }
@@ -27693,7 +27693,7 @@ var addressesOf = (n) => [...n.addresses].filter(([k, v]) => k === v).map(([k]) 
 /** What can be referred to on its own, and so revealed (Visual Cue): every address, and every connection. */
 var elementIds = (n) => [...addressesOf(n), ...n.connections.keys()];
 // src/structure/geometry.ts
-var union = (a, b) => {
+var union$1 = (a, b) => {
 	if (!a) return { ...b };
 	const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
 	return {
@@ -28471,13 +28471,13 @@ function shiftPrim(p, dx, dy) {
 }
 function primBounds(prims, measure = estimateMeasure) {
 	let b = null;
-	for (const p of prims) if (p.t === "circle") b = union(b, {
+	for (const p of prims) if (p.t === "circle") b = union$1(b, {
 		x: p.cx - p.r,
 		y: p.cy - p.r,
 		w: 2 * p.r,
 		h: 2 * p.r
 	});
-	else if (p.t === "path") for (const q of p.pts) b = union(b, {
+	else if (p.t === "path") for (const q of p.pts) b = union$1(b, {
 		x: q.x,
 		y: q.y,
 		w: 0,
@@ -28485,13 +28485,13 @@ function primBounds(prims, measure = estimateMeasure) {
 	});
 	else if (p.t === "text") {
 		const w = measure.text(p.text, p.size), x = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x;
-		b = union(b, {
+		b = union$1(b, {
 			x,
 			y: p.y - p.size * .65,
 			w,
 			h: p.size * 1.3
 		});
-	} else b = union(b, p);
+	} else b = union$1(b, p);
 	return b;
 }
 /** The anchor of a shape's whole box (its label and note too), kept while laying out and dropped from the result. */
@@ -30872,7 +30872,7 @@ function placePointer(m, prims, obstacles, a, owner, text, side, tone, small = f
 		...r,
 		owner: `${owner}#pointer`
 	}, {
-		...union(null, {
+		...union$1(null, {
 			x: Math.min(tail.x, tip.x) - 2,
 			y: Math.min(tail.y, tip.y) - 2,
 			w: Math.abs(tail.x - tip.x) + 4,
@@ -30884,7 +30884,7 @@ function placePointer(m, prims, obstacles, a, owner, text, side, tone, small = f
 /** The span of elements from one to another (a range in an array, a block of a matrix). */
 function spanOf(anchors, from, to) {
 	const a = anchors.get(from), b = anchors.get(to);
-	return a && b ? union(a, b) : null;
+	return a && b ? union$1(a, b) : null;
 }
 /** Lay out a whole diagram: shapes, then ranges and pointers beside them, highlights on them, links between them. */
 function layoutDiagram(d, measure = estimateMeasure) {
@@ -39163,11 +39163,11 @@ var CALLS = {
 	float: (a) => a[0] === "'inf'" ? "Infinity" : a[0] === "'-inf'" ? "-Infinity" : `number(${a[0]})`
 };
 /** A recorded value as plain data: a math.js matrix as its array. */
-var plain$2 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
+var plain$3 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
 var isDict = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 /** Python's truth: False, None, 0, '' and empty lists or dicts are false. */
 function pyTruth(value) {
-	const v = plain$2(value);
+	const v = plain$3(value);
 	if (v === null || v === void 0) return false;
 	if (typeof v === "boolean") return v;
 	if (typeof v === "number") return v !== 0 && !Number.isNaN(v);
@@ -39177,7 +39177,7 @@ function pyTruth(value) {
 }
 /** Python's `==`: numbers, strings, None and lists alike, item by item. */
 function pyEq(a, b) {
-	const x = plain$2(a), y = plain$2(b);
+	const x = plain$3(a), y = plain$3(b);
 	if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((v, i) => pyEq(v, y[i]));
 	if (isDict(x) && isDict(y)) {
 		const kx = Object.keys(x), ky = Object.keys(y);
@@ -39188,7 +39188,7 @@ function pyEq(a, b) {
 /** Python's `seq[i]`: a list's or a string's item (negative from the end), a dict's value by key. Out of range, an
 *  IndexError: the condition has no value, so it gets no mark. */
 function pyAt(seq, key) {
-	const s = plain$2(seq), k = plain$2(key);
+	const s = plain$3(seq), k = plain$3(key);
 	if (Array.isArray(s) || typeof s === "string") {
 		const i = Number(k);
 		if (!Number.isInteger(i) || i >= s.length || i < -s.length) throw new Error("index out of range");
@@ -39199,7 +39199,7 @@ function pyAt(seq, key) {
 }
 /** Python's `seq[start:stop:step]` of a list or a string: a bound left out is null, one past the end stops there. */
 function pySlice(seq, start, stop, step) {
-	const s = plain$2(seq), by = step === null ? 1 : Number(step);
+	const s = plain$3(seq), by = step === null ? 1 : Number(step);
 	if (!Array.isArray(s) && typeof s !== "string") throw new Error("not sliceable");
 	if (![start, stop].every((v) => v === null || Number.isInteger(v)) || !Number.isInteger(by) || !by) throw new Error("slice bounds must be whole numbers");
 	const n = s.length, low = by > 0 ? 0 : -1, high = by > 0 ? n : n - 1;
@@ -39211,7 +39211,7 @@ function pySlice(seq, start, stop, step) {
 /** Python's `x in c`: a dict's key, a list's item, a substring. A dict the run records as its list of keys is that
 *  list (keyIndex matches a key as the lesson's dicts do, tuples too). */
 function pyIn(container, x) {
-	const c = plain$2(container), v = plain$2(x);
+	const c = plain$3(container), v = plain$3(x);
 	if (isDict(c)) return String(v) in c;
 	if (typeof c === "string") return c.includes(String(v));
 	if (Array.isArray(c)) return keyIndex(c, v) >= 0 || c.some((item) => pyEq(item, v));
@@ -39219,7 +39219,7 @@ function pyIn(container, x) {
 }
 /** Python's `len`: a list's, a string's or a dict's size. */
 function pyLen(seq) {
-	const s = plain$2(seq);
+	const s = plain$3(seq);
 	if (Array.isArray(s) || typeof s === "string") return s.length;
 	if (isDict(s)) return Object.keys(s).length;
 	throw new Error("has no len()");
@@ -39234,7 +39234,7 @@ function pyGet(d, key, fallback = null) {
 }
 /** Python's `obj.attr`: a field of a value the run records as an object (a trie node as {children: [...]}). */
 function pyAttr(obj, name) {
-	const o = plain$2(obj);
+	const o = plain$3(obj);
 	if (isDict(o) && String(name) in o) return o[String(name)];
 	throw new Error(`no attribute ${String(name)}`);
 }
@@ -39251,7 +39251,7 @@ var WATCH_SCOPE = {
 	pyCall: (call) => {
 		throw new PendingCall(`${String(call)} has not returned yet`);
 	},
-	pyIsNone: (v) => plain$2(v) === null || plain$2(v) === void 0
+	pyIsNone: (v) => plain$3(v) === null || plain$3(v) === void 0
 };
 /**
 * The math.js expression for a Python expression, each name read from `table` at the current frame. `names` are
@@ -52929,7 +52929,7 @@ function storeRecent(id) {
 	} catch {}
 }
 /** Title and description with the LaTeX and markdown markers taken out, for matching. */
-function plain$1(s) {
+function plain$2(s) {
 	return s.replace(/[$*`_\\{}]/g, " ").toLowerCase();
 }
 /**
@@ -52939,13 +52939,13 @@ function plain$1(s) {
 function scoreLesson(lesson, query) {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (!words.length) return 1;
-	const title = plain$1(lesson.title);
+	const title = plain$2(lesson.title);
 	const titleWords = title.split(/[^a-z0-9π]+/);
 	const id = lesson.id.toLowerCase();
-	const desc = plain$1(lesson.description);
-	const body = plain$1(lesson.searchText || "");
-	const scenes = (lesson.sceneTitles || []).map(plain$1);
-	const glossary = (lesson.glossary || []).map(plain$1);
+	const desc = plain$2(lesson.description);
+	const body = plain$2(lesson.searchText || "");
+	const scenes = (lesson.sceneTitles || []).map(plain$2);
+	const glossary = (lesson.glossary || []).map(plain$2);
 	const domains = lesson.domains.join(" ").toLowerCase();
 	const status = lesson.draft ? "draft" : "built-in builtin";
 	let score = 0;
@@ -62314,7 +62314,7 @@ function setupStepPlayer() {
 	const showFocus = () => {
 		const on = focusCameraEnabled();
 		focus.setAttribute("aria-pressed", String(on));
-		focus.setAttribute("aria-label", on ? "Stop following changes with the camera" : "Follow changes with the camera");
+		focus.setAttribute("aria-label", on ? "Stop following changes" : "Follow changes");
 		focus.dataset.tip = on ? "Following changes · click or move the view to stop" : "Follow changes: zoom the camera to what each state changes";
 	};
 	focus.onclick = () => setFocusCamera(!focusCameraEnabled());
@@ -64063,7 +64063,7 @@ function drawQuestion(body, c) {
 }
 // src/mode-badges.ts
 var bySource = /* @__PURE__ */ new Map();
-var shown = "";
+var shown$1 = "";
 /** Say which modes `source` has on now (none: an empty list). Repainted only when what shows changes. */
 function setModes(source, badges) {
 	if (badges.length) bySource.set(source, badges);
@@ -64090,8 +64090,8 @@ function paint() {
 	const after = strip?.parentElement === bar ? document.getElementById("session-invite-btn") ?? strip : document.getElementById("context-status");
 	if (box.parentElement !== bar || box.previousElementSibling !== after) bar.insertBefore(box, after?.nextSibling ?? null);
 	box.hidden = !all.length;
-	if (now === shown) return;
-	shown = now;
+	if (now === shown$1) return;
+	shown$1 = now;
 	const label = document.createElement("span");
 	label.className = "mode-badges-label";
 	label.textContent = "Mode";
@@ -78021,7 +78021,164 @@ var Calls = class {
 		};
 	}
 };
+// src/live-voice/zoom.ts
+/** Each is half as wide and high as the picture, and overlaps the next: a near miss still shows what was meant. */
+var AREAS = {
+	"top left": [0, 0],
+	"top": [1, 0],
+	"top right": [2, 0],
+	"left": [0, 1],
+	"center": [1, 1],
+	"right": [2, 1],
+	"bottom left": [0, 2],
+	"bottom": [1, 2],
+	"bottom right": [2, 2]
+};
+/** Beyond this a picture shows only a few letters. */
+var SMALLEST = 1 / 8;
+function areaNamed(value) {
+	return typeof value === "string" && Object.hasOwn(AREAS, value) ? value : void 0;
+}
+function zoomBox(area, within = {
+	x: 0,
+	y: 0,
+	w: 1,
+	h: 1
+}) {
+	if (within.w / 2 < SMALLEST) throw new Error("This is as close as it gets.");
+	const [col, row] = AREAS[area];
+	return {
+		x: within.x + col * within.w / 4,
+		y: within.y + row * within.h / 4,
+		w: within.w / 2,
+		h: within.h / 2
+	};
+}
+/** What stands around a thing is seen too: the picture is this much wider and higher than it. */
+var ROOM = 1.2;
+/** At least this much of the page, and no longer than this for its width: a lone letter or line says little. */
+var LEAST_PX = 80;
+var LONGEST_SHAPE = 4;
+/** The part of the view that shows a thing with some room around it. */
+function boxAround(thing, view) {
+	const W = view.right - view.left, H = view.bottom - view.top;
+	const left = Math.max(thing.left, view.left), right = Math.min(thing.right, view.right);
+	const top = Math.max(thing.top, view.top), bottom = Math.min(thing.bottom, view.bottom);
+	if (right <= left || bottom <= top) throw new Error("It is outside the view now. Move the view to it first.");
+	let w = Math.max((right - left) * ROOM, LEAST_PX), h = Math.max((bottom - top) * ROOM, LEAST_PX);
+	w = Math.min(Math.max(w, h / LONGEST_SHAPE), W);
+	h = Math.min(Math.max(h, w / LONGEST_SHAPE), H);
+	const x = Math.min(Math.max((left + right) / 2 - w / 2, view.left), view.right - w) - view.left;
+	const y = Math.min(Math.max((top + bottom) / 2 - h / 2, view.top), view.bottom - h) - view.top;
+	return {
+		x: x / W,
+		y: y / H,
+		w: w / W,
+		h: h / H
+	};
+}
+var plain$1 = (s) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** How well a name fits what something is called or says: 2 the same, 1 part of it, 0 not. */
+function fits(name, said) {
+	const n = plain$1(name), s = plain$1(said);
+	if (!n || !s) return 0;
+	if (n === s) return 2;
+	return n.length > 2 && ` ${s} `.includes(` ${n} `) ? 1 : 0;
+}
+// src/live-voice/things.ts
+/**
+* Where something on screen is, by the name the live voice knows it by: an object of the scene, a caption, a label, or
+* any words that stand in the view. A closer look is then framed on that thing, not on a fixed part of the screen.
+*/
+/** Below this a rectangle is a hidden stand-in (the text of an array's cells, for screen readers), not something seen. */
+var SEEN_PX = 4;
+var edgesOf = (r) => r.width < SEEN_PX || r.height < SEEN_PX ? null : {
+	left: r.left,
+	top: r.top,
+	right: r.right,
+	bottom: r.bottom
+};
+var union = (all) => all.reduce((a, b) => !a ? b : !b ? a : {
+	left: Math.min(a.left, b.left),
+	top: Math.min(a.top, b.top),
+	right: Math.max(a.right, b.right),
+	bottom: Math.max(a.bottom, b.bottom)
+}, null);
+/** A mesh of the 3D scene as the camera sees it, on the page. */
+function meshEdges(mesh, screen) {
+	for (let o = mesh; o; o = o.parent) if (!o.visible) return null;
+	const box = new THREE.Box3().setFromObject(mesh);
+	if (box.isEmpty() || !state.camera) return null;
+	const xs = [], ys = [];
+	for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+		const p = new THREE.Vector3(x, y, z).project(state.camera);
+		if (p.z >= 1) return null;
+		xs.push(screen.left + (p.x + 1) / 2 * screen.width);
+		ys.push(screen.top + (1 - p.y) / 2 * screen.height);
+	}
+	return {
+		left: Math.min(...xs),
+		top: Math.min(...ys),
+		right: Math.max(...xs),
+		bottom: Math.max(...ys)
+	};
+}
+/** The scene's objects under their labels and ids, as get_status names them. Lines have no size of their own here, only their label's. */
+function objects(name) {
+	const screen = state.renderer?.domElement.getBoundingClientRect();
+	if (!screen?.width) return [];
+	return Object.entries(state.elementRegistry).flatMap(([id, reg]) => {
+		const score = reg && !reg.hidden && !state.legendToggledOff.has(id) ? Math.max(fits(name, id), fits(name, reg.label ?? "")) : 0;
+		if (!score) return [];
+		const t = reg.tracker ?? {};
+		const edges = union([...[...t.planeMeshes ?? [], ...(t.arrowMeshes ?? []).map((a) => a?.mesh)].map((m) => m ? meshEdges(m, screen) : null), ...(t.labels ?? []).map((l) => shown(l.el) ? edgesOf(l.el.getBoundingClientRect()) : null)]);
+		return edges ? [{
+			score,
+			extra: (reg.label || id).length,
+			edges
+		}] : [];
+	});
+}
+var shown = (e) => e.checkVisibility({
+	checkVisibilityCSS: true,
+	opacityProperty: true
+});
+/** Elements of the view by their words, or by what they are called (`#step-caption`: "caption"). */
+function elements(name, view) {
+	const out = [];
+	const visit = (e) => {
+		if (!shown(e)) return false;
+		let inside = false;
+		for (const c of e.children) if (visit(c)) inside = true;
+		const text = e.textContent ?? "", called = Math.max(fits(name, e.id), fits(name, e.getAttribute("aria-label") ?? ""));
+		const words = inside || getComputedStyle(e).display === "inline" ? 0 : fits(name, text);
+		const edges = called || words ? edgesOf(e.getBoundingClientRect()) : null;
+		if (edges) out.push({
+			score: Math.max(called, words),
+			extra: words >= called ? text.trim().length : e.id.length,
+			edges
+		});
+		return inside || !!words && !!edges;
+	};
+	for (const c of view.children) visit(c);
+	return out;
+}
+/** The names a closer look can be given now. */
+function names$2() {
+	return Object.entries(state.elementRegistry).filter(([, r]) => r && !r.hidden).map(([id, r]) => r.label || id).slice(0, 20);
+}
+/** Where `name` is, on the page. */
+function findThing(name, view) {
+	const best = [...view.id === "viewport" ? objects(name) : [], ...elements(name, view)].sort((a, b) => b.score - a.score || a.extra - b.extra)[0];
+	if (!best) throw new Error(`Nothing called "${name}" is in view. Name some words that stand there, or an area instead. Objects here: ${names$2().join("; ") || "none"}.`);
+	return best.edges;
+}
 // src/live-voice/picture.ts
+/**
+* A picture of the scene as it looks now, for the live voice: the 3D canvas with the labels, captions and panels that
+* lie over it. Drawn by the page itself, so the browser asks the learner for no screen sharing. The panels are HTML,
+* copied with their computed styles into an SVG image; web fonts do not reach it, so maths may look a little plainer.
+*/
 var LONGEST = 1280;
 /** Google refuses more than 64 KiB in one message, base64 included. */
 var MAX_BYTES$1 = 46e3;
@@ -78096,17 +78253,19 @@ function flash(x, y, width, height) {
 	edge.addEventListener("animationend", () => edge.remove());
 	document.body.append(edge);
 }
-/** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `box`:
+/** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `part`, or around the thing of
+* that name:
 * drawn anew at that size, not enlarged, so its text is sharp. */
-async function scenePicture(target, code, box) {
+async function scenePicture(target, code, part) {
 	await nextFrame();
 	const viewport = document.getElementById("viewport");
 	const graph = document.getElementById("graph-viewport");
 	const source = target === "typealong" && !document.querySelector(".code-practice.cp-focus") ? "Type Along" : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains("graph-docked"));
 	const view = target === "typealong" ? document.querySelector(".code-practice.open") : target === "viewport" ? viewport : target === "graph" ? graph : document.querySelector("#scene-dock-panel.open #dock-tab-" + target + ".active");
 	const whole = view?.getBoundingClientRect() ?? new DOMRect();
+	if (!view || !whole.width || !whole.height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + " is not open on screen.");
+	const box = typeof part === "string" ? boxAround(findThing(part, view), whole) : part;
 	const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
-	if (!view || !width || !height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + " is not open on screen.");
 	const body = copy(view);
 	if (!body) throw new Error("The scene is not on screen now.");
 	flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
@@ -78142,43 +78301,11 @@ async function scenePicture(target, code, box) {
 			const jpeg = canvas.toDataURL("image/jpeg", quality).split(",")[1];
 			if (jpeg.length * .75 <= MAX_BYTES$1) return {
 				jpeg,
-				source
+				source,
+				...box ? { box } : {}
 			};
 		}
 	}
-}
-// src/live-voice/zoom.ts
-/** Each is half as wide and high as the picture, and overlaps the next: a near miss still shows what was meant. */
-var AREAS = {
-	"top left": [0, 0],
-	"top": [1, 0],
-	"top right": [2, 0],
-	"left": [0, 1],
-	"center": [1, 1],
-	"right": [2, 1],
-	"bottom left": [0, 2],
-	"bottom": [1, 2],
-	"bottom right": [2, 2]
-};
-/** Beyond this a picture shows only a few letters. */
-var SMALLEST = 1 / 8;
-function areaNamed(value) {
-	return typeof value === "string" && Object.hasOwn(AREAS, value) ? value : void 0;
-}
-function zoomBox(area, within = {
-	x: 0,
-	y: 0,
-	w: 1,
-	h: 1
-}) {
-	if (within.w / 2 < SMALLEST) throw new Error("This is as close as it gets.");
-	const [col, row] = AREAS[area];
-	return {
-		x: within.x + col * within.w / 4,
-		y: within.y + row * within.h / 4,
-		w: within.w / 2,
-		h: within.h / 2
-	};
 }
 // src/live-voice/check.ts
 /** `asked` and `now` by slider id. A slider stands on its nearest step, and never past its ends. */
@@ -78213,7 +78340,7 @@ function checkZoom(factor, apply) {
 	const actual = apply(factor);
 	if (actual === null) return {
 		ok: false,
-		note: "Camera unavailable or still moving. Stop and tell the learner once."
+		note: "The 3D camera is unavailable or still moving. Stop and tell the learner once."
 	};
 	if (Math.abs(actual - factor) <= 1e-6 * factor && actual !== 1) return {
 		ok: true,
@@ -78231,7 +78358,7 @@ function checkZoom(factor, apply) {
 function checkCamera(asked, now, distance) {
 	return Math.hypot(...asked.map((v, i) => v - now[i])) <= Math.max(distance, 1e-6) / 50 ? { ok: true } : {
 		ok: false,
-		note: "The camera did not get there. Something else moved it, or the learner did."
+		note: "The 3D camera did not get there. Something else moved it, or the learner did."
 	};
 }
 // src/live-voice/verify-view.ts
@@ -78246,7 +78373,7 @@ function verifyView(key) {
 	if (!goal || !pos || !target || state.cameraAnimating) return {
 		ok: false,
 		asked: key,
-		note: "Camera not settled or tracking did not start."
+		note: "The 3D camera has not settled or tracking did not start."
 	};
 	const distance = Math.hypot(pos.x - target.x, pos.y - target.y, pos.z - target.z);
 	const position = checkCamera(goal.position, [
@@ -78530,9 +78657,9 @@ function sceneStatus(ctx) {
 		})),
 		viewport_buttons: typeof document === "undefined" ? void 0 : viewportButtons(),
 		sliders,
-		camera_views: views?.map((v) => v.name) ?? rt.cameraViews,
+		"3d_camera_views": views?.map((v) => v.name) ?? rt.cameraViews,
 		angle_lock: typeof document === "undefined" ? void 0 : angleLock(),
-		active_camera: views?.find((v) => v.button.classList.contains("active"))?.name,
+		active_3d_camera: views?.find((v) => v.button.classList.contains("active"))?.name,
 		visible: rt.visibleElements?.slice(0, 30).map((e) => clip(e.label, 60)),
 		values_on_screen: rt.screenValues?.slice(0, 20).map((v) => clip(v, 120)),
 		...runStatus(ctx),
@@ -78571,13 +78698,13 @@ function screenStatus(ctx, looking = "") {
 /** The lesson as the session starts with it. */
 function lessonText(ctx) {
 	if (focusTarget() === "typealong") return clip(JSON.stringify({ attention: focusStatus(ctx) }), LESSON_MAX);
-	const { camera_views, active_camera, angle_lock, viewport_buttons, ...scene } = sceneStatus(ctx);
-	if (!ctx.lessonTitle && !ctx.sceneTree?.length && !camera_views) return "";
+	const { "3d_camera_views": views, active_3d_camera, angle_lock, viewport_buttons, ...scene } = sceneStatus(ctx);
+	if (!ctx.lessonTitle && !ctx.sceneTree?.length && !views) return "";
 	const { attention, ...screen } = screenStatus(ctx);
 	const cameras = JSON.stringify({
 		attention,
-		camera_views,
-		active_camera,
+		"3d_camera_views": views,
+		active_3d_camera,
 		angle_lock,
 		viewport_buttons
 	});
@@ -78941,7 +79068,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 				...runStatus(context())
 			};
 		},
-		async set_camera(args) {
+		async set_3d_camera(args) {
 			if (args.angle_lock !== void 0) {
 				if (args.zoom !== void 0 || args.position || args.target) throw new Error("Set angle_lock separately from zoom or coordinates.");
 				const action = args.angle_lock;
@@ -78958,7 +79085,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 				return {
 					check: report(check, "Angle Lock " + (wanted ? "on" : "off")),
 					angle_lock: angleLock(),
-					camera_check: pose
+					camera_3d_check: pose
 				};
 			}
 			if (args.zoom !== void 0 && !args.position && !args.target) {
@@ -78980,7 +79107,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			await sleep(CAMERA_MS);
 			const check = verifyView(key);
 			return {
-				check: report(check, `Camera${name ? `: ${name}` : " moved"}`),
+				check: report(check, `3D camera${name ? `: ${name}` : " moved"}`),
 				angle_lock: angleLock()
 			};
 		},
@@ -79078,11 +79205,11 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			};
 		},
 		async zoom_picture(args) {
-			const area = areaNamed(args.area), focus = focusTarget();
+			const area = areaNamed(args.area), focus = focusTarget(), thing = typeof args.thing === "string" ? args.thing.trim() : "";
 			const target = focus === "typealong" ? focus : pictureTargets.find((t) => t === (args.target ?? focus));
-			if (!area) throw new Error("Unknown area.");
+			if (!thing && !area) throw new Error("Name a thing, or one of the areas.");
 			if (!target) throw new Error("Unknown picture source.");
-			const source = await showPicture(target, {
+			const source = await showPicture(target, thing ? { thing } : {
 				area,
 				closer: args.closer === "yes"
 			});
@@ -80315,9 +80442,8 @@ function setupLiveVoice() {
 		if (session !== watch || state !== "live") throw new Error("Session ended.");
 		if (frames === 2 && (target === "typealong" || target !== focusTarget())) return "";
 		const snapshot = view(), code = receipt.nextCode();
-		const box = zoom && zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : void 0);
-		const { jpeg, source: of } = await scenePicture(target, code, box);
-		const source = zoom ? `${of} · ${zoom.area}, ${Math.round(1 / box.w)}× closer` : of;
+		const { jpeg, source: of, box } = await scenePicture(target, code, zoom && ("thing" in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : void 0)));
+		const source = !zoom ? of : "thing" in zoom ? `${of} · ${zoom.thing.slice(0, 60)}` : `${of} · ${zoom.area}, ${Math.round(1 / box.w)}× closer`;
 		for (let i = 0; i < frames; i++) {
 			const wait = nextFrameAt - Date.now();
 			if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));

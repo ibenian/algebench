@@ -48,7 +48,7 @@ export function setupStepPlayer(): void {
     const focus=document.createElement('button');focus.type='button';focus.className='state-player-focus';
     focus.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false" style="display:block;margin:auto"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`;
     const showFocus=()=>{const on=focusCameraEnabled();focus.setAttribute('aria-pressed',String(on));
-        focus.setAttribute('aria-label',on?'Stop following changes with the camera':'Follow changes with the camera');
+        focus.setAttribute('aria-label',on?'Stop following changes':'Follow changes');
         focus.dataset.tip=on?'Following changes · click or move the view to stop':'Follow changes: zoom the camera to what each state changes';};
     focus.onclick=()=>setFocusCamera(!focusCameraEnabled());
     window.addEventListener('algebench:focuscamera',showFocus);showFocus();

@@ -174,7 +174,8 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             // What the move led to: on a run, the state at its new moment.
             return { check, values: Object.fromEntries(wanted.map(([id]) => [id, now[id]?.value])), ...runStatus(context()) };
         },
-        async set_camera(args) {
+        // Always the "3D camera" to the model: a plain "camera" it takes for the learner's own, and says it cannot see.
+        async set_3d_camera(args) {
             if (args.angle_lock !== undefined) {
                 if (args.zoom !== undefined || args.position || args.target) throw new Error('Set angle_lock separately from zoom or coordinates.');
                 const action = args.angle_lock;
@@ -188,7 +189,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
                 const lock = verifyLock(wanted, before.following && !view);
                 const pose = view && verifyView(view.key);
                 const check = pose && !pose.ok ? pose : lock;
-                return { check: report(check, 'Angle Lock ' + (wanted ? 'on' : 'off')), angle_lock: angleLock(), camera_check: pose };
+                return { check: report(check, 'Angle Lock ' + (wanted ? 'on' : 'off')), angle_lock: angleLock(), camera_3d_check: pose };
             }
             if (args.zoom !== undefined && !args.position && !args.target) {
                 if (args.view) return { check: { ok: false, note: 'Use zoom alone to change the current view.' } };
@@ -209,7 +210,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             }
             await sleep(CAMERA_MS);
             const check = verifyView(key);
-            return { check: report(check, `Camera${name ? `: ${name}` : ' moved'}`), angle_lock: angleLock() };
+            return { check: report(check, `3D camera${name ? `: ${name}` : ' moved'}`), angle_lock: angleLock() };
         },
         async press_viewport_button(args) {
             const pressed = pressViewportButton(String(args.button ?? ''));
@@ -279,11 +280,11 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             return { source, attention: focusStatus(context()), next: CONFIRM };
         },
         async zoom_picture(args) {
-            const area = areaNamed(args.area), focus = focusTarget();
+            const area = areaNamed(args.area), focus = focusTarget(), thing = typeof args.thing === 'string' ? args.thing.trim() : '';
             const target = focus === 'typealong' ? focus : pictureTargets.find(t => t === (args.target ?? focus));
-            if (!area) throw new Error('Unknown area.');
+            if (!thing && !area) throw new Error('Name a thing, or one of the areas.');
             if (!target) throw new Error('Unknown picture source.');
-            const source = await showPicture(target, { area, closer: args.closer === 'yes' });
+            const source = await showPicture(target, thing ? { thing } : { area: area!, closer: args.closer === 'yes' });
             did('Picture sent · ' + source);
             return { source, next: CONFIRM };
         },

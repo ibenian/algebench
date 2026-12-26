@@ -3,7 +3,8 @@
  * lie over it. Drawn by the page itself, so the browser asks the learner for no screen sharing. The panels are HTML,
  * copied with their computed styles into an SVG image; web fonts do not reach it, so maths may look a little plainer.
  */
-import type { Box } from '/live-voice/zoom.js';
+import { findThing } from '/live-voice/things.js';
+import { boxAround, type Box } from '/live-voice/zoom.js';
 
 const LONGEST = 1280;
 /** Google refuses more than 64 KiB in one message, base64 included. */
@@ -78,9 +79,10 @@ function flash(x: number, y: number, width: number, height: number): void {
     document.body.append(edge);
 }
 
-/** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `box`:
+/** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `part`, or around the thing of
+ * that name:
  * drawn anew at that size, not enlarged, so its text is sharp. */
-export async function scenePicture(target: PictureTarget, code: string, box?: Box): Promise<{ jpeg: string; source: string }> {
+export async function scenePicture(target: PictureTarget, code: string, part?: Box | string): Promise<{ jpeg: string; source: string; box?: Box }> {
     await nextFrame();
     const viewport = document.getElementById('viewport');
     const graph = document.getElementById('graph-viewport');
@@ -88,8 +90,9 @@ export async function scenePicture(target: PictureTarget, code: string, box?: Bo
     const view = target === 'typealong' ? document.querySelector('.code-practice.open') : target === 'viewport' ? viewport : target === 'graph' ? graph :
         document.querySelector('#scene-dock-panel.open #dock-tab-' + target + '.active');
     const whole = view?.getBoundingClientRect() ?? new DOMRect();
+    if (!view || !whole.width || !whole.height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + ' is not open on screen.');
+    const box = typeof part === 'string' ? boxAround(findThing(part, view), whole) : part;
     const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
-    if (!view || !width || !height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + ' is not open on screen.');
     const body = copy(view) as HTMLElement | null;
     if (!body) throw new Error('The scene is not on screen now.');
     flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
@@ -121,7 +124,7 @@ export async function scenePicture(target: PictureTarget, code: string, box?: Bo
         if (canvas.width > offset + 60) draw.fillText(source, offset, strip / 2, canvas.width - offset - 6);
         for (const quality of [0.8, 0.6, 0.45]) {
             const jpeg = canvas.toDataURL('image/jpeg', quality).split(',')[1]!;
-            if (jpeg.length * 0.75 <= MAX_BYTES) return { jpeg, source };
+            if (jpeg.length * 0.75 <= MAX_BYTES) return { jpeg, source, ...(box ? { box } : {}) };
         }
     }
 }
