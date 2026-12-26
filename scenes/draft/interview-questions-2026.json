@@ -39807,6 +39807,11 @@
           {"t": "N"},
           {"t": "C"}
         ],
+        "mw_s_ABC": [
+          {"t": "A"},
+          {"t": "B"},
+          {"t": "C"}
+        ],
         "mw_s_tmmzuxt": [
           {"t": "t"},
           {"t": "m"},
@@ -39827,6 +39832,11 @@
           {"t": "a"},
           {"t": "c"},
           {"t": "d"}
+        ],
+        "mw_s_abc": [
+          {"t": "a"},
+          {"t": "b"},
+          {"t": "c"}
         ],
         "mw_s_ecebbaab": [
           {"t": "e"},
@@ -39889,11 +39899,6 @@
           {"text": "in the window", "color": "#a8487a"},
           {"text": "an anagram", "color": "#2b8168"},
           {"text": "just dropped", "color": "#a83f38"}
-        ],
-        "mw_t": [
-          {"t": "A"},
-          {"t": "B"},
-          {"t": "C"}
         ]
       },
       "markdown": "# 7. Minimum Window / Longest Substring (sliding window)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (76 is Hard) · **Pattern:** Sliding window with counts\n\n**Why it is here.** Meta, Google and Amazon. Learn the variable window once (grow on the right, shrink on the left, never go back) and all of these questions fall to it.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Longest Substring (3), Minimum Window (76), Find All Anagrams (438) | ~E3–E5 (76: E4+) | Onsite coding | 2026 | Frequency list |\n| Google | Longest Substring Without Repeating Characters | L4 | Phone / onsite | 2024–2026 | Frequency list |\n| Amazon | Minimum Window Substring | SDE II | Onsite coding | Jan 2026 | Prep-site sample |\n\n## Problems\n\n- LeetCode 3: Longest Substring Without Repeating Characters\n- LeetCode 76: Minimum Window Substring\n- LeetCode 438: Find All Anagrams in a String\n- LeetCode 340: Longest Substring with At Most K Distinct Characters\n\n## Follow-ups interviewers ask\n\n- Fixed-size window (anagrams, LC 438)\n- At most k distinct characters (LC 340)\n\n## Already in AlgeBench\n\n- Optimization: Longest Substring\n- Patterns: sliding window\n\n## The steps of this scene\n\n1. **The problem**: The shortest piece of s that contains every letter of t, copies included; later, the longest piece with no repeat.\n2. **Brute force first**: From every start, try every end until the window covers t: O(n²) windows, O(n³) with the counting.\n3. **The insight**: When the start moves on, the first end that covers t never moves back: both ends only go forward.\n4. **One loop, one move a turn**: Something missing: take a letter on the right. Nothing missing: record, and drop one on the left. O(n + m).\n5. **The optimal solution**: The same moves with a for and an inner while: counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).\n6. **The longest window: no repeats**: The same loop turned round: shrink while a letter repeats, and record once the window is valid.\n7. **Follow-up: a fixed-size window**: Anagrams: slide a window of len(p), adding one count and removing one.\n8. **Follow-up: at most k distinct letters**: Shrink while the dict of counts has more than k keys.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 8. Merge Intervals (and meeting rooms).",
@@ -40085,7 +40090,7 @@
               "axisLabels": "plane",
               "labelSize": 0.42,
               "lengthExpr": "3",
-              "valueExpr": "dataTable('mw_t', idx, 't')",
+              "valueExpr": "dataTable('mw_s_ABC', idx, 't')",
               "showIndices": false,
               "codeSymbol": "t",
               "colorExpr": "'#e67db0'"
@@ -40151,6 +40156,24 @@
               "opacity": 0.09
             },
             {
+              "id": "mw-t",
+              "type": "array",
+              "itemType": "text",
+              "label": "t",
+              "origin": [1.0, 7.0, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('mw_s_ABC', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "t",
+              "colorExpr": "'#e67db0'",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
               "id": "mw-s",
               "type": "array",
               "itemType": "text",
@@ -40165,7 +40188,8 @@
               "showIndices": true,
               "codeSymbol": "s",
               "colorExpr": "dataTable('mw_brute', frame, 'left') >= 0 and idx >= dataTable('mw_brute', frame, 'left') and idx <= dataTable('mw_brute', frame, 'right') ? (dataTable('mw_brute', frame, 'hit') == 1 ? '#58c9a3' : '#e67db0') : '#8296ad'",
-              "focus": "always"
+              "focus": "always",
+              "labelSide": "left"
             },
             {
               "id": "mw-bars-4",
@@ -40393,6 +40417,24 @@
               "opacity": 0.09
             },
             {
+              "id": "mw-t",
+              "type": "array",
+              "itemType": "text",
+              "label": "t",
+              "origin": [1.0, 7.0, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('mw_s_ABC', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "t",
+              "colorExpr": "'#e67db0'",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
               "id": "mw-s",
               "type": "array",
               "itemType": "text",
@@ -40407,7 +40449,8 @@
               "showIndices": true,
               "codeSymbol": "s",
               "colorExpr": "idx == 5 or idx == 10 or idx == 12 ? '#f1c65b' : '#8296ad'",
-              "focus": "always"
+              "focus": "always",
+              "labelSide": "left"
             },
             {
               "id": "mw-bars-4",
@@ -40589,6 +40632,24 @@
               "opacity": 0.09
             },
             {
+              "id": "mw-t",
+              "type": "array",
+              "itemType": "text",
+              "label": "t",
+              "origin": [1.0, 7.0, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('mw_s_ABC', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "t",
+              "colorExpr": "'#e67db0'",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
               "id": "mw-s",
               "type": "array",
               "itemType": "text",
@@ -40709,6 +40770,24 @@
               ],
               "divisions": [17, 10],
               "opacity": 0.09
+            },
+            {
+              "id": "mw-t",
+              "type": "array",
+              "itemType": "text",
+              "label": "t",
+              "origin": [1.0, 7.0, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('mw_s_ABC', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "t",
+              "colorExpr": "'#e67db0'",
+              "labelSide": "left",
+              "focus": "always"
             },
             {
               "id": "mw-s",
@@ -40945,6 +41024,24 @@
               ],
               "divisions": [17, 10],
               "opacity": 0.09
+            },
+            {
+              "id": "mw-t",
+              "type": "array",
+              "itemType": "text",
+              "label": "p",
+              "origin": [1.0, 7.0, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('mw_s_abc', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "p",
+              "colorExpr": "'#e67db0'",
+              "labelSide": "left",
+              "focus": "always"
             },
             {
               "id": "mw-s",

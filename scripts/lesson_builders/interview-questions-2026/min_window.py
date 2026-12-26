@@ -408,6 +408,11 @@ def string_row(text, y, color, **rest):
     return row('mw-s', 's', str(len(text)), f"dataTable('mw_s_{text}', idx, 't')", y, len(text), size=1.0, codeSymbol='s', colorExpr=color) | {'showIndices': True, 'focus': 'always'} | rest
 
 
+def wanted_row(text, y, name='t'):
+    """The letters looked for, small, in the middle above the string: every step that needs them keeps them in sight."""
+    return row('mw-t', name, str(len(text)), f"dataTable('mw_s_{text}', idx, 't')", y, len(text), size=0.8, codeSymbol=name, colorExpr=f"'{PINK}'") | {'labelSide': 'left', 'focus': 'always'}
+
+
 def bars(count, color):
     """The first covering window of each start, as wide as its letters, one start below the other."""
     d = lambda n, c: f"dataTable('mw_bars{n}', idx, '{c}')"
@@ -418,7 +423,7 @@ def bars(count, color):
 def brute_elements():
     c = lambda name: col(BRUTE, name)
     inside = f"{c('left')} >= 0 and idx >= {c('left')} and idx <= {c('right')}"
-    return [string_row(S, 5.2, f"{inside} ? ({c('hit')} == 1 ? '{TEAL}' : '{PINK}') : '{SOFT}'"),
+    return [wanted_row(T, 7.0), string_row(S, 5.2, f"{inside} ? ({c('hit')} == 1 ? '{TEAL}' : '{PINK}') : '{SOFT}'", labelSide='left'),
             *bars(lambda i: f"arrayAt({c('shown')}, {i})", lambda k: f"dataTable('mw_bar_tone', arrayAt({c('bars')}, {k}), 'c')"),
             label('mw-tried', f"concat('windows tried: ', string({c('tried')}))", [1.8, -3.2, 0]),
             label('mw-best', f"equalText({c('best')}, '') ? 'best: none yet' : concat('best: ', {c('best')})", [1.8, -4.0, 0]), legend('mw_key_brute')]
@@ -452,7 +457,7 @@ PRESENT = ('count', lambda v: f"{v} > 0 ? '{TEAL}' : '{SOFT}'")
 
 def min_elements(table, **rest):
     c = lambda name: col(table, name)
-    return [*window_elements(table, S, 'mw_key_window', NEED, **rest),
+    return [wanted_row(T, 7.0), *window_elements(table, S, 'mw_key_window', NEED, **rest),
             label('mw-missing', f"concat('missing: ', string({c('missing')}), '     shortest so far: ', {c('size')} > {N} ? 'none' : string({c('size')}))", [1.8, -2.5, 0]),
             note('mw-need-note', 'need: above 0 still missing, below 0 to spare', [1.8, -3.7, 0], SOFT, 12)]
 
@@ -465,7 +470,7 @@ def longest_elements(table, text, counts, extra):
 def fixed_elements():
     c = lambda name: col(FIXED, name)
     found = row('mw-found', 'found', f"arrayCount({c('found')})", f"arrayAt({c('found')}, idx)", 1.8, 2, size=1.0, codeSymbol='found', colorExpr=f"'{TEAL}'") | {'itemType': 'number'}
-    return [*window_elements(FIXED, ANAGRAMS, 'mw_key_fixed', NEED, answer=False), found,
+    return [wanted_row(P, 7.0, 'p'), *window_elements(FIXED, ANAGRAMS, 'mw_key_fixed', NEED, answer=False), found,
             label('mw-missing', f"concat('missing: ', string({c('missing')}))", [1.8, -2.5, 0]),
             note('mw-need-note', 'need: above 0 still missing, below 0 to spare', [1.8, -3.7, 0], SOFT, 12)]
 
@@ -742,7 +747,7 @@ def steps(card_ids, keep):
     clear = [{'id': '*'}, {'type': 'slider'}]
     slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
     data = {BRUTE: brute, SINGLE: single, WINDOW: window, LONGEST: longest, FIXED: fixed, KDIST: distinct,
-            **{f'mw_s_{text}': [{'t': ch} for ch in text] for text in (S, UNIQUE, ANAGRAMS, DISTINCT)},
+            **{f'mw_s_{text}': [{'t': ch} for ch in text] for text in (S, T, UNIQUE, ANAGRAMS, P, DISTINCT)},
             **{f'mw_bars{n}': [b for b in BARS if b['n'] == n] for n in LENGTHS},
             'mw_bar_tone': [{'c': c} for c in (NODE, NODE_NOW, NODE_DONE)],
             **{k: [{'text': t, 'color': h} for t, h in v] for k, v in LEGENDS.items()}}
@@ -768,7 +773,7 @@ def steps(card_ids, keep):
         {'id': 'problem', 'title': 'The problem',
          'description': 'Find the shortest piece of s that contains every letter of t, copies included, in any order (LC 76). If there is none, return the empty string.',
          'prompt': 'Teach LeetCode 76 from this string. Have the learner find a window with an A, a B and a C by eye, then a shorter one. Agree on the details: the letters may come in any order, other letters may lie between them, and a letter that is twice in t is needed twice. A substring is one unbroken piece. Say that the same method also gives the longest substring without a repeat (LC 3), later in this scene.',
-         'remove': clear, 'add': [*keep, string_row(S, 4.0, f"'{SOFT}'"), row('mw-t', 't', str(len(T)), "dataTable('mw_t', idx, 't')", 1.6, len(T), size=1.0, codeSymbol='t', colorExpr=f"'{PINK}'"),
+         'remove': clear, 'add': [*keep, string_row(S, 4.0, f"'{SOFT}'"), row('mw-t', 't', str(len(T)), f"dataTable('mw_s_{T}', idx, 't')", 1.6, len(T), size=1.0, codeSymbol='t', colorExpr=f"'{PINK}'"),
                                   *side('mw-q', [('min_window(s, t) → the shortest piece of s with every letter of t', TEXT), ('any order, other letters allowed in between', TEXT),
                                                  ('Which is the shortest you can see?', GOLD)], -0.4, 0.9)]},
         {'id': 'brute-force', 'title': 'Brute force first',
@@ -780,7 +785,7 @@ def steps(card_ids, keep):
          'description': 'The right ends never step back: 5, then 10, then 12. If the window from left needs to reach right, the window from left + 1 has fewer letters and needs to reach at least as far. So both ends only move forward.',
          'prompt': 'Each bar is the first window from its start that covers t. Ask where they end, and why the end cannot move back when the start moves on: if s[left + 1..r] covers t, so does s[left..r], which is longer. Then ask what that saves: right never restarts, so one pass is enough. Last, ask what has to be known to tell whether the window still covers t after a letter leaves.',
          'structure': structure_insight(), 'codeRef': {'file': 'mw-single', 'line': line_of(SINGLE_SOURCE, 'if missing > 0')},
-         'remove': clear, 'add': [*keep, string_row(S, 5.2, f"idx == 5 or idx == 10 or idx == 12 ? '{GOLD}' : '{SOFT}'"),
+         'remove': clear, 'add': [*keep, wanted_row(T, 7.0), string_row(S, 5.2, f"idx == 5 or idx == 10 or idx == 12 ? '{GOLD}' : '{SOFT}'", labelSide='left'),
                                   *bars(lambda i: str(sum(b['n'] == LENGTHS[i] for b in BARS)), lambda k: f"{k} == {final} ? '{NODE_DONE}' : '{NODE}'"),
                                   *side('mw-i', [('The right ends (gold) never step back', GOLD), ('Grow on the right until t is covered; shrink on the left while it is', TEXT),
                                                  (f'At most {2 * N} moves in place of {tried} windows counted from scratch', TEAL)], -3.0)]},
@@ -819,5 +824,4 @@ def steps(card_ids, keep):
              ('567 Permutation in String: the fixed window, yes or no', TEXT), ('209 Minimum Size Subarray Sum: a sum in place of counts', TEXT),
              ('904 Fruit Into Baskets: at most 2 distinct', TEXT), ('424 Character Replacement: k changes allowed', TEAL)], 3.8, 0.9)]},
     ]
-    data['mw_t'] = [{'t': ch} for ch in T]
     return files, data, steps
