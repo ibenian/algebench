@@ -747,6 +747,8 @@ export function setupCodePractice(): void {
         picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run. Entire file types every function, and the lines around them, as one block.`;
     }
     let shownScene = -1, shownPlace = '';
+    /** The block the learner is typing (its key), '' when they have typed nothing in the one in hand: noteSession. */
+    let session = '';
     /** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
     let pinned: {file: string; place: string; from: number; to: number} | null = null;
     /** A file the learner opened in the Code panel and then asked to type along (its Type along button): typed as the
@@ -790,13 +792,14 @@ export function setupCodePractice(): void {
         foldDoc(!!prefs.docFolded);
         // Another scene ends the coach's word; the view between steps can briefly run nothing, which must not.
         const scene = state.currentSceneIndex, left = scene !== shownScene;shownScene = scene;
-        if (!v) { if (current && left) hushCoach();current = null;paintAltTool();paintVisual();return; }
+        if (!v) { if (current && left) hushCoach();current = null;session = '';paintSession();paintAltTool();paintVisual();return; }
         const {text, key: next} = blockOf(v.file, v);
         current = v;
         showTarget(v);paintAltTool();
         paintVisual();
         if (next === key) return;
         if (key) hushCoach();
+        session = '';paintSession();
         key = next;block = text;quiz = null;askedQuestions = [];coachShowed = false;series = null;pairing = false;modesChanged();pairSaid = '';turns = [];clearTimeout(pairIdle);
         // The block's sections, kept to it: the first may start above it (taking the imports).
         // (Its last line is the last with code: a section running on over the blank line after it still fits.)
@@ -3885,7 +3888,7 @@ export function setupCodePractice(): void {
         // Typing on ends the celebrations' turn (the review follows at once); those shown stay, following the code.
         if (micro.playing) micro.stop();
         micro.relayout();
-        attempt.text = input.value;persist();
+        attempt.text = input.value;persist();noteSession();
         render();highlight();markPaired();canvas.edited();
         clearTimeout(idle);
         if (coachOn()) idle = window.setTimeout(() => void review(false), IDLE_REVIEW_MS);
@@ -3961,7 +3964,7 @@ export function setupCodePractice(): void {
         // Visual Cue starts over too: a review still on its way is dropped (it would reveal its cues on the fresh
         // attempt), and the score goes with the code, so a completed one no longer shows the whole diagram.
         reviewSeq++;score = null;
-        micro.clear();closeAnimations();pendingCues.clear();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);paintVisual();canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
+        micro.clear();closeAnimations();pendingCues.clear();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();noteSession();render(false);paintVisual();canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
         if (hintsOn()) void review(false);
     });
     // The editor's font size, one for each mode: A− and A+ on its header, the size between them back to the default.
@@ -4003,7 +4006,7 @@ export function setupCodePractice(): void {
     setFocus = (on: boolean) => {
         if (on === focused) return;
         if (!on) { closeAlternatives();closeCompare(); }
-        focused = on;
+        focused = on;paintSession();
         // Without the folded panel's body there would be nothing to focus on: entering opens it, and it stays open.
         if (on && !root.classList.contains('open')) flipOpen();
         root.classList.toggle('cp-focus', on);document.body.classList.toggle('cp-focus-mode', on);
@@ -4084,6 +4087,31 @@ export function setupCodePractice(): void {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && alternating && !e.defaultPrevented) { e.preventDefault();closeAlternatives(); } });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && focused && !e.defaultPrevented) setFocus(false); });
     paintFocus();paintFont();canvas.setVisible(canvasOn());
+    // ── The status bar's Type along pill: shown while a block is being typed ──
+    let pill: HTMLButtonElement | null = null;
+    /** Edited by the learner: a session on this block, until its editor is emptied (Reset does) or another block's turn
+     *  comes. Code from an earlier visit starts none: they have to type. */
+    function noteSession() {
+        if (!current || hunt) return;   // a bug hunt's code is not the learner's
+        session = input.value.trim() ? key : '';
+        paintSession();
+    }
+    function paintSession() {
+        if (!session || !current) { if (pill) pill.hidden = true;return; }
+        if (!pill) {
+            const plan = document.getElementById('plan-status') ?? document.getElementById('kg-status');
+            const bar = plan?.parentElement ?? document.getElementById('status-bar');
+            if (!bar) return;
+            pill = document.createElement('button');pill.type = 'button';pill.id = 'practice-status';
+            pill.innerHTML = `${ICON_TYPE}<span class="plan-status-label">Type Along</span>`;
+            pill.addEventListener('click', () => setFocus(!focused));
+            bar.insertBefore(pill, plan);
+        }
+        const name = blockFunction() || current.file.path.split('/').pop()!;
+        pill.hidden = false;pill.classList.toggle('active', focused);
+        pill.title = focused ? `Typing ${name}: click to leave focus mode` : `Go on typing ${name}, in focus mode`;
+        pill.setAttribute('aria-label', pill.title);
+    }
     window.addEventListener('algebench:codeview', retarget);
     window.addEventListener('algebench:navchange', retarget);
     retarget();

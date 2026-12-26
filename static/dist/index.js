@@ -72218,6 +72218,8 @@ function setupCodePractice() {
 		picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run. Entire file types every function, and the lines around them, as one block.`;
 	}
 	let shownScene = -1, shownPlace = "";
+	/** The block the learner is typing (its key), '' when they have typed nothing in the one in hand: noteSession. */
+	let session = "";
 	/** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
 	let pinned = null;
 	/** A file the learner opened in the Code panel and then asked to type along (its Type along button): typed as the
@@ -72269,6 +72271,8 @@ function setupCodePractice() {
 		if (!v) {
 			if (current && left) hushCoach();
 			current = null;
+			session = "";
+			paintSession();
 			paintAltTool();
 			paintVisual();
 			return;
@@ -72280,6 +72284,8 @@ function setupCodePractice() {
 		paintVisual();
 		if (next === key) return;
 		if (key) hushCoach();
+		session = "";
+		paintSession();
 		key = next;
 		block = text;
 		quiz = null;
@@ -76840,6 +76846,7 @@ function setupCodePractice() {
 		micro.relayout();
 		attempt.text = input.value;
 		persist();
+		noteSession();
 		render();
 		highlight();
 		markPaired();
@@ -76962,6 +76969,7 @@ function setupCodePractice() {
 		cheer.hidden = true;
 		lastReviewed = "";
 		persist();
+		noteSession();
 		render(false);
 		paintVisual();
 		canvas.clear();
@@ -77014,6 +77022,7 @@ function setupCodePractice() {
 			closeCompare();
 		}
 		focused = on;
+		paintSession();
 		if (on && !root.classList.contains("open")) flipOpen();
 		root.classList.toggle("cp-focus", on);
 		document.body.classList.toggle("cp-focus-mode", on);
@@ -77135,6 +77144,36 @@ function setupCodePractice() {
 	paintFocus();
 	paintFont();
 	canvas.setVisible(canvasOn());
+	let pill = null;
+	/** Edited by the learner: a session on this block, until its editor is emptied (Reset does) or another block's turn
+	*  comes. Code from an earlier visit starts none: they have to type. */
+	function noteSession() {
+		if (!current || hunt) return;
+		session = input.value.trim() ? key : "";
+		paintSession();
+	}
+	function paintSession() {
+		if (!session || !current) {
+			if (pill) pill.hidden = true;
+			return;
+		}
+		if (!pill) {
+			const plan = document.getElementById("plan-status") ?? document.getElementById("kg-status");
+			const bar = plan?.parentElement ?? document.getElementById("status-bar");
+			if (!bar) return;
+			pill = document.createElement("button");
+			pill.type = "button";
+			pill.id = "practice-status";
+			pill.innerHTML = `${ICON_TYPE}<span class="plan-status-label">Type Along</span>`;
+			pill.addEventListener("click", () => setFocus(!focused));
+			bar.insertBefore(pill, plan);
+		}
+		const name = blockFunction() || current.file.path.split("/").pop();
+		pill.hidden = false;
+		pill.classList.toggle("active", focused);
+		pill.title = focused ? `Typing ${name}: click to leave focus mode` : `Go on typing ${name}, in focus mode`;
+		pill.setAttribute("aria-label", pill.title);
+	}
 	window.addEventListener("algebench:codeview", retarget);
 	window.addEventListener("algebench:navchange", retarget);
 	retarget();

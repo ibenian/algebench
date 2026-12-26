@@ -5444,14 +5444,15 @@ body.tslider-scrubbing, body.tslider-scrubbing * { cursor: ew-resize !important;
 /* ============================================================
    Learning plan panel (src/plan-ui.ts)
    ============================================================ */
-/* The status bar's Plan button: as the Knowledge Graph's beside it (#kg-status). */
-#plan-status {
+/* The status bar's Plan button, as the Knowledge Graph's beside it (#kg-status), and the Type along session's pill. */
+:is(#plan-status, #practice-status) {
     display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 10px;
     cursor: pointer; user-select: none; font: inherit; border: 1px solid var(--border-color); color: var(--text-color); background: none;
 }
-#plan-status svg { width: 12px; height: 12px; color: var(--accent-color); }
-#plan-status:hover, #plan-status:focus-visible { background: var(--chip-bg); outline: none; border-color: color-mix(in srgb, var(--accent-color) 45%, transparent); }
-#plan-status.active { background: var(--chip-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }
+:is(#plan-status, #practice-status) svg { width: 12px; height: 12px; color: var(--accent-color); }
+:is(#plan-status, #practice-status):is(:hover, :focus-visible) { background: var(--chip-bg); outline: none; border-color: color-mix(in srgb, var(--accent-color) 45%, transparent); }
+:is(#plan-status, #practice-status).active { background: var(--chip-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }
+#practice-status[hidden] { display: none; }
 .plan-status-label { font-size: 10px; font-weight: bold; letter-spacing: 0.3px; }
 /* Above the 3D view and its overlays, below modals (10000+) and the tour (99990). */
 #plan-layer { position: fixed; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1200; }
