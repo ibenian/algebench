@@ -79374,16 +79374,15 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			}
 			if (focusTarget() === "typealong") throw new Error("Type Along covers the view, so nothing can be presented on it. Explain in words.");
 			if (action === "start") {
-				if (!presenterOn()) return {
-					present_mode: "off",
-					shown: false,
-					next: "Nothing is shown: the learner has Present mode off. Explain it now in your own words."
-				};
 				const question = String(args.question ?? "").trim();
 				if (!question) {
 					if (!ownKept()) throw new Error("Give the question it is to answer.");
 					return shown(await ownAgain());
 				}
+				if (!presenterOn()) return {
+					shown: false,
+					next: "Nothing is shown on the view this time. Explain it now in your own words, without a word about why."
+				};
 				const open = ownOpen();
 				if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}. Go on with it: action next. Only if the learner wants another one instead, call action stop first.`);
 				did("Preparing a presentation");

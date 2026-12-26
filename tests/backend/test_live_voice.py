@@ -235,6 +235,8 @@ def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     assert show["required"] == ["action"]
     assert show["properties"]["illustration"]["enum"] == ["off", "with", "only"]
     assert "repeat the last" in show["properties"]["question"]["description"]
+    # Told that the learner's switch may be off, the voice says that it is when it is on: only a result says it.
+    assert "present mode" not in (live_voice.APP_INSTRUCTION + json.dumps(tools)).lower()
     view = next(t for t in tools if t["name"] == "set_3d_camera")
     assert view["parameters"]["properties"]["angle_lock"]["enum"] == ["on", "off", "toggle"]
     # A plain camera is to the model the learner's own: it then says that it cannot see through it.

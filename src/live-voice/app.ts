@@ -265,13 +265,14 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             }
             if (focusTarget() === 'typealong') throw new Error('Type Along covers the view, so nothing can be presented on it. Explain in words.');
             if (action === 'start') {
-                // The learner's own switch, beside the chat, as for the chat's walk-throughs.
-                if (!presenterOn()) return { present_mode: 'off', shown: false, next: 'Nothing is shown: the learner has Present mode off. Explain it now in your own words.' };
                 const question = String(args.question ?? '').trim();
                 if (!question) {
                     if (!ownKept()) throw new Error('Give the question it is to answer.');
                     return shown(await ownAgain());
                 }
+                // The learner's own switch, beside the chat, as for the chat's walk-throughs; one made already can be
+                // repeated all the same. The switch is not named: the voice then speaks of it when it is on, too.
+                if (!presenterOn()) return { shown: false, next: 'Nothing is shown on the view this time. Explain it now in your own words, without a word about why.' };
                 const open = ownOpen();
                 if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}. Go on with it: action next. Only if the learner wants another one instead, call action stop first.`);
                 did('Preparing a presentation');

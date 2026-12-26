@@ -272,7 +272,9 @@ the voice tells in its own way (`ownPresentation`, `ownStep` in `src/presenter.t
 itself, so there is nothing to synchronise and the learner can interrupt at any point. `code` and `illustration` (off, with, only) say what
 it points at, as in the chat's walk-throughs; not given, the tab the learner has open is used beside the view.
 Asked to explain something, the voice presents it when Present mode (the
-switch beside the chat) is on; when it is off `start` shows nothing and says to explain in words. Each result says where it is (`2/6`), how
+switch beside the chat) is on; when it is off `start` shows nothing and says to explain in words.
+The instruction does not mention the switch: told that it may be off, the voice said so while it was on. One made already
+can be repeated either way. Each result says where it is (`2/6`), how
 many steps are left and what they are called, but not what the others say: with that it told the rest without `next`.
 After each step the voice names the next and asks whether to go on, and it says which is the last.
 The result that ends it lists the steps again, as the presentation's and not the lesson's: without it the voice mixed them
