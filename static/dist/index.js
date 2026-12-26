@@ -35400,20 +35400,20 @@ function releaseLaser(hide) {
 	if (hideShown === hide) hideShown = null;
 }
 /** The animation cards playing now: each points with its own laser, so the presenter's stays off meanwhile. */
-var playing$1 = /* @__PURE__ */ new Set();
+var playing$2 = /* @__PURE__ */ new Set();
 /** `card` starts playing: the presenter's laser goes, and stays off until the card stops (or leaves the page). */
 function cardPlays(card) {
-	playing$1.add(card);
+	playing$2.add(card);
 	const before = hideShown;
 	hideShown = null;
 	before?.();
 }
 function cardStops(card) {
-	playing$1.delete(card);
+	playing$2.delete(card);
 }
 function cardPointing() {
-	for (const c of playing$1) if (!c.isConnected) playing$1.delete(c);
-	return playing$1.size > 0;
+	for (const c of playing$2) if (!c.isConnected) playing$2.delete(c);
+	return playing$2.size > 0;
 }
 /**
 * The presenter's one hand, taken in turn. A beat may ring one thing while it draws an arrow to another: both moved the
@@ -38129,9 +38129,9 @@ function bringBackAnimation(rec, container, place) {
 * while its words are said in the chat's voice (as its own speaker, `animation`) and shown under the drawing, the next
 * step starting when both are done. With its 🔊 off, the words are only shown, for about as long as reading them takes.
 * ⏸, ×, or anyone else starting to speak (the chat, Type along, a walk-through) stops it where it is.
-* `told`: the live voice tells it, so its words are only shown, whatever the 🔊, for about as long as telling them takes.
+* True once it has played to its end; false when it was stopped.
 */
-async function replayAnimation(o, start, told = false) {
+async function replayAnimation(o, start) {
 	const cap = o.el.querySelector(".sv-anim-caption");
 	const c = o.player, steps = o.stage.plan.steps;
 	const from = start !== void 0 && start >= 0 && start < steps.length ? start : c.at > 0 && c.at < steps.length ? c.at : 0;
@@ -38148,17 +38148,16 @@ async function replayAnimation(o, start, told = false) {
 	o.stage.show(from - 1);
 	try {
 		for (let i = from; i < steps.length; i++) {
-			if (!c.live(r)) return;
+			if (!c.live(r)) return false;
 			c.reached(r, i);
 			const s = steps[i];
 			await followCode(o.stage.plan, i, o.el);
-			if (!c.live(r)) return;
+			if (!c.live(r)) return false;
 			setCaption(cap, s.say);
 			const next = steps[i + 1]?.say;
-			if (next && c.voice && !told) window.algebenchPrepareSpeech?.(next);
-			const words = s.say.split(/\s+/).length;
-			const read = () => new Promise((res) => window.setTimeout(res, !s.say ? 400 : told ? Math.min(12e3, 1500 + words * 420) : Math.min(6e3, 900 + words * 280)));
-			const said = !s.say || told || !c.voice || !window.algebenchSpeakText ? read() : new Promise((res) => {
+			if (next && c.voice) window.algebenchPrepareSpeech?.(next);
+			const read = () => new Promise((res) => window.setTimeout(res, !s.say ? 400 : Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
+			const said = !s.say || !c.voice || !window.algebenchSpeakText ? read() : new Promise((res) => {
 				c.speaking = true;
 				muted = () => {
 					muted = null;
@@ -38177,7 +38176,9 @@ async function replayAnimation(o, start, told = false) {
 			muted = null;
 		}
 		followCode(o.stage.plan, -1, o.el);
+		const ended = c.live(r);
 		c.finish(r);
+		return ended;
 	} finally {
 		window.removeEventListener("algebench:voice", other);
 		window.removeEventListener(VOICE_EVENT, onVoice);
@@ -49781,7 +49782,7 @@ function unhover() {
 var trail = [];
 var hoverOn = null;
 function paintPointer() {
-	if (playing) hoverAt(hoverOn?.x ?? pos.x, hoverOn?.y ?? pos.y);
+	if (playing$1) hoverAt(hoverOn?.x ?? pos.x, hoverOn?.y ?? pos.y);
 	const el = ensurePointer();
 	el.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
 	trail.unshift({ ...pos });
@@ -50201,7 +50202,7 @@ async function pointerTo(x, y, el) {
 */
 async function pointerMark(rect, shape = "circle", holdMs = 900) {
 	const at = rect();
-	if (!at || playing) return;
+	if (!at || playing$1) return;
 	const mine = run$2;
 	try {
 		drawRings([at], "", shape);
@@ -50220,7 +50221,7 @@ async function pointerMark(rect, shape = "circle", holdMs = 900) {
 	} catch (e) {
 		if (!(e instanceof Stopped)) throw e;
 	}
-	if (run$2 === mine && !playing) drawRing(null);
+	if (run$2 === mine && !playing$1) drawRing(null);
 }
 /** The hand has finished: it goes after a moment, as after a mark. */
 function pointerDone() {
@@ -52020,13 +52021,13 @@ function frameState(row, caption, withLine = false) {
 	}
 	return parts.join(", ").slice(0, 700);
 }
-var playing = false;
+var playing$1 = false;
 var narratingRun = 0;
 /** The chat's walk-through is under way, or one that narrates: not the live voice's own, which keeps nobody silent. */
-var presenting = () => playing && !walk;
+var presenting = () => playing$1 && !walk;
 /** A walk-through narrating playback is about the state it began at: the learner moving the run ends it. */
 function stopNarrating() {
-	if (playing && narratingRun === run$2) stopPresenting();
+	if (playing$1 && narratingRun === run$2) stopPresenting();
 }
 var playingMsg = null;
 var markPlaying = (msg) => {
@@ -52137,7 +52138,7 @@ function begin(pause = true) {
 	hurry = false;
 	const r = ++run$2;
 	for (const o of animations) o.player.stop();
-	playing = true;
+	playing$1 = true;
 	document.body.classList.add("ai-presenting");
 	if (pause) window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	return r;
@@ -52145,7 +52146,7 @@ function begin(pause = true) {
 function end(r) {
 	if (r !== run$2) return;
 	markPlaying(null);
-	playing = false;
+	playing$1 = false;
 	beatRefs = [];
 	unhover();
 	document.body.classList.remove("ai-presenting");
@@ -52321,14 +52322,14 @@ function stopPresenting(voiceTaken = false) {
 	if (!walk) halt(voiceTaken);
 }
 function halt(voiceTaken = false) {
-	if (!playing) return;
+	if (!playing$1) return;
 	const own = !!walk;
 	walk = null;
 	hurry = false;
 	run$2++;
 	stopFetch?.();
 	markPlaying(null);
-	playing = false;
+	playing$1 = false;
 	beatRefs = [];
 	unhover();
 	document.body.classList.remove("ai-presenting");
@@ -52406,7 +52407,7 @@ async function ownPresentation(question, context = "", code = "off", structure =
 		}
 	};
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
-	playing = true;
+	playing$1 = true;
 	walk = kept = own;
 	return showOwn(own, 0);
 }
@@ -52426,7 +52427,7 @@ async function reopenOwn() {
 	halt();
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	own.at = own.steps.length;
-	playing = true;
+	playing$1 = true;
 	walk = own;
 	return own;
 }
@@ -52615,7 +52616,7 @@ function setupPresenter() {
 	});
 	document.addEventListener("keydown", (e) => {
 		if (e.key !== "Escape") return;
-		if (playing) {
+		if (playing$1) {
 			e.preventDefault();
 			window.dispatchEvent(new CustomEvent("algebench:learnerstop"));
 			halt();
@@ -79237,8 +79238,9 @@ function codeOnScreen() {
 }
 /** An illustration or animation is being made: one at a time. */
 var drawing = false;
-/** An animation starts this long after its result is sent: about when the voice begins to tell it. */
-var TELL_MS = 1500;
+/** An animation the live voice started is playing: it speaks for itself, and has the floor from start to end. */
+var playing = false;
+var animationPlaying = () => playing;
 /** Throws, in words, why a new visual cannot be put on screen now. */
 function roomFor(what) {
 	if (focusTarget() === "typealong") throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain in words.`);
@@ -79547,38 +79549,42 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 		},
 		async animation(args) {
 			const action = String(args.action ?? "");
-			if (action === "pause") {
-				const card = dockedAnimation();
-				if (!card) throw new Error("There is no animation on the Animation tab.");
-				card.player.stop();
-				did("Animation paused");
-				return {
-					paused: true,
-					at_step: `${card.player.at + 1}/${card.stage.plan.steps.length}`,
-					next: "Action play goes on from there."
-				};
-			}
-			if (action !== "make" && action !== "play") throw new Error("Use action make, play or pause.");
+			if (action !== "make" && action !== "play") throw new Error("Use action make or play.");
+			if (playing) throw new Error("One is playing now. Wait for its end.");
 			roomFor("animation");
-			/** Started once this has been answered, so that the voice and the drawing begin together. */
-			const play = (card, start) => {
-				const steps = card.stage.plan.steps, at = card.player.at, from = start ?? (at > 0 && at < steps.length ? at : 0);
-				card.player.stop();
-				window.setTimeout(() => {
-					if (!card.closed && !presenting()) replayAnimation(card, from, true);
-				}, TELL_MS);
-				did(`Animation: ${card.stage.plan.title ?? "playing"}`);
-				return {
-					title: card.stage.plan.title,
-					playing_from: `${from + 1}/${steps.length}`,
-					steps: steps.map((s, i) => `${i + 1}/${steps.length} ${s.say}`),
-					next: "It starts now, in front of the learner, and goes through its steps by itself, each for about as long as its line takes to say. Begin at once and tell it as it plays, step by step in this order: a short sentence each, in your own words, without stopping between them. When the learner interrupts, call action pause, answer, then action play to go on. At the end say that it is over."
+			/** Played in its own voice; answered once it is over, so that the live voice waits for it. */
+			const play = async (card, start) => {
+				const { title, steps } = card.stage.plan, name = title ?? "Animation";
+				did(`Animation: ${name}`);
+				playing = true;
+				let ended;
+				try {
+					const closed = async () => {
+						while (!card.closed) await sleep(300);
+						return false;
+					};
+					ended = await Promise.race([replayAnimation(card, start), closed()]);
+				} finally {
+					playing = false;
+				}
+				const told = {
+					title: name,
+					steps: steps.map((s, i) => `${i + 1}/${steps.length} ${s.say}`)
+				};
+				return ended ? {
+					...told,
+					played: "to its end",
+					next: "The learner has seen it and heard its steps told by the app. Do not tell them again: ask in a short sentence what they made of it, or lead on from it."
+				} : {
+					...told,
+					played: card.closed ? "closed by the learner before its end" : `stopped at step ${card.player.at + 1}/${steps.length}`,
+					next: "It was stopped. Ask in a few words what the learner wants. Action play goes on from there."
 				};
 			};
 			if (action === "play") {
 				const card = await animationAgain();
 				if (!card) throw new Error("There is no animation to play. Make one with action make.");
-				return play(card, args.step === void 0 ? void 0 : whole(args, "step", 1, card.stage.plan.steps.length, "step") - 1);
+				return await play(card, args.step === void 0 ? void 0 : whole(args, "step", 1, card.stage.plan.steps.length, "step") - 1);
 			}
 			const topic = String(args.topic ?? "").trim();
 			if (!topic) throw new Error("Say in topic what it should show.");
@@ -79594,7 +79600,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 					on_screen: false,
 					next: "It is made but not on screen, as something else is there now. Say so; action play shows it when the learner wants it."
 				};
-				return play(made.card, 0);
+				return await play(made.card, 0);
 			} finally {
 				drawing = false;
 			}
@@ -80922,7 +80928,7 @@ function setupLiveVoice() {
 		const now = Date.now(), before = floor.taken, left = window.algebenchSpeechLeft?.() ?? null;
 		const tts = !!window.algebenchTTSActive?.() && left !== 0;
 		if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
-		const other = floor.update(tts || !!handedOff, presenting(), now - wordAt < WORD_MS, now);
+		const other = floor.update(tts || !!handedOff || animationPlaying(), presenting() || cardPointing(), now - wordAt < WORD_MS, now);
 		if (other !== before) {
 			client.setVolume(other ? 0 : 1);
 			client.holdMic(other);

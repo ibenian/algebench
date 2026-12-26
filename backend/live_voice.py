@@ -274,9 +274,10 @@ but tell nothing of what the drawing shows until the result is there: it then li
 the result says what is in it. Talk about it from that, or present it with `presentation` when they want it \
 presented; asked for both at once, do the second as soon as the first is there, without asking again.
 - When the learner wants an animation, or to see something happen in motion, make it with your own `animation`. \
-It too takes a little while, and its steps are not yours to tell before the result is there. Then it plays \
-without a sound and you are its voice: tell each step as it plays. When they want to see it again, call action \
-play with step 1; do not have it made anew.
+Say in a few words that you are making it, then be silent and wait: it plays by itself, with a voice of its own \
+that tells its steps, and the app silences you meanwhile. The result comes when it is over. Then you may speak: \
+do not tell the steps again. When they want to see it again, call action play with step 1; do not have it made \
+anew.
 - When the learner asks you to explain, show, present or walk through something about the lesson, do it with your \
 own `presentation`, at once and without asking first; the chat is not needed for it. Only a quick fact or a yes \
 or no is just said. Call start anew for each such request. Whether something is shown is said only by the result \
@@ -423,15 +424,15 @@ def app_tools() -> list[dict]:
     }, {
         "type": "function", "name": "animation",
         "description": "An animation on the Animation tab: an idea shown in motion, step by step, on a small example. make has a new one "
-                       "made, in up to two minutes, and plays it; play goes on with it, or plays it again; pause holds it. It has no voice "
-                       "of its own: you tell it as it plays, from the steps this returns.",
+                       "made, in up to two minutes, and plays it; play goes on with it, or plays it again. It tells its steps itself, "
+                       "aloud: be silent. Returns when it is over, with what was said.",
         "parameters": {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["make", "play", "pause"]},
+            "action": {"type": "string", "enum": ["make", "play"]},
             "topic": {"type": "string", "description": "With make: what it should show, complete in itself: what changes, from what to "
                                                        "what, on a small concrete example."},
             "context": {"type": "string", "description": "With make: what you two talked about that it should build on."},
             "about_code": {"type": "string", "enum": ["yes", "no"], "description": "With make. yes: it is about the open code file, which is sent along."},
-            "step": {"type": "integer", "description": "With play: the step to play from; 1 for the beginning. Left out, it goes on from where it was paused."},
+            "step": {"type": "integer", "description": "With play: the step to play from; 1 for the beginning. Left out, it goes on from where it was stopped."},
         }, "required": ["action"]},
     }, {
         "type": "function", "name": "send_to_chat",

@@ -118,8 +118,9 @@ function codeOnScreen(): Record<string, unknown> {
 
 /** An illustration or animation is being made: one at a time. */
 let drawing = false;
-/** An animation starts this long after its result is sent: about when the voice begins to tell it. */
-const TELL_MS = 1500;
+/** An animation the live voice started is playing: it speaks for itself, and has the floor from start to end. */
+let playing = false;
+export const animationPlaying = (): boolean => playing;
 /** Throws, in words, why a new visual cannot be put on screen now. */
 function roomFor(what: string): void {
     if (focusTarget() === 'typealong') throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain in words.`);
@@ -343,28 +344,27 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
         },
         async animation(args) {
             const action = String(args.action ?? '');
-            if (action === 'pause') {
-                const card = dockedAnimation();
-                if (!card) throw new Error('There is no animation on the Animation tab.');
-                card.player.stop();
-                did('Animation paused');
-                return { paused: true, at_step: `${card.player.at + 1}/${card.stage.plan.steps.length}`, next: 'Action play goes on from there.' };
-            }
-            if (action !== 'make' && action !== 'play') throw new Error('Use action make, play or pause.');
+            if (action !== 'make' && action !== 'play') throw new Error('Use action make or play.');
+            if (playing) throw new Error('One is playing now. Wait for its end.');
             roomFor('animation');
-            /** Started once this has been answered, so that the voice and the drawing begin together. */
-            const play = (card: AnimationOverlay, start?: number) => {
-                const steps = card.stage.plan.steps, at = card.player.at, from = start ?? (at > 0 && at < steps.length ? at : 0);
-                card.player.stop();
-                window.setTimeout(() => { if (!card.closed && !presenting()) void replayAnimation(card, from, true); }, TELL_MS);
-                did(`Animation: ${card.stage.plan.title ?? 'playing'}`);
-                return { title: card.stage.plan.title, playing_from: `${from + 1}/${steps.length}`, steps: steps.map((s, i) => `${i + 1}/${steps.length} ${s.say}`),
-                    next: 'It starts now, in front of the learner, and goes through its steps by itself, each for about as long as its line takes to say. Begin at once and tell it as it plays, step by step in this order: a short sentence each, in your own words, without stopping between them. When the learner interrupts, call action pause, answer, then action play to go on. At the end say that it is over.' };
+            /** Played in its own voice; answered once it is over, so that the live voice waits for it. */
+            const play = async (card: AnimationOverlay, start?: number) => {
+                const { title, steps } = card.stage.plan, name = title ?? 'Animation';
+                did(`Animation: ${name}`);
+                playing = true;
+                let ended: boolean;
+                try {
+                    const closed = async () => { while (!card.closed) await sleep(300); return false; };
+                    ended = await Promise.race([replayAnimation(card, start), closed()]);
+                } finally { playing = false; }
+                const told = { title: name, steps: steps.map((s, i) => `${i + 1}/${steps.length} ${s.say}`) };
+                return ended ? { ...told, played: 'to its end', next: 'The learner has seen it and heard its steps told by the app. Do not tell them again: ask in a short sentence what they made of it, or lead on from it.' }
+                    : { ...told, played: card.closed ? 'closed by the learner before its end' : `stopped at step ${card.player.at + 1}/${steps.length}`, next: 'It was stopped. Ask in a few words what the learner wants. Action play goes on from there.' };
             };
             if (action === 'play') {
                 const card = await animationAgain();
                 if (!card) throw new Error('There is no animation to play. Make one with action make.');
-                return play(card, args.step === undefined ? undefined : whole(args, 'step', 1, card.stage.plan.steps.length, 'step') - 1);
+                return await play(card, args.step === undefined ? undefined : whole(args, 'step', 1, card.stage.plan.steps.length, 'step') - 1);
             }
             const topic = String(args.topic ?? '').trim();
             if (!topic) throw new Error('Say in topic what it should show.');
@@ -376,7 +376,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
                 const made = await animationToTell(topic, String(args.context ?? '').trim(), args.about_code === 'yes', wanted);
                 if ('problem' in made) throw new Error(`It could not be made: ${made.problem}. Offer to try again.`);
                 if (!made.card) return { title: made.title, on_screen: false, next: 'It is made but not on screen, as something else is there now. Say so; action play shows it when the learner wants it.' };
-                return play(made.card, 0);
+                return await play(made.card, 0);
             } finally { drawing = false; }
         },
         async send_to_chat(args) {

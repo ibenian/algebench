@@ -13,7 +13,8 @@ import { setLiveVoiceName, voiceRoster } from '/participants.js';
 import { characterField } from '/invite-ui.js';
 import { getLanguage } from '/language.js';
 import { localTime } from '/local-time.js';
-import { appTools } from '/live-voice/app.js';
+import { animationPlaying, appTools } from '/live-voice/app.js';
+import { cardPointing } from '/laser.js';
 import { lessonText } from '/live-voice/app-context.js';
 import { LiveClient, type LiveSession, type LiveState } from '/live-voice/live-client.js';
 import { Readback } from '/live-voice/readback.js';
@@ -627,7 +628,8 @@ export function setupLiveVoice(): void {
         const tts = !!window.algebenchTTSActive?.() && left !== 0;
         if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
         // A message passed on keeps the floor through the pause between it and its answer.
-        const other = floor.update(tts || !!handedOff, presenting(), now - wordAt < WORD_MS, now);
+        // An animation keeps it between its steps; one started by the live voice has it from the start.
+        const other = floor.update(tts || !!handedOff || animationPlaying(), presenting() || cardPointing(), now - wordAt < WORD_MS, now);
         if (other !== before) {
             client.setVolume(other ? 0 : 1);
             client.holdMic(other);

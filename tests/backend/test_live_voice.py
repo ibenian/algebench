@@ -238,7 +238,7 @@ def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     draw = next(t for t in tools if t["name"] == "make_illustration")["parameters"]
     assert draw["required"] == ["topic"] and "Cheat sheet" in draw["properties"]["diagram"]["description"]
     moving = next(t for t in tools if t["name"] == "animation")["parameters"]
-    assert moving["properties"]["action"]["enum"] == ["make", "play", "pause"] and moving["required"] == ["action"]
+    assert moving["properties"]["action"]["enum"] == ["make", "play"] and moving["required"] == ["action"]
     # Told that the learner's switch may be off, the voice says that it is when it is on: only a result says it.
     assert "present mode" not in (live_voice.APP_INSTRUCTION + json.dumps(tools)).lower()
     view = next(t for t in tools if t["name"] == "set_3d_camera")
