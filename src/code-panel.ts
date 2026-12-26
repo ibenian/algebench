@@ -1078,7 +1078,7 @@ export function setupCodePanel(): void {
                 });
                 if(made.length)placeWritten(made);
             }catch(e){for(const code of todo)failed(code,e instanceof Error?e.message:String(e));}
-            finally{for(const k of keys.values())generating.delete(k);pseudocodeChanged();}
+            finally{for(const k of keys.values())generating.delete(k);paintPseudo();pseudocodeChanged();}   // shown while still marked as under way: painted again
         })();
         for(const k of keys.values())generating.set(k,run);
         if(todo.length)pseudocodeChanged();

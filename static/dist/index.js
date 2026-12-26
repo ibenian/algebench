@@ -41450,6 +41450,7 @@ function setupCodePanel() {
 				for (const code of todo) failed(code, e instanceof Error ? e.message : String(e));
 			} finally {
 				for (const k of keys.values()) generating.delete(k);
+				paintPseudo();
 				pseudocodeChanged();
 			}
 		})();
