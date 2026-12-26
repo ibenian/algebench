@@ -515,12 +515,13 @@ export function bringBackAnimation(rec: PinnedAnimation, container: HTMLElement,
  * while its words are said in the chat's voice (as its own speaker, `animation`) and shown under the drawing, the next
  * step starting when both are done. With its 🔊 off, the words are only shown, for about as long as reading them takes.
  * ⏸, ×, or anyone else starting to speak (the chat, Type along, a walk-through) stops it where it is.
+ * `told`: the live voice tells it, so its words are only shown, whatever the 🔊, for about as long as telling them takes.
  */
-export async function replayAnimation(o: AnimationOverlay, start?: number): Promise<void> {
+export async function replayAnimation(o: AnimationOverlay, start?: number, told = false): Promise<void> {
     const cap = o.el.querySelector<HTMLElement>('.sv-anim-caption');
     const c = o.player, steps = o.stage.plan.steps;
     // `start`: play from that step on (a Next Move question's outcome), the scene as the step before it left it.
-    const from = start !== undefined && start > 0 && start < steps.length ? start : c.at > 0 && c.at < steps.length ? c.at : 0;
+    const from = start !== undefined && start >= 0 && start < steps.length ? start : c.at > 0 && c.at < steps.length ? c.at : 0;
     const r = c.start();
     const other = (e: Event) => { if ((e as CustomEvent<{owner?: string}>).detail?.owner !== OWNER && c.live(r)) o.el.querySelector<HTMLButtonElement>('.sv-anim-play')?.click(); };
     window.addEventListener('algebench:voice', other);
@@ -538,9 +539,10 @@ export async function replayAnimation(o: AnimationOverlay, start?: number): Prom
             if (!c.live(r)) return;
             setCaption(cap, s.say);
             const next = steps[i + 1]?.say;
-            if (next && c.voice) window.algebenchPrepareSpeech?.(next);
-            const read = () => new Promise<void>(res => window.setTimeout(res, !s.say ? 400 : Math.min(6000, 900 + s.say.split(/\s+/).length * 280)));
-            const said = !s.say || !c.voice || !window.algebenchSpeakText ? read()
+            if (next && c.voice && !told) window.algebenchPrepareSpeech?.(next);
+            const words = s.say.split(/\s+/).length;
+            const read = () => new Promise<void>(res => window.setTimeout(res, !s.say ? 400 : told ? Math.min(12_000, 1500 + words * 420) : Math.min(6000, 900 + words * 280)));
+            const said = !s.say || told || !c.voice || !window.algebenchSpeakText ? read()
                 : new Promise<void>(res => {
                     c.speaking = true;
                     muted = () => { muted = null;c.speaking = false;void read().then(res); };

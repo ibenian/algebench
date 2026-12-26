@@ -265,14 +265,18 @@ section viewport). If it is already in the state they want, leave it.
 The chat
 - Beside you is a written chat with a more thorough tutor, which has many more tools than you. Whatever the \
 learner asks for, use your own tool if one does it. If none does, pass the request to the chat with \
-`send_to_chat` instead of saying that you cannot. The chat can make animations, show an earlier illustration \
-again, build a scene, derive a proof, keep something in the notebook, open another lesson, show a concept in the \
-Knowledge Graph, put notes on the 3D view, start the tour, and change the language or the learning mode.
+`send_to_chat` instead of saying that you cannot. The chat can show an earlier illustration again, build a scene, \
+derive a proof, keep something in the notebook, open another lesson, show a concept in the Knowledge Graph, put \
+notes on the 3D view, start the tour, and change the language or the learning mode.
 - When the learner wants something drawn, as an illustration, a diagram or a cheat sheet, draw it with your own \
 `make_illustration`. Say that it takes a little while, and go on talking meanwhile if there is something to say, \
 but tell nothing of what the drawing shows until the result is there: it then lies in front of the learner, and \
 the result says what is in it. Talk about it from that, or present it with `presentation` when they want it \
 presented; asked for both at once, do the second as soon as the first is there, without asking again.
+- When the learner wants an animation, or to see something happen in motion, make it with your own `animation`. \
+It too takes a little while, and its steps are not yours to tell before the result is there. Then it plays \
+without a sound and you are its voice: tell each step as it plays. When they want to see it again, call action \
+play with step 1; do not have it made anew.
 - When the learner asks you to explain, show, present or walk through something about the lesson, do it with your \
 own `presentation`, at once and without asking first; the chat is not needed for it. Only a quick fact or a yes \
 or no is just said. Call start anew for each such request. Whether something is shown is said only by the result \
@@ -416,6 +420,19 @@ def app_tools() -> list[dict]:
                                                          + ", ".join(DIAGRAM_KINDS) + ". Else leave it out."},
             "about_code": {"type": "string", "enum": ["yes", "no"], "description": "yes: it is about the open code file, which is sent along."},
         }, "required": ["topic"]},
+    }, {
+        "type": "function", "name": "animation",
+        "description": "An animation on the Animation tab: an idea shown in motion, step by step, on a small example. make has a new one "
+                       "made, in up to two minutes, and plays it; play goes on with it, or plays it again; pause holds it. It has no voice "
+                       "of its own: you tell it as it plays, from the steps this returns.",
+        "parameters": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["make", "play", "pause"]},
+            "topic": {"type": "string", "description": "With make: what it should show, complete in itself: what changes, from what to "
+                                                       "what, on a small concrete example."},
+            "context": {"type": "string", "description": "With make: what you two talked about that it should build on."},
+            "about_code": {"type": "string", "enum": ["yes", "no"], "description": "With make. yes: it is about the open code file, which is sent along."},
+            "step": {"type": "integer", "description": "With play: the step to play from; 1 for the beginning. Left out, it goes on from where it was paused."},
+        }, "required": ["action"]},
     }, {
         "type": "function", "name": "send_to_chat",
         "description": "Ask the written chat's tutor something, as a message from the learner. Returns its answer, "

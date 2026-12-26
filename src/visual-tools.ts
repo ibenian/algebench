@@ -7,7 +7,7 @@ import { codeView, illustrationsShown, showIllustrations } from '/code-panel.js'
 import { ILLUSTRATION_KINDS, illustrationPreset, sceneDigest, visualTopic } from '/illustration-prompts.js';
 import { state } from '/state.js';
 import { requestDiagram } from '/structure/diagram-card.js';
-import { animationPlaceNow, dockAnimation, openAnimationOverlay, placeInView, replayAnimation, requestAnimation } from '/structure/animation-present.js';
+import { animationPlaceNow, dockAnimation, dockedAnimation, openAnimationOverlay, placeInView, replayAnimation, requestAnimation } from '/structure/animation-present.js';
 import type { AnimationOverlay } from '/structure/animation-present.js';
 import { planAnimation } from '/structure/animation.js';
 import { resolveVisual } from '/visual-resolver.js';
@@ -93,6 +93,27 @@ export async function animateInTab(topic: string, about: string): Promise<{ id: 
     await quiet();
     if (!card.closed) void replayAnimation(card);
     return { id: got.id };
+}
+
+/** The animation the live voice made last, by its visual id. */
+let toldId = '';
+
+/** An animation for the live voice to tell: made and docked, not played. Without a card when it is not `wanted` any more. */
+export async function animationToTell(topic: string, about: string, code: boolean, wanted: () => boolean): Promise<{ title: string; steps: string[]; card: AnimationOverlay | null } | { problem: string }> {
+    const got = await make({ action: 'create', kind: 'animation', topic, diagram: '', code }, about);
+    if (typeof got === 'string') return { problem: got };
+    toldId = got.id;
+    const steps = planAnimation(got.content as unknown as Parameters<typeof planAnimation>[0]).steps.map((s) => s.say);
+    return { title: titleOf(got.content, 'animation'), steps, card: wanted() ? openCard(got, false) : null };
+}
+
+/** The animation to play again: the one docked last, else the one the live voice made last, opened again. */
+export async function animationAgain(): Promise<AnimationOverlay | null> {
+    const there = dockedAnimation();
+    if (there) { dockAnimation(there); return there; }
+    if (!toldId) return null;
+    await showVisuals([toldId], false);
+    return cards.get(toldId) ?? null;
 }
 
 /** Nothing being said: the animation's words wait for the reply before it. At most a minute. */

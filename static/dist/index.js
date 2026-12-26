@@ -38129,11 +38129,12 @@ function bringBackAnimation(rec, container, place) {
 * while its words are said in the chat's voice (as its own speaker, `animation`) and shown under the drawing, the next
 * step starting when both are done. With its 🔊 off, the words are only shown, for about as long as reading them takes.
 * ⏸, ×, or anyone else starting to speak (the chat, Type along, a walk-through) stops it where it is.
+* `told`: the live voice tells it, so its words are only shown, whatever the 🔊, for about as long as telling them takes.
 */
-async function replayAnimation(o, start) {
+async function replayAnimation(o, start, told = false) {
 	const cap = o.el.querySelector(".sv-anim-caption");
 	const c = o.player, steps = o.stage.plan.steps;
-	const from = start !== void 0 && start > 0 && start < steps.length ? start : c.at > 0 && c.at < steps.length ? c.at : 0;
+	const from = start !== void 0 && start >= 0 && start < steps.length ? start : c.at > 0 && c.at < steps.length ? c.at : 0;
 	const r = c.start();
 	const other = (e) => {
 		if (e.detail?.owner !== OWNER && c.live(r)) o.el.querySelector(".sv-anim-play")?.click();
@@ -38154,9 +38155,10 @@ async function replayAnimation(o, start) {
 			if (!c.live(r)) return;
 			setCaption(cap, s.say);
 			const next = steps[i + 1]?.say;
-			if (next && c.voice) window.algebenchPrepareSpeech?.(next);
-			const read = () => new Promise((res) => window.setTimeout(res, !s.say ? 400 : Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
-			const said = !s.say || !c.voice || !window.algebenchSpeakText ? read() : new Promise((res) => {
+			if (next && c.voice && !told) window.algebenchPrepareSpeech?.(next);
+			const words = s.say.split(/\s+/).length;
+			const read = () => new Promise((res) => window.setTimeout(res, !s.say ? 400 : told ? Math.min(12e3, 1500 + words * 420) : Math.min(6e3, 900 + words * 280)));
+			const said = !s.say || told || !c.voice || !window.algebenchSpeakText ? read() : new Promise((res) => {
 				c.speaking = true;
 				muted = () => {
 					muted = null;
@@ -62238,6 +62240,37 @@ async function animateInTab(topic, about) {
 	if (!card.closed) replayAnimation(card);
 	return { id: got.id };
 }
+/** The animation the live voice made last, by its visual id. */
+var toldId = "";
+/** An animation for the live voice to tell: made and docked, not played. Without a card when it is not `wanted` any more. */
+async function animationToTell(topic, about, code, wanted) {
+	const got = await make({
+		action: "create",
+		kind: "animation",
+		topic,
+		diagram: "",
+		code
+	}, about);
+	if (typeof got === "string") return { problem: got };
+	toldId = got.id;
+	const steps = planAnimation(got.content).steps.map((s) => s.say);
+	return {
+		title: titleOf(got.content, "animation"),
+		steps,
+		card: wanted() ? openCard(got, false) : null
+	};
+}
+/** The animation to play again: the one docked last, else the one the live voice made last, opened again. */
+async function animationAgain() {
+	const there = dockedAnimation();
+	if (there) {
+		dockAnimation(there);
+		return there;
+	}
+	if (!toldId) return null;
+	await showVisuals([toldId], false);
+	return cards.get(toldId) ?? null;
+}
 /** Nothing being said: the animation's words wait for the reply before it. At most a minute. */
 async function quiet() {
 	for (let i = 0; i < 120 && window.algebenchTTSActive?.(); i++) await new Promise((r) => setTimeout(r, 500));
@@ -78448,20 +78481,23 @@ function flash(x, y, width, height) {
 }
 /** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `part`, or around the thing of
 * that name:
-* drawn anew at that size, not enlarged, so its text is sharp. */
-async function scenePicture(target, code, part) {
+* drawn anew at that size, not enlarged, so its text is sharp. An element in `part` is captured alone, all of it. */
+async function scenePicture(target, code, asked) {
 	await nextFrame();
 	const viewport = document.getElementById("viewport");
 	const graph = document.getElementById("graph-viewport");
 	const source = target === "typealong" && !document.querySelector(".code-practice.cp-focus") ? "Type Along" : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains("graph-docked"));
-	const view = target === "typealong" ? document.querySelector(".code-practice.open") : target === "viewport" ? viewport : target === "graph" ? graph : document.querySelector("#scene-dock-panel.open #dock-tab-" + target + ".active");
+	const drawing = asked instanceof Element ? asked : null, part = asked instanceof Element ? void 0 : asked;
+	const view = drawing ? drawing : target === "typealong" ? document.querySelector(".code-practice.open") : target === "viewport" ? viewport : target === "graph" ? graph : document.querySelector("#scene-dock-panel.open #dock-tab-" + target + ".active");
 	const whole = view?.getBoundingClientRect() ?? new DOMRect();
 	if (!view || !whole.width || !whole.height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + " is not open on screen.");
 	const box = typeof part === "string" ? boxAround(findThing(part, view), whole) : part;
 	const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
 	const body = copy(view);
 	if (!body) throw new Error("The scene is not on screen now.");
-	flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
+	const pane = drawing?.parentElement?.getBoundingClientRect(), top = Math.max(whole.y, pane?.top ?? -Infinity);
+	if (pane) flash(whole.x, top, whole.width, Math.max(0, Math.min(whole.bottom, pane.bottom) - top));
+	else flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
 	body.style.position = "relative";
 	body.style.inset = "auto";
 	body.style.margin = "0";
@@ -79199,8 +79235,17 @@ function codeOnScreen() {
 	const run = codeForPresenter();
 	return { code: openCode(path, file.source, run?.path === path ? run.running : [], codeHidden()) };
 }
-/** An illustration is being made: one at a time. */
+/** An illustration or animation is being made: one at a time. */
 var drawing = false;
+/** An animation starts this long after its result is sent: about when the voice begins to tell it. */
+var TELL_MS = 1500;
+/** Throws, in words, why a new visual cannot be put on screen now. */
+function roomFor(what) {
+	if (focusTarget() === "typealong") throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain in words.`);
+	if (presenting()) throw new Error("The chat is presenting now. Ask again once it is over.");
+	const open = ownOpen();
+	if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}, and the ${what} would cover it. Go on with it, or call presentation, action stop first if the learner wants the ${what} now.`);
+}
 /** The Illustration tab opens and scrolls to the new drawing. */
 var SHOW_MS = 900;
 /** What of the library is on screen now. */
@@ -79458,11 +79503,8 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 		async make_illustration(args) {
 			const topic = String(args.topic ?? "").trim();
 			if (!topic) throw new Error("Say in topic what it should show.");
-			if (focusTarget() === "typealong") throw new Error("Type Along covers the page, so no illustration can be shown on it. Explain in words.");
-			if (presenting()) throw new Error("The chat is presenting now. Ask again once it is over.");
-			const open = ownOpen();
-			if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}, and a new drawing would cover it. Go on with it, or call presentation, action stop first if the learner wants the drawing now.`);
-			if (drawing) throw new Error("One is being drawn already. Wait for its result.");
+			roomFor("illustration");
+			if (drawing) throw new Error("One is being made already. Wait for its result.");
 			drawing = true;
 			did("Drawing an illustration");
 			try {
@@ -79485,13 +79527,74 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 				};
 				await sleep(SHOW_MS);
 				did(`Illustration: ${made.title}`);
+				const drawing = made.id ? document.querySelector(`.code-shown-visual[data-visual="${CSS.escape(made.id)}"]`) : null;
+				const source = drawing ? await showPicture("code", {
+					drawing,
+					name: made.title
+				}).catch(() => "") : "";
+				if (source) did("Picture sent · " + source);
 				return {
 					title: made.title,
 					takeaway: made.takeaway,
 					shows,
 					on_screen: true,
-					next: "It is in front of the learner now. If they asked for a presentation of it, call presentation at once: action start, illustration only, with this title in the question. Else talk about it now: what it shows and what matters in it for what they asked, from what is in shows, and answer their questions about it. You may then offer to present it step by step."
+					picture_sent: !!source,
+					next: (source ? `The newest picture is this drawing alone, as the learner sees it. ${CONFIRM} Then go on from what you see in it and from what is in shows; if a part came out badly, such as words over one another, say so and offer to draw it again. ` : "") + "It is in front of the learner now. If they asked for a presentation of it, call presentation at once: action start, illustration only, with this title in the question. Else talk about it now: what it shows and what matters in it for what they asked, from what is in shows, and answer their questions about it. You may then offer to present it step by step."
 				};
+			} finally {
+				drawing = false;
+			}
+		},
+		async animation(args) {
+			const action = String(args.action ?? "");
+			if (action === "pause") {
+				const card = dockedAnimation();
+				if (!card) throw new Error("There is no animation on the Animation tab.");
+				card.player.stop();
+				did("Animation paused");
+				return {
+					paused: true,
+					at_step: `${card.player.at + 1}/${card.stage.plan.steps.length}`,
+					next: "Action play goes on from there."
+				};
+			}
+			if (action !== "make" && action !== "play") throw new Error("Use action make, play or pause.");
+			roomFor("animation");
+			/** Started once this has been answered, so that the voice and the drawing begin together. */
+			const play = (card, start) => {
+				const steps = card.stage.plan.steps, at = card.player.at, from = start ?? (at > 0 && at < steps.length ? at : 0);
+				card.player.stop();
+				window.setTimeout(() => {
+					if (!card.closed && !presenting()) replayAnimation(card, from, true);
+				}, TELL_MS);
+				did(`Animation: ${card.stage.plan.title ?? "playing"}`);
+				return {
+					title: card.stage.plan.title,
+					playing_from: `${from + 1}/${steps.length}`,
+					steps: steps.map((s, i) => `${i + 1}/${steps.length} ${s.say}`),
+					next: "It starts now, in front of the learner, and goes through its steps by itself, each for about as long as its line takes to say. Begin at once and tell it as it plays, step by step in this order: a short sentence each, in your own words, without stopping between them. When the learner interrupts, call action pause, answer, then action play to go on. At the end say that it is over."
+				};
+			};
+			if (action === "play") {
+				const card = await animationAgain();
+				if (!card) throw new Error("There is no animation to play. Make one with action make.");
+				return play(card, args.step === void 0 ? void 0 : whole(args, "step", 1, card.stage.plan.steps.length, "step") - 1);
+			}
+			const topic = String(args.topic ?? "").trim();
+			if (!topic) throw new Error("Say in topic what it should show.");
+			if (drawing) throw new Error("One is being made already. Wait for its result.");
+			drawing = true;
+			did("Making an animation");
+			try {
+				const lesson = lessonId(), wanted = () => lessonId() === lesson && !presenting() && !ownOpen() && focusTarget() !== "typealong";
+				const made = await animationToTell(topic, String(args.context ?? "").trim(), args.about_code === "yes", wanted);
+				if ("problem" in made) throw new Error(`It could not be made: ${made.problem}. Offer to try again.`);
+				if (!made.card) return {
+					title: made.title,
+					on_screen: false,
+					next: "It is made but not on screen, as something else is there now. Say so; action play shows it when the learner wants it."
+				};
+				return play(made.card, 0);
 			} finally {
 				drawing = false;
 			}
@@ -80763,8 +80866,8 @@ function setupLiveVoice() {
 		if (session !== watch || state !== "live") throw new Error("Session ended.");
 		if (frames === 2 && (target === "typealong" || target !== focusTarget())) return "";
 		const snapshot = view(), code = receipt.nextCode();
-		const { jpeg, source: of, box } = await scenePicture(target, code, zoom && ("thing" in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : void 0)));
-		const source = !zoom ? of : "thing" in zoom ? `${of} · ${zoom.thing.slice(0, 60)}` : `${of} · ${zoom.area}, ${Math.round(1 / box.w)}× closer`;
+		const { jpeg, source: of, box } = await scenePicture(target, code, zoom && ("drawing" in zoom ? zoom.drawing : "thing" in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : void 0)));
+		const source = !zoom ? of : "drawing" in zoom ? `${of} · ${zoom.name.slice(0, 60)}` : "thing" in zoom ? `${of} · ${zoom.thing.slice(0, 60)}` : `${of} · ${zoom.area}, ${Math.round(1 / box.w)}× closer`;
 		for (let i = 0; i < frames; i++) {
 			const wait = nextFrameAt - Date.now();
 			if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
@@ -80783,7 +80886,7 @@ function setupLiveVoice() {
 					target,
 					box
 				} : null;
-				if (!box && target === focusTarget()) {
+				if (!zoom && target === focusTarget()) {
 					session.delivered(snapshot);
 					queued = false;
 				}

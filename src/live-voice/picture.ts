@@ -81,13 +81,14 @@ function flash(x: number, y: number, width: number, height: number): void {
 
 /** Capture the active surface as a whole, including the editor and review in focus mode, or only the part in `part`, or around the thing of
  * that name:
- * drawn anew at that size, not enlarged, so its text is sharp. */
-export async function scenePicture(target: PictureTarget, code: string, part?: Box | string): Promise<{ jpeg: string; source: string; box?: Box }> {
+ * drawn anew at that size, not enlarged, so its text is sharp. An element in `part` is captured alone, all of it. */
+export async function scenePicture(target: PictureTarget, code: string, asked?: Box | string | Element): Promise<{ jpeg: string; source: string; box?: Box }> {
     await nextFrame();
     const viewport = document.getElementById('viewport');
     const graph = document.getElementById('graph-viewport');
     const source = target === 'typealong' && !document.querySelector('.code-practice.cp-focus') ? 'Type Along' : pictureSource(target, !!graph?.checkVisibility({ checkVisibilityCSS: true }), !!viewport?.classList.contains('graph-docked'));
-    const view = target === 'typealong' ? document.querySelector('.code-practice.open') : target === 'viewport' ? viewport : target === 'graph' ? graph :
+    const drawing = asked instanceof Element ? asked : null, part = asked instanceof Element ? undefined : asked;
+    const view = drawing ? drawing : target === 'typealong' ? document.querySelector('.code-practice.open') : target === 'viewport' ? viewport : target === 'graph' ? graph :
         document.querySelector('#scene-dock-panel.open #dock-tab-' + target + '.active');
     const whole = view?.getBoundingClientRect() ?? new DOMRect();
     if (!view || !whole.width || !whole.height || !view.checkVisibility({ checkVisibilityCSS: true })) throw new Error(source + ' is not open on screen.');
@@ -95,7 +96,10 @@ export async function scenePicture(target: PictureTarget, code: string, part?: B
     const width = whole.width * (box?.w ?? 1), height = whole.height * (box?.h ?? 1);
     const body = copy(view) as HTMLElement | null;
     if (!body) throw new Error('The scene is not on screen now.');
-    flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
+    // Of a drawing longer than its pane, the learner sees the edge of the part in sight.
+    const pane = drawing?.parentElement?.getBoundingClientRect(), top = Math.max(whole.y, pane?.top ?? -Infinity);
+    if (pane) flash(whole.x, top, whole.width, Math.max(0, Math.min(whole.bottom, pane.bottom) - top));
+    else flash(whole.x + (box?.x ?? 0) * whole.width, whole.y + (box?.y ?? 0) * whole.height, width, height);
     body.style.position = 'relative';
     body.style.inset = 'auto';
     body.style.margin = '0';

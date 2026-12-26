@@ -4,7 +4,8 @@
  */
 /** Parts of the view, from 0 to 1. */
 export interface Box { x: number; y: number; w: number; h: number }
-export type Zoom = { area: Area; closer: boolean } | { thing: string };
+/** `drawing`: that one alone and all of it, also what is scrolled out of sight. */
+export type Zoom = { area: Area; closer: boolean } | { thing: string } | { drawing: Element; name: string };
 /** A rectangle on the page. */
 export interface Edges { left: number; top: number; right: number; bottom: number }
 

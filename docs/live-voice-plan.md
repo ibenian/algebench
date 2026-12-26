@@ -301,9 +301,16 @@ model takes some 5 seconds to call the tool. Its own call, when it comes, gets t
 ## Drawing an illustration
 
 `make_illustration` has one drawn as the tutor's `visuals` tool does (`runVisuals`, the `structure_diagram` expert) and puts
-it on the Illustration tab. Its result comes when it is on screen, with its content, so the voice can talk about it at once,
+it on the Illustration tab. Its result comes when it is on screen, with its content and a picture of the whole drawing, so the voice can talk about it at once,
 or start a `presentation` of it with `illustration` only. It is not made while a presentation is open or in Type Along.
 Nothing is written in the chat. It is kept as other generated visuals are: pinning it is the learner's.
+
+## Making an animation
+
+`animation` (`make`, `play`, `pause`) has one made by the `structure_animation` expert and docks it on the Animation tab. It
+plays unsaid, its words shown under the drawing (`replayAnimation`, `told`), as the voice tells it from the steps in the
+result. It starts 1.5 s after the result, about when the voice begins, and gives each step about as long as its words
+take to say; the two are not synchronised beyond that. `play` goes on from a pause, or from a `step`.
 
 ## The library
 

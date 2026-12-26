@@ -571,9 +571,9 @@ export function setupLiveVoice(): void {
         if (session !== watch || state !== 'live') throw new Error('Session ended.');
         if (frames === 2 && (target === 'typealong' || target !== focusTarget())) return '';
         const snapshot = view(), code = receipt.nextCode();
-        const part = zoom && ('thing' in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : undefined));
+        const part = zoom && ('drawing' in zoom ? zoom.drawing : 'thing' in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : undefined));
         const { jpeg, source: of, box } = await scenePicture(target, code, part);
-        const source = !zoom ? of : 'thing' in zoom ? `${of} · ${zoom.thing.slice(0, 60)}` : `${of} · ${zoom.area}, ${Math.round(1 / box!.w)}× closer`;
+        const source = !zoom ? of : 'drawing' in zoom ? `${of} · ${zoom.name.slice(0, 60)}` : 'thing' in zoom ? `${of} · ${zoom.thing.slice(0, 60)}` : `${of} · ${zoom.area}, ${Math.round(1 / box!.w)}× closer`;
         for (let i = 0; i < frames; i++) {
             const wait = nextFrameAt - Date.now();
             if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
@@ -590,7 +590,7 @@ export function setupLiveVoice(): void {
                 receipt.sent(code, source);
                 zoomed = box ? { target, box } : null;
                 // A part of the view is not the view.
-                if (!box && target === focusTarget()) {
+                if (!zoom && target === focusTarget()) {
                     session.delivered(snapshot);
                     queued = false;
                 }
