@@ -104,6 +104,11 @@ authoring. Known commands include Redis commands (`INCR`, `EXPIRE`, `ZADD`, `ZCA
 and headers (`POST`, `429`, `Retry-After`, …), and Flink and Spark operators as they are written (`keyBy`, `window`,
 `groupBy`, `agg`, …). A command in capitals that the catalogue does not know still says whose command it is.
 
+**Functions.** Pointing at a function's name, where it is defined or called, shows its signature, what it does, each
+argument and what it returns, in Python as in pseudocode: a named annotation with `args` and `returns` (`functionNote` in
+`src/code-annotations.ts`). An argument the note doesn't mention shows the note under its own name, and pseudocode takes what it lacks from
+the same function of the code it is paired with. The signature shows even when nothing is written.
+
 **A lesson's own words.** To say why a command matters *here*, give the file a named annotation, exactly as for a
 variable: `[REDIS]` for the tag, `REDIS INCR` (or just `INCR`) for a command, file-wide or scoped to lines with
 `line`/`endLine`. It replaces the catalogue's text.

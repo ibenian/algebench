@@ -49,11 +49,13 @@ class PseudocodeGenerationSig(dspy.Signature):
     ANNOTATIONS. Write hover notes for the pseudocode (`pseudocode_annotations`), the way a good textbook margin explains
     it: what each name means (its role and units, not its type), why a block is there, what a non-obvious expression
     computes. Short: one or two plain sentences, markdown and $math$ allowed. Every name the pseudocode introduces
-    (state, parameters, values it computes) gets one; add a block note for each step whose purpose isn't obvious, and an
+    (state, parameters, values it computes) gets one. EVERY function gets two, none left out: its name, saying what it does (and its cost, where that
+    matters), and what it returns. Then add a block note for each step whose purpose isn't obvious, and an
     expression note for a formula worth unpacking. `annotations` lists the program's own notes: where a name means the
-    same, say the same thing in the pseudocode's words. Never give line numbers: quote. One per line, in one of three
+    same, say the same thing in the pseudocode's words. Never give line numbers: quote. One per line, in one of these
     forms:
         name | text                                 a name as the pseudocode writes it (each name once)
+        returns Name | text                         what the function `Name` returns, or that it returns nothing and what it changes
         `first line` .. `last line` | text          a block: its first and last lines, each copied whole (without indent)
         `expression` | text                         an expression copied exactly from the pseudocode, long enough to
                                                     be found in only one place

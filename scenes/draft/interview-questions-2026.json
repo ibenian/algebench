@@ -2018,22 +2018,47 @@
           "concepts": {"main": "dsa.hash-map"}
         },
         {"name": "self.order", "text": "The keys from least to most recently used. The front is the next to evict."},
-        {"name": "_touch", "text": "Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step."},
-        {"name": "self._touch", "text": "Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step."},
+        {
+          "name": "_touch",
+          "text": "Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step.",
+          "args": {"key": "The key just used."},
+          "returns": "Nothing: it changes `order`."
+        },
+        {
+          "name": "self._touch",
+          "text": "Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step.",
+          "args": {"key": "The key just used."},
+          "returns": "Nothing: it changes `order`."
+        },
         {
           "name": "lru",
           "text": "The least recently used key: the front of `order`.",
           "concepts": {"main": "dsa.cache-eviction"}
         },
-        {"name": "get", "text": "The value, or -1 if the key is not here. A hit counts as a use."},
-        {"name": "put", "text": "Stores a value and counts it as a use. If that makes one key too many, the front of `order` goes."},
+        {
+          "name": "get",
+          "text": "The value, or -1 if the key is not here. A hit counts as a use.",
+          "args": {"key": "The key looked up or stored."},
+          "returns": "The key's value, or `-1` when it is not in the cache."
+        },
+        {
+          "name": "put",
+          "text": "Stores a value and counts it as a use. If that makes one key too many, the front of `order` goes.",
+          "args": {"key": "The key looked up or stored.", "val": "The value to keep for it."},
+          "returns": "Nothing: it changes the cache."
+        },
         {
           "line": 9,
           "text": "`list.remove` scans from the front until it finds the key, then shifts the rest left: $O(n)$.",
           "concepts": {"main": "cs.time-complexity"}
         },
         {"line": 22, "text": "`pop(0)` shifts every remaining key one place left: $O(n)$ again. A `deque` would make this $O(1)$ but not the `remove`."},
-        {"line": 21, "text": "One key too many: evict. It is checked after the new key is stored, so the cache briefly holds capacity + 1."}
+        {"line": 21, "text": "One key too many: evict. It is checked after the new key is stored, so the cache briefly holds capacity + 1."},
+        {
+          "name": "__init__",
+          "text": "Starts an empty cache.",
+          "args": {"capacity": "How many keys fit before one has to go."}
+        }
       ],
       "structure": {
         "id": "illustration-a68e8a4f2c482396532d69ffdf06050a",
@@ -2195,17 +2220,47 @@
             "related": ["dsa.cache-eviction"]
           }
         },
-        {"name": "_remove", "text": "Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked."},
-        {"name": "self._remove", "text": "Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked."},
-        {"name": "_add_front", "text": "Links a node right after head: four pointer writes, O(1)."},
-        {"name": "self._add_front", "text": "Links a node right after head: four pointer writes, O(1)."},
+        {
+          "name": "_remove",
+          "text": "Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked.",
+          "args": {"node": "The node to unlink. It must be in the list."},
+          "returns": "Nothing: it changes the list."
+        },
+        {
+          "name": "self._remove",
+          "text": "Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked.",
+          "args": {"node": "The node to unlink. It must be in the list."},
+          "returns": "Nothing: it changes the list."
+        },
+        {
+          "name": "_add_front",
+          "text": "Links a node right after head: four pointer writes, O(1).",
+          "args": {"node": "The node to link in, now the most recently used."},
+          "returns": "Nothing: it changes the list."
+        },
+        {
+          "name": "self._add_front",
+          "text": "Links a node right after head: four pointer writes, O(1).",
+          "args": {"node": "The node to link in, now the most recently used."},
+          "returns": "Nothing: it changes the list."
+        },
         {
           "name": "lru",
           "text": "The least recently used node: the last real node, just before tail.",
           "concepts": {"main": "dsa.cache-eviction"}
         },
-        {"name": "get", "text": "The value, or -1 if the key is not here. A hit counts as a use, so its node moves to the front."},
-        {"name": "put", "text": "Stores a value as the most recent. If that makes one key too many, the least recently used one goes."},
+        {
+          "name": "get",
+          "text": "The value, or -1 if the key is not here. A hit counts as a use, so its node moves to the front.",
+          "args": {"key": "The key looked up or stored."},
+          "returns": "The key's value, or `-1` when it is not in the cache."
+        },
+        {
+          "name": "put",
+          "text": "Stores a value as the most recent. If that makes one key too many, the least recently used one goes.",
+          "args": {"key": "The key looked up or stored.", "val": "The value to keep for it."},
+          "returns": "Nothing: it changes the cache."
+        },
         {"line": 39, "text": "Why a node stores its key: eviction starts from the list and must find the map entry to delete."},
         {
           "line": 23,
@@ -2214,7 +2269,19 @@
         },
         {"line": 15, "text": "Two writes unlink the node; it needs its `prev` pointer to do so, which is why the list is doubly linked."},
         {"line": 31, "endLine": 32, "text": "The key is here already: unlink its old node, so the list never holds the key twice. The map entry is overwritten just below."},
-        {"line": 19, "endLine": 20, "text": "Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost."}
+        {"line": 19, "endLine": 20, "text": "Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost."},
+        {
+          "name": "__init__",
+          "line": 2,
+          "text": "Makes a node linked to nothing yet.",
+          "args": {"key": "The entry's key. The default is for the two sentinels.", "val": "The entry's value."}
+        },
+        {
+          "name": "__init__",
+          "line": 8,
+          "text": "Starts an empty cache: a map, and a list that is just its two sentinels.",
+          "args": {"capacity": "How many keys fit before one has to go."}
+        }
       ],
       "structure": {
         "id": "illustration-72cb92839615daa691041ef7c658ba3e",
@@ -2417,7 +2484,24 @@
             "related": ["cs.mutex"]
           }
         },
-        {"name": "super", "text": "Calls the plain cache's `get` / `put`; this class only adds the locking around them."}
+        {"name": "super", "text": "Calls the plain cache's `get` / `put`; this class only adds the locking around them."},
+        {
+          "name": "__init__",
+          "text": "Starts an empty cache and its lock.",
+          "args": {"capacity": "How many keys fit before one has to go."}
+        },
+        {
+          "name": "get",
+          "text": "The plain cache's `get`, under the lock. Reading needs it too: a hit moves a node.",
+          "args": {"key": "The key looked up or stored."},
+          "returns": "The key's value, or `-1` when it is not in the cache."
+        },
+        {
+          "name": "put",
+          "text": "The plain cache's `put`, under the lock: no thread sees it half done.",
+          "args": {"key": "The key looked up or stored.", "val": "The value to keep for it."},
+          "returns": "Nothing: it changes the cache."
+        }
       ],
       "structure": {
         "id": "illustration-c68da4b8ceebaef2ec7db3c3447cfe71",
@@ -2720,7 +2804,19 @@
           "text": "Out of the list, then out of the map. Between the two lines they disagree; the lock hides that from other threads.",
           "concepts": {"main": "sysd.race-condition"}
         },
-        {"line": 12, "text": "Shortened for the run: it assumes a new key. A full put first checks whether the key is already in the map."}
+        {"line": 12, "text": "Shortened for the run: it assumes a new key. A full put first checks whether the key is already in the map."},
+        {
+          "name": "get",
+          "text": "Looks a key up and marks it as just used, holding the lock from the read of the map to the write of the list.",
+          "args": {"key": "The key looked up or stored."},
+          "returns": "The key's value, or `-1` when it is not in the cache."
+        },
+        {
+          "name": "put",
+          "text": "Adds a key as the most recent, first evicting the least recent when the cache is full, all under one lock. It takes the key to be new.",
+          "args": {"key": "The key to add.", "value": "The value to keep for it."},
+          "returns": "Nothing: it changes the cache."
+        }
       ]
     },
     {
@@ -2747,8 +2843,18 @@
         {"name": "self.groups", "text": "A group of keys per use count. Each group is an `OrderedDict`: it keeps insertion order (least recent first) and deletes any key in $O(1)$, as the LRU list does."},
         {"name": "self.min_count", "text": "The lowest count that has keys: eviction looks only at that group, so it never searches. It stays right without a search because the only calls are get and put: a use raises it by exactly 1 (the key that emptied its group is now one up), a new key sets it to 1. A `remove` could empty the lowest group with no key moving up, and then the next lowest would have to be searched for."},
         {"name": "self.counts", "text": "How many times each key has been used: which group it is in."},
-        {"name": "_touch", "text": "A use: move the key from group c to the end of group c + 1, and raise min_count if group c was the lowest and is now empty."},
-        {"name": "self._touch", "text": "A use: move the key from group c to the end of group c + 1, and raise min_count if group c was the lowest and is now empty."},
+        {
+          "name": "_touch",
+          "text": "A use: move the key from group c to the end of group c + 1, and raise min_count if group c was the lowest and is now empty.",
+          "args": {"key": "The key just used. It must be in the cache."},
+          "returns": "Nothing: it changes the counts and groups."
+        },
+        {
+          "name": "self._touch",
+          "text": "A use: move the key from group c to the end of group c + 1, and raise min_count if group c was the lowest and is now empty.",
+          "args": {"key": "The key just used. It must be in the cache."},
+          "returns": "Nothing: it changes the counts and groups."
+        },
         {"name": "capacity", "text": "How many keys fit. A new key when full makes one go."},
         {"name": "self.capacity", "text": "How many keys fit. A new key when full makes one go."},
         {
@@ -2756,8 +2862,18 @@
           "text": "Key → value. Lookups are $O(1)$; which key goes next is decided by `groups`.",
           "concepts": {"main": "dsa.hash-map"}
         },
-        {"name": "get", "text": "The value, or -1 if the key is not here. A hit counts as a use, so the key moves up a group."},
-        {"name": "put", "text": "An existing key gets its new value and counts as a use. A new one first makes room if the cache is full."},
+        {
+          "name": "get",
+          "text": "The value, or -1 if the key is not here. A hit counts as a use, so the key moves up a group.",
+          "args": {"key": "The key looked up or stored."},
+          "returns": "The key's value, or `-1` when it is not in the cache."
+        },
+        {
+          "name": "put",
+          "text": "An existing key gets its new value and counts as a use. A new one first makes room if the cache is full.",
+          "args": {"key": "The key looked up or stored.", "value": "The value to keep for it."},
+          "returns": "Nothing: it changes the cache."
+        },
         {
           "name": "old",
           "text": "The evicted key: least used, and of those the least recently used.",
@@ -2766,7 +2882,12 @@
         {"line": 17, "endLine": 18, "text": "Its group was the lowest and is now empty. The key just moved to `c + 1`, so that is the new lowest."},
         {"line": 33, "text": "Make room before adding. Evicting after would throw out the new key itself: its count of 1 is often the lowest."},
         {"line": 34, "text": "`popitem(last=False)` takes the oldest entry: the least recent key of the least used group."},
-        {"line": 42, "text": "A new key has count 1, the lowest possible, so min_count is 1 again whatever it was."}
+        {"line": 42, "text": "A new key has count 1, the lowest possible, so min_count is 1 again whatever it was."},
+        {
+          "name": "__init__",
+          "text": "Starts an empty cache: no keys, no counts, no groups.",
+          "args": {"capacity": "How many keys fit before one has to go."}
+        }
       ],
       "structure": {
         "id": "illustration-ec94971ce897599b17e9cc94a8a945a3",
@@ -2957,7 +3078,9 @@
             "main": "dsa.lfu-cache",
             "related": ["dsa.cache-eviction"]
           },
-          "see": {"file": "lfu-cache", "label": "the LFU cache it extends"}
+          "see": {"file": "lfu-cache", "label": "the LFU cache it extends"},
+          "args": {"key": "The key to delete. One that is not there changes nothing."},
+          "returns": "Nothing: it changes the cache."
         },
         {"name": "self.counts", "text": "How many times each key has been used. `pop` reads the key's count, which names its group, and forgets it."},
         {"name": "groups", "text": "Count → an `OrderedDict` of the keys used that many times. Deleting a key from its group is $O(1)$."},
@@ -2969,7 +3092,8 @@
           "concepts": {"main": "dsa.hash-map"}
         },
         {"line": 12, "text": "Only an emptied *lowest* group matters: emptying any other leaves min_count right."},
-        {"line": 14, "text": "`min(self.groups)` looks at every count in use: $O(\\text{groups})$, up to $O(n)$. With the groups in a linked list ordered by count, the next lowest is the next node: $O(1)$ (LeetCode 432)."}
+        {"line": 14, "text": "`min(self.groups)` looks at every count in use: $O(\\text{groups})$, up to $O(n)$. With the groups in a linked list ordered by count, the next lowest is the next node: $O(1)$ (LeetCode 432)."},
+        {"line": 1, "text": "The LFU cache as before, with one more method: `remove`."}
       ],
       "structure": {
         "id": "illustration-f8afad27dfd744a28342a7a99f989e58",
@@ -3146,7 +3270,9 @@
           "concepts": {
             "main": "dsa.kahn",
             "related": ["dsa.topological-sort", "dsa.in-degree", "dsa.graph-cycle-detection"]
-          }
+          },
+          "args": {"n": "How many courses there are, numbered `0` to `n - 1`.", "prerequisites": "Pairs `(course, pre)`: `pre` must come before `course`."},
+          "returns": "A list of all n courses in an order that works, or `[]` when there is a cycle."
         },
         {"name": "adj", "text": "The arrows, stored at their start: `adj[pre]` lists the courses that need `pre`, the ones taking it may free."},
         {
@@ -3165,7 +3291,12 @@
           "text": "On a cycle every course waits for another on it: none ever reaches 0, so none is taken.",
           "concepts": {"main": "dsa.graph-cycle-detection"}
         },
-        {"name": "can_finish", "text": "LeetCode 207 asks only yes or no: all n taken."},
+        {
+          "name": "can_finish",
+          "text": "LeetCode 207 asks only yes or no: all n taken.",
+          "args": {"n": "How many courses there are, numbered `0` to `n - 1`.", "prerequisites": "Pairs `(course, pre)`: `pre` must come before `course`."},
+          "returns": "`True` if every course can be taken, `False` when there is a cycle."
+        },
         {"line": 17, "text": "The last thing `v` waited for has just been taken. It reaches 0 only once, so it joins the queue only once."}
       ],
       "structure": {
@@ -3366,7 +3497,9 @@
             "main": "dsa.course-schedule",
             "related": ["dsa.topological-sort", "cs.time-complexity"]
           },
-          "see": {"file": "course-schedule", "label": "the O(V + E) version"}
+          "see": {"file": "course-schedule", "label": "the O(V + E) version"},
+          "args": {"n": "How many courses there are, numbered `0` to `n - 1`.", "prerequisites": "Pairs `(course, pre)`: `pre` must come before `course`."},
+          "returns": "A list of all n courses in an order that works, or `[]` when there is a cycle."
         },
         {"name": "permutations", "text": "From `itertools`: every order of the courses, one at a time, so they are never all in memory at once."},
         {"name": "pos", "text": "Course → where it sits in this order. Without it, each comparison would have to search the order."},
@@ -3556,7 +3689,9 @@
           "concepts": {
             "main": "dsa.topological-sort",
             "related": ["dsa.in-degree", "dsa.graph-cycle-detection"]
-          }
+          },
+          "args": {"n": "How many courses there are, numbered `0` to `n - 1`.", "prerequisites": "Pairs `(course, pre)`: `pre` must come before `course`."},
+          "returns": "A list of all n courses in an order that works, or `[]` when there is a cycle."
         },
         {
           "name": "waits",
@@ -3662,7 +3797,9 @@
           "concepts": {
             "main": "dsa.dfs",
             "related": ["dsa.three-state-dfs", "dsa.dfs-finish-order", "dsa.topological-sort", "dsa.graph-cycle-detection"]
-          }
+          },
+          "args": {"n": "How many courses there are, numbered `0` to `n - 1`.", "prerequisites": "Pairs `(course, pre)`: `pre` must come before `course`."},
+          "returns": "A list of all n courses in an order that works, or `[]` when there is a cycle."
         },
         {
           "name": "color",
@@ -3681,7 +3818,9 @@
           "concepts": {
             "main": "dsa.dfs",
             "related": ["dsa.recursion"]
-          }
+          },
+          "args": {"u": "The course to finish. It has not been seen yet."},
+          "returns": "`True` once `u` is finished, `False` on a cycle."
         },
         {"line": 14, "text": "Only a course not seen yet is entered, so each is visited once. A `False` from deeper down is passed straight up."},
         {"line": 20, "endLine": 22, "text": "One start may not reach every course, so try each. A course already finished is skipped."},
@@ -3748,7 +3887,9 @@
             "main": "dsa.kahn",
             "related": ["dsa.critical-path", "dsa.bfs"]
           },
-          "see": {"file": "course-schedule", "label": "one course at a time"}
+          "see": {"file": "course-schedule", "label": "one course at a time"},
+          "args": {"n": "How many courses there are, numbered `0` to `n - 1`.", "prerequisites": "Pairs `(course, pre)`: `pre` must come before `course`."},
+          "returns": "A list of rounds, each a list of courses that can be taken together, or `None` when there is a cycle."
         },
         {"name": "adj", "text": "The arrows, stored at their start: `adj[pre]` lists what needs `pre`."},
         {
@@ -3848,7 +3989,9 @@
           "concepts": {
             "main": "dsa.bfs",
             "related": ["dsa.visited-set"]
-          }
+          },
+          "args": {"n": "How many services there are, numbered `0` to `n - 1`.", "dependencies": "Pairs `(service, needs)`: `service` breaks when `needs` does.", "failed": "The service that went down."},
+          "returns": "The set of services that break with it, `failed` itself left out."
         },
         {"name": "dependents", "text": "The arrows, stored at what is needed: `dependents[s]` lists the services that break when `s` does."},
         {
@@ -3966,7 +4109,18 @@
           "text": "Integer division numbers the windows: 0 to 9 → 0, 10 to 19 → 1. This is the hole: at t = 10 everything before it is forgotten.",
           "concepts": {"main": "sysd.fixed-window-counter"}
         },
-        {"line": 9, "text": "`>=`, because this request is not counted yet."}
+        {"line": 9, "text": "`>=`, because this request is not counted yet."},
+        {
+          "name": "__init__",
+          "text": "Starts a limiter with no requests counted.",
+          "args": {"limit": "The most requests a user may make per window.", "window": "How long the limit counts over, in seconds."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request: counts it in the user's current window unless that window is full. $O(1)$.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "`True` to let the request through, `False` to refuse it."
+        }
       ],
       "structure": {
         "id": "illustration-cf6fed4ca69563c4c800399cddead04e",
@@ -4127,7 +4281,18 @@
             "related": ["dsa.sliding-window"]
           }
         },
-        {"line": 15, "text": "Only requests let through are remembered: someone who keeps hammering is not locked out forever."}
+        {"line": 15, "text": "Only requests let through are remembered: someone who keeps hammering is not locked out forever."},
+        {
+          "name": "__init__",
+          "text": "Starts a limiter with an empty log for every user.",
+          "args": {"limit": "The most requests a user may make per window.", "window": "How long the limit counts over, in seconds."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request: drops the times older than the window, then lets it through if fewer than `limit` are left. Each time is added and dropped once, so $O(1)$ on average.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "`True` to let the request through, `False` to refuse it."
+        }
       ],
       "structure": {
         "id": "illustration-b2bb62a452c5ec0fb2f419eee946b90b",
@@ -4258,7 +4423,18 @@
           "text": "The refill, with no timer: the seconds that passed × the rate, and never above the capacity.",
           "concepts": {"main": "sysd.token-bucket"}
         },
-        {"line": 12, "text": "Saved even when refused, or the tokens gained so far would be counted twice or lost."}
+        {"line": 12, "text": "Saved even when refused, or the tokens gained so far would be counted twice or lost."},
+        {
+          "name": "__init__",
+          "text": "Starts a limiter. A user has no bucket until their first request, and then a full one.",
+          "args": {"capacity": "The most tokens a bucket holds: the biggest burst.", "rate": "Tokens added per second."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request: refills the user's bucket for the time that passed, then spends a token if there is a whole one. $O(1)$.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "`True` to let the request through, `False` to refuse it."
+        }
       ],
       "structure": {
         "id": "illustration-0763f305ee07b3549e5158811f27a52f",
@@ -4383,6 +4559,20 @@
         {"id": "b-init", "title": "Two numbers per user", "from": 1, "to": 3, "hint": "How many tokens, and when that was true."},
         {"id": "b-refill", "title": "Refill for the time that passed", "from": 5, "to": 12, "hint": "Worked out when a request comes: nothing runs in between."},
         {"id": "b-spend", "title": "Spend one if there is one", "from": 13, "to": 17, "hint": "The bucket is saved either way, so the refill is not lost."}
+      ],
+      "annotations": [
+        {
+          "name": "Create-Token-Bucket",
+          "text": "Sets up the limiter, with no user known yet.",
+          "args": {"capacity": "The most tokens a bucket holds: the biggest burst.", "rate": "Tokens added per second."},
+          "returns": "Nothing: it sets up `buckets`."
+        },
+        {
+          "name": "Allow-Request",
+          "text": "Decides one request: refills the user's bucket for the time that passed, then spends a token if there is a whole one. $O(1)$.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "Whether the request goes through."
+        }
       ]
     },
     {
@@ -4432,7 +4622,18 @@
             "related": ["sysd.token-bucket"]
           }
         },
-        {"line": 11, "text": "Only a request let through moves the schedule on. A refused one changes nothing: no write at all."}
+        {"line": 11, "text": "Only a request let through moves the schedule on. A refused one changes nothing: no write at all."},
+        {
+          "name": "__init__",
+          "text": "Turns the limit into a time per request and a tolerance for bursts.",
+          "args": {"limit": "The most requests a user may make per window.", "window": "How long the limit counts over, in seconds."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request: refused when the user is already due too far ahead of the clock, else their due time moves on by one interval. $O(1)$.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "`True` to let the request through, `False` to refuse it."
+        }
       ],
       "structure": {
         "id": "illustration-74a6a8e10936bf4f69a1e1330ce6d10d",
@@ -4564,6 +4765,17 @@
           "name": "estimate",
           "text": "About how many in the last `window` seconds. It assumes the window before was spread evenly; that guess is the only error.",
           "concepts": {"main": "sysd.sliding-window-counter"}
+        },
+        {
+          "name": "__init__",
+          "text": "Starts a limiter with no requests counted.",
+          "args": {"limit": "The most requests a user may make per window.", "window": "How long the limit counts over, in seconds."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request: estimates how many the last `window` seconds held from this window and part of the one before, and compares with the limit. $O(1)$.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "`True` to let the request through, `False` to refuse it."
         }
       ],
       "structure": {
@@ -4722,6 +4934,17 @@
             "main": "cs.critical-section",
             "related": ["sysd.race-condition"]
           }
+        },
+        {
+          "name": "__init__",
+          "text": "Starts a limiter whose buckets every thread shares.",
+          "args": {"capacity": "The most tokens a bucket holds: the biggest burst.", "rate": "Tokens added per second."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request by reading the bucket, deciding, then writing it back. Two threads can read the same token and both spend it.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "`True` to let the request through, `False` to refuse it."
         }
       ],
       "structure": {
@@ -4839,7 +5062,18 @@
             "related": ["cs.mutex"]
           }
         },
-        {"line": 13, "text": "With threads, `now` can be a little older than `last`. Real code reads the clock inside the lock, so time never goes backwards."}
+        {"line": 13, "text": "With threads, `now` can be a little older than `last`. Real code reads the clock inside the lock, so time never goes backwards."},
+        {
+          "name": "__init__",
+          "text": "Starts a limiter and the lock that guards its buckets.",
+          "args": {"capacity": "The most tokens a bucket holds: the biggest burst.", "rate": "Tokens added per second."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request with the read, the decision and the write under one lock: a token is spent once.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others.", "now": "When the request arrives, in seconds."},
+          "returns": "`True` to let the request through, `False` to refuse it."
+        }
       ],
       "structure": {
         "id": "illustration-80abdf97268838d0903f16d3c01d72a3",
@@ -4951,7 +5185,18 @@
           "text": "One round trip to Redis. The script runs there, on bucket:<user>.",
           "concepts": {"main": "sysd.server-side-script"}
         },
-        {"line": 17, "text": "Fail open, so an outage of the limiter is not an outage of the API. For logins or payments, return False: fail closed."}
+        {"line": 17, "text": "Fail open, so an outage of the limiter is not an outage of the API. For logins or payments, return False: fail closed."},
+        {
+          "name": "__init__",
+          "text": "Registers the Lua script that makes each decision inside Redis.",
+          "args": {"client": "A Redis client, with a short timeout so a slow Redis cannot hold requests up.", "capacity": "The most tokens a bucket holds: the biggest burst.", "rate": "Tokens added per second."}
+        },
+        {
+          "name": "allow",
+          "text": "Decides one request with a single call to Redis, whose clock is used by every server.",
+          "args": {"user": "Who is asking. Each user is limited apart from the others."},
+          "returns": "`True` to let the request through, `False` to refuse it. `True` as well when Redis fails: it fails open."
+        }
       ],
       "structure": {
         "id": "illustration-3872fa9425096696415cb6e5964de4d2",
@@ -5153,7 +5398,9 @@
           "concepts": {
             "main": "dsa.word-ladder",
             "related": ["dsa.bfs", "dsa.implicit-graph", "dsa.visited-set"]
-          }
+          },
+          "args": {"begin": "The word the ladder starts from. It need not be in the list.", "end": "The word to reach. It must be in the list.", "word_list": "The words the ladder may use, all of the same length."},
+          "returns": "How many words the shortest ladder has, both ends counted, or `0` when there is none."
         },
         {
           "name": "words",
@@ -5316,9 +5563,16 @@
             "main": "dsa.word-ladder",
             "related": ["dsa.bfs", "cs.time-complexity"]
           },
-          "see": {"file": "word-ladder", "label": "without building the graph"}
+          "see": {"file": "word-ladder", "label": "without building the graph"},
+          "args": {"begin": "The word the ladder starts from. It need not be in the list.", "end": "The word to reach. It must be in the list.", "word_list": "The words the ladder may use, all of the same length."},
+          "returns": "How many words the shortest ladder has, both ends counted, or `0` when there is none."
         },
-        {"name": "one_apart", "text": "Do two words of the same length differ in exactly one place?"},
+        {
+          "name": "one_apart",
+          "text": "Do two words of the same length differ in exactly one place?",
+          "args": {"a": "A word.", "b": "Another word of the same length."},
+          "returns": "`True` when exactly one letter differs, else `False`."
+        },
         {"name": "adj", "text": "Every word → the words one letter from it. Most of the n² comparisons say no."},
         {
           "name": "dist",
@@ -5403,7 +5657,9 @@
             "main": "dsa.bidirectional-bfs",
             "related": ["dsa.bfs", "dsa.word-ladder"]
           },
-          "see": {"file": "word-ladder", "label": "one search"}
+          "see": {"file": "word-ladder", "label": "one search"},
+          "args": {"begin": "The word the ladder starts from. It need not be in the list.", "end": "The word to reach. It must be in the list.", "word_list": "The words the ladder may use, all of the same length."},
+          "returns": "How many words the shortest ladder has, both ends counted, or `0` when there is none."
         },
         {"name": "front", "text": "The level being grown this round, from whichever end is smaller."},
         {"name": "back", "text": "The other search's last level: a neighbour in it means the searches meet."},
@@ -5528,7 +5784,9 @@
           "concepts": {
             "main": "dsa.preorder",
             "related": ["dsa.recursion"]
-          }
+          },
+          "args": {"node": "The root of the subtree to write, or `None` for a missing child."},
+          "returns": "Nothing: it adds tokens to `out`."
         },
         {"name": "tokens", "text": "An iterator: each `next` hands over one token and moves on, so every call shares one place in the string."},
         {
@@ -5537,7 +5795,8 @@
           "concepts": {
             "main": "dsa.recursion",
             "related": ["dsa.preorder"]
-          }
+          },
+          "returns": "The subtree's root, or `None` for `#`."
         },
         {
           "line": 12,
@@ -5545,7 +5804,25 @@
           "concepts": {"main": "dsa.null-marker"}
         },
         {"line": 19, "text": "A separator is needed: without it, `1,2` and `12` look the same. It also leaves room for `-5`."},
-        {"line": 29, "text": "Must come before the right side: the left subtree was written first, so its tokens are next."}
+        {"line": 29, "text": "Must come before the right side: the left subtree was written first, so its tokens are next."},
+        {"line": 1, "text": "One node of a binary tree."},
+        {
+          "name": "__init__",
+          "text": "Makes a node, a leaf unless children are given.",
+          "args": {"val": "The node's value.", "left": "Its left child, or `None`.", "right": "Its right child, or `None`."}
+        },
+        {
+          "name": "serialize",
+          "text": "Writes the tree in preorder, missing children included, so the string alone is enough to rebuild it. $O(n)$.",
+          "args": {"root": "The tree's root, or `None` for an empty tree."},
+          "returns": "The tree as one string, its tokens joined by commas."
+        },
+        {
+          "name": "deserialize",
+          "text": "Rebuilds the tree by reading the tokens in the order they were written. $O(n)$.",
+          "args": {"data": "The string `serialize` made."},
+          "returns": "The root of the rebuilt tree, or `None` when it was empty."
+        }
       ],
       "structure": {
         "id": "illustration-c00449145deed35523eb40a2f5567b1c",
@@ -5705,7 +5982,37 @@
           "text": "The size of the left side, found by searching. With a repeated value it can find the wrong one.",
           "concepts": {"main": "cs.time-complexity"}
         },
-        {"line": 28, "endLine": 29, "text": "Every level copies its parts of both lists."}
+        {"line": 28, "endLine": 29, "text": "Every level copies its parts of both lists."},
+        {"line": 1, "text": "One node of a binary tree."},
+        {
+          "name": "__init__",
+          "text": "Makes a node, a leaf unless children are given.",
+          "args": {"val": "The node's value.", "left": "Its left child, or `None`.", "right": "Its right child, or `None`."}
+        },
+        {
+          "name": "serialize",
+          "text": "Writes the values twice, in preorder and in inorder, with no marker for missing children. $O(n)$.",
+          "args": {"root": "The tree's root, or `None` for an empty tree."},
+          "returns": "The preorder, a `|`, then the inorder, each joined by commas."
+        },
+        {
+          "name": "walk",
+          "text": "Visits a subtree once, adding each value to both orders.",
+          "args": {"node": "The subtree's root, or `None`."},
+          "returns": "Nothing: it adds to `pre` and `ino`."
+        },
+        {
+          "name": "deserialize",
+          "text": "Rebuilds the tree from its two orders. $O(n^2)$ at worst: each root is searched for in the inorder.",
+          "args": {"data": "The string `serialize` made."},
+          "returns": "The root of the rebuilt tree, or `None` when it was empty."
+        },
+        {
+          "name": "build",
+          "text": "Builds one subtree: the first value of its preorder is the root, and its place in the inorder splits left from right.",
+          "args": {"pre": "The subtree's values in preorder.", "ino": "The same values in inorder."},
+          "returns": "The subtree's root, or `None` when there are no values."
+        }
       ],
       "structure": {
         "id": "illustration-d7e5afb06ca1080627f9474c894c69dd",
@@ -5812,10 +6119,29 @@
         {
           "name": "make",
           "text": "One token: a node, or `None` for `#`.",
-          "concepts": {"main": "dsa.null-marker"}
+          "concepts": {"main": "dsa.null-marker"},
+          "returns": "A new node, or `None` for `#`."
         },
         {"line": 15, "text": "LeetCode prints its trees in this order, but drops the `#` at the end of the string."},
-        {"line": 35, "text": "A missing child has no children in the string, so it must not join the queue."}
+        {"line": 35, "text": "A missing child has no children in the string, so it must not join the queue."},
+        {"line": 4, "text": "One node of a binary tree."},
+        {
+          "name": "__init__",
+          "text": "Makes a node, a leaf unless children are given.",
+          "args": {"val": "The node's value.", "left": "Its left child, or `None`.", "right": "Its right child, or `None`."}
+        },
+        {
+          "name": "serialize",
+          "text": "Writes the tree level by level, `#` for each missing child. $O(n)$.",
+          "args": {"root": "The tree's root, or `None` for an empty tree."},
+          "returns": "The tree as one string, its tokens joined by commas."
+        },
+        {
+          "name": "deserialize",
+          "text": "Rebuilds the tree level by level: each node taken from the queue gets the next two tokens as its children. $O(n)$.",
+          "args": {"data": "The string `serialize` made."},
+          "returns": "The root of the rebuilt tree, or `None` when it was empty."
+        }
       ],
       "structure": {
         "id": "illustration-7b1701f6353179f3aaf82aebdd4d3700",
@@ -5932,7 +6258,37 @@
         },
         {"line": 29, "text": "Everything on the left is smaller than the node."},
         {"line": 30, "text": "No lower limit is needed: the left side has already taken every smaller value."},
-        {"line": 23, "text": "`if v` handles the empty tree: an empty string splits into one empty piece."}
+        {"line": 23, "text": "`if v` handles the empty tree: an empty string splits into one empty piece."},
+        {"line": 4, "text": "One node of a binary tree."},
+        {
+          "name": "__init__",
+          "text": "Makes a node, a leaf unless children are given.",
+          "args": {"val": "The node's value.", "left": "Its left child, or `None`.", "right": "Its right child, or `None`."}
+        },
+        {
+          "name": "serialize",
+          "text": "Writes the values in preorder, nothing for missing children. $O(n)$.",
+          "args": {"root": "The tree's root, or `None` for an empty tree."},
+          "returns": "The tree as one string, its tokens joined by commas."
+        },
+        {
+          "name": "write",
+          "text": "Writes the subtree at `node`: itself, its left side, its right side.",
+          "args": {"node": "The subtree's root, or `None`."},
+          "returns": "Nothing: it adds values to `out`."
+        },
+        {
+          "name": "deserialize",
+          "text": "Rebuilds the tree from its preorder alone, using each value once. $O(n)$.",
+          "args": {"data": "The string `serialize` made."},
+          "returns": "The root of the rebuilt tree, or `None` when it was empty."
+        },
+        {
+          "name": "read",
+          "text": "Builds the subtree that comes next, and stops at the first value too large to belong to it.",
+          "args": {"high": "The largest value this subtree may hold."},
+          "returns": "The subtree's root, or `None` when the next value belongs further up."
+        }
       ],
       "structure": {
         "id": "illustration-df201c26fe7be3c3a65b49af820452f8",
@@ -6038,7 +6394,32 @@
         },
         {"name": "tokens", "text": "One iterator shared by every call, as in the binary version."},
         {"line": 16, "text": "An empty tree has no node to write a count for: it is the empty string."},
-        {"line": 28, "text": "The other way is an end marker: write `)` after a node's last child, and read children until it comes."}
+        {"line": 28, "text": "The other way is an end marker: write `)` after a node's last child, and read children until it comes."},
+        {"line": 1, "text": "One node of a tree with any number of children."},
+        {
+          "name": "__init__",
+          "text": "Makes a node, a leaf unless children are given.",
+          "args": {"val": "The node's value.", "children": "A list of its children, or `None` for none."}
+        },
+        {
+          "name": "serialize",
+          "text": "Writes the tree in preorder, each value followed by how many children it has. $O(n)$.",
+          "args": {"root": "The tree's root, or `None` for an empty tree."},
+          "returns": "The tree as one string, its tokens joined by commas. Empty for an empty tree."
+        },
+        {
+          "name": "write",
+          "text": "Writes the subtree at `node`: its value, its number of children, then each child.",
+          "args": {"node": "The subtree's root."},
+          "returns": "Nothing: it adds tokens to `out`."
+        },
+        {
+          "name": "deserialize",
+          "text": "Rebuilds the tree: the count after each value says how many children to read. $O(n)$.",
+          "args": {"data": "The string `serialize` made."},
+          "returns": "The root of the rebuilt tree, or `None` when it was empty."
+        },
+        {"name": "read", "text": "Reads one whole subtree and leaves `tokens` just after it.", "returns": "The subtree's root."}
       ],
       "structure": {
         "id": "illustration-65b7af6c2b0fae0a3c39d2ba7e504ce3",
@@ -6165,7 +6546,13 @@
           "concepts": {"main": "dsa.hash-map"}
         },
         {"line": 6, "text": "`ok[j]` first: when it is false, no slice is made at all."},
-        {"line": 8, "text": "One way is enough for yes or no. Counting the ways, or listing them, would have to go on."}
+        {"line": 8, "text": "One way is enough for yes or no. Counting the ways, or listing them, would have to go on."},
+        {
+          "name": "word_break",
+          "text": "Can the string be cut into dictionary words? It answers for every prefix, shortest first, each from the shorter ones. Up to $n^2/2$ slices.",
+          "args": {"s": "The string to split.", "words": "The dictionary. A word may be used any number of times."},
+          "returns": "`True` if `s` can be cut into words of the dictionary with nothing left over, else `False`."
+        }
       ],
       "structure": {
         "id": "illustration-10e00d65000e79c2950074712587e849",
@@ -6291,10 +6678,18 @@
         {
           "name": "splits",
           "text": "Whether `s[i:]` can be split. The answer depends on `i` alone, not on the words taken before it.",
-          "concepts": {"main": "dsa.recursion"}
+          "concepts": {"main": "dsa.recursion"},
+          "args": {"i": "Where the rest starts: `s[:i]` is already cut into words."},
+          "returns": "`True` if the rest can be split, else `False`."
         },
         {"line": 5, "text": "Nothing is left to split: every word taken on the way here fits."},
-        {"line": 8, "text": "The slice is checked first, so the recursion only follows real words."}
+        {"line": 8, "text": "The slice is checked first, so the recursion only follows real words."},
+        {
+          "name": "word_break_brute",
+          "text": "Tries every way to cut the string, working the same rests out again and again: up to $O(2^n)$ calls.",
+          "args": {"s": "The string to split.", "words": "The dictionary. A word may be used any number of times."},
+          "returns": "`True` if `s` can be cut into words of the dictionary with nothing left over, else `False`."
+        }
       ],
       "structure": {
         "id": "illustration-fba0aafc5f07cb8fb1d43b5ae5aff237",
@@ -6439,7 +6834,15 @@
         {
           "name": "splits",
           "text": "Whether `s[i:]` can be split. It goes at most $n$ calls deep: fine for the 300 letters LeetCode allows, not for 10,000.",
-          "concepts": {"main": "dsa.recursion"}
+          "concepts": {"main": "dsa.recursion"},
+          "args": {"i": "Where the rest starts: `s[:i]` is already cut into words."},
+          "returns": "`True` if the rest can be split, else `False`."
+        },
+        {
+          "name": "word_break_memo",
+          "text": "The brute force with each rest worked out once and remembered: at most $n + 1$ different calls.",
+          "args": {"s": "The string to split.", "words": "The dictionary. A word may be used any number of times."},
+          "returns": "`True` if `s` can be cut into words of the dictionary with nothing left over, else `False`."
         }
       ],
       "structure": {
@@ -6534,7 +6937,13 @@
           "see": {"file": "wb-trie", "label": "stop even sooner"}
         },
         {"name": "longest", "text": "`default=0` covers an empty dictionary, where `max` has nothing to compare."},
-        {"line": 6, "text": "`max(0, …)` keeps `j` inside the string while `i` is still small."}
+        {"line": 6, "text": "`max(0, …)` keeps `j` inside the string while `i` is still small."},
+        {
+          "name": "word_break_longest",
+          "text": "Word Break that looks back only as far as the longest word reaches: about $n \\cdot L$ slices instead of $n^2/2$.",
+          "args": {"s": "The string to split.", "words": "The dictionary. A word may be used any number of times."},
+          "returns": "`True` if `s` can be cut into words of the dictionary with nothing left over, else `False`."
+        }
       ],
       "structure": {
         "id": "illustration-c68c4ecf5465da43531da691d0605fdd",
@@ -6636,7 +7045,13 @@
         },
         {"line": 7, "text": "The key `end` has three letters, so it can never be mistaken for a letter of a word."},
         {"line": 11, "text": "A word that starts where no split ends is of no use."},
-        {"line": 18, "text": "Do not stop here: a longer word may go on from this one."}
+        {"line": 18, "text": "Do not stop here: a longer word may go on from this one."},
+        {
+          "name": "word_break_trie",
+          "text": "Word Break that walks a trie from each place a split reaches, and stops as soon as no word goes on. No slices are made.",
+          "args": {"s": "The string to split.", "words": "The dictionary. A word may be used any number of times."},
+          "returns": "`True` if `s` can be cut into words of the dictionary with nothing left over, else `False`."
+        }
       ],
       "structure": {
         "id": "illustration-2ac40e7ffa0bf164f1e817a9d5e476d6",
@@ -6780,11 +7195,19 @@
           "concepts": {
             "main": "dsa.memoization",
             "related": ["dsa.recursion"]
-          }
+          },
+          "args": {"i": "Where the rest starts."},
+          "returns": "A list of sentences for the rest. At the end of the string it is `['']`: one way, with nothing left."
         },
         {"line": 10, "text": "One way to split nothing. With `[]` here the loop over the rests would never run, and no sentence would ever be built."},
         {"line": 15, "text": "The space goes in only when something follows, so no sentence ends in one."},
-        {"name": "found", "text": "Built from the end of the string backwards, so every list kept leads to the end. Building from the front can make huge lists for a string with no answer."}
+        {"name": "found", "text": "Built from the end of the string backwards, so every list kept leads to the end. Building from the front can make huge lists for a string with no answer."},
+        {
+          "name": "word_break_all",
+          "text": "Word Break II: every way to split the string, not just whether there is one. There can be about $2^n$ of them.",
+          "args": {"s": "The string to split.", "words": "The dictionary. A word may be used any number of times."},
+          "returns": "A list of sentences, the words of each joined by spaces. Empty when there is none."
+        }
       ],
       "structure": {
         "id": "illustration-dfc5bae5f367c503a5c4a0c38e74e5ae",
@@ -6900,7 +7323,13 @@
           "text": "A `while`, not an `if`: one new letter on the right can let many go on the left.",
           "concepts": {"main": "dsa.sliding-window"}
         },
-        {"line": 17, "text": "Above 0 means the letter dropped was not to spare: `t` is no longer covered."}
+        {"line": 17, "text": "Above 0 means the letter dropped was not to spare: `t` is no longer covered."},
+        {
+          "name": "min_window",
+          "text": "The shortest piece of `s` that holds every letter of `t`, copies counted: grow a window on the right, shrink it on the left while it still covers `t`. $O(|s| + |t|)$.",
+          "args": {"s": "The string to search in.", "t": "The letters needed, in any order. A repeated letter is needed that many times."},
+          "returns": "The shortest window, as a string, or `''` when none covers `t`."
+        }
       ],
       "structure": {
         "id": "illustration-bc80cae286aa5b2e966c8c622b7cb352",
@@ -7033,7 +7462,19 @@
           "text": "Subtracting Counters keeps only what is above 0, so what remains is what the window lacks. Repeated letters count: `AABC` needs two `A`s.",
           "concepts": {"main": "dsa.frequency-count"}
         },
-        {"line": 16, "text": "A window that covers `t` still covers it when it grows, so a later end can only give a longer one."}
+        {"line": 16, "text": "A window that covers `t` still covers it when it grows, so a later end can only give a longer one."},
+        {
+          "name": "covers",
+          "text": "Does the window hold every letter of `t`, copies counted? $O(|\\text{window}| + |t|)$ each time it is asked.",
+          "args": {"window": "The piece of `s` being tried.", "t": "The letters needed."},
+          "returns": "`True` when nothing of `t` is missing, else `False`."
+        },
+        {
+          "name": "min_window_brute",
+          "text": "The shortest piece of `s` that holds every letter of `t`, by trying each start with longer and longer ends: about $n^2/2$ windows, $O(n^3)$ at worst.",
+          "args": {"s": "The string to search in.", "t": "The letters needed, in any order. A repeated letter is needed that many times."},
+          "returns": "The shortest window, as a string, or `''` when none covers `t`."
+        }
       ],
       "structure": {
         "id": "illustration-35bcf5e509a88c7098d5a33c76012bfa",
@@ -7156,7 +7597,13 @@
           "text": "Shrinks while the window is *not* valid. `min_window` shrinks while it *is*.",
           "concepts": {"main": "dsa.sliding-window"}
         },
-        {"line": 12, "text": "After the `while` the window is valid, and the longest valid one that ends here."}
+        {"line": 12, "text": "After the `while` the window is valid, and the longest valid one that ends here."},
+        {
+          "name": "longest_unique",
+          "text": "The longest piece of `s` with no letter twice: grow a window on the right, shrink it on the left while a letter repeats. $O(n)$.",
+          "args": {"s": "The string to search in."},
+          "returns": "Its length, `0` for an empty string."
+        }
       ],
       "structure": {
         "id": "illustration-e31d8159d7c0ad52963600f1465f98a7",
@@ -7255,7 +7702,13 @@
           "see": {"file": "mw", "label": "a window that grows and shrinks"}
         },
         {"name": "out", "text": "The oldest letter, `len(p)` places behind `right`: the window is `s[right - len(p) + 1:right + 1]` once it is gone."},
-        {"line": 17, "text": "The window has `len(p)` letters. If none of `p` is missing there is no room for any other letter."}
+        {"line": 17, "text": "The window has `len(p)` letters. If none of `p` is missing there is no room for any other letter."},
+        {
+          "name": "find_anagrams",
+          "text": "Every place in `s` where some ordering of `p` starts: slide a window of `p`'s length and watch what it still lacks. $O(|s| + |p|)$.",
+          "args": {"s": "The string to search in.", "p": "The word whose letters are looked for, in any order."},
+          "returns": "A list of start indices, in order. Empty when there is none."
+        }
       ],
       "structure": {
         "id": "illustration-d8d4545bf62ac8bfd4d83a533f92448a",
@@ -7361,7 +7814,13 @@
             "related": ["dsa.hash-map"]
           }
         },
-        {"line": 10, "text": "Without this, a letter that has left would still be counted, and the window would shrink too far."}
+        {"line": 10, "text": "Without this, a letter that has left would still be counted, and the window would shrink too far."},
+        {
+          "name": "longest_k_distinct",
+          "text": "The longest piece of `s` with at most `k` different letters: grow a window on the right, shrink it on the left while it has too many. $O(n)$.",
+          "args": {"s": "The string to search in.", "k": "How many different letters are allowed."},
+          "returns": "Its length, `0` when `s` is empty or `k` is 0."
+        }
       ],
       "structure": {
         "id": "illustration-28021279212072fe3e7e8e238839be00",
@@ -7456,7 +7915,9 @@
             "main": "dsa.number-of-islands",
             "related": ["dsa.flood-fill", "dsa.dfs", "dsa.visited-set"]
           },
-          "see": {"file": "islands-bfs", "label": "with a queue"}
+          "see": {"file": "islands-bfs", "label": "with a queue"},
+          "args": {"grid": "Rows of `'1'` (land) and `'0'` (water). It is changed: every island is sunk."},
+          "returns": "How many islands there are."
         },
         {"name": "grid", "text": "Rows of `'1'` (land) and `'0'` (water). LeetCode gives **strings**, not numbers: comparing with `1` would find no land at all."},
         {
@@ -7465,7 +7926,9 @@
           "concepts": {
             "main": "dsa.flood-fill",
             "related": ["dsa.dfs"]
-          }
+          },
+          "args": {"r": "The cell's row.", "c": "The cell's column. Off the grid or water, it does nothing."},
+          "returns": "Nothing: it changes `grid`."
         },
         {"name": "count", "text": "Islands found so far."},
         {"line": 5, "text": "The bounds come first: `grid[-1][c]` is not an error in Python, it reads the last row, and would join the top edge to the bottom one."},
@@ -7604,9 +8067,16 @@
             "main": "dsa.number-of-islands",
             "related": ["dsa.dfs", "cs.time-complexity"]
           },
-          "see": {"file": "islands", "label": "each cell once"}
+          "see": {"file": "islands", "label": "each cell once"},
+          "args": {"grid": "Rows of `'1'` (land) and `'0'` (water). It is only read."},
+          "returns": "How many islands there are."
         },
-        {"name": "island_of", "text": "Every cell of the island holding `(r, c)`, found with a stack."},
+        {
+          "name": "island_of",
+          "text": "Every cell of the island holding `(r, c)`, found with a stack.",
+          "args": {"r": "A land cell's row.", "c": "The land cell's column."},
+          "returns": "The set of its cells, as `(row, column)` pairs."
+        },
         {
           "name": "seen",
           "text": "The cells this search has reached. Forgotten when it returns, which is the waste.",
@@ -7686,7 +8156,9 @@
             "main": "dsa.number-of-islands",
             "related": ["dsa.flood-fill", "dsa.bfs", "dsa.queue"]
           },
-          "see": {"file": "islands", "label": "with recursion"}
+          "see": {"file": "islands", "label": "with recursion"},
+          "args": {"grid": "Rows of `'1'` (land) and `'0'` (water). It is changed: every island is sunk."},
+          "returns": "How many islands there are."
         },
         {
           "name": "queue",
@@ -7783,7 +8255,9 @@
             "main": "dsa.union-find",
             "related": ["dsa.number-of-islands"]
           },
-          "see": {"file": "islands", "label": "one fixed grid"}
+          "see": {"file": "islands", "label": "one fixed grid"},
+          "args": {"rows": "The grid's height.", "cols": "The grid's width.", "positions": "The cells `(r, c)` that turn to land, in order. One may appear twice."},
+          "returns": "A list with the number of islands after each position."
         },
         {"name": "positions", "text": "The cells in the order they turn to land. One may appear twice."},
         {
@@ -7794,7 +8268,9 @@
         {
           "name": "find",
           "text": "The root of the cell's tree: the one cell that stands for the whole island.",
-          "concepts": {"main": "dsa.union-find"}
+          "concepts": {"main": "dsa.union-find"},
+          "args": {"x": "A land cell `(r, c)`."},
+          "returns": "The root cell of its island's tree. Two cells are on the same island when their roots are the same."
         },
         {"name": "counts", "text": "The answer: one count per position."},
         {"line": 6, "text": "Each cell passed on the way up is pointed at its grandparent, so the next find is shorter. Hanging the smaller tree under the larger as well makes a find almost $O(1)$."},

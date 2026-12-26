@@ -218,3 +218,15 @@ def test_instructions_need_the_current_pseudocode_of_one_program():
     for bad in ({"source": SOURCE, "instructions": "x"}, {"programs": [{"source": SOURCE}], "current": PSEUDO}):
         with pytest.raises(ValidationError):
             PseudocodeGenerationRequest(**bad)
+
+
+def test_a_function_note_says_what_it_returns():
+    notes, problems = h.parse_annotations("Allow | Decides one request.\nreturns Allow | Whether it goes through.\nu | Who asks.", PSEUDO)
+    assert problems == [] and notes == [{"name": "Allow", "text": "Decides one request.", "returns": "Whether it goes through."}, {"name": "u", "text": "Who asks."}]
+    _, problems = h.parse_annotations("returns Create | Nothing.", PSEUDO)
+    assert "Create has no note of its own" in problems[0]
+
+
+def test_the_programs_function_notes_reach_the_writer_whole():
+    req = PseudocodeGenerationRequest(source=SOURCE, annotations=[{"name": "allow", "text": "Decides.", "args": {"u": "Who asks."}, "returns": "True or False."}])
+    assert h.render_inputs(req)["annotations"] == "allow | Decides. · u: Who asks. · returns: True or False."

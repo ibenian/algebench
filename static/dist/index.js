@@ -31522,6 +31522,59 @@ var annotatedExpressions = (entries) => entries.filter((e) => !e.name && e.line 
 function annotatedBlockAt(entries, line) {
 	return entries.filter((e) => !e.name && e.col === void 0 && holds(e, line)).sort((a, b) => span(a) - span(b))[0] ?? null;
 }
+var HEADING = /^\s*(?:(?:async\s+)?def\s+(\w+)|(?:function|procedure|algorithm)\s+([\w-]+))\s*\(/i;
+/** The function whose heading starts on `line` (1-based): a Python `def`, or pseudocode's `Function Name(…):`. */
+function signatureAt(source, line) {
+	const lines = source.split("\n"), head = HEADING.exec(lines[line - 1] ?? "");
+	if (!head) return null;
+	const rest = lines.slice(line - 1).join("\n").slice(head[0].length), parts = [""];
+	let depth = 0, quote = "", closed = false;
+	for (const ch of rest) {
+		if (quote) {
+			if (ch === quote) quote = "";
+		} else if (ch === "'" || ch === "\"") quote = ch;
+		else if ("([{".includes(ch)) depth++;
+		else if (")]}".includes(ch) && depth-- === 0) {
+			closed = true;
+			break;
+		} else if (ch === "," && depth === 0) {
+			parts.push("");
+			continue;
+		}
+		parts[parts.length - 1] += ch;
+	}
+	if (!closed) return null;
+	const params = parts.map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p && p !== "*" && p !== "/").map((written) => ({
+		name: /^\**\s*([\w-]+)/.exec(written)?.[1] ?? written,
+		written
+	})).filter((p, i) => i > 0 || !["self", "cls"].includes(p.name));
+	return {
+		name: head[1] ?? head[2],
+		line,
+		params
+	};
+}
+var sameName = (a, b) => a.toLowerCase().replace(/[-_]/g, "") === b.toLowerCase().replace(/[-_]/g, "");
+/**
+* The note on the function defined on `line`. An argument with no text of its own is explained by the note under its
+* name. What pseudocode doesn't say itself comes from the same function of the code it is paired with (`twin`).
+*/
+function functionNote(file, line, twin) {
+	const sig = signatureAt(file.source, line);
+	if (!sig) return null;
+	const entries = file.annotations ?? [], own = annotationFor(entries, [sig.name, `self.${sig.name}`], line);
+	const same = !twin ? [] : twin.source.split("\n").flatMap((_, i) => signatureAt(twin.source, i + 1) ?? []).filter((s) => sameName(s.name, sig.name));
+	const other = same.length === 1 ? functionNote(twin, same[0].line) : null;
+	return {
+		signature: `${sig.name}(${sig.params.map((p) => p.written).join(", ")})`,
+		entry: own ?? other?.entry ?? null,
+		args: sig.params.map(({ name }) => ({
+			name,
+			text: own?.args?.[name] ?? annotationFor(entries, [name], line)?.text ?? other?.args.find((a) => sameName(a.name, name))?.text ?? null
+		})),
+		returns: own?.returns ?? other?.returns ?? null
+	};
+}
 // src/pseudocode-tech.ts
 /**
 * Technology annotations in pseudocode (docs/pseudocode-language.md): `[REDIS]`, `[SQL]`, `[KAFKA]`, `[HTTP]`,
@@ -41380,11 +41433,13 @@ function setupCodePanel() {
 			to,
 			...hint ? { hint } : {}
 		})),
-		annotations: (code.annotations ?? []).filter((a) => a.text && (a.name || a.line)).map(({ name, line, endLine, text, concepts }) => ({
+		annotations: (code.annotations ?? []).filter((a) => a.text && (a.name || a.line)).map(({ name, line, endLine, text, args, returns, concepts }) => ({
 			name,
 			line,
 			endLine,
 			text,
+			args,
+			returns,
 			concepts
 		})),
 		context: String(state.lessonSpec?.title ?? "")
@@ -43570,6 +43625,59 @@ function setupCodePanel() {
 		if (html === void 0) docHtml.set(entry.text, html = renderMarkdown$1(entry.text));
 		return html;
 	}
+	/**
+	* The function defined on `line` at a glance: its signature, what it does, its arguments, what it returns. Every
+	* function has at least its signature. Pseudocode also draws on the code it is paired with.
+	*/
+	function functionDoc(line) {
+		if (!settings.annotations || !selected) return null;
+		const twin = isPseudoFile(selected) ? pseudoPair(selected, files, cameFrom) : null;
+		const note = functionNote({
+			source: selected.source,
+			annotations: annotationsOf(selected)
+		}, line, twin);
+		if (!note) return null;
+		const box = document.createElement("div"), sig = document.createElement("code");
+		sig.className = "code-fn-sig";
+		sig.textContent = note.signature;
+		box.append(sig);
+		if (note.entry) {
+			const what = document.createElement("div");
+			what.innerHTML = entryHtml(note.entry);
+			box.append(what);
+		}
+		const list = document.createElement("dl");
+		list.className = "code-fn-io";
+		const row = (term, cls, text) => {
+			const dt = document.createElement("dt"), dd = document.createElement("dd");
+			dt.className = cls;
+			dt.textContent = term;
+			if (text) dd.innerHTML = entryHtml({ text });
+			list.append(dt, dd);
+		};
+		const heading = (text) => {
+			const dt = document.createElement("dt");
+			dt.className = "code-fn-head";
+			dt.textContent = text;
+			list.append(dt);
+		};
+		if (note.args.some((a) => a.text)) {
+			heading(note.args.length === 1 ? "Argument" : "Arguments");
+			for (const a of note.args) row(a.name, "code-fn-arg", a.text);
+		}
+		if (note.returns) {
+			heading("Returns");
+			const dd = document.createElement("dd");
+			dd.className = "code-fn-returns";
+			dd.innerHTML = entryHtml({ text: note.returns });
+			list.append(dd);
+		}
+		if (list.childElementCount) box.append(list);
+		return {
+			html: box.innerHTML,
+			entry: note.entry
+		};
+	}
 	/** Light (with a faint dotted underline) the documented block holding a line; null clears it. */
 	function lightDocBlock(entry) {
 		body.querySelectorAll(".code-doc-lit").forEach((n) => n.classList.remove("code-doc-lit"));
@@ -43835,18 +43943,18 @@ function setupCodePanel() {
 		if (call) {
 			const name = call.textContent ?? "";
 			const tex = key && returns.has(key) ? `${plainTex(key)}\\to ${plainTex(formatWatch(returns.get(key)))}` : null;
-			const entry = docFor([key, name], line);
-			const def = Number(call.dataset.def), goTo = def >= 1 && def !== line ? {
+			const def = Number(call.dataset.def), known = functionDoc(def), entry = docFor([key], line) ?? known?.entry ?? docFor([name], line);
+			const goTo = def >= 1 && def !== line ? {
 				name,
 				line: def
 			} : null;
-			showCodeSymbolTooltip(call, tex, entryHtml(entry), askAbout(`the call \`${key ?? name}\` (function \`${name}\`)`, line, line, entry, goTo), key ?? name);
+			showCodeSymbolTooltip(call, tex, known?.html ?? entryHtml(entry), askAbout(`the call \`${key ?? name}\` (function \`${name}\`)`, line, line, entry, goTo), key ?? name);
 			return;
 		}
 		const fn = target.closest(".code-fn");
 		if (fn) {
-			const name = fn.textContent ?? "", entry = docFor([name], line);
-			showCodeSymbolTooltip(fn, null, entryHtml(entry), askAbout(`the function \`${name}\``, line, line, entry), name);
+			const name = fn.textContent ?? "", known = functionDoc(line), entry = known?.entry ?? docFor([name], line);
+			showCodeSymbolTooltip(fn, null, known?.html ?? entryHtml(entry), askAbout(`the function \`${name}\``, line, line, entry), name);
 			return;
 		}
 		if (span) {

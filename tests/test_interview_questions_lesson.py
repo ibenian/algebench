@@ -122,6 +122,25 @@ def test_annotation_names_are_hoverable():
                 assert not re.search(rf'^\s*class {re.escape(name)}\b', f['source'], re.M), (f['id'], name)
 
 
+def test_every_function_has_a_full_note():
+    """Its name's hover says what it does, what each argument is, and what it returns."""
+    import function_notes
+    seen = 0
+    for f in build.build()['codeFiles']:
+        if f.get('language', 'python') not in ('python', 'pseudocode'):
+            continue
+        for q, line, params in function_notes.definitions(f['source'], f.get('language', 'python')):
+            name, notes = q.split('.')[-1], f['annotations']
+            if params is None:
+                assert any(a.get('line') == line and 'name' not in a for a in notes), (f['id'], q)
+                continue
+            note = next(a for a in notes if a.get('name') in (name, f'self.{name}') and a.get('line') in (None, line))
+            assert note['text'] and list(note.get('args', {})) == params, (f['id'], q)
+            assert note.get('returns') or name == '__init__', (f['id'], q)
+            seen += 1
+    assert seen > 80
+
+
 def test_illustration_texts_fit_the_renderer():
     """A structure diagram or recipe text over the renderer's limit (LIMITS.text in src/structure/model.ts) is cut
     short with "…", so a caption like "removing a node is O(1)..." would lose its end."""

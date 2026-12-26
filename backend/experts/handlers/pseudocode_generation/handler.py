@@ -40,6 +40,7 @@ MARKER = re.compile(r"^\s*@section\s+`?([^\s`]+)`?\s*$", re.IGNORECASE)
 
 #: A hover note's target, quoted: a block (`first line` .. `last line`) or an expression (`expr`); else a name.
 NOTE_BLOCK = re.compile(r"^`(.+?)`\s*(?:\.\.|…|to)\s*`(.+?)`$")
+NOTE_RETURNS = re.compile(r"^returns\s+([\w-]+)$", re.IGNORECASE)
 NOTE_EXPR = re.compile(r"^`(.+)`$")
 #: What hovers as a name: a word, dotted or hyphenated, maybe indexed (`self.counts`, `Allow-Request`, `g[cell]`).
 NAME = re.compile(r"[\w.\-]+(?:\[[^\]\s]+\])?")
@@ -61,6 +62,7 @@ def render_inputs(req: Program, feedback: str = "none") -> dict:
     rows = [f"{i} | {by_id[i].title or i} | lines {by_id[i].from_}–{by_id[i].to}" + (f" | {by_id[i].hint}" if by_id[i].hint else "")
             for i in source_ids(req.sections)]
     notes = [f"{a.name or ('lines ' + str(a.line) + ('-' + str(a.endLine) if a.endLine and a.endLine != a.line else ''))} | {' '.join(a.text.split())}"
+             + "".join(f" · {k}: {' '.join(v.split())}" for k, v in a.args.items()) + (f" · returns: {' '.join(a.returns.split())}" if a.returns else "")
              for a in req.annotations if a.text.strip() and (a.name or a.line)]
     return {"language": req.language.strip() or "unknown", "source": numbered(req.source), "sections": "\n".join(rows) or "none",
             "annotations": "\n".join(notes[:120]) or "none",
@@ -159,7 +161,7 @@ def parse_annotations(text: str, pseudocode: str, own: list[SourceAnnotation] = 
     A name the program's own notes explain keeps their Knowledge Graph concepts."""
     lines = pseudocode.split("\n")
     concepts = {a.name: a.concepts for a in own if a.name and a.concepts}
-    out, problems, named = [], [], set()
+    out, problems, named, returns = [], [], set(), {}
     if text.strip().lower() in ("", "none"):
         return out, problems
     for raw in text.split("\n"):
@@ -171,7 +173,9 @@ def parse_annotations(text: str, pseudocode: str, own: list[SourceAnnotation] = 
         if not sep or not target or not note:
             problems.append(f"pseudocode_annotations: \"{row[:120]}\" is not `target | text`")
             continue
-        if m := NOTE_BLOCK.match(target):
+        if (m := NOTE_RETURNS.match(target)) and has_name(pseudocode, m.group(1)):
+            returns[m.group(1)] = note
+        elif m := NOTE_BLOCK.match(target):
             first, last = m.group(1), m.group(2)
             at_a = [k for k, line in enumerate(lines, 1) if line.strip() == first.strip()]
             at_b = [k for k, line in enumerate(lines, 1) if line.strip() == last.strip()]
@@ -208,6 +212,11 @@ def parse_annotations(text: str, pseudocode: str, own: list[SourceAnnotation] = 
         else:
             named.add(target)
             out.append({"name": target, "text": note, **({"concepts": concepts[target]} if target in concepts else {})})
+    for name, note in returns.items():      # part of the function's own note
+        if entry := next((a for a in out if a.get("name") == name), None):
+            entry["returns"] = note
+        else:
+            problems.append(f"annotation \"returns {name}\": {name} has no note of its own")
     return out, problems
 
 

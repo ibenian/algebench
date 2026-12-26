@@ -6278,6 +6278,16 @@ export interface CodeAnnotation {
    * The explanation, in markdown with $math$. An entry needs a name, a line, or both.
    */
   text: string;
+  /**
+   * For a function's name: what each parameter is, by its name in the signature (markdown). A parameter left out shows the note under its own name, if there is one.
+   */
+  args?: {
+    [k: string]: string;
+  };
+  /**
+   * For a function's name: what it returns, or that it returns nothing and what it changes instead (markdown).
+   */
+  returns?: string;
   concepts?: CodeAnnotationConcepts;
   see?: CodeAnnotationSee;
 }

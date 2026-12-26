@@ -3,7 +3,7 @@ import { state } from '/state.js';
 import { compileExpr, evalExpr } from '/expr.js';
 import type { CompiledExpr } from '/expr.js';
 import { makeAiAskButton, makeSilentAiAskButton, sendAiPrompt, renderMarkdown } from '/labels.js';
-import { annotationFor, annotatedExpressions, annotatedBlockAt } from '/code-annotations.js';
+import { annotationFor, annotatedExpressions, annotatedBlockAt, functionNote } from '/code-annotations.js';
 import type { CodeAnnotation } from '/code-annotations.js';
 import { techAnnotations } from '/pseudocode-tech.js';
 import { navigateTo, addTransientElements } from '/scene-loader.js';
@@ -1032,7 +1032,7 @@ export function setupCodePanel(): void {
     /** A code file as the expert is given it. */
     const programOf=(code:CodeFile)=>({source:code.source,language:(code as {language?:string}).language??'',path:code.path,
         sections:(code.sections??[]).map(({id,title,from,to,hint})=>({id,title,from,to,...(hint?{hint}:{})})),
-        annotations:(code.annotations??[]).filter(a=>a.text&&(a.name||a.line)).map(({name,line,endLine,text,concepts})=>({name,line,endLine,text,concepts})),
+        annotations:(code.annotations??[]).filter(a=>a.text&&(a.name||a.line)).map(({name,line,endLine,text,args,returns,concepts})=>({name,line,endLine,text,args,returns,concepts})),
         context:String((state.lessonSpec as {title?:unknown}|null)?.title??'')});
     /** What came back for a code file: its pseudocode from now on, kept with the lesson. */
     function keepWritten(code:CodeFile,{pseudocode,sections,annotations}:NonNullable<Written['result']>):CodeFile{
@@ -2500,6 +2500,30 @@ export function setupCodePanel(): void {
         if(html===undefined)docHtml.set(entry.text,html=renderMarkdown(entry.text));
         return html;
     }
+    /**
+     * The function defined on `line` at a glance: its signature, what it does, its arguments, what it returns. Every
+     * function has at least its signature. Pseudocode also draws on the code it is paired with.
+     */
+    function functionDoc(line:number):{html:string;entry:CodeAnnotation|null}|null {
+        if(!settings.annotations||!selected)return null;
+        const twin=isPseudoFile(selected)?pseudoPair(selected,files,cameFrom):null;
+        const note=functionNote({source:selected.source,annotations:annotationsOf(selected)},line,twin);
+        if(!note)return null;
+        const box=document.createElement('div'),sig=document.createElement('code');
+        sig.className='code-fn-sig';sig.textContent=note.signature;box.append(sig);
+        if(note.entry){const what=document.createElement('div');what.innerHTML=entryHtml(note.entry)!;box.append(what);}
+        const list=document.createElement('dl');list.className='code-fn-io';
+        const row=(term:string,cls:string,text:string|null)=>{
+            const dt=document.createElement('dt'),dd=document.createElement('dd');dt.className=cls;dt.textContent=term;
+            if(text)dd.innerHTML=entryHtml({text})!;
+            list.append(dt,dd);
+        };
+        const heading=(text:string)=>{const dt=document.createElement('dt');dt.className='code-fn-head';dt.textContent=text;list.append(dt);};
+        if(note.args.some(a=>a.text)){heading(note.args.length===1?'Argument':'Arguments');for(const a of note.args)row(a.name,'code-fn-arg',a.text);}
+        if(note.returns){heading('Returns');const dd=document.createElement('dd');dd.className='code-fn-returns';dd.innerHTML=entryHtml({text:note.returns})!;list.append(dd);}
+        if(list.childElementCount)box.append(list);
+        return {html:box.innerHTML,entry:note.entry};
+    }
     /** Light (with a faint dotted underline) the documented block holding a line; null clears it. */
     function lightDocBlock(entry:CodeAnnotation|null) {
         body.querySelectorAll('.code-doc-lit').forEach(n=>n.classList.remove('code-doc-lit'));
@@ -2665,14 +2689,14 @@ export function setupCodePanel(): void {
         if(call){
             const name=call.textContent??'';
             const tex=key&&returns.has(key)?`${plainTex(key)}\\to ${plainTex(formatWatch(returns.get(key)))}`:null;
-            const entry=docFor([key,name],line);
-            const def=Number(call.dataset.def),goTo=def>=1&&def!==line?{name,line:def}:null;
-            showCodeSymbolTooltip(call,tex,entryHtml(entry),askAbout(`the call \`${key??name}\` (function \`${name}\`)`,line,line,entry,goTo),key??name);return;
+            const def=Number(call.dataset.def),known=functionDoc(def),entry=docFor([key],line)??known?.entry??docFor([name],line);
+            const goTo=def>=1&&def!==line?{name,line:def}:null;
+            showCodeSymbolTooltip(call,tex,known?.html??entryHtml(entry),askAbout(`the call \`${key??name}\` (function \`${name}\`)`,line,line,entry,goTo),key??name);return;
         }
         const fn=target.closest<HTMLElement>('.code-fn');
         if(fn){
-            const name=fn.textContent??'',entry=docFor([name],line);
-            showCodeSymbolTooltip(fn,null,entryHtml(entry),askAbout(`the function \`${name}\``,line,line,entry),name);return;
+            const name=fn.textContent??'',known=functionDoc(line),entry=known?.entry??docFor([name],line);
+            showCodeSymbolTooltip(fn,null,known?.html??entryHtml(entry),askAbout(`the function \`${name}\``,line,line,entry),name);return;
         }
         if(span){
             const name=span.dataset.key!,entry=docFor([name,span.dataset.root],line);

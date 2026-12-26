@@ -26,6 +26,9 @@ class SourceAnnotation(BaseModel):
     line: Optional[int] = None
     endLine: Optional[int] = None
     text: str = Field(default="", max_length=2000)
+    #: A function's: what each parameter is, by name, and what it returns.
+    args: dict[str, str] = Field(default_factory=dict)
+    returns: str = Field(default="", max_length=2000)
     concepts: Optional[dict[str, Any]] = None
 
 

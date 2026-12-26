@@ -6566,6 +6566,13 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 .code-doc-text p { margin: 0 0 4px; }
 .code-doc-text p:last-child { margin-bottom: 0; }
 .code-doc-text code { font-size: 0.95em; }
+/* A function at a glance: its signature, what it does, its arguments, what it returns. */
+.code-doc-text .code-fn-sig { display: block; margin-bottom: 5px; font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; color: var(--accent-color); overflow-wrap: anywhere; }
+.code-fn-io { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; margin: 6px 0 0; clear: right; }
+.code-fn-io dd { margin: 0; }
+.code-fn-io .code-fn-head { grid-column: 1 / -1; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
+.code-fn-io .code-fn-arg { font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; }
+.code-fn-io .code-fn-returns { grid-column: 1 / -1; }
 .label-row-tooltip.code-doc-askable { pointer-events: auto; }
 /* The value starts at the left, under the symbol it belongs to, not centred over the explanation. */
 .code-doc-tooltip .katex-display, .code-doc-tooltip .katex-display > .katex { text-align: left; }

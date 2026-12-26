@@ -32,3 +32,55 @@ export const annotatedExpressions = (entries: readonly CodeAnnotation[]) =>
 export function annotatedBlockAt(entries: readonly CodeAnnotation[], line: number): CodeAnnotation | null {
     return entries.filter(e => !e.name && e.col === undefined && holds(e, line)).sort((a, b) => span(a) - span(b))[0] ?? null;
 }
+
+/** A function's name and its parameters as its heading writes them (`self` left out). */
+export interface Signature { name: string; line: number; params: {name: string; written: string}[] }
+
+const HEADING = /^\s*(?:(?:async\s+)?def\s+(\w+)|(?:function|procedure|algorithm)\s+([\w-]+))\s*\(/i;
+
+/** The function whose heading starts on `line` (1-based): a Python `def`, or pseudocode's `Function Name(…):`. */
+export function signatureAt(source: string, line: number): Signature | null {
+    const lines = source.split('\n'), head = HEADING.exec(lines[line - 1] ?? '');
+    if (!head) return null;
+    // To the bracket that closes it, over several lines if it is written so; commas inside brackets separate nothing.
+    const rest = lines.slice(line - 1).join('\n').slice(head[0].length), parts = [''];
+    let depth = 0, quote = '', closed = false;
+    for (const ch of rest) {
+        if (quote) { if (ch === quote) quote = ''; }
+        else if (ch === "'" || ch === '"') quote = ch;
+        else if ('([{'.includes(ch)) depth++;
+        else if (')]}'.includes(ch) && depth-- === 0) { closed = true;break; }
+        else if (ch === ',' && depth === 0) { parts.push('');continue; }
+        parts[parts.length - 1] += ch;
+    }
+    if (!closed) return null;
+    const params = parts.map(p => p.replace(/\s+/g, ' ').trim()).filter(p => p && p !== '*' && p !== '/')
+        .map(written => ({name: /^\**\s*([\w-]+)/.exec(written)?.[1] ?? written, written}))
+        .filter((p, i) => i > 0 || !['self', 'cls'].includes(p.name));
+    return {name: head[1] ?? head[2]!, line, params};
+}
+
+/** What a function's hover shows: its signature, what it does, each argument, what it returns (what is known of each). */
+export interface FunctionNote { signature: string; entry: CodeAnnotation | null; args: {name: string; text: string | null}[]; returns: string | null }
+
+interface Documented { source: string; annotations?: readonly CodeAnnotation[] }
+const sameName = (a: string, b: string) => a.toLowerCase().replace(/[-_]/g, '') === b.toLowerCase().replace(/[-_]/g, '');
+
+/**
+ * The note on the function defined on `line`. An argument with no text of its own is explained by the note under its
+ * name. What pseudocode doesn't say itself comes from the same function of the code it is paired with (`twin`).
+ */
+export function functionNote(file: Documented, line: number, twin?: Documented | null): FunctionNote | null {
+    const sig = signatureAt(file.source, line);
+    if (!sig) return null;
+    const entries = file.annotations ?? [], own = annotationFor(entries, [sig.name, `self.${sig.name}`], line);
+    const same = !twin ? [] : twin.source.split('\n').flatMap((_, i) => signatureAt(twin.source, i + 1) ?? []).filter(s => sameName(s.name, sig.name));
+    const other = same.length === 1 ? functionNote(twin!, same[0]!.line) : null;
+    return {
+        signature: `${sig.name}(${sig.params.map(p => p.written).join(', ')})`,
+        entry: own ?? other?.entry ?? null,
+        args: sig.params.map(({name}) => ({name, text: own?.args?.[name] ?? annotationFor(entries, [name], line)?.text
+            ?? other?.args.find(a => sameName(a.name, name))?.text ?? null})),
+        returns: own?.returns ?? other?.returns ?? null,
+    };
+}
