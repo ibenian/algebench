@@ -8,6 +8,7 @@ import { lessonVisuals, notebookVisuals, visualIdOf, type VisualContent, type Vi
 const LIST_MAX = 60;
 const CONTENT_MAX = 6_000;
 const SOURCE_MAX = 8_000;
+const HIDDEN = 'The learner hid this code to write it themselves: give hints, not the code.';
 
 export interface LibraryItem {
     item: string;
@@ -104,10 +105,35 @@ export function libraryItem(items: readonly LibraryItem[], name: string, shown: 
         const source = String(i.content.source ?? '');
         return {
             ...about, language: i.content.language,
-            ...(is && codeHidden ? { hidden: 'The learner hid this code to write it themselves: give hints, not the code.' } : {}),
+            ...(is && codeHidden ? { hidden: HIDDEN } : {}),
             source: source.length > SOURCE_MAX ? `${source.slice(0, SOURCE_MAX)}…` : source,
         };
     }
-    const { id: _id, title: _title, ...rest } = i.content, json = JSON.stringify(rest);
-    return { ...about, content: json.length > CONTENT_MAX ? `${json.slice(0, CONTENT_MAX)}…` : rest };
+    return { ...about, content: visualText(i.content) };
+}
+
+/** What is in a visual, besides its title. */
+export function visualText(content: VisualContent): unknown {
+    const { id: _id, title: _title, ...rest } = content, json = JSON.stringify(rest);
+    return json.length > CONTENT_MAX ? `${json.slice(0, CONTENT_MAX)}…` : rest;
+}
+
+/** What is told of the open code, without its text when the learner hid it. */
+export function withoutHiddenCode(status: Record<string, unknown>, hidden: boolean): Record<string, unknown> {
+    if (!hidden) return status;
+    const { attention, code, ...rest } = status as { attention?: Record<string, unknown>; code?: { file?: unknown; section?: unknown } };
+    const { running: _running, ...focus } = attention ?? {};
+    return { ...rest, ...(attention ? { attention: focus } : {}), ...(code ? { code: { file: code.file, section: code.section, hidden: HIDDEN } } : {}) };
+}
+
+/** The open code file as text, to go with a picture of it, which shows only the lines scrolled to. Whole lines only. */
+export function openCode(path: string, source: string, running: readonly number[] = [], hidden = false): Record<string, unknown> {
+    if (hidden) return { file: path, hidden: HIDDEN };
+    const lines = source.replace(/\n$/, '').split('\n');
+    let text = '', n = 0;
+    while (n < lines.length && text.length + lines[n]!.length < SOURCE_MAX) { text += `${n + 1}: ${lines[n]}\n`; n++; }
+    return {
+        file: path, ...(n < lines.length ? { lines: lines.length, only_up_to_line: n } : { whole_file: true, lines: lines.length }),
+        ...(running.length ? { running_now: [...running] } : {}), source: text,
+    };
 }

@@ -263,6 +263,11 @@ with `get_status` section chat (`src/live-voice/unheard.ts`). `send_to_chat` ret
 to do so at once; that look returns when the reading aloud is over, and then it may add a sentence, or not. An answer to
 what the learner typed in the chat themselves gives it no such call: a session takes no text, so it reads that when asked.
 
+## Looking at the code
+
+A picture of the Code panel has only the lines scrolled to, so `look` at it returns the open file too: its text, up to
+8000 characters, with line numbers and the running lines. Code the learner hid to write it themselves is not sent.
+
 ## Its own presentation
 
 `presentation` is one tool, like a remote control: `start`, `next`, `previous`, `goto`, `stop`. `start` takes a question
@@ -292,6 +297,13 @@ who is, so passing on a message needs no look first.
 
 "Ask the chat ..." and "ask <name> ...", in Turkish and English, are sent by the page too (`src/live-voice/ask.ts`): the
 model takes some 5 seconds to call the tool. Its own call, when it comes, gets the same answer; nothing is asked twice.
+
+## Drawing an illustration
+
+`make_illustration` has one drawn as the tutor's `visuals` tool does (`runVisuals`, the `structure_diagram` expert) and puts
+it on the Illustration tab. Its result comes when it is on screen, with its content, so the voice can talk about it at once,
+or start a `presentation` of it with `illustration` only. It is not made while a presentation is open or in Type Along.
+Nothing is written in the chat. It is kept as other generated visuals are: pinning it is the learner's.
 
 ## The library
 

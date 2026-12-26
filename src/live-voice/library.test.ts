@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { libraryFind, libraryItem, libraryItems, libraryList, notebookKept } from './library.js';
+import { libraryFind, libraryItem, libraryItems, libraryList, notebookKept, openCode, withoutHiddenCode } from './library.js';
 
 const lesson = {
     scenes: [
@@ -71,4 +71,16 @@ test('the open notebook\'s pictures, without those that give an answer away', ()
 test('the same visual kept twice is one item; no lesson is an empty list', () => {
     assert.equal(libraryItems(lesson, [...kept, ...kept]).length, items.length);
     assert.deepEqual(libraryItems(null), []);
+});
+
+test('the open code file goes with its picture whole, numbered, and not when the learner hid it', () => {
+    assert.deepEqual(openCode('a.py', 'x = 1\ny = 2\n', [2]), { file: 'a.py', whole_file: true, lines: 2, running_now: [2], source: '1: x = 1\n2: y = 2\n' });
+    const long = openCode('b.py', Array.from({ length: 2000 }, () => 'print(1)').join('\n'));
+    assert.equal(long.whole_file, undefined);
+    assert.ok(Number(long.only_up_to_line) < 2000 && String(long.source).endsWith(`${String(long.only_up_to_line)}: print(1)\n`));
+    assert.equal(openCode('a.py', 'secret', [], true).source, undefined);
+    const status = { step: 1, attention: { focus: 'Code', running: ['secret'] }, code: { file: 'a.py', section: 'One', source: 'secret', running_now: ['1: secret'] } };
+    assert.equal(withoutHiddenCode(status, false), status);
+    const told = withoutHiddenCode(status, true);
+    assert.ok(!JSON.stringify(told).includes('secret') && told.step === 1 && (told.attention as { focus: string }).focus === 'Code');
 });

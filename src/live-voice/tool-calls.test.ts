@@ -45,7 +45,7 @@ test('other events, and a call with no id, are not answered', async () => {
 });
 
 test('only incoming tool calls trigger the cue, regardless of tool name', () => {
-    for (const name of ['get_status', 'look', 'zoom_picture', 'confirm_picture', 'navigate_to', 'set_sliders', 'set_3d_camera', 'presentation', 'press_viewport_button', 'send_to_chat']) {
+    for (const name of ['get_status', 'look', 'zoom_picture', 'confirm_picture', 'navigate_to', 'set_sliders', 'set_3d_camera', 'presentation', 'make_illustration', 'press_viewport_button', 'send_to_chat']) {
         assert.equal(isToolCall(call({ name })), true);
     }
     for (const event_type of ['function_result', 'output.audio.start', 'output.transcript.delta']) {

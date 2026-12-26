@@ -28,6 +28,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from gemini_live_tools import CHARACTERS
 from pydantic import BaseModel, Field, field_validator
 
+from backend.activity_chat import DIAGRAM_KINDS
 from backend.live_names import VOICES, Roster, display_name, roster_note
 
 log = logging.getLogger(__name__)
@@ -242,6 +243,9 @@ The lesson
 - For what the learner is on ("this", "here", "the code", "where are we"), call `get_status` section scene: the step, the \
 document, the scene's state, all its steps, the code and its running line, and the diagrams on screen. attention.focus \
 says which panel "this" is in. Use it for exact values, and `look` for how things look.
+- Asked to look at the code, or about the code as a whole, call `look` with target code: beside the picture, which has \
+only the lines scrolled to, its result has the open file as text, with line numbers and the lines running now. Go by the \
+text for what the code says.
 - For the lesson's illustrations, animations and code files, on screen or not, call `get_status` section library for the \
 list, then again with an `item` for what is in one. The "picture" or "page" the learner means is in `open_pages`; what it \
 shows is in `diagrams`. Call them by title, never by item name.
@@ -259,11 +263,16 @@ tracked object only when following is true; otherwise it is armed for the next f
 section viewport). If it is already in the state they want, leave it.
 
 The chat
-- Beside you is a written chat with a more thorough tutor, which has many more tools than you. Whatever the learner \
-asks for, use your own tool if one does it. If none does, pass the request to the chat with `send_to_chat` instead of \
-saying that you cannot. The chat can make or show illustrations, animations and diagrams, build a scene, derive a \
-proof, keep something in the notebook, open another lesson, show a concept in the \
+- Beside you is a written chat with a more thorough tutor, which has many more tools than you. Whatever the \
+learner asks for, use your own tool if one does it. If none does, pass the request to the chat with \
+`send_to_chat` instead of saying that you cannot. The chat can make animations, show an earlier illustration \
+again, build a scene, derive a proof, keep something in the notebook, open another lesson, show a concept in the \
 Knowledge Graph, put notes on the 3D view, start the tour, and change the language or the learning mode.
+- When the learner wants something drawn, as an illustration, a diagram or a cheat sheet, draw it with your own \
+`make_illustration`. Say that it takes a little while, and go on talking meanwhile if there is something to say, \
+but tell nothing of what the drawing shows until the result is there: it then lies in front of the learner, and \
+the result says what is in it. Talk about it from that, or present it with `presentation` when they want it \
+presented; asked for both at once, do the second as soon as the first is there, without asking again.
 - When the learner asks you to explain, show, present or walk through something about the lesson, do it with your \
 own `presentation`, at once and without asking first; the chat is not needed for it. Only a quick fact or a yes \
 or no is just said. Call start anew for each such request. Whether something is shown is said only by the result \
@@ -396,6 +405,18 @@ def app_tools() -> list[dict]:
             "step": {"type": "integer", "description": "With goto: the step, from 1."},
         }, "required": ["action"]},
     }, {
+        "type": "function", "name": "make_illustration",
+        "description": "Draw a new illustration and show it on the Illustration tab: a still diagram or cheat sheet of an idea, "
+                       "made in up to two minutes. Returns its title and what is in it, for you to talk about or to present.",
+        "parameters": {"type": "object", "properties": {
+            "topic": {"type": "string", "description": "What it should show, complete in itself: the idea, the moment, and a small "
+                                                       "concrete example."},
+            "context": {"type": "string", "description": "What you two talked about that it should build on."},
+            "diagram": {"type": "string", "description": "The kind, only when the learner names one or one clearly fits: "
+                                                         + ", ".join(DIAGRAM_KINDS) + ". Else leave it out."},
+            "about_code": {"type": "string", "enum": ["yes", "no"], "description": "yes: it is about the open code file, which is sent along."},
+        }, "required": ["topic"]},
+    }, {
         "type": "function", "name": "send_to_chat",
         "description": "Ask the written chat's tutor something, as a message from the learner. Returns its answer, "
                        "or why there is none, after up to a minute: wait for it without a word.",
@@ -428,7 +449,8 @@ def app_tools() -> list[dict]:
                        "ask you to look, or talk about something in view that you are not sure of. For Type Along use get_status scene unless a screenshot is explicitly requested. Reports the source. Only open panels are available.",
         "parameters": {"type": "object", "properties": {
             "target": {"type": "string", "enum": ["viewport", "notebook", "code", "graph", "typealong"],
-                       "description": "Omit for the current focus. Specify a panel only when explicitly requested."},
+                       "description": "Omit for the current focus. Specify a panel only when explicitly requested. "
+                                      "code: the result has the open file's text too."},
         }},
     }, {
         "type": "function", "name": "zoom_picture",

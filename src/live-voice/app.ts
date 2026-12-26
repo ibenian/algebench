@@ -19,9 +19,11 @@ import { voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
-import { codePanelView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
+import { codeForPresenter, codePanelFiles, codePanelView, codeView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
 import { lessonId } from '/lesson-id.js';
-import { libraryFind, libraryItems, libraryList, notebookKept, type KeptVisual, type Shown } from '/live-voice/library.js';
+import { libraryFind, libraryItems, libraryList, notebookKept, type KeptVisual, type Shown, openCode, visualText, withoutHiddenCode } from '/live-voice/library.js';
+import { runVisuals } from '/visual-tools.js';
+import { resolveVisual } from '/visual-resolver.js';
 import { mostInView } from '/live-voice/in-view.js';
 import { activeNotebook } from '/notebook/ops.js';
 import { animationStore } from '/structure/animation-store.js';
@@ -102,6 +104,22 @@ function openPages(): Record<string, string> {
     };
 }
 
+/** The learner hid the code, to write it themselves. */
+const codeHidden = () => !!document.querySelector('.code-veiled') || !!codeView()?.hidden();
+
+/** The code file open in front of the learner, whole. */
+function codeOnScreen(): Record<string, unknown> {
+    const path = codePanelView() ? shownCodePath() : '', file = codePanelFiles().find(f => f.path === path);
+    if (!file) return {};
+    const run = codeForPresenter();
+    return { code: openCode(path, file.source, run?.path === path ? run.running : [], codeHidden()) };
+}
+
+/** An illustration is being made: one at a time. */
+let drawing = false;
+/** The Illustration tab opens and scrolls to the new drawing. */
+const SHOW_MS = 900;
+
 /** What of the library is on screen now. */
 function shownNow(): Shown {
     const rt = context().runtime ?? {}, visuals = new Set<string>();
@@ -155,7 +173,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
         if (args.section === 'viewport') return { viewport_buttons: viewportButtons(), angle_lock: angleLock() };
         if (args.section === 'library') {
             const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
-            if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector('.code-veiled'));
+            if (args.item) return libraryFind(items, String(args.item), shown, codeHidden());
             return { open_pages: openPages(), ...libraryList(items, shown, context().sceneNumber) };
         }
         if (args.section === 'chat') {
@@ -163,7 +181,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             for (const until = Date.now() + READING_MS; appSpeaking() && Date.now() < until;) await sleep(250);
             return { ...chatStatus(chat(), text => written.some(w => text.startsWith(w))), said_aloud_by_the_team: saidAloud() };
         }
-        return { open_pages: openPages(), ...scene(), ...screenStatus(context(), lookingAt()) };
+        return { open_pages: openPages(), ...scene(), ...withoutHiddenCode(screenStatus(context(), lookingAt()), codeHidden()) };
     }
     /** What the learner is shown: only what the check found done. */
     const report = (check: Check, what: string) => { did(check.ok ? what : `Not done: ${what}`); return check; };
@@ -289,6 +307,29 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             did('Presentation ended');
             return over('Told to its last step; what was drawn stays.');
         },
+        async make_illustration(args) {
+            const topic = String(args.topic ?? '').trim();
+            if (!topic) throw new Error('Say in topic what it should show.');
+            if (focusTarget() === 'typealong') throw new Error('Type Along covers the page, so no illustration can be shown on it. Explain in words.');
+            if (presenting()) throw new Error('The chat is presenting now. Ask again once it is over.');
+            const open = ownOpen();
+            if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}, and a new drawing would cover it. Go on with it, or call presentation, action stop first if the learner wants the drawing now.`);
+            if (drawing) throw new Error('One is being drawn already. Wait for its result.');
+            drawing = true;
+            did('Drawing an illustration');
+            try {
+                const lesson = lessonId(), wanted = () => lessonId() === lesson && !presenting() && !ownOpen() && focusTarget() !== 'typealong';
+                const [made] = await runVisuals([{ action: 'create', kind: 'illustration', topic, diagram: String(args.diagram ?? '').trim(), code: args.about_code === 'yes' }],
+                    String(args.context ?? '').trim(), wanted);
+                if (!made || made.problem) throw new Error(`It could not be drawn: ${made?.problem ?? 'nothing came back'}. Offer to try again.`);
+                const drawn = made.id ? await resolveVisual(made.id).catch(() => null) : null, shows = drawn ? visualText(drawn.content) : undefined;
+                if (!wanted()) return { title: made.title, takeaway: made.takeaway, shows, on_screen: false, next: 'It is drawn but not on screen, as something else is there now. Say so, and that it is in the library.' };
+                await sleep(SHOW_MS);
+                did(`Illustration: ${made.title}`);
+                return { title: made.title, takeaway: made.takeaway, shows, on_screen: true,
+                    next: 'It is in front of the learner now. If they asked for a presentation of it, call presentation at once: action start, illustration only, with this title in the question. Else talk about it now: what it shows and what matters in it for what they asked, from what is in shows, and answer their questions about it. You may then offer to present it step by step.' };
+            } finally { drawing = false; }
+        },
         async send_to_chat(args) {
             const prompt = String(args.prompt ?? '').trim(), hidden = String(args.hidden ?? '').trim();
             if (!prompt) throw new Error('prompt is empty.');
@@ -354,7 +395,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             if (!target) throw new Error('Unknown picture source.');
             const source = await showPicture(target);
             did('Picture sent · ' + source);
-            return { source, attention: focusStatus(context()), next: CONFIRM };
+            return { source, ...withoutHiddenCode({ attention: focusStatus(context()) }, codeHidden()), ...(target === 'code' ? codeOnScreen() : {}), next: CONFIRM };
         },
         async zoom_picture(args) {
             const area = areaNamed(args.area), focus = focusTarget(), thing = typeof args.thing === 'string' ? args.thing.trim() : '';

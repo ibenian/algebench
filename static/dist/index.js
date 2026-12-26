@@ -78926,6 +78926,7 @@ function chatStatus({ messages, working, failure }, mine = () => false) {
 var LIST_MAX = 60;
 var CONTENT_MAX = 6e3;
 var SOURCE_MAX = 8e3;
+var HIDDEN = "The learner hid this code to write it themselves: give hints, not the code.";
 /** The open notebook's own pictures. Those of a question's options, evaluation and attempts are left out: they can give
 *  its answer away. */
 var notebookKept = (notebook) => notebookVisuals(notebook).filter((v) => /^cells\/[^/]+\/(diagram|animation)$/.test(v.address)).map(({ kind, content }) => ({
@@ -79032,14 +79033,58 @@ function libraryItem(items, name, shown, codeHidden = false) {
 		return {
 			...about,
 			language: i.content.language,
-			...is && codeHidden ? { hidden: "The learner hid this code to write it themselves: give hints, not the code." } : {},
+			...is && codeHidden ? { hidden: HIDDEN } : {},
 			source: source.length > SOURCE_MAX ? `${source.slice(0, SOURCE_MAX)}…` : source
 		};
 	}
-	const { id: _id, title: _title, ...rest } = i.content, json = JSON.stringify(rest);
 	return {
 		...about,
-		content: json.length > CONTENT_MAX ? `${json.slice(0, CONTENT_MAX)}…` : rest
+		content: visualText(i.content)
+	};
+}
+/** What is in a visual, besides its title. */
+function visualText(content) {
+	const { id: _id, title: _title, ...rest } = content, json = JSON.stringify(rest);
+	return json.length > CONTENT_MAX ? `${json.slice(0, CONTENT_MAX)}…` : rest;
+}
+/** What is told of the open code, without its text when the learner hid it. */
+function withoutHiddenCode(status, hidden) {
+	if (!hidden) return status;
+	const { attention, code, ...rest } = status;
+	const { running: _running, ...focus } = attention ?? {};
+	return {
+		...rest,
+		...attention ? { attention: focus } : {},
+		...code ? { code: {
+			file: code.file,
+			section: code.section,
+			hidden: HIDDEN
+		} } : {}
+	};
+}
+/** The open code file as text, to go with a picture of it, which shows only the lines scrolled to. Whole lines only. */
+function openCode(path, source, running = [], hidden = false) {
+	if (hidden) return {
+		file: path,
+		hidden: HIDDEN
+	};
+	const lines = source.replace(/\n$/, "").split("\n");
+	let text = "", n = 0;
+	while (n < lines.length && text.length + lines[n].length < SOURCE_MAX) {
+		text += `${n + 1}: ${lines[n]}\n`;
+		n++;
+	}
+	return {
+		file: path,
+		...n < lines.length ? {
+			lines: lines.length,
+			only_up_to_line: n
+		} : {
+			whole_file: true,
+			lines: lines.length
+		},
+		...running.length ? { running_now: [...running] } : {},
+		source: text
 	};
 }
 // src/live-voice/in-view.ts
@@ -79145,6 +79190,19 @@ function openPages() {
 		right: document.querySelector(".panel-tab.active")?.checkVisibility?.() ? text(".panel-tab.active") : "closed"
 	};
 }
+/** The learner hid the code, to write it themselves. */
+var codeHidden = () => !!document.querySelector(".code-veiled") || !!codeView()?.hidden();
+/** The code file open in front of the learner, whole. */
+function codeOnScreen() {
+	const path = codePanelView() ? shownCodePath() : "", file = codePanelFiles().find((f) => f.path === path);
+	if (!file) return {};
+	const run = codeForPresenter();
+	return { code: openCode(path, file.source, run?.path === path ? run.running : [], codeHidden()) };
+}
+/** An illustration is being made: one at a time. */
+var drawing = false;
+/** The Illustration tab opens and scrolls to the new drawing. */
+var SHOW_MS = 900;
 /** What of the library is on screen now. */
 function shownNow() {
 	const rt = context().runtime ?? {}, visuals = /* @__PURE__ */ new Set();
@@ -79218,7 +79276,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 		};
 		if (args.section === "library") {
 			const items = libraryItems(lessonSpec, await keptVisuals()), shown = shownNow();
-			if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector(".code-veiled"));
+			if (args.item) return libraryFind(items, String(args.item), shown, codeHidden());
 			return {
 				open_pages: openPages(),
 				...libraryList(items, shown, context().sceneNumber)
@@ -79234,7 +79292,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 		return {
 			open_pages: openPages(),
 			...scene(),
-			...screenStatus(context(), lookingAt())
+			...withoutHiddenCode(screenStatus(context(), lookingAt()), codeHidden())
 		};
 	}
 	/** What the learner is shown: only what the check found done. */
@@ -79397,6 +79455,47 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			did("Presentation ended");
 			return over("Told to its last step; what was drawn stays.");
 		},
+		async make_illustration(args) {
+			const topic = String(args.topic ?? "").trim();
+			if (!topic) throw new Error("Say in topic what it should show.");
+			if (focusTarget() === "typealong") throw new Error("Type Along covers the page, so no illustration can be shown on it. Explain in words.");
+			if (presenting()) throw new Error("The chat is presenting now. Ask again once it is over.");
+			const open = ownOpen();
+			if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}, and a new drawing would cover it. Go on with it, or call presentation, action stop first if the learner wants the drawing now.`);
+			if (drawing) throw new Error("One is being drawn already. Wait for its result.");
+			drawing = true;
+			did("Drawing an illustration");
+			try {
+				const lesson = lessonId(), wanted = () => lessonId() === lesson && !presenting() && !ownOpen() && focusTarget() !== "typealong";
+				const [made] = await runVisuals([{
+					action: "create",
+					kind: "illustration",
+					topic,
+					diagram: String(args.diagram ?? "").trim(),
+					code: args.about_code === "yes"
+				}], String(args.context ?? "").trim(), wanted);
+				if (!made || made.problem) throw new Error(`It could not be drawn: ${made?.problem ?? "nothing came back"}. Offer to try again.`);
+				const drawn = made.id ? await resolveVisual(made.id).catch(() => null) : null, shows = drawn ? visualText(drawn.content) : void 0;
+				if (!wanted()) return {
+					title: made.title,
+					takeaway: made.takeaway,
+					shows,
+					on_screen: false,
+					next: "It is drawn but not on screen, as something else is there now. Say so, and that it is in the library."
+				};
+				await sleep(SHOW_MS);
+				did(`Illustration: ${made.title}`);
+				return {
+					title: made.title,
+					takeaway: made.takeaway,
+					shows,
+					on_screen: true,
+					next: "It is in front of the learner now. If they asked for a presentation of it, call presentation at once: action start, illustration only, with this title in the question. Else talk about it now: what it shows and what matters in it for what they asked, from what is in shows, and answer their questions about it. You may then offer to present it step by step."
+				};
+			} finally {
+				drawing = false;
+			}
+		},
 		async send_to_chat(args) {
 			const prompt = String(args.prompt ?? "").trim(), hidden = String(args.hidden ?? "").trim();
 			if (!prompt) throw new Error("prompt is empty.");
@@ -79485,7 +79584,8 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			did("Picture sent · " + source);
 			return {
 				source,
-				attention: focusStatus(context()),
+				...withoutHiddenCode({ attention: focusStatus(context()) }, codeHidden()),
+				...target === "code" ? codeOnScreen() : {},
 				next: CONFIRM
 			};
 		},
