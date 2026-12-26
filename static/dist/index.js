@@ -31568,6 +31568,7 @@ function functionNote(file, line, twin) {
 	return {
 		signature: `${sig.name}(${sig.params.map((p) => p.written).join(", ")})`,
 		entry: own ?? other?.entry ?? null,
+		heading: entries.find((e) => !e.name && e.col === void 0 && e.line === line && (e.endLine ?? line) === line) ?? null,
 		args: sig.params.map(({ name }) => ({
 			name,
 			text: own?.args?.[name] ?? annotationFor(entries, [name], line)?.text ?? other?.args.find((a) => sameName(a.name, name))?.text ?? null
@@ -43676,9 +43677,23 @@ function setupCodePanel() {
 			list.append(dd);
 		}
 		if (list.childElementCount) box.append(list);
+		const { entry, heading: own } = note;
+		if (own) {
+			const more = document.createElement("div");
+			more.className = "code-fn-more";
+			more.innerHTML = entryHtml(own);
+			box.append(more);
+		}
+		const see = own?.see ?? entry?.see, concepts = own?.concepts ?? entry?.concepts;
+		const both = entry && own ? {
+			...entry,
+			text: `${entry.text}\n\n${own.text}`,
+			...see ? { see } : {},
+			...concepts ? { concepts } : {}
+		} : entry ?? own;
 		return {
 			html: box.innerHTML,
-			entry: note.entry
+			entry: both
 		};
 	}
 	/** Light (with a faint dotted underline) the documented block holding a line; null clears it. */
@@ -43954,7 +43969,9 @@ function setupCodePanel() {
 			showCodeSymbolTooltip(call, tex, known?.html ?? entryHtml(entry), askAbout(`the call \`${key ?? name}\` (function \`${name}\`)`, line, line, entry, goTo), key ?? name);
 			return;
 		}
-		const fn = target.closest(".code-fn");
+		const above = settings.annotations && selected ? annotatedBlockAt(annotationsOf(selected), line) : null;
+		const inDef = !span && target.closest(".code-line code") && !target.closest(".code-doc") && (above?.endLine ?? line) === line;
+		const fn = target.closest(".code-fn") ?? (inDef ? row?.querySelector(".code-fn") ?? null : null);
 		if (fn) {
 			const name = fn.textContent ?? "", known = functionDoc(line), entry = known?.entry ?? docFor([name], line);
 			showCodeSymbolTooltip(fn, null, known?.html ?? entryHtml(entry), askAbout(`the function \`${name}\``, line, line, entry), name);

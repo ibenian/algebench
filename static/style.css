@@ -6573,6 +6573,7 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 .code-fn-io .code-fn-head { grid-column: 1 / -1; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
 .code-fn-io .code-fn-arg { font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; }
 .code-fn-io .code-fn-returns { grid-column: 1 / -1; }
+.code-doc-text .code-fn-more { margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 .label-row-tooltip.code-doc-askable { pointer-events: auto; }
 /* The value starts at the left, under the symbol it belongs to, not centred over the explanation. */
 .code-doc-tooltip .katex-display, .code-doc-tooltip .katex-display > .katex { text-align: left; }

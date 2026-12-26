@@ -60,8 +60,8 @@ export function signatureAt(source: string, line: number): Signature | null {
     return {name: head[1] ?? head[2]!, line, params};
 }
 
-/** What a function's hover shows: its signature, what it does, each argument, what it returns (what is known of each). */
-export interface FunctionNote { signature: string; entry: CodeAnnotation | null; args: {name: string; text: string | null}[]; returns: string | null }
+/** What a function's hover shows: its signature, what it does, the note on its heading line (`heading`), each argument, what it returns (what is known of each). */
+export interface FunctionNote { signature: string; entry: CodeAnnotation | null; heading: CodeAnnotation | null; args: {name: string; text: string | null}[]; returns: string | null }
 
 interface Documented { source: string; annotations?: readonly CodeAnnotation[] }
 const sameName = (a: string, b: string) => a.toLowerCase().replace(/[-_]/g, '') === b.toLowerCase().replace(/[-_]/g, '');
@@ -79,6 +79,7 @@ export function functionNote(file: Documented, line: number, twin?: Documented |
     return {
         signature: `${sig.name}(${sig.params.map(p => p.written).join(', ')})`,
         entry: own ?? other?.entry ?? null,
+        heading: entries.find(e => !e.name && e.col === undefined && e.line === line && (e.endLine ?? line) === line) ?? null,
         args: sig.params.map(({name}) => ({name, text: own?.args?.[name] ?? annotationFor(entries, [name], line)?.text
             ?? other?.args.find(a => sameName(a.name, name))?.text ?? null})),
         returns: own?.returns ?? other?.returns ?? null,

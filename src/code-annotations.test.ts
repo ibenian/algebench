@@ -52,5 +52,8 @@ test('a function shows what it does, its arguments and what it returns', () => {
     assert.deepEqual(told.args.map(a => a.text), ['The piece tried.', 'The target.']);
     assert.equal(told.returns, 'True or False.');
     // With no note at all, the signature still shows.
-    assert.deepEqual(functionNote({source: 'def f(a):'}, 1), { signature: 'f(a)', entry: null, args: [{ name: 'a', text: null }], returns: null });
+    assert.deepEqual(functionNote({source: 'def f(a):'}, 1), { signature: 'f(a)', entry: null, heading: null, args: [{ name: 'a', text: null }], returns: null });
+    // The note on the def line comes with it; one on a block that starts there, or on an expression, does not.
+    const lines = {source: 'def f(a):\n    return a', annotations: [{ line: 1, endLine: 2, text: 'the whole' }, { line: 1, col: 1, endCol: 3, text: 'an expression' }, { line: 1, text: 'O(1).' }]};
+    assert.equal(functionNote(lines, 1)!.heading?.text, 'O(1).');
 });

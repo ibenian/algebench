@@ -2522,7 +2522,12 @@ export function setupCodePanel(): void {
         if(note.args.some(a=>a.text)){heading(note.args.length===1?'Argument':'Arguments');for(const a of note.args)row(a.name,'code-fn-arg',a.text);}
         if(note.returns){heading('Returns');const dd=document.createElement('dd');dd.className='code-fn-returns';dd.innerHTML=entryHtml({text:note.returns})!;list.append(dd);}
         if(list.childElementCount)box.append(list);
-        return {html:box.innerHTML,entry:note.entry};
+        // The note on the def line itself belongs to the function: one tooltip, with that note's links and concepts.
+        const {entry,heading:own}=note;
+        if(own){const more=document.createElement('div');more.className='code-fn-more';more.innerHTML=entryHtml(own)!;box.append(more);}
+        const see=own?.see??entry?.see,concepts=own?.concepts??entry?.concepts;
+        const both=entry&&own?{...entry,text:`${entry.text}\n\n${own.text}`,...(see?{see}:{}),...(concepts?{concepts}:{})}:entry??own;
+        return {html:box.innerHTML,entry:both};
     }
     /** Light (with a faint dotted underline) the documented block holding a line; null clears it. */
     function lightDocBlock(entry:CodeAnnotation|null) {
@@ -2693,7 +2698,11 @@ export function setupCodePanel(): void {
             const goTo=def>=1&&def!==line?{name,line:def}:null;
             showCodeSymbolTooltip(call,tex,known?.html??entryHtml(entry),askAbout(`the call \`${key??name}\` (function \`${name}\`)`,line,line,entry,goTo),key??name);return;
         }
-        const fn=target.closest<HTMLElement>('.code-fn');
+        // A def line is its function's all along: `def`, the brackets and the colon show it as the name does. A note on
+        // more lines than this one still shows from there.
+        const above=settings.annotations&&selected?annotatedBlockAt(annotationsOf(selected),line):null;
+        const inDef=!span&&target.closest('.code-line code')&&!target.closest('.code-doc')&&(above?.endLine??line)===line;
+        const fn=target.closest<HTMLElement>('.code-fn')??(inDef?row?.querySelector<HTMLElement>('.code-fn')??null:null);
         if(fn){
             const name=fn.textContent??'',known=functionDoc(line),entry=known?.entry??docFor([name],line);
             showCodeSymbolTooltip(fn,null,known?.html??entryHtml(entry),askAbout(`the function \`${name}\``,line,line,entry),name);return;
