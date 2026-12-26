@@ -13,7 +13,7 @@ import { setLiveVoiceName, voiceRoster } from '/participants.js';
 import { characterField } from '/invite-ui.js';
 import { getLanguage } from '/language.js';
 import { localTime } from '/local-time.js';
-import { animationPlaying, appTools } from '/live-voice/app.js';
+import { animationPlaying, appTools, callOver } from '/live-voice/app.js';
 import { cardPointing } from '/laser.js';
 import { lessonText } from '/live-voice/app-context.js';
 import { LiveClient, type LiveSession, type LiveState } from '/live-voice/live-client.js';
@@ -506,6 +506,7 @@ export function setupLiveVoice(): void {
         state = next;
         if (state !== 'live') readback.finish();
         if (state === 'idle') {
+            callOver();
             for (const update of toolCalls.values()) update('Interrupted');
             toolCalls.clear();
         }
@@ -668,7 +669,7 @@ export function setupLiveVoice(): void {
             count = 0;
             toldTitle.textContent = 'What it knows';
         }
-        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken,
+        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken, voiceSpeaking: () => Date.now() - wordAt < WORD_MS,
             readback: (text, answered) => {
                 if (state !== 'live') return;
                 const handoff: { answered: boolean } = { answered: false }, over = () => { handoff.answered = true; };

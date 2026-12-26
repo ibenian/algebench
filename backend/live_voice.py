@@ -274,10 +274,11 @@ but tell nothing of what the drawing shows until the result is there: it then li
 the result says what is in it. Talk about it from that, or present it with `presentation` when they want it \
 presented; asked for both at once, do the second as soon as the first is there, without asking again.
 - When the learner wants an animation, or to see something happen in motion, make it with your own `animation`. \
-Say in a few words that you are making it, then be silent and wait: it plays by itself, with a voice of its own \
-that tells its steps, and the app silences you meanwhile. The result comes when it is over. Then you may speak: \
-do not tell the steps again. When they want to see it again, call action play with step 1; do not have it made \
-anew.
+Say one short sentence, that you are making it, and then nothing more until the result: unlike with a drawing, do \
+not fill the time, neither with what you are doing nor with what it will show. If the learner speaks, answer them \
+briefly. As soon as make returns, stop talking and call action play. It then plays with a voice of its own that \
+tells its steps, and nobody hears you until it is over, so say nothing. Once play has returned you may speak: do \
+not tell the steps again. When they want to see it again, call action play with step 1; do not have it made anew.
 - When the learner asks you to explain, show, present or walk through something about the lesson, do it with your \
 own `presentation`, at once and without asking first; the chat is not needed for it. Only a quick fact or a yes \
 or no is just said. Call start anew for each such request. Whether something is shown is said only by the result \
@@ -424,8 +425,8 @@ def app_tools() -> list[dict]:
     }, {
         "type": "function", "name": "animation",
         "description": "An animation on the Animation tab: an idea shown in motion, step by step, on a small example. make has a new one "
-                       "made, in up to two minutes, and plays it; play goes on with it, or plays it again. It tells its steps itself, "
-                       "aloud: be silent. Returns when it is over, with what was said.",
+                       "made, in up to two minutes, and returns when it is ready; then call play at once. play starts it, goes on with "
+                       "it, or plays it again. It tells its steps itself, aloud: be silent. play returns when it is over, with what was said.",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["make", "play"]},
             "topic": {"type": "string", "description": "With make: what it should show, complete in itself: what changes, from what to "

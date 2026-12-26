@@ -309,8 +309,11 @@ Nothing is written in the chat. It is kept as other generated visuals are: pinni
 
 `animation` (`make`, `play`) has one made by the `structure_animation` expert, docks it on the Animation tab and plays it as
 its ▶ does: it says its own steps, so words and drawing go together. The live voice is silenced and its microphone held from
-start to end, as for the chat's walk-throughs, and the tool answers when it is over or stopped (⏸, ×). First the voice told the
-steps itself, over a silent animation timed by the length of its words: the two drifted apart.
+start to end, as for the chat's walk-throughs. `make` answers when it is ready and `play` when it is over or stopped (⏸, ×).
+With one answer at the end the voice did not know that the animation had begun, and went on describing how it was making it,
+unheard: silencing it does not stop it. A sentence it is in the middle of is waited for, up to 5 s, and an animation it does
+not start within 6 s starts by itself. First the voice told the steps itself, over a silent animation timed by the length of
+its words: the two drifted apart.
 
 ## The library
 

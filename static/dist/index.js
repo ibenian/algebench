@@ -79239,8 +79239,17 @@ function codeOnScreen() {
 /** An illustration or animation is being made: one at a time. */
 var drawing = false;
 /** An animation the live voice started is playing: it speaks for itself, and has the floor from start to end. */
-var playing = false;
-var animationPlaying = () => playing;
+var playing = null;
+var animationPlaying = () => !!playing;
+/** One that is ready waits this long for the voice to start it, then starts by itself. */
+var START_MS = 6e3;
+var startTimer = 0;
+/** The call is over: nothing starts by itself any more. */
+var callOver = () => {
+	clearTimeout(startTimer);
+};
+/** A sentence the live voice is in the middle of is waited for, no longer than this. */
+var SENTENCE_MS = 5e3;
 /** Throws, in words, why a new visual cannot be put on screen now. */
 function roomFor(what) {
 	if (focusTarget() === "typealong") throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain in words.`);
@@ -79304,7 +79313,7 @@ function whole(args, name, from, to, what) {
 	return n;
 }
 var CONFIRM = "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.";
-function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times, saidAloud }) {
+function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, readback, liveState, times, saidAloud }) {
 	let known = context().lessonTitle;
 	const scene = () => {
 		const ctx = context(), changed = ctx.lessonTitle !== known;
@@ -79550,23 +79559,16 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 		async animation(args) {
 			const action = String(args.action ?? "");
 			if (action !== "make" && action !== "play") throw new Error("Use action make or play.");
-			if (playing) throw new Error("One is playing now. Wait for its end.");
 			roomFor("animation");
 			/** Played in its own voice; answered once it is over, so that the live voice waits for it. */
-			const play = async (card, start) => {
+			const run = async (card, start) => {
 				const { title, steps } = card.stage.plan, name = title ?? "Animation";
 				did(`Animation: ${name}`);
-				playing = true;
-				let ended;
-				try {
-					const closed = async () => {
-						while (!card.closed) await sleep(300);
-						return false;
-					};
-					ended = await Promise.race([replayAnimation(card, start), closed()]);
-				} finally {
-					playing = false;
-				}
+				const closed = async () => {
+					while (!card.closed) await sleep(300);
+					return false;
+				};
+				const ended = await Promise.race([replayAnimation(card, start), closed()]);
 				const told = {
 					title: name,
 					steps: steps.map((s, i) => `${i + 1}/${steps.length} ${s.say}`)
@@ -79581,15 +79583,30 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 					next: "It was stopped. Ask in a few words what the learner wants. Action play goes on from there."
 				};
 			};
+			const play = async (card, start) => {
+				clearTimeout(startTimer);
+				for (const until = Date.now() + SENTENCE_MS; voiceSpeaking() && Date.now() < until;) await sleep(100);
+				const mine = playing ?? run(card, start);
+				playing = mine;
+				try {
+					return await mine;
+				} finally {
+					if (playing === mine) playing = null;
+				}
+			};
 			if (action === "play") {
+				clearTimeout(startTimer);
+				if (playing) return await playing;
 				const card = await animationAgain();
 				if (!card) throw new Error("There is no animation to play. Make one with action make.");
 				return await play(card, args.step === void 0 ? void 0 : whole(args, "step", 1, card.stage.plan.steps.length, "step") - 1);
 			}
 			const topic = String(args.topic ?? "").trim();
 			if (!topic) throw new Error("Say in topic what it should show.");
+			if (playing) throw new Error("One is playing now. Wait for its end.");
 			if (drawing) throw new Error("One is being made already. Wait for its result.");
 			drawing = true;
+			clearTimeout(startTimer);
 			did("Making an animation");
 			try {
 				const lesson = lessonId(), wanted = () => lessonId() === lesson && !presenting() && !ownOpen() && focusTarget() !== "typealong";
@@ -79600,7 +79617,16 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 					on_screen: false,
 					next: "It is made but not on screen, as something else is there now. Say so; action play shows it when the learner wants it."
 				};
-				return await play(made.card, 0);
+				const { card } = made;
+				startTimer = window.setTimeout(() => {
+					if (!playing && !cardPointing() && !card.closed && wanted()) play(card, 0).catch(() => {});
+				}, START_MS);
+				did("Animation ready");
+				return {
+					title: made.title,
+					ready: true,
+					next: "It is ready and on screen. Stop talking now and call animation with action play and step 1 at once, without a word: it tells itself from there."
+				};
 			} finally {
 				drawing = false;
 			}
@@ -80804,6 +80830,7 @@ function setupLiveVoice() {
 		state = next;
 		if (state !== "live") readback.finish();
 		if (state === "idle") {
+			callOver();
 			for (const update of toolCalls.values()) update("Interrupted");
 			toolCalls.clear();
 		}
@@ -80980,6 +81007,7 @@ function setupLiveVoice() {
 			showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target),
 			verifyPicture: (code) => receipt.verify(code),
 			appSpeaking: () => floor.taken,
+			voiceSpeaking: () => Date.now() - wordAt < WORD_MS,
 			readback: (text, answered) => {
 				if (state !== "live") return;
 				const handoff = { answered: false }, over = () => {

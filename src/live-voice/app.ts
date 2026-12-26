@@ -25,6 +25,7 @@ import { libraryFind, libraryItems, libraryList, notebookKept, type KeptVisual, 
 import { animationAgain, animationToTell, runVisuals } from '/visual-tools.js';
 import { resolveVisual } from '/visual-resolver.js';
 import { dockedAnimation, replayAnimation, type AnimationOverlay } from '/structure/animation-present.js';
+import { cardPointing } from '/laser.js';
 import { mostInView } from '/live-voice/in-view.js';
 import { activeNotebook } from '/notebook/ops.js';
 import { animationStore } from '/structure/animation-store.js';
@@ -60,7 +61,7 @@ const CHECK_MS = 200;
 const CAMERA_MS = 1_000;
 
 /** `did`: shown to the learner, what really happened whatever the voice says. */
-export interface AppToolHooks { did: (what: string) => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object; /** What the app said aloud in this call (unheard.ts). */ saidAloud: () => Said[] }
+export interface AppToolHooks { did: (what: string) => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The live voice is in the middle of saying something. */ voiceSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object; /** What the app said aloud in this call (unheard.ts). */ saidAloud: () => Said[] }
 
 const context = () => window.algebenchBuildChatContext();
 
@@ -119,8 +120,15 @@ function codeOnScreen(): Record<string, unknown> {
 /** An illustration or animation is being made: one at a time. */
 let drawing = false;
 /** An animation the live voice started is playing: it speaks for itself, and has the floor from start to end. */
-let playing = false;
-export const animationPlaying = (): boolean => playing;
+let playing: Promise<unknown> | null = null;
+export const animationPlaying = (): boolean => !!playing;
+/** One that is ready waits this long for the voice to start it, then starts by itself. */
+const START_MS = 6_000;
+let startTimer = 0;
+/** The call is over: nothing starts by itself any more. */
+export const callOver = (): void => { clearTimeout(startTimer); };
+/** A sentence the live voice is in the middle of is waited for, no longer than this. */
+const SENTENCE_MS = 5_000;
 /** Throws, in words, why a new visual cannot be put on screen now. */
 function roomFor(what: string): void {
     if (focusTarget() === 'typealong') throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain in words.`);
@@ -168,7 +176,7 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
 
 const CONFIRM = 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.';
 
-export function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times, saidAloud }: AppToolHooks): Record<string, ToolHandler> {
+export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, readback, liveState, times, saidAloud }: AppToolHooks): Record<string, ToolHandler> {
     // The outline the session began with is this lesson's: another one opened since comes with its own.
     let known = context().lessonTitle;
     const scene = () => {
@@ -345,38 +353,48 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
         async animation(args) {
             const action = String(args.action ?? '');
             if (action !== 'make' && action !== 'play') throw new Error('Use action make or play.');
-            if (playing) throw new Error('One is playing now. Wait for its end.');
             roomFor('animation');
             /** Played in its own voice; answered once it is over, so that the live voice waits for it. */
-            const play = async (card: AnimationOverlay, start?: number) => {
+            const run = async (card: AnimationOverlay, start?: number) => {
                 const { title, steps } = card.stage.plan, name = title ?? 'Animation';
                 did(`Animation: ${name}`);
-                playing = true;
-                let ended: boolean;
-                try {
-                    const closed = async () => { while (!card.closed) await sleep(300); return false; };
-                    ended = await Promise.race([replayAnimation(card, start), closed()]);
-                } finally { playing = false; }
+                const closed = async () => { while (!card.closed) await sleep(300); return false; };
+                const ended = await Promise.race([replayAnimation(card, start), closed()]);
                 const told = { title: name, steps: steps.map((s, i) => `${i + 1}/${steps.length} ${s.say}`) };
                 return ended ? { ...told, played: 'to its end', next: 'The learner has seen it and heard its steps told by the app. Do not tell them again: ask in a short sentence what they made of it, or lead on from it.' }
                     : { ...told, played: card.closed ? 'closed by the learner before its end' : `stopped at step ${card.player.at + 1}/${steps.length}`, next: 'It was stopped. Ask in a few words what the learner wants. Action play goes on from there.' };
             };
+            const play = async (card: AnimationOverlay, start?: number) => {
+                clearTimeout(startTimer);
+                for (const until = Date.now() + SENTENCE_MS; voiceSpeaking() && Date.now() < until;) await sleep(100);
+                // Started by itself meanwhile: the same one is waited for.
+                const mine = playing ?? run(card, start);
+                playing = mine;
+                try { return await mine; } finally { if (playing === mine) playing = null; }
+            };
             if (action === 'play') {
+                clearTimeout(startTimer);
+                if (playing) return await playing;
                 const card = await animationAgain();
                 if (!card) throw new Error('There is no animation to play. Make one with action make.');
                 return await play(card, args.step === undefined ? undefined : whole(args, 'step', 1, card.stage.plan.steps.length, 'step') - 1);
             }
             const topic = String(args.topic ?? '').trim();
             if (!topic) throw new Error('Say in topic what it should show.');
+            if (playing) throw new Error('One is playing now. Wait for its end.');
             if (drawing) throw new Error('One is being made already. Wait for its result.');
             drawing = true;
+            clearTimeout(startTimer);
             did('Making an animation');
             try {
                 const lesson = lessonId(), wanted = () => lessonId() === lesson && !presenting() && !ownOpen() && focusTarget() !== 'typealong';
                 const made = await animationToTell(topic, String(args.context ?? '').trim(), args.about_code === 'yes', wanted);
                 if ('problem' in made) throw new Error(`It could not be made: ${made.problem}. Offer to try again.`);
                 if (!made.card) return { title: made.title, on_screen: false, next: 'It is made but not on screen, as something else is there now. Say so; action play shows it when the learner wants it.' };
-                return await play(made.card, 0);
+                const { card } = made;
+                startTimer = window.setTimeout(() => { if (!playing && !cardPointing() && !card.closed && wanted()) void play(card, 0).catch(() => {}); }, START_MS);
+                did('Animation ready');
+                return { title: made.title, ready: true, next: 'It is ready and on screen. Stop talking now and call animation with action play and step 1 at once, without a word: it tells itself from there.' };
             } finally { drawing = false; }
         },
         async send_to_chat(args) {
