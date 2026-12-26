@@ -63013,9 +63013,9 @@ function fontTools() {
 }
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
 *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
-var readAloud = true;
+var readAloud$1 = true;
 try {
-	readAloud = localStorage.getItem(READ_KEY) !== "0";
+	readAloud$1 = localStorage.getItem(READ_KEY) !== "0";
 } catch {}
 var run = 0;
 var speakingId = null;
@@ -63068,7 +63068,7 @@ function markSpeaking(id, part = "all") {
 /** The student makes a cell the working cell: with the notebook's speaker on, it says so. */
 async function makeWorking(id) {
 	await setWorking(id);
-	if (readAloud && activeNotebook()?.workingCellId === id) speak$1([{
+	if (readAloud$1 && activeNotebook()?.workingCellId === id) speak$1([{
 		id,
 		part: "working"
 	}]);
@@ -63156,7 +63156,7 @@ function silenceCell(id) {
 	if (paused) window.algebenchStopTTS?.();
 }
 function setReadAloud(on) {
-	readAloud = on;
+	readAloud$1 = on;
 	try {
 		localStorage.setItem(READ_KEY, on ? "1" : "0");
 	} catch {}
@@ -63193,9 +63193,9 @@ function paintPending() {
 	if (fresh) revealCell(pending);
 }
 function paintSpeakAll() {
-	speakAll.classList.toggle("active", readAloud);
-	speakAll.setAttribute("aria-pressed", String(readAloud));
-	speakAll.title = readAloud ? "Auto-speak is on: each new cell is spoken as it is added (click to turn off)" : "Auto-speak: speak each new cell as it is added";
+	speakAll.classList.toggle("active", readAloud$1);
+	speakAll.setAttribute("aria-pressed", String(readAloud$1));
+	speakAll.title = readAloud$1 ? "Auto-speak is on: each new cell is spoken as it is added (click to turn off)" : "Auto-speak: speak each new cell as it is added";
 }
 var h = (tag, cls = "", text = "") => {
 	const e = document.createElement(tag);
@@ -63228,7 +63228,7 @@ function setupNotebook() {
 	nextBtn = button$1("nb-next", "✨ Next question", "Generate the next question: chosen from your scope, what you are exploring and how your answers went", () => {
 		nextQuestion();
 	});
-	speakAll = button$1("nb-speak-all", "", "", () => setReadAloud(!readAloud));
+	speakAll = button$1("nb-speak-all", "", "", () => setReadAloud(!readAloud$1));
 	speakAll.innerHTML = SPEAKER_SVG;
 	paintSpeakAll();
 	const full = document.createElement("button");
@@ -63362,7 +63362,7 @@ function paint$1() {
 				d.el.replaceWith(el);
 				if (!opening && now.length > was) added = now.at(-1).closest(".nb-visual") ?? now.at(-1);
 			} else if (!opening) added = el;
-			if (readAloud && !opening) {
+			if (readAloud$1 && !opening) {
 				const ev = c.type === "question" && c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? "+a" : ""}` : void 0;
 				const was = evaluated.get(c.id);
 				if (!d) toRead.push({
@@ -78181,7 +78181,7 @@ function findThing(name, view) {
 */
 var LONGEST = 1280;
 /** Google refuses more than 64 KiB in one message, base64 included. */
-var MAX_BYTES$1 = 46e3;
+var MAX_BYTES = 46e3;
 var FRAME_MS = 1e3;
 /** The least time between two pictures sent: Google drops those that come faster than one a second. */
 var FRAME_GAP_MS = 1100;
@@ -78299,7 +78299,7 @@ async function scenePicture(target, code, part) {
 			.45
 		]) {
 			const jpeg = canvas.toDataURL("image/jpeg", quality).split(",")[1];
-			if (jpeg.length * .75 <= MAX_BYTES$1) return {
+			if (jpeg.length * .75 <= MAX_BYTES) return {
 				jpeg,
 				source,
 				...box ? { box } : {}
@@ -78713,13 +78713,13 @@ function lessonText(ctx) {
 		...screen
 	})}`, LESSON_MAX);
 }
-/** The chat's last messages: the newest, what is usually asked about, at more length. */
-function chatStatus({ messages, working, failure }) {
+/** The chat's last messages: the newest, what is usually asked about, at more length. `mine`: whether the live voice wrote it. */
+function chatStatus({ messages, working, failure }, mine = () => false) {
 	return {
 		still_working: working,
 		...failure ? { last_request_failed: clip(failure, 500) } : {},
 		messages: messages.map((m, i) => ({
-			from: m.role === "user" ? "learner" : "tutor",
+			from: m.role !== "user" ? "Presenter (the tutor)" : mine(m.text) ? "you, for the learner" : "learner",
 			text: clip(m.text, i === messages.length - 1 ? 3e3 : 500)
 		}))
 	};
@@ -78872,6 +78872,8 @@ function mostInView(drawings, frame) {
 var CHAT_MESSAGES = 4;
 /** How long a question to the chat waits for its outcome, so that the model hears of it without asking. */
 var ANSWER_MS = 6e4;
+/** A look at the chat waits this long for a reading aloud to end. */
+var READING_MS = 3e5;
 var chat = () => window.algebenchChatStatus?.(CHAT_MESSAGES) ?? {
 	messages: [],
 	working: false,
@@ -78880,10 +78882,22 @@ var chat = () => window.algebenchChatStatus?.(CHAT_MESSAGES) ?? {
 var sleep = (ms) => new Promise((resolve) => {
 	setTimeout(resolve, ms);
 });
-/** The answer is being heard as this arrives. */
-var READ_ALOUD = {
-	answered: true,
-	being_read_aloud_now: true
+/** With every answer from the chat: the live voice does not hear it read, so it reads it itself, right away. */
+var READ_IT = "Call get_status with section chat now, without a word: it returns what was said and by whom, once the reading aloud is over. After that you may add something of your own, if you have something worth adding.";
+/** The answer is complete, and being heard as this arrives, by the learner only. */
+function readAloud() {
+	return {
+		answered: true,
+		being_read_aloud_now: true,
+		answered_by: voiceRoster().find((p) => p.status === "speaking")?.name ?? "Presenter",
+		next: READ_IT
+	};
+}
+/** The latest messages the live voice itself wrote in the chat, where they look like the learner's. */
+var written = [];
+var wrote = (text) => {
+	written.push(text);
+	if (written.length > 20) written.shift();
 };
 /** A change is read back once whatever it set off has had its say. */
 var CHECK_MS = 200;
@@ -78987,7 +79001,7 @@ function whole(args, name, from, to, what) {
 	return n;
 }
 var CONFIRM = "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.";
-function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times }) {
+function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times, saidAloud }) {
 	let known = context().lessonTitle;
 	const scene = () => {
 		const ctx = context(), changed = ctx.lessonTitle !== known;
@@ -79012,7 +79026,13 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 				...libraryList(items, shown, context().sceneNumber)
 			};
 		}
-		if (args.section === "chat") return chatStatus(chat());
+		if (args.section === "chat") {
+			for (const until = Date.now() + READING_MS; appSpeaking() && Date.now() < until;) await sleep(250);
+			return {
+				...chatStatus(chat(), (text) => written.some((w) => text.startsWith(w))),
+				said_aloud_by_the_team: saidAloud()
+			};
+		}
 		return {
 			open_pages: openPages(),
 			...scene(),
@@ -79128,6 +79148,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			const target = addressedMessage(args.recipient, prompt);
 			if (target) {
 				openChatPanel();
+				wrote(target.text);
 				let posted = false;
 				const sent = window.sendChatMessage(target.text, { onPosted: () => {
 					posted = true;
@@ -79137,6 +79158,13 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 				sent.then((ok) => {
 					if (!ok || chat().failure) did("Chat request failed");
 				}, () => did("Chat request failed"));
+				if (await Promise.race([sent.catch(() => false), sleep(ANSWER_MS).then(() => false)]) && !chat().failure) return {
+					recipient: target.name,
+					message: target.text,
+					sent_to_chat: true,
+					answered: true,
+					next: READ_IT
+				};
 				return {
 					recipient: target.name,
 					message: target.text,
@@ -79146,6 +79174,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 					wait_for_learner: true
 				};
 			}
+			wrote(prompt);
 			let over = false;
 			const finished = () => {
 				over = true;
@@ -79154,15 +79183,15 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			openChatPanel();
 			did("Asked the chat");
 			for (const until = Date.now() + ANSWER_MS; !over || chat().working || presenting();) {
-				if (appSpeaking()) return READ_ALOUD;
-				if (Date.now() > until) return {
+				if (over && !chat().working && appSpeaking()) return readAloud();
+				if (Date.now() > until) return appSpeaking() ? readAloud() : {
 					sent: true,
 					still_working: true
 				};
 				await sleep(250);
 			}
 			await sleep(500);
-			if (appSpeaking()) return READ_ALOUD;
+			if (appSpeaking()) return readAloud();
 			const { failure, messages } = chat();
 			if (failure) {
 				did("The chat failed");
@@ -79227,11 +79256,8 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 	};
 }
 // src/live-voice/unheard.ts
-/** Kept in full, the latest; a tool's result stays in the session and is paid for again on every turn. */
+/** Kept in full, the latest: a tool's result stays in the session and is paid for again on every turn. */
 var MAX$1 = 4e3;
-/** On the picture: as much as stays readable in one message to Google. */
-var CARD_MAX = 1200;
-var MAX_BYTES = 46e3;
 var Unheard = class {
 	constructor() {
 		this.lines = [];
@@ -79242,9 +79268,6 @@ var Unheard = class {
 			who,
 			text: said
 		}], MAX$1);
-	}
-	get some() {
-		return this.lines.length > 0;
 	}
 	read() {
 		return this.lines.map((l) => ({ ...l }));
@@ -79266,50 +79289,6 @@ function latest(lines, max) {
 		left -= l.text.length;
 	}
 	return out;
-}
-/** The words as a picture: a base64 JPEG small enough for one message. */
-function unheardCard(lines) {
-	const canvas = document.createElement("canvas"), draw = canvas.getContext("2d");
-	const width = 960, margin = 28, line = 34, font = "25px sans-serif";
-	draw.font = font;
-	const rows = [{
-		text: "SAID WHILE YOU WERE SILENT",
-		bold: true
-	}];
-	for (const { who, text } of latest(lines, CARD_MAX)) {
-		rows.push({
-			text: `${who}:`,
-			bold: true
-		});
-		let row = "";
-		for (const word of text.split(" ")) if (row && draw.measureText(`${row} ${word}`).width > 904) {
-			rows.push({ text: row });
-			row = word;
-		} else row = row ? `${row} ${word}` : word;
-		rows.push({ text: row });
-	}
-	const height = rows.length * line + 56;
-	for (let scale = 1;; scale *= .85) {
-		canvas.width = Math.round(width * scale);
-		canvas.height = Math.round(height * scale);
-		draw.scale(scale, scale);
-		draw.fillStyle = "#fff";
-		draw.fillRect(0, 0, width, height);
-		draw.fillStyle = "#000";
-		draw.textBaseline = "top";
-		rows.forEach((r, i) => {
-			draw.font = r.bold ? `bold ${font}` : font;
-			draw.fillText(r.text, margin, margin + i * line);
-		});
-		for (const quality of [
-			.8,
-			.6,
-			.45
-		]) {
-			const jpeg = canvas.toDataURL("image/jpeg", quality).split(",")[1];
-			if (jpeg.length * .75 <= MAX_BYTES) return jpeg;
-		}
-	}
 }
 // src/live-voice/greeting.ts
 /**
@@ -79755,24 +79734,19 @@ var Transcript = class {
 		} else if (event.event_type === "output.transcript.delta") {
 			const line = [...this.lines].reverse().find((l) => l.id === id);
 			if (line) line.text += String(event.text ?? "");
-			if (line?.who === "Learner" || line?.who === "Team") return line.text;
+			if (line?.who === "Learner") return line.text;
 		}
 	}
 	/** What the model has said since it was last spoken to came before the tool it is calling only now: a guess, often a
 	* wrong one ("I cannot see that"). Remembered, it would be taken for a fact and said again. */
 	guessed() {
 		for (const l of [...this.lines].reverse()) {
-			if (l.who === "Learner" || l.who === "Team") return;
+			if (l.who === "Learner") return;
 			if (l.who === "You") l.early = l.text.length;
 		}
 	}
 	clear() {
 		this.lines = [];
-	}
-	/** What was just heard is the app's own voice, not the learner. */
-	byTeam() {
-		const last = [...this.lines].reverse().find((l) => l.who === "Learner");
-		if (last) last.who = "Team";
 	}
 	/** Whether this event is about the model's own words. */
 	isModel(event) {
@@ -79819,16 +79793,10 @@ var NATURAL = "natural";
 var NOTE_MS = 5e3;
 /** The learner has finished asking for a greeting to be passed on, once no more words come for this long. */
 var GREETING_MS = 1500;
-/** The model hears this much of the end of what the app says: enough to wake it, and to see the words before it answers. */
-var CUE_S = 3.5;
 /** The model is mid-sentence while its words came no longer ago than this. */
 var WORD_MS = 800;
 /** The model's own call for what the page has just asked comes within this. */
 var ASKED_MS = 2e4;
-/** What is heard is written down a little after it was said. */
-var CUE_MS = 1e3;
-/** A picture sent this shortly before standby was not seen. */
-var ASLEEP_MS = 3e3;
 /** The model may still send the same greeting this much later. */
 var GREETED_MS = 3e5;
 /** The conversation is stored this often, so that a page that crashes loses little of it. */
@@ -80097,53 +80065,13 @@ function setupLiveVoice() {
 	const screenRequest = new ScreenRequest((target) => showScene(true, target));
 	const tools = {};
 	const unheard = new Unheard();
-	let card = "", shown = {
-		jpeg: "",
-		at: 0
-	};
-	/** The team spoke last, so the live voice may join in. Not after a coach's hint or a page read out of the notebook. */
-	let joinIn = false;
-	const TEAM = [
-		"chat",
-		"presenter",
-		"participant"
-	];
-	/** Until then what is heard is the team's last words, not the learner's. */
-	let cueUntil = 0, fromTeam = false;
-	/** It is hearing them now, since then, while they still sound. */
-	let cueing = false, cueAt = 0;
-	/** The model's last word, and the start of what it is saying: Google does not say when it stops speaking. */
-	let wordAt = 0, utteranceAt = 0;
-	const drawCard = () => {
-		try {
-			card = unheardCard(unheard.read());
-		} catch (e) {
-			console.warn("[live voice] no picture of what was said:", e);
-		}
-	};
+	/** The model's last word: Google does not say when it stops speaking. */
+	let wordAt = 0;
 	window.addEventListener("algebench:voice", (e) => {
 		const { owner, text, speaker } = e.detail;
 		if (state !== "live" || !text || owner === "live") return;
-		joinIn = TEAM.includes(owner);
 		unheard.add(voiceRoster().find((p) => p.id === speaker)?.name ?? "Presenter", text);
 	});
-	function showUnheard() {
-		const jpeg = card, of = liveAt;
-		card = "";
-		const send = () => {
-			if (state !== "live" || liveAt !== of || floor.taken && !cueing || !client.showPicture(jpeg)) return false;
-			nextFrameAt = Date.now() + FRAME_GAP_MS;
-			return true;
-		};
-		if (!send()) return;
-		autoAfter = Date.now() + 3 * FRAME_GAP_MS;
-		logPicture(jpeg, "what was said");
-		shown = {
-			jpeg,
-			at: Date.now()
-		};
-		setTimeout(send, FRAME_GAP_MS);
-	}
 	let greetingTimer = 0, greeted = {
 		name: "",
 		at: 0
@@ -80328,11 +80256,7 @@ function setupLiveVoice() {
 		const type = event.event_type ?? "";
 		if (type === "media.standby" || type === "media.active") {
 			asleep = type === "media.standby";
-			if (asleep) {
-				speaking = false;
-				if (Date.now() - shown.at < ASLEEP_MS) card ||= shown.jpeg;
-				if (Date.now() < cueUntil) client.repeatCue();
-			}
+			if (asleep) speaking = false;
 			paint();
 		}
 		if (type === "output.audio.start" || type === "output.audio.stop") {
@@ -80340,16 +80264,8 @@ function setupLiveVoice() {
 			paint();
 		}
 		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
-		const words = transcript.add(event);
-		if (type.startsWith("output.transcript.") && transcript.isModel(event)) {
-			if (type.endsWith("start")) utteranceAt = Date.now();
-			if (type.endsWith("delta")) wordAt = Date.now();
-		}
-		if (words === "") {
-			fromTeam = Date.now() < cueUntil;
-			if (fromTeam) transcript.byTeam();
-		}
-		const learner = fromTeam ? void 0 : words;
+		const learner = transcript.add(event);
+		if (type === "output.transcript.delta" && transcript.isModel(event)) wordAt = Date.now();
 		if (event.event_type === "function_call" && event.name === "send_to_chat") {
 			clearTimeout(greetingTimer);
 			clearTimeout(askTimer);
@@ -80383,15 +80299,8 @@ function setupLiveVoice() {
 			receipt = new PictureReceipt();
 			nextFrameAt = autoAfter = 0;
 			unheard.clear();
-			card = "";
-			joinIn = fromTeam = cueing = false;
-			wordAt = utteranceAt = 0;
+			wordAt = 0;
 			asked = null;
-			shown = {
-				jpeg: "",
-				at: 0
-			};
-			cueUntil = 0;
 			queued = false;
 			pending = zoomed = null;
 			floor = new Floor();
@@ -80498,25 +80407,10 @@ function setupLiveVoice() {
 		const now = Date.now(), before = floor.taken, left = window.algebenchSpeechLeft?.() ?? null;
 		const tts = !!window.algebenchTTSActive?.() && left !== 0;
 		if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
-		const other = floor.update(tts || !!handedOff, presenting(), now - wordAt < WORD_MS && !(cueing && utteranceAt > cueAt), now);
-		if (other && !cueing && left && left <= CUE_S && joinIn && unheard.some && !window.algebenchChatStatus?.(1).working) {
-			const player = window._ensureTTSPlayer();
-			if (client.cueNow(!player || player.isMuted() ? 0 : player.getVolume())) {
-				cueing = true;
-				cueAt = now;
-				cueUntil = now + left * 1e3 + CUE_MS;
-				drawCard();
-			}
-		}
+		const other = floor.update(tts || !!handedOff, presenting(), now - wordAt < WORD_MS, now);
 		if (other !== before) {
 			client.setVolume(other ? 0 : 1);
-			if (!other && unheard.some && !cueing) drawCard();
-		}
-		if (card && (!other || cueing) && !asleep && now >= nextFrameAt) showUnheard();
-		if (other !== before) {
-			client.holdMic(other, !other && joinIn && unheard.some && !(cueing && !asleep));
-			joinIn &&= other;
-			cueing = false;
+			client.holdMic(other);
 		}
 		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (!pending && now >= autoAfter && focusTarget() !== "typealong" && watch.due(view(), now)) {
@@ -80541,10 +80435,6 @@ function setupLiveVoice() {
 		tools,
 		onHeard: () => {
 			silence.broken(Date.now());
-		},
-		appVoice: () => window._ensureTTSPlayer()?.getMediaStream() ?? null,
-		onCue: (ms) => {
-			cueUntil = Date.now() + ms + CUE_MS;
 		},
 		onState,
 		onEvent
@@ -80590,7 +80480,8 @@ function setupLiveVoice() {
 				asleep,
 				speaking: speaking && !handedOff
 			}),
-			times: () => calls.status()
+			times: () => calls.status(),
+			saidAloud: () => unheard.read()
 		}));
 		sendToChat = tools.send_to_chat;
 		tools.send_to_chat = (args) => {
@@ -80609,16 +80500,6 @@ function setupLiveVoice() {
 				sent_to_chat: true,
 				already_sent: true,
 				wait_for_learner: true
-			};
-		};
-		for (const [name, run] of Object.entries(tools)) tools[name] = async (args) => {
-			const result = await run(args);
-			if (floor.taken || !unheard.some || !result || typeof result !== "object") return result;
-			const said_while_you_were_silent = unheard.read();
-			unheard.clear();
-			return {
-				...result,
-				said_while_you_were_silent
 			};
 		};
 		client.start();

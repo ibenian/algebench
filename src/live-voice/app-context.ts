@@ -110,11 +110,11 @@ export function lessonText(ctx: AlgeBenchChatContext): string {
     return clip(`${ctx.lessonTitle ?? 'Untitled lesson'}\n${cameras}\n\n${outline(ctx)}\n\nNow, as the session starts:\n${JSON.stringify({ ...scene, ...screen })}`, LESSON_MAX);
 }
 
-/** The chat's last messages: the newest, what is usually asked about, at more length. */
-export function chatStatus({ messages, working, failure }: AlgeBenchChatStatus): Record<string, unknown> {
+/** The chat's last messages: the newest, what is usually asked about, at more length. `mine`: whether the live voice wrote it. */
+export function chatStatus({ messages, working, failure }: AlgeBenchChatStatus, mine: (text: string) => boolean = () => false): Record<string, unknown> {
     return {
         still_working: working,
         ...(failure ? { last_request_failed: clip(failure, 500) } : {}),
-        messages: messages.map((m, i) => ({ from: m.role === 'user' ? 'learner' : 'tutor', text: clip(m.text, i === messages.length - 1 ? 3000 : 500) })),
+        messages: messages.map((m, i) => ({ from: m.role !== 'user' ? 'Presenter (the tutor)' : mine(m.text) ? 'you, for the learner' : 'learner', text: clip(m.text, i === messages.length - 1 ? 3000 : 500) })),
     };
 }

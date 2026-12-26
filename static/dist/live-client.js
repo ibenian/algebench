@@ -82,8 +82,6 @@ function startRecordingAudio(app) {
 // src/live-voice/speech-parts.ts
 /** The spoken parts of a recording, the silence between them left out, so that what was said is passed on without the wait. */
 var WINDOW_S = .03;
-/** Louder than this is speech: the microphone's own noise and echo suppression leave the rest quieter. */
-var LOUD = .012;
 /** Shorter sounds are a cough or a click, or what is left of the app's own voice. */
 var MIN_SPEECH_S = .2;
 /** Kept around each part, so that no word loses its start or end. */
@@ -121,31 +119,15 @@ function speechParts(samples, rate) {
 * model hears silence, and what the learner says is recorded in the page. Once the app is done the model is given that
 * speech, and only then answers it. What is said while it is being given waits its turn behind it.
 *
-* When the learner said nothing meanwhile, the model can be given the last words the app spoke instead: only speech
-* wakes it from standby (a picture or a tone does not), and hearing a colleague finish is its cue to join in. It
-* hears them as they sound when their end is known in advance (cueNow), otherwise a recording of them afterwards.
+* The model is never given what the app says: through the microphone it is the learner's to it. It reads it (unheard.ts).
 */
-/** The learner has spoken once the microphone was loud for this long while held: less may be an echo of the app. */
-var SPOKE_MS = 600;
-var LISTEN_MS = 100;
-/** As loud as a voice at the microphone, whatever volume the app's own voice is set to. */
-var TAIL_PEAK = .5;
 var HeldMic = class {
-	/** `onHeard`: speech was kept and is on its way to the model. `appVoice`: the app's own speech; `onCue`: its last
-	*  words are on their way to the model, for so many ms. */
-	constructor(mic, onHeard, appVoice, onCue) {
+	/** `onHeard`: speech was kept and is on its way to the model. */
+	constructor(mic, onHeard) {
 		this.mic = mic;
 		this.onHeard = onHeard;
-		this.appVoice = appVoice;
-		this.onCue = onCue;
 		this.ctx = new AudioContext();
 		this.recorder = null;
-		this.appRecorder = null;
-		this.cue = false;
-		this.listening = 0;
-		this.loudMs = 0;
-		this.cueing = [];
-		this.tail = /* @__PURE__ */ new Float32Array(0);
 		this.pending = /* @__PURE__ */ new Float32Array(0);
 		this.playing = null;
 		this.held = false;
@@ -154,66 +136,24 @@ var HeldMic = class {
 		this.out = this.ctx.createMediaStreamDestination();
 		this.live = this.ctx.createGain();
 		this.ctx.createMediaStreamSource(mic).connect(this.live).connect(this.out);
-		this.ear = this.ctx.createAnalyser();
-		this.ctx.createMediaStreamSource(mic).connect(this.ear);
 		this.stream = this.out.stream;
 		this.ctx.resume();
 	}
-	/** `cue`: on release, let the model hear the app's last words unless the learner has spoken. */
-	hold(on, cue = false) {
+	/** While held, the model hears nothing. */
+	hold(on) {
 		if (on === this.held || this.closed) return;
 		this.held = on;
-		this.endCue();
-		clearInterval(this.listening);
-		this.cue = cue;
 		if (on) {
 			this.live.gain.value = 0;
 			this.playing?.stop();
 			if (!this.recorder) this.record();
-			this.recordApp();
-			this.loudMs = 0;
-			this.listening = window.setInterval(() => {
-				if (this.loud()) this.loudMs += LISTEN_MS;
-			}, LISTEN_MS);
 		} else if (!this.passing) this.passOn();
-	}
-	/** Let the model hear the app from now until it is done; false when it cannot, or the learner has spoken and is to
-	*  be answered instead. `volume`: the app's own, evened out here. */
-	cueNow(volume) {
-		const voice = this.appVoice?.();
-		if (!this.held || this.closed || !voice || !volume || this.loudMs >= SPOKE_MS) return false;
-		const source = this.ctx.createMediaStreamSource(voice), gain = this.ctx.createGain();
-		gain.gain.value = TAIL_PEAK / volume;
-		source.connect(gain).connect(this.out);
-		this.cueing = [source, gain];
-		return true;
-	}
-	endCue() {
-		for (const node of this.cueing) node.disconnect();
-		this.cueing = [];
-	}
-	loud() {
-		const samples = new Float32Array(this.ear.fftSize);
-		this.ear.getFloatTimeDomainData(samples);
-		return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length) >= LOUD;
-	}
-	/** The app's last words once more: the model fell asleep as it was given them. */
-	repeatCue() {
-		if (this.held || this.closed || !this.tail.length) return;
-		this.onCue?.(this.tail.length / this.ctx.sampleRate * 1e3);
-		const speech = this.tail;
-		this.tail = /* @__PURE__ */ new Float32Array(0);
-		this.play(speech);
 	}
 	close() {
 		this.closed = true;
-		clearInterval(this.listening);
-		this.endCue();
 		this.playing?.stop();
 		if (this.recorder?.state === "recording") this.recorder.stop();
 		this.recorder = null;
-		if (this.appRecorder?.state === "recording") this.appRecorder.stop();
-		this.appRecorder = null;
 		this.pending = /* @__PURE__ */ new Float32Array(0);
 		this.ctx.close();
 	}
@@ -226,19 +166,6 @@ var HeldMic = class {
 			console.warn("[live voice] cannot keep what is said meanwhile:", e);
 		}
 	}
-	recordApp() {
-		if (this.appRecorder?.state === "recording") this.appRecorder.stop();
-		this.appRecorder = null;
-		const voice = this.appVoice?.();
-		if (!voice) return;
-		try {
-			this.appRecorder = new MediaRecorder(voice);
-			this.appRecorder.start();
-		} catch (e) {
-			this.appRecorder = null;
-			console.warn("[live voice] cannot keep what the app says:", e);
-		}
-	}
 	/** What was said since the last time; recording goes on. */
 	async take() {
 		const recorder = this.recorder;
@@ -246,15 +173,6 @@ var HeldMic = class {
 		const said = this.finish(recorder);
 		this.record();
 		return said;
-	}
-	/** The app's last words, as loud as a voice at the microphone; empty when it was not heard at all. */
-	async appTail() {
-		const recorder = this.appRecorder;
-		this.appRecorder = null;
-		if (!recorder || recorder.state !== "recording") return /* @__PURE__ */ new Float32Array(0);
-		const tail = (await this.finish(recorder)).slice(-2 * this.ctx.sampleRate);
-		const peak = tail.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-		return peak ? tail.map((v) => v * TAIL_PEAK / peak) : tail;
 	}
 	/** Stop a recording and return the speech in it. */
 	async finish(recorder) {
@@ -287,16 +205,6 @@ var HeldMic = class {
 				this.pending = all.slice(-45 * this.ctx.sampleRate);
 			}
 			if (this.held) break;
-			const cue = this.cue;
-			this.cue = false;
-			if (this.appRecorder) this.tail = await this.appTail().catch(() => /* @__PURE__ */ new Float32Array(0));
-			const tail = this.tail;
-			if (this.closed || this.held) break;
-			if (cue && !this.pending.length && tail.length) {
-				this.onCue?.(tail.length / this.ctx.sampleRate * 1e3);
-				await this.play(tail);
-				continue;
-			}
 			if (!this.pending.length) {
 				if (this.recorder?.state === "recording") this.recorder.stop();
 				this.recorder = null;
@@ -448,7 +356,7 @@ var LiveClient = class {
 			}
 			this.mic = mic;
 			setLiveVoice("learner", mic);
-			this.held = new HeldMic(mic, this.options.onHeard, this.options.appVoice, this.options.onCue);
+			this.held = new HeldMic(mic, this.options.onHeard);
 			clearTimeout(this.timer);
 			this.timer = window.setTimeout(() => this.close("Connecting took too long."), CONNECT_MS);
 			const session = await this.options.openSession();
@@ -483,15 +391,8 @@ var LiveClient = class {
 		});
 	}
 	/** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
-	holdMic(on, cue = false) {
-		this.held?.hold(on, cue);
-	}
-	/** Let it hear the app's last words as they sound (HeldMic.cueNow). */
-	cueNow(volume) {
-		return this.held?.cueNow(volume) ?? false;
-	}
-	repeatCue() {
-		this.held?.repeatCue();
+	holdMic(on) {
+		this.held?.hold(on);
 	}
 	/** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */
 	showPicture(jpeg) {

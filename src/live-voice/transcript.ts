@@ -25,7 +25,7 @@ export class Transcript {
         } else if (event.event_type === 'output.transcript.delta') {
             const line = [...this.lines].reverse().find(l => l.id === id);
             if (line) line.text += String(event.text ?? '');
-            if (line?.who === 'Learner' || line?.who === 'Team') return line.text;
+            if (line?.who === 'Learner') return line.text;
         }
     }
 
@@ -33,15 +33,12 @@ export class Transcript {
      * wrong one ("I cannot see that"). Remembered, it would be taken for a fact and said again. */
     private guessed(): void {
         for (const l of [...this.lines].reverse()) {
-            if (l.who === 'Learner' || l.who === 'Team') return;
+            if (l.who === 'Learner') return;
             if (l.who === 'You') l.early = l.text.length;
         }
     }
 
     clear(): void { this.lines = []; }
-
-    /** What was just heard is the app's own voice, not the learner. */
-    byTeam(): void { const last = [...this.lines].reverse().find(l => l.who === 'Learner'); if (last) last.who = 'Team'; }
 
     /** Whether this event is about the model's own words. */
     isModel(event: LiveEvent): boolean { return [...this.lines].reverse().find(l => l.id === String(event.transcript_id ?? ''))?.who === 'You'; }

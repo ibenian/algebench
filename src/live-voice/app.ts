@@ -15,7 +15,7 @@ import { angleLock, cameraButtons, chooseCamera } from '/live-voice/camera-views
 import { openChatPanel } from '/labels.js';
 import { localTime } from '/local-time.js';
 import { addressedMessage } from '/live-voice/chat-target.js';
-import { voiceStatus } from '/participants.js';
+import { voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { presenting } from '/presenter.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
@@ -27,25 +27,37 @@ import { activeNotebook } from '/notebook/ops.js';
 import { animationStore } from '/structure/animation-store.js';
 import { illustrationStore } from '/structure/illustration-store.js';
 import { generatedVisuals, visualIdOf, type VisualContent } from '/visual-identity.js';
+import type { Said } from '/live-voice/unheard.js';
 import type { ToolArgs, ToolHandler } from '/live-voice/tool-calls.js';
 
 const CHAT_MESSAGES = 4;
 /** How long a question to the chat waits for its outcome, so that the model hears of it without asking. */
 const ANSWER_MS = 60_000;
+/** A look at the chat waits this long for a reading aloud to end. */
+const READING_MS = 5 * 60_000;
 
 const chat = (): AlgeBenchChatStatus => window.algebenchChatStatus?.(CHAT_MESSAGES) ?? { messages: [], working: false, failure: '' };
 const sleep = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
 
 
-/** The answer is being heard as this arrives. */
-const READ_ALOUD = { answered: true, being_read_aloud_now: true };
+/** With every answer from the chat: the live voice does not hear it read, so it reads it itself, right away. */
+const READ_IT = 'Call get_status with section chat now, without a word: it returns what was said and by whom, once the reading aloud is over. After that you may add something of your own, if you have something worth adding.';
+/** The answer is complete, and being heard as this arrives, by the learner only. */
+function readAloud() {
+    const by = voiceRoster().find(p => p.status === 'speaking')?.name ?? 'Presenter';
+    return { answered: true, being_read_aloud_now: true, answered_by: by, next: READ_IT };
+}
+
+/** The latest messages the live voice itself wrote in the chat, where they look like the learner's. */
+const written: string[] = [];
+const wrote = (text: string) => { written.push(text); if (written.length > 20) written.shift(); };
 /** A change is read back once whatever it set off has had its say. */
 const CHECK_MS = 200;
 /** A camera move takes 800 ms (app-tools.ts). */
 const CAMERA_MS = 1_000;
 
 /** `did`: shown to the learner, what really happened whatever the voice says. */
-export interface AppToolHooks { did: (what: string) => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object }
+export interface AppToolHooks { did: (what: string) => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object; /** What the app said aloud in this call (unheard.ts). */ saidAloud: () => Said[] }
 
 const context = () => window.algebenchBuildChatContext();
 
@@ -120,7 +132,7 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
 
 const CONFIRM = 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.';
 
-export function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times }: AppToolHooks): Record<string, ToolHandler> {
+export function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, liveState, times, saidAloud }: AppToolHooks): Record<string, ToolHandler> {
     // The outline the session began with is this lesson's: another one opened since comes with its own.
     let known = context().lessonTitle;
     const scene = () => {
@@ -139,7 +151,11 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             if (args.item) return libraryFind(items, String(args.item), shown, !!document.querySelector('.code-veiled'));
             return { open_pages: openPages(), ...libraryList(items, shown, context().sceneNumber) };
         }
-        if (args.section === 'chat') return chatStatus(chat());
+        if (args.section === 'chat') {
+            // Silenced until the reading is over: what it says about it before that would not be heard.
+            for (const until = Date.now() + READING_MS; appSpeaking() && Date.now() < until;) await sleep(250);
+            return { ...chatStatus(chat(), text => written.some(w => text.startsWith(w))), said_aloud_by_the_team: saidAloud() };
+        }
         return { open_pages: openPages(), ...scene(), ...screenStatus(context(), lookingAt()) };
     }
     /** What the learner is shown: only what the check found done. */
@@ -225,6 +241,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             const target = addressedMessage(args.recipient, prompt);
             if (target) {
                 openChatPanel();
+                wrote(target.text);
                 let posted = false;
                 const sent = window.sendChatMessage(target.text, { onPosted: () => {
                     posted = true;
@@ -236,8 +253,12 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
                 void sent.then(ok => {
                     if (!ok || chat().failure) did('Chat request failed');
                 }, () => did('Chat request failed'));
+                // Until the answer is there, so that it is read as soon as it can be.
+                const answered = await Promise.race([sent.catch(() => false), sleep(ANSWER_MS).then(() => false)]);
+                if (answered && !chat().failure) return { recipient: target.name, message: target.text, sent_to_chat: true, answered: true, next: READ_IT };
                 return { recipient: target.name, message: target.text, sent_to_chat: posted, queued: !posted, reply_pending: true, wait_for_learner: true };
             }
+            wrote(prompt);
             let over = false;
             const finished = () => { over = true; };
             void window.sendChatMessage(hidden ? `${prompt}\n\n${hidden}` : prompt, hidden ? { display: prompt } : {}).then(finished, finished);
@@ -245,13 +266,14 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             did('Asked the chat');
             // `over` is the reply; what it draws, or a walk-through, comes after it.
             for (const until = Date.now() + ANSWER_MS; !over || chat().working || presenting();) {
-                if (appSpeaking()) return READ_ALOUD;
-                if (Date.now() > until) return { sent: true, still_working: true };
+                // Reading may begin before the answer is complete.
+                if (over && !chat().working && appSpeaking()) return readAloud();
+                if (Date.now() > until) return appSpeaking() ? readAloud() : { sent: true, still_working: true };
                 await sleep(250);
             }
             // Reading it aloud starts a moment after it.
             await sleep(500);
-            if (appSpeaking()) return READ_ALOUD;
+            if (appSpeaking()) return readAloud();
             const { failure, messages } = chat();
             if (failure) {
                 did('The chat failed');

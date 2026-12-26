@@ -33,9 +33,6 @@ export interface LiveClientOptions {
     onState?: (state: LiveState, reason: string) => void;
     /** What the learner said while the microphone was held is now given to the model. */
     onHeard?: () => void;
-    /** The app's own speech, whose last words the model may be given as its cue; `onCue`: it is given them, for so many ms. */
-    appVoice?: () => MediaStream | null;
-    onCue?: (ms: number) => void;
     /** Every event, both ways: for a log. */
     onEvent?: (direction: 'in' | 'out', event: LiveEvent) => void;
 }
@@ -97,7 +94,7 @@ export class LiveClient {
             if (over()) { mic.getTracks().forEach(t => t.stop()); return; }
             this.mic = mic;
             setLiveVoice('learner', mic);
-            this.held = new HeldMic(mic, this.options.onHeard, this.options.appVoice, this.options.onCue);
+            this.held = new HeldMic(mic, this.options.onHeard);
             // From here, not from the start: the microphone has its own limit above.
             clearTimeout(this.timer);
             this.timer = window.setTimeout(() => this.close('Connecting took too long.'), CONNECT_MS);
@@ -130,12 +127,7 @@ export class LiveClient {
     }
 
     /** While held, the model hears nothing; what the learner says is kept, and given to it afterwards. */
-    holdMic(on: boolean, cue = false): void { this.held?.hold(on, cue); }
-
-    /** Let it hear the app's last words as they sound (HeldMic.cueNow). */
-    cueNow(volume: number): boolean { return this.held?.cueNow(volume) ?? false; }
-
-    repeatCue(): void { this.held?.repeatCue(); }
+    holdMic(on: boolean): void { this.held?.hold(on); }
 
     /** Put a picture in the model's view: a base64 JPEG, under 48 KiB, at most one a second. */
     showPicture(jpeg: string): boolean { return this.send({ event_type: 'input.video.append', mime_type: 'image/jpeg', data: jpeg }); }

@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { latest, Unheard } from './unheard.js';
 
-test('what was said is kept in order with who said it, until it is passed on', () => {
+test('what was said is kept in order with who said it, until the next session', () => {
     const u = new Unheard();
     u.add('Presenter', ' The parabola\n opens up. ');
     u.add('Critic', '  ');
     u.add('Critic', 'Why?');
     assert.deepEqual(u.read(), [{ who: 'Presenter', text: 'The parabola opens up.' }, { who: 'Critic', text: 'Why?' }]);
     u.clear();
-    assert.equal(u.some, false);
+    assert.deepEqual(u.read(), []);
 });
 
 test('a long reading keeps its end', () => {

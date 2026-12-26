@@ -28,15 +28,13 @@ test('for another character, only what the learner said', () => {
     assert.deepEqual(t.all().map(l => l.as), [undefined, undefined, 'cowboy']);
 });
 
-test('the team is not the learner, and what was done is kept in its place', () => {
+test('what was done is kept in its place', () => {
     const t = new Transcript();
     say(t, '1', 'user', 'Set a to 7');
     t.did('a = 7');
-    t.add({ event_type: 'output.transcript.start', transcript_id: '2', source: 'user' });
-    t.byTeam();
-    assert.equal(t.isModel({ event_type: 'output.transcript.delta', transcript_id: '2' }), false);
-    t.add({ event_type: 'output.transcript.delta', transcript_id: '2', text: 'Look at this' });
-    assert.equal(t.tail(), 'Learner: Set a to 7\nDid: a = 7\nTeam: Look at this');
+    assert.equal(t.isModel({ event_type: 'output.transcript.delta', transcript_id: '1' }), false);
+    say(t, '2', 'model', 'Done.');
+    assert.equal(t.tail(), 'Learner: Set a to 7\nDid: a = 7\nYou: Done.');
 });
 
 test('to read, each piece stands apart with its time', () => {

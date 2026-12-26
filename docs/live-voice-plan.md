@@ -255,12 +255,12 @@ voice does not announce it.
 The model says it passes on a mere greeting ("Deniz'e selam söyle") but never calls the tool, so the page reads that
 request in the learner's transcript and sends it itself, in Turkish and English (`src/live-voice/greeting.ts`).
 
-What was said meanwhile, by the chat, the presenter, a contributor or the notebook, is given to the model right after
-(`src/live-voice/unheard.ts`): as a picture of the words, since a session takes no text, and in full with its next tool
-result. It then joins in with a sentence, like a colleague in the same room. Its cue is the end of the app's own
-voice, given as if at the microphone (`held-mic.ts`): in standby it ignores pictures and tones, only speech wakes it. The
-player knows when the speech will end, so the model hears those last seconds as they sound and can answer at once; when
-the end is not known, it is given a recording of them afterwards. There is no cue when the learner has spoken meanwhile, nor after a coach's hint or a notebook reading.
+What was said meanwhile, by the chat, the presenter, a contributor or the notebook, is not played to the model: every
+voice that reaches it is the learner's to it. It used to be given the last seconds of it through the microphone, as a cue
+to join in with a sentence, and then insisted that the learner had said it. Now it reads the words, with who said them,
+with `get_status` section chat (`src/live-voice/unheard.ts`). `send_to_chat` returns when the answer is complete and tells it
+to do so at once; that look returns when the reading aloud is over, and then it may add a sentence, or not. An answer to
+what the learner typed in the chat themselves gives it no such call: a session takes no text, so it reads that when asked.
 
 Who is in the session is a tool of its own, `get_participants`; `send_to_chat` to a name that is not there answers with
 who is, so passing on a message needs no look first.

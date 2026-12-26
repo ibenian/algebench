@@ -40,7 +40,9 @@ test('the chat status keeps the newest message longest', () => {
     assert.equal(s.still_working, true);
     assert.ok(!('last_request_failed' in s));
     assert.equal(chatStatus({ messages: [], working: false, failure: 'No connection.' }).last_request_failed, 'No connection.');
-    assert.deepEqual(s.messages.map(m => [m.from, m.text.length]), [['learner', 500], ['tutor', 3000]]);
+    assert.deepEqual(s.messages.map(m => [m.from, m.text.length]), [['learner', 500], ['Presenter (the tutor)', 3000]]);
+    const asked = chatStatus({ messages: [{ role: 'user', text: 'Explain it' }], working: false, failure: '' }, t => t === 'Explain it') as typeof s;
+    assert.equal(asked.messages[0]!.from, 'you, for the learner');
 });
 
 test('the screen: only what is there, each part within its limit', () => {
