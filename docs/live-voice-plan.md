@@ -273,6 +273,8 @@ itself, so there is nothing to synchronise and the learner can interrupt at any 
 switch beside the chat) is on; when it is off `start` shows nothing and says to explain in words. Each result says where it is (`2/6`), how
 many steps are left and what they are called, but not what the others say: with that it told the rest without `next`.
 After each step the voice names the next and asks whether to go on, and it says which is the last.
+The result that ends it lists the steps again, as the presentation's and not the lesson's: without it the voice mixed them
+up when asked about them later.
 While it is open it comes first: every other tool's result says that it waits and at
 which step, and `start` refuses until it is stopped. Going back wipes the view and
 shows the steps before it at once. There is one at a time: another scene or step, Esc, a presentation

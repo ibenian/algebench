@@ -79334,16 +79334,27 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			};
 		},
 		async presentation(args) {
+			const names = () => {
+				const all = ownKept()?.steps ?? [];
+				return all.map((p, n) => `${n + 1}/${all.length} ${p.title}`);
+			};
+			const over = (how) => ({
+				ended: true,
+				how,
+				question: ownKept()?.question,
+				presentation_steps: names(),
+				next: "These were the steps of the presentation, not of the lesson. Asked about them later, go by this list. To repeat it: action start without a question, or goto for one step."
+			});
 			const shown = (s) => {
 				did(`Presentation: step ${s.step} of ${s.of_steps}`);
 				const { step, of_steps, last: _last, ...what } = s, left = of_steps - step, at = (n) => `${n}/${of_steps}`;
-				const names = ownKept()?.steps.map((p, n) => `${at(n + 1)} ${p.title}`) ?? [];
+				const all = names();
 				return {
 					step: at(step),
 					steps_left: left,
-					steps: names,
+					presentation_steps: all,
 					...what,
-					next: left ? `Tell step ${at(step)} in a few sentences of your own. Then say that step ${names[step] ?? at(step + 1)} is next and ask whether to go on to it. When the learner agrees, or has asked for it without stopping, call action next at once. The presentation is not over.` : `This is ${at(step)}, the last step: say so as you begin it. Tell it in your own words, then say that the presentation is finished and call action next, which ends it.`
+					next: left ? `Tell step ${at(step)} in a few sentences of your own. Then say that step ${all[step] ?? at(step + 1)} is next and ask whether to go on to it. When the learner agrees, or has asked for it without stopping, call action next at once. The presentation is not over.` : `This is ${at(step)}, the last step: say so as you begin it. Tell it in your own words, then say that the presentation is finished and call action next, which ends it.`
 				};
 			};
 			const action = String(args.action ?? "");
@@ -79353,7 +79364,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 					note: "There was none open."
 				};
 				did("Presentation ended");
-				return { ended: true };
+				return over("Stopped; the view is cleared.");
 			}
 			if (focusTarget() === "typealong") throw new Error("Type Along covers the view, so nothing can be presented on it. Explain in words.");
 			if (action === "start") {
@@ -79378,10 +79389,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 			const step = await ownStep(to);
 			if (step) return shown(step);
 			did("Presentation ended");
-			return {
-				ended: true,
-				note: "That was the last step; what was drawn stays. To repeat it: action start without a question, or goto for one step."
-			};
+			return over("Told to its last step; what was drawn stays.");
 		},
 		async send_to_chat(args) {
 			const prompt = String(args.prompt ?? "").trim(), hidden = String(args.hidden ?? "").trim();
