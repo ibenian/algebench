@@ -310,3 +310,14 @@ test("an animation's legend goes on its scene and under its stage", () => {
     assert.deepEqual(planAnimation(animation).legend, ['n: the words', 'L: a word\'s length']);
     assert.equal(planAnimation(animationFromExpert({shapes: [{id: 'q', kind: 'queue', values: 'a'}], steps: [{say: 's'}]}).animation).legend, undefined);
 });
+
+test("a string whose letters are listed is that text, not one with commas and spaces in it", () => {
+    const text = (values: string) => (animationFromExpert({shapes: [{id: 's', kind: 'string', values}], steps: [{say: 'x'}]}).animation.scene.items as {text: string}[])[0]!.text;
+    assert.equal(text('B, A, N, C'), 'BANC');
+    assert.equal(text('BANC'), 'BANC');
+    assert.equal(text('1,#,2'), '1,#,2', 'commas of its own');
+    assert.equal(text('hello, world'), 'hello, world');
+    const {animation} = animationFromExpert({shapes: [{id: 's', kind: 'string', values: 'ADOBEC'}], steps: [{say: 'the window', action: 'set_values', target: 's', value: 'B, A, N, C'}]});
+    const last = planAnimation(animation).frames.at(-1)!;
+    assert.equal((last.diagram.items as {text: string}[])[0]!.text, 'BANC');
+});

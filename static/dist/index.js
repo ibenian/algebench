@@ -34830,7 +34830,7 @@ function setValues(p, s, values, raw = "") {
 		return;
 	}
 	if (s.kind === "string") {
-		s.text = (raw || values.join("")).slice(0, 80);
+		s.text = stringText(raw || values.join("")).slice(0, 80);
 		return;
 	}
 	if (s.kind === "box") {
@@ -35273,6 +35273,9 @@ function plainDeep(v) {
 	return v;
 }
 var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? plainText(String(v).trim()).slice(0, cap) : "";
+/** A string's text. Models often list its letters as they do an array's cells (`B, A, N, C`): that is the text `BANC`.
+*  Only a list of single characters, comma and space between each; `1,#,2` (a serialized tree) is its own text. */
+var stringText = (s) => /^\S(?:, \S)+$/u.test(s) ? s.split(", ").join("") : s;
 var list$2 = (v) => typeof v === "string" ? splitTop(v).map((x) => plainText(x).slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
 var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
 /** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
@@ -35344,7 +35347,7 @@ function animationFromExpert(out, source, code) {
 			if (sh.keys) s.colLabels = list$2(sh.keys);
 			s.indices ??= true;
 		} else if (kind === "string") {
-			if (sh.values !== void 0 || !base) s.text = text(sh.values ?? "", 80);
+			if (sh.values !== void 0 || !base) s.text = stringText(text(sh.values ?? "", 400)).slice(0, 80);
 		} else if (kind === "box") {
 			if (sh.values !== void 0 && !base) s.title = text(sh.values);
 		} else if (kind === "map") {

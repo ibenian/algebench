@@ -654,7 +654,7 @@ function matrixRows(v: string): string[][] {
 }
 function setValues(p: Player, s: Raw, values: string[], raw = ''): void {
     if (s.kind === 'matrix') { s.rows = matrixRows(raw || values.join(', '));return; }
-    if (s.kind === 'string') { s.text = (raw || values.join('')).slice(0, 80);return; }
+    if (s.kind === 'string') { s.text = stringText(raw || values.join('')).slice(0, 80);return; }
     if (s.kind === 'box') { s.title = values[0] ?? '';if (values.length > 1) s.text = values.slice(1).join(', ');else delete s.text;return; }
     if (s.kind === 'trie') { s.root = trieRoot(p, values);delete s.words;return; }
     if (s.kind === 'value') { s.value = values.join(', ');return; }
@@ -973,6 +973,9 @@ function plainDeep<T>(v: T): T {
     return v;
 }
 const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? plainText(String(v).trim()).slice(0, cap) : '';
+/** A string's text. Models often list its letters as they do an array's cells (`B, A, N, C`): that is the text `BANC`.
+ *  Only a list of single characters, comma and space between each; `1,#,2` (a serialized tree) is its own text. */
+export const stringText = (s: string): string => /^\S(?:, \S)+$/u.test(s) ? s.split(', ').join('') : s;
 const list = (v: unknown) => typeof v === 'string' ? splitTop(v).map(x => plainText(x).slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
 const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null;
 
@@ -1024,7 +1027,7 @@ export function animationFromExpert(out: {title?: string; layout?: string; legen
             if (sh.keys) s.colLabels = list(sh.keys);
             s.indices ??= true;
         } else if (kind === 'string') {
-            if (sh.values !== undefined || !base) s.text = text(sh.values ?? '', 80);
+            if (sh.values !== undefined || !base) s.text = stringText(text(sh.values ?? '', 400)).slice(0, 80);
         } else if (kind === 'box') {
             if (sh.values !== undefined && !base) s.title = text(sh.values);
         } else if (kind === 'map') {

@@ -30,7 +30,7 @@ class AnimShape(BaseModel):
     label: str = Field(default="", description="its name as shown, e.g. `nums`, `seen`; empty for none")
     values: str = Field(default="", description="its elements, comma-separated, in order (a matrix's rows "
                                                 "separated by ; and each row's cells by ,: 1, 0, 0; 0, 1, 0; a string's "
-                                                "text; a box's title; an array's cells, a "
+                                                "text as it is written, nothing between its letters: BANC, never B, A, N, C; a box's title; an array's cells, a "
                                                 "stack's from bottom to top, a queue's from the front, a heap's in "
                                                 "array order, a map's values, a graph's nodes, a trie's words, a value's value); "
                                                 "a few, at most a dozen: 10, 20, 30; an element that is a pair or tuple in brackets, kept whole: "
@@ -85,7 +85,7 @@ class AnimStep(BaseModel):
     index2: int = Field(default=-1, description="the second position: swap's other, copy's (to); -1 for none")
     value: str = Field(default="", description="the value inserted, pushed, put, added, set or looked for; a graph "
                                                "edge's end, a node to visit; for set_values, the new contents, "
-                                               "comma-separated (a map's as key=value)")
+                                               "comma-separated (a map's as key=value; a string's as its plain text: BANC)")
     key: str = Field(default="", description="a map's key (put, get, remove); a graph edge's start; a table's "
                                              "WHERE for select, update, delete: a primary key value (2), or "
                                              "column=value (name=Bob)")
