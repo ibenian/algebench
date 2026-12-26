@@ -1,14 +1,13 @@
-// The generated-pseudocode lifecycle: generate (memory only), pin (stored, overwriting), unpin (stored copy gone, the
-// shown one stays), discard (memory only; the stored copy stays and is not brought back on this page), regenerate and
-// pin over it, and restore in a new session (only for the source it was written for).
+// The generated-pseudocode lifecycle: written once and kept with the lesson, back on the next visit (only for the source
+// it was written for), regenerated over the one before, and removed for good.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGeneratedPseudocode, pseudocodeFileFor } from './generated-pseudocode.ts';
-import { pseudocodeWhere, type PinnedPseudocode, type PseudocodeStore } from './pseudocode-store.ts';
+import { pseudocodeWhere, type KeptPseudocode, type PseudocodeStore } from './pseudocode-store.ts';
 import type { CodeFile } from './code-panel-model.ts';
 
 function memoryStore() {
-    const rows = new Map<string, PinnedPseudocode>();
+    const rows = new Map<string, KeptPseudocode>();
     const store: PseudocodeStore = {
         get: async at => structuredClone(rows.get(pseudocodeWhere(at)) ?? null),
         save: async rec => { rows.set(rec.where, structuredClone(rec)); },
@@ -29,70 +28,60 @@ test('a generated file is named after its code and pairs with it', () => {
     assert.equal('sections' in pseudocodeFileFor(code, {pseudocode: 'x', sections: []}), false);
 });
 
-test('generate, pin, unpin, discard, regenerate, pin over it, and restore in a new session', async () => {
+test('written once: kept with the lesson, and the same on the next visit', async () => {
     const {store, rows} = memoryStore();
     const page = createGeneratedPseudocode(store, () => 'interview', () => 7);
-
-    // Generated: in memory, not stored.
     const made = page.add(code, v1);
     assert.equal(page.get(code), made);
     assert.ok(page.isGenerated(made));
     assert.equal(page.isGenerated({...made, id: 'rl-bucket-pseudo'}), false);
-    assert.equal(await page.isPinned(code), false);
-    assert.equal(rows.size, 0);
-
-    // Pin: stored for the lesson and file.
-    await page.pin(code);
-    assert.ok(await page.isPinned(code));
+    await page.save(code);
     assert.deepEqual([...rows.keys()], ['interview|interview/rate_limiter_log.py']);
-    assert.equal(rows.get('interview|interview/rate_limiter_log.py')!.savedAt, 7);
+    assert.equal([...rows.values()][0]!.savedAt, 7);
 
-    // Unpin: the record is gone, the shown copy stays.
-    await page.unpin(code);
-    assert.equal(rows.size, 0);
-    assert.equal(page.get(code), made);
-    assert.equal(await page.isPinned(code), false);
-
-    // Pin again, then discard: back to nothing on the page; the record stays and is not reloaded on this page.
-    await page.pin(code);
-    page.discard(code);
-    assert.equal(page.get(code), undefined);
-    assert.equal(page.isGenerated(made), false);
-    assert.equal(rows.size, 1);
-    assert.equal(await page.restore(code), undefined);
-
-    // Regenerate: shown, not the pinned one until pinned; pinning overwrites the record.
-    page.add(code, v2);
-    assert.equal(await page.isPinned(code), false);
-    assert.equal(rows.get('interview|interview/rate_limiter_log.py')!.content.pseudocode, v1.pseudocode);
-    await page.pin(code);
-    assert.equal(rows.size, 1);
-    assert.equal(rows.get('interview|interview/rate_limiter_log.py')!.content.pseudocode, v2.pseudocode);
-
-    // A new session: the pinned copy comes back, sections and all, and is the pinned one.
-    const next = createGeneratedPseudocode(store, () => 'interview');
-    const back = await next.restore(code);
-    assert.deepEqual(back, pseudocodeFileFor(code, v2));
+    const next = createGeneratedPseudocode(store, () => 'interview'), back = await next.restore(code);
+    assert.deepEqual(back, made, 'the same file, so an attempt on it is found again');
     assert.equal(next.get(code), back);
-    assert.ok(await next.isPinned(code));
 });
 
-test('restore: nothing pinned, another lesson, or a changed source brings nothing back', async () => {
+test('regenerated, the new one takes the place of the old, here and in the store', async () => {
+    const {store, rows} = memoryStore(), page = createGeneratedPseudocode(store, () => 'interview');
+    page.add(code, v1);
+    await page.save(code);
+    assert.equal(page.add(code, v2).source, v2.pseudocode);
+    await page.save(code);
+    assert.equal(rows.size, 1);
+    assert.equal((await createGeneratedPseudocode(store, () => 'interview').restore(code))!.source, v2.pseudocode);
+});
+
+test('removed, it is gone from the page and the store, until one is written again', async () => {
+    const {store, rows} = memoryStore(), page = createGeneratedPseudocode(store, () => 'interview'), made = page.add(code, v1);
+    await page.save(code);
+    await page.discard(code);
+    assert.equal(page.get(code), undefined);
+    assert.equal(page.isGenerated(made), false);
+    assert.equal(rows.size, 0);
+    assert.equal(await page.restore(code), undefined);
+    page.add(code, v2);
+    assert.equal((await page.restore(code))!.source, v2.pseudocode);
+});
+
+test('restore: nothing kept, another lesson, or a changed source brings nothing back', async () => {
     const {store} = memoryStore();
     const page = createGeneratedPseudocode(store, () => 'interview');
     assert.equal(await page.restore(code), undefined);
     page.add(code, v1);
-    await page.pin(code);
+    await page.save(code);
     assert.equal(await createGeneratedPseudocode(store, () => 'other-lesson').restore(code), undefined);
     assert.equal(await createGeneratedPseudocode(store, () => 'interview').restore({...code, source: code.source + '\n'}), undefined);
 });
 
-test('a failing store rejects pin and restore; the in-memory copy is untouched', async () => {
+test('a failing store rejects save and restore; the in-memory copy is untouched', async () => {
     const broken: PseudocodeStore = {get: () => Promise.reject(new Error('no db')), save: () => Promise.reject(new Error('no db')),
         delete: () => Promise.reject(new Error('no db'))};
     const page = createGeneratedPseudocode(broken, () => 'interview');
     const made = page.add(code, v1);
-    await assert.rejects(page.pin(code));
+    await assert.rejects(page.save(code));
     assert.equal(page.get(code), made);
     assert.equal(await page.restore(code), made);
 });

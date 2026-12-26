@@ -1,18 +1,18 @@
 /**
- * Pinned generated pseudocode, kept in IndexedDB: pseudocode the pseudocode_generation expert wrote for a lesson's code
- * file, with its sections and hover notes, which the learner pinned so it comes back in a later session. One record
- * per source file (`lesson|path`): pinning again overwrites it. The record remembers the source it was written for
+ * Generated pseudocode, kept with its lesson in IndexedDB: pseudocode the pseudocode_generation expert wrote for a lesson's
+ * code file, with its sections and hover notes, saved as it is written so it is there on every later visit. One record
+ * per source file (`lesson|path`): regenerating overwrites it. The record remembers the source it was written for
  * (`sourceKey`), so a changed file is not given an old one.
  *
  * Per browser, as the illustration store (structure/illustration-store.ts): a private window or cleared site data
- * starts empty, and a browser that refuses IndexedDB makes every call reject (pinning then does nothing).
+ * starts empty, and a browser that refuses IndexedDB makes every call reject (it then lasts as long as the page).
  */
 import type { CodeAnnotation } from '/types/lesson.js';
 import type { CodeSection } from '/code-sections.js';
 
 const DB_NAME = 'algebench-pseudocode';
 const DB_VERSION = 1;
-const STORE = 'pinned';
+const STORE = 'pinned';   // its first name: only what was pinned used to be kept
 
 /** Where generated pseudocode belongs: the lesson (lesson-id.ts) and its code file's path. */
 export interface PseudocodePlace { lesson: string; path: string }
@@ -24,7 +24,7 @@ export interface GeneratedPseudocodeContent {
     annotations?: CodeAnnotation[];
 }
 
-export interface PinnedPseudocode extends PseudocodePlace {
+export interface KeptPseudocode extends PseudocodePlace {
     /** `lesson|path`: the key, one record per source file. */
     where: string;
     /** The source it was generated from (sourceKeyOf): restored only for that source. */
@@ -34,9 +34,9 @@ export interface PinnedPseudocode extends PseudocodePlace {
 }
 
 export interface PseudocodeStore {
-    get(at: PseudocodePlace): Promise<PinnedPseudocode | null>;
-    /** Saves it, overwriting what was pinned for the same file. */
-    save(rec: PinnedPseudocode): Promise<void>;
+    get(at: PseudocodePlace): Promise<KeptPseudocode | null>;
+    /** Saves it, overwriting what was kept for the same file. */
+    save(rec: KeptPseudocode): Promise<void>;
     delete(at: PseudocodePlace): Promise<void>;
 }
 
@@ -59,8 +59,8 @@ function done(tx: IDBTransaction): Promise<void> {
     });
 }
 
-const usable = (r: unknown): r is PinnedPseudocode => {
-    const o = r as PinnedPseudocode | null;
+const usable = (r: unknown): r is KeptPseudocode => {
+    const o = r as KeptPseudocode | null;
     return !!o && typeof o.where === 'string' && typeof o.sourceKey === 'string' && !!o.content && typeof o.content.pseudocode === 'string'
         && Array.isArray(o.content.sections);
 };

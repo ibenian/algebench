@@ -51,12 +51,17 @@ class Program(BaseModel):
 
 
 class PseudocodeGenerationRequest(Program):
-    """One program, or several (``programs``) written in one call."""
+    """One program, or several (``programs``) written in one call; or one written again (``current``)."""
     source: str = Field(default="", max_length=40_000)
     programs: list[Program] = Field(default_factory=list, max_length=MAX_PROGRAMS)
+    #: Regenerating: the pseudocode there is now, and what the learner wants different (may be empty). One program only.
+    current: str = Field(default="", max_length=40_000)
+    instructions: str = Field(default="", max_length=1000)
 
     @model_validator(mode="after")
     def _one_or_several(self):
         if bool(self.source) == bool(self.programs):
             raise ValueError("give one program's source, or programs")
+        if self.programs and self.current or self.instructions.strip() and not self.current.strip():
+            raise ValueError("instructions go with the current pseudocode of one program")
         return self

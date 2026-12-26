@@ -10,6 +10,7 @@ from functools import cache
 import dspy
 from pydantic import BaseModel, Field, SerializeAsAny
 
+from backend.experts.alternatives import with_solutions
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.experts.modules.code_assist.intent import _clean, clean_steps
 from backend.experts.modules.code_assist.signature import AssistStep
@@ -71,14 +72,22 @@ asks your question for you or in other words. """ + PAIRED
 SHARED_EXTRA_STEPS = 3
 
 
-@cache
-def _asker(shared: bool = False) -> _Predict:
-    return _Predict(with_participants(QuizAskSig, AssistStep, QUIZ_FLOOR) if shared else QuizAskSig)
+#: Allow alternatives: what it means for a question, and for judging its answer.
+ASK_SOLUTIONS = ("Ask about the solution they are writing, from what is in their code. While it is open, ask only what holds for every solution (the "
+                 "problem, an input, what a line of theirs does), never something whose answer belongs to one.")
+GRADE_SOLUTIONS = ("An answer that is right for the solution their code follows is right, even where `answer_key` has another one in mind.")
 
 
 @cache
-def _grader(shared: bool = False) -> _Predict:
-    return _Predict(with_participants(QuizGradeSig, AssistStep, QUIZ_FLOOR) if shared else QuizGradeSig)
+def _asker(shared: bool = False, solutions: bool = False) -> _Predict:
+    sig = with_participants(QuizAskSig, AssistStep, QUIZ_FLOOR) if shared else QuizAskSig
+    return _Predict(with_solutions(sig, context=ASK_SOLUTIONS) if solutions else sig)
+
+
+@cache
+def _grader(shared: bool = False, solutions: bool = False) -> _Predict:
+    sig = with_participants(QuizGradeSig, AssistStep, QUIZ_FLOOR) if shared else QuizGradeSig
+    return _Predict(with_solutions(sig, context=GRADE_SOLUTIONS) if solutions else sig)
 
 
 def ask_question(editor_text: str = "", speakers: set[str] | None = None, **inputs) -> QuizQuestion:
@@ -86,7 +95,7 @@ def ask_question(editor_text: str = "", speakers: set[str] | None = None, **inpu
     participants' ids, when ``inputs`` brief them (``participants``): each step names who says it."""
     shared = bool(speakers) and bool(inputs.get("participants"))
     try:
-        out = retry_on_parse_error(lambda: _asker(shared)(**inputs), label="code_quiz")
+        out = retry_on_parse_error(lambda: _asker(shared, *((True,) if "alternatives" in inputs else ()))(**inputs), label="code_quiz")
     except Exception as e:
         log.exception("code_quiz: the model call failed")
         return QuizQuestion(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
@@ -101,7 +110,7 @@ def grade_answer(editor_text: str = "", speakers: set[str] | None = None, **inpu
     :func:`ask_question`."""
     shared = bool(speakers) and bool(inputs.get("participants"))
     try:
-        out = retry_on_parse_error(lambda: _grader(shared)(**inputs), label="code_quiz")
+        out = retry_on_parse_error(lambda: _grader(shared, *((True,) if "alternatives" in inputs else ()))(**inputs), label="code_quiz")
     except Exception as e:
         log.exception("code_quiz: the grading call failed")
         return QuizVerdict(error=model_error_message(e) or f"{GRADE_FAILED} ({type(e).__name__})")

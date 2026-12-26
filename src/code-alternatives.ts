@@ -13,7 +13,9 @@ import type { CodeMark } from '/code-canvas-core.js';
 import type { CodeFile } from '/types/lesson.js';
 
 /** One piece of code that can go on either side: `name` is how the talk and the parts name it, `label` its approach. */
-export interface AltSource { id: string; name: string; label: string; code: string; approach?: string; when?: string }
+export interface AltSource { id: string; name: string; label: string; code: string; approach?: string; when?: string;
+    /** On pseudocode: its program, what it is judged by while its pseudocode isn't written. */
+    program?: string }
 /** The lesson's group for the code in hand: the problem they all solve, what to bring out, this member and the rest. */
 export interface AltGroup { title: string; prompt: string; here: AltSource; others: AltSource[] }
 
@@ -38,8 +40,8 @@ export function topLevelFunctions(source: string): {name: string; from: number; 
     return out;
 }
 
-/** One member of a group as Allow alternatives uses it: its code, and its pseudocode when there is one. */
-export interface AltReference { id: string; name: string; label: string; approach?: string; when?: string; file: CodeFile; pseudocode: string | null }
+/** One member of a group as Allow alternatives uses it: its file, its program (with its helpers), and its pseudocode when there is one. */
+export interface AltReference { id: string; name: string; label: string; approach?: string; when?: string; file: CodeFile; program: string; pseudocode: string | null }
 
 /** Every group with its members found in the lesson's code: a group is declared once, on any file. */
 function resolvedGroups(files: readonly CodeFile[]) {
@@ -82,7 +84,7 @@ export function pseudocodeAlternatives(files: readonly CodeFile[], at: {file: Co
         if (!here || members.length < 2) continue;
         const reference = ({m, file, fn, id}: typeof here): AltReference => {
             const pseudo = pseudoPair(file, files);
-            return {id, name: m.function, label: m.label, file, pseudocode: pseudo ? linesOf(pseudo, pseudocodeRegion(file, pseudo, fn)) : null,
+            return {id, name: m.function, label: m.label, file, program: withHelpers(file, fn).code, pseudocode: pseudo ? linesOf(pseudo, pseudocodeRegion(file, pseudo, fn)) : null,
                 ...(m.approach ? {approach: m.approach} : {}), ...(m.when ? {when: m.when} : {})};
         };
         return {title: group.title, prompt: group.prompt ?? '', here: reference(here), others: members.filter(x => x !== here).map(reference)};
@@ -90,12 +92,43 @@ export function pseudocodeAlternatives(files: readonly CodeFile[], at: {file: Co
     return null;
 }
 
-/** That group as the side-by-side view takes it: the pseudocode is each member's code, empty while it is not written. */
-export function pseudocodeGroup(files: readonly CodeFile[], at: {file: CodeFile; from: number; to: number}): AltGroup | null {
+/**
+ * Allow alternatives on PSEUDOCODE: that group, unless what is typed holds more than one of its solutions (a file with
+ * two of them, typed whole): no single other one could stand in for all of it.
+ */
+export function wholePseudocodeAlternatives(files: readonly CodeFile[], at: {file: CodeFile; from: number; to: number}): ReturnType<typeof pseudocodeAlternatives> {
     const group = pseudocodeAlternatives(files, at);
     if (!group) return null;
-    const source = ({id, name, label, approach, when, pseudocode}: AltReference): AltSource =>
-        ({id, name, label, code: pseudocode ?? '', ...(approach ? {approach} : {}), ...(when ? {when} : {})});
+    const {file} = group.here, fns = topLevelFunctions(file.source);
+    const another = group.others.some(o => {
+        const fn = o.file.id === file.id && fns.find(f => f.name === o.name);
+        if (!fn) return false;
+        const r = pseudocodeRegion(file, at.file, fn);
+        return r.from <= at.to && r.to >= at.from;
+    });
+    return another ? null : group;
+}
+
+/**
+ * The parts of a code's pseudocode that can be typed (all of it, and each function's), in two texts of it: where each
+ * was in `was` and is in `now`. What was typed of one belongs to the other once it is regenerated.
+ */
+export function pseudocodeParts(code: CodeFile, was: CodeFile, now: CodeFile): {was: {from: number; to: number}; now: {from: number; to: number}}[] {
+    const whole = (f: CodeFile) => ({from: 1, to: f.source.split('\n').length}), parts = [{was: whole(was), now: whole(now)}];
+    for (const fn of topLevelFunctions(code.source)) {
+        const a = mapRegion(sectionMap(code, was), fn), b = mapRegion(sectionMap(code, now), fn);
+        parts.push(a && b ? {was: {from: a.from, to: a.to}, now: {from: b.from, to: b.to}} : {was: pseudocodeRegion(code, was, fn), now: pseudocodeRegion(code, now, fn)});
+    }
+    return parts.filter((p, k) => parts.findIndex(q => q.was.from === p.was.from && q.was.to === p.was.to) === k);
+}
+
+/** That group as the side-by-side view takes it: the pseudocode is each member's code, empty while it is not written.
+ *  `whole`: as Allow alternatives takes it. */
+export function pseudocodeGroup(files: readonly CodeFile[], at: {file: CodeFile; from: number; to: number}, whole = false): AltGroup | null {
+    const group = (whole ? wholePseudocodeAlternatives : pseudocodeAlternatives)(files, at);
+    if (!group) return null;
+    const source = ({id, name, label, approach, when, program, pseudocode}: AltReference): AltSource =>
+        ({id, name, label, program, code: pseudocode ?? '', ...(approach ? {approach} : {}), ...(when ? {when} : {})});
     return {title: group.title, prompt: group.prompt, here: source(group.here), others: group.others.map(source)};
 }
 

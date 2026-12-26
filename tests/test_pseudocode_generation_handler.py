@@ -178,3 +178,43 @@ def test_a_request_is_one_program_or_several():
     for bad in ({}, {"source": SOURCE, "programs": [_program("a.py")]}):
         with pytest.raises(ValidationError):
             PseudocodeGenerationRequest(**bad)
+
+
+# --- Written again (Regenerate) ------------------------------------------------------------------------------------
+
+
+def test_regenerating_sends_the_pseudocode_there_is_and_what_is_wanted(monkeypatch):
+    seen = []
+    monkeypatch.setattr(h, "write", lambda **kw: seen.append(kw) or PseudocodeDraft(pseudocode=MARKED))
+    base = _req().model_dump(by_alias=True, exclude={"programs"})
+    out = h.pseudocode_generation(PseudocodeGenerationRequest(**{**base, "current": PSEUDO, "instructions": " Shorter names. "}))
+    assert out["result"]["pseudocode"] == PSEUDO and [s["id"] for s in out["result"]["sections"]] == ["init", "decide"]
+    assert (seen[0]["current"], seen[0]["wanted"]) == (PSEUDO, "Shorter names.") and "1 | class B:" in seen[0]["source"]
+    h.pseudocode_generation(PseudocodeGenerationRequest(**{**base, "current": PSEUDO}))
+    assert seen[1]["wanted"] == "none"
+    h.pseudocode_generation(_req())
+    assert set(seen[2]) == set(INPUT_FIELDS), "a first writing is asked exactly as before"
+
+
+def test_a_regeneration_that_loses_a_section_is_asked_again_then_fails_with_a_reason(monkeypatch):
+    seen = []
+    monkeypatch.setattr(h, "write", lambda **kw: seen.append(kw) or PseudocodeDraft(pseudocode="@section init\nFunction Create():"))
+    out = h.pseudocode_generation(PseudocodeGenerationRequest(**{**_req().model_dump(by_alias=True, exclude={"programs"}), "current": PSEUDO}))
+    assert out == {"reason": h.FAILED} and len(seen) == h.MAX_ATTEMPTS
+    assert all(kw["current"] == PSEUDO for kw in seen) and "decide" in seen[1]["feedback"]
+
+
+def test_the_rewriters_signature_keeps_the_algorithm_and_every_rule_of_the_writer():
+    from backend.experts.modules.pseudocode_generation import intent, signature
+    sig = intent._writer(again=True).predict.signature
+    assert set(sig.input_fields) == set(INPUT_FIELDS) | {"current", "wanted"}
+    assert signature.PseudocodeGenerationSig.instructions in sig.instructions and "the algorithm stays the one in" in sig.instructions
+    assert "WRITTEN AGAIN" not in intent._writer().predict.signature.instructions
+
+
+def test_instructions_need_the_current_pseudocode_of_one_program():
+    import pytest
+    from pydantic import ValidationError
+    for bad in ({"source": SOURCE, "instructions": "x"}, {"programs": [{"source": SOURCE}], "current": PSEUDO}):
+        with pytest.raises(ValidationError):
+            PseudocodeGenerationRequest(**bad)

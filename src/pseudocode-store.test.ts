@@ -1,8 +1,8 @@
-// createPseudocodeStore against a small in-memory IndexedDB: one record per source file (pinning again overwrites it),
+// createPseudocodeStore against a small in-memory IndexedDB: one record per source file (saving again overwrites it),
 // unreadable records skipped, deleted ones gone, and no IndexedDB at all rejecting rather than throwing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPseudocodeStore, pseudocodeWhere, sourceKeyOf, type PinnedPseudocode } from './pseudocode-store.ts';
+import { createPseudocodeStore, pseudocodeWhere, sourceKeyOf, type KeptPseudocode } from './pseudocode-store.ts';
 
 function fakeFactory() {
     const rows = new Map<string, Record<string, unknown>>();
@@ -23,7 +23,7 @@ function fakeFactory() {
 }
 
 const at = {lesson: 'interview', path: 'x/bucket.py'};
-const rec = (pseudocode: string, savedAt: number): PinnedPseudocode => ({
+const rec = (pseudocode: string, savedAt: number): KeptPseudocode => ({
     ...at, where: pseudocodeWhere(at), sourceKey: sourceKeyOf('def f(): pass'), savedAt,
     content: {pseudocode, sections: [{id: 'a', title: 'A', from: 1, to: 1}], annotations: [{name: 'n', text: 'N.'}]},
 });

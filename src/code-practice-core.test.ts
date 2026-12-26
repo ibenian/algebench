@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { similarity, alignLines, scorePractice, rescorePractice, finishedScore, focusSection, finishLine, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
+import { similarity, alignLines, scorePractice, rescorePractice, finishedScore, focusSection, finishLine, carryMarks, withoutUndone, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
 
 const REF = ['def f(n):', '    # sum it', '    total = 0', '    for i in range(n):', '        total += i', '', '    return total'].join('\n');
 const sections = [{id: 'init', title: 'Start at zero', from: 11, to: 12}, {id: 'loop', title: 'Add each', from: 13, to: 14}, {id: 'ret', title: 'Answer', from: 16, to: 16}];
@@ -200,8 +200,29 @@ test('recognised as another solution, the same typing is scored against that one
     const typed = 'def order(n):\n    seen = set()\n    for v in range(n):\n        visit(v, seen)\n    return seen';
     const own = scorePractice(mine, 10, typed, new Set());
     assert.ok(own.total < 100);
-    assert.equal(rescorePractice(other, typed, new Set(), own).total, 100, 'its own function name is fine');
-    assert.equal(rescorePractice(other, typed, new Set([2]), own).lines.find(l => l.line === 2)!.score, 100 * PEEK_FACTOR, 'a line Compare showed');
+    assert.equal(rescorePractice(other, typed, {peeked: []}, own).total, 100, 'its own function name is fine');
+    assert.equal(rescorePractice(other, typed, {peeked: [2]}, own).lines.find(l => l.line === 2)!.score, 100 * PEEK_FACTOR, 'a line Compare showed');
     const helped = scorePractice(mine, 10, typed, new Set(), [], new Set([10]));
-    assert.equal(rescorePractice(other, typed, new Set(), helped).lines[0]!.score, 100 * ASSIST_FACTOR, 'the AI\'s line stays the AI\'s');
+    assert.equal(rescorePractice(other, typed, {peeked: []}, helped).lines[0]!.score, 100 * ASSIST_FACTOR, 'the AI\'s line stays the AI\'s');
+});
+
+test('help given on another solution counts there, whatever this block\'s own code makes of it', () => {
+    const mine = 'def f():\n    return 1', other = 'Take the zeros\nReturn the order', own = scorePractice(mine, 1, other, new Set());
+    const s = rescorePractice(other, other, {peeked: [], assisted: [1], paired: {2: 0.6}}, own);
+    assert.deepEqual(s.lines.map(l => l.score), [100 * ASSIST_FACTOR, 60]);
+});
+
+test('marks follow the learner\'s lines to a regenerated text; those on lines not typed go', () => {
+    const was = {text: 'Function F(n):\n    total ← 0\n    Add each item to total\n    Return total', first: 1};
+    const now = {text: '// Sum the items\nFunction F(n):\n    total ← 0\n    Add each item to the total\n    Return the total', first: 1};
+    const typed = 'Function F(n):\n    total ← 0\n    Add each item to total';
+    assert.deepEqual(carryMarks({peeked: [1, 4], assisted: [2], paired: {3: 0.5}}, typed, was, now), {peeked: [2], assisted: [3], paired: {4: 0.5}});
+    assert.deepEqual(carryMarks({peeked: []}, typed, was, now), {peeked: []});
+});
+
+test('a mark goes with the line the learner deletes, and only then', () => {
+    const lines = ['def f(n):', '    total = 0', '    return total'], ref = lines.join('\n'), none = new Set<number>(), at = (typed: string) => scorePractice(ref, 1, typed, none);
+    const marks = {peeked: [], assisted: [2, 3]};
+    assert.equal(withoutUndone(marks, at(ref), at(ref.slice(0, -1))), null, 'edited, not deleted');
+    assert.deepEqual(withoutUndone(marks, at(ref), at(`${lines[0]}\n${lines[2]}`)), {peeked: [], assisted: [3], paired: {}});
 });

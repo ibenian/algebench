@@ -57,6 +57,8 @@ class CodePracticeRequest(SessionContext):
     first_line: int = Field(default=1, ge=1)
     #: Allow alternatives: the other solutions accepted beside ``expected``; the learner may be writing any one of them.
     alternatives: list[Alternative] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
+    #: The one theirs was last recognised as: an alternative's id, "expected", or empty while none was.
+    solution: str = Field(default="", max_length=300)
     section: Optional[PracticeSection] = None
     typed: str = Field(default="", max_length=MAX_CODE_CHARS)
     #: What was typed at the last review, so the coach can speak to what changed since; None on a first review.

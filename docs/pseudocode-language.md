@@ -279,8 +279,8 @@ On code that belongs to a lesson's alternatives group (`codeFiles[].alternatives
 write any solution of the group, and never say which.
 
 - **The group is the lesson's own.** `pseudocodeAlternatives` (`src/code-alternatives.ts`) goes from the pseudocode to its
-  code and to the group, from whichever member it is. It reads the panel's files, so authored, generated and pinned
-  pseudocode are all found the same way. No algorithm is ever added to the group.
+  code and to the group, from whichever member it is. It reads the panel's files, so authored and generated
+  pseudocode are found the same way. No algorithm is ever added to the group.
 - **On code** (`codeAlternatives`) it is offered when what is typed is one whole solution: the member's function with at
   most the helpers it uses. A single method, or an entire file with other functions too, has no other solution that could
   stand in for all of it. Each alternative is sent with its own helpers (a `Node` class). While it is on, the code is
@@ -292,15 +292,38 @@ write any solution of the group, and never say which.
   emptied, on Reset, and when the option is switched. Lines Compare showed of that solution count as seen. The coach's
   own % is separate: it judges the logic, by the same solution.
 - **Missing pseudocode** is written by the `pseudocode_generation` expert, as *Generate Pseudocode* does, for all the members
-  without one in a single request (`programs`). It joins the panel's files, so it is written once per page.
+  without one in a single request (`programs`). It is asked for once, the first time it is needed, and kept (below).
+- **Nothing waits for it, and nothing is refused for want of it.** While a member's pseudocode is being written, or when it
+  couldn't be, the experts get its program in its place (`form: "program"`), and accept pseudocode that does the same. A line
+  under Type along's tools says what is being written, or what failed and why, with *Try again*. Only the side-by-side views
+  (Compare, ⇋ Alternatives) wait, since they show it. When theirs is recognised as a solution with no pseudocode yet, the
+  ring stays "–" until there is one: it is never scored against another solution meanwhile, after a reload either.
 - **Judging.** The review (`code_practice`) and Compare (`code_compare`) get the others as `alternatives` and answer with
   `reference`: the solution they judged by, or empty while the text could still become several. Compare shows that one
   beside the learner's. The rules are shared in `backend/experts/alternatives.py`: one solution at a time, never parts of two.
-  The experts are never told the last choice; each look is at the whole text. Without `alternatives` the experts are asked exactly what
-  they were before.
+  They are told which one was recognised before (`solution`), and keep to it while the text still fits it.
+- **Helping.** Help me, pairing, the bug hunt (`code_assist`) and the quiz (`code_quiz`) get the same two. Once theirs is recognised that solution
+  takes the place of `expected` (`follow`), so hints, code and questions are about it; until then they must not choose for
+  the learner. Finish this line works on it too, and lines the assistant types in it score as AI-typed (`solutionMarks`).
+- Without `alternatives` (the option off) every expert is asked exactly what it was before.
+
+Pseudocode that holds two of the solutions (a file with both, typed whole) doesn't offer the option: no single other one could
+stand in for all of it.
 
 **⇋ Alternatives**, the side-by-side view, opens on pseudocode too, on the same group: each member's pseudocode, what is
 missing written first.
 
-Allow alternatives is off while a derivation is being worked through, which has one target. Help me, pairing and the other assistant turns
-still work towards the block's own solution.
+Allow alternatives is off while a derivation is being worked through, which has one target.
+
+### Generated pseudocode: kept, and written again
+
+Generated pseudocode belongs to the lesson: it is saved as soon as it is written, by lesson and code file, and is there on
+every later visit (`src/generated-pseudocode.ts`, `src/pseudocode-store.ts`). It lives in the browser (IndexedDB), not in the
+lesson's JSON, so it is per browser, and is not in a lesson file shared with someone else. It is only used for the source it
+was written for: when the code changes, it is asked for again. If the browser won't store it, the file's title says so.
+
+**↻ Regenerate**, on any generated pseudocode in the Code panel, writes it again, with a request of the learner's own if they like
+("shorter", "plainer names"). The expert gets the program, the current pseudocode and the request, and is told that
+the request may change how it reads, never the algorithm; the program's sections are checked as always. The old one stays in
+use until a new one has passed, and when none does, it is kept and the reason shown. What was typed against the old text goes on
+against the new one, with what was seen or AI-typed carried over line by line (`carryMarks`). **×** removes it, from the store too.

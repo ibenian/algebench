@@ -18,6 +18,8 @@ class CodeCompareRequest(BaseModel):
     typed: str = Field(min_length=1, max_length=MAX_CODE_CHARS)
     #: Allow alternatives: the other solutions accepted beside ``expected``. The one theirs fits best is the one compared with.
     alternatives: list[Alternative] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
+    #: The one theirs was last recognised as: an alternative's id, "expected", or empty while none was.
+    solution: str = Field(default="", max_length=300)
     recent_turns: str = Field(default="", max_length=3000)
     #: How much may be given away about the parts not yet right.
     hint_level: Literal["direct", "point", "question", "vague"] = "direct"

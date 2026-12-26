@@ -4,7 +4,8 @@ Returns ``{"result": {"pseudocode": str, "sections": [{id, title, from, to, hint
 ``{"reason": ...}``. The annotations are the lesson's CodeAnnotation shape: a name, a block of lines, or an expression
 (a column range on one line).
 With ``programs`` instead of one ``source``, all are written in one call: ``{"results": [{"result"} or {"reason"}, …]}``, in order.
-The client keeps it in memory only; nothing is written or stored.
+With ``current`` it is written again: the same algorithm, changed as ``instructions`` ask.
+Nothing is stored here; the client keeps it with the lesson (src/generated-pseudocode.ts).
 
 The model marks the sections in the pseudocode (a ``@section <id>`` line above each); the ranges are worked out
 here from the markers, which are then removed, so no line is ever counted by the model. They are checked by rule
@@ -283,8 +284,9 @@ def pseudocode_generation(req: PseudocodeGenerationRequest) -> dict:
     if req.programs:
         return {"results": generate_all(req.programs)}
     feedback = "none"
+    again = {"current": req.current, "wanted": req.instructions.strip() or "none"} if req.current.strip() else {}
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        out = write(**render_inputs(req, feedback))
+        out = write(**render_inputs(req, feedback), **again)
         if out.error:
             return {"reason": out.error}
         result, feedback = checked(req, out.pseudocode, out.annotations)

@@ -14,6 +14,7 @@ import logging
 import re
 
 from backend.util import reply_language
+from backend.experts.alternatives import follow
 from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
@@ -83,7 +84,7 @@ def render_inputs(req: CodeAssistRequest) -> dict:
         "hint_level": req.hint_level,
         "last_said": req.last_said.strip(),
         "recent_turns": req.recent_turns.strip(),
-        "problems": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
+        "problems": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language, [a.code for a in req.alternatives])),
         # The code canvas's one input; without it the expert isn't told of drawing at all.
         **({"canvas_marks": "\n".join(req.canvas_marks)} if req.canvas else {}),
         # Animation Presentation: the code's diagram by its shapes, for an animation to reuse (may be empty).
@@ -454,7 +455,8 @@ def _code_assist(req: CodeAssistRequest, found: list) -> dict:
         out = assist_code("lines", **render_inputs(req))
         got = [line.strip()[:400] for line in (out.plan or "").splitlines() if line.strip()]
         return {"lines": got if len(got) == len(asked) else asked, "translated": len(got) == len(asked)}
-    inputs = render_inputs(req)
+    req, solutions = follow(req, _numbered)   # Allow alternatives: from here `expected` is the solution that is theirs
+    inputs = {**render_inputs(req), **solutions}
     if req.scope == "plant":
         # One bug, secretly: the code with it and the private note about it, for the client to keep.
         for _ in range(2):
@@ -562,6 +564,7 @@ def _code_assist(req: CodeAssistRequest, found: list) -> dict:
         for step in out.steps:
             if step.code:
                 code, rewritten = keep_their_lines(step.code, req.typed, set(step.erase))
-                step.code = only_starts(at_cursor(code, req.typed, req.cursor), req.typed, req.expected, rewritten)
+                accepted = "\n".join([req.expected, *(a.code for a in req.alternatives)])
+                step.code = only_starts(at_cursor(code, req.typed, req.cursor), req.typed, accepted, rewritten)
     log.info("%s %s: %d step(s)", LOG_TAG, req.scope, len(out.steps))
     return {"result": out.model_dump(exclude={"error"})}

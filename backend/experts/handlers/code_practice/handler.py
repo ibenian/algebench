@@ -225,7 +225,7 @@ def code_practice(req: CodePracticeRequest) -> dict:
         return {"reason": NOTHING_TYPED}
     inputs = render_inputs(req)
     if req.alternatives:
-        inputs["alternatives"] = alternatives_input(req.alternatives, _numbered)
+        inputs["alternatives"] = alternatives_input(req.alternatives, _numbered, req.solution)
     review = review_code(**inputs)
     if review.error:
         return {"reason": review.error}

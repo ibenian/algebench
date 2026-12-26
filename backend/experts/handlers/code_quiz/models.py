@@ -10,6 +10,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.alternatives import MAX_ALTERNATIVES, Alternative
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, PracticeSection
 from backend.experts.modules.code_quiz.intent import MAX_TEXT
 from backend.live_names import SessionContext
@@ -35,6 +36,10 @@ class CodeQuizRequest(SessionContext):
     language: str = Field(default="", max_length=40)
     expected: str = Field(min_length=1, max_length=MAX_CODE_CHARS)
     first_line: int = Field(default=1, ge=1)
+    #: Allow alternatives: the other solutions accepted beside ``expected``; help follows the one that is theirs.
+    alternatives: list[Alternative] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
+    #: The one theirs was last recognised as: an alternative's id, "expected", or empty while none was.
+    solution: str = Field(default="", max_length=300)
     section: Optional[PracticeSection] = None
     typed: str = Field(default="", max_length=MAX_CODE_CHARS)
     #: Ask: what the learner wants to be asked about, and the questions asked already.

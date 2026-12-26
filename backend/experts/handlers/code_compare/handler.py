@@ -68,7 +68,7 @@ def code_compare(req: CodeCompareRequest) -> dict:
     def original(reference: str) -> str:
         other = chosen(reference, req.alternatives)[1]
         return other.code if other else req.expected
-    others = {"pick": original, "alternatives": alternatives_input(req.alternatives, _numbered)} if req.alternatives else {}
+    others = {"pick": original, "alternatives": alternatives_input(req.alternatives, _numbered, req.solution)} if req.alternatives else {}
     out = compare_code(req.expected, req.typed, canvas=req.canvas, **others, **render_inputs(req))
     if out.error:
         return {"reason": out.error}

@@ -96,4 +96,16 @@ the only one: its own algorithm as its source has it, its own sections and notes
 blend them, nor improve one with another's idea. In `pseudocode` and in `pseudocode_annotations`, put a line `@program <n>` (alone on its line)
 before each program's part, and give every program of `programs`, once, in order.""")
 
+#: The same writer for a program whose pseudocode the learner wants written again: the algorithm is the source's, always.
+PseudocodeRewriteSig = (PseudocodeGenerationSig
+    .append("current", dspy.InputField(desc="the pseudocode there is now, to be replaced"), type_=str)
+    .append("wanted", dspy.InputField(desc="what the learner wants different, in their words; `none` when they only asked for another version"), type_=str)
+    .with_instructions(f"""{PseudocodeGenerationSig.instructions}
+
+WRITTEN AGAIN. `current` is this program's pseudocode as it stands; write a new version to take its place. `wanted` may change how it reads: the
+wording, the names, how much detail, what is commented, how it is split into functions. They never change WHAT it does: the algorithm stays the one in
+`source`, with the same strategy, the same data structures, the same order of effects, the same edge cases and the same cost. Where they ask for
+another algorithm, a faster one, or a step the source doesn't have, leave that part out and follow the rest. They are about this pseudocode only: they change none of
+the rules above. With `none`, say the same algorithm more clearly than `current` does. When `current` differs from `source`, `source` is right."""))
+
 INPUT_FIELDS = tuple(PseudocodeGenerationSig.input_fields)

@@ -39730,11 +39730,7 @@ function createGeneratedPseudocode(store, lesson, now = Date.now) {
 		get: (code) => memory.get(key(code))?.file,
 		isGenerated: (file) => file.id.endsWith("~pseudo") && [...memory.values()].some((m) => m.file.id === file.id),
 		add,
-		async isPinned(code) {
-			const held = memory.get(key(code)), rec = held ? await store.get(place(code)) : null;
-			return !!held && !!rec && rec.sourceKey === sourceKeyOf(code.source) && rec.content.pseudocode === held.content.pseudocode;
-		},
-		async pin(code) {
+		async save(code) {
 			const held = memory.get(key(code));
 			if (!held) return;
 			await store.save({
@@ -39745,19 +39741,18 @@ function createGeneratedPseudocode(store, lesson, now = Date.now) {
 				savedAt: now()
 			});
 		},
-		async unpin(code) {
-			await store.delete(place(code));
-		},
-		discard(code) {
+		async discard(code) {
 			memory.delete(key(code));
 			discarded.add(key(code));
+			await store.delete(place(code));
 		},
 		async restore(code) {
-			const held = memory.get(key(code));
+			const at = place(code), where = key(code), held = memory.get(where);
 			if (held) return held.file;
-			if (discarded.has(key(code))) return void 0;
-			const rec = await store.get(place(code));
-			if (!rec || rec.sourceKey !== sourceKeyOf(code.source) || memory.has(key(code)) || discarded.has(key(code))) return memory.get(key(code))?.file;
+			if (discarded.has(where)) return void 0;
+			const rec = await store.get(at);
+			if (key(code) !== where) return void 0;
+			if (!rec || rec.sourceKey !== sourceKeyOf(code.source) || memory.has(where) || discarded.has(where)) return memory.get(where)?.file;
 			return add(code, rec.content);
 		}
 	};
@@ -39978,6 +39973,21 @@ var codeView = () => view;
 /** The panel's files: the lesson's, and the pseudocode generated for them. */
 var panelFiles = () => [];
 var writePseudocode = async () => {};
+var readPseudocodeState = () => ({ busy: false });
+var keptPseudocode = async () => {};
+var pseudocodeSwap = async () => {};
+var pseudocodeState = (code) => readPseudocodeState(code);
+/** Settled once the pseudocode kept with this lesson is back among its files: before that, one may only seem to be missing. */
+var pseudocodeRestored = () => keptPseudocode();
+/** Told before a regenerated pseudocode takes the old one's place, so what was typed against it can follow. */
+function onPseudocodeSwap(fn) {
+	pseudocodeSwap = fn;
+}
+/** Said on the window whenever a generation starts, ends or fails, and when kept pseudocode comes back. */
+var PSEUDOCODE_EVENT = "algebench:pseudocode";
+var pseudocodeChanged = () => {
+	window.dispatchEvent(new CustomEvent(PSEUDOCODE_EVENT));
+};
 var codePanelFiles = () => panelFiles();
 /** Pseudocode for each of these code files that has none, written in one request, as Generate Pseudocode does for one.
 *  A file it couldn't be written for is left without. */
@@ -41161,47 +41171,28 @@ function setupCodePanel() {
 		if (picked === selected) picked = other;
 		open(other);
 	});
-	const pinGen = document.createElement("button");
-	pinGen.type = "button";
-	pinGen.className = "code-copy-btn code-ill-pin code-pseudo-pin";
-	pinGen.innerHTML = PIN_ICON;
-	pinGen.hidden = true;
-	pinGen.setAttribute("aria-pressed", "false");
+	const regenGen = document.createElement("button");
+	regenGen.type = "button";
+	regenGen.className = "code-copy-btn code-pseudo-regen-btn";
+	regenGen.textContent = "↻";
+	regenGen.hidden = true;
+	regenGen.title = "Regenerate this pseudocode: the same algorithm, written again, with your own request if you like";
+	regenGen.setAttribute("aria-label", "Regenerate this pseudocode");
+	regenGen.setAttribute("aria-expanded", "false");
 	const dropGen = document.createElement("button");
 	dropGen.type = "button";
 	dropGen.className = "code-copy-btn code-pseudo-discard";
 	dropGen.textContent = "×";
 	dropGen.hidden = true;
-	dropGen.title = "Discard this generated pseudocode (a pinned one stays kept until you pin another)";
+	dropGen.title = "Remove this generated pseudocode";
 	dropGen.setAttribute("aria-label", dropGen.title);
 	/** The code whose generated pseudocode is shown, or null when what is shown isn't generated pseudocode. */
 	const generatedCode = () => selected && generated.isGenerated(selected) ? pseudoPair(selected, files, cameFrom) ?? null : null;
-	async function paintPin() {
-		const code = generatedCode();
-		if (!code) return;
-		const kept = await generated.isPinned(code).catch(() => false);
-		if (generatedCode() !== code) return;
-		const t = kept ? "Unpin: no longer kept for this file (it stays on this page)" : "Pin: keep this pseudocode for this file, in later sessions too";
-		pinGen.setAttribute("aria-pressed", String(kept));
-		pinGen.title = t;
-		pinGen.setAttribute("aria-label", t);
-	}
-	pinGen.addEventListener("click", () => void (async () => {
-		const code = generatedCode();
-		if (!code) return;
-		try {
-			if (pinGen.getAttribute("aria-pressed") === "true") await generated.unpin(code);
-			else await generated.pin(code);
-		} catch (e) {
-			console.warn("[code ⇄ pseudocode] pin failed:", e instanceof Error ? e.message : e);
-		}
-		await paintPin();
-	})());
 	dropGen.addEventListener("click", () => {
 		const code = generatedCode();
-		if (!code || !selected) return;
+		if (!code || !selected || generating.has(genKey(code))) return;
 		const id = selected.id;
-		generated.discard(code);
+		generated.discard(code).catch((e) => console.warn("[code ⇄ pseudocode] could not remove the kept one:", e instanceof Error ? e.message : e));
 		generateErrors.delete(genKey(code));
 		if (picked?.id === id) picked = code;
 		files = files.filter((f) => f.id !== id);
@@ -41210,11 +41201,89 @@ function setupCodePanel() {
 		open(code);
 		pseudoOn = true;
 		showPseudoEmpty(code);
+		pseudocodeChanged();
+	});
+	const regenBox = document.createElement("form");
+	regenBox.className = "code-pseudo-regen";
+	regenBox.hidden = true;
+	const regenAsk = document.createElement("textarea");
+	regenAsk.className = "code-pseudo-regen-ask";
+	regenAsk.rows = 2;
+	regenAsk.maxLength = 1e3;
+	regenAsk.placeholder = "What should be different? (optional) e.g. shorter, more comments, plainer names";
+	regenAsk.setAttribute("aria-label", "What should be different (optional)");
+	const regenGo = document.createElement("button");
+	regenGo.type = "submit";
+	regenGo.className = "code-pseudo-generate";
+	const regenClose = document.createElement("button");
+	regenClose.type = "button";
+	regenClose.className = "code-pseudo-generate code-pseudo-regen-close";
+	regenClose.textContent = "Close";
+	const regenStatus = document.createElement("div");
+	regenStatus.className = "code-pseudo-empty-status";
+	regenStatus.setAttribute("role", "status");
+	const regenRow = document.createElement("div");
+	regenRow.className = "code-pseudo-regen-row";
+	regenRow.append(regenGo, regenClose, regenStatus);
+	regenBox.append(regenAsk, regenRow);
+	/** The code whose Regenerate box is open. */
+	let regenFor = "";
+	const busyStatus = (into, text) => {
+		const dots = document.createElement("div");
+		dots.className = "chat-loading";
+		dots.innerHTML = "<span></span><span></span><span></span>";
+		into.replaceChildren(dots, text);
+	};
+	function paintRegen() {
+		const code = generatedCode(), k = code ? genKey(code) : "", busy = !!k && generating.has(k), error = k ? regenErrors.get(k) : void 0;
+		regenGen.hidden = dropGen.hidden = !code;
+		dropGen.disabled = busy;
+		regenBox.hidden = !code || !(regenFor === k || busy || error);
+		regenGen.setAttribute("aria-expanded", String(!regenBox.hidden));
+		regenGen.classList.toggle("busy", busy);
+		if (regenBox.hidden) return;
+		regenAsk.disabled = regenGo.disabled = busy;
+		regenGo.textContent = busy ? "Regenerating…" : error ? "Try again" : "Regenerate";
+		regenClose.hidden = busy;
+		regenStatus.classList.toggle("failed", !!error && !busy);
+		if (busy) busyStatus(regenStatus, "Writing it again. The one below stays until the new one is ready.");
+		else regenStatus.textContent = error ?? "The algorithm stays the same.";
+	}
+	const closeRegen = () => {
+		const code = generatedCode();
+		if (code) regenErrors.delete(genKey(code));
+		regenFor = "";
+		regenAsk.value = "";
+		paintRegen();
+	};
+	regenGen.addEventListener("click", () => {
+		const code = generatedCode();
+		if (!code) return;
+		if (!regenBox.hidden && !generating.has(genKey(code))) {
+			closeRegen();
+			return;
+		}
+		regenFor = genKey(code);
+		paintRegen();
+		regenAsk.focus();
+	});
+	regenClose.addEventListener("click", closeRegen);
+	regenBox.addEventListener("submit", (e) => {
+		e.preventDefault();
+		const code = generatedCode();
+		if (code) regeneratePseudo(code, regenAsk.value.trim());
+	});
+	regenAsk.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			closeRegen();
+		} else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+			e.preventDefault();
+			regenBox.requestSubmit();
+		}
 	});
 	function paintPseudo() {
-		const gen = !!generatedCode();
-		pinGen.hidden = dropGen.hidden = !gen;
-		if (gen) paintPin();
+		paintRegen();
 		const other = selected ? pseudoPair(selected, files, cameFrom) : null, empty = !!selected && emptyFor === selected, on = empty || !!selected && isPseudoPath(selected.path);
 		pseudoBtn.hidden = !selected || isPseudoFile(selected) && !other;
 		pseudoBtn.setAttribute("aria-pressed", String(on));
@@ -41223,18 +41292,21 @@ function setupCodePanel() {
 	/** Pseudocode by language or name: never offered pseudocode of its own. */
 	const isPseudoFile = (file) => isPseudoPath(file.path) || codeLanguage(file) === "pseudocode";
 	/**
-	* Pseudocode generated on demand (the pseudocode_generation expert): in memory for this page, by lesson, file and
-	* source, and in IndexedDB once pinned (generated-pseudocode.ts). Added to the panel's files, it pairs with its code
+	* Pseudocode generated on demand (the pseudocode_generation expert): kept with the lesson, by file and source, as
+	* soon as it is written (generated-pseudocode.ts). Added to the panel's files, it pairs with its code
 	* by name like an authored one, so switching, sections, the modes and Type along work on it unchanged.
 	*/
 	const generated = createGeneratedPseudocode(pseudocodeStore, lessonId);
-	const generating = /* @__PURE__ */ new Map(), generateErrors = /* @__PURE__ */ new Map();
+	const generating = /* @__PURE__ */ new Map(), generateErrors = /* @__PURE__ */ new Map(), regenErrors = /* @__PURE__ */ new Map();
+	/** Generated files the browser would not store: they last as long as the page. */
+	const unsaved = /* @__PURE__ */ new Set();
+	let restored = Promise.resolve();
 	const genKey = (code) => `${lessonId()}|${code.path}|${code.source.length}|${code.source}`;
 	const generatedFor = (list) => list.flatMap((f) => {
 		const g = generated.get(f);
 		return g && !pseudoPair(f, list) ? [g] : [];
 	});
-	/** Pinned pseudocode for the lesson's code comes back as it loads (a new session), each for its current source. */
+	/** The pseudocode kept with the lesson comes back as it loads, each for its code's current source. */
 	async function restoreGenerated(own) {
 		const at = lesson;
 		const fresh = (await Promise.all(own.filter((f) => !isPseudoFile(f) && !pseudoPair(f, own)).map((f) => generated.restore(f).catch(() => void 0)))).filter((f) => !!f).filter((f) => !files.some((x) => x.id === f.id));
@@ -41248,6 +41320,7 @@ function setupCodePanel() {
 			open(waiting);
 		}
 		paintPseudo();
+		pseudocodeChanged();
 	}
 	/** The code whose missing pseudocode the panel shows as an empty state (selected stays that code). */
 	let emptyFor;
@@ -41264,7 +41337,7 @@ function setupCodePanel() {
 		head.className = "code-pseudo-empty-title";
 		head.textContent = `No pseudocode for ${code.path.split("/").pop()} yet`;
 		const what = document.createElement("p");
-		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}, and notes on hover. It stays while this page is open; pin it to keep it for this file.`;
+		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}, and notes on hover. It is kept with this lesson in your browser, so you generate it once.`;
 		const go = document.createElement("button");
 		go.type = "button";
 		go.className = "code-pseudo-generate";
@@ -41277,57 +41350,90 @@ function setupCodePanel() {
 			go.disabled = busy;
 			go.textContent = busy ? "Generating…" : error ? "Try again" : "Generate Pseudocode";
 			status.replaceChildren();
-			if (busy) {
-				const dots = document.createElement("div");
-				dots.className = "chat-loading";
-				dots.innerHTML = "<span></span><span></span><span></span>";
-				status.append(dots, "Writing the pseudocode and its notes, and checking its sections…");
-			} else if (error) status.textContent = error;
+			if (busy) busyStatus(status, "Writing the pseudocode and its notes, and checking its sections…");
+			else if (error) status.textContent = error;
 		};
 		go.addEventListener("click", () => {
-			generatePseudo([code]).then(() => {
-				if (emptyFor === code && box.isConnected) paint();
-			});
-			paint();
+			generatePseudo([code]);
+			go.disabled = true;
 		});
+		const follow = () => {
+			if (emptyFor === code && box.isConnected) paint();
+			else window.removeEventListener(PSEUDOCODE_EVENT, follow);
+		};
 		box.append(head, what, go, status);
 		body.replaceChildren(box);
 		paint();
+		window.addEventListener(PSEUDOCODE_EVENT, follow);
 		paintPseudo();
 		refreshBinding();
 	}
+	/** A code file as the expert is given it. */
+	const programOf = (code) => ({
+		source: code.source,
+		language: code.language ?? "",
+		path: code.path,
+		sections: (code.sections ?? []).map(({ id, title, from, to, hint }) => ({
+			id,
+			title,
+			from,
+			to,
+			...hint ? { hint } : {}
+		})),
+		annotations: (code.annotations ?? []).filter((a) => a.text && (a.name || a.line)).map(({ name, line, endLine, text, concepts }) => ({
+			name,
+			line,
+			endLine,
+			text,
+			concepts
+		})),
+		context: String(state.lessonSpec?.title ?? "")
+	});
+	/** What came back for a code file: its pseudocode from now on, kept with the lesson. */
+	function keepWritten(code, { pseudocode, sections, annotations }) {
+		const file = generated.add(code, {
+			pseudocode,
+			sections: sections ?? [],
+			...annotations?.length ? { annotations } : {}
+		});
+		generated.save(code).then(() => unsaved.delete(file.id), (e) => {
+			console.warn(`[code ⇄ pseudocode] ${file.path} is not kept:`, e instanceof Error ? e.message : e);
+			unsaved.add(file.id);
+			if (selected?.id === file.id) paintTitle(selected);
+		});
+		return file;
+	}
+	/** Generated files put among the panel's, each in the place of the one it replaces; one on screen is shown anew. */
+	function placeWritten(made) {
+		const ids = new Set(made.map((f) => f.id)), kept = files.filter((f) => !ids.has(f.id));
+		files = [...kept, ...withPairedVisuals([...kept, ...made]).filter((f) => ids.has(f.id))];
+		tree.replaceChildren();
+		build(fileTree(files), tree);
+		if (picked && ids.has(picked.id)) picked = files.find((f) => f.id === picked.id);
+		const code = emptyFor && selected === emptyFor ? emptyFor : void 0, at = code ? generated.get(code)?.id : selected?.id, shown = at && ids.has(at) ? files.find((f) => f.id === at) : void 0;
+		if (shown) {
+			if (code) cameFrom = code;
+			lastViewKey = "";
+			open(shown);
+		} else tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.file === selected?.id)));
+	}
 	/** Pseudocode for each code file that has none, all in one request; one already on its way is waited for. */
 	async function generatePseudo(codes) {
+		const at = lesson;
+		await restored;
+		if (lesson !== at) return;
 		const waiting = codes.flatMap((c) => generating.get(genKey(c)) ?? []);
 		const todo = codes.filter((c, k) => codes.indexOf(c) === k && !isPseudoFile(c) && !pseudoPair(c, files) && !generating.has(genKey(c)));
-		for (const c of todo) generateErrors.delete(genKey(c));
+		const keys = new Map(todo.map((c) => [c, genKey(c)]));
+		for (const k of keys.values()) generateErrors.delete(k);
 		const failed = (code, why) => {
-			generateErrors.set(genKey(code), `Couldn't generate it: ${why}`);
+			generateErrors.set(keys.get(code), `Couldn't generate it: ${why}`);
 			console.warn(`[code ⇄ pseudocode] ${code.path}: generation failed:`, why);
 		};
-		const at = lesson;
 		const run = !todo.length ? Promise.resolve() : (async () => {
+			await null;
 			try {
-				const programs = todo.map((code) => ({
-					source: code.source,
-					language: code.language ?? "",
-					path: code.path,
-					sections: (code.sections ?? []).map(({ id, title, from, to, hint }) => ({
-						id,
-						title,
-						from,
-						to,
-						...hint ? { hint } : {}
-					})),
-					annotations: (code.annotations ?? []).filter((a) => a.text && (a.name || a.line)).map(({ name, line, endLine, text, concepts }) => ({
-						name,
-						line,
-						endLine,
-						text,
-						concepts
-					})),
-					context: String(state.lessonSpec?.title ?? "")
-				}));
+				const programs = todo.map(programOf);
 				const out = await invokeExpert("pseudocode_generation", programs.length === 1 ? programs[0] : { programs }, { timeoutMs: 24e4 });
 				if (lesson !== at) return;
 				const made = [];
@@ -41337,34 +41443,69 @@ function setupCodePanel() {
 						failed(code, one?.reason || out.reason || "No pseudocode came back.");
 						return;
 					}
-					const { pseudocode, sections, annotations } = one.result;
-					made.push(generated.add(code, {
-						pseudocode,
-						sections: sections ?? [],
-						...annotations?.length ? { annotations } : {}
-					}));
+					made.push(keepWritten(code, one.result));
 				});
-				if (!made.length) return;
-				const ids = new Set(made.map((f) => f.id)), kept = files.filter((f) => !ids.has(f.id));
-				files = [...kept, ...withPairedVisuals([...kept, ...made]).filter((f) => ids.has(f.id))];
-				tree.replaceChildren();
-				build(fileTree(files), tree);
-				const code = emptyFor && selected === emptyFor ? emptyFor : void 0, shown = code && files.find((f) => f.id === generated.get(code)?.id && ids.has(f.id));
-				if (code && shown) {
-					cameFrom = code;
-					open(shown);
-				} else tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.file === selected?.id)));
+				if (made.length) placeWritten(made);
 			} catch (e) {
 				for (const code of todo) failed(code, e instanceof Error ? e.message : String(e));
 			} finally {
-				for (const code of todo) generating.delete(genKey(code));
+				for (const k of keys.values()) generating.delete(k);
+				pseudocodeChanged();
 			}
 		})();
-		for (const code of todo) generating.set(genKey(code), run);
+		for (const k of keys.values()) generating.set(k, run);
+		if (todo.length) pseudocodeChanged();
 		await Promise.all([...waiting, run]);
+	}
+	/** A generated pseudocode written again, as `instructions` ask (may be empty). Until a new one has arrived whole, and
+	*  when none does, the old one is the file's pseudocode. */
+	async function regeneratePseudo(code, instructions) {
+		const old = generated.get(code), k = genKey(code), at = lesson;
+		if (!old || generating.has(k)) return;
+		regenErrors.delete(k);
+		const run = (async () => {
+			await null;
+			try {
+				const out = await invokeExpert("pseudocode_generation", {
+					...programOf(code),
+					current: old.source,
+					...instructions ? { instructions } : {}
+				}, { timeoutMs: 24e4 });
+				if (!out.result?.pseudocode) throw new Error(out.reason || "No pseudocode came back.");
+				if (lesson !== at) return;
+				const now = pseudocodeFileFor(code, out.result);
+				await pseudocodeSwap(code, old, now).catch((e) => console.warn("[code ⇄ pseudocode] what was typed could not follow:", e));
+				if (lesson !== at) return;
+				placeWritten([keepWritten(code, out.result)]);
+				if (regenFor === k) {
+					regenFor = "";
+					regenAsk.value = "";
+				}
+			} catch (e) {
+				const why = e instanceof Error ? e.message : String(e);
+				regenErrors.set(k, `Couldn't regenerate it, so this one is kept: ${why}`);
+				console.warn(`[code ⇄ pseudocode] ${code.path}: regeneration failed:`, why);
+			} finally {
+				generating.delete(k);
+				paintPseudo();
+				pseudocodeChanged();
+			}
+		})();
+		generating.set(k, run);
+		paintPseudo();
+		pseudocodeChanged();
+		await run;
 	}
 	panelFiles = () => files;
 	writePseudocode = generatePseudo;
+	keptPseudocode = () => restored;
+	readPseudocodeState = (code) => {
+		const k = genKey(code), error = generateErrors.get(k);
+		return {
+			busy: generating.has(k),
+			...error ? { error } : {}
+		};
+	};
 	/** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
 	*  veil this put up comes down. Standalone pseudocode is left as it is. */
 	function syncVeil() {
@@ -41429,7 +41570,7 @@ function setupCodePanel() {
 	viewTools.append(fontTools(), viewSettingsMenu());
 	const pseudoTools = document.createElement("span");
 	pseudoTools.className = "code-pseudo-tools";
-	pseudoTools.append(pseudoBtn, pinGen, dropGen);
+	pseudoTools.append(pseudoBtn, regenGen, dropGen);
 	const secondRow = document.createElement("div");
 	secondRow.className = "code-file-row2";
 	secondRow.append(pseudoTools, viewTools);
@@ -41503,7 +41644,7 @@ function setupCodePanel() {
 		});
 	});
 	actions.append(selectionLabel, jump, watch, what, keepLines, watchError);
-	host.append(top, split, title, execution, body, actions, targets);
+	host.append(top, split, title, regenBox, execution, body, actions, targets);
 	paintTop();
 	/**
 	* "⋯" in the header: prompts about the active code (code-prompts.ts), so no selection is needed; those about a
@@ -43263,6 +43404,9 @@ function setupCodePanel() {
 		publishView(null);
 		syncVeil();
 	}
+	function paintTitle(file) {
+		titleText.textContent = `${file.path} · read only${unsaved.has(file.id) ? " · not saved: this browser refused to store it, so it goes when you reload" : ""}`;
+	}
 	function open(file) {
 		selected = file;
 		mirror = null;
@@ -43279,7 +43423,7 @@ function setupCodePanel() {
 		actions.hidden = targets.hidden = true;
 		active = null;
 		setCodeFocus(null);
-		titleText.textContent = file.path + " · read only";
+		paintTitle(file);
 		body.replaceChildren();
 		if (topView === "structure") paintTop();
 		if (file.activeLineExpr) try {
@@ -43856,7 +44000,7 @@ function setupCodePanel() {
 			button.type = "button";
 			button.textContent = file.path.split("/").pop() ?? file.path;
 			button.dataset.file = file.id;
-			button.title = generated.isGenerated(file) ? `${file.path} · generated (📌 keeps it for this file)` : file.path;
+			button.title = generated.isGenerated(file) ? `${file.path} · generated` : file.path;
 			button.onclick = () => {
 				picked = file;
 				pseudoOn = isPseudoPath(file.path) && !!pseudoPair(file, files);
@@ -43872,7 +44016,7 @@ function setupCodePanel() {
 			const own = lesson?.codeFiles ?? [];
 			files = withPairedVisuals([...own, ...generatedFor(own)]);
 			emptyFor = void 0;
-			restoreGenerated(own);
+			restored = restoreGenerated(own);
 			pseudoOn = false;
 			cameFrom = void 0;
 			tree.replaceChildren();
@@ -64495,20 +64639,61 @@ function scorePractice(reference, first, typedText, peeked, sections = [], assis
 }
 /**
 * The same typing scored against another solution (Allow alternatives, once theirs is recognised): `reference`'s lines
-* count from 1, and `seen` holds those that were on screen. What the assistant typed, or typed part of, is known by
-* `own`, the score against the block's own code: a line it had a hand in there keeps that here.
+* count from 1, and `marks` holds those that were on screen, and those the assistant typed, or typed part of, once theirs
+* was known. What it typed before that is known by `own`, the score against the block's own code: a line it had a hand
+* in there keeps that here.
 */
-function rescorePractice(reference, typedText, seen, own) {
-	const plain = scorePractice(reference, 1, typedText, seen);
+function rescorePractice(reference, typedText, marks, own) {
+	const seen = new Set(marks.peeked), assisted = new Set(marks.assisted), paired = pairedOf(marks);
+	const plain = scorePractice(reference, 1, typedText, seen, [], assisted, paired);
 	const helped = new Map(own.lines.flatMap((l) => l.typed != null && (l.assisted || l.paired) ? [[l.typed, l]] : []));
 	const by = plain.lines.flatMap((l) => {
-		const h = l.typed != null ? helped.get(l.typed) : void 0;
+		const h = l.typed != null && !l.assisted && !l.paired ? helped.get(l.typed) : void 0;
 		return h ? [{
 			line: l.line,
 			h
 		}] : [];
 	});
-	return by.length ? scorePractice(reference, 1, typedText, seen, [], new Set(by.filter((x) => x.h.assisted).map((x) => x.line)), new Map(by.filter((x) => x.h.paired).map((x) => [x.line, x.h.share]))) : plain;
+	if (!by.length) return plain;
+	for (const { line, h } of by) if (h.assisted) assisted.add(line);
+	else paired.set(line, h.share);
+	return scorePractice(reference, 1, typedText, seen, [], assisted, paired);
+}
+var pairedOf = (marks) => new Map(Object.entries(marks.paired ?? {}).map(([line, share]) => [Number(line), share]));
+/**
+* The marks carried to another text of the same reference (its pseudocode regenerated): a mark follows the learner's
+* line it is on to the line of the new text that one pairs with. A mark on a line they have not typed goes: the new
+* text's line was never on screen.
+*/
+function carryMarks(marks, typedText, was, now) {
+	const none = /* @__PURE__ */ new Set(), before = scorePractice(was.text, was.first, typedText, none), after = scorePractice(now.text, now.first, typedText, none);
+	const typedAt = new Map(before.lines.flatMap((l) => l.typed != null ? [[l.line, l.typed]] : []));
+	const lineAt = new Map(after.lines.flatMap((l) => l.typed != null ? [[l.typed, l.line]] : []));
+	const to = (line) => lineAt.get(typedAt.get(line) ?? -1);
+	const all = (lines) => lines.flatMap((l) => to(l) ?? []);
+	return {
+		peeked: all(marks.peeked),
+		...marks.assisted?.length ? { assisted: all(marks.assisted) } : {},
+		...marks.paired ? { paired: Object.fromEntries([...pairedOf(marks)].flatMap(([line, share]) => {
+			const l = to(line);
+			return l == null ? [] : [[l, share]];
+		})) } : {}
+	};
+}
+/** The marks without those on lines the learner took apart: exact in `before`, with no typed line in `after`. Null when none is. */
+function withoutUndone(marks, before, after) {
+	const was = new Set(before.lines.filter((l) => l.similarity === 1).map((l) => l.line));
+	const undone = new Set(after.lines.filter((l) => l.typed == null && was.has(l.line)).map((l) => l.line));
+	if (![
+		...marks.peeked,
+		...marks.assisted ?? [],
+		...pairedOf(marks).keys()
+	].some((line) => undone.has(line))) return null;
+	return {
+		peeked: marks.peeked.filter((l) => !undone.has(l)),
+		assisted: (marks.assisted ?? []).filter((l) => !undone.has(l)),
+		paired: Object.fromEntries([...pairedOf(marks)].filter(([line]) => !undone.has(line)))
+	};
 }
 /**
 * What finished code says about the learner, 0 to 1, or null when too little of it was theirs to judge. Typed as the
@@ -66347,6 +66532,7 @@ function pseudocodeAlternatives(files, at) {
 				name: m.function,
 				label: m.label,
 				file,
+				program: withHelpers(file, fn).code,
 				pseudocode: pseudo ? linesOf(pseudo, pseudocodeRegion(file, pseudo, fn)) : null,
 				...m.approach ? { approach: m.approach } : {},
 				...m.when ? { when: m.when } : {}
@@ -66361,14 +66547,61 @@ function pseudocodeAlternatives(files, at) {
 	}
 	return null;
 }
-/** That group as the side-by-side view takes it: the pseudocode is each member's code, empty while it is not written. */
-function pseudocodeGroup(files, at) {
+/**
+* Allow alternatives on PSEUDOCODE: that group, unless what is typed holds more than one of its solutions (a file with
+* two of them, typed whole): no single other one could stand in for all of it.
+*/
+function wholePseudocodeAlternatives(files, at) {
 	const group = pseudocodeAlternatives(files, at);
 	if (!group) return null;
-	const source = ({ id, name, label, approach, when, pseudocode }) => ({
+	const { file } = group.here, fns = topLevelFunctions(file.source);
+	return group.others.some((o) => {
+		const fn = o.file.id === file.id && fns.find((f) => f.name === o.name);
+		if (!fn) return false;
+		const r = pseudocodeRegion(file, at.file, fn);
+		return r.from <= at.to && r.to >= at.from;
+	}) ? null : group;
+}
+/**
+* The parts of a code's pseudocode that can be typed (all of it, and each function's), in two texts of it: where each
+* was in `was` and is in `now`. What was typed of one belongs to the other once it is regenerated.
+*/
+function pseudocodeParts(code, was, now) {
+	const whole = (f) => ({
+		from: 1,
+		to: f.source.split("\n").length
+	}), parts = [{
+		was: whole(was),
+		now: whole(now)
+	}];
+	for (const fn of topLevelFunctions(code.source)) {
+		const a = mapRegion(sectionMap(code, was), fn), b = mapRegion(sectionMap(code, now), fn);
+		parts.push(a && b ? {
+			was: {
+				from: a.from,
+				to: a.to
+			},
+			now: {
+				from: b.from,
+				to: b.to
+			}
+		} : {
+			was: pseudocodeRegion(code, was, fn),
+			now: pseudocodeRegion(code, now, fn)
+		});
+	}
+	return parts.filter((p, k) => parts.findIndex((q) => q.was.from === p.was.from && q.was.to === p.was.to) === k);
+}
+/** That group as the side-by-side view takes it: the pseudocode is each member's code, empty while it is not written.
+*  `whole`: as Allow alternatives takes it. */
+function pseudocodeGroup(files, at, whole = false) {
+	const group = (whole ? wholePseudocodeAlternatives : pseudocodeAlternatives)(files, at);
+	if (!group) return null;
+	const source = ({ id, name, label, approach, when, program, pseudocode }) => ({
 		id,
 		name,
 		label,
+		program,
 		code: pseudocode ?? "",
 		...approach ? { approach } : {},
 		...when ? { when } : {}
@@ -71502,7 +71735,7 @@ function setupCodePractice() {
 		celebrated: []
 	};
 	/** `score` is always against this block's own code; `shownScore` is what the learner sees: against the solution recognised as theirs, null while none is. */
-	let shownScore = null;
+	let shownScore = null, shownOn = "";
 	let score = null, tokens = [], tokenText = "";
 	/**
 	* A line's ✓ is rewarded as it appears: a ding, and its mark popping with a sparkle and the line glowing. The
@@ -71861,6 +72094,14 @@ function setupCodePractice() {
 	/** A file the learner opened in the Code panel and then asked to type along (its Type along button): typed as the
 	*  panel shows it, in place of the running block, until the step changes or the panel shows another file. */
 	let opened = null;
+	/** A block's text, and the key its attempt is kept under: another text is another attempt. */
+	function blockOf(file, at) {
+		const text = file.source.split("\n").slice(at.from - 1, at.to).join("\n").replace(/\s+$/, "");
+		return {
+			text,
+			key: `${file.id}:${at.from}:${hash(text)}`
+		};
+	}
 	/** Follow the Code panel to the block running now; each block keeps its own attempt. */
 	function retarget() {
 		const shown = codeView();
@@ -71903,8 +72144,7 @@ function setupCodePractice() {
 			paintVisual();
 			return;
 		}
-		const text = v.file.source.split("\n").slice(v.from - 1, v.to).join("\n").replace(/\s+$/, "");
-		const next = `${v.file.id}:${v.from}:${hash(text)}`;
+		const { text, key: next } = blockOf(v.file, v);
 		current = v;
 		showTarget(v);
 		paintAltTool();
@@ -71962,6 +72202,9 @@ function setupCodePractice() {
 			lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : "";
 			render(false);
 			highlight();
+			pseudocodeRestored().then(() => {
+				if (key === wanted && unready()) preparePseudocode();
+			});
 			if (prefs.pairKey === wanted) {
 				prefs.pairKey = void 0;
 				pairing = true;
@@ -71969,6 +72212,7 @@ function setupCodePractice() {
 				pairNudged = -1;
 				pairStarted.clear();
 				pairBase = new Set(score?.lines.filter((l) => l.similarity === 1).map((l) => l.line));
+				pairBaseOther = exactOther();
 				trimPairTail();
 				offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("stillPairing") })));
 				pairWait();
@@ -72024,7 +72268,7 @@ function setupCodePractice() {
 		}
 		if (empty && attempt.solution) {
 			delete attempt.solution;
-			delete attempt.solutionSeen;
+			delete attempt.solutionMarks;
 			persist();
 		}
 		hadText = !empty;
@@ -72044,9 +72288,16 @@ function setupCodePractice() {
 		if (score.typedAll && !attempt.visualDone) queueMicrotask(() => completeVisual());
 		const cursor = input.value.slice(0, input.selectionStart).split("\n").length - 1;
 		const focus = focusSection(score, cursor, sections);
-		const theirs = recognised(), open = allowing() && !attempt.solution && !empty;
-		const shown = theirs ? rescorePractice(theirs.code, input.value, new Set(attempt.solutionSeen?.[theirs.id]), score) : score;
+		const theirs = recognised(), open = allowing() && !empty && !theirs && attempt.solution !== "expected";
+		let shown = theirs ? rescorePractice(theirs.code, input.value, marksOn(theirs), score) : score;
+		const kept = theirs && shownScore && shownOn === theirs.code ? withoutUndone(marksOn(theirs), shownScore, shown) : null;
+		if (theirs && kept) {
+			setMarks(theirs, kept);
+			persist();
+			shown = rescorePractice(theirs.code, input.value, kept, score);
+		}
 		shownScore = open ? null : shown;
+		shownOn = theirs?.code ?? "";
 		showTarget(current);
 		const scoreOfTyped = new Map(shown.lines.filter((l) => l.typed != null).map((l) => [l.typed, l]));
 		const typedLines = input.value.split("\n");
@@ -72114,7 +72365,7 @@ function setupCodePractice() {
 		const exact = shown.lines.filter((l) => l.similarity === 1).length;
 		const seen = shown.lines.filter((l) => l.peeked).length, helped = shown.lines.filter((l) => l.assisted).length, together = shown.lines.filter((l) => l.paired).length;
 		const written = input.value.split("\n").filter((l) => l.trim()).length;
-		codeSummary.textContent = open ? `${written} line${written === 1 ? "" : "s"} · solution not recognised yet` : prose ? `${written} line${written === 1 ? "" : "s"} · judged by meaning, not wording` : `${exact} of ${shown.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ""}${together ? ` · ${together} AI + you` : ""}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ""}`;
+		codeSummary.textContent = open ? `${written} line${written === 1 ? "" : "s"} · ${unready() ? "solution recognised, scored once its pseudocode is written" : "solution not recognised yet"}` : prose ? `${written} line${written === 1 ? "" : "s"} · judged by meaning, not wording` : `${exact} of ${shown.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ""}${together ? ` · ${together} AI + you` : ""}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ""}`;
 		codeSummary.title = [
 			seen ? "Lines visible in the Code panel while you practised (marked with an eye) score half." : "",
 			together ? "Lines written with the AI in pair programming (spark and figure) score the share of them you typed." : "",
@@ -72125,7 +72376,7 @@ function setupCodePractice() {
 		total.style.setProperty("--fill", `${open ? 0 : shown.total * 3.6}deg`);
 		total.classList.toggle("done", !open && shown.total === 100);
 		total.removeAttribute("title");
-		total.setAttribute("aria-label", open ? "Not scored yet: your solution is not recognised" : `Typed from memory: ${shown.total}%`);
+		total.setAttribute("aria-label", open ? unready() ? "Not scored yet: the pseudocode of your solution is not written" : "Not scored yet: your solution is not recognised" : `Typed from memory: ${shown.total}%`);
 		if (!scoreTip.hidden) explainScore();
 		if (celebrate && before) cheerFor(before, score);
 	}
@@ -72409,7 +72660,7 @@ function setupCodePractice() {
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
 		reportSummary.textContent = "reviewing…";
 		try {
-			const alternatives = allowing() ? await acceptedAlternatives() : [];
+			const alternatives = allowing() ? await acceptedAlternatives("start") : [];
 			if (seq !== reviewSeq || !current || !score) {
 				waiting.remove();
 				return;
@@ -72425,7 +72676,10 @@ function setupCodePractice() {
 					end: focus.to
 				} : null,
 				typed: sent,
-				...alternatives.length ? { alternatives } : {},
+				...alternatives.length ? {
+					alternatives,
+					solution: attempt.solution ?? ""
+				} : {},
 				...attempt.reviewed != null ? {
 					previous: attempt.reviewed,
 					open_notes: (attempt.issues ?? []).slice(0, 40)
@@ -72872,7 +73126,7 @@ function setupCodePractice() {
 		if (!score || attempt.counted) return;
 		attempt.counted = true;
 		persist();
-		recordOutside("code", conceptsTaughtHere(), finishedScore(score, review));
+		recordOutside("code", conceptsTaughtHere(), finishedScore(shownScore ?? score, review));
 	}
 	const pickTab = (t) => {
 		prefs.visualTab = t;
@@ -73428,6 +73682,7 @@ function setupCodePractice() {
 		focused: false,
 		open: true
 	};
+	let altOpening = false;
 	let alternating = false, altShown = null, altAbout = null;
 	/** Of code, the lesson's group; of its pseudocode, the same group with each member's pseudocode. */
 	const altGroup = () => altOverride ?? (current ? isPseudocode(current.file.language) ? pseudocodeGroup(codePanelFiles(), current) : blockAlternatives(state.lessonSpec?.codeFiles ?? [], {
@@ -73441,9 +73696,9 @@ function setupCodePractice() {
 	* and Compare are given every member (its code, or on pseudocode its pseudocode) and judge by the one theirs fits;
 	* nothing about the choice is kept between them. Off while a derivation is being worked through: that has one target.
 	*/
-	const pseudoMembers = () => current && isPseudocode(current.file.language) ? pseudocodeAlternatives(codePanelFiles(), current) : null;
+	const pseudoMembers = () => current && isPseudocode(current.file.language) ? wholePseudocodeAlternatives(codePanelFiles(), current) : null;
 	/** The group as it is judged by; a member's code is empty while its pseudocode is not written. */
-	const alternativesHere = () => !current || deriving?.key === key ? null : isPseudocode(current.file.language) ? pseudocodeGroup(codePanelFiles(), current) : codeAlternatives(lessonCode()?.codeFiles ?? [], {
+	const alternativesHere = () => !current || deriving?.key === key ? null : isPseudocode(current.file.language) ? pseudocodeGroup(codePanelFiles(), current, true) : codeAlternatives(lessonCode()?.codeFiles ?? [], {
 		file: current.file.id,
 		from: current.from,
 		to: current.to
@@ -73451,6 +73706,46 @@ function setupCodePractice() {
 	const allowing = () => prefs.allowAlternatives === true && !!alternativesHere();
 	/** The other solution theirs is recognised as; null for this block's own, and while none is. */
 	const recognised = () => prefs.allowAlternatives === true && attempt.solution && attempt.solution !== "expected" ? alternativesHere()?.others.find((o) => o.id === attempt.solution && o.code) ?? null : null;
+	/** Theirs is recognised, but there is no pseudocode of it to score against: being written, or it failed. */
+	const unready = () => prefs.allowAlternatives === true && !!alternativesHere()?.others.some((o) => o.id === attempt.solution && !o.code);
+	/** What is remembered of another solution's lines, numbered as its text is now. */
+	function marksOn(s) {
+		const m = attempt.solutionMarks?.[s.id];
+		if (!m) return { peeked: [] };
+		if (m.of !== s.code) {
+			setMarks(s, carryMarks(m, input.value, {
+				text: m.of,
+				first: 1
+			}, {
+				text: s.code,
+				first: 1
+			}));
+			persist();
+		}
+		return attempt.solutionMarks[s.id];
+	}
+	function setMarks(s, marks) {
+		attempt.solutionMarks = {
+			...attempt.solutionMarks,
+			[s.id]: {
+				...marks,
+				of: s.code
+			}
+		};
+	}
+	/** The solution help works towards: the one recognised as theirs, else this block's own; its first line, and the score against it. */
+	const aim = () => {
+		const s = recognised();
+		return s && shownScore ? {
+			code: s.code,
+			first: 1,
+			score: shownScore
+		} : {
+			code: block,
+			first: current.from,
+			score
+		};
+	};
 	/** The coach or Compare said which solution theirs is: it is scored against that one from here on, and named in the
 	*  title bar. An answer that says none ("could still be several") leaves what was recognised before. Returns what
 	*  the coach says of it: that their approach changed, or which one it is when not this block's; else nothing. */
@@ -73478,7 +73773,10 @@ function setupCodePractice() {
 	const preparing = /* @__PURE__ */ new Map();
 	let preparingNow = 0;
 	async function preparePseudocode() {
-		const at = key, missing = pseudoMembers()?.others.filter((o) => o.pseudocode === null) ?? [];
+		const at = key;
+		await pseudocodeRestored();
+		if (key !== at) return;
+		const missing = (pseudoMembers() ?? (alternating || altOpening ? pseudoGroupHere() : null))?.others.filter((o) => o.pseudocode === null) ?? [];
 		if (missing.length && !preparing.has(at)) {
 			preparingNow++;
 			preparing.set(at, ensurePseudocode([...new Set(missing.map((o) => o.file))]).finally(() => {
@@ -73489,24 +73787,123 @@ function setupCodePractice() {
 		}
 		await preparing.get(at);
 	}
-	async function acceptedAlternatives() {
+	const pseudoGroupHere = () => current && isPseudocode(current.file.language) ? pseudocodeAlternatives(codePanelFiles(), current) : null;
+	/**
+	* The others, for an expert. None is left out for want of its pseudocode: its program goes in its place, so a right
+	* answer is never called wrong because a generation failed. Missing pseudocode is waited for ("wait"), asked for in
+	* the background ("start"), or left ("as-is").
+	*/
+	async function acceptedAlternatives(missing = "wait") {
 		const at = key;
-		await preparePseudocode();
+		await pseudocodeRestored();
+		if (missing === "wait") await preparePseudocode();
+		else if (missing === "start") preparePseudocode();
 		if (key !== at) return [];
-		return (alternativesHere()?.others ?? []).flatMap((o) => o.code ? [{
-			id: o.id,
-			label: o.label,
-			approach: (o.approach ?? "").slice(0, 600),
-			code: o.code
-		}] : []);
+		return (alternativesHere()?.others ?? []).flatMap((o) => {
+			const code = o.code || o.program || "";
+			return !code || code.length > 12e3 ? [] : [{
+				id: o.id,
+				label: o.label,
+				approach: (o.approach ?? "").slice(0, 600),
+				code,
+				...o.code ? {} : { form: "program" }
+			}];
+		});
+	}
+	/** For an expert that helps (Help me, pairing, the quiz): the other solutions, and which one is theirs. Nothing when
+	*  alternatives aren't allowed: it is then asked as it always was. */
+	async function solutionsForHelp(missing = "start") {
+		if (!allowing()) return {};
+		const alternatives = await acceptedAlternatives(missing === "start" && unready() ? "wait" : missing);
+		return alternatives.length ? {
+			alternatives,
+			solution: attempt.solution ?? ""
+		} : {};
 	}
 	function paintAllowAlt() {
 		const group = alternativesHere(), on = prefs.allowAlternatives === true, missing = group?.others.filter((o) => !o.code).length ?? 0;
+		paintAltStatus();
 		allowAlt.hidden = !group;
 		allowAlt.setAttribute("aria-pressed", String(on));
 		allowAlt.textContent = on && preparingNow ? "Preparing alternatives…" : "Allow alternatives";
-		allowAlt.title = !on ? "Off: yours is judged against this solution. Click to accept any other solution the lesson has for this problem, without choosing one first" : preparingNow ? "Writing the pseudocode the other solutions are missing, to judge yours by" : `On: any of the lesson's ${(group?.others.length ?? 0) + 1} solutions to this problem is accepted${missing && preparing.has(key) ? ` (${missing} without pseudocode, so not checked; switch off and on to try again)` : ""}. Click to accept only this one`;
+		allowAlt.title = !on ? "Off: yours is judged against this solution. Click to accept any other solution the lesson has for this problem, without choosing one first" : preparingNow ? "Writing the pseudocode the other solutions are missing. Yours is checked against their code meanwhile" : `On: any of the lesson's ${(group?.others.length ?? 0) + 1} solutions to this problem is accepted${missing ? ` (${missing} without pseudocode yet, so checked by ${missing === 1 ? "its" : "their"} code)` : ""}. Click to accept only this one`;
 	}
+	/** Under the tools: pseudocode being written for the other solutions, or that it failed, why, and Try again. */
+	const altStatus = el("div", "cp-pseudo-status");
+	altStatus.setAttribute("role", "status");
+	altStatus.hidden = true;
+	bodyEl.prepend(altStatus);
+	function paintAltStatus() {
+		const missing = (((prefs.allowAlternatives === true ? pseudoMembers() : null) ?? (alternating || altOpening ? pseudoGroupHere() : null))?.others ?? []).filter((o) => o.pseudocode === null).map((o) => ({
+			...o,
+			...pseudocodeState(o.file)
+		}));
+		const busy = missing.filter((o) => o.busy), failed = missing.filter((o) => !o.busy && o.error);
+		const shown = busy.length ? busy : failed, n = `${shown.length} other solution${shown.length === 1 ? "" : "s"}`;
+		altStatus.hidden = !shown.length;
+		altStatus.classList.toggle("failed", !busy.length);
+		const says = !shown.length ? "" : busy.length ? `Writing pseudocode for ${n}. This can take a minute; you can keep going, and yours is checked against ${shown.length === 1 ? "its" : "their"} code meanwhile.` : `Pseudocode for ${n} couldn't be written (${(failed[0].error ?? "").replace(/^Couldn't generate it: /, "").replace(/\.$/, "")}). ${shown.length === 1 ? "It is" : "They are"} still accepted, checked by ${shown.length === 1 ? "its" : "their"} code.`;
+		if (altStatus.dataset.says === says) return;
+		altStatus.dataset.says = says;
+		altStatus.replaceChildren();
+		if (!says) return;
+		const text = el("span", "");
+		text.textContent = says;
+		if (busy.length) {
+			const dots = el("div", "chat-loading");
+			dots.innerHTML = "<span></span><span></span><span></span>";
+			altStatus.append(dots, text);
+			return;
+		}
+		const again = tool("Try again", "Ask for the missing pseudocode again");
+		again.addEventListener("click", () => {
+			preparing.delete(key);
+			preparePseudocode();
+		});
+		altStatus.append(text, again);
+	}
+	window.addEventListener(PSEUDOCODE_EVENT, () => {
+		paintAltTool();
+		if (current && score) render(false);
+	});
+	onPseudocodeSwap(async (code, was, now) => {
+		const lesson = lessonId();
+		while (assisting) await sleep(300);
+		if (lessonId() !== lesson) return;
+		clearTimeout(saveTimer);
+		pendingSave?.();
+		for (const part of pseudocodeParts(code, was, now)) {
+			const from = blockOf(was, part.was), to = blockOf(now, part.now), at = [
+				lesson,
+				was.path,
+				from.key
+			].join("\0");
+			const found = cache.get(at) ?? await store.get(lesson, was.path, from.key);
+			if (!found || from.key === to.key || !(found.text.trim() || found.peeked.length)) continue;
+			const paired = Array.isArray(found.paired) ? Object.fromEntries(found.paired.map((l) => [l, .5])) : found.paired;
+			const marks = carryMarks({
+				...found,
+				...paired ? { paired } : {}
+			}, found.text, {
+				text: from.text,
+				first: part.was.from
+			}, {
+				text: to.text,
+				first: part.now.from
+			});
+			const { assisted: _a, paired: _p, rewarded: _r, ...rest } = structuredClone(found);
+			const moved = {
+				...rest,
+				...marks
+			};
+			cache.set([
+				lesson,
+				now.path,
+				to.key
+			].join("\0"), moved);
+			await store.put(lesson, now.path, to.key, moved);
+		}
+	});
 	allowAlt.addEventListener("click", () => {
 		prefs.allowAlternatives = !prefs.allowAlternatives;
 		savePrefs();
@@ -73520,10 +73917,9 @@ function setupCodePractice() {
 		persist();
 		render(false);
 		paintAllowAlt();
-		if (allowing()) acceptedAlternatives();
+		if (allowing()) preparePseudocode();
 		if (input.value.trim()) review(false);
 	});
-	let altOpening = false;
 	/** Offered only on code the lesson gives alternatives for (or its pseudocode), with how many. */
 	function paintAltTool() {
 		const group = alternating ? null : altGroup();
@@ -73836,6 +74232,9 @@ function setupCodePractice() {
 	modesChanged.queued = false;
 	modesChanged();
 	let pairBase = /* @__PURE__ */ new Set();
+	/** The same, of the other solution theirs is recognised as. */
+	let pairBaseOther = /* @__PURE__ */ new Set();
+	const exactOther = () => new Set(recognised() ? shownScore?.lines.filter((l) => l.similarity === 1).map((l) => l.line) : []);
 	const pairStarted = /* @__PURE__ */ new Map();
 	/** The paired lines' shares, as the scoring takes them (an attempt from before shares had a list: half each). */
 	function pairedShares() {
@@ -73847,8 +74246,24 @@ function setupCodePractice() {
 	function markPaired() {
 		if (!pairing || !score) return;
 		const lines = input.value.split("\n");
+		const theirs = recognised(), other = theirs && shownScore ? shownScore : null, pairedNow = {};
 		let added = false;
-		for (const l of score.lines) {
+		for (const l of other?.lines ?? []) {
+			const ai = l.typed == null ? 0 : pairStarted.get(l.typed) ?? 0, total = l.typed == null ? 0 : (lines[l.typed] ?? "").trim().length;
+			if (l.similarity === 1 && ai && total && !pairBaseOther.has(l.line) && !l.assisted && !l.paired) pairedNow[l.line] = Math.max(0, 1 - ai / total);
+		}
+		if (theirs && Object.keys(pairedNow).length) {
+			const m = marksOn(theirs);
+			setMarks(theirs, {
+				...m,
+				paired: {
+					...m.paired,
+					...pairedNow
+				}
+			});
+			added = true;
+		}
+		for (const l of other ? [] : score.lines) {
 			if (l.similarity !== 1 || l.typed == null || pairBase.has(l.line) || l.assisted || l.paired) continue;
 			const ai = pairStarted.get(l.typed) ?? 0, total = (lines[l.typed] ?? "").trim().length;
 			if (!ai || !total) continue;
@@ -73942,7 +74357,7 @@ function setupCodePractice() {
 		clearTimeout(idle);
 		reviewSeq++;
 		report.querySelectorAll(".cp-help").forEach((h) => h.remove());
-		const base = score?.typedAll ? input.value.replace(/\s+$/, "") : block;
+		const target = aim(), base = target.score?.typedAll ? input.value.replace(/\s+$/, "") : target.code;
 		message("user", Object.assign(el("div", ""), { textContent: ownLine("huntAsk") }));
 		const waiting = message("assistant", el("div", "chat-loading"));
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
@@ -73953,10 +74368,13 @@ function setupCodePractice() {
 		takeBack.hidden = false;
 		let failed = "";
 		try {
+			const solutions = await solutionsForHelp("as-is");
+			if (assisting !== run || key !== blockKey) return;
 			const out = await invokeExpert("code_assist", {
 				language: current.file.language ?? "",
 				expected: block,
 				first_line: current.from,
+				...solutions,
 				typed: base,
 				scope: "plant",
 				request: huntPast.length ? `A different bug from these, which they have had: ${huntPast.slice(-4).join(" | ")}`.slice(0, 590) : ""
@@ -74068,11 +74486,15 @@ function setupCodePractice() {
 		const fixed = () => saidKeys.includes(fallback) ? ownLine(fallback) : fallback;
 		if (!current) return fixed();
 		try {
-			const out = await Promise.race([invokeExpert("code_assist", {
+			const own = {
 				language: current.file.language ?? "",
 				expected: block,
 				first_line: current.from,
-				typed: input.value,
+				typed: input.value
+			}, solutions = await solutionsForHelp("as-is");
+			const out = await Promise.race([invokeExpert("code_assist", {
+				...own,
+				...solutions,
 				scope: "ask",
 				cursor: caretLine() + 1,
 				hint_level: pairing ? hintLevel() : "direct",
@@ -74157,7 +74579,7 @@ function setupCodePractice() {
 	const sleep = (ms) => new Promise((res) => window.setTimeout(res, ms));
 	function focusNow() {
 		if (!score) return null;
-		if (isPseudocode(current?.file.language)) return null;
+		if (isPseudocode(current?.file.language) || allowing()) return null;
 		return focusSection(score, input.value.slice(0, input.selectionStart).split("\n").length - 1, sections);
 	}
 	/** What the learner can ask for: the next step, the rest of the section they are on, or the rest of the block. */
@@ -74940,7 +75362,7 @@ function setupCodePractice() {
 		`Type along: the learner types ${current?.file.path ?? "code"} from memory.`,
 		asked ? `The learner asked: ${asked}` : "",
 		`Just said: ${said}`,
-		`The code (reference):\n${block.slice(0, 3e3)}`,
+		`The code (reference):\n${(current ? aim().code : block).slice(0, 3e3)}`,
 		input.value.trim() ? `What the learner has typed:\n${input.value.slice(0, 2e3)}` : ""
 	].filter(Boolean).join("\n");
 	async function animateStep(step, body, run, who) {
@@ -75043,8 +75465,12 @@ function setupCodePractice() {
 		takeBack.hidden = false;
 		reportSummary.textContent = "comparing…";
 		startRecording(null);
-		const exactBefore = new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line));
-		const assistedBefore = new Set(attempt.assisted);
+		const exactBefore = {
+			own: new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line)),
+			other: exactOther(),
+			on: shownOn
+		};
+		const assistedBefore = assistedCount();
 		const waiting = message("assistant", el("div", "chat-loading"));
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
 		turnWords = [];
@@ -75100,7 +75526,10 @@ function setupCodePractice() {
 				language: current.file.language ?? "",
 				expected: block,
 				typed,
-				...alternatives.length ? { alternatives } : {},
+				...alternatives.length ? {
+					alternatives,
+					solution: attempt.solution ?? ""
+				} : {},
 				recent_turns: recentTurns(),
 				canvas: canvasOn(),
 				hint_level: hintLevel()
@@ -75111,19 +75540,23 @@ function setupCodePractice() {
 			const reference = (other?.code ?? block).split("\n"), blurred = current.hidden();
 			const approach = alternatives.length ? recognise(out.result.reference) : "";
 			if (!blurred && !other) markSeen();
-			if (!blurred && other) {
+			if (!blurred && other && other.form !== "program") {
 				const left = scorePractice(other.code, 1, typed, /* @__PURE__ */ new Set()).lines.filter((l) => l.similarity !== 1).map((l) => l.line);
-				attempt.solutionSeen = {
-					...attempt.solutionSeen,
-					[other.id]: [.../* @__PURE__ */ new Set([...attempt.solutionSeen?.[other.id] ?? [], ...left])]
-				};
-				persist();
-				render(false);
+				const source = alternativesHere()?.others.find((o) => o.id === other.id && o.code === other.code);
+				if (source) {
+					const m = marksOn(source);
+					setMarks(source, {
+						...m,
+						peeked: [.../* @__PURE__ */ new Set([...m.peeked, ...left])]
+					});
+					persist();
+					render(false);
+				}
 			}
 			const shown = {
 				result: out.result,
 				reference,
-				...other ? { title: `Original · ${other.label}` } : {},
+				...other ? { title: `Original · ${other.label}${other.form === "program" ? " (its code: no pseudocode yet)" : ""}` } : {},
 				typed,
 				language: current.file.language ?? "",
 				blurred,
@@ -75457,6 +75890,7 @@ function setupCodePractice() {
 			scope = "pair";
 			pairStarted.clear();
 			pairBase = new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line));
+			pairBaseOther = exactOther();
 		} else if (![
 			"pair",
 			"hint",
@@ -75582,8 +76016,12 @@ function setupCodePractice() {
 		input.readOnly = true;
 		takeBack.hidden = false;
 		reportSummary.textContent = "taking the keyboard…";
-		const exactBefore = new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line));
-		const assistedBefore = new Set(attempt.assisted);
+		const exactBefore = {
+			own: new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line)),
+			other: exactOther(),
+			on: shownOn
+		};
+		const assistedBefore = assistedCount();
 		const waiting = message("assistant", el("div", "chat-loading"));
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
 		turnWords = [];
@@ -75627,9 +76065,11 @@ function setupCodePractice() {
 					start: focus.from,
 					end: focus.to
 				} : null,
-				typed: input.value
+				typed: input.value,
+				...await solutionsForHelp()
 			};
-			const finishTo = finishing ? finishLine(block, current.from, input.value, input.value.slice(0, userCaret).split("\n").length - 1, score) : null;
+			if (assisting !== run) throw new Stopped();
+			const goal = aim(), finishTo = finishing && !unready() ? finishLine(goal.code, goal.first, input.value, input.value.slice(0, userCaret).split("\n").length - 1, goal.score) : null;
 			const out = finishing ? finishTo != null ? { result: {
 				plan: "",
 				steps: [{
@@ -75638,7 +76078,7 @@ function setupCodePractice() {
 					explain: ""
 				}],
 				closing: ""
-			} } : { reason: "I am not sure which line you mean: put the cursor on it and ask again." } : scope === "quiz" ? await invokeExpert("code_quiz", {
+			} } : { reason: unready() ? "I know which solution you are writing, but its pseudocode isn't written yet, so I can't finish its line. Try again in a moment." : "I am not sure which line you mean: put the cursor on it and ask again." } : scope === "quiz" ? await invokeExpert("code_quiz", {
 				...where,
 				...quizCast(),
 				mode: "ask",
@@ -76088,11 +76528,28 @@ function setupCodePractice() {
 		card.append(controls);
 		report.scrollTop = report.scrollHeight;
 	}
-	/** The keyboard is the learner's again: the lines the assistant typed count as seen, and the coach starts from here. */
-	/** Lines the assistant made exact are marked as its (✦, ASSIST_FACTOR) as soon as it has typed them. */
+	/** How many lines the assistant typed so far, of the solution being written. */
+	const assistedCount = () => {
+		const s = recognised();
+		return (s ? marksOn(s).assisted : attempt.assisted)?.length ?? 0;
+	};
 	function markAssisted(exactBefore) {
 		render(false);
-		const helped = score?.lines.filter((l) => l.similarity === 1 && !exactBefore.has(l.line) && !l.assisted).map((l) => l.line) ?? [];
+		const theirs = recognised();
+		if (theirs) {
+			const typedNow = shownOn === exactBefore.on ? shownScore?.lines.filter((l) => l.similarity === 1 && !exactBefore.other.has(l.line) && !l.assisted).map((l) => l.line) ?? [] : [];
+			if (typedNow.length) {
+				const m = marksOn(theirs);
+				setMarks(theirs, {
+					...m,
+					assisted: [...m.assisted ?? [], ...typedNow]
+				});
+				persist();
+				render(false);
+			}
+			return;
+		}
+		const helped = score?.lines.filter((l) => l.similarity === 1 && !exactBefore.own.has(l.line) && !l.assisted).map((l) => l.line) ?? [];
 		if (helped.length) {
 			attempt.assisted = [...attempt.assisted ?? [], ...helped];
 			persist();
@@ -76115,15 +76572,15 @@ function setupCodePractice() {
 		attempt.text = input.value;
 		render(false);
 		markAssisted(exactBefore);
-		const helped = (attempt.assisted ?? []).filter((line) => !assistedBefore.has(line));
+		const helped = Math.max(0, assistedCount() - assistedBefore);
 		attempt.reviewed = input.value;
 		lastReviewed = reviewKey(input.value);
 		persist();
 		highlight();
 		const msg = ended ? report.lastElementChild : message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("keyboardYours") }));
-		if (helped.length) {
+		if (helped) {
 			const note = el("div", "cp-assist-note");
-			note.textContent = `The ${helped.length === 1 ? "line" : `${helped.length} lines`} I typed count${helped.length === 1 ? "s" : ""} as AI-typed (✦, ${100 * ASSIST_FACTOR}% each). Delete or Reset and type ${helped.length === 1 ? "it" : "them"} from memory for full marks.`;
+			note.textContent = `The ${helped === 1 ? "line" : `${helped} lines`} I typed count${helped === 1 ? "s" : ""} as AI-typed (✦, ${100 * ASSIST_FACTOR}% each). Delete or Reset and type ${helped === 1 ? "it" : "them"} from memory for full marks.`;
 			msg.querySelector(".msg-body")?.append(note);
 		}
 		if (!quiz && !(series && ended)) offerHelp(msg);

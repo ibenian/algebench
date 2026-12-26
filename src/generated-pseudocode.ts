@@ -1,16 +1,14 @@
 /**
- * The lifecycle of AI-generated pseudocode for a code file, apart from the panel that shows it:
+ * The lifecycle of AI-generated pseudocode for a code file, apart from the panel that shows it. It belongs to the lesson:
+ * written once, it is kept with it (pseudocode-store.ts, by lesson and code file) and used again on every later visit.
  *
- * - generated: kept in memory, for this page, as a pseudocode CodeFile named after its code (`bucket.py` →
- *   `bucket.pseudo`), so it pairs with it like an authored one;
- * - pin: saved in the store for the lesson and file, overwriting what was pinned there;
- * - unpin: removed from the store, still shown from memory;
- * - discard: dropped from memory only; the pinned record stays, and is not brought back on this page (generating again
- *   and pinning overwrites it);
- * - restore: in a new session, the pinned record becomes the in-memory copy again, when it was written for the
- *   file's current source.
+ * - add: a generation, first or again, is the file's pseudocode from now on, as a pseudocode CodeFile named after its
+ *   code (`bucket.py` → `bucket.pseudo`), so it pairs with it like an authored one;
+ * - save: kept with the lesson, over the one there was;
+ * - discard: gone, from the page and from the store: the file is back to having none;
+ * - restore: on a later visit, the kept one is the file's pseudocode again, when it was written for its current source.
  *
- * Authored pseudocode never passes through here. Nothing is written to the lesson or its files.
+ * Authored pseudocode never passes through here, and the lesson's own JSON is never written.
  */
 import type { CodeFile } from '/code-panel-model.js';
 import { pseudocodeWhere, sourceKeyOf, type GeneratedPseudocodeContent, type PseudocodeStore } from '/pseudocode-store.js';
@@ -24,18 +22,16 @@ export function pseudocodeFileFor(code: CodeFile, content: GeneratedPseudocodeCo
 }
 
 export interface GeneratedPseudocode {
-    /** The in-memory pseudocode for this code, if any. */
+    /** This code's generated pseudocode, if any. */
     get(code: CodeFile): CodeFile | undefined;
-    /** Whether a file is generated pseudocode (by id): the pin and discard controls are only for these. */
+    /** Whether a file is generated pseudocode (by id): Regenerate and × are only for these. */
     isGenerated(file: CodeFile): boolean;
-    /** A fresh generation for this code: now the in-memory copy (not pinned until pinned). */
+    /** A generation for this code: its pseudocode from now on, in place of any before it. */
     add(code: CodeFile, content: GeneratedPseudocodeContent): CodeFile;
-    /** Whether the in-memory copy is the one pinned for this code. */
-    isPinned(code: CodeFile): Promise<boolean>;
-    pin(code: CodeFile): Promise<void>;
-    unpin(code: CodeFile): Promise<void>;
-    discard(code: CodeFile): void;
-    /** The in-memory copy, else the pinned one for this source (unless discarded on this page); undefined when none. */
+    /** Keep what is there now with the lesson. Rejects when the browser won't store it: it then lasts as long as the page. */
+    save(code: CodeFile): Promise<void>;
+    discard(code: CodeFile): Promise<void>;
+    /** The one there is, else the one kept for this source; undefined when none. */
     restore(code: CodeFile): Promise<CodeFile | undefined>;
 }
 
@@ -52,24 +48,24 @@ export function createGeneratedPseudocode(store: PseudocodeStore, lesson: () => 
         get: code => memory.get(key(code))?.file,
         isGenerated: file => file.id.endsWith(GENERATED_SUFFIX) && [...memory.values()].some(m => m.file.id === file.id),
         add,
-        async isPinned(code) {
-            const held = memory.get(key(code)), rec = held ? await store.get(place(code)) : null;
-            return !!held && !!rec && rec.sourceKey === sourceKeyOf(code.source) && rec.content.pseudocode === held.content.pseudocode;
-        },
-        async pin(code) {
+        async save(code) {
             const held = memory.get(key(code));
             if (!held) return;
             await store.save({...place(code), where: pseudocodeWhere(place(code)), sourceKey: sourceKeyOf(code.source),
                 content: structuredClone(held.content), savedAt: now()});
         },
-        async unpin(code) { await store.delete(place(code)); },
-        discard(code) { memory.delete(key(code));discarded.add(key(code)); },
+        async discard(code) {
+            memory.delete(key(code));discarded.add(key(code));   // not brought back on this page, even if the store fails
+            await store.delete(place(code));
+        },
         async restore(code) {
-            const held = memory.get(key(code));
+            const at = place(code), where = key(code), held = memory.get(where);
             if (held) return held.file;
-            if (discarded.has(key(code))) return undefined;
-            const rec = await store.get(place(code));
-            if (!rec || rec.sourceKey !== sourceKeyOf(code.source) || memory.has(key(code)) || discarded.has(key(code))) return memory.get(key(code))?.file;
+            if (discarded.has(where)) return undefined;
+            const rec = await store.get(at);
+            // Written, discarded, or another lesson opened, while the store was read.
+            if (key(code) !== where) return undefined;
+            if (!rec || rec.sourceKey !== sourceKeyOf(code.source) || memory.has(where) || discarded.has(where)) return memory.get(where)?.file;
             return add(code, rec.content);
         },
     };

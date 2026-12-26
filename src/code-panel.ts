@@ -52,7 +52,7 @@ import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, 
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { invokeExpert } from '/expert-client.js';
-import { createGeneratedPseudocode } from '/generated-pseudocode.js';
+import { createGeneratedPseudocode, pseudocodeFileFor } from '/generated-pseudocode.js';
 import { pseudocodeStore } from '/pseudocode-store.js';
 import type { Watch } from '/watch-store.js';
 import { lineJump, jumpArrowPath, waitingCalls, callArrowPath, JUMP_HOLD_MS, lineTransitions, movesAt } from '/code-jump.js';
@@ -148,6 +148,18 @@ let view: CodeView | null = null;
 export const codeView = (): CodeView | null => view;
 /** The panel's files: the lesson's, and the pseudocode generated for them. */
 let panelFiles: () => readonly CodeFile[] = () => [], writePseudocode: (codes: CodeFile[]) => Promise<void> = async () => {};
+let readPseudocodeState: (code: CodeFile) => PseudocodeState = () => ({busy: false}), keptPseudocode: () => Promise<void> = async () => {};
+let pseudocodeSwap: (code: CodeFile, was: CodeFile, now: CodeFile) => Promise<void> = async () => {};
+/** A code file's pseudocode: being written now, or why the last try failed. */
+export interface PseudocodeState { busy: boolean; error?: string }
+export const pseudocodeState = (code: CodeFile): PseudocodeState => readPseudocodeState(code);
+/** Settled once the pseudocode kept with this lesson is back among its files: before that, one may only seem to be missing. */
+export const pseudocodeRestored = (): Promise<void> => keptPseudocode();
+/** Told before a regenerated pseudocode takes the old one's place, so what was typed against it can follow. */
+export function onPseudocodeSwap(fn: typeof pseudocodeSwap): void { pseudocodeSwap = fn; }
+/** Said on the window whenever a generation starts, ends or fails, and when kept pseudocode comes back. */
+export const PSEUDOCODE_EVENT = 'algebench:pseudocode';
+const pseudocodeChanged = () => { window.dispatchEvent(new CustomEvent(PSEUDOCODE_EVENT)); };
 export const codePanelFiles = (): readonly CodeFile[] => panelFiles();
 /** Pseudocode for each of these code files that has none, written in one request, as Generate Pseudocode does for one.
  *  A file it couldn't be written for is left without. */
@@ -899,42 +911,65 @@ export function setupCodePanel(): void {
         if(picked===selected)picked=other;   // a picked file stays picked, as its other side
         open(other);
     });
-    // Generated pseudocode only (never an authored file): 📌 keeps it for this file across sessions (pressed while the
-    // shown one is the kept one; unpin forgets it, still shown); × drops it from the page, back to Generate, leaving
-    // what was pinned in place until a new one is pinned over it.
-    const pinGen=document.createElement('button');pinGen.type='button';pinGen.className='code-copy-btn code-ill-pin code-pseudo-pin';
-    pinGen.innerHTML=PIN_ICON;pinGen.hidden=true;pinGen.setAttribute('aria-pressed','false');
+    // Generated pseudocode only (never an authored file): ↻ writes it again, asked how it should differ if the learner
+    // likes; × removes it, back to Generate.
+    const regenGen=document.createElement('button');regenGen.type='button';regenGen.className='code-copy-btn code-pseudo-regen-btn';regenGen.textContent='↻';
+    regenGen.hidden=true;regenGen.title='Regenerate this pseudocode: the same algorithm, written again, with your own request if you like';
+    regenGen.setAttribute('aria-label','Regenerate this pseudocode');regenGen.setAttribute('aria-expanded','false');
     const dropGen=document.createElement('button');dropGen.type='button';dropGen.className='code-copy-btn code-pseudo-discard';dropGen.textContent='×';
-    dropGen.hidden=true;dropGen.title='Discard this generated pseudocode (a pinned one stays kept until you pin another)';dropGen.setAttribute('aria-label',dropGen.title);
+    dropGen.hidden=true;dropGen.title='Remove this generated pseudocode';dropGen.setAttribute('aria-label',dropGen.title);
     /** The code whose generated pseudocode is shown, or null when what is shown isn't generated pseudocode. */
     const generatedCode=()=>selected&&generated.isGenerated(selected)?pseudoPair(selected,files,cameFrom)??null:null;
-    async function paintPin(){
-        const code=generatedCode();
-        if(!code)return;
-        const kept=await generated.isPinned(code).catch(()=>false);
-        if(generatedCode()!==code)return;
-        const t=kept?'Unpin: no longer kept for this file (it stays on this page)':'Pin: keep this pseudocode for this file, in later sessions too';
-        pinGen.setAttribute('aria-pressed',String(kept));pinGen.title=t;pinGen.setAttribute('aria-label',t);
-    }
-    pinGen.addEventListener('click',()=>void (async()=>{
-        const code=generatedCode();
-        if(!code)return;
-        try{if(pinGen.getAttribute('aria-pressed')==='true')await generated.unpin(code);else await generated.pin(code);}
-        catch(e){console.warn('[code ⇄ pseudocode] pin failed:',e instanceof Error?e.message:e);}
-        await paintPin();
-    })());
     dropGen.addEventListener('click',()=>{
         const code=generatedCode();
-        if(!code||!selected)return;
+        if(!code||!selected||generating.has(genKey(code)))return;
         const id=selected.id;
-        generated.discard(code);generateErrors.delete(genKey(code));
+        void generated.discard(code).catch(e=>console.warn('[code ⇄ pseudocode] could not remove the kept one:',e instanceof Error?e.message:e));
+        generateErrors.delete(genKey(code));
         if(picked?.id===id)picked=code;
         files=files.filter(f=>f.id!==id);tree.replaceChildren();build(fileTree(files),tree);
-        open(code);pseudoOn=true;showPseudoEmpty(code);
+        open(code);pseudoOn=true;showPseudoEmpty(code);pseudocodeChanged();
+    });
+    // Regenerate's box, under the title: the request (may be empty), and how it is going. The pseudocode stays on screen
+    // and in use until a new one has arrived; if none does, it says why and nothing has changed.
+    const regenBox=document.createElement('form');regenBox.className='code-pseudo-regen';regenBox.hidden=true;
+    const regenAsk=document.createElement('textarea');regenAsk.className='code-pseudo-regen-ask';regenAsk.rows=2;regenAsk.maxLength=1000;
+    regenAsk.placeholder='What should be different? (optional) e.g. shorter, more comments, plainer names';regenAsk.setAttribute('aria-label','What should be different (optional)');
+    const regenGo=document.createElement('button');regenGo.type='submit';regenGo.className='code-pseudo-generate';
+    const regenClose=document.createElement('button');regenClose.type='button';regenClose.className='code-pseudo-generate code-pseudo-regen-close';regenClose.textContent='Close';
+    const regenStatus=document.createElement('div');regenStatus.className='code-pseudo-empty-status';regenStatus.setAttribute('role','status');
+    const regenRow=document.createElement('div');regenRow.className='code-pseudo-regen-row';regenRow.append(regenGo,regenClose,regenStatus);
+    regenBox.append(regenAsk,regenRow);
+    /** The code whose Regenerate box is open. */
+    let regenFor='';
+    const busyStatus=(into:HTMLElement,text:string)=>{const dots=document.createElement('div');dots.className='chat-loading';dots.innerHTML='<span></span><span></span><span></span>';into.replaceChildren(dots,text);};
+    function paintRegen(){
+        const code=generatedCode(),k=code?genKey(code):'',busy=!!k&&generating.has(k),error=k?regenErrors.get(k):undefined;
+        regenGen.hidden=dropGen.hidden=!code;dropGen.disabled=busy;
+        // Closed or not, a regeneration under way or one that failed shows.
+        regenBox.hidden=!code||!(regenFor===k||busy||error);
+        regenGen.setAttribute('aria-expanded',String(!regenBox.hidden));regenGen.classList.toggle('busy',busy);
+        if(regenBox.hidden)return;
+        regenAsk.disabled=regenGo.disabled=busy;regenGo.textContent=busy?'Regenerating…':error?'Try again':'Regenerate';regenClose.hidden=busy;
+        regenStatus.classList.toggle('failed',!!error&&!busy);
+        if(busy)busyStatus(regenStatus,'Writing it again. The one below stays until the new one is ready.');
+        else regenStatus.textContent=error??'The algorithm stays the same.';
+    }
+    const closeRegen=()=>{const code=generatedCode();if(code)regenErrors.delete(genKey(code));regenFor='';regenAsk.value='';paintRegen();};
+    regenGen.addEventListener('click',()=>{
+        const code=generatedCode();
+        if(!code)return;
+        if(!regenBox.hidden&&!generating.has(genKey(code))){closeRegen();return;}
+        regenFor=genKey(code);paintRegen();regenAsk.focus();
+    });
+    regenClose.addEventListener('click',closeRegen);
+    regenBox.addEventListener('submit',e=>{e.preventDefault();const code=generatedCode();if(code)void regeneratePseudo(code,regenAsk.value.trim());});
+    regenAsk.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){e.stopPropagation();closeRegen();}
+        else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();regenBox.requestSubmit();}
     });
     function paintPseudo(){
-        const gen=!!generatedCode();pinGen.hidden=dropGen.hidden=!gen;
-        if(gen)void paintPin();
+        paintRegen();
         const other=selected?pseudoPair(selected,files,cameFrom):null,empty=!!selected&&emptyFor===selected,on=empty||(!!selected&&isPseudoPath(selected.path));
         // Any code file has it (its pseudocode, or the way to make one); pseudocode only when it has its code.
         pseudoBtn.hidden=!selected||(isPseudoFile(selected)&&!other);pseudoBtn.setAttribute('aria-pressed',String(on));
@@ -944,15 +979,18 @@ export function setupCodePanel(): void {
     /** Pseudocode by language or name: never offered pseudocode of its own. */
     const isPseudoFile=(file:CodeFile)=>isPseudoPath(file.path)||codeLanguage(file)==='pseudocode';
     /**
-     * Pseudocode generated on demand (the pseudocode_generation expert): in memory for this page, by lesson, file and
-     * source, and in IndexedDB once pinned (generated-pseudocode.ts). Added to the panel's files, it pairs with its code
+     * Pseudocode generated on demand (the pseudocode_generation expert): kept with the lesson, by file and source, as
+     * soon as it is written (generated-pseudocode.ts). Added to the panel's files, it pairs with its code
      * by name like an authored one, so switching, sections, the modes and Type along work on it unchanged.
      */
     const generated=createGeneratedPseudocode(pseudocodeStore,lessonId);
-    const generating=new Map<string,Promise<void>>(),generateErrors=new Map<string,string>();
+    const generating=new Map<string,Promise<void>>(),generateErrors=new Map<string,string>(),regenErrors=new Map<string,string>();
+    /** Generated files the browser would not store: they last as long as the page. */
+    const unsaved=new Set<string>();
+    let restored:Promise<void>=Promise.resolve();
     const genKey=(code:CodeFile)=>`${lessonId()}|${code.path}|${code.source.length}|${code.source}`;
     const generatedFor=(list:readonly CodeFile[])=>list.flatMap(f=>{const g=generated.get(f);return g&&!pseudoPair(f,list)?[g]:[];});
-    /** Pinned pseudocode for the lesson's code comes back as it loads (a new session), each for its current source. */
+    /** The pseudocode kept with the lesson comes back as it loads, each for its code's current source. */
     async function restoreGenerated(own:readonly CodeFile[]){
         const at=lesson;
         const found=(await Promise.all(own.filter(f=>!isPseudoFile(f)&&!pseudoPair(f,own)).map(f=>generated.restore(f).catch(()=>undefined))))
@@ -963,7 +1001,7 @@ export function setupCodePanel(): void {
         // Its empty state is open: show it.
         const waiting=emptyFor&&selected===emptyFor?files.find(f=>f.id===generated.get(emptyFor!)?.id):undefined;
         if(waiting){cameFrom=selected;open(waiting);}
-        paintPseudo();
+        paintPseudo();pseudocodeChanged();
     }
     /** The code whose missing pseudocode the panel shows as an empty state (selected stays that code). */
     let emptyFor:CodeFile|undefined;
@@ -974,58 +1012,103 @@ export function setupCodePanel(): void {
         const box=document.createElement('div');box.className='code-pseudo-empty';
         const head=document.createElement('div');head.className='code-pseudo-empty-title';head.textContent=`No pseudocode for ${code.path.split('/').pop()} yet`;
         const what=document.createElement('p');
-        what.textContent=`Generate it from this code: the algorithm in plain steps${code.sections?.length?', with the same sections':''}, and notes on hover. It stays while this page is open; pin it to keep it for this file.`;
+        what.textContent=`Generate it from this code: the algorithm in plain steps${code.sections?.length?', with the same sections':''}, and notes on hover. It is kept with this lesson in your browser, so you generate it once.`;
         const go=document.createElement('button');go.type='button';go.className='code-pseudo-generate';go.textContent='Generate Pseudocode';
         const status=document.createElement('div');status.className='code-pseudo-empty-status';status.setAttribute('role','status');
         const paint=()=>{
             const busy=generating.has(genKey(code)),error=generateErrors.get(genKey(code));
             go.disabled=busy;go.textContent=busy?'Generating…':error?'Try again':'Generate Pseudocode';
             status.replaceChildren();
-            if(busy){const dots=document.createElement('div');dots.className='chat-loading';dots.innerHTML='<span></span><span></span><span></span>';status.append(dots,'Writing the pseudocode and its notes, and checking its sections…');}
+            if(busy)busyStatus(status,'Writing the pseudocode and its notes, and checking its sections…');
             else if(error)status.textContent=error;
         };
-        go.addEventListener('click',()=>{void generatePseudo([code]).then(()=>{if(emptyFor===code&&box.isConnected)paint();});paint();});
-        box.append(head,what,go,status);body.replaceChildren(box);paint();
+        go.addEventListener('click',()=>{void generatePseudo([code]);go.disabled=true;});
+        // However it was asked for (here, or by Allow alternatives), how it is going shows here.
+        const follow=()=>{if(emptyFor===code&&box.isConnected)paint();else window.removeEventListener(PSEUDOCODE_EVENT,follow);};
+        box.append(head,what,go,status);body.replaceChildren(box);paint();window.addEventListener(PSEUDOCODE_EVENT,follow);
         paintPseudo();refreshBinding();
+    }
+    type Written={result?:{pseudocode:string;sections:CodeSection[];annotations?:CodeAnnotation[]};reason?:string};
+    /** A code file as the expert is given it. */
+    const programOf=(code:CodeFile)=>({source:code.source,language:(code as {language?:string}).language??'',path:code.path,
+        sections:(code.sections??[]).map(({id,title,from,to,hint})=>({id,title,from,to,...(hint?{hint}:{})})),
+        annotations:(code.annotations??[]).filter(a=>a.text&&(a.name||a.line)).map(({name,line,endLine,text,concepts})=>({name,line,endLine,text,concepts})),
+        context:String((state.lessonSpec as {title?:unknown}|null)?.title??'')});
+    /** What came back for a code file: its pseudocode from now on, kept with the lesson. */
+    function keepWritten(code:CodeFile,{pseudocode,sections,annotations}:NonNullable<Written['result']>):CodeFile{
+        const file=generated.add(code,{pseudocode,sections:sections??[],...(annotations?.length?{annotations}:{})});
+        void generated.save(code).then(()=>unsaved.delete(file.id),e=>{
+            console.warn(`[code ⇄ pseudocode] ${file.path} is not kept:`,e instanceof Error?e.message:e);
+            unsaved.add(file.id);if(selected?.id===file.id)paintTitle(selected);
+        });
+        return file;
+    }
+    /** Generated files put among the panel's, each in the place of the one it replaces; one on screen is shown anew. */
+    function placeWritten(made:readonly CodeFile[]){
+        const ids=new Set(made.map(f=>f.id)),kept=files.filter(f=>!ids.has(f.id));
+        files=[...kept,...withPairedVisuals([...kept,...made]).filter(f=>ids.has(f.id))];
+        tree.replaceChildren();build(fileTree(files),tree);
+        if(picked&&ids.has(picked.id))picked=files.find(f=>f.id===picked!.id);
+        // Shown before, or still waited for: shown now.
+        const code=emptyFor&&selected===emptyFor?emptyFor:undefined,at=code?generated.get(code)?.id:selected?.id,shown=at&&ids.has(at)?files.find(f=>f.id===at):undefined;
+        if(shown){if(code)cameFrom=code;lastViewKey='';open(shown);}   // the same lines of another text: whoever follows the view is told
+        else tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===selected?.id)));
     }
     /** Pseudocode for each code file that has none, all in one request; one already on its way is waited for. */
     async function generatePseudo(codes:CodeFile[]){
+        const at=lesson;
+        await restored;   // kept from an earlier visit: not written again
+        if(lesson!==at)return;
         const waiting=codes.flatMap(c=>generating.get(genKey(c))??[]);
         const todo=codes.filter((c,k)=>codes.indexOf(c)===k&&!isPseudoFile(c)&&!pseudoPair(c,files)&&!generating.has(genKey(c)));
-        for(const c of todo)generateErrors.delete(genKey(c));
-        type Written={result?:{pseudocode:string;sections:CodeSection[];annotations?:CodeAnnotation[]};reason?:string};
-        const failed=(code:CodeFile,why:string)=>{generateErrors.set(genKey(code),`Couldn't generate it: ${why}`);console.warn(`[code ⇄ pseudocode] ${code.path}: generation failed:`,why);};
-        const at=lesson;
+        const keys=new Map(todo.map(c=>[c,genKey(c)]));   // the lesson may have changed when they are done
+        for(const k of keys.values())generateErrors.delete(k);
+        const failed=(code:CodeFile,why:string)=>{generateErrors.set(keys.get(code)!,`Couldn't generate it: ${why}`);console.warn(`[code ⇄ pseudocode] ${code.path}: generation failed:`,why);};
         const run=!todo.length?Promise.resolve():(async()=>{
+            await null;   // marked as under way first
             try{
-                const programs=todo.map(code=>({source:code.source,language:(code as {language?:string}).language??'',path:code.path,
-                    sections:(code.sections??[]).map(({id,title,from,to,hint})=>({id,title,from,to,...(hint?{hint}:{})})),
-                    annotations:(code.annotations??[]).filter(a=>a.text&&(a.name||a.line)).map(({name,line,endLine,text,concepts})=>({name,line,endLine,text,concepts})),
-                    context:String((state.lessonSpec as {title?:unknown}|null)?.title??'')}));
+                const programs=todo.map(programOf);
                 const out=await invokeExpert('pseudocode_generation',programs.length===1?programs[0]!:{programs},{timeoutMs:240_000}) as Written&{results?:Written[]};
                 if(lesson!==at)return;   // another lesson was opened meanwhile: its files are not these
                 const made:CodeFile[]=[];
                 todo.forEach((code,k)=>{
                     const one=programs.length===1?out:out.results?.[k];
                     if(!one?.result?.pseudocode){failed(code,one?.reason||out.reason||'No pseudocode came back.');return;}
-                    const {pseudocode,sections,annotations}=one.result;
-                    made.push(generated.add(code,{pseudocode,sections:sections??[],...(annotations?.length?{annotations}:{})}));
+                    made.push(keepWritten(code,one.result));
                 });
-                if(!made.length)return;
-                const ids=new Set(made.map(f=>f.id)),kept=files.filter(f=>!ids.has(f.id));
-                files=[...kept,...withPairedVisuals([...kept,...made]).filter(f=>ids.has(f.id))];
-                tree.replaceChildren();build(fileTree(files),tree);
-                // Still waiting on one of them: shown now.
-                const code=emptyFor&&selected===emptyFor?emptyFor:undefined,shown=code&&files.find(f=>f.id===generated.get(code)?.id&&ids.has(f.id));
-                if(code&&shown){cameFrom=code;open(shown);}
-                else tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===selected?.id)));
+                if(made.length)placeWritten(made);
             }catch(e){for(const code of todo)failed(code,e instanceof Error?e.message:String(e));}
-            finally{for(const code of todo)generating.delete(genKey(code));}
+            finally{for(const k of keys.values())generating.delete(k);pseudocodeChanged();}
         })();
-        for(const code of todo)generating.set(genKey(code),run);
+        for(const k of keys.values())generating.set(k,run);
+        if(todo.length)pseudocodeChanged();
         await Promise.all([...waiting,run]);
     }
-    panelFiles=()=>files;writePseudocode=generatePseudo;
+    /** A generated pseudocode written again, as `instructions` ask (may be empty). Until a new one has arrived whole, and
+     *  when none does, the old one is the file's pseudocode. */
+    async function regeneratePseudo(code:CodeFile,instructions:string){
+        const old=generated.get(code),k=genKey(code),at=lesson;
+        if(!old||generating.has(k))return;
+        regenErrors.delete(k);
+        const run=(async()=>{
+            await null;   // marked as under way first
+            try{
+                const out=await invokeExpert('pseudocode_generation',{...programOf(code),current:old.source,...(instructions?{instructions}:{})},{timeoutMs:240_000}) as Written;
+                if(!out.result?.pseudocode)throw new Error(out.reason||'No pseudocode came back.');
+                if(lesson!==at)return;
+                const now=pseudocodeFileFor(code,out.result);
+                await pseudocodeSwap(code,old,now).catch(e=>console.warn('[code ⇄ pseudocode] what was typed could not follow:',e));
+                if(lesson!==at)return;
+                placeWritten([keepWritten(code,out.result)]);
+                if(regenFor===k){regenFor='';regenAsk.value='';}
+            }catch(e){const why=e instanceof Error?e.message:String(e);regenErrors.set(k,`Couldn't regenerate it, so this one is kept: ${why}`);console.warn(`[code ⇄ pseudocode] ${code.path}: regeneration failed:`,why);}
+            finally{generating.delete(k);paintPseudo();pseudocodeChanged();}
+        })();
+        generating.set(k,run);paintPseudo();pseudocodeChanged();
+        await run;
+    }
+    panelFiles=()=>files;writePseudocode=generatePseudo;keptPseudocode=()=>restored;
+    readPseudocodeState=code=>{const k=genKey(code),error=generateErrors.get(k);return {busy:generating.has(k),...(error?{error}:{})};};
     /** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
      *  veil this put up comes down. Standalone pseudocode is left as it is. */
     function syncVeil(){
@@ -1064,9 +1147,9 @@ export function setupCodePanel(): void {
     // How the panel looks (font size, settings) is one group: when the bar wraps, they go together (fullscreen is on the tab row above).
     const viewTools=document.createElement('span');viewTools.className='code-view-tools';
     viewTools.append(fontTools(),viewSettingsMenu());
-    // Second row, at the right: the file's pseudocode (switch, and for generated pseudocode pin and discard), then the
+    // Second row, at the right: the file's pseudocode (switch, and for generated pseudocode Regenerate and ×), then the
     // view's font and settings.
-    const pseudoTools=document.createElement('span');pseudoTools.className='code-pseudo-tools';pseudoTools.append(pseudoBtn,pinGen,dropGen);
+    const pseudoTools=document.createElement('span');pseudoTools.className='code-pseudo-tools';pseudoTools.append(pseudoBtn,regenGen,dropGen);
     const secondRow=document.createElement('div');secondRow.className='code-file-row2';secondRow.append(pseudoTools,viewTools);
     titleTools.append(modes,hideCode,typeAlong,copyFile,keepCode,ask,codePromptsMenu(),secondRow);
     title.append(titleText,titleTools);
@@ -1105,7 +1188,7 @@ export function setupCodePanel(): void {
         const source=rangesText(selected.source,ranges);
         contributeToNotebook({type:'code',path:selected.path,language:(selected as {language?:string}).language??'python',code:source,source:{code:{path:selected.path,from:first,to:last}}});
     });
-    actions.append(selectionLabel,jump,watch,what,keepLines,watchError);host.append(top,split,title,execution,body,actions,targets);
+    actions.append(selectionLabel,jump,watch,what,keepLines,watchError);host.append(top,split,title,regenBox,execution,body,actions,targets);
     paintTop();
     /**
      * "⋯" in the header: prompts about the active code (code-prompts.ts), so no selection is needed; those about a
@@ -2307,9 +2390,10 @@ export function setupCodePanel(): void {
         // The veil paired pseudocode put up goes with it.
         syncVeil();
     }
+    function paintTitle(file: CodeFile) {titleText.textContent=`${file.path} · read only${unsaved.has(file.id)?' · not saved: this browser refused to store it, so it goes when you reload':''}`;}
     function open(file: CodeFile) {
         selected=file;mirror=null;emptyFor=undefined;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
-        titleText.textContent=file.path+' · read only';body.replaceChildren();
+        paintTitle(file);body.replaceChildren();
         if(topView==='structure')paintTop();
         if(file.activeLineExpr)try{active=compileExpr(file.activeLineExpr);}catch{/* invalid expressions leave source readable */}
         file.source.split('\n').forEach((text,i)=>{
@@ -2693,11 +2777,11 @@ export function setupCodePanel(): void {
     body.addEventListener('keydown',event=>{if(event.key==='Escape'&&first){event.stopPropagation();unchoose();}});
     function build(node: FileTree,parent: HTMLElement) {
         for(const [name,folder] of [...node.folders].sort(([a],[b])=>a.localeCompare(b))){const details=document.createElement('details');details.open=true;const summary=document.createElement('summary');summary.textContent=name;details.append(summary);build(folder,details);parent.append(details);}
-        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=generated.isGenerated(file)?`${file.path} · generated (📌 keeps it for this file)`:file.path;button.onclick=()=>{picked=file;pseudoOn=isPseudoPath(file.path)&&!!pseudoPair(file,files);cameFrom=undefined;open(file);};parent.append(button);}
+        for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=generated.isGenerated(file)?`${file.path} · generated`:file.path;button.onclick=()=>{picked=file;pseudoOn=isPseudoPath(file.path)&&!!pseudoPair(file,files);cameFrom=undefined;open(file);};parent.append(button);}
     }
     function refresh() {
         if(lesson!==state.lessonSpec){
-            lesson=state.lessonSpec;const own=(lesson as LessonFormat|null)?.codeFiles??[];files=withPairedVisuals([...own,...generatedFor(own)]);emptyFor=undefined;void restoreGenerated(own);pseudoOn=false;cameFrom=undefined;tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
+            lesson=state.lessonSpec;const own=(lesson as LessonFormat|null)?.codeFiles??[];files=withPairedVisuals([...own,...generatedFor(own)]);emptyFor=undefined;restored=restoreGenerated(own);pseudoOn=false;cameFrom=undefined;tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
             selected=followed=picked=undefined;boundScene=-1;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
             // A lesson without code still repaints the open tab, so nothing of the lesson before stays on it.
             if(files[0])open(files[0]);else{titleText.textContent='This lesson has no code files.';paintTop();}

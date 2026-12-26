@@ -148,15 +148,47 @@ export function scorePractice(reference: string, first: number, typedText: strin
 
 /**
  * The same typing scored against another solution (Allow alternatives, once theirs is recognised): `reference`'s lines
- * count from 1, and `seen` holds those that were on screen. What the assistant typed, or typed part of, is known by
- * `own`, the score against the block's own code: a line it had a hand in there keeps that here.
+ * count from 1, and `marks` holds those that were on screen, and those the assistant typed, or typed part of, once theirs
+ * was known. What it typed before that is known by `own`, the score against the block's own code: a line it had a hand
+ * in there keeps that here.
  */
-export function rescorePractice(reference: string, typedText: string, seen: ReadonlySet<number>, own: PracticeScore): PracticeScore {
-    const plain = scorePractice(reference, 1, typedText, seen);
+export function rescorePractice(reference: string, typedText: string, marks: LineMarks, own: PracticeScore): PracticeScore {
+    const seen = new Set(marks.peeked), assisted = new Set(marks.assisted), paired = pairedOf(marks);
+    const plain = scorePractice(reference, 1, typedText, seen, [], assisted, paired);
     const helped = new Map(own.lines.flatMap(l => l.typed != null && (l.assisted || l.paired) ? [[l.typed, l] as const] : []));
-    const by = plain.lines.flatMap(l => { const h = l.typed != null ? helped.get(l.typed) : undefined;return h ? [{line: l.line, h}] : []; });
-    return by.length ? scorePractice(reference, 1, typedText, seen, [], new Set(by.filter(x => x.h.assisted).map(x => x.line)),
-        new Map(by.filter(x => x.h.paired).map(x => [x.line, x.h.share]))) : plain;
+    const by = plain.lines.flatMap(l => { const h = l.typed != null && !l.assisted && !l.paired ? helped.get(l.typed) : undefined;return h ? [{line: l.line, h}] : []; });
+    if (!by.length) return plain;
+    for (const {line, h} of by) if (h.assisted) assisted.add(line);else paired.set(line, h.share);
+    return scorePractice(reference, 1, typedText, seen, [], assisted, paired);
+}
+
+/** What an attempt remembers of a reference's lines, by their numbers: seen, typed by the assistant, typed in part (the learner's share). */
+export interface LineMarks { peeked: number[]; assisted?: number[]; paired?: Record<number, number> }
+const pairedOf = (marks: LineMarks) => new Map(Object.entries(marks.paired ?? {}).map(([line, share]) => [Number(line), share]));
+
+/**
+ * The marks carried to another text of the same reference (its pseudocode regenerated): a mark follows the learner's
+ * line it is on to the line of the new text that one pairs with. A mark on a line they have not typed goes: the new
+ * text's line was never on screen.
+ */
+export function carryMarks(marks: LineMarks, typedText: string, was: {text: string; first: number}, now: {text: string; first: number}): LineMarks {
+    const none = new Set<number>(), before = scorePractice(was.text, was.first, typedText, none), after = scorePractice(now.text, now.first, typedText, none);
+    const typedAt = new Map(before.lines.flatMap(l => l.typed != null ? [[l.line, l.typed] as const] : []));
+    const lineAt = new Map(after.lines.flatMap(l => l.typed != null ? [[l.typed, l.line] as const] : []));
+    const to = (line: number) => lineAt.get(typedAt.get(line) ?? -1);
+    const all = (lines: readonly number[]) => lines.flatMap(l => to(l) ?? []);
+    return {peeked: all(marks.peeked), ...(marks.assisted?.length ? {assisted: all(marks.assisted)} : {}),
+        ...(marks.paired ? {paired: Object.fromEntries([...pairedOf(marks)].flatMap(([line, share]) => { const l = to(line);return l == null ? [] : [[l, share]]; }))} : {})};
+}
+
+/** The marks without those on lines the learner took apart: exact in `before`, with no typed line in `after`. Null when none is. */
+export function withoutUndone(marks: LineMarks, before: PracticeScore, after: PracticeScore): LineMarks | null {
+    const was = new Set(before.lines.filter(l => l.similarity === 1).map(l => l.line));
+    const undone = new Set(after.lines.filter(l => l.typed == null && was.has(l.line)).map(l => l.line));
+    const marked = [...marks.peeked, ...marks.assisted ?? [], ...pairedOf(marks).keys()];
+    if (!marked.some(line => undone.has(line))) return null;
+    return {peeked: marks.peeked.filter(l => !undone.has(l)), assisted: (marks.assisted ?? []).filter(l => !undone.has(l)),
+        paired: Object.fromEntries([...pairedOf(marks)].filter(([line]) => !undone.has(line)))};
 }
 
 /** Under this, finished code was mostly the AI's (or copied): no sign of what the learner knows, so it isn't judged. */

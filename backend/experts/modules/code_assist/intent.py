@@ -14,6 +14,7 @@ import dspy
 from dspy.utils.exceptions import AdapterParseError
 from pydantic import BaseModel, Field, SerializeAsAny
 
+from backend.experts.alternatives import with_solutions
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.experts.microfeedback import Achievement, with_achievements
 from backend.experts.participants import speaker as speaker_of, spoken, with_participants
@@ -96,24 +97,27 @@ PAIR_ACHIEVEMENTS = ("While pairing, \"what they just wrote\" is the line they j
 
 
 @cache
-def _assistant(canvas: bool = False, shared: bool = False, celebrate: bool = False) -> Assistant:
-    """The assistant's signature: with the code canvas, with invited participants, and (pairing) with microfeedback."""
+def _assistant(canvas: bool = False, shared: bool = False, celebrate: bool = False, solutions: bool = False) -> Assistant:
+    """The assistant's signature: with the code canvas, with invited participants, (pairing) with microfeedback, and
+    (Allow alternatives) with the other accepted solutions."""
     sig, step = (CodeAssistCanvasSig, CanvasStep) if canvas else (CodeAssistSig, AssistStep)
     sig = with_participants(sig, step, SHARED_KEYBOARD) if shared else sig
-    return Assistant(with_achievements(sig, PAIR_ACHIEVEMENTS) if celebrate else sig)
+    sig = with_achievements(sig, PAIR_ACHIEVEMENTS) if celebrate else sig
+    return Assistant(with_solutions(sig) if solutions else sig)
 
 
 def _ask(scope: str, canvas: bool, shared: bool, celebrate: bool, inputs: dict):
     """One turn from the model, re-asked on a response that can't be read. Microfeedback is a bonus, never worth the
     turn: when the answer still can't be read with achievements, it is asked once more without them."""
+    solutions = (True,) if "alternatives" in inputs else ()
     try:
-        return retry_on_parse_error(lambda: _assistant(canvas, shared, celebrate)(scope=scope, **inputs), label="code_assist")
+        return retry_on_parse_error(lambda: _assistant(canvas, shared, celebrate, *solutions)(scope=scope, **inputs), label="code_assist")
     except AdapterParseError:
         if not celebrate:
             raise
         log.warning("code_assist: unreadable with achievements; asking again without them")
         plain = {k: v for k, v in inputs.items() if k not in ("achieved", "visual")}
-        return retry_on_parse_error(lambda: _assistant(canvas, shared, False)(scope=scope, **plain), label="code_assist")
+        return retry_on_parse_error(lambda: _assistant(canvas, shared, False, *solutions)(scope=scope, **plain), label="code_assist")
 
 
 def _clean(text) -> str:

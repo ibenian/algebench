@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blockAlternatives, codeAlternatives, pseudocodeAlternatives, pseudocodeGroup, pseudocodeRegion } from './code-alternatives.ts';
+import { blockAlternatives, codeAlternatives, pseudocodeAlternatives, pseudocodeGroup, pseudocodeParts, pseudocodeRegion, wholePseudocodeAlternatives } from './code-alternatives.ts';
 import type { CodeFile } from './types/lesson.js';
 
 const lesson = JSON.parse(readFileSync(new URL('../scenes/draft/interview-questions-2026.json', import.meta.url), 'utf8')) as {codeFiles: CodeFile[]};
@@ -82,4 +82,27 @@ test('code that is not one whole solution has none', () => {
     assert.equal(codeAlternatives(lesson.codeFiles, {...lru, from: lru.from + 5, to: lru.from + 9}), null, 'one method');
     const mine = pseudo('course-schedule', 'Function Find-Order(n):\n    A');
     assert.equal(codeAlternatives([...lesson.codeFiles, mine], {file: mine.id, from: 1, to: 2}), null, 'pseudocode has its own');
+});
+
+test('each solution carries its program, with its helpers, for when it has no pseudocode', () => {
+    const mine = pseudo('course-schedule', 'Function Find-Order(n):\n    A'), g = pseudocodeGroup([...lesson.codeFiles, mine], all(mine), true)!;
+    assert.ok(g.others.length === 3 && g.others.every(o => o.code === '' && o.program!.startsWith(`def ${o.name}(`)));
+});
+
+test('pseudocode that holds two of the solutions, taken whole, accepts no other', () => {
+    const topo = {id: 'topo', path: 'topo.py', language: 'python', source: 'def topo_kahn(g):\n    return 1\n\ndef topo_dfs(g):\n    return 2',
+        alternatives: [{title: 'Order', members: [{function: 'topo_kahn', label: 'Kahn'}, {function: 'topo_dfs', label: 'DFS'}]}]} as unknown as CodeFile;
+    const told = {id: 'topo~pseudo', path: 'topo.pseudo', language: 'pseudocode', source: 'Function Topo-Kahn(g):\n    Return 1\n\nFunction Topo-Dfs(g):\n    Return 2'} as CodeFile;
+    const files = [topo, told];
+    assert.ok(pseudocodeAlternatives(files, all(told)), 'side by side still opens');
+    assert.equal(wholePseudocodeAlternatives(files, all(told)), null);
+    assert.deepEqual(wholePseudocodeAlternatives(files, {file: told, from: 4, to: 5})!.others.map(o => o.name), ['topo_kahn']);
+});
+
+test('a regenerated pseudocode\'s parts are matched to the old ones: the whole, and each function', () => {
+    const topo = {id: 'topo', path: 'topo.py', language: 'python', source: 'def topo_kahn(g):\n    return 1\n\ndef topo_dfs(g):\n    return 2'} as CodeFile;
+    const text = (source: string) => ({id: 'topo~pseudo', path: 'topo.pseudo', language: 'pseudocode', source}) as CodeFile;
+    const parts = pseudocodeParts(topo, text('Function Topo-Kahn(g):\n    Return 1\nFunction Topo-Dfs(g):\n    Return 2'),
+        text('// Kahn first\nFunction Topo-Kahn(g):\n    x ← 1\n    Return x\nFunction Topo-Dfs(g):\n    Return 2'));
+    assert.deepEqual(parts, [{was: {from: 1, to: 4}, now: {from: 1, to: 6}}, {was: {from: 1, to: 2}, now: {from: 2, to: 4}}, {was: {from: 3, to: 4}, now: {from: 5, to: 6}}]);
 });

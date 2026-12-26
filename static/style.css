@@ -6168,6 +6168,16 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 .code-pseudo-generate:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-color) 24%, transparent); }
 .code-pseudo-generate:disabled { cursor: progress; opacity: .7; }
 .code-pseudo-empty-status { display: flex; align-items: center; gap: 8px; min-height: 1.4em; font-size: .9em; opacity: .8; }
+/* Regenerate: under the title, over the pseudocode it is about, which stays until a new one is ready. */
+.code-pseudo-regen { display: grid; gap: 6px; padding: 8px 10px; border-block: 1px solid var(--border-color); background: color-mix(in srgb, var(--accent-color) 6%, transparent); font: 12px/1.4 system-ui, sans-serif; color: var(--text-color); }
+.code-pseudo-regen[hidden] { display: none; }
+.code-pseudo-regen-ask { width: 100%; box-sizing: border-box; resize: vertical; padding: 5px 7px; font: inherit; color: var(--text-color); background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 6px; }
+.code-pseudo-regen-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.code-pseudo-regen-row .code-pseudo-empty-status { flex: 1 1 20ch; }
+.code-pseudo-regen-close { color: var(--text-color); background: transparent; border-color: var(--border-color); }
+.code-pseudo-empty-status.failed { opacity: 1; color: #f0a35e; }
+.code-pseudo-regen-btn.busy { opacity: 1; color: var(--accent-color); }
+.code-pseudo-discard:disabled { opacity: .3; cursor: default; }
 .code-typealong-btn[hidden] { display: none; }
 /* Font size, fullscreen and settings stay on one line together when the title bar's tools wrap. */
 /* The tools' second row, always its own line, at the right: the pseudocode controls, then the view's. */
@@ -6974,6 +6984,11 @@ body:has(.push-array) #legend { display: none; }
 .cp-total.done { background: radial-gradient(closest-side, var(--panel-bg) 76%, transparent 78%), conic-gradient(#e3b04f 360deg, #e3b04f 0); box-shadow: 0 0 12px #e3b04f88; }
 .cp-tools { display: flex; gap: 6px; flex-wrap: wrap; }
 .code-practice:not(.open) .cp-tools, .code-practice:not(.open) .cp-body { display: none; }
+/* Allow alternatives: the other solutions' pseudocode being written, or why it wasn't. */
+.cp-pseudo-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 10px; border-radius: 8px; font: 12px/1.4 system-ui, sans-serif; color: var(--text-color); background: color-mix(in srgb, var(--accent-color) 10%, transparent); }
+.cp-pseudo-status[hidden] { display: none; }
+.cp-pseudo-status > span { flex: 1 1 24ch; }
+.cp-pseudo-status.failed { background: color-mix(in srgb, #f0a35e 16%, transparent); }
 .cp-tool { min-height: 30px; padding: 5px 10px; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 10px; color: var(--text-color);
     font-size: 0.76em; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, border-color .15s, transform .15s; }
 .cp-tool:hover { background: var(--btn-bg); border-color: color-mix(in srgb, var(--accent-color) 30%, transparent); transform: translateY(-1px); }

@@ -9,6 +9,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.alternatives import MAX_ALTERNATIVES, Alternative
 from backend.experts.microfeedback import MAX_ACHIEVED, Achieved, VisualContext
 from backend.live_names import SessionContext
 from backend.experts.participants import MAX_STYLE, Participants
@@ -32,6 +33,10 @@ class CodeAssistRequest(SessionContext):
     #: The reference code, and the line number its first line has in the file.
     expected: str = Field(min_length=1, max_length=MAX_CODE_CHARS)
     first_line: int = Field(default=1, ge=1)
+    #: Allow alternatives: the other solutions accepted beside ``expected``; help follows the one that is theirs.
+    alternatives: list[Alternative] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
+    #: The one theirs was last recognised as: an alternative's id, "expected", or empty while none was.
+    solution: str = Field(default="", max_length=300)
     section: Optional[PracticeSection] = None
     typed: str = Field(default="", max_length=MAX_CODE_CHARS)
     #: The coach's open remarks on the typed code (its line notes), numbered as in ``typed``.

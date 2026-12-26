@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 
+from backend.experts.alternatives import follow
 from backend.experts.handlers.code_assist.handler import render_inputs as assist_inputs
 from backend.experts.handlers.code_assist.models import CodeAssistRequest
 from backend.experts.handlers.code_practice.handler import _numbered
@@ -74,16 +75,17 @@ def _with(inputs: dict, req: CodeQuizRequest, key: str) -> tuple[dict, set[str] 
 
 @register_handler("code_quiz", request_model=CodeQuizRequest, speaks=True)
 def code_quiz(req: CodeQuizRequest) -> dict:
+    req, solutions = follow(req, _numbered)   # Allow alternatives: from here `expected` is the solution that is theirs
     if req.mode == "grade":
         if req.kind == "answer" and not req.answer.strip():
             return {"reason": NO_ANSWER}
-        inputs, speakers = _with(grade_inputs(req), req, "question")
+        inputs, speakers = _with({**grade_inputs(req), **solutions}, req, "question")
         out = grade_answer(editor_text=req.typed, speakers=speakers, **inputs)
         if out.error:
             return {"reason": out.error}
         log.info("%s graded: %s", LOG_TAG, out.verdict)
         return {"result": out.model_dump(exclude={"error"})}
-    inputs, speakers = _with(ask_inputs(req), req, "request")
+    inputs, speakers = _with({**ask_inputs(req), **solutions}, req, "request")
     out = ask_question(editor_text=req.typed, speakers=speakers, **inputs)
     if out.error:
         return {"reason": out.error}
