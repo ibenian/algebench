@@ -27,13 +27,13 @@ def test_inputs_cover_the_signature_and_list_targets_and_frames():
 
 
 def test_beats_point_only_at_listed_refs_and_move_only_within_the_run(monkeypatch):
-    raw = [PresentStep(say="Look at `this` cell.", target="nums[2]", mark="circle", frame=1),
+    raw = [PresentStep(say="Look at `this` cell.", title="The `third` cell", target="nums[2]", mark="circle", frame=1),
            PresentStep(say="And this.", target="nums[9]", mark="zap", frame=7),
            PresentStep(say="  ", target="nums[2]")]
     monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     out = h.scene_present(_req())["result"]["steps"]
-    blank = {"part": "", "write": "", "write_near": "", "erase": False, "arrow_to": "", "arrow_from": "", "arrow_kind": "arrow", "slider": "", "slider_to": None, "board": [], "erase_notes": [], "erase_draw": [], "together": [], "draw": None, "color": "", "spotlight": False, "write_side": "", "animate": ""}
-    assert out == [{"say": "Look at this cell.", "target": "nums[2]", "mark": "circle", "frame": 1, **blank},
+    blank = {"title": "", "part": "", "write": "", "write_near": "", "erase": False, "arrow_to": "", "arrow_from": "", "arrow_kind": "arrow", "slider": "", "slider_to": None, "board": [], "erase_notes": [], "erase_draw": [], "together": [], "draw": None, "color": "", "spotlight": False, "write_side": "", "animate": ""}
+    assert out == [{"say": "Look at this cell.", "target": "nums[2]", "mark": "circle", "frame": 1, **blank, "title": "The third cell"},
                    {"say": "And this.", "target": "", "mark": "point", "frame": -1, **blank}]
 
 

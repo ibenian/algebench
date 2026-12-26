@@ -340,7 +340,7 @@ def clean_steps(raw, refs: set[str], frames: int, left=None, problems: list[str]
                 links[e.id] = (e.start, e.end) if e.start else (e.near,) if e.near else tuple(e.around) or (e.group,)
         target = _target_ref(s.target, refs, written, drawn)
         together = [t for t in dict.fromkeys(_target_ref(v, refs, written, drawn) for v in (s.together or [])[:12]) if t and t != target] if target else []
-        out.append(step(**by(s), say=_clean(s.say), target=target, part=_part(s.part, target, drawn),
+        out.append(step(**by(s), say=_clean(s.say), title=_clean(s.title), target=target, part=_part(s.part, target, drawn),
                                mark=s.mark if s.mark in MARKS else "point",
                                spotlight=bool(s.spotlight) and bool(target) and s.mark in MARKS and s.mark != "point",
                                frame=frame if 0 <= frame < frames else -1,

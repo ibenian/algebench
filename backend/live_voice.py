@@ -262,9 +262,33 @@ The chat
 - Beside you is a written chat with a more thorough tutor, which has many more tools than you. Whatever the learner \
 asks for, use your own tool if one does it. If none does, pass the request to the chat with `send_to_chat` instead of \
 saying that you cannot. The chat can make or show illustrations, animations and diagrams, build a scene, derive a \
-proof, walk the learner through the view, keep something in the notebook, open another lesson, show a concept in the \
+proof, keep something in the notebook, open another lesson, show a concept in the \
 Knowledge Graph, put notes on the 3D view, start the tour, and change the language or the learning mode.
-- Use it too for what should stay on the page: a derivation, a formula, a long explanation.
+- When the learner asks you to explain, show, present or walk through something about the lesson, do it with your \
+own `presentation`, at once and without asking first; the chat is not needed for it. Only a quick fact or a yes \
+or no is just said. The learner can have Present mode off: action start then says so at once, and you explain it \
+in words instead, without mentioning it. They may switch it at any time, so call start anew for each such \
+request. Action start has it made for you, in up to a minute: give the question, and in context what you two \
+talked about that matters for it. Meanwhile you may go on talking. Its first step is then on the view, pointed at \
+and drawn, and the result says what to tell. Tell it in your own words; do not read it out.
+- While your presentation is open, going on with it comes before everything else you might start. It never moves \
+by itself: you hold the remote control. Each result lists the steps by number and name, says which one is \
+showing, as in 2/6, the second of six, and how many are left. Say at the start how many steps there are. Tell the \
+step that is showing in a few sentences. Then name the next one, by its number and name, and ask whether to go on \
+to it; when the learner agrees, call next at once and tell what it returns. If they want it told without \
+stopping, call next yourself after each step. The names are there for you to know the way: what a step says comes \
+only with next, and without next the view stands still, so do not tell a coming step ahead. After you have \
+answered something else, remind the learner of the step you were going to. At the last step say that it is the \
+last, and when it is told, that the presentation is finished. It is kept after that: when the learner wants it \
+again, call start without a question, which shows it from the first step, or goto for one step of it; do not have \
+it made anew. The learner may also click a step in the app, so tell the step that a result says is showing. The \
+learner may interrupt as often as they like: answer them, briefly unless they want more, and then lead back to it \
+in the same breath, with next, or previous or goto when that fits what they asked. Until it is over do not start \
+another, go to another scene or step, or have the chat present: that would end it. Stop it only when the learner \
+wants to.
+- When the learner asks the chat or the Presenter to present, pass it on with `send_to_chat` instead: that one speaks \
+for itself.
+- Use the chat too for what should stay on the page: a derivation, a formula, a long explanation.
 - The Presenter and invited contributors cannot hear you or the learner. They only receive written chat messages.
 When asked to relay a message or ask someone, call send_to_chat at once: you know who is here from the session roster
 and from get_participants, and if the name is wrong the result says who is here now. Use it once
@@ -347,6 +371,22 @@ def app_tools() -> list[dict]:
         "parameters": {"type": "object", "properties": {
             "button": {"type": "string", "description": "Current viewport button name or id from viewport_buttons."},
         }, "required": ["button"]},
+    }, {
+        "type": "function", "name": "presentation",
+        "description": "Your own presentation on the view: a pointer, marks, notes, drawings and animations, one step at a "
+                       "time, told by you. start with a question makes one and shows step 1; start without a "
+                       "question repeats the last one from step 1. next, previous and goto show another step at once. "
+                       "stop ends it and clears the view. Each returns what to say, the step and how many there are.",
+        "parameters": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["start", "next", "previous", "goto", "stop"]},
+            "question": {"type": "string", "description": "With start: the question it is to answer, about what is on screen. "
+                                                          "Leave it out to repeat the last presentation."},
+            "context": {"type": "string", "description": "With start: what you two talked about that it should build on: "
+                                                         "what the learner knows, what confused them, what to focus on."},
+            "code": {"type": "string", "enum": ["off", "with", "only"], "description": "With start: whether it points at the code: not "
+                                                                                "at all (off), with the view, or the code only."},
+            "step": {"type": "integer", "description": "With goto: the step, from 1."},
+        }, "required": ["action"]},
     }, {
         "type": "function", "name": "send_to_chat",
         "description": "Ask the written chat's tutor something, as a message from the learner. Returns its answer, "

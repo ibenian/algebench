@@ -83,6 +83,8 @@ class PresentStep(BaseModel):
 
     say: str = Field(description="what you say at this beat: one or two short spoken sentences, first person, plain "
                                  "words (no markdown, no code blocks)")
+    title: str = Field(default="", description="the beat's heading in a list of the beats, never spoken: two to five "
+                                               "words naming what it is about, in the language of `say`, plain text")
     target: str = Field(default="", description="the ref of what you point at while saying it, copied exactly from "
                                                 "`targets`, or `note:<a note you wrote earlier, exactly as written>`; "
                                                 "empty to point at nothing")

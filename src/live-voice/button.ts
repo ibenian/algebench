@@ -7,7 +7,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  */
 import { Calls } from '/live-voice/calls.js';
 import { SILENCE_END, signOff } from '/live-voice/farewell.js';
-import { presenting } from '/presenter.js';
+import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
 import { setLiveVoiceName, voiceRoster } from '/participants.js';
 import { characterField } from '/invite-ui.js';
@@ -138,6 +138,13 @@ export function setupLiveVoice(): void {
     const talk = el('details', 'live-told'), talkList = el('div', 'live-told-list live-talk');
     talk.open = talk.hidden = true;
     talk.append(el('summary', '', 'Conversation'), talkList);
+    // Its last presentation, step by step: kept when it is over, and shown again from any step.
+    const show = el('details', 'live-told'), showTitle = el('summary', ''), showList = el('ol', 'live-steps');
+    const again = el('button', 'invite-go', 'Replay from the start');
+    again.type = 'button';
+    again.title = 'Show the presentation again from its first step. Ask the live voice to repeat it to hear it too.';
+    show.open = show.hidden = true;
+    show.append(showTitle, showList, again);
     // Beside them, always in sight: what it is doing, the last picture it was sent and the last status it read.
     const side = el('aside', 'live-side'), sideState = el('div', 'live-side-state');
     const seen = el('section', ''), seenWhen = el('div', 'live-side-when'), seenImg = new Image();
@@ -149,9 +156,9 @@ export function setupLiveVoice(): void {
     read.append(readHead, readWhen, readText);
     side.append(sideState, seen, read);
     function clearSide(): void { side.hidden = seen.hidden = read.hidden = true; paintWide(); }
-    const paintWide = () => { pop.classList.toggle('wide', !side.hidden || told.open || past.open || (talk.open && !talk.hidden)); };
-    for (const d of [talk, told, past]) d.addEventListener('toggle', paintWide);
-    body.append(status, charRow, field, talk, past, told, actions);
+    const paintWide = () => { pop.classList.toggle('wide', !side.hidden || told.open || past.open || (talk.open && !talk.hidden) || (show.open && !show.hidden)); };
+    for (const d of [show, talk, told, past]) d.addEventListener('toggle', paintWide);
+    body.append(status, charRow, field, show, talk, past, told, actions);
     // It stays on screen until this is pressed, or Escape: the conversation is read while working on the lesson.
     const shut = el('button', 'plan-head-btn');
     shut.type = 'button';
@@ -264,6 +271,42 @@ export function setupLiveVoice(): void {
         // Kept at the newest, unless the learner scrolled up to read.
         if (atEnd) talkList.scrollTop = talkList.scrollHeight;
     }
+    function goToStep(n: number): void {
+        if (focusTarget() === 'typealong') { status.textContent = 'Close Type Along first: it covers the view.'; return; }
+        ownStep(n).catch((e: unknown) => { status.textContent = e instanceof Error ? e.message : String(e); });
+    }
+    let shownSteps = '';
+    function showSteps(): void {
+        const p = ownKept();
+        show.hidden = !p;
+        if (p) {
+            const of = p.steps.length;
+            showTitle.textContent = `Presentation · ${p.at ? `step ${p.at} of ${of} · ${p.steps[p.at - 1]!.title}` : `${of} ${of === 1 ? 'step' : 'steps'}, over`}`;
+            showTitle.title = p.question;
+            const key = JSON.stringify(p.steps);
+            if (key !== shownSteps) {
+                shownSteps = key;
+                showList.replaceChildren(...p.steps.map((s, i) => {
+                    const item = el('li', ''), go = el('button', 'live-step');
+                    go.type = 'button';
+                    go.title = `Show step ${i + 1}`;
+                    go.append(el('span', 'live-step-no', String(i + 1)), el('span', 'live-step-title', s.title));
+                    go.addEventListener('click', () => { goToStep(i + 1); });
+                    item.append(go, el('div', 'live-step-say', s.say));
+                    return item;
+                }));
+            }
+            [...showList.children].forEach((item, i) => {
+                if (i + 1 === p.at) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
+            });
+            const now = showList.children[p.at - 1] as HTMLElement | undefined;
+            // Scrolled within the list alone.
+            if (now) showList.scrollTop += now.getBoundingClientRect().top - showList.getBoundingClientRect().top - 30;
+        }
+        paintWide();
+    }
+    again.addEventListener('click', () => { goToStep(1); });
+    window.addEventListener(OWN_EVENT, () => { showSteps(); paint(); });
     forget.addEventListener('click', () => {
         deleteMemory(pastLesson());
         if (state !== 'idle') {
@@ -341,7 +384,7 @@ export function setupLiveVoice(): void {
         e.stopPropagation();
         if (!pop.hidden) { close(); return; }
         open(state === 'idle' ? 'Not connected' : undefined);
-        if (talk.hidden) past.open = true; else talk.open = true;
+        if (!talk.hidden) talk.open = true; else if (show.hidden) past.open = true;
     });
     chip.append(history);
 
@@ -498,6 +541,7 @@ export function setupLiveVoice(): void {
             if (!changing) {
                 muted = false;
                 calls.end(reason);
+                endOwn(false);   // nobody is left to tell it
                 remember();
                 showTalk();
                 transcript.clear();
@@ -646,6 +690,14 @@ export function setupLiveVoice(): void {
             greeted = { name: '', at: 0 };
             return { recipient: args.recipient, sent_to_chat: true, already_sent: true, wait_for_learner: true };
         };
+        // An open presentation comes first: whatever else was done meanwhile, its result leads back to it.
+        for (const [name, run] of Object.entries(tools)) if (name !== 'presentation') {
+            tools[name] = async args => {
+                const result = await run(args), open = ownOpen();
+                return open && result && typeof result === 'object'
+                    ? { ...result, your_presentation: { step: `${open.step}/${open.of_steps}`, steps_left: open.of_steps - open.step, still_open: true, next: open.step < open.of_steps ? `It is not over. Answer the learner, then remind them of step ${ownKept()?.steps[open.step]?.title ?? ''} (${open.step + 1}/${open.of_steps}) and ask whether to go on to it: presentation, action next.` : 'It is at its last step. Answer the learner, then finish it: presentation, action next.' } } : result;
+            };
+        }
         void client.start();
     }
 
@@ -679,7 +731,7 @@ export function setupLiveVoice(): void {
             : `${doing} · press to change the voice or character`;
         mute.hidden = state !== 'live';
         end.hidden = !on;
-        history.hidden = !on && !(rows.length || transcript.log().length || loadMemory(lessonId()));
+        history.hidden = !on && !(ownKept() || rows.length || transcript.log().length || loadMemory(lessonId()));
         showTalk();
         const icon = muted ? 'off' : 'on';
         if (mute.dataset.icon !== icon) {
@@ -699,6 +751,7 @@ export function setupLiveVoice(): void {
         pop.hidden = false;
         panel.setCollapsed(false);
         showPast();
+        showSteps();
         paint();
         talkList.scrollTop = talkList.scrollHeight;
         fit();
@@ -716,7 +769,7 @@ export function setupLiveVoice(): void {
     }
     new ResizeObserver(fit).observe(pop);
     window.addEventListener('resize', fit);
-    for (const d of [talk, told, past]) d.addEventListener('toggle', fit);
+    for (const d of [show, talk, told, past]) d.addEventListener('toggle', fit);
     function close(): void { charField.close(); pop.hidden = true; }
 
     const stop = () => { changing = false; void client.stop(); };

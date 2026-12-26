@@ -8420,6 +8420,18 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .live-side-when { opacity: .6; font-size: 11px; font-variant-numeric: tabular-nums; }
 .live-side img { display: block; width: 100%; max-height: 300px; object-fit: contain; object-position: left top; margin-top: 4px; border-radius: 7px; }
 .live-side pre { margin: 4px 0 0; font: 10.5px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+/* The live voice's presentation: its steps by number and title, the one showing with its words. */
+.live-steps { list-style: none; margin: 6px 0; padding: 0; max-height: 34vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.live-steps li { border-radius: 7px; flex-shrink: 0; }
+.live-step { display: flex; gap: 8px; width: 100%; padding: 4px 8px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.live-step:hover { background: color-mix(in srgb, var(--text-color) 7%, transparent); }
+.live-step-no { flex: 0 0 1.4em; text-align: right; opacity: .55; font-variant-numeric: tabular-nums; }
+.live-step-title { min-width: 0; overflow-wrap: anywhere; }
+.live-step-say { display: none; padding: 0 8px 6px calc(1.4em + 16px); opacity: .8; user-select: text; }
+.live-steps li[aria-current] { background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
+.live-steps li[aria-current] .live-step-title { font-weight: 700; }
+.live-steps li[aria-current] .live-step-no { opacity: 1; color: var(--accent-color); font-weight: 700; }
+.live-steps li[aria-current] .live-step-say { display: block; }
 /* The conversation as it goes (src/live-voice/button.ts): when, who, what. */
 .live-told-list.live-talk { max-height: 34vh; gap: 6px; padding-right: 4px; user-select: text; }
 .live-line { display: grid; grid-template-columns: 76px 84px 1fr; gap: 8px; line-height: 1.4; }

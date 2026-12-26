@@ -73,6 +73,7 @@ the live client call, with no change in behaviour.
 | `navigate_to` | Go to a scene and step |
 | `set_sliders` | Move sliders |
 | `set_3d_camera` | Move the viewport's camera (never a plain "camera": the model takes that for the learner's own, and says it cannot see) |
+| `presentation` (new) | The live voice's own presentation, a step at a time (below) |
 | `send_to_chat` (new) | Post to the chat: a visible prompt and an optional hidden one |
 | `get_status` (new) | Read one focused part of the app's state |
 
@@ -261,6 +262,24 @@ to join in with a sentence, and then insisted that the learner had said it. Now 
 with `get_status` section chat (`src/live-voice/unheard.ts`). `send_to_chat` returns when the answer is complete and tells it
 to do so at once; that look returns when the reading aloud is over, and then it may add a sentence, or not. An answer to
 what the learner typed in the chat themselves gives it no such call: a session takes no text, so it reads that when asked.
+
+## Its own presentation
+
+`presentation` is one tool, like a remote control: `start`, `next`, `previous`, `goto`, `stop`. `start` takes a question
+and what was talked about, has the `scene_present` expert make the beats the chat's presenter plays, and shows the first.
+A step's marks, notes, drawings, sliders and animation begin as the tool is called; its result carries the words, which
+the voice tells in its own way (`ownPresentation`, `ownStep` in `src/presenter.ts`). Nothing is spoken by the app and nothing moves by
+itself, so there is nothing to synchronise and the learner can interrupt at any point. Asked to explain something, the voice presents it when Present mode (the
+switch beside the chat) is on; when it is off `start` shows nothing and says to explain in words. Each result says where it is (`2/6`), how
+many steps are left and what they are called, but not what the others say: with that it told the rest without `next`.
+After each step the voice names the next and asks whether to go on, and it says which is the last.
+While it is open it comes first: every other tool's result says that it waits and at
+which step, and `start` refuses until it is stopped. Going back wipes the view and
+shows the steps before it at once. There is one at a time: another scene or step, Esc, a presentation
+from the chat or the end of the call ends it. The last one is kept until another is made or the page is reloaded: the
+popup lists its steps (each beat's `title`), a click shows one again, and `start` without a question repeats it. The
+model gets no word of a click; it reads which step is showing in its next tool result. The chat's own presentations are as they were: spoken by the app, with the
+live voice silent meanwhile.
 
 Who is in the session is a tool of its own, `get_participants`; `send_to_chat` to a name that is not there answers with
 who is, so passing on a message needs no look first.

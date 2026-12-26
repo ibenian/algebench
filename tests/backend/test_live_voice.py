@@ -223,13 +223,17 @@ def test_the_app_session_is_for_this_machine_with_the_flag(calls):
 def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     tools = live_voice.app_tools()
     names = [t["name"] for t in tools]
-    assert names == ["navigate_to", "set_sliders", "set_3d_camera", "press_viewport_button", "send_to_chat", "get_status", "get_participants", "look", "zoom_picture", "confirm_picture"]
+    assert names == ["navigate_to", "set_sliders", "set_3d_camera", "press_viewport_button", "presentation", "send_to_chat", "get_status", "get_participants", "look", "zoom_picture", "confirm_picture"]
 
     chat = next(t for t in tools if t["name"] == "send_to_chat")
     assert "recipient" in chat["parameters"]["properties"]
     assert chat["parameters"]["required"] == ["prompt"]
     assert "cannot hear you" in live_voice.APP_INSTRUCTION
     assert "use your own tool if one does it. If none does, pass the request to the chat" in live_voice.APP_INSTRUCTION
+    show = next(t for t in tools if t["name"] == "presentation")["parameters"]
+    assert show["properties"]["action"]["enum"] == ["start", "next", "previous", "goto", "stop"]
+    assert show["required"] == ["action"]
+    assert "repeat the last" in show["properties"]["question"]["description"]
     view = next(t for t in tools if t["name"] == "set_3d_camera")
     assert view["parameters"]["properties"]["angle_lock"]["enum"] == ["on", "off", "toggle"]
     # A plain camera is to the model the learner's own: it then says that it cannot see through it.

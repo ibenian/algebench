@@ -20,7 +20,8 @@
  * delivery mode, its line tagged with its name in the chat.
  */
 import { state } from '/state.js';
-import { invokeExpert } from '/expert-client.js';
+import { lessonId } from '/lesson-id.js';
+import { ExpertError, invokeExpert } from '/expert-client.js';
 import { compileExpr, evalExpr } from '/expr.js';
 import { setSliderValue } from '/sliders.js';
 import { navigateTo } from '/scene-loader.js';
@@ -51,7 +52,9 @@ import { esc, mathHtml, strayMath } from '/presenter-math.js';
 import { attributed, forExpert, liveContext, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
 import type { Katex } from '/presenter-math.js';
 
-interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
+interface Beat { say: string;
+    /** Its heading in a list of the beats. */
+    title?: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
     slider?: string; slider_to?: number | null; board?: string[]; erase_notes?: string[]; erase_draw?: string[]; together?: string[]; color?: string; draw?: Drawing | null;
     /** Animation Presentation: what an animation plays at this beat (structure/animation-present.ts); empty for none. */
     animate?: string;
@@ -469,7 +472,9 @@ function paintPointer() {
         t.style.transform = `translate(${p.x - pos.x}px, ${p.y - pos.y}px)`;
     });
 }
-const sleep = (ms: number) => new Promise<void>(res => window.setTimeout(res, ms));
+/** The live voice's own presentation (below) catches up: strokes, typing and pauses take no time. */
+let hurry = false;
+const sleep = (ms: number) => hurry ? Promise.resolve() : new Promise<void>(res => window.setTimeout(res, ms));
 class Stopped extends Error {}
 let run = 0;
 // Ends the wait for a walk-through still being fetched, when it is stopped before its first beat.
@@ -479,7 +484,7 @@ const alive = (r: number) => { if (r !== run) throw new Stopped(); };
 /** Glide to (x, y): eased, quicker for short hops, as a hand moves. */
 async function glide(x: number, y: number, r: number, ms?: number) {
     showPointer();
-    const from = {...pos}, d = Math.hypot(x - from.x, y - from.y), dur = ms ?? Math.min(900, 250 + d * .9);
+    const from = {...pos}, d = Math.hypot(x - from.x, y - from.y), dur = hurry ? 1 : ms ?? Math.min(900, 250 + d * .9);
     const t0 = performance.now();
     for (;;) {
         alive(r);
@@ -501,6 +506,7 @@ const nextFrame = () => new Promise<void>(res => { requestAnimationFrame(() => r
 async function followStroke(at: (k: number) => Point | null, length: number, ms: number, reveal: (k: number) => void, r: number, live: () => boolean = () => true): Promise<boolean> {
     const start = at(0), ahead = at(Math.min(1, 6 / Math.max(6, length)));
     if (!start || !ahead) return true;
+    if (hurry) { reveal(1);return true; }
     showPointer();
     const m = strokeMotion({...pos}, start, ahead, length, ms), t0 = performance.now();
     for (;;) {
@@ -809,7 +815,7 @@ const takeHand = createHand();
  * stays, following the target as the view moves, until the next beat.
  */
 async function holdOn(ref: string, mark: Beat['mark'], r: number, until: Promise<void>, color = '', part = '', arrowShows = false) {
-    let done = false;void until.then(() => { done = true; });
+    let done = false;until.then(() => { done = true; }, () => undefined);   // stopped: `alive` below throws for it
     holding = true;
     try { await holdPointer(ref, mark, r, () => done, color, part, arrowShows); } finally { holding = false;hoverOn = null; }
 }
@@ -877,7 +883,7 @@ async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () 
 /** Move the run to frame `f` as a person would: onto the slider's thumb, press, drag along the track, release. */
 async function dragSliderTo(f: number, r: number) {
     const s = playbackSlider(), from = s ? sliderPoint(s.value) : null, to = sliderPoint(f);
-    if (!s || !from || !to) { if (s) setSliderValue(s.id, f);return; }
+    if (!s || !from || !to || hurry) { if (s) setSliderValue(s.id, f);return; }
     window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
     await glide(from.x, from.y, r);
     ensurePointer().classList.add('pressed');await sleep(180);
@@ -1807,7 +1813,7 @@ async function eraseSketch(ids: string[], r: number) {
                 const x0 = tl.x - pad, x1 = br.x + pad, y0 = tl.y - pad, h = br.y - tl.y + 2 * pad;
                 await glide(x0, y0, r, 220);
                 // Back and forth, a little lower each pass, as an eraser goes over a mark.
-                const passes = 5, dur = 650, t0 = performance.now();
+                const passes = 5, dur = hurry ? 1 : 650, t0 = performance.now();
                 for (;;) {
                     alive(r);
                     const t = Math.min(1, (performance.now() - t0) / dur), u = t * passes, leg = Math.floor(u), f = u - leg;
@@ -1883,7 +1889,7 @@ async function sendToBoard(note: HTMLElement, r: number) {
     note.style.transition = 'left .65s cubic-bezier(.4, 0, .2, 1), top .65s cubic-bezier(.4, 0, .2, 1), opacity .3s, transform .3s';
     note.style.left = `${slot.x}px`;note.style.top = `${slot.y}px`;
     const t0 = performance.now();
-    while (performance.now() - t0 < 700) {
+    while (!hurry && performance.now() - t0 < 700) {
         alive(r);
         for (const redraw of arrowsFrom.get(note) ?? []) redraw();
         await new Promise(res => requestAnimationFrame(res));
@@ -1899,7 +1905,7 @@ async function dragParamTo(id: string, value: number, r: number) {
     const s = state.sceneSliders[id] as unknown as {value: number; min: number; max: number; step?: number} | undefined;
     if (!s) return;
     const to = Math.max(s.min, Math.min(s.max, value)), from = Number(s.value), input = paramInput(id);
-    if (!input || s.max <= s.min) { setSliderValue(id, to);return; }
+    if (!input || s.max <= s.min || hurry) { setSliderValue(id, to);return; }
     const thumb = 14, at = (v: number) => { const rr = input.getBoundingClientRect(), t = (v - s.min) / (s.max - s.min);return {x: rr.left + thumb / 2 + t * (rr.width - thumb), y: rr.top + rr.height / 2}; };
     const start = at(from);
     await glide(start.x, start.y, r);
@@ -1981,6 +1987,10 @@ function describeView(question: string, codeMode: CodeMode = 'off', structureMod
         ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})};
 }
 
+/** What is asked of the expert, with the code and the diagram as the learner has them set and open. */
+const viewFor = (question: string, code: CodeMode, structure: CodeMode) => structureFullscreen() ? describeView(question, code === 'off' ? 'off' : 'with', 'only')
+    : describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode, structure);
+
 /** The open file's structure diagram, as targets: each shape, element, link, pointer and range that shows. */
 function structTargets(): Target[] {
     const s = structureForPresenter(), path = codeView()?.file.path ?? '';
@@ -2045,7 +2055,8 @@ function frameState(row: Record<string, unknown> | undefined, caption: string, w
 }
 
 let playing = false, narratingRun = 0;
-export const presenting = () => playing;
+/** The chat's walk-through is under way, or one that narrates: not the live voice's own, which keeps nobody silent. */
+export const presenting = () => playing && !walk;
 /** A walk-through narrating playback is about the state it began at: the learner moving the run ends it. */
 export function stopNarrating() { if (playing && narratingRun === run) stopPresenting(); }
 // The chat message whose walk-through is playing: its speaker shows it, and stops it.
@@ -2093,8 +2104,7 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
     try {
         // Stopped while the walk-through is still being fetched: the wait ends now, and its answer is left unread.
         // The Structure tab fullscreen over the view: the diagram alone (with the code's lines when asked for them).
-        const view = structureFullscreen() ? describeView(question, code === 'off' ? 'off' : 'with', 'only')
-            : describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode, structure);
+        const view = viewFor(question, code, structure);
         const request = invokeExpert('scene_present', view.participants && asked.trim() ? {...view, asked: asked.slice(0, 2000)} : view);
         request.catch(() => {});
         const out = await Promise.race([request, new Promise<never>((_, reject) => { stopFetch = () => reject(new Stopped()); })])
@@ -2131,6 +2141,8 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
 
 /** A walk-through's start: a new run, the pointer's mode on, the lesson's own playback paused (unless it narrates it). */
 function begin(pause = true): number {
+    if (walk) { walk = null;ownChanged(); }
+    hurry = false;   // the live voice's own gives way: one presentation at a time
     const r = ++run;
     for (const o of animations) o.player.stop();   // one left playing by the walk-through before
     playing = true;document.body.classList.add('ai-presenting');
@@ -2144,9 +2156,19 @@ function end(r: number) {
     // What was written and drawn stays, its animation too: the presenter wipes it on a later walk-through when it's done with it.
 }
 
+/** What a beat puts on the view, as words: what it wrote, drew and rubbed out. */
+function shownBy(beat: Beat): string {
+    const wrote = [beat.write, ...(beat.board ?? [])].filter(Boolean);
+    // The shapes by their labels, the links by their ends.
+    const drew = (beat.draw?.elements ?? []).map(e => LINKS.has(e.type) && e.start ? `${e.start} ${e.type === 'line' || e.heads === 'none' ? '-' : e.heads === 'both' ? '<->' : e.heads === 'start' ? '<-' : '->'} ${e.end}` : `${e.type} "${e.label || e.id || ''}"`);
+    const rubbed = beat.erase_draw?.length ? ` [erased: ${beat.erase_draw.join(', ')}]` : '';
+    return rubbed + (wrote.length ? ` [wrote: ${wrote.join(' | ')}]` : '') + (drew.length ? ` [drew: ${drew.join(', ')}]` : '');
+}
+
 /** Play the beats, each line said into `body`; resolves to what was said. */
+/** `unsaid`: only what the beats show; somebody else says them, in their own time (the live voice). */
 /** Play the beats; returns each beat's words with what it wrote, and tells ``onBeat`` the same after each beat. */
-async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (said: string[]) => void, cast: readonly Participant[] = []): Promise<string[]> {
+async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (said: string[]) => void, cast: readonly Participant[] = [], unsaid = false): Promise<string[]> {
     const viewport = state.renderer?.domElement.getBoundingClientRect();
     if (viewport && pos.x < 0) { pos.x = viewport.left + viewport.width / 2;pos.y = viewport.top + viewport.height * .4;paintPointer(); }
     ensurePointer();   // shown as it first moves, not resting in the middle of the view before
@@ -2154,7 +2176,7 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
     // The first beat's voice is fetched while its slider and code are set up.
     // Who says a beat, and in what voice: the presenter (null), or an invited participant as it was configured.
     const who = (b: Beat | undefined) => speakerOf(b?.speaker, cast);
-    if (steps[0]?.say) window.algebenchPrepareSpeech?.(steps[0].say, voiceOf(who(steps[0])));
+    if (steps[0]?.say && !unsaid) window.algebenchPrepareSpeech?.(steps[0].say, voiceOf(who(steps[0])));
     for (const [at, beat] of steps.entries()) {
         alive(r);
         const speaker = who(beat);
@@ -2195,8 +2217,8 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         // voice a moment after it (board lines included), not once it is done: its audio was fetched during the
         // beat before, and the next beat's is asked for now.
         const writes = !!beat.write || !!beat.board?.length;
-        const words = (writes ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run ? speak(beat.say, sayInto, r, voiceOf(speaker)) : undefined);
-        if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1]!.say, voiceOf(who(steps[at + 1])));
+        const words = (writes ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run && !unsaid ? speak(beat.say, sayInto, r, voiceOf(speaker)) : undefined);
+        if (steps[at + 1]?.say && !unsaid) window.algebenchPrepareSpeech?.(steps[at + 1]!.say, voiceOf(who(steps[at + 1])));
         // Kept on the board: a note written earlier slides up there; a line not written yet is written there.
         for (const t of beat.board ?? []) {
             const n = noteByText.get(noteKey(t));
@@ -2231,13 +2253,13 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
                 isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)), fromView || onViewRef(beat.arrow_to),
                 isStruct(fromRef2) || isStruct(beat.arrow_to) || (!!note && isStruct(beat.write_near || beat.target)), [fromRef2, beat.arrow_to]);
         };
-        const both = Promise.all([words, writing]).then(() => undefined);
+        const both = Promise.all([words, writing]).then(() => unsaid ? lingerShown() : undefined);
         // A stop can end the beat before both settle (the mark's wait throws first): their Stopped is expected then.
         both.catch(() => undefined);
         // A target this beat draws is marked once it is drawn, where it ends up (not where it was still being made).
         if ([beat.target, ...(beat.together ?? [])].some(t => t?.startsWith('draw:') && beat.draw?.elements?.some(e => e.id === t.slice(5)))) {
             await sketched;
-            for (let t0 = performance.now(); sketch?.glide && performance.now() - t0 < GLIDE_MS + 100;) await new Promise(res => requestAnimationFrame(res));
+            for (let t0 = performance.now(); !hurry && sketch?.glide && performance.now() - t0 < GLIDE_MS + 100;) await new Promise(res => requestAnimationFrame(res));
         }
         const marked = beat.together?.length ? [beat.target, ...beat.together].join('\n') : beat.target;
         // Its arrow, drawn now, starts or ends at the target: that shows it, without pointing at its middle first.
@@ -2246,12 +2268,8 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         else await both;
         alive(r);
         // An animation at this beat: played over the view, its steps said here as beats are, once the beat's own words are.
-        if (beat.animate?.trim()) await animateBeat(beat, body, r, speaker);
-        const wrote = [beat.write, ...(beat.board ?? [])].filter(Boolean);
-        // What it drew, as words: the shapes by their labels, the links by their ends.
-        const drew = (beat.draw?.elements ?? []).map(e => LINKS.has(e.type) && e.start ? `${e.start} ${e.type === 'line' || e.heads === 'none' ? '-' : e.heads === 'both' ? '<->' : e.heads === 'start' ? '<-' : '->'} ${e.end}` : `${e.type} "${e.label || e.id || ''}"`);
-        const rubbed = beat.erase_draw?.length ? ` [erased: ${beat.erase_draw.join(', ')}]` : '';
-        said.push(attributed(beat.say, speaker) + rubbed + (wrote.length ? ` [wrote: ${wrote.join(' | ')}]` : '') + (drew.length ? ` [drew: ${drew.join(', ')}]` : ''));
+        if (beat.animate?.trim() && !unsaid) await animateBeat(beat, body, r, speaker);
+        said.push(attributed(beat.say, speaker) + shownBy(beat));
         onBeat?.([...said]);
         await sleep(250);
     }
@@ -2304,12 +2322,164 @@ function addReplay(body: HTMLElement, steps: Beat[], start: Start) {
     body.append(btn);
 }
 
-/** Stop a walk-through now: the pointer goes, and so does the voice; what it wrote and drew stays. */
-export function stopPresenting(voiceTaken = false) {
+/** Stop the chat's walk-through now: the pointer goes, and so does the voice; what it wrote and drew stays. The live
+ *  voice's own stays up while the learner asks something else (`halt` ends that too). */
+export function stopPresenting(voiceTaken = false) { if (!walk) halt(voiceTaken); }
+function halt(voiceTaken = false) {
     if (!playing) return;
+    const own = !!walk;walk = null;hurry = false;
     run++;stopFetch?.();markPlaying(null);playing = false;beatRefs = [];unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
     // Another voice taking over silences this one itself; stopping speech here would stop that voice's stream too.
-    if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+    // The live voice's own has no speech here: what sounds is someone else's.
+    if (!voiceTaken && !own && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+    if (own) ownChanged();
+}
+
+// ── The live voice's own presentation: the same beats, shown one at a time as it asks for them, and said by it ──
+
+interface Walk {
+    question: string; lesson: string;
+    steps: Beat[]; at: number; start: Start;
+    /** The parameters its beats move, as they were. */
+    params: Record<string, number>;
+    /** Its lines are put here and never shown: the live voice says them in its own words. */
+    body: HTMLElement;
+}
+let walk: Walk | null = null;
+/** The last one made, open or over: kept until another is made, to be read and shown again. */
+let kept: Walk | null = null;
+/** Fired when there is another one, another step of it shows, or it is over. */
+export const OWN_EVENT = 'algebench:ownpresentation';
+const ownChanged = () => { window.dispatchEvent(new CustomEvent(OWN_EVENT)); };
+const headingOf = (b: Beat) => b.title?.trim() || (b.say.length > 60 ? `${b.say.slice(0, 60).replace(/\s+\S*$/, '')}…` : b.say);
+
+/** The last presentation of the lesson on screen: its steps, the one showing (from 1; 0 when it is over). */
+export const ownKept = (): {question: string; steps: {title: string; say: string}[]; at: number} | null => kept && kept.lesson === lessonId()
+    ? {question: kept.question, steps: kept.steps.map(b => ({title: headingOf(b), say: b.say})), at: walk === kept ? kept.at + 1 : 0} : null;
+/** Beats are shown one after another, however quickly they are asked for; `asks` counts them, `makes` the presentations. */
+let showing: Promise<void> = Promise.resolve(), asks = 0, makes = 0;
+/** What a beat marks stays pointed at this long before the pointer goes (the mark stays until the next beat). */
+const LINGER_MS = 2200;
+async function lingerShown() { for (let t = 0; !hurry && t < LINGER_MS; t += 100) await sleep(100); }
+
+/** A beat for the live voice: what to say with it, what it shows, and where in the presentation it is. */
+export interface OwnStep { step: number; of_steps: number; title: string; say: string; shows?: string; animation?: string[]; last?: true }
+
+/** Have a presentation of `question` made, and show its first step. Throws what went wrong, in words. */
+export async function ownPresentation(question: string, context = '', code: CodeMode = 'off'): Promise<OwnStep> {
+    const here = () => `${state.currentSceneIndex}/${state.currentStepIndex}`, asked = here(), make = ++makes;
+    const about = context.trim() ? `${question}\n\n(What was talked about, for context: ${context.trim()})` : question;
+    // One voice says it all: nobody else in the session is given a line. And it begins on a clean view, so that it can go back.
+    const {participants: _p, roster: _r, live_voice: _v, live_character: _c, presenter_style: _s, on_view: _o, ...view} = viewFor(about.slice(0, 2000), code, 'off') as ReturnType<typeof describeView> & Record<string, unknown>;
+    const file = codePath;
+    const out = await invokeExpert('scene_present', view, {timeoutMs: 120_000}).catch((e: unknown) => {
+        throw e instanceof ExpertError && e.timedOut ? new Error('Making it took too long. Offer to try again.') : e;
+    }) as {result?: {steps: Beat[]}; reason?: string};
+    if (make !== makes) throw new Error('Another presentation was asked for meanwhile.');
+    if (here() !== asked) throw new Error('The learner went to another step meanwhile, so it no longer fits. Start it again for this one.');
+    if (presenting()) throw new Error('The chat is presenting now. Start again once it is over.');
+    if (!out.result?.steps.length) throw new Error(out.reason ?? 'No presentation came back.');
+    const steps = out.result.steps;
+    for (const b of steps) if (b.animate?.trim()) b._anim = requestAnimation({topic: b.animate, context: animationContext(question, b.say), structure: codeView()?.file.structure, code: animationCode()});
+    halt();
+    const params: Walk['params'] = {};
+    for (const b of steps) if (b.slider?.startsWith('slider:')) {
+        const id = b.slider.slice(7), v = Number(state.sceneSliders[id]?.value);
+        if (Number.isFinite(v)) params[id] = v;
+    }
+    const own: Walk = {question, lesson: lessonId(), steps, at: 0, params, body: document.createElement('div'),
+        start: {scene: state.currentSceneIndex, step: state.currentStepIndex, frame: playbackSlider()?.value ?? -1, code: file}};
+    window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
+    playing = true;walk = kept = own;
+    return showOwn(own, 0);
+}
+
+/** Show the last one again from its first step, open or over. */
+export const ownAgain = async (): Promise<OwnStep> => (await ownStep(1))!;
+
+/** Open the last one again, on the step of the lesson it was made for. */
+async function reopenOwn(): Promise<Walk> {
+    const own = kept;
+    if (!own || own.lesson !== lessonId()) throw new Error('There is no presentation yet. Start one with a question.');
+    if (presenting()) throw new Error('The chat is presenting now. Try again once it is over.');
+    const away = () => state.currentSceneIndex !== own.start.scene || state.currentStepIndex !== own.start.step;
+    if (away()) {
+        navigateTo(own.start.scene, own.start.step);
+        if (away()) throw new Error('The step it was about is gone from the lesson.');
+        await new Promise(res => window.setTimeout(res, 50));   // let it render before the pointer moves
+    }
+    halt();
+    window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
+    // As if past its end: whichever step is shown now is come back to, from a clean view.
+    own.at = own.steps.length;
+    playing = true;walk = own;
+    return own;
+}
+
+/** Go to a step of it (from 1), or `next` / `previous`; a step by its number opens one that is over again. Null once
+ *  `next` has gone past the last: it is over. */
+export async function ownStep(to: number | 'next' | 'previous'): Promise<OwnStep | null> {
+    if (!walk && typeof to !== 'number') throw new Error(ownKept()
+        ? 'Your presentation is over, or the learner ended it or went to another step. To repeat it: action start without a question, or goto for one step.'
+        : 'No presentation is open. Start one with a question.');
+    const own = walk ?? (Number.isInteger(to) && Number(to) >= 1 && Number(to) <= (kept?.steps.length ?? 1) ? await reopenOwn() : kept);
+    if (!own) throw new Error('No presentation is open. Start one with a question.');
+    const at = to === 'next' ? own.at + 1 : to === 'previous' ? own.at - 1 : to - 1;
+    if (at === own.steps.length && to === 'next') { endOwn(false);return null; }
+    if (!Number.isInteger(at) || at < 0 || at >= own.steps.length) throw new Error(`There are steps 1 to ${own.steps.length}${walk ? `; step ${own.at + 1} is showing` : ''}.`);
+    return showOwn(own, at);
+}
+
+/** Where it is, while one is open. */
+export const ownOpen = (): {step: number; of_steps: number} | null => walk && {step: walk.at + 1, of_steps: walk.steps.length};
+
+/** End it; `wipe`: what it wrote and drew goes too. False when there was none. */
+export function endOwn(wipe = true): boolean {
+    makes++;   // one still being made is no longer wanted
+    if (!walk) return false;
+    halt();
+    if (wipe) eraseNotes(true);
+    return true;
+}
+
+async function showOwn(own: Walk, at: number): Promise<OwnStep> {
+    const from = own.at, first = !own.body.dataset.shown, turn = ++asks;
+    own.at = at;own.body.dataset.shown = '1';
+    ownChanged();
+    // What is still being shown is finished at once.
+    hurry = true;
+    for (const o of animations) o.player.stop();
+    showing = showing.then(() => showBeat(own, first ? 0 : from, at, turn)).catch((e: unknown) => {
+        if (turn === asks) hurry = false;
+        if (!(e instanceof Stopped)) console.warn('[presentation]', e);
+    });
+    const beat = own.steps[at]!, shows = shownBy(beat).trim();
+    // An animation tells its own steps: their words, when it is ready in time.
+    const anim = beat._anim && await Promise.race([beat._anim.catch(() => null), new Promise<null>(res => window.setTimeout(() => res(null), 8000))]);
+    const told = anim?.plan?.steps.map(s => s.say).filter(Boolean);
+    return {step: at + 1, of_steps: own.steps.length, title: headingOf(beat), say: beat.say, ...(shows ? {shows} : {}), ...(told?.length ? {animation: told} : {}), ...(at === own.steps.length - 1 ? {last: true as const} : {})};
+}
+
+async function showBeat(own: Walk, from: number, at: number, turn: number): Promise<void> {
+    if (walk !== own) return;
+    const r = ++run;
+    codePath = own.start.code ?? '';
+    hurry = true;
+    let k = from + 1;
+    if (at <= from) {
+        // Back: from a clean view, as it was when it began, up to there at once.
+        eraseNotes(true);k = 0;
+        for (const [id, v] of Object.entries(own.params)) setSliderValue(id, v);
+        const s = playbackSlider();
+        if (s && own.start.frame >= 0) setSliderValue(s.id, own.start.frame);
+    }
+    if (k < at) await playBeats(own.steps.slice(k, at), own.body, r, undefined, [], true);
+    alive(r);
+    hurry = turn !== asks;   // another is waiting: no time to lose
+    const beat = own.steps[at]!;
+    await playBeats([beat], own.body, r, undefined, [], true);
+    if (hurry) return;
+    if (beat.animate?.trim()) void animateBeat(beat, own.body, r, null, true).catch(() => undefined);
 }
 
 /**
@@ -2403,15 +2573,15 @@ export function setupPresenter(): void {
     btn.addEventListener('click', () => {
         on = !on;paint();
         try { localStorage.setItem(PREF_KEY, on ? '1' : '0'); } catch { /* storage off: this session only */ }
-        if (!on) { window.dispatchEvent(new CustomEvent('algebench:learnerstop'));stopPresenting();eraseNotes(true); }
+        if (!on) { window.dispatchEvent(new CustomEvent('algebench:learnerstop'));halt();eraseNotes(true); }
     });
     // Esc ends a walk-through; what it wrote and drew stays for the next one to build on or wipe. Esc with none
     // playing wipes it. A scene or step change ends it and wipes it: it was about the view that's gone.
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
-        if (playing) { e.preventDefault();window.dispatchEvent(new CustomEvent('algebench:learnerstop'));stopPresenting(); } else if (notes.length || board.length || animations.some(o => !o.closed && !o.pinned)) eraseNotes(true);
+        if (playing) { e.preventDefault();window.dispatchEvent(new CustomEvent('algebench:learnerstop'));halt(); } else if (notes.length || board.length || animations.some(o => !o.closed && !o.pinned)) eraseNotes(true);
     });
-    window.addEventListener('algebench:navchange', () => { stopPresenting();eraseNotes(true); });
+    window.addEventListener('algebench:navchange', () => { halt();eraseNotes(true); });
     watchCodeFile();
     // The code going fullscreen (or back) between beats: the spotlight drops (or regains) its holes on the view.
     new MutationObserver(() => { if (spot?.classList.contains('on')) fitSpotlight(spotRects); })
@@ -2439,7 +2609,7 @@ function animationContext(question: string, said: string): string {
 }
 
 /** Play a beat's animation over the view, each of its steps said into the walk-through's message in the beat's voice. */
-async function animateBeat(beat: Beat, body: HTMLElement, r: number, speaker: Participant | null | undefined): Promise<void> {
+async function animateBeat(beat: Beat, body: HTMLElement, r: number, speaker: Participant | null | undefined, unsaid = false): Promise<void> {
     const got = await (beat._anim ??= requestAnimation({topic: beat.animate!, context: animationContext('', beat.say), structure: codeView()?.file.structure, code: animationCode()}));
     alive(r);
     const host = document.getElementById('viewport');
@@ -2450,6 +2620,8 @@ async function animateBeat(beat: Beat, body: HTMLElement, r: number, speaker: Pa
     for (const o of animations.splice(0)) if (o !== overlay && !o.closed) o.close();
     animations.push(overlay);
     await playAnimation(overlay, async (text, _who, next) => {
+        // Said by the live voice, in its own time: each step is given about as long as its words take.
+        if (unsaid) { await sleep(Math.max(1500, text.split(/\s+/).length * 260));return; }
         const line = document.createElement('p');line.className = 'ai-present-line ai-present-anim';body.append(line);
         // Said in the beat's voice, so shown as the beat's lines are: a participant's tagged with its name, in its colour.
         let sayInto: HTMLElement = line;

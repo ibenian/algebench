@@ -17,7 +17,7 @@ import { localTime } from '/local-time.js';
 import { addressedMessage } from '/live-voice/chat-target.js';
 import { voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
-import { presenting } from '/presenter.js';
+import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
 import { codePanelView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
 import { lessonId } from '/lesson-id.js';
@@ -233,6 +233,45 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
             await sleep(pressed.camera ? CAMERA_MS : CHECK_MS);
             const check = pressed.verify();
             return { check: report(check, pressed.name), viewport_buttons: viewportButtons(), angle_lock: angleLock() };
+        },
+        async presentation(args) {
+            // What to say comes with what is shown; how, and when to go on, is the voice's own.
+            const shown = (s: OwnStep) => {
+                did(`Presentation: step ${s.step} of ${s.of_steps}`);
+                // Every step by name, so that it knows where it is going; what to say there comes with the step itself.
+                const { step, of_steps, last: _last, ...what } = s, left = of_steps - step, at = (n: number) => `${n}/${of_steps}`;
+                const names = ownKept()?.steps.map((p, n) => `${at(n + 1)} ${p.title}`) ?? [];
+                return { step: at(step), steps_left: left, steps: names, ...what,
+                    next: left ? `Tell step ${at(step)} in a few sentences of your own. Then say that step ${names[step] ?? at(step + 1)} is next and ask whether to go on to it. When the learner agrees, or has asked for it without stopping, call action next at once. The presentation is not over.`
+                        : `This is ${at(step)}, the last step: say so as you begin it. Tell it in your own words, then say that the presentation is finished and call action next, which ends it.` };
+            };
+            const action = String(args.action ?? '');
+            if (action === 'stop') {
+                if (!endOwn()) return { ended: true, note: 'There was none open.' };
+                did('Presentation ended');
+                return { ended: true };
+            }
+            if (focusTarget() === 'typealong') throw new Error('Type Along covers the view, so nothing can be presented on it. Explain in words.');
+            if (action === 'start') {
+                // The learner's own switch, beside the chat, as for the chat's walk-throughs.
+                if (!presenterOn()) return { present_mode: 'off', shown: false, next: 'Nothing is shown: the learner has Present mode off. Explain it now in your own words.' };
+                const question = String(args.question ?? '').trim();
+                if (!question) {
+                    if (!ownKept()) throw new Error('Give the question it is to answer.');
+                    return shown(await ownAgain());
+                }
+                const open = ownOpen();
+                if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}. Go on with it: action next. Only if the learner wants another one instead, call action stop first.`);
+                did('Preparing a presentation');
+                const code: CodeMode = args.code === 'with' || args.code === 'only' ? args.code : 'off';
+                return shown(await ownPresentation(question, String(args.context ?? ''), code));
+            }
+            const to = action === 'next' || action === 'previous' ? action : action === 'goto' ? Number(args.step) : NaN;
+            if (typeof to === 'number' && !Number.isInteger(to)) throw new Error(action === 'goto' ? 'Give the step to go to, from 1.' : 'Use action start, next, previous, goto or stop.');
+            const step = await ownStep(to);
+            if (step) return shown(step);
+            did('Presentation ended');
+            return { ended: true, note: 'That was the last step; what was drawn stays. To repeat it: action start without a question, or goto for one step.' };
         },
         async send_to_chat(args) {
             const prompt = String(args.prompt ?? '').trim(), hidden = String(args.hidden ?? '').trim();
