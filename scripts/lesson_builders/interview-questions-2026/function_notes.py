@@ -226,6 +226,10 @@ NOTES = {
     'mw': {'min_window': ('The shortest piece of `s` that holds every letter of `t`, copies counted: grow a window on the right, shrink it on the left while it still covers `t`. '
                           '$O(|s| + |t|)$.', {'s': 'The string to search in.', 't': 'The letters needed, in any order. A repeated letter is needed that many times.'},
                           "The shortest window, as a string, or `''` when none covers `t`.")},
+    'mw-single': {'min_window_single': ('The shortest piece of `s` that holds every letter of `t`, copies counted, with one move a turn: a letter in on the right while something is missing, '
+                                        'else a letter out on the left. $O(|s| + |t|)$.',
+                                        {'s': 'The string to search in.', 't': 'The letters needed, in any order. A repeated letter is needed that many times.'},
+                                        "The shortest window, as a string, or `''` when none covers `t`.")},
     'mw-brute': {
         'covers': ('Does the window hold every letter of `t`, copies counted? $O(|\\text{window}| + |t|)$ each time it is asked.',
                    {'window': 'The piece of `s` being tried.', 't': 'The letters needed.'}, '`True` when nothing of `t` is missing, else `False`.'),

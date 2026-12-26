@@ -195,7 +195,7 @@ def test_code_derivations_end_on_their_target():
                                              'ni-search-to-sink', 'ni-recursion-to-queue', 'ni-fixed-to-growing',
                                              'sz-two-lists-to-markers', 'sz-depth-to-levels', 'sz-search-tree', 'sz-binary-to-nary',
                                              'wb-remember', 'wb-recursion-to-table', 'wb-look-back-less', 'wb-set-to-trie', 'wb-yes-to-sentences',
-                                             'mw-starts-to-window', 'mw-shortest-to-longest', 'mw-any-to-fixed', 'mw-unique-to-k'}
+                                             'mw-starts-to-window', 'mw-one-loop-to-two', 'mw-shortest-to-longest', 'mw-any-to-fixed', 'mw-unique-to-k'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -304,6 +304,7 @@ def test_window_versions_agree_with_a_plain_search_on_every_short_string():
     from itertools import product
     mw = load('min_window')
     brute, window = mw.function(mw.BRUTE_SOURCE, 'min_window_brute'), mw.function(mw.SOURCE, 'min_window')
+    single = mw.function(mw.SINGLE_SOURCE, 'min_window_single')
     unique, anagrams = mw.function(mw.LONGEST_SOURCE, 'longest_unique'), mw.function(mw.FIXED_SOURCE, 'find_anagrams')
     distinct = mw.function(mw.DISTINCT_SOURCE, 'longest_k_distinct')
     targets = [''.join(p) for n in range(1, 4) for p in product('abc', repeat=n)]
@@ -315,14 +316,14 @@ def test_window_versions_agree_with_a_plain_search_on_every_short_string():
         for t in targets:
             covering = [w for w in pieces if all(w.count(ch) >= n for ch, n in Counter(t).items())]
             want = min(covering, key=len, default='')       # the first of the shortest
-            assert window(s, t) == brute(s, t) == want, (s, t)
+            assert window(s, t) == single(s, t) == brute(s, t) == want, (s, t)
             assert anagrams(s, t) == [i for i in range(len(s) - len(t) + 1) if sorted(s[i:i + len(t)]) == sorted(t)], (s, t)
 
 
 def test_the_first_covering_window_never_ends_earlier():
     mw = load('min_window')
     assert mw.ENDS == [5, 10, 10, 10, 10, 10, 12, 12, 12, 12]       # what the insight step says of the bars
-    assert mw.window_trace()[-1]['moves'] <= 2 * mw.N
+    assert mw.window_trace()[-1]['moves'] == mw.single_trace()[-1]['moves'] <= 2 * mw.N     # the same moves
 
 
 def test_every_word_break_step_that_works_on_the_string_shows_it():

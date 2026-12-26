@@ -104,8 +104,8 @@ def code_derivations():
     wb_memo, wb_table, wb_longest, wb_trie, wb_all = (top_code(source, name) for source, name in (
         (word_break.MEMO_SOURCE, 'word_break_memo'), (word_break.SOURCE, 'word_break'), (word_break.LONGEST_SOURCE, 'word_break_longest'),
         (word_break.TRIE_SOURCE, 'word_break_trie'), (word_break.ALL_SOURCE, 'word_break_all')))
-    mw, mw_longest, mw_fixed, mw_distinct = (top_code(source, name) for source, name in (
-        (min_window.SOURCE, 'min_window'), (min_window.LONGEST_SOURCE, 'longest_unique'),
+    mw_single, mw, mw_longest, mw_fixed, mw_distinct = (top_code(source, name) for source, name in (
+        (min_window.SINGLE_SOURCE, 'min_window_single'), (min_window.SOURCE, 'min_window'), (min_window.LONGEST_SOURCE, 'longest_unique'),
         (min_window.FIXED_SOURCE, 'find_anagrams'), (min_window.DISTINCT_SOURCE, 'longest_k_distinct')))
     islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
     islands_union = top_code(number_of_islands.UNION_SOURCE, 'num_islands2')
@@ -442,7 +442,7 @@ def code_derivations():
         },
         {
             'id': 'mw-starts-to-window', 'title': 'Slide one window', 'intent': 'optimize',
-            'from': {'file': 'mw-brute', 'function': 'min_window_brute'}, 'to': {'file': 'mw', 'function': 'min_window'},
+            'from': {'file': 'mw-brute', 'function': 'min_window_brute'}, 'to': {'file': 'mw-single', 'function': 'min_window_single'},
             'description': 'The brute force starts again from every start and counts every window from scratch: O(n³) at worst. But the first end that covers t never moves back when the start moves on, and one letter in or out changes one count. So one window slides over the string once: O(n + m).',
             'concepts': ['dsa.minimum-window-substring', 'dsa.sliding-window', 'dsa.frequency-count', 'cs.amortized-analysis'],
             'steps': [
@@ -458,9 +458,26 @@ def code_derivations():
                     'A letter that comes in helps only if its need is above 0; one that goes out hurts only if its need is above 0 afterwards. All others leave missing as it is.',
                     'When does taking a B bring the window closer to covering t, and when not?',
                     'The learner says missing goes down only while the letter is needed, and gives the second B as one that does not count.',
-                    'the second B, at 9', 'optimal', 'sliding-window')),
-                step('record-then-drop', 'Record, then drop', 'When nothing is missing the window counts, so compare its length first and only then drop its left letter. Go on for as long as t is covered: one letter on the right may let many go on the left.'),
-                step('write-it', 'Write the one pass', 'Keep only where the best window starts and its size, and cut it out once at the end: slicing each new best could cost O(n²). size starts one above any real length, so it also says when there was no window.', code=mw),
+                    'the second B, at 9', 'single-loop', 'sliding-window')),
+                step('record-then-drop', 'Record, then drop', 'When nothing is missing the window counts, so compare its length first and only then drop its left letter. Then ask again: is something missing now? One letter on the right may let many go on the left.'),
+                step('write-it', 'Write the one pass', 'Each turn asks one question: something missing, take s[right]; nothing missing, record and drop s[left]. Go on while there is a letter to take or the window still covers t, for the last letter may complete it. Keep only where the best window starts and its size, and cut it out once at the end: slicing each new best could cost O(n²). size starts one above any real length, so it also says when there was no window.', code=mw_single),
+            ],
+        },
+        {
+            'id': 'mw-one-loop-to-two', 'title': 'Group the moves by letter', 'intent': 'alternative',
+            'from': {'file': 'mw-single', 'function': 'min_window_single'}, 'to': {'file': 'mw', 'function': 'min_window'},
+            'description': 'The same moves in the same order, written the way they are seen most often: a for takes the letters, and after each one an inner while shrinks for as long as it can. Nothing gets faster or slower; the form carries over to the other window questions.',
+            'concepts': ['dsa.minimum-window-substring', 'dsa.sliding-window', 'cs.amortized-analysis'],
+            'steps': [
+                step('after-each-letter', 'See the moves in groups', 'Look at the turns of the one loop. What happens between one letter taken and the next?', leap=leap(
+                    'Zero or more letters are dropped. So each letter taken is followed by a run of drops.',
+                    'A drop happens only while nothing is missing, and the next letter is taken only once something is. So take one, then drop while t is covered.',
+                    'After the second A comes in, how many letters go before the next one is taken?',
+                    'The learner describes the turns as one letter in, then a run of letters out.',
+                    'the turns after the second A', 'single-loop', 'sliding-window')),
+                step('no-end-condition', 'Let the for end the loop', 'The for stops when the letters run out, and the inner while has by then dropped all it can. So the condition missing == 0 or right < len(s) is no longer needed.'),
+                step('right-is-inside', 'Count the last letter in', 'right is now the letter just taken, inside the window, and not the place after it. So the length is right - left + 1.'),
+                step('write-it', 'Write it with a for and a while', 'The branch that grows becomes the body of the for, and the branch that shrinks the inner while. A loop in a loop, but left never steps back, so it is still at most 2n moves.', code=mw),
             ],
         },
         {

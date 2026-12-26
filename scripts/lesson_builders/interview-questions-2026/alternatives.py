@@ -123,14 +123,18 @@ GROUPS = {
     'mw-brute': [{
         'id': 'min-window', 'title': 'The shortest window that covers t',
         'prompt': 'Compare what each does when the window changes by one letter: count it all again, or change one count; '
-                  'why the right end never has to go back; and what missing saves over comparing the counts.',
+                  'why the right end never has to go back; what missing saves over comparing the counts; '
+                  'and how one loop does the work of the for and the while.',
         'members': [
             {'function': 'min_window_brute', 'label': 'Every start, every end',
              'approach': 'From each start, tries ends until the window covers t, counting every window from scratch. O(n³) at worst.',
              'when': 'To say first in an interview, or to check the fast version on short strings.'},
-            {'file': 'mw', 'function': 'min_window', 'label': 'One window, both ends forward',
-             'approach': 'Keeps what is needed per letter and how many are missing; grows on the right, shrinks on the left while t is covered. O(n + m).',
-             'when': 'The answer expected.'},
+            {'file': 'mw-single', 'function': 'min_window_single', 'label': 'One window, one loop',
+             'approach': 'Keeps what is needed per letter and how many are missing. One question a turn: something missing, take a letter on the right; nothing missing, record and drop one on the left. O(n + m).',
+             'when': 'The easiest to follow and to explain; as good an answer as the next one.'},
+            {'file': 'mw', 'function': 'min_window', 'label': 'One window, a for and a while',
+             'approach': 'The same counts and moves: a for takes the letters, an inner while records and shrinks as long as t is covered. O(n + m).',
+             'when': 'The form seen most often, and the one that carries over to the other window questions.'},
         ],
     }],
     'mw-longest': [{

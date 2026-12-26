@@ -45,6 +45,32 @@ def min_window_brute(s, t):
     return best
 """
 
+#: One loop: each turn moves one end.
+SINGLE_SOURCE = """from collections import Counter
+
+
+def min_window_single(s, t):
+    need = Counter(t)                   # above 0: still missing; below 0: to spare
+    missing = len(t)                    # letters of t the window still lacks
+    left = right = start = 0            # the window is s[left:right]
+    size = len(s) + 1                   # the shortest window so far: none yet
+    while missing == 0 or right < len(s):
+        if missing > 0:                 # something is missing: grow
+            if need[s[right]] > 0:
+                missing -= 1
+            need[s[right]] -= 1
+            right += 1
+        else:                           # it covers t: keep it if shorter, then shrink
+            if right - left < size:
+                start, size = left, right - left
+            need[s[left]] += 1
+            if need[s[left]] > 0:
+                missing += 1
+            left += 1
+    return s[start:start + size] if size <= len(s) else ''
+"""
+
+#: The same window with a for and an inner while, the form the other questions use.
 SOURCE = """from collections import Counter
 
 
@@ -127,7 +153,7 @@ def function(source, name):
 
 
 ANSWER = 'BANC'
-assert function(BRUTE_SOURCE, 'min_window_brute')(S, T) == function(SOURCE, 'min_window')(S, T) == ANSWER
+assert function(BRUTE_SOURCE, 'min_window_brute')(S, T) == function(SOURCE, 'min_window')(S, T) == function(SINGLE_SOURCE, 'min_window_single')(S, T) == ANSWER
 assert function(LONGEST_SOURCE, 'longest_unique')(UNIQUE) == 5
 assert function(FIXED_SOURCE, 'find_anagrams')(ANAGRAMS, P) == [0, 6]
 assert function(DISTINCT_SOURCE, 'longest_k_distinct')(DISTINCT, K) == 5
@@ -193,6 +219,46 @@ def frame(line, message, left, right, lo, hi, tally, gone=-1, ok=0, **rest):
     dict holds them, the letter that just left, and whether the window is valid."""
     return {'line': line, 'message': message, 'left': left, 'right': right, 'lo': lo, 'hi': hi, 'keys': list(tally), 'counts': list(tally.values()),
             'tally': dict(tally), 'gone': gone, 'ok': ok, **rest}
+
+
+def single_trace():
+    """min_window_single: a frame as each letter comes in, and two for each letter dropped (is this one shorter? drop it).
+    right is the code's: the next letter to take; last is the one before it, the newest in the window."""
+    L = lambda text: line_of(SINGLE_SOURCE, text)
+    need, missing, left, right, start, size, frames = Counter(T), len(T), 0, 0, 0, N + 1, []
+
+    def emit(line, message, gone=-1):
+        frames.append(frame(line, message, left, right, start, start + size - 1 if size <= N else -1, need, gone, int(missing == 0),
+                            last=right - 1, start=start, size=size, missing=missing, moves=left + right))
+
+    emit(L('size = len(s) + 1'), f'need holds one each of A, B and C; {missing} letters are missing. No window yet.')
+    while missing == 0 or right < N:
+        if missing > 0:
+            ch = S[right]
+            wanted = need[ch] > 0
+            if wanted:
+                missing -= 1
+            need[ch] -= 1
+            right += 1
+            what = (f'{ch} was needed: ' + (f'{missing} still missing.' if missing else 'nothing is missing, so the window covers t.')) if wanted else \
+                f'{ch} is one more than needed.' if ch in T else f'{ch} is not in t: it only makes the window longer.'
+            emit(L('right += 1'), f'Take {ch}. {what}')
+        else:
+            length = right - left
+            emit(L('if right - left < size'), f'"{S[left:right]}" covers t with {letters_word(length)}: '
+                 + ('the first one, so keep it.' if size > N else f'shorter than {size}, so keep it.' if length < size else f'not shorter than {size}.'))
+            if length < size:
+                start, size = left, length
+            out, gone = S[left], left
+            need[out] += 1
+            if need[out] > 0:
+                missing += 1
+            left += 1
+            emit(L('left += 1'), f'Drop {out}. ' + (f'That was the last {out}: one is missing again' + (', so the next turn grows.' if right < N else ', and no letter is left to take.') if missing else
+                                                 f'Another {out} is still inside: t is still covered.' if out in T else 't does not need it: still covered.'), gone)
+    emit(L('return s[start'), f'"{S[start:start + size]}". {left + right} turns in all, one step of left or right each, and neither ever went back.')
+    assert S[start:start + size] == ANSWER
+    return frames
 
 
 def window_trace():
@@ -321,7 +387,7 @@ def distinct_trace():
     return frames
 
 
-BRUTE, WINDOW, LONGEST, FIXED, KDIST = 'mw_brute', 'mw_window', 'mw_longest', 'mw_fixed', 'mw_distinct'
+BRUTE, SINGLE, WINDOW, LONGEST, FIXED, KDIST = 'mw_brute', 'mw_single', 'mw_window', 'mw_longest', 'mw_fixed', 'mw_distinct'
 
 
 # ── What the steps draw ──
@@ -358,16 +424,17 @@ def brute_elements():
             label('mw-best', f"equalText({c('best')}, '') ? 'best: none yet' : concat('best: ', {c('best')})", [1.8, -4.0, 0]), legend('mw_key_brute')]
 
 
-def window_elements(table, text, key, counts, y=4.4, answer=True):
+def window_elements(table, text, key, counts, y=4.4, answer=True, last=None):
     """The window over the string, the best one so far under it, and the code's counts by letter. counts: the name of
-    the dict and the colour of an entry, given its value's expression."""
+    the dict and the colour of an entry, given its value's expression. last: the column of the newest letter in the
+    window, when the code's right is the place after it."""
     c = lambda name: col(table, name)
-    left, right = c('left'), c('right')
+    left, right, end = c('left'), c('right'), c(last or 'right')
     name, tone = counts
     size = max(len(set(text)), len(set(T))) * 1.2
-    out = [string_row(text, y, f"idx == {c('gone')} ? '{RED}' : (idx < {left} or idx > {right} ? '{SOFT}' : ({c('ok')} == 1 ? '{TEAL}' : (idx == {right} ? '{GOLD}' : '{PINK}')))",
+    out = [string_row(text, y, f"idx == {c('gone')} ? '{RED}' : (idx < {left} or idx > {end} ? '{SOFT}' : ({c('ok')} == 1 ? '{TEAL}' : (idx == {end} ? '{GOLD}' : '{PINK}')))",
                       markers=[{'type': 'step_marker', 'indexName': 'left', 'indexExpr': left, 'visibleExpr': f"{right} >= 0 and {left} < {len(text)}", 'color': PINK},
-                               {'type': 'step_marker', 'indexName': 'right', 'indexExpr': right, 'visibleExpr': f'{right} >= 0', 'color': GOLD}]) | {'labelSide': 'left'},   # over the cells the markers would hide it
+                               {'type': 'step_marker', 'indexName': 'right', 'indexExpr': right, 'visibleExpr': f'{right} >= 0 and {right} < {len(text)}', 'color': GOLD}]) | {'labelSide': 'left'},   # over the cells the markers would hide it
            {'id': 'mw-counts', 'type': 'dict', 'itemType': 'number', 'label': name, 'codeSymbol': name, 'origin': [round(1.8 - (size - 1.2) / 2, 3), -0.7, 0], 'cellSize': 1.2,
             'fontSize': 16, 'indexFontSize': 12, 'axisLabels': 'plane', 'labelSide': 'left', 'lengthExpr': f"arrayCount({c('keys')})", 'keyExpr': f"arrayAt({c('keys')}, idx)",
             'valueExpr': f"arrayAt({c('counts')}, idx)", 'colorExpr': tone(f"arrayAt({c('counts')}, idx)")},
@@ -383,9 +450,9 @@ COUNT = ('count', lambda v: f"{v} > 1 ? '{PINK}' : ({v} == 1 ? '{TEAL}' : '{SOFT
 PRESENT = ('count', lambda v: f"{v} > 0 ? '{TEAL}' : '{SOFT}'")
 
 
-def min_elements():
-    c = lambda name: col(WINDOW, name)
-    return [*window_elements(WINDOW, S, 'mw_key_window', NEED),
+def min_elements(table, **rest):
+    c = lambda name: col(table, name)
+    return [*window_elements(table, S, 'mw_key_window', NEED, **rest),
             label('mw-missing', f"concat('missing: ', string({c('missing')}), '     shortest so far: ', {c('size')} > {N} ? 'none' : string({c('size')}))", [1.8, -2.5, 0]),
             note('mw-need-note', 'need: above 0 still missing, below 0 to spare', [1.8, -3.7, 0], SOFT, 12)]
 
@@ -466,6 +533,54 @@ def recipe_brute():
     ], 'Which letters does the next window share with this one?')
 
 
+def sections_single():
+    s = SINGLE_SOURCE
+    return [
+        {'id': 'mw-1-setup', 'title': 'What is needed', 'from': line_of(s, 'def min_window_single'), 'to': line_of(s, 'size = len(s) + 1'), 'hint': 'right is the place after the window, so its length is right - left.'},
+        {'id': 'mw-1-loop', 'title': 'One end moves each turn', 'from': line_of(s, 'while missing == 0'), 'to': line_of(s, 'while missing == 0'),
+         'hint': 'Go on while there is a letter to take or a window to shrink.',
+         'prompt': 'Explain the condition: what would be missed with only right < len(s), when the last letter completes the window.'},
+        {'id': 'mw-1-grow', 'title': 'Something is missing: grow', 'from': line_of(s, 'if missing > 0'), 'to': line_of(s, 'right += 1'),
+         'hint': 'A letter lowers missing only while it is needed.'},
+        {'id': 'mw-1-shrink', 'title': 'Nothing is missing: record, shrink', 'from': line_of(s, 'else:   '), 'to': line_of(s, 'left += 1'),
+         'hint': 'One letter goes; the next turn asks again.',
+         'prompt': 'Explain why the window is recorded before the letter is dropped.'},
+        {'id': 'mw-1-answer', 'title': 'Cut it out once', 'from': line_of(s, 'return s[start'), 'to': line_of(s, 'return s[start'), 'hint': 'size is still len(s) + 1 when nothing covered t.'},
+    ]
+
+
+def annotations_single():
+    s = SINGLE_SOURCE
+    return [
+        {'line': line_of(s, 'def min_window_single'), 'text': 'Every turn moves one end one place forward, and neither ever steps back: at most $2n$ turns. $O(n + m)$ time, seen at a glance.',
+         'concepts': {'main': 'dsa.minimum-window-substring', 'related': ['dsa.sliding-window', 'cs.amortized-analysis']}, 'see': {'file': 'mw', 'label': 'with a for and a while'}},
+        {'name': 'need', 'text': 'For each letter, how many more the window needs. Below 0 it has that many to spare, or the letter is not in `t` at all.', 'concepts': {'main': 'dsa.frequency-count', 'related': ['dsa.hash-map']}},
+        {'name': 'missing', 'text': 'How many letters of `t` are still lacking, copies counted. It alone decides which end moves.'},
+        {'name': 'right', 'text': 'The place just after the window: the next letter to take. The last letter inside is at `right - 1`.'},
+        {'name': 'size', 'text': 'The length of the shortest window so far. Only its place is kept: slicing every new best out of `s` could cost $O(n^2)$ in all.'},
+        {'line': line_of(s, 'while missing == 0'), 'text': '`missing == 0` keeps it going after the last letter: here the final C completes the window, and `BANC` is found only by shrinking after it.', 'concepts': {'main': 'dsa.sliding-window'}},
+        {'line': line_of(s, 'if need[s[left]] > 0'), 'text': 'Above 0 means the letter dropped was not to spare: `t` is no longer covered, so the next turn grows.'},
+    ]
+
+
+def structure_single():
+    return picture('min_window_single: all letters taken', [
+        string_item(S, {**{k: 'muted' for k in range(9)}, **{k: 'good' for k in range(9, 13)}}),
+        counts_item('need', ['letter', 'still needed'], [('A', 0, 'good'), ('B', 0, 'good'), ('C', 0, 'good'), ('N', -1, None)])],
+        'right is past the end, but nothing is missing: the loop goes on, records B A N C and drops B.',
+        pointers=[{'to': 's.c9', 'label': 'left'}, {'to': 's.c12', 'label': 'right - 1'}])
+
+
+def recipe_single():
+    return recipe('Minimum window in one loop', [
+        {'title': 'need = Counter(t)', 'text': 'missing = len(t)'},
+        {'title': 'Each turn: is a letter missing?', 'text': 'until none is left to take and t is not covered', 'tone': 'accent'},
+        {'title': 'Yes: take s[right]', 'text': 'needed? missing -= 1 · right += 1'},
+        {'title': 'No: record, drop s[left]', 'text': 'it was needed? missing += 1 · left += 1'},
+        {'title': 'One end moves each turn', 'text': 'at most 2n turns · O(n + m)', 'tone': 'good'},
+    ], 'Missing something? Grow. Otherwise shrink.')
+
+
 def sections_min():
     s = SOURCE
     return [
@@ -487,7 +602,7 @@ def annotations_min():
         {'name': 'need', 'text': 'For each letter, how many more the window needs. Below 0 it has that many to spare, or the letter is not in `t` at all.', 'concepts': {'main': 'dsa.frequency-count', 'related': ['dsa.hash-map']}},
         {'name': 'missing', 'text': 'How many letters of `t` are still lacking, copies counted. It saves comparing the two counts at every step.'},
         {'name': 'size', 'text': 'The length of the shortest window so far. Only its place is kept: slicing every new best out of `s` could cost $O(n^2)$ in all.'},
-        {'line': line_of(s, 'while missing == 0'), 'text': 'A `while`, not an `if`: one new letter on the right can let many go on the left.', 'concepts': {'main': 'dsa.sliding-window'}},
+        {'line': line_of(s, 'while missing == 0'), 'text': 'A `while`, not an `if`: one new letter on the right can let many go on the left.', 'concepts': {'main': 'dsa.sliding-window'}, 'see': {'file': 'mw-single', 'label': 'the same in one loop'}},
         {'line': line_of(s, 'if need[s[left]] > 0'), 'text': 'Above 0 means the letter dropped was not to spare: `t` is no longer covered.'},
     ]
 
@@ -622,11 +737,11 @@ def recipe_distinct():
 
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows."""
-    brute, window, longest, fixed, distinct = brute_trace(), window_trace(), longest_trace(), fixed_trace(), distinct_trace()
+    brute, single, window, longest, fixed, distinct = brute_trace(), single_trace(), window_trace(), longest_trace(), fixed_trace(), distinct_trace()
     tried, moves = brute[-1]['tried'], window[-1]['moves']
     clear = [{'id': '*'}, {'type': 'slider'}]
     slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
-    data = {BRUTE: brute, WINDOW: window, LONGEST: longest, FIXED: fixed, KDIST: distinct,
+    data = {BRUTE: brute, SINGLE: single, WINDOW: window, LONGEST: longest, FIXED: fixed, KDIST: distinct,
             **{f'mw_s_{text}': [{'t': ch} for ch in text] for text in (S, UNIQUE, ANAGRAMS, DISTINCT)},
             **{f'mw_bars{n}': [b for b in BARS if b['n'] == n] for n in LENGTHS},
             'mw_bar_tone': [{'c': c} for c in (NODE, NODE_NOW, NODE_DONE)],
@@ -637,6 +752,7 @@ def steps(card_ids, keep):
         'annotations': hoverable(source, notes), 'structure': struct, 'recipe': rec, **rest}
     files = [
         file('mw', 'min_window', SOURCE, sections_min(), annotations_min(), structure_min(), recipe_min(), locations=at(window, 'optimal', 'Window')),
+        file('mw-single', 'min_window_single', SINGLE_SOURCE, sections_single(), annotations_single(), structure_single(), recipe_single(), locations=at(single, 'single-loop', 'One loop')),
         file('mw-brute', 'min_window_brute', BRUTE_SOURCE, sections_brute(), annotations_brute(), structure_brute(), recipe_brute(), locations=at(brute, 'brute-force', 'Brute force')),
         file('mw-longest', 'longest_unique', LONGEST_SOURCE, sections_longest(), annotations_longest(), structure_longest(), recipe_longest(), locations=at(longest, 'longest', 'Longest')),
         file('mw-fixed', 'find_anagrams', FIXED_SOURCE, sections_fixed(), annotations_fixed(), structure_fixed(), recipe_fixed(), locations=at(fixed, 'fixed-window', 'Anagrams')),
@@ -644,7 +760,7 @@ def steps(card_ids, keep):
     ]
     side = lambda prefix, items, y, gap=0.8: [note(f'{prefix}-{i}', t, [1.8, round(y - gap * i, 3), 0], c, 12) for i, (t, c) in enumerate(items)]
     # The code's inputs and its dict of counts, which a run records under names of its own.
-    names = {BRUTE: {'s': repr(S), 't': repr(T)}, WINDOW: {'s': repr(S), 't': repr(T), 'need': col(WINDOW, 'tally')}, LONGEST: {'s': repr(UNIQUE), 'count': col(LONGEST, 'tally')},
+    names = {BRUTE: {'s': repr(S), 't': repr(T)}, SINGLE: {'s': repr(S), 't': repr(T), 'need': col(SINGLE, 'tally')}, WINDOW: {'s': repr(S), 't': repr(T), 'need': col(WINDOW, 'tally')}, LONGEST: {'s': repr(UNIQUE), 'count': col(LONGEST, 'tally')},
              FIXED: {'s': repr(ANAGRAMS), 'p': repr(P), 'need': col(FIXED, 'tally')}, KDIST: {'s': repr(DISTINCT), 'k': str(K), 'count': col(KDIST, 'tally')}}
     follow = lambda name, file_id: {'file': file_id, 'lineExpr': col(name, 'line'), 'codeNames': names[name]}
     final = len(BARS) - 1
@@ -663,16 +779,21 @@ def steps(card_ids, keep):
         {'id': 'insight', 'title': 'The insight',
          'description': 'The right ends never step back: 5, then 10, then 12. If the window from left needs to reach right, the window from left + 1 has fewer letters and needs to reach at least as far. So both ends only move forward.',
          'prompt': 'Each bar is the first window from its start that covers t. Ask where they end, and why the end cannot move back when the start moves on: if s[left + 1..r] covers t, so does s[left..r], which is longer. Then ask what that saves: right never restarts, so one pass is enough. Last, ask what has to be known to tell whether the window still covers t after a letter leaves.',
-         'structure': structure_insight(), 'codeRef': {'file': 'mw', 'line': line_of(SOURCE, 'while missing == 0')},
+         'structure': structure_insight(), 'codeRef': {'file': 'mw-single', 'line': line_of(SINGLE_SOURCE, 'if missing > 0')},
          'remove': clear, 'add': [*keep, string_row(S, 5.2, f"idx == 5 or idx == 10 or idx == 12 ? '{GOLD}' : '{SOFT}'"),
                                   *bars(lambda i: str(sum(b['n'] == LENGTHS[i] for b in BARS)), lambda k: f"{k} == {final} ? '{NODE_DONE}' : '{NODE}'"),
                                   *side('mw-i', [('The right ends (gold) never step back', GOLD), ('Grow on the right until t is covered; shrink on the left while it is', TEXT),
                                                  (f'At most {2 * N} moves in place of {tried} windows counted from scratch', TEAL)], -3.0)]},
+        {'id': 'single-loop', 'title': 'One loop, one move a turn',
+         'description': f'Each turn asks one question: is a letter missing? If so, take the next one on the right. If not, record the window and drop its left letter. Each turn moves one end forward: {single[-1]["moves"]} turns here, O(n + m) in general.',
+         'descriptionExpr': col(SINGLE, 'message'),
+         'prompt': 'Step through. Before each turn ask which end moves, and whether missing changes. right marks the next letter to take, so the window is s[left:right]. At the first full window ask why it is recorded before a letter is dropped. When the second A comes in, ask how many letters can now go. Ask what a value below 0 in need means. Once the last letter is in, ask why the loop must go on (its condition: missing == 0). At the end ask how many turns there can be at most.',
+         'sliders': slider(single), 'codeRef': follow(SINGLE, 'mw-single'), 'remove': clear, 'add': [*keep, *min_elements(SINGLE, last='last')]},
         {'id': 'optimal', 'title': 'The optimal solution',
-         'description': f'Take letters on the right until nothing is missing; then record the window and drop letters on the left while t is still covered. Each end only moves forward: {moves} moves here, O(n + m) in general.',
+         'description': f'The same moves, grouped by letter: a for takes the letters, an inner while shrinks. Take letters on the right until nothing is missing; then record the window and drop letters on the left while t is still covered. Each end only moves forward: {moves} moves here, O(n + m) in general.',
          'descriptionExpr': col(WINDOW, 'message'),
-         'prompt': 'Step through. Before each letter comes in, ask whether missing goes down. At the first full window ask what to do next, and why it is recorded before a letter is dropped. When the second A comes in, ask how many letters can now go, and why the first B may leave. Ask what a value below 0 in need means. At the end ask why a loop inside a loop is still O(n).',
-         'sliders': slider(window), 'codeRef': follow(WINDOW, 'mw'), 'remove': clear, 'add': [*keep, *min_elements()]},
+         'prompt': 'The same algorithm as the step before, in the form seen most often and used by the next steps. Ask what in it plays the part of each branch of min_window_single, and why right is now the last letter inside (right - left + 1). Step through. Before each letter comes in, ask whether missing goes down. At the first full window ask what to do next, and why it is recorded before a letter is dropped. When the second A comes in, ask how many letters can now go, and why the first B may leave. Ask what a value below 0 in need means. At the end ask why a loop inside a loop is still O(n).',
+         'sliders': slider(window), 'codeRef': follow(WINDOW, 'mw'), 'remove': clear, 'add': [*keep, *min_elements(WINDOW)]},
         {'id': 'longest', 'title': 'The longest window: no repeats',
          'description': 'The other half of the question (LC 3): the longest piece with no letter twice. The same loop, turned round: shrink while the window is not valid, and record once it is.',
          'descriptionExpr': col(LONGEST, 'message'),

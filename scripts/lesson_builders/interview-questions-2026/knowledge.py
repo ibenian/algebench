@@ -337,6 +337,7 @@ STEP_CONCEPTS = [
     ('word-break', 'all-sentences', ['dsa.memoization', 'dsa.backtracking']),
     ('sliding-window', 'brute-force', ['dsa.frequency-count', 'cs.time-complexity']),
     ('sliding-window', 'insight', ['dsa.sliding-window', 'dsa.two-pointers']),
+    ('sliding-window', 'single-loop', ['dsa.minimum-window-substring', 'dsa.sliding-window', 'dsa.two-pointers', 'cs.amortized-analysis']),
     ('sliding-window', 'optimal', ['dsa.minimum-window-substring', 'dsa.sliding-window', 'dsa.frequency-count', 'cs.amortized-analysis']),
     ('sliding-window', 'longest', ['dsa.longest-substring-without-repeats', 'dsa.sliding-window']),
     ('sliding-window', 'fixed-window', ['dsa.find-anagrams', 'dsa.frequency-count']),

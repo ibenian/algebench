@@ -43,10 +43,11 @@ def step(id, title, shows):
 
 
 # The steps most algorithm questions follow; a question adds its own follow-ups after them.
-def algorithm_steps(problem, brute, insight, optimal, *follow_ups, after_brute=()):
-    """after_brute: steps between the brute force and the insight, for a question with another answer to see first."""
+def algorithm_steps(problem, brute, insight, optimal, *follow_ups, after_brute=(), after_insight=()):
+    """after_brute: steps between the brute force and the insight, for a question with another answer to see first.
+    after_insight: steps between the insight and the optimal solution, for a plainer form of it."""
     return [step('problem', 'The problem', problem), step('brute-force', 'Brute force first', brute), *after_brute,
-            step('insight', 'The insight', insight), step('optimal', 'The optimal solution', optimal),
+            step('insight', 'The insight', insight), *after_insight, step('optimal', 'The optimal solution', optimal),
             *follow_ups, step('practice', 'Practice next', 'Related problems that use the same pattern, easiest first.')]
 
 
@@ -186,10 +187,11 @@ QUESTIONS = [
          'The shortest piece of s that contains every letter of t, copies included; later, the longest piece with no repeat.',
          'From every start, try every end until the window covers t: O(n²) windows, O(n³) with the counting.',
          'When the start moves on, the first end that covers t never moves back: both ends only go forward.',
-         'Counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).',
+         'The same moves with a for and an inner while: counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).',
          step('longest', 'The longest window: no repeats', 'The same loop turned round: shrink while a letter repeats, and record once the window is valid.'),
          step('fixed-window', 'Follow-up: a fixed-size window', 'Anagrams: slide a window of len(p), adding one count and removing one.'),
-         step('k-distinct', 'Follow-up: at most k distinct letters', 'Shrink while the dict of counts has more than k keys.'))},
+         step('k-distinct', 'Follow-up: at most k distinct letters', 'Shrink while the dict of counts has more than k keys.'),
+         after_insight=[step('single-loop', 'One loop, one move a turn', 'Something missing: take a letter on the right. Nothing missing: record, and drop one on the left. O(n + m).')])},
     {'id': 'intervals', 'short': 'Merge Intervals', 'title': 'Merge Intervals (and meeting rooms)', 'tier': 'core',
      'lc': [(56, 'Merge Intervals'), (57, 'Insert Interval'), (253, 'Meeting Rooms II'), (435, 'Non-overlapping Intervals'), (986, 'Interval List Intersections')],
      'difficulty': 'Medium', 'pattern': 'Sort by start; sweep line or heap',

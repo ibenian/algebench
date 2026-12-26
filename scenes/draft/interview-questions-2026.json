@@ -471,7 +471,7 @@
           {"scene": 11, "label": "Subarray Sum Equals K"},
           {"scene": 15, "label": "In-memory File System"},
           {"scene": 1, "step": 2, "label": "LRU Cache: The insight"},
-          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: at most k distinct letters"}
+          {"scene": 8, "step": 7, "label": "Sliding window: Follow-up: at most k distinct letters"}
         ]
       },
       {
@@ -817,7 +817,7 @@
         "category": "problem",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 4, "label": "Sliding window: The longest window: no repeats"}
+          {"scene": 8, "step": 5, "label": "Sliding window: The longest window: no repeats"}
         ]
       },
       {
@@ -828,8 +828,9 @@
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
           {"scene": 8, "step": 2, "label": "Sliding window: The insight"},
-          {"scene": 8, "step": 3, "label": "Sliding window: The optimal solution"},
-          {"scene": 8, "step": 4, "label": "Sliding window: The longest window: no repeats"}
+          {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"},
+          {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"},
+          {"scene": 8, "step": 5, "label": "Sliding window: The longest window: no repeats"}
         ]
       },
       {
@@ -888,7 +889,8 @@
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
           {"scene": 12, "label": "Trapping Rain Water"},
           {"scene": 18, "label": "Meta's string and stack trio"},
-          {"scene": 8, "step": 2, "label": "Sliding window: The insight"}
+          {"scene": 8, "step": 2, "label": "Sliding window: The insight"},
+          {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"}
         ]
       },
       {
@@ -1083,7 +1085,8 @@
         "glossary": "amortized",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 3, "label": "Sliding window: The optimal solution"}
+          {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"},
+          {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"}
         ]
       },
       {
@@ -1277,7 +1280,8 @@
         "glossary": "minimum window",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 3, "label": "Sliding window: The optimal solution"}
+          {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"},
+          {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"}
         ]
       },
       {
@@ -1288,8 +1292,8 @@
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
           {"scene": 8, "step": 1, "label": "Sliding window: Brute force first"},
-          {"scene": 8, "step": 3, "label": "Sliding window: The optimal solution"},
-          {"scene": 8, "step": 5, "label": "Sliding window: Follow-up: a fixed-size window"}
+          {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"},
+          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window"}
         ]
       },
       {
@@ -1299,7 +1303,7 @@
         "glossary": "anagram",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 5, "label": "Sliding window: Follow-up: a fixed-size window"}
+          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window"}
         ]
       },
       {
@@ -1308,7 +1312,7 @@
         "category": "problem",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: at most k distinct letters"}
+          {"scene": 8, "step": 7, "label": "Sliding window: Follow-up: at most k distinct letters"}
         ]
       },
       {
@@ -7321,7 +7325,8 @@
         {
           "line": 13,
           "text": "A `while`, not an `if`: one new letter on the right can let many go on the left.",
-          "concepts": {"main": "dsa.sliding-window"}
+          "concepts": {"main": "dsa.sliding-window"},
+          "see": {"file": "mw-single", "label": "the same in one loop"}
         },
         {"line": 17, "text": "Above 0 means the letter dropped was not to spare: `t` is no longer covered."},
         {
@@ -7435,6 +7440,158 @@
         {"line": 14, "scene": "sliding-window", "step": "optimal", "snapshot": 32, "label": "Window · \"BANC\" covers t with 4 letters: shorter than 5, so keep it."},
         {"line": 19, "scene": "sliding-window", "step": "optimal", "snapshot": 33, "label": "Window · Drop B. That was the last B: one is missing again, so stop shrinking."},
         {"line": 20, "scene": "sliding-window", "step": "optimal", "snapshot": 34, "label": "Window · \"BANC\". left and right took 23 steps in all, and neither ever went back."}
+      ]
+    },
+    {
+      "id": "mw-single",
+      "path": "interview/min_window_single.py",
+      "language": "python",
+      "source": "from collections import Counter\n\n\ndef min_window_single(s, t):\n    need = Counter(t)                   # above 0: still missing; below 0: to spare\n    missing = len(t)                    # letters of t the window still lacks\n    left = right = start = 0            # the window is s[left:right]\n    size = len(s) + 1                   # the shortest window so far: none yet\n    while missing == 0 or right < len(s):\n        if missing > 0:                 # something is missing: grow\n            if need[s[right]] > 0:\n                missing -= 1\n            need[s[right]] -= 1\n            right += 1\n        else:                           # it covers t: keep it if shorter, then shrink\n            if right - left < size:\n                start, size = left, right - left\n            need[s[left]] += 1\n            if need[s[left]] > 0:\n                missing += 1\n            left += 1\n    return s[start:start + size] if size <= len(s) else ''\n",
+      "sections": [
+        {"id": "mw-1-setup", "title": "What is needed", "from": 1, "to": 8, "hint": "right is the place after the window, so its length is right - left."},
+        {"id": "mw-1-loop", "title": "One end moves each turn", "from": 9, "to": 9, "hint": "Go on while there is a letter to take or a window to shrink.", "prompt": "Explain the condition: what would be missed with only right < len(s), when the last letter completes the window."},
+        {"id": "mw-1-grow", "title": "Something is missing: grow", "from": 10, "to": 14, "hint": "A letter lowers missing only while it is needed."},
+        {"id": "mw-1-shrink", "title": "Nothing is missing: record, shrink", "from": 15, "to": 21, "hint": "One letter goes; the next turn asks again.", "prompt": "Explain why the window is recorded before the letter is dropped."},
+        {"id": "mw-1-answer", "title": "Cut it out once", "from": 22, "to": 23, "hint": "size is still len(s) + 1 when nothing covered t."}
+      ],
+      "annotations": [
+        {
+          "line": 4,
+          "text": "Every turn moves one end one place forward, and neither ever steps back: at most $2n$ turns. $O(n + m)$ time, seen at a glance.",
+          "concepts": {
+            "main": "dsa.minimum-window-substring",
+            "related": ["dsa.sliding-window", "cs.amortized-analysis"]
+          },
+          "see": {"file": "mw", "label": "with a for and a while"}
+        },
+        {
+          "name": "need",
+          "text": "For each letter, how many more the window needs. Below 0 it has that many to spare, or the letter is not in `t` at all.",
+          "concepts": {
+            "main": "dsa.frequency-count",
+            "related": ["dsa.hash-map"]
+          }
+        },
+        {"name": "missing", "text": "How many letters of `t` are still lacking, copies counted. It alone decides which end moves."},
+        {"name": "right", "text": "The place just after the window: the next letter to take. The last letter inside is at `right - 1`."},
+        {"name": "size", "text": "The length of the shortest window so far. Only its place is kept: slicing every new best out of `s` could cost $O(n^2)$ in all."},
+        {
+          "line": 9,
+          "text": "`missing == 0` keeps it going after the last letter: here the final C completes the window, and `BANC` is found only by shrinking after it.",
+          "concepts": {"main": "dsa.sliding-window"}
+        },
+        {"line": 19, "text": "Above 0 means the letter dropped was not to spare: `t` is no longer covered, so the next turn grows."},
+        {
+          "name": "min_window_single",
+          "text": "The shortest piece of `s` that holds every letter of `t`, copies counted, with one move a turn: a letter in on the right while something is missing, else a letter out on the left. $O(|s| + |t|)$.",
+          "args": {"s": "The string to search in.", "t": "The letters needed, in any order. A repeated letter is needed that many times."},
+          "returns": "The shortest window, as a string, or `''` when none covers `t`."
+        }
+      ],
+      "structure": {
+        "id": "illustration-fec9969c14a1a7285f6bb2a9fa05e4b1",
+        "title": "min_window_single: all letters taken",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "s",
+            "label": "s",
+            "indices": true,
+            "items": [
+              {"id": "c0", "value": "A", "tone": "muted"},
+              {"id": "c1", "value": "D", "tone": "muted"},
+              {"id": "c2", "value": "O", "tone": "muted"},
+              {"id": "c3", "value": "B", "tone": "muted"},
+              {"id": "c4", "value": "E", "tone": "muted"},
+              {"id": "c5", "value": "C", "tone": "muted"},
+              {"id": "c6", "value": "O", "tone": "muted"},
+              {"id": "c7", "value": "D", "tone": "muted"},
+              {"id": "c8", "value": "E", "tone": "muted"},
+              {"id": "c9", "value": "B", "tone": "good"},
+              {"id": "c10", "value": "A", "tone": "good"},
+              {"id": "c11", "value": "N", "tone": "good"},
+              {"id": "c12", "value": "C", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "map",
+            "id": "need",
+            "label": "need",
+            "header": ["letter", "still needed"],
+            "entries": [
+              {"key": "A", "value": "0", "tone": "good"},
+              {"key": "B", "value": "0", "tone": "good"},
+              {"key": "C", "value": "0", "tone": "good"},
+              {"key": "N", "value": "-1"}
+            ]
+          }
+        ],
+        "caption": "right is past the end, but nothing is missing: the loop goes on, records B A N C and drops B.",
+        "pointers": [
+          {"to": "s.c9", "label": "left"},
+          {"to": "s.c12", "label": "right - 1"}
+        ]
+      },
+      "recipe": {
+        "id": "illustration-e107500712169ffaf363313f8710a9c0",
+        "title": "Minimum window in one loop",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "need = Counter(t)", "text": "missing = len(t)"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Each turn: is a letter missing?", "text": "until none is left to take and t is not covered", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Yes: take s[right]", "text": "needed? missing -= 1 · right += 1"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "No: record, drop s[left]", "text": "it was needed? missing += 1 · left += 1"},
+          {"kind": "box", "id": "s4", "shape": "rect", "title": "One end moves each turn", "text": "at most 2n turns · O(n + m)", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"},
+          {"from": "s3", "to": "s4"}
+        ],
+        "caption": "Missing something? Grow. Otherwise shrink."
+      },
+      "locations": [
+        {"line": 8, "scene": "sliding-window", "step": "single-loop", "snapshot": 0, "label": "One loop · need holds one each of A, B and C; 3 letters are missing. No window yet."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 1, "label": "One loop · Take A. A was needed: 2 still missing."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 2, "label": "One loop · Take D. D is not in t: it only makes the window longer."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 3, "label": "One loop · Take O. O is not in t: it only makes the window longer."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 4, "label": "One loop · Take B. B was needed: 1 still missing."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 5, "label": "One loop · Take E. E is not in t: it only makes the window longer."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 6, "label": "One loop · Take C. C was needed: nothing is missing, so the window covers t."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 7, "label": "One loop · \"ADOBEC\" covers t with 6 letters: the first one, so keep it."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 8, "label": "One loop · Drop A. That was the last A: one is missing again, so the next turn grows."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 9, "label": "One loop · Take O. O is not in t: it only makes the window longer."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 10, "label": "One loop · Take D. D is not in t: it only makes the window longer."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 11, "label": "One loop · Take E. E is not in t: it only makes the window longer."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 12, "label": "One loop · Take B. B is one more than needed."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 13, "label": "One loop · Take A. A was needed: nothing is missing, so the window covers t."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 14, "label": "One loop · \"DOBECODEBA\" covers t with 10 letters: not shorter than 6."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 15, "label": "One loop · Drop D. t does not need it: still covered."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 16, "label": "One loop · \"OBECODEBA\" covers t with 9 letters: not shorter than 6."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 17, "label": "One loop · Drop O. t does not need it: still covered."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 18, "label": "One loop · \"BECODEBA\" covers t with 8 letters: not shorter than 6."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 19, "label": "One loop · Drop B. Another B is still inside: t is still covered."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 20, "label": "One loop · \"ECODEBA\" covers t with 7 letters: not shorter than 6."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 21, "label": "One loop · Drop E. t does not need it: still covered."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 22, "label": "One loop · \"CODEBA\" covers t with 6 letters: not shorter than 6."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 23, "label": "One loop · Drop C. That was the last C: one is missing again, so the next turn grows."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 24, "label": "One loop · Take N. N is not in t: it only makes the window longer."},
+        {"line": 14, "scene": "sliding-window", "step": "single-loop", "snapshot": 25, "label": "One loop · Take C. C was needed: nothing is missing, so the window covers t."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 26, "label": "One loop · \"ODEBANC\" covers t with 7 letters: not shorter than 6."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 27, "label": "One loop · Drop O. t does not need it: still covered."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 28, "label": "One loop · \"DEBANC\" covers t with 6 letters: not shorter than 6."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 29, "label": "One loop · Drop D. t does not need it: still covered."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 30, "label": "One loop · \"EBANC\" covers t with 5 letters: shorter than 6, so keep it."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 31, "label": "One loop · Drop E. t does not need it: still covered."},
+        {"line": 16, "scene": "sliding-window", "step": "single-loop", "snapshot": 32, "label": "One loop · \"BANC\" covers t with 4 letters: shorter than 5, so keep it."},
+        {"line": 21, "scene": "sliding-window", "step": "single-loop", "snapshot": 33, "label": "One loop · Drop B. That was the last B: one is missing again, and no letter is left to take."},
+        {"line": 22, "scene": "sliding-window", "step": "single-loop", "snapshot": 34, "label": "One loop · \"BANC\". 23 turns in all, one step of left or right each, and neither ever went back."}
       ]
     },
     {
@@ -7559,10 +7716,11 @@
         {
           "id": "min-window",
           "title": "The shortest window that covers t",
-          "prompt": "Compare what each does when the window changes by one letter: count it all again, or change one count; why the right end never has to go back; and what missing saves over comparing the counts.",
+          "prompt": "Compare what each does when the window changes by one letter: count it all again, or change one count; why the right end never has to go back; what missing saves over comparing the counts; and how one loop does the work of the for and the while.",
           "members": [
             {"function": "min_window_brute", "label": "Every start, every end", "approach": "From each start, tries ends until the window covers t, counting every window from scratch. O(n³) at worst.", "when": "To say first in an interview, or to check the fast version on short strings."},
-            {"file": "mw", "function": "min_window", "label": "One window, both ends forward", "approach": "Keeps what is needed per letter and how many are missing; grows on the right, shrinks on the left while t is covered. O(n + m).", "when": "The answer expected."}
+            {"file": "mw-single", "function": "min_window_single", "label": "One window, one loop", "approach": "Keeps what is needed per letter and how many are missing. One question a turn: something missing, take a letter on the right; nothing missing, record and drop one on the left. O(n + m).", "when": "The easiest to follow and to explain; as good an answer as the next one."},
+            {"file": "mw", "function": "min_window", "label": "One window, a for and a while", "approach": "The same counts and moves: a for takes the letters, an inner while records and shrinks as long as t is covered. O(n + m).", "when": "The form seen most often, and the one that carries over to the other window questions."}
           ]
         }
       ]
@@ -8904,7 +9062,7 @@
       "title": "Slide one window",
       "intent": "optimize",
       "from": {"file": "mw-brute", "function": "min_window_brute"},
-      "to": {"file": "mw", "function": "min_window"},
+      "to": {"file": "mw-single", "function": "min_window_single"},
       "description": "The brute force starts again from every start and counts every window from scratch: O(n³) at worst. But the first end that covers t never moves back when the start moves on, and one letter in or out changes one count. So one window slides over the string once: O(n + m).",
       "concepts": ["dsa.minimum-window-substring", "dsa.sliding-window", "dsa.frequency-count", "cs.amortized-analysis"],
       "steps": [
@@ -8930,11 +9088,37 @@
             "reasoning": "A letter that comes in helps only if its need is above 0; one that goes out hurts only if its need is above 0 afterwards. All others leave missing as it is.",
             "expertPrompt": "Ask \"When does taking a B bring the window closer to covering t, and when not?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
             "verification": "The learner says missing goes down only while the letter is needed, and gives the second B as one that does not count.",
-            "visualization": {"focus": "the second B, at 9", "scene": "sliding-window", "step": "optimal"}
+            "visualization": {"focus": "the second B, at 9", "scene": "sliding-window", "step": "single-loop"}
           }
         },
-        {"id": "record-then-drop", "title": "Record, then drop", "description": "When nothing is missing the window counts, so compare its length first and only then drop its left letter. Go on for as long as t is covered: one letter on the right may let many go on the left."},
-        {"id": "write-it", "title": "Write the one pass", "description": "Keep only where the best window starts and its size, and cut it out once at the end: slicing each new best could cost O(n²). size starts one above any real length, so it also says when there was no window.", "code": "def min_window(s, t):\n    need = Counter(t)                   # above 0: still missing; below 0: to spare\n    missing = len(t)                    # letters of t the window still lacks\n    left = start = 0\n    size = len(s) + 1                   # the shortest window so far: none yet\n    for right, ch in enumerate(s):\n        if need[ch] > 0:\n            missing -= 1\n        need[ch] -= 1\n        while missing == 0:             # it covers t: keep it if shorter, then shrink\n            if right - left + 1 < size:\n                start, size = left, right - left + 1\n            need[s[left]] += 1\n            if need[s[left]] > 0:\n                missing += 1\n            left += 1\n    return s[start:start + size] if size <= len(s) else ''"}
+        {"id": "record-then-drop", "title": "Record, then drop", "description": "When nothing is missing the window counts, so compare its length first and only then drop its left letter. Then ask again: is something missing now? One letter on the right may let many go on the left."},
+        {"id": "write-it", "title": "Write the one pass", "description": "Each turn asks one question: something missing, take s[right]; nothing missing, record and drop s[left]. Go on while there is a letter to take or the window still covers t, for the last letter may complete it. Keep only where the best window starts and its size, and cut it out once at the end: slicing each new best could cost O(n²). size starts one above any real length, so it also says when there was no window.", "code": "def min_window_single(s, t):\n    need = Counter(t)                   # above 0: still missing; below 0: to spare\n    missing = len(t)                    # letters of t the window still lacks\n    left = right = start = 0            # the window is s[left:right]\n    size = len(s) + 1                   # the shortest window so far: none yet\n    while missing == 0 or right < len(s):\n        if missing > 0:                 # something is missing: grow\n            if need[s[right]] > 0:\n                missing -= 1\n            need[s[right]] -= 1\n            right += 1\n        else:                           # it covers t: keep it if shorter, then shrink\n            if right - left < size:\n                start, size = left, right - left\n            need[s[left]] += 1\n            if need[s[left]] > 0:\n                missing += 1\n            left += 1\n    return s[start:start + size] if size <= len(s) else ''"}
+      ]
+    },
+    {
+      "id": "mw-one-loop-to-two",
+      "title": "Group the moves by letter",
+      "intent": "alternative",
+      "from": {"file": "mw-single", "function": "min_window_single"},
+      "to": {"file": "mw", "function": "min_window"},
+      "description": "The same moves in the same order, written the way they are seen most often: a for takes the letters, and after each one an inner while shrinks for as long as it can. Nothing gets faster or slower; the form carries over to the other window questions.",
+      "concepts": ["dsa.minimum-window-substring", "dsa.sliding-window", "cs.amortized-analysis"],
+      "steps": [
+        {
+          "id": "after-each-letter",
+          "title": "See the moves in groups",
+          "description": "Look at the turns of the one loop. What happens between one letter taken and the next?",
+          "leap": {
+            "insight": "Zero or more letters are dropped. So each letter taken is followed by a run of drops.",
+            "reasoning": "A drop happens only while nothing is missing, and the next letter is taken only once something is. So take one, then drop while t is covered.",
+            "expertPrompt": "Ask \"After the second A comes in, how many letters go before the next one is taken?\" and let the learner find it from the scene. Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner describes the turns as one letter in, then a run of letters out.",
+            "visualization": {"focus": "the turns after the second A", "scene": "sliding-window", "step": "single-loop"}
+          }
+        },
+        {"id": "no-end-condition", "title": "Let the for end the loop", "description": "The for stops when the letters run out, and the inner while has by then dropped all it can. So the condition missing == 0 or right < len(s) is no longer needed."},
+        {"id": "right-is-inside", "title": "Count the last letter in", "description": "right is now the letter just taken, inside the window, and not the place after it. So the length is right - left + 1."},
+        {"id": "write-it", "title": "Write it with a for and a while", "description": "The branch that grows becomes the body of the for, and the branch that shrinks the inner while. A loop in a loop, but left never steps back, so it is still at most 2n moves.", "code": "def min_window(s, t):\n    need = Counter(t)                   # above 0: still missing; below 0: to spare\n    missing = len(t)                    # letters of t the window still lacks\n    left = start = 0\n    size = len(s) + 1                   # the shortest window so far: none yet\n    for right, ch in enumerate(s):\n        if need[ch] > 0:\n            missing -= 1\n        need[ch] -= 1\n        while missing == 0:             # it covers t: keep it if shorter, then shrink\n            if right - left + 1 < size:\n                start, size = left, right - left + 1\n            need[s[left]] += 1\n            if need[s[left]] > 0:\n                missing += 1\n            left += 1\n    return s[start:start + size] if size <= len(s) else ''"}
       ]
     },
     {
@@ -37604,6 +37788,638 @@
             "best": "BANC"
           }
         ],
+        "mw_single": [
+          {
+            "line": 8,
+            "message": "need holds one each of A, B and C; 3 letters are missing. No window yet.",
+            "left": 0,
+            "right": 0,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C"],
+            "counts": [1, 1, 1],
+            "tally": {"A": 1, "B": 1, "C": 1},
+            "gone": -1,
+            "ok": 0,
+            "last": -1,
+            "start": 0,
+            "size": 14,
+            "missing": 3,
+            "moves": 0
+          },
+          {
+            "line": 14,
+            "message": "Take A. A was needed: 2 still missing.",
+            "left": 0,
+            "right": 1,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C"],
+            "counts": [0, 1, 1],
+            "tally": {"A": 0, "B": 1, "C": 1},
+            "gone": -1,
+            "ok": 0,
+            "last": 0,
+            "start": 0,
+            "size": 14,
+            "missing": 2,
+            "moves": 1
+          },
+          {
+            "line": 14,
+            "message": "Take D. D is not in t: it only makes the window longer.",
+            "left": 0,
+            "right": 2,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C", "D"],
+            "counts": [0, 1, 1, -1],
+            "tally": {"A": 0, "B": 1, "C": 1, "D": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 1,
+            "start": 0,
+            "size": 14,
+            "missing": 2,
+            "moves": 2
+          },
+          {
+            "line": 14,
+            "message": "Take O. O is not in t: it only makes the window longer.",
+            "left": 0,
+            "right": 3,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C", "D", "O"],
+            "counts": [0, 1, 1, -1, -1],
+            "tally": {"A": 0, "B": 1, "C": 1, "D": -1, "O": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 2,
+            "start": 0,
+            "size": 14,
+            "missing": 2,
+            "moves": 3
+          },
+          {
+            "line": 14,
+            "message": "Take B. B was needed: 1 still missing.",
+            "left": 0,
+            "right": 4,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C", "D", "O"],
+            "counts": [0, 0, 1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 1, "D": -1, "O": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 3,
+            "start": 0,
+            "size": 14,
+            "missing": 1,
+            "moves": 4
+          },
+          {
+            "line": 14,
+            "message": "Take E. E is not in t: it only makes the window longer.",
+            "left": 0,
+            "right": 5,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 1, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 1, "D": -1, "O": -1, "E": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 4,
+            "start": 0,
+            "size": 14,
+            "missing": 1,
+            "moves": 5
+          },
+          {
+            "line": 14,
+            "message": "Take C. C was needed: nothing is missing, so the window covers t.",
+            "left": 0,
+            "right": 6,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 0, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 5,
+            "start": 0,
+            "size": 14,
+            "missing": 0,
+            "moves": 6
+          },
+          {
+            "line": 16,
+            "message": "\"ADOBEC\" covers t with 6 letters: the first one, so keep it.",
+            "left": 0,
+            "right": 6,
+            "lo": 0,
+            "hi": -1,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 0, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 5,
+            "start": 0,
+            "size": 14,
+            "missing": 0,
+            "moves": 6
+          },
+          {
+            "line": 21,
+            "message": "Drop A. That was the last A: one is missing again, so the next turn grows.",
+            "left": 1,
+            "right": 6,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [1, 0, 0, -1, -1, -1],
+            "tally": {"A": 1, "B": 0, "C": 0, "D": -1, "O": -1, "E": -1},
+            "gone": 0,
+            "ok": 0,
+            "last": 5,
+            "start": 0,
+            "size": 6,
+            "missing": 1,
+            "moves": 7
+          },
+          {
+            "line": 14,
+            "message": "Take O. O is not in t: it only makes the window longer.",
+            "left": 1,
+            "right": 7,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [1, 0, 0, -1, -2, -1],
+            "tally": {"A": 1, "B": 0, "C": 0, "D": -1, "O": -2, "E": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 6,
+            "start": 0,
+            "size": 6,
+            "missing": 1,
+            "moves": 8
+          },
+          {
+            "line": 14,
+            "message": "Take D. D is not in t: it only makes the window longer.",
+            "left": 1,
+            "right": 8,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [1, 0, 0, -2, -2, -1],
+            "tally": {"A": 1, "B": 0, "C": 0, "D": -2, "O": -2, "E": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 7,
+            "start": 0,
+            "size": 6,
+            "missing": 1,
+            "moves": 9
+          },
+          {
+            "line": 14,
+            "message": "Take E. E is not in t: it only makes the window longer.",
+            "left": 1,
+            "right": 9,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [1, 0, 0, -2, -2, -2],
+            "tally": {"A": 1, "B": 0, "C": 0, "D": -2, "O": -2, "E": -2},
+            "gone": -1,
+            "ok": 0,
+            "last": 8,
+            "start": 0,
+            "size": 6,
+            "missing": 1,
+            "moves": 10
+          },
+          {
+            "line": 14,
+            "message": "Take B. B is one more than needed.",
+            "left": 1,
+            "right": 10,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [1, -1, 0, -2, -2, -2],
+            "tally": {"A": 1, "B": -1, "C": 0, "D": -2, "O": -2, "E": -2},
+            "gone": -1,
+            "ok": 0,
+            "last": 9,
+            "start": 0,
+            "size": 6,
+            "missing": 1,
+            "moves": 11
+          },
+          {
+            "line": 14,
+            "message": "Take A. A was needed: nothing is missing, so the window covers t.",
+            "left": 1,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, -1, 0, -2, -2, -2],
+            "tally": {"A": 0, "B": -1, "C": 0, "D": -2, "O": -2, "E": -2},
+            "gone": -1,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 12
+          },
+          {
+            "line": 16,
+            "message": "\"DOBECODEBA\" covers t with 10 letters: not shorter than 6.",
+            "left": 1,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, -1, 0, -2, -2, -2],
+            "tally": {"A": 0, "B": -1, "C": 0, "D": -2, "O": -2, "E": -2},
+            "gone": -1,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 12
+          },
+          {
+            "line": 21,
+            "message": "Drop D. t does not need it: still covered.",
+            "left": 2,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, -1, 0, -1, -2, -2],
+            "tally": {"A": 0, "B": -1, "C": 0, "D": -1, "O": -2, "E": -2},
+            "gone": 1,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 13
+          },
+          {
+            "line": 16,
+            "message": "\"OBECODEBA\" covers t with 9 letters: not shorter than 6.",
+            "left": 2,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, -1, 0, -1, -2, -2],
+            "tally": {"A": 0, "B": -1, "C": 0, "D": -1, "O": -2, "E": -2},
+            "gone": -1,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 13
+          },
+          {
+            "line": 21,
+            "message": "Drop O. t does not need it: still covered.",
+            "left": 3,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, -1, 0, -1, -1, -2],
+            "tally": {"A": 0, "B": -1, "C": 0, "D": -1, "O": -1, "E": -2},
+            "gone": 2,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 14
+          },
+          {
+            "line": 16,
+            "message": "\"BECODEBA\" covers t with 8 letters: not shorter than 6.",
+            "left": 3,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, -1, 0, -1, -1, -2],
+            "tally": {"A": 0, "B": -1, "C": 0, "D": -1, "O": -1, "E": -2},
+            "gone": -1,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 14
+          },
+          {
+            "line": 21,
+            "message": "Drop B. Another B is still inside: t is still covered.",
+            "left": 4,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 0, -1, -1, -2],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -2},
+            "gone": 3,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 15
+          },
+          {
+            "line": 16,
+            "message": "\"ECODEBA\" covers t with 7 letters: not shorter than 6.",
+            "left": 4,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 0, -1, -1, -2],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -2},
+            "gone": -1,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 15
+          },
+          {
+            "line": 21,
+            "message": "Drop E. t does not need it: still covered.",
+            "left": 5,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 0, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -1},
+            "gone": 4,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 16
+          },
+          {
+            "line": 16,
+            "message": "\"CODEBA\" covers t with 6 letters: not shorter than 6.",
+            "left": 5,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 0, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 16
+          },
+          {
+            "line": 21,
+            "message": "Drop C. That was the last C: one is missing again, so the next turn grows.",
+            "left": 6,
+            "right": 11,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E"],
+            "counts": [0, 0, 1, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 1, "D": -1, "O": -1, "E": -1},
+            "gone": 5,
+            "ok": 0,
+            "last": 10,
+            "start": 0,
+            "size": 6,
+            "missing": 1,
+            "moves": 17
+          },
+          {
+            "line": 14,
+            "message": "Take N. N is not in t: it only makes the window longer.",
+            "left": 6,
+            "right": 12,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 1, -1, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 1, "D": -1, "O": -1, "E": -1, "N": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 11,
+            "start": 0,
+            "size": 6,
+            "missing": 1,
+            "moves": 18
+          },
+          {
+            "line": 14,
+            "message": "Take C. C was needed: nothing is missing, so the window covers t.",
+            "left": 6,
+            "right": 13,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, -1, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -1, "N": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 12,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 19
+          },
+          {
+            "line": 16,
+            "message": "\"ODEBANC\" covers t with 7 letters: not shorter than 6.",
+            "left": 6,
+            "right": 13,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, -1, -1, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": -1, "E": -1, "N": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 12,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 19
+          },
+          {
+            "line": 21,
+            "message": "Drop O. t does not need it: still covered.",
+            "left": 7,
+            "right": 13,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, -1, 0, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": 0, "E": -1, "N": -1},
+            "gone": 6,
+            "ok": 1,
+            "last": 12,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 20
+          },
+          {
+            "line": 16,
+            "message": "\"DEBANC\" covers t with 6 letters: not shorter than 6.",
+            "left": 7,
+            "right": 13,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, -1, 0, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": -1, "O": 0, "E": -1, "N": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 12,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 20
+          },
+          {
+            "line": 21,
+            "message": "Drop D. t does not need it: still covered.",
+            "left": 8,
+            "right": 13,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, 0, 0, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": 0, "O": 0, "E": -1, "N": -1},
+            "gone": 7,
+            "ok": 1,
+            "last": 12,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 21
+          },
+          {
+            "line": 16,
+            "message": "\"EBANC\" covers t with 5 letters: shorter than 6, so keep it.",
+            "left": 8,
+            "right": 13,
+            "lo": 0,
+            "hi": 5,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, 0, 0, -1, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": 0, "O": 0, "E": -1, "N": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 12,
+            "start": 0,
+            "size": 6,
+            "missing": 0,
+            "moves": 21
+          },
+          {
+            "line": 21,
+            "message": "Drop E. t does not need it: still covered.",
+            "left": 9,
+            "right": 13,
+            "lo": 8,
+            "hi": 12,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, 0, 0, 0, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": 0, "O": 0, "E": 0, "N": -1},
+            "gone": 8,
+            "ok": 1,
+            "last": 12,
+            "start": 8,
+            "size": 5,
+            "missing": 0,
+            "moves": 22
+          },
+          {
+            "line": 16,
+            "message": "\"BANC\" covers t with 4 letters: shorter than 5, so keep it.",
+            "left": 9,
+            "right": 13,
+            "lo": 8,
+            "hi": 12,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 0, 0, 0, 0, 0, -1],
+            "tally": {"A": 0, "B": 0, "C": 0, "D": 0, "O": 0, "E": 0, "N": -1},
+            "gone": -1,
+            "ok": 1,
+            "last": 12,
+            "start": 8,
+            "size": 5,
+            "missing": 0,
+            "moves": 22
+          },
+          {
+            "line": 21,
+            "message": "Drop B. That was the last B: one is missing again, and no letter is left to take.",
+            "left": 10,
+            "right": 13,
+            "lo": 9,
+            "hi": 12,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 1, 0, 0, 0, 0, -1],
+            "tally": {"A": 0, "B": 1, "C": 0, "D": 0, "O": 0, "E": 0, "N": -1},
+            "gone": 9,
+            "ok": 0,
+            "last": 12,
+            "start": 9,
+            "size": 4,
+            "missing": 1,
+            "moves": 23
+          },
+          {
+            "line": 22,
+            "message": "\"BANC\". 23 turns in all, one step of left or right each, and neither ever went back.",
+            "left": 10,
+            "right": 13,
+            "lo": 9,
+            "hi": 12,
+            "keys": ["A", "B", "C", "D", "O", "E", "N"],
+            "counts": [0, 1, 0, 0, 0, 0, -1],
+            "tally": {"A": 0, "B": 1, "C": 0, "D": 0, "O": 0, "E": 0, "N": -1},
+            "gone": -1,
+            "ok": 0,
+            "last": 12,
+            "start": 9,
+            "size": 4,
+            "missing": 1,
+            "moves": 23
+          }
+        ],
         "mw_window": [
           {
             "line": 8,
@@ -39080,7 +39896,7 @@
           {"t": "C"}
         ]
       },
-      "markdown": "# 7. Minimum Window / Longest Substring (sliding window)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (76 is Hard) · **Pattern:** Sliding window with counts\n\n**Why it is here.** Meta, Google and Amazon. Learn the variable window once (grow on the right, shrink on the left, never go back) and all of these questions fall to it.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Longest Substring (3), Minimum Window (76), Find All Anagrams (438) | ~E3–E5 (76: E4+) | Onsite coding | 2026 | Frequency list |\n| Google | Longest Substring Without Repeating Characters | L4 | Phone / onsite | 2024–2026 | Frequency list |\n| Amazon | Minimum Window Substring | SDE II | Onsite coding | Jan 2026 | Prep-site sample |\n\n## Problems\n\n- LeetCode 3: Longest Substring Without Repeating Characters\n- LeetCode 76: Minimum Window Substring\n- LeetCode 438: Find All Anagrams in a String\n- LeetCode 340: Longest Substring with At Most K Distinct Characters\n\n## Follow-ups interviewers ask\n\n- Fixed-size window (anagrams, LC 438)\n- At most k distinct characters (LC 340)\n\n## Already in AlgeBench\n\n- Optimization: Longest Substring\n- Patterns: sliding window\n\n## The steps of this scene\n\n1. **The problem**: The shortest piece of s that contains every letter of t, copies included; later, the longest piece with no repeat.\n2. **Brute force first**: From every start, try every end until the window covers t: O(n²) windows, O(n³) with the counting.\n3. **The insight**: When the start moves on, the first end that covers t never moves back: both ends only go forward.\n4. **The optimal solution**: Counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).\n5. **The longest window: no repeats**: The same loop turned round: shrink while a letter repeats, and record once the window is valid.\n6. **Follow-up: a fixed-size window**: Anagrams: slide a window of len(p), adding one count and removing one.\n7. **Follow-up: at most k distinct letters**: Shrink while the dict of counts has more than k keys.\n8. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 8. Merge Intervals (and meeting rooms).",
+      "markdown": "# 7. Minimum Window / Longest Substring (sliding window)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (76 is Hard) · **Pattern:** Sliding window with counts\n\n**Why it is here.** Meta, Google and Amazon. Learn the variable window once (grow on the right, shrink on the left, never go back) and all of these questions fall to it.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Longest Substring (3), Minimum Window (76), Find All Anagrams (438) | ~E3–E5 (76: E4+) | Onsite coding | 2026 | Frequency list |\n| Google | Longest Substring Without Repeating Characters | L4 | Phone / onsite | 2024–2026 | Frequency list |\n| Amazon | Minimum Window Substring | SDE II | Onsite coding | Jan 2026 | Prep-site sample |\n\n## Problems\n\n- LeetCode 3: Longest Substring Without Repeating Characters\n- LeetCode 76: Minimum Window Substring\n- LeetCode 438: Find All Anagrams in a String\n- LeetCode 340: Longest Substring with At Most K Distinct Characters\n\n## Follow-ups interviewers ask\n\n- Fixed-size window (anagrams, LC 438)\n- At most k distinct characters (LC 340)\n\n## Already in AlgeBench\n\n- Optimization: Longest Substring\n- Patterns: sliding window\n\n## The steps of this scene\n\n1. **The problem**: The shortest piece of s that contains every letter of t, copies included; later, the longest piece with no repeat.\n2. **Brute force first**: From every start, try every end until the window covers t: O(n²) windows, O(n³) with the counting.\n3. **The insight**: When the start moves on, the first end that covers t never moves back: both ends only go forward.\n4. **One loop, one move a turn**: Something missing: take a letter on the right. Nothing missing: record, and drop one on the left. O(n + m).\n5. **The optimal solution**: The same moves with a for and an inner while: counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).\n6. **The longest window: no repeats**: The same loop turned round: shrink while a letter repeats, and record once the window is valid.\n7. **Follow-up: a fixed-size window**: Anagrams: slide a window of len(p), adding one count and removing one.\n8. **Follow-up: at most k distinct letters**: Shrink while the dict of counts has more than k keys.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 8. Merge Intervals (and meeting rooms).",
       "prompt": "Interview question 7 of the study list: Minimum Window / Longest Substring (sliding window). Pattern: Sliding window with counts. Asked at Meta, Google, Amazon. Meta, Google and Amazon. Learn the variable window once (grow on the right, shrink on the left, never go back) and all of these questions fall to it. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Fixed-size window (anagrams, LC 438); At most k distinct characters (LC 340)).",
       "elements": [
         {
@@ -39559,7 +40375,7 @@
             ],
             "caption": "The ends only go up: 5, 10, 12. So right never has to go back when left moves on."
           },
-          "codeRef": {"file": "mw", "line": 13},
+          "codeRef": {"file": "mw-single", "line": 10},
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -39743,11 +40559,133 @@
             "position": [1.8, 0.4, 13.5],
             "target": [1.8, 0.4, 0]
           },
+          "id": "single-loop",
+          "title": "One loop, one move a turn",
+          "description": "Each turn asks one question: is a letter missing? If so, take the next one on the right. If not, record the window and drop its left letter. Each turn moves one end forward: 23 turns here, O(n + m) in general.",
+          "descriptionExpr": "dataTable('mw_single', frame, 'message')",
+          "prompt": "Step through. Before each turn ask which end moves, and whether missing changes. right marks the next letter to take, so the window is s[left:right]. At the first full window ask why it is recorded before a letter is dropped. When the second A comes in, ask how many letters can now go. Ask what a value below 0 in need means. Once the last letter is in, ask why the loop must go on (its condition: missing == 0). At the end ask how many turns there can be at most.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 34, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "mw-single",
+            "lineExpr": "dataTable('mw_single', frame, 'line')",
+            "codeNames": {"s": "'ADOBECODEBANC'", "t": "'ABC'", "need": "dataTable('mw_single', frame, 'tally')"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "mw-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-4.2, 4.4, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "13",
+              "valueExpr": "dataTable('mw_s_ADOBECODEBANC', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "s",
+              "colorExpr": "idx == dataTable('mw_single', frame, 'gone') ? '#e0645c' : (idx < dataTable('mw_single', frame, 'left') or idx > dataTable('mw_single', frame, 'last') ? '#8296ad' : (dataTable('mw_single', frame, 'ok') == 1 ? '#58c9a3' : (idx == dataTable('mw_single', frame, 'last') ? '#f1c65b' : '#e67db0')))",
+              "focus": "always",
+              "markers": [
+                {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('mw_single', frame, 'left')", "visibleExpr": "dataTable('mw_single', frame, 'right') >= 0 and dataTable('mw_single', frame, 'left') < 13", "color": "#e67db0"},
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_single', frame, 'right')", "visibleExpr": "dataTable('mw_single', frame, 'right') >= 0 and dataTable('mw_single', frame, 'right') < 13", "color": "#f1c65b"}
+              ],
+              "labelSide": "left"
+            },
+            {
+              "id": "mw-counts",
+              "type": "dict",
+              "itemType": "number",
+              "label": "need",
+              "codeSymbol": "need",
+              "origin": [-1.8, -0.7, 0],
+              "cellSize": 1.2,
+              "fontSize": 16,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "labelSide": "left",
+              "lengthExpr": "arrayCount(dataTable('mw_single', frame, 'keys'))",
+              "keyExpr": "arrayAt(dataTable('mw_single', frame, 'keys'), idx)",
+              "valueExpr": "arrayAt(dataTable('mw_single', frame, 'counts'), idx)",
+              "colorExpr": "arrayAt(dataTable('mw_single', frame, 'counts'), idx) > 0 ? '#e67db0' : (arrayAt(dataTable('mw_single', frame, 'counts'), idx) == 0 ? '#58c9a3' : '#8296ad')"
+            },
+            {
+              "id": "mw-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('mw_key_window', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('mw_key_window', idx, 'color')"
+            },
+            {
+              "id": "mw-best",
+              "type": "array",
+              "itemType": "text",
+              "label": "best",
+              "origin": [-4.2, 1.8000000000000003, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "13",
+              "valueExpr": "idx >= dataTable('mw_single', frame, 'lo') and idx <= dataTable('mw_single', frame, 'hi') ? dataTable('mw_s_ADOBECODEBANC', idx, 't') : ''",
+              "showIndices": false,
+              "colorExpr": "idx >= dataTable('mw_single', frame, 'lo') and idx <= dataTable('mw_single', frame, 'hi') ? '#58c9a3' : '#2c3b4e'",
+              "labelSide": "left"
+            },
+            {
+              "id": "mw-missing",
+              "type": "expression_label",
+              "position": [1.8, -2.5, 0],
+              "textExpr": "concat('missing: ', string(dataTable('mw_single', frame, 'missing')), '     shortest so far: ', dataTable('mw_single', frame, 'size') > 13 ? 'none' : string(dataTable('mw_single', frame, 'size')))"
+            },
+            {
+              "id": "mw-need-note",
+              "type": "text",
+              "text": "need: above 0 still missing, below 0 to spare",
+              "position": [1.8, -3.7, 0],
+              "color": "#8296ad",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
           "id": "optimal",
           "title": "The optimal solution",
-          "description": "Take letters on the right until nothing is missing; then record the window and drop letters on the left while t is still covered. Each end only moves forward: 23 moves here, O(n + m) in general.",
+          "description": "The same moves, grouped by letter: a for takes the letters, an inner while shrinks. Take letters on the right until nothing is missing; then record the window and drop letters on the left while t is still covered. Each end only moves forward: 23 moves here, O(n + m) in general.",
           "descriptionExpr": "dataTable('mw_window', frame, 'message')",
-          "prompt": "Step through. Before each letter comes in, ask whether missing goes down. At the first full window ask what to do next, and why it is recorded before a letter is dropped. When the second A comes in, ask how many letters can now go, and why the first B may leave. Ask what a value below 0 in need means. At the end ask why a loop inside a loop is still O(n).",
+          "prompt": "The same algorithm as the step before, in the form seen most often and used by the next steps. Ask what in it plays the part of each branch of min_window_single, and why right is now the last letter inside (right - left + 1). Step through. Before each letter comes in, ask whether missing goes down. At the first full window ask what to do next, and why it is recorded before a letter is dropped. When the second A comes in, ask how many letters can now go, and why the first B may leave. Ask what a value below 0 in need means. At the end ask why a loop inside a loop is still O(n).",
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 34, "step": 1, "default": 0, "reset": true}
           ],
@@ -39790,7 +40728,7 @@
               "focus": "always",
               "markers": [
                 {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('mw_window', frame, 'left')", "visibleExpr": "dataTable('mw_window', frame, 'right') >= 0 and dataTable('mw_window', frame, 'left') < 13", "color": "#e67db0"},
-                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_window', frame, 'right')", "visibleExpr": "dataTable('mw_window', frame, 'right') >= 0", "color": "#f1c65b"}
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_window', frame, 'right')", "visibleExpr": "dataTable('mw_window', frame, 'right') >= 0 and dataTable('mw_window', frame, 'right') < 13", "color": "#f1c65b"}
               ],
               "labelSide": "left"
             },
@@ -39912,7 +40850,7 @@
               "focus": "always",
               "markers": [
                 {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('mw_longest', frame, 'left')", "visibleExpr": "dataTable('mw_longest', frame, 'right') >= 0 and dataTable('mw_longest', frame, 'left') < 7", "color": "#e67db0"},
-                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_longest', frame, 'right')", "visibleExpr": "dataTable('mw_longest', frame, 'right') >= 0", "color": "#f1c65b"}
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_longest', frame, 'right')", "visibleExpr": "dataTable('mw_longest', frame, 'right') >= 0 and dataTable('mw_longest', frame, 'right') < 7", "color": "#f1c65b"}
               ],
               "labelSide": "left"
             },
@@ -40026,7 +40964,7 @@
               "focus": "always",
               "markers": [
                 {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('mw_fixed', frame, 'left')", "visibleExpr": "dataTable('mw_fixed', frame, 'right') >= 0 and dataTable('mw_fixed', frame, 'left') < 10", "color": "#e67db0"},
-                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_fixed', frame, 'right')", "visibleExpr": "dataTable('mw_fixed', frame, 'right') >= 0", "color": "#f1c65b"}
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_fixed', frame, 'right')", "visibleExpr": "dataTable('mw_fixed', frame, 'right') >= 0 and dataTable('mw_fixed', frame, 'right') < 10", "color": "#f1c65b"}
               ],
               "labelSide": "left"
             },
@@ -40148,7 +41086,7 @@
               "focus": "always",
               "markers": [
                 {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('mw_distinct', frame, 'left')", "visibleExpr": "dataTable('mw_distinct', frame, 'right') >= 0 and dataTable('mw_distinct', frame, 'left') < 8", "color": "#e67db0"},
-                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_distinct', frame, 'right')", "visibleExpr": "dataTable('mw_distinct', frame, 'right') >= 0", "color": "#f1c65b"}
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_distinct', frame, 'right')", "visibleExpr": "dataTable('mw_distinct', frame, 'right') >= 0 and dataTable('mw_distinct', frame, 'right') < 8", "color": "#f1c65b"}
               ],
               "labelSide": "left"
             },
