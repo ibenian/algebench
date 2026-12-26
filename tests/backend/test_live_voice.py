@@ -233,6 +233,7 @@ def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     show = next(t for t in tools if t["name"] == "presentation")["parameters"]
     assert show["properties"]["action"]["enum"] == ["start", "next", "previous", "goto", "stop"]
     assert show["required"] == ["action"]
+    assert show["properties"]["illustration"]["enum"] == ["off", "with", "only"]
     assert "repeat the last" in show["properties"]["question"]["description"]
     view = next(t for t in tools if t["name"] == "set_3d_camera")
     assert view["parameters"]["properties"]["angle_lock"]["enum"] == ["on", "off", "toggle"]

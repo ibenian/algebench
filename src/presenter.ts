@@ -2366,12 +2366,14 @@ async function lingerShown() { for (let t = 0; !hurry && t < LINGER_MS; t += 100
 export interface OwnStep { step: number; of_steps: number; title: string; say: string; shows?: string; animation?: string[]; last?: true }
 
 /** Have a presentation of `question` made, and show its first step. Throws what went wrong, in words. */
-export async function ownPresentation(question: string, context = '', code: CodeMode = 'off'): Promise<OwnStep> {
+export async function ownPresentation(question: string, context = '', code: CodeMode = 'off', structure: CodeMode = 'off'): Promise<OwnStep> {
     const here = () => `${state.currentSceneIndex}/${state.currentStepIndex}`, asked = here(), make = ++makes;
     const about = context.trim() ? `${question}\n\n(What was talked about, for context: ${context.trim()})` : question;
     // One voice says it all: nobody else in the session is given a line. And it begins on a clean view, so that it can go back.
-    const {participants: _p, roster: _r, live_voice: _v, live_character: _c, presenter_style: _s, on_view: _o, ...view} = viewFor(about.slice(0, 2000), code, 'off') as ReturnType<typeof describeView> & Record<string, unknown>;
+    const {participants: _p, roster: _r, live_voice: _v, live_character: _c, presenter_style: _s, on_view: _o, ...view} = viewFor(about.slice(0, 2000), code, structure) as ReturnType<typeof describeView> & Record<string, unknown>;
     const file = codePath;
+    // Asked for the illustration alone: never the view instead of it.
+    if (structure === 'only' && view.structure_mode === 'off') throw new Error('There is no illustration on the Illustration tab of the open file to present.');
     const out = await invokeExpert('scene_present', view, {timeoutMs: 120_000}).catch((e: unknown) => {
         throw e instanceof ExpertError && e.timedOut ? new Error('Making it took too long. Offer to try again.') : e;
     }) as {result?: {steps: Beat[]}; reason?: string};

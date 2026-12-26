@@ -269,7 +269,9 @@ what the learner typed in the chat themselves gives it no such call: a session t
 and what was talked about, has the `scene_present` expert make the beats the chat's presenter plays, and shows the first.
 A step's marks, notes, drawings, sliders and animation begin as the tool is called; its result carries the words, which
 the voice tells in its own way (`ownPresentation`, `ownStep` in `src/presenter.ts`). Nothing is spoken by the app and nothing moves by
-itself, so there is nothing to synchronise and the learner can interrupt at any point. Asked to explain something, the voice presents it when Present mode (the
+itself, so there is nothing to synchronise and the learner can interrupt at any point. `code` and `illustration` (off, with, only) say what
+it points at, as in the chat's walk-throughs; not given, the tab the learner has open is used beside the view.
+Asked to explain something, the voice presents it when Present mode (the
 switch beside the chat) is on; when it is off `start` shows nothing and says to explain in words. Each result says where it is (`2/6`), how
 many steps are left and what they are called, but not what the others say: with that it told the rest without `next`.
 After each step the voice names the next and asks whether to go on, and it says which is the last.

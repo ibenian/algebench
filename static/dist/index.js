@@ -52364,10 +52364,11 @@ async function lingerShown() {
 	for (let t = 0; !hurry && t < LINGER_MS$1; t += 100) await sleep$1(100);
 }
 /** Have a presentation of `question` made, and show its first step. Throws what went wrong, in words. */
-async function ownPresentation(question, context = "", code = "off") {
+async function ownPresentation(question, context = "", code = "off", structure = "off") {
 	const here = () => `${state.currentSceneIndex}/${state.currentStepIndex}`, asked = here(), make = ++makes;
-	const { participants: _p, roster: _r, live_voice: _v, live_character: _c, presenter_style: _s, on_view: _o, ...view } = viewFor((context.trim() ? `${question}\n\n(What was talked about, for context: ${context.trim()})` : question).slice(0, 2e3), code, "off");
+	const { participants: _p, roster: _r, live_voice: _v, live_character: _c, presenter_style: _s, on_view: _o, ...view } = viewFor((context.trim() ? `${question}\n\n(What was talked about, for context: ${context.trim()})` : question).slice(0, 2e3), code, structure);
 	const file = codePath;
+	if (structure === "only" && view.structure_mode === "off") throw new Error("There is no illustration on the Illustration tab of the open file to present.");
 	const out = await invokeExpert("scene_present", view, { timeoutMs: 12e4 }).catch((e) => {
 		throw e instanceof ExpertError && e.timedOut ? /* @__PURE__ */ new Error("Making it took too long. Offer to try again.") : e;
 	});
@@ -79125,6 +79126,11 @@ function lookingAt() {
 		box: d.rendered.svg.getBoundingClientRect()
 	}] : []), frame)?.title ?? "";
 }
+/** Which drawing that is, for the presentation's maker: called as in its list of what can be pointed at. */
+function inFront(title) {
+	const own = structureForPresenter();
+	return `The learner has ${own?.rendered.diagram?.title === title ? `the structure diagram of ${own.path} ("${title}")` : `the illustration "${title}"`} in front of them. Of the drawings on that tab they mean this one, unless the question names another: point at its parts and not at another drawing's.`;
+}
 /** The page open in each side panel, by the names on their tabs. */
 function openPages() {
 	const text = (selector) => document.querySelector(selector)?.textContent?.trim() ?? "";
@@ -79381,8 +79387,9 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, readback, live
 				const open = ownOpen();
 				if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}. Go on with it: action next. Only if the learner wants another one instead, call action stop first.`);
 				did("Preparing a presentation");
-				const code = args.code === "with" || args.code === "only" ? args.code : "off";
-				return shown(await ownPresentation(question, String(args.context ?? ""), code));
+				const mode = (v, otherwise) => v === "with" || v === "only" || v === "off" ? v : otherwise;
+				const looking = lookingAt();
+				return shown(await ownPresentation(question, [String(args.context ?? "").trim(), looking && inFront(looking)].filter(Boolean).join(" "), mode(args.code, codePanelView() === "files" && focusTarget() === "code" ? "with" : "off"), mode(args.illustration, codePanelView() === "structure" ? "with" : "off")));
 			}
 			const to = action === "next" || action === "previous" ? action : action === "goto" ? Number(args.step) : NaN;
 			if (typeof to === "number" && !Number.isInteger(to)) throw new Error(action === "goto" ? "Give the step to go to, from 1." : "Use action start, next, previous, goto or stop.");

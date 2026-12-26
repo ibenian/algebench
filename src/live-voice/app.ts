@@ -80,6 +80,13 @@ function lookingAt(): string {
     return mostInView(drawings, frame)?.title ?? '';
 }
 
+/** Which drawing that is, for the presentation's maker: called as in its list of what can be pointed at. */
+function inFront(title: string): string {
+    const own = structureForPresenter(), isOwn = own?.rendered.diagram?.title === title;
+    const name = isOwn ? `the structure diagram of ${own.path} ("${title}")` : `the illustration "${title}"`;
+    return `The learner has ${name} in front of them. Of the drawings on that tab they mean this one, unless the question names another: point at its parts and not at another drawing's.`;
+}
+
 /** The page open in each side panel, by the names on their tabs. */
 function openPages(): Record<string, string> {
     const text = (selector: string) => document.querySelector(selector)?.textContent?.trim() ?? '';
@@ -268,8 +275,11 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, readbac
                 const open = ownOpen();
                 if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}. Go on with it: action next. Only if the learner wants another one instead, call action stop first.`);
                 did('Preparing a presentation');
-                const code: CodeMode = args.code === 'with' || args.code === 'only' ? args.code : 'off';
-                return shown(await ownPresentation(question, String(args.context ?? ''), code));
+                const mode = (v: unknown, otherwise: CodeMode): CodeMode => v === 'with' || v === 'only' || v === 'off' ? v : otherwise;
+                // Not said: what the learner has in front of them is at hand, beside the view.
+                const looking = lookingAt(), about = [String(args.context ?? '').trim(), looking && inFront(looking)].filter(Boolean).join(' ');
+                return shown(await ownPresentation(question, about, mode(args.code, codePanelView() === 'files' && focusTarget() === 'code' ? 'with' : 'off'),
+                    mode(args.illustration, codePanelView() === 'structure' ? 'with' : 'off')));
             }
             const to = action === 'next' || action === 'previous' ? action : action === 'goto' ? Number(args.step) : NaN;
             if (typeof to === 'number' && !Number.isInteger(to)) throw new Error(action === 'goto' ? 'Give the step to go to, from 1.' : 'Use action start, next, previous, goto or stop.');

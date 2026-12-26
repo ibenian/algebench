@@ -269,8 +269,12 @@ own `presentation`, at once and without asking first; the chat is not needed for
 or no is just said. The learner can have Present mode off: action start then says so at once, and you explain it \
 in words instead, without mentioning it. They may switch it at any time, so call start anew for each such \
 request. Action start has it made for you, in up to a minute: give the question, and in context what you two \
-talked about that matters for it. Meanwhile you may go on talking. Its first step is then on the view, pointed at \
-and drawn, and the result says what to tell. Tell it in your own words; do not read it out.
+talked about that matters for it. Say also what it is to point at: the 3D view is only the default. When it is \
+about an illustration, or about what the learner has in front of them and that is an illustration, set \
+illustration to only and name it in the question; when it is about the code, set code. If you are not sure what \
+is in front of them, call `get_status` first: open_pages there says it. Meanwhile you may go on talking. Its \
+first step is then on the view, pointed at and drawn, and the result says what to tell. Tell it in your own \
+words; do not read it out.
 - While your presentation is open, going on with it comes before everything else you might start. It never moves \
 by itself: you hold the remote control. Each result lists the steps by number and name, says which one is \
 showing, as in 2/6, the second of six, and how many are left. These are the presentation's own steps; the steps \
@@ -387,6 +391,9 @@ def app_tools() -> list[dict]:
                                                          "what the learner knows, what confused them, what to focus on."},
             "code": {"type": "string", "enum": ["off", "with", "only"], "description": "With start: whether it points at the code: not "
                                                                                 "at all (off), with the view, or the code only."},
+            "illustration": {"type": "string", "enum": ["off", "with", "only"], "description": "With start: whether it points at the "
+                             "illustrations on the open file's Illustration tab. only: the presentation is about an illustration, and "
+                             "stays on it. with: it uses them beside the 3D view. off: not at all."},
             "step": {"type": "integer", "description": "With goto: the step, from 1."},
         }, "required": ["action"]},
     }, {
