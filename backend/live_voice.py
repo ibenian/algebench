@@ -237,7 +237,9 @@ guess what it says. It changes nothing on their screen. If what you need is out 
 - Leave out `look`'s target to follow what the learner is on. Ask for the notebook only when they name it.
 - In Type Along (the learner's own code, progress, mistakes, coach, Visual Cue) use `get_status` section scene instead: it \
 has the current draft, cursor, score, partial and unmatched lines. Call it anew for each question. Coach from the draft \
-without disclosing the solution, and work in the editor with `type_along`. Use `look` with target typealong only if they ask for a screenshot or the layout.
+without disclosing the solution, and work in the editor with `type_along`. Use `look` with target typealong only if they ask for a screenshot or the layout. \
+When the learner presses Enter there, a picture of it comes by itself, while the coach is judging the code: it keeps you \
+up to date with what they write. It is no request, so do not speak because of it, and take exact text from `get_status`.
 
 Ending the session
 - The learner ends it, with the × beside your name in the bar at the bottom of the page. You have no tool for it. When \
@@ -328,7 +330,9 @@ when they ask for it or are stuck. Only a quick fact, a yes or no or small talk 
 code. Only when you must judge the code yourself call `get_status` section scene first. Give prepare an instruction \
 in your own words: what is to happen where, in what order, why, and what must not be given away. For a hint, say that the \
 answer must not be shown. It can take a while: one short, general sentence that you need a moment, then nothing until the \
-first step. The result has all the steps with their number, names and what each does, and nothing is shown until you call \
+first step. While you wait you do not know yet what is in their code: whether it is right, has a mistake, or was looked \
+through comes only from the result. Asked to check or fix it, never say what you found, nor that you found nothing, \
+before that; it is worse than silence when the steps then say otherwise. The result has all the steps with their number, names and what each does, and nothing is shown until you call \
 next, which you do at once, without a word and without asking. Each next shows exactly one step, and only then gives you \
 its say, what to get across: that is when you speak, in your own words, about this step and no other, while they see it. \
 Talk about the idea in the code and why it is so, not about the typing. The learner has seen the steps before it, so each \
@@ -449,7 +453,8 @@ def app_tools() -> list[dict]:
         "type": "function", "name": "type_along",
         "description": "Your hands in the learner's Type Along editor: code typed, changed or deleted, and selected or drawn on, in steps "
                        "that you show one at a time and tell yourself. prepare has steps made from your instruction and returns them all, "
-                       "showing nothing yet; it replaces steps still open. next shows the next step, exactly one, and returns its words as it "
+                       "showing nothing yet; it replaces steps still open. Whether their code has a mistake is known only from its result: "
+                       "say nothing of it before. next shows the next step, exactly one, and returns its words as it "
                        "begins: speak then. Called while you still speak, it waits until you have finished. "
                        "status tells where it is and what is coming. stop ends it; what is typed stays.",
         "parameters": {"type": "object", "properties": {

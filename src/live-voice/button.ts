@@ -559,6 +559,7 @@ export function setupLiveVoice(): void {
             watch = new ViewWatch();
             receipt = new PictureReceipt();
             nextFrameAt = autoAfter = 0;
+            codeEntered = false;
             unheard.clear();
             wordAt = 0;
             asked = null;
@@ -601,17 +602,20 @@ export function setupLiveVoice(): void {
     /** What the scene shows, in short: changes when it does. */
     const view = () => [focusKey(), lessonSpec?.title, currentSceneIndex, currentStepIndex, sliderKey(sceneSliders)].join('|');
     let nextFrameAt = 0, autoAfter = 0, queued = false;
+    /** Enter was pressed in Type Along: its code is being judged, and the model is to see it too. */
+    let codeEntered = false;
+    window.addEventListener('algebench:codeentered', () => { codeEntered = state === 'live'; });
     let pending: Promise<string> | null = null;
     /** The part the last picture showed, if not the whole: a closer look goes on inside it. */
     let zoomed: { target: PictureTarget; box: Box } | null = null;
 
     // Share the channel's rate limit with look. Log each capture once, even if the
     // pixels match the previous one (e.g. a docked slider outside the viewport).
-    async function sendScene(session: ViewWatch, frames: number, target: PictureTarget, zoom?: Zoom): Promise<string> {
+    async function sendScene(session: ViewWatch, frames: number, target: PictureTarget, zoom?: Zoom, entered = false): Promise<string> {
         const delay = nextFrameAt - Date.now();
         if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
         if (session !== watch || state !== 'live') throw new Error('Session ended.');
-        if (frames === 2 && (target === 'typealong' || target !== focusTarget())) return '';
+        if (frames === 2 && ((target === 'typealong' && !entered) || target !== focusTarget())) return '';
         const snapshot = view(), code = receipt.nextCode();
         const part = zoom && ('drawing' in zoom ? zoom.drawing : 'thing' in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : undefined));
         const { jpeg, source: of, box } = await scenePicture(target, code, part);
@@ -623,7 +627,7 @@ export function setupLiveVoice(): void {
                 if (i) return source;
                 throw new Error('Picture paused until Live is active.');
             }
-            if (frames === 2 && (target === 'typealong' || target !== focusTarget())) return '';
+            if (frames === 2 && ((target === 'typealong' && !entered) || target !== focusTarget())) return '';
             if (focusTarget() === 'typealong' && target !== 'typealong') throw new Error('Type Along is now in focus.');
             if (!client.showPicture(jpeg)) throw new Error('The Live data channel is not open.');
             nextFrameAt = Date.now() + FRAME_GAP_MS;
@@ -647,11 +651,11 @@ export function setupLiveVoice(): void {
         return source;
     }
 
-    async function showScene(manual = false, target: PictureTarget = focusTarget(), zoom?: Zoom): Promise<string> {
+    async function showScene(manual = false, target: PictureTarget = focusTarget(), zoom?: Zoom, entered = false): Promise<string> {
         const session = watch;
         while (pending) await pending.catch(() => {});
         if (session !== watch || state !== 'live') throw new Error('Session ended.');
-        pending = sendScene(session, manual ? 3 : 2, target, zoom);
+        pending = sendScene(session, manual ? 3 : 2, target, zoom, entered);
         try { return await pending; }
         catch (e) {
             if (session === watch && state === 'live') {
@@ -678,6 +682,12 @@ export function setupLiveVoice(): void {
         // The model speaking, the chat answering or reading its answer aloud: the learner is waiting, not gone.
         // Speech the learner paused and left is silence.
         if (speaking || (other && !window.algebenchIsTTSPaused()) || window.algebenchChatStatus?.(1).working) silence.broken(now);
+        // Type Along is otherwise never sent by itself: its text is in get_status.
+        if (codeEntered && focusTarget() !== 'typealong') codeEntered = false;
+        else if (codeEntered && !pending && now >= autoAfter && !asleep && !other && !document.hidden) {
+            codeEntered = false;
+            void showScene(false, 'typealong', undefined, true).catch(() => {});
+        }
         // Asleep, or silenced while a walk-through moves the view: the view is sent once that is over.
         if (!pending && now >= autoAfter && focusTarget() !== 'typealong' && watch.due(view(), now)) {
             if (!asleep && !other && !document.hidden) void showScene().catch(() => {});

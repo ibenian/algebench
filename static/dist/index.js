@@ -77181,6 +77181,14 @@ function setupCodePractice() {
 			input.dispatchEvent(new Event("input"));
 		}
 	}
+	/** Enter gave up the turn: the live voice, if one is on, is shown the code as it is judged. Not twice for the same code. */
+	let shownToVoice = "";
+	function turnGiven(force = false) {
+		const code = reviewKey(input.value);
+		if (!input.value.trim() || !force && code === shownToVoice) return;
+		shownToVoice = code;
+		window.dispatchEvent(new CustomEvent("algebench:codeentered"));
+	}
 	input.addEventListener("keydown", (e) => {
 		if (e.key === "Tab") {
 			e.preventDefault();
@@ -77195,6 +77203,7 @@ function setupCodePractice() {
 			if (hunt) huntSaid();
 			else if (pairing) pairLineDone(input.value.slice(start, input.selectionStart), true);
 			else review(true);
+			turnGiven(true);
 		} else if (e.key === "Enter" && !e.isComposing) {
 			e.preventDefault();
 			const start = input.value.lastIndexOf("\n", input.selectionStart - 1) + 1;
@@ -77207,6 +77216,7 @@ function setupCodePractice() {
 				if (!e.shiftKey) trimPairTail();
 				if (!quiet) pairLineDone(line);
 			} else if (coachOn() && !quiet) review(false);
+			if (!quiet && (hunt || pairing || coachOn())) turnGiven();
 		}
 	});
 	input.addEventListener("input", () => {
@@ -80518,7 +80528,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					const out = await prepareSteps(instruction);
 					return {
 						...out,
-						next: out.learner_changed ? again : out.prepared ? "Nothing is shown yet. Call next now, without a word: do not ask for permission. Should it not be what you wanted, prepare again." : "Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction."
+						next: out.learner_changed ? again : out.prepared ? "Nothing is shown yet. Call next now, without a word: do not ask for permission. These steps are what was found in their code: should you have said otherwise before, correct it in a few words with the first step. Should it not be what you wanted, prepare again." : "Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction."
 					};
 				}
 				case "next": {
@@ -82061,6 +82071,7 @@ function setupLiveVoice() {
 			watch = new ViewWatch();
 			receipt = new PictureReceipt();
 			nextFrameAt = autoAfter = 0;
+			codeEntered = false;
 			unheard.clear();
 			wordAt = 0;
 			asked = null;
@@ -82108,14 +82119,19 @@ function setupLiveVoice() {
 		sliderKey(sceneSliders)
 	].join("|");
 	let nextFrameAt = 0, autoAfter = 0, queued = false;
+	/** Enter was pressed in Type Along: its code is being judged, and the model is to see it too. */
+	let codeEntered = false;
+	window.addEventListener("algebench:codeentered", () => {
+		codeEntered = state === "live";
+	});
 	let pending = null;
 	/** The part the last picture showed, if not the whole: a closer look goes on inside it. */
 	let zoomed = null;
-	async function sendScene(session, frames, target, zoom) {
+	async function sendScene(session, frames, target, zoom, entered = false) {
 		const delay = nextFrameAt - Date.now();
 		if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
 		if (session !== watch || state !== "live") throw new Error("Session ended.");
-		if (frames === 2 && (target === "typealong" || target !== focusTarget())) return "";
+		if (frames === 2 && (target === "typealong" && !entered || target !== focusTarget())) return "";
 		const snapshot = view(), code = receipt.nextCode();
 		const { jpeg, source: of, box } = await scenePicture(target, code, zoom && ("drawing" in zoom ? zoom.drawing : "thing" in zoom ? zoom.thing : zoomBox(zoom.area, zoom.closer && zoomed?.target === target ? zoomed.box : void 0)));
 		const source = !zoom ? of : "drawing" in zoom ? `${of} · ${zoom.name.slice(0, 60)}` : "thing" in zoom ? `${of} · ${zoom.thing.slice(0, 60)}` : `${of} · ${zoom.area}, ${Math.round(1 / box.w)}× closer`;
@@ -82126,7 +82142,7 @@ function setupLiveVoice() {
 				if (i) return source;
 				throw new Error("Picture paused until Live is active.");
 			}
-			if (frames === 2 && (target === "typealong" || target !== focusTarget())) return "";
+			if (frames === 2 && (target === "typealong" && !entered || target !== focusTarget())) return "";
 			if (focusTarget() === "typealong" && target !== "typealong") throw new Error("Type Along is now in focus.");
 			if (!client.showPicture(jpeg)) throw new Error("The Live data channel is not open.");
 			nextFrameAt = Date.now() + FRAME_GAP_MS;
@@ -82151,11 +82167,11 @@ function setupLiveVoice() {
 		}
 		return source;
 	}
-	async function showScene(manual = false, target = focusTarget(), zoom) {
+	async function showScene(manual = false, target = focusTarget(), zoom, entered = false) {
 		const session = watch;
 		while (pending) await pending.catch(() => {});
 		if (session !== watch || state !== "live") throw new Error("Session ended.");
-		pending = sendScene(session, manual ? 3 : 2, target, zoom);
+		pending = sendScene(session, manual ? 3 : 2, target, zoom, entered);
 		try {
 			return await pending;
 		} catch (e) {
@@ -82179,6 +82195,11 @@ function setupLiveVoice() {
 			client.holdMic(other);
 		}
 		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
+		if (codeEntered && focusTarget() !== "typealong") codeEntered = false;
+		else if (codeEntered && !pending && now >= autoAfter && !asleep && !other && !document.hidden) {
+			codeEntered = false;
+			showScene(false, "typealong", void 0, true).catch(() => {});
+		}
 		if (!pending && now >= autoAfter && focusTarget() !== "typealong" && watch.due(view(), now)) {
 			if (!asleep && !other && !document.hidden) showScene().catch(() => {});
 			else if (!queued) {

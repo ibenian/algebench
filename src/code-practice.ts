@@ -3933,6 +3933,14 @@ export function setupCodePractice(): void {
         // execCommand keeps the browser's undo history; setRangeText is the fallback.
         if (!document.execCommand('insertText', false, text)) { input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');input.dispatchEvent(new Event('input')); }
     }
+    /** Enter gave up the turn: the live voice, if one is on, is shown the code as it is judged. Not twice for the same code. */
+    let shownToVoice = '';
+    function turnGiven(force = false) {
+        const code = reviewKey(input.value);
+        if (!input.value.trim() || (!force && code === shownToVoice)) return;
+        shownToVoice = code;
+        window.dispatchEvent(new CustomEvent('algebench:codeentered'));
+    }
     input.addEventListener('keydown', e => {
         if (e.key === 'Tab') {
             e.preventDefault();
@@ -3948,6 +3956,7 @@ export function setupCodePractice(): void {
             if (hunt) huntSaid();
             else if (pairing) pairLineDone(input.value.slice(start, input.selectionStart), true);
             else void review(true);
+            turnGiven(true);
         } else if (e.key === 'Enter' && !e.isComposing) {
             e.preventDefault();
             const start = input.value.lastIndexOf('\n', input.selectionStart - 1) + 1;
@@ -3960,6 +3969,7 @@ export function setupCodePractice(): void {
             if (hunt) { if (!quiet) huntSaid(); }
             else if (pairing) { if (!e.shiftKey) trimPairTail();if (!quiet) pairLineDone(line); }
             else if (coachOn() && !quiet) void review(false);
+            if (!quiet && (hunt || pairing || coachOn())) turnGiven();
         }
     });
     input.addEventListener('input', () => {

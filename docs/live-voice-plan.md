@@ -223,7 +223,8 @@ ten sessions of about 40 seconds, five English and five Turkish. Small numbers, 
 ## Seeing the scene
 
 The assistant is shown a still picture of the scene as the session starts and each time the view settles after a change,
-and `look` takes a new one. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
+and `look` takes a new one. Type Along is sent only when Enter hands the code to the coach (or a pairing partner, or a bug
+hunt), once per change; Shift+Enter sends nothing. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
 sharing. Google bills a second with a picture at $0.105 a minute instead of $0.09; each is sent for two or three seconds.
 `zoom_picture` takes one of a
 named thing at its own size and a fifth more (`src/live-voice/things.ts`: a caption, an object, words on screen), or of a

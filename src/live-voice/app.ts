@@ -337,7 +337,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                     did('Preparing steps in the editor');
                     const out = await prepareSteps(instruction);
                     return { ...out, next: out.learner_changed ? again : out.prepared
-                        ? 'Nothing is shown yet. Call next now, without a word: do not ask for permission. Should it not be what you wanted, prepare again.'
+                        ? 'Nothing is shown yet. Call next now, without a word: do not ask for permission. These steps are what was found in their code: should you have said otherwise before, correct it in a few words with the first step. Should it not be what you wanted, prepare again.'
                         : 'Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction.' };
                 }
                 case 'next': {
