@@ -2213,7 +2213,13 @@ function closePanel(): void {
  * click while it's visible closes it.
  */
 function onPlanButton(): void {
-    if (!isOpen()) { openPanel(); if (ui.docked) showSidePanel(); return; }
+    if (!isOpen()) {
+        // Type along's focus mode covers the side panel: there it opens as the popup, as the Knowledge Graph does.
+        if (document.body.classList.contains('cp-focus-mode')) ui.docked = false;
+        openPanel();
+        if (ui.docked) showSidePanel();
+        return;
+    }
     if (ui.docked && !dockedVisible()) { showSidePanel(); return; }
     closePanel();
 }

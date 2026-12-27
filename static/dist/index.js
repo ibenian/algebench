@@ -85093,6 +85093,7 @@ function closePanel() {
 */
 function onPlanButton() {
 	if (!isOpen()) {
+		if (document.body.classList.contains("cp-focus-mode")) ui.docked = false;
 		openPanel();
 		if (ui.docked) showSidePanel();
 		return;

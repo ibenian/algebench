@@ -7117,6 +7117,7 @@ body.cp-focus-mode #explanation-panel, body.cp-focus-mode #tab-doc { display: fl
 body.cp-focus-mode .ai-pointer { z-index: 9600; }   /* the hand draws on the code canvas, over the panel */
 body.cp-focus-mode #main-content { z-index: 9500; }   /* its stacking context holds the panel: lift it over the title bar */
 body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the status bar comes over focus mode, not behind it */
+body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan */
 /* Over the whole page but the status bar (22px), which stays in view as in every other mode. */
 .code-practice.cp-focus { position: fixed; inset: 0 0 22px 0; z-index: 9500; flex: none !important; max-height: none !important; min-height: 0; border-top: 0; background: var(--page-bg); }
 .cp-focus .cp-resize, .cp-focus .cp-hide-tool { display: none; }
