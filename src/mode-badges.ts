@@ -1,8 +1,8 @@
 /**
  * The modes on, as badges in the status bar (seen from any panel): the chat's (Quiz mode, Interview me, ...) and Type
  * along's (Quiz me, Pair with me, ...). Each source keeps its own state and says what it has on; this draws them all,
- * side by side under a MODE label, right of the session strip's chips (beside CTX without one). A badge whose mode
- * can be ended from here has a ×.
+ * side by side under a MODE label, with what is going on: left of the Type Along pill (code-practice.ts) and the
+ * Learning Plan's. The session strip has only who is in the session. A badge whose mode can be ended from here has a ×.
  */
 
 export interface ModeBadge {
@@ -33,11 +33,8 @@ function paint(): void {
         box = document.createElement('span');
         box.id = 'mode-badges';box.className = 'mode-badges';box.setAttribute('role', 'status');box.setAttribute('aria-label', 'Modes on');
     }
-    // Right of the session strip (who is in the session, then what mode it is in), else beside CTX.
-    const strip = document.getElementById('participants-strip');
-    // Its Invite button (invite-ui.ts) belongs to the strip: the modes come after it.
-    const after = strip?.parentElement === bar ? document.getElementById('session-invite-btn') ?? strip : document.getElementById('context-status');
-    if (box.parentElement !== bar || box.previousElementSibling !== after) bar.insertBefore(box, after?.nextSibling ?? null);
+    const before = ['practice-status', 'plan-status', 'kg-status'].map(id => document.getElementById(id)).find(e => e?.parentElement === bar) ?? null;
+    if (box.parentElement !== bar || box.nextElementSibling !== before) bar.insertBefore(box, before);
     box.hidden = !all.length;
     if (now === shown) return;
     shown = now;

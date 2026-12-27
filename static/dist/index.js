@@ -64586,9 +64586,12 @@ function paint() {
 		box.setAttribute("role", "status");
 		box.setAttribute("aria-label", "Modes on");
 	}
-	const strip = document.getElementById("participants-strip");
-	const after = strip?.parentElement === bar ? document.getElementById("session-invite-btn") ?? strip : document.getElementById("context-status");
-	if (box.parentElement !== bar || box.previousElementSibling !== after) bar.insertBefore(box, after?.nextSibling ?? null);
+	const before = [
+		"practice-status",
+		"plan-status",
+		"kg-status"
+	].map((id) => document.getElementById(id)).find((e) => e?.parentElement === bar) ?? null;
+	if (box.parentElement !== bar || box.nextElementSibling !== before) bar.insertBefore(box, before);
 	box.hidden = !all.length;
 	if (now === shown$1) return;
 	shown$1 = now;
@@ -72220,6 +72223,14 @@ function setupCodePractice() {
 	let shownScene = -1, shownPlace = "";
 	/** The block the learner is typing (its key), '' when they have typed nothing in the one in hand: noteSession. */
 	let session = "";
+	/** Nothing clicked or typed since the page opened: where it opens is where the learner left off. */
+	let untouched = true;
+	for (const kind of ["pointerdown", "keydown"]) window.addEventListener(kind, () => {
+		untouched = false;
+	}, {
+		capture: true,
+		once: true
+	});
 	/** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
 	let pinned = null;
 	/** A file the learner opened in the Code panel and then asked to type along (its Type along button): typed as the
@@ -72333,6 +72344,7 @@ function setupCodePractice() {
 			input.disabled = false;
 			input.value = attempt.text;
 			score = null;
+			if (untouched) noteSession();
 			paintVisual();
 			lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : "";
 			render(false);
@@ -77146,7 +77158,7 @@ function setupCodePractice() {
 	canvas.setVisible(canvasOn());
 	let pill = null;
 	/** Edited by the learner: a session on this block, until its editor is emptied (Reset does) or another block's turn
-	*  comes. Code from an earlier visit starts none: they have to type. */
+	*  comes. Code found in a block they move to starts none, until they type. */
 	function noteSession() {
 		if (!current || hunt) return;
 		session = input.value.trim() ? key : "";

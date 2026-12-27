@@ -7833,8 +7833,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .cp-assist-guest { border-left: 2px solid hsl(var(--speaker-hue, 200) 75% 62%); padding-left: 8px; }
 
 /* In the status bar: one compact row filling the free middle, chips side by side. */
-/* The modes on (mode-badges.ts): the chat's and Type along's, one badge each, beside CTX. */
-.mode-badges { display: inline-flex; align-items: center; gap: 5px; margin: 0 8px 0 4px; flex: 0 0 auto; }
+/* The modes on (mode-badges.ts): the chat's and Type along's, one badge each, left of the Type Along pill. */
+.mode-badges { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 0 12px; flex: 0 0 auto; }
 .mode-badges-label { font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .06em; font-size: 9.5px; font-family: var(--font-sans, inherit); margin-right: 2px; }
 .mode-badges[hidden] { display: none; }
 .mode-badge { animation: mode-badge-glow 4s ease-in-out infinite; }

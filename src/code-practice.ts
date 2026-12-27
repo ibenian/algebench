@@ -749,6 +749,9 @@ export function setupCodePractice(): void {
     let shownScene = -1, shownPlace = '';
     /** The block the learner is typing (its key), '' when they have typed nothing in the one in hand: noteSession. */
     let session = '';
+    /** Nothing clicked or typed since the page opened: where it opens is where the learner left off. */
+    let untouched = true;
+    for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, () => { untouched = false; }, {capture: true, once: true});
     /** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
     let pinned: {file: string; place: string; from: number; to: number} | null = null;
     /** A file the learner opened in the Code panel and then asked to type along (its Type along button): typed as the
@@ -817,6 +820,7 @@ export function setupCodePractice(): void {
             if (key !== wanted) return;
             attempt = found;input.disabled = false;
             input.value = attempt.text;score = null;   // another block: nothing to compare with
+            if (untouched) noteSession();   // the page opened (or reloaded) on code they had begun: they are still at it
             paintVisual();
             lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : '';
             render(false);
@@ -4090,7 +4094,7 @@ export function setupCodePractice(): void {
     // ── The status bar's Type along pill: shown while a block is being typed ──
     let pill: HTMLButtonElement | null = null;
     /** Edited by the learner: a session on this block, until its editor is emptied (Reset does) or another block's turn
-     *  comes. Code from an earlier visit starts none: they have to type. */
+     *  comes. Code found in a block they move to starts none, until they type. */
     function noteSession() {
         if (!current || hunt) return;   // a bug hunt's code is not the learner's
         session = input.value.trim() ? key : '';
