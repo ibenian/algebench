@@ -427,6 +427,7 @@ var LiveClient = class {
 			const voice = e.streams[0] ?? new MediaStream([e.track]);
 			this.audio.srcObject = voice;
 			setLiveVoice("model", voice);
+			this.options.onVoice?.(voice);
 			this.audio.play().catch(() => {
 				if (!over()) this.stop("The browser blocked the sound.");
 			});

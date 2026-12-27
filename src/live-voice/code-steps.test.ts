@@ -37,7 +37,7 @@ test('preparing shows nothing and tells every step', async () => {
 test('each next shows one step, and answers while it is being shown', async () => {
     await prepareSteps('x');
     const one = await nextStep();
-    assert.equal(one.step, '1/3'); assert.equal(one.then, 'Point at b'); assert.equal(played.length, 1);
+    assert.equal(one.step, '1/3'); assert.equal(one.steps_left, 2); assert.equal(played.length, 1);
     assert.equal(stepsStatus().showing_now, true);
     await done(); await settle();
     assert.equal(played.length, 1, 'nothing goes on by itself');
@@ -112,4 +112,37 @@ test('no steps come with the reason', async () => {
 test('changes by line, each numbered in its own text', () => {
     assert.deepEqual(lineChanges('a\nb\nc', 'a\nc\nd'), { removes: ['2: b'], adds: ['3: d'] });
     assert.deepEqual(lineChanges('a', 'a \n'), {});
+});
+
+test('a next asked for early waits until the voice has told the step', async () => {
+    await prepareSteps('x');
+    let over: () => void = () => {};
+    const told = () => new Promise<boolean>(res => { over = () => { res(true); }; });
+    await nextStep(told);
+    assert.equal(played.length, 1, 'the first has nothing to wait for');
+    await done();
+    const two = nextStep(told);
+    await settle();
+    assert.equal(played.length, 1, 'shown to its end, but still being told');
+    over();
+    assert.equal((await two).step, '2/3'); assert.equal(played.length, 2);
+});
+
+test('a step the voice has not told stays, and it is sent back to it once', async () => {
+    await prepareSteps('x');
+    await nextStep(); await done();
+    const silent = () => Promise.resolve(false), back = await nextStep(silent);
+    assert.equal(back.shown, false); assert.equal(back.not_told_yet, true);
+    assert.equal((back.still_showing as Record<string, unknown>).say, 'Fix a.');
+    assert.equal(played.length, 1);
+    assert.equal((await nextStep(silent)).step, '2/3', 'not held for ever');
+    await done();
+    assert.equal((await nextStep(silent)).not_told_yet, true, 'each step anew');
+});
+
+test('the words of a step come only as it begins', async () => {
+    const { steps } = await prepareSteps('x') as { steps: Record<string, unknown>[] };
+    assert.ok(steps.every(s => !('say' in s) && !('explain' in s)));
+    assert.equal((await nextStep()).say, 'Fix a.');
+    assert.ok((stepsStatus().coming as Record<string, unknown>[]).every(s => !('say' in s)));
 });

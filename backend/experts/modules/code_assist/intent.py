@@ -43,7 +43,7 @@ STEP_LIMIT = {"next": 2, "section": MAX_STEPS, "all": MAX_STEPS, "fix": MAX_STEP
               # Bug hunt: one step plants the bug; a turn of the hunt points at code and talks.
               "plant": 1, "hunt": 4, "lines": 0,
               # The live voice shows them one at a time, and may ask for more after them.
-              "voice": 8}
+              "voice": 14}
 
 #: The learner waits with the keyboard handed over: answer quickly.
 _LM = scoped_lm(reasoning_effort="low")

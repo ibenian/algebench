@@ -309,6 +309,13 @@ and tells, the `code_assist` expert writes the steps, Type Along shows them.
   and what it selects and draws. Nothing is shown yet.
 - `next` shows exactly one and answers as it begins, so that the voice talks while the code is typed; `typing_seconds` says for about
   how long. Asked for while one is still being shown, it waits for that one's end. No TTS is started, so nothing silences the voice.
+- **Speech and steps together** (`src/live-voice/pace.ts`). Google documents that Duplex fills the time while a tool runs
+  ("slow tools can cause repeated filler speech"), and no setting stops it. So the page listens to how loud the model's
+  stream is. While steps are prepared (or a presentation, drawing or animation is made) its first sentence is heard and
+  the rest is not, nor written down; the learner speaking opens it again. A step's `say` comes only as the step begins, and
+  the next one waits until the step is shown, enough of its `say` was said (by the transcript) and the voice has been quiet
+  for 0.9 s. Asked for with the step untold, `next` shows nothing and sends the voice back to tell it, once; if the learner
+  spoke meanwhile, it goes on.
 - `src/live-voice/code-steps.ts` holds only where the sequence is. The typing, selecting, drawing and the counting of AI-typed lines
   are Type Along's own (`typeStep`, `drawOnCode`, `settleTyped` in `src/code-practice.ts`), shared with Help me.
 - Between steps the keyboard is the learner's. A step's code is the whole editor after it, so once they have changed the code the

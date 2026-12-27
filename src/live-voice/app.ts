@@ -62,7 +62,7 @@ const CHECK_MS = 200;
 const CAMERA_MS = 1_000;
 
 /** `did`: shown to the learner, what really happened whatever the voice says. */
-export interface AppToolHooks { did: (what: string) => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The live voice is in the middle of saying something. */ voiceSpeaking: () => boolean; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object; /** What the app said aloud in this call (unheard.ts). */ saidAloud: () => Said[] }
+export interface AppToolHooks { did: (what: string) => void; showPicture: (target: PictureTarget, zoom?: Zoom) => Promise<string>; verifyPicture: (code: unknown) => Check & { source?: string }; appSpeaking: () => boolean; /** The live voice is in the middle of saying something. */ voiceSpeaking: () => boolean; /** Until its words about what began at `since` are over (pace.ts). */ told: (since: number, say: string, off: () => boolean) => Promise<boolean>; /** The addressed message is in the chat; `answered` settles once its turn is over, answered or failed. */ readback: (text: string, answered: Promise<unknown>) => void; liveState: () => Parameters<typeof voiceStatus>[0]; /** How long this call and the session have lasted, and the calls before (calls.ts). */ times: () => object; /** What the app said aloud in this call (unheard.ts). */ saidAloud: () => Said[] }
 
 const context = () => window.algebenchBuildChatContext();
 
@@ -132,7 +132,7 @@ export const callOver = (): void => { clearTimeout(startTimer); };
 const SENTENCE_MS = 5_000;
 /** Throws, in words, why a new visual cannot be put on screen now. */
 function roomFor(what: string): void {
-    if (focusTarget() === 'typealong') throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain in words.`);
+    if (focusTarget() === 'typealong') throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain it in their editor instead, with type_along.`);
     if (presenting()) throw new Error('The chat is presenting now. Ask again once it is over.');
     const open = ownOpen();
     if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}, and the ${what} would cover it. Go on with it, or call presentation, action stop first if the learner wants the ${what} now.`);
@@ -177,7 +177,7 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
 
 const CONFIRM = 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.';
 
-export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, readback, liveState, times, saidAloud }: AppToolHooks): Record<string, ToolHandler> {
+export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, told, readback, liveState, times, saidAloud }: AppToolHooks): Record<string, ToolHandler> {
     // The outline the session began with is this lesson's: another one opened since comes with its own.
     let known = context().lessonTitle;
     const scene = () => {
@@ -301,7 +301,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                 did('Presentation ended');
                 return over('Stopped; the view is cleared.');
             }
-            if (focusTarget() === 'typealong') throw new Error('Type Along covers the view, so nothing can be presented on it. Explain in words.');
+            if (focusTarget() === 'typealong') throw new Error('Type Along covers the view, so nothing can be presented on it. Explain it in their editor instead, with type_along: action prepare, then next.');
             if (action === 'start') {
                 const question = String(args.question ?? '').trim();
                 if (!question) {
@@ -337,15 +337,16 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                     did('Preparing steps in the editor');
                     const out = await prepareSteps(instruction);
                     return { ...out, next: out.learner_changed ? again : out.prepared
-                        ? 'Nothing is shown yet. Say in a short sentence what you are about to do, and call next with it: do not ask for permission. Should it not be what you wanted, prepare again.'
+                        ? 'Nothing is shown yet. Call next now, without a word: do not ask for permission. Should it not be what you wanted, prepare again.'
                         : 'Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction.' };
                 }
                 case 'next': {
-                    const out = await nextStep();
+                    const out = await nextStep(told);
+                    if (out.not_told_yet) return { ...out, next: 'No new step: this one is on their screen and you have not told it yet. Tell it now, from its say, then call next.' };
                     if (!out.shown) return { ...out, next: again };
                     did(`Type Along: step ${String(out.step)}`);
-                    return { ...out, next: `It is happening on their screen now: tell it as it happens, in your own words, from say. ${out.last
-                        ? 'It is the last step; the keyboard is the learner\'s after it.' : 'Then wait for the learner if it asked something of them or they may want to speak; else call next.'}` };
+                    return { ...out, next: `It is on their screen now: begin at once with what is new in this step, from say, in your own words. No look back at the steps before or at how it all began, no count of the steps, nothing of the next one.${out.last ? '' : ' Do not ask whether to go on.'} ${out.last
+                        ? 'It is the last step; the keyboard is the learner\'s after it.' : 'Then wait for the learner if it asked something of them or they may want to speak; else call next: it waits by itself until you have finished speaking, and the next step\'s words come with it.'}` };
                 }
                 case 'status': return stepsStatus();
                 case 'stop': {

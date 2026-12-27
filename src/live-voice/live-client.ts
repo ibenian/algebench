@@ -33,6 +33,8 @@ export interface LiveClientOptions {
     onState?: (state: LiveState, reason: string) => void;
     /** What the learner said while the microphone was held is now given to the model. */
     onHeard?: () => void;
+    /** The model's voice, once connected. */
+    onVoice?: (voice: MediaStream) => void;
     /** Every event, both ways: for a log. */
     onEvent?: (direction: 'in' | 'out', event: LiveEvent) => void;
 }
@@ -153,6 +155,7 @@ export class LiveClient {
             const voice = e.streams[0] ?? new MediaStream([e.track]);
             this.audio.srcObject = voice;
             setLiveVoice('model', voice);
+            this.options.onVoice?.(voice);
             this.audio.play().catch(() => { if (!over()) void this.stop('The browser blocked the sound.'); });
         };
         const heard = this.held!.stream;

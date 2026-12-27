@@ -28,6 +28,7 @@ import { createDockablePanel } from '/dockable-panel.js';
 import { BRACES_ICON, WINDOW_CLOSE_ICON } from '/icons.js';
 import { showJson } from '/json-browser.js';
 import { Silence } from '/live-voice/silence.js';
+import { Heard, Hush, listen, untilTold } from '/live-voice/pace.js';
 import { FRAME_GAP_MS, scenePicture, type PictureTarget } from '/live-voice/picture.js';
 import { sliderKey, ViewWatch } from '/live-voice/view-watch.js';
 import { isToolCall, parseArgs, type LiveEvent, type ToolHandler } from '/live-voice/tool-calls.js';
@@ -202,8 +203,35 @@ export function setupLiveVoice(): void {
     let handedOff: { answered: boolean } | null = null;
     function resumeLive() {
         handedOff = null;
-        client.setVolume(floor.taken ? 0 : 1);
+        setLoud();
     }
+    /** What is heard of the model, and its talk in a long wait silenced (pace.ts). */
+    let heard = new Heard(), stopListening = () => {};
+    const hush = new Hush();
+    const setLoud = () => { client.setVolume(floor.taken || handedOff || hush.silent ? 0 : 1); };
+    /** Tools that take long, by the action that does. */
+    const SLOW: Readonly<Record<string, string>> = { type_along: 'prepare', presentation: 'start', animation: 'make', make_illustration: '' };
+    /** Wraps a slow tool: one sentence is heard while it runs. */
+    const paced = (name: string, run: ToolHandler): ToolHandler => async args => {
+        const action = String(args.action ?? '');
+        // The end of its waiting talk is not heard either.
+        if (name === 'type_along' && action !== 'prepare') hush.result(Date.now());
+        if (SLOW[name] !== action) return run(args);
+        hush.begin(heard, Date.now());
+        let kept = false;
+        try {
+            const out = await run(args);
+            // Its words come with the first step.
+            kept = name === 'type_along' && (out as { prepared?: boolean }).prepared === true;
+            return out;
+        } finally { hush.result(Date.now(), kept); }
+    };
+    function pace(): void {
+        const was = hush.silent;
+        hush.update(heard, Date.now());
+        if (hush.silent !== was) setLoud();
+    }
+    let pacing = 0;
     let ticking = 0, noteTimer = 0;
     let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
     const transcript = new Transcript();
@@ -494,8 +522,14 @@ export function setupLiveVoice(): void {
         }
         if (type === 'output.audio.start' || type === 'output.audio.stop') { speaking = type.endsWith('start'); paint(); }
         if (type.startsWith('output.') || type === 'function_call') silence.broken(Date.now());
-        const learner = transcript.add(event);
-        if (type === 'output.transcript.delta' && transcript.isModel(event)) wordAt = Date.now();
+        // What the learner did not hear is not what was said: neither shown nor remembered.
+        const unsaid = hush.silent && type === 'output.transcript.delta' && transcript.isModel(event);
+        const learner = unsaid ? undefined : transcript.add(event);
+        if (learner) { heard.learnerAt = Date.now(); hush.learner(Date.now()); setLoud(); }
+        if (type === 'output.transcript.delta' && transcript.isModel(event)) {
+            wordAt = Date.now();
+            if (!unsaid) heard.said(String(event.text ?? ''), wordAt);
+        }
         if (event.event_type === 'function_call' && event.name === 'send_to_chat') { clearTimeout(greetingTimer); clearTimeout(askTimer); }
         if (learner !== undefined && state === 'live') { passGreeting(learner); passQuestion(learner); }
         if (learner === '') { screenRequest.reset(); if (asked) asked.at = 0; }
@@ -513,6 +547,9 @@ export function setupLiveVoice(): void {
         }
         setLiveVoiceName(next === 'live' ? requestedVoice : '', next === 'live' ? requestedCharacter : '');
         clearInterval(ticking);
+        clearInterval(pacing);
+        hush.end();
+        if (next === 'idle') { stopListening(); stopListening = () => {}; }
         screenRequest.reset();
         if (next === 'live') {
             if (!pop.hidden) status.textContent = GOES_ON;
@@ -534,6 +571,7 @@ export function setupLiveVoice(): void {
             resumeLive();
             asleep = speaking = changing = false;
             ticking = window.setInterval(tick, 200);
+            pacing = window.setInterval(pace, 50);
             tick();
             playChime('liveStart');
         }
@@ -634,7 +672,7 @@ export function setupLiveVoice(): void {
         // An animation keeps it between its steps; one started by the live voice has it from the start.
         const other = floor.update(tts || !!handedOff || animationPlaying(), presenting() || cardPointing(), now - wordAt < WORD_MS, now);
         if (other !== before) {
-            client.setVolume(other ? 0 : 1);
+            setLoud();
             client.holdMic(other);
         }
         // The model speaking, the chat answering or reading its answer aloud: the learner is waiting, not gone.
@@ -657,6 +695,7 @@ export function setupLiveVoice(): void {
     }
 
     const client = new LiveClient({ openSession, tools, onHeard: () => { silence.broken(Date.now()); },
+        onVoice: voice => { stopListening(); heard = new Heard(); stopListening = listen(voice, heard); },
         onState, onEvent });
 
     function start(): void {
@@ -671,7 +710,7 @@ export function setupLiveVoice(): void {
             count = 0;
             toldTitle.textContent = 'What it knows';
         }
-        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken, voiceSpeaking: () => Date.now() - wordAt < WORD_MS,
+        Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken, voiceSpeaking: () => Date.now() - wordAt < WORD_MS, told: (since, say, off) => untilTold(heard, since, say, off),
             readback: (text, answered) => {
                 if (state !== 'live') return;
                 const handoff: { answered: boolean } = { answered: false }, over = () => { handoff.answered = true; };
@@ -703,6 +742,7 @@ export function setupLiveVoice(): void {
                     ? { ...result, your_presentation: { step: `${open.step}/${open.of_steps}`, steps_left: open.of_steps - open.step, still_open: true, next: open.step < open.of_steps ? `It is not over. Answer the learner, then remind them of step ${ownKept()?.steps[open.step]?.title ?? ''} (${open.step + 1}/${open.of_steps}) and ask whether to go on to it: presentation, action next.` : 'It is at its last step. Answer the learner, then finish it: presentation, action next.' } } : result;
             };
         }
+        for (const [name, run] of Object.entries(tools)) if (name in SLOW) tools[name] = paced(name, run);
         void client.start();
     }
 

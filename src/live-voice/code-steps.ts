@@ -45,6 +45,10 @@ interface Sequence {
     showing: Promise<void> | null;
     /** A `next` waits for the one showing to end. */
     waiting: boolean;
+    /** When the last one shown began. */
+    began: number;
+    /** The voice was sent back once to tell the one showing: not a second time. */
+    reminded: boolean;
 }
 
 let keyboard: Keyboard | null = null, sequence: Sequence | null = null, asked = 0, making = false;
@@ -52,6 +56,8 @@ let keyboard: Keyboard | null = null, sequence: Sequence | null = null, asked = 
 let last: { how: string; titles: string[]; shown: number } | null = null;
 
 export function registerKeyboard(k: Keyboard): void { keyboard = k; }
+/** Whether steps can draw over the code now, or only select in it. */
+export const stepsCanDraw = (): boolean => !!keyboard?.draws();
 /** A sequence is open, or being made: Type Along's own coach keeps quiet. */
 export const codeStepsOpen = (): boolean => !!sequence || making;
 
@@ -89,6 +95,12 @@ function describe(q: Sequence, i: number) {
         ...(types ? { code_changes: lineChanges(before, after), typing_seconds: secondsFor(before, after) } : { code_changes: 'none' }),
         ...(s.select ? { selects: s.select.slice(0, 300) } : {}), ...(draws.length ? { draws } : {}),
     };
+}
+
+/** One still to come: what will happen, but not its words, which come as it begins. Given them now, the voice tells it early. */
+function ahead(q: Sequence, i: number) {
+    const { say: _say, explain: _explain, ...rest } = describe(q, i);
+    return rest;
 }
 
 /** The steps by number and name, with what became of each. */
@@ -136,21 +148,28 @@ export async function prepareSteps(instruction: string): Promise<Record<string, 
     if (k.place() !== place) throw new Error('The learner went to another piece of code meanwhile. Prepare again for that one.');
     if (!out.steps?.length) return { prepared: false, reason: out.reason ?? 'No steps came back.' };
     if (tidy(k.text()) !== tidy(text)) return { prepared: false, learner_changed: lineChanges(text, k.text()), reason: 'The learner changed the code meanwhile.' };
-    const q: Sequence = { instruction, place, steps: out.steps, at: 0, texts: textsOf(text, out.steps), left: text, showing: null, waiting: false };
+    const q: Sequence = { instruction, place, steps: out.steps, at: 0, texts: textsOf(text, out.steps), left: text, showing: null, waiting: false, began: 0, reminded: false };
     sequence = q;
     last = null;
-    return { prepared: true, of_steps: q.steps.length, steps: q.steps.map((_, i) => describe(q, i)), can_draw: k.draws() };
+    return { prepared: true, of_steps: q.steps.length, steps: q.steps.map((_, i) => ahead(q, i)), can_draw: k.draws() };
 }
 
-/** Show the next step, exactly one: answers as it begins, so that it is told while it is shown. */
-export async function nextStep(): Promise<Record<string, unknown>> {
+/** Show the next step, exactly one: answers as it begins, so that it is told while it is shown. The one before is over
+ *  first: shown to its end, and told to its end. Not `told` at all, it stays: else the picture runs ahead of the voice,
+ *  which then tells an earlier step over a later one. */
+export async function nextStep(told: (since: number, say: string, off: () => boolean) => Promise<boolean> = () => Promise.resolve(true)): Promise<Record<string, unknown>> {
     const k = board(), q = open();
     if (!q) throw new Error(`No steps are open. ${last ? `${last.how} ` : ''}Call prepare first.`);
     if (q.waiting) throw new Error('The next step is asked for already: it begins when the one showing is over.');
-    if (q.showing) {
+    if (q.showing || q.at) {
         q.waiting = true;
-        try { await q.showing; } finally { q.waiting = false; }
+        let was = true;
+        try { await q.showing; was = await told(q.began, q.steps[q.at - 1]!.say, () => sequence !== q); } finally { q.waiting = false; }
         if (open() !== q) throw new Error(`It is over. ${last?.how ?? ''}`.trim());
+        if (!was && !q.reminded) {
+            q.reminded = true;
+            return { shown: false, not_told_yet: true, still_showing: describe(q, q.at - 1) };
+        }
     }
     const no = k.unavailable();
     if (no) throw new Error(no);
@@ -160,6 +179,8 @@ export async function nextStep(): Promise<Record<string, unknown>> {
         return { shown: false, learner_changed: changed, not_shown: q.steps.slice(q.at).map(titleOf) };
     }
     const at = q.at++, step = q.steps[at]!;
+    q.began = Date.now();
+    q.reminded = false;
     q.showing = k.play(step, at, q.steps.length).catch((e: unknown) => {
         console.warn('[live voice] a code step failed:', e);
         return false;
@@ -170,7 +191,7 @@ export async function nextStep(): Promise<Record<string, unknown>> {
         if (!done) end(`Step ${at + 1} was stopped before its end: the learner took the keyboard back, or something else began to speak.`);
         else if (q.at >= q.steps.length) end('Every step was shown.');
     });
-    return { shown: true, ...describe(q, at), steps_left: q.steps.length - at - 1, ...(q.steps[at + 1] ? { then: titleOf(q.steps[at + 1]!) } : { last: true }) };
+    return { shown: true, ...describe(q, at), steps_left: q.steps.length - at - 1, ...(q.steps[at + 1] ? {} : { last: true }) };
 }
 
 /** Where it is, with every step's contents. */
@@ -181,7 +202,7 @@ export function stepsStatus(): Record<string, unknown> {
     const changed = q.showing ? null : learnerChanged(q);
     return {
         open: true, instruction: q.instruction, at: `${q.at}/${q.steps.length}`, showing_now: !!q.showing, steps_left: q.steps.length - q.at,
-        steps: names(q), coming: q.steps.slice(q.at).map((_, i) => describe(q, q.at + i)), ...(changed ? { learner_changed: changed } : {}), can_draw: board().draws(),
+        steps: names(q), coming: q.steps.slice(q.at).map((_, i) => ahead(q, q.at + i)), ...(changed ? { learner_changed: changed } : {}), can_draw: board().draws(),
     };
 }
 

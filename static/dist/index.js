@@ -50067,7 +50067,7 @@ function paintPointer() {
 }
 /** The live voice's own presentation (below) catches up: strokes, typing and pauses take no time. */
 var hurry = false;
-var sleep$1 = (ms) => hurry ? Promise.resolve() : new Promise((res) => window.setTimeout(res, ms));
+var sleep$2 = (ms) => hurry ? Promise.resolve() : new Promise((res) => window.setTimeout(res, ms));
 var Stopped = class extends Error {};
 var run$2 = 0;
 var stopFetch = null;
@@ -50637,7 +50637,7 @@ async function dragSliderTo(f, r) {
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	await glide(from.x, from.y, r);
 	ensurePointer().classList.add("pressed");
-	await sleep$1(180);
+	await sleep$2(180);
 	const steps = Math.abs(f - s.value), dir = Math.sign(f - s.value);
 	for (let k = 1; k <= steps; k++) {
 		alive(r);
@@ -50645,9 +50645,9 @@ async function dragSliderTo(f, r) {
 		await glide(p.x, p.y, r, Math.max(40, Math.min(160, 900 / steps)));
 		setSliderValue(s.id, v);
 	}
-	await sleep$1(160);
+	await sleep$2(160);
 	ensurePointer().classList.remove("pressed");
-	await sleep$1(350);
+	await sleep$2(350);
 }
 var notes = [];
 /**
@@ -50949,7 +50949,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 			const ch = text[k - 1];
 			if (ch === "$" || ch === "`") continue;
 			alive(r);
-			await sleep$1(keyDelay(prev, ch));
+			await sleep$2(keyDelay(prev, ch));
 			ink.innerHTML = inkHtml(text.slice(0, k));
 			prev = ch;
 		}
@@ -50963,7 +50963,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 		}
 		throw stop;
 	}
-	await sleep$1(250);
+	await sleep$2(250);
 	note.classList.add("set");
 	return note;
 }
@@ -51165,7 +51165,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 		svg.classList.add("drawn");
 		if (kind !== "line") {
 			svg.classList.add("headed");
-			await sleep$1(220);
+			await sleep$2(220);
 		}
 	} finally {
 		drawingArrow = false;
@@ -51655,7 +51655,7 @@ async function typeLabel(el, text, r) {
 	let prev = "\n", shown = "";
 	for (const ch of text) {
 		alive(r);
-		await sleep$1(keyDelay(prev, ch) * .45);
+		await sleep$2(keyDelay(prev, ch) * .45);
 		shown += ch;
 		el.innerHTML = inkHtml(shown);
 		prev = ch;
@@ -52102,7 +52102,7 @@ async function dragParamTo(id, value, r) {
 	const start = at(from);
 	await glide(start.x, start.y, r);
 	ensurePointer().classList.add("pressed");
-	await sleep$1(180);
+	await sleep$2(180);
 	const dur = Math.min(1800, 500 + Math.abs(to - from) / (s.max - s.min) * 1600), t0 = performance.now();
 	for (;;) {
 		alive(r);
@@ -52118,9 +52118,9 @@ async function dragParamTo(id, value, r) {
 		await new Promise((res) => requestAnimationFrame(res));
 	}
 	setSliderValue(id, to);
-	await sleep$1(160);
+	await sleep$2(160);
 	ensurePointer().classList.remove("pressed");
-	await sleep$1(300);
+	await sleep$2(300);
 }
 function speak$2(text, into, r, voice = null) {
 	return new Promise((res) => {
@@ -52490,7 +52490,7 @@ async function playBeats(steps, body, r, onBeat, cast = [], unsaid = false) {
 			sayInto = document.createElement("span");
 			line.append(speakerTag(speaker), sayInto);
 		}
-		const words = (!!beat.write || !!beat.board?.length ? sleep$1(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run$2 && !unsaid ? speak$2(beat.say, sayInto, r, voiceOf(speaker)) : void 0);
+		const words = (!!beat.write || !!beat.board?.length ? sleep$2(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run$2 && !unsaid ? speak$2(beat.say, sayInto, r, voiceOf(speaker)) : void 0);
 		if (steps[at + 1]?.say && !unsaid) window.algebenchPrepareSpeech?.(steps[at + 1].say, voiceOf(who(steps[at + 1])));
 		for (const t of beat.board ?? []) {
 			const n = noteByText.get(noteKey(t));
@@ -52539,7 +52539,7 @@ async function playBeats(steps, body, r, onBeat, cast = [], unsaid = false) {
 		if (beat.animate?.trim() && !unsaid) await animateBeat(beat, body, r, speaker);
 		said.push(attributed(beat.say, speaker) + shownBy(beat));
 		onBeat?.([...said]);
-		await sleep$1(250);
+		await sleep$2(250);
 	}
 	return said;
 }
@@ -52637,7 +52637,7 @@ var makes = 0;
 /** What a beat marks stays pointed at this long before the pointer goes (the mark stays until the next beat). */
 var LINGER_MS$1 = 2200;
 async function lingerShown() {
-	for (let t = 0; !hurry && t < LINGER_MS$1; t += 100) await sleep$1(100);
+	for (let t = 0; !hurry && t < LINGER_MS$1; t += 100) await sleep$2(100);
 }
 /** Have a presentation of `question` made, and show its first step. Throws what went wrong, in words. */
 async function ownPresentation(question, context = "", code = "off", structure = "off") {
@@ -52854,7 +52854,7 @@ function followAnimationCode() {
 				await draw(new DOMRect(x0, y0, x1 - x0, y1 - y0), "circle");
 			} else {
 				await pointerTo(rows[0].left + Math.min(rows[0].width, 160) / 2, rows[0].top + rows[0].height / 2);
-				await sleep$1(500);
+				await sleep$2(500);
 			}
 			if (live()) pointerDone();
 		}).finally(() => d.done());
@@ -52951,7 +52951,7 @@ async function animateBeat(beat, body, r, speaker, unsaid = false) {
 	animations.push(overlay);
 	await playAnimation(overlay, async (text, _who, next) => {
 		if (unsaid) {
-			await sleep$1(Math.max(1500, text.split(/\s+/).length * 260));
+			await sleep$2(Math.max(1500, text.split(/\s+/).length * 260));
 			return;
 		}
 		const line = document.createElement("p");
@@ -71302,6 +71302,8 @@ var last$1 = null;
 function registerKeyboard(k) {
 	keyboard = k;
 }
+/** Whether steps can draw over the code now, or only select in it. */
+var stepsCanDraw = () => !!keyboard?.draws();
 /** A sequence is open, or being made: Type Along's own coach keeps quiet. */
 var codeStepsOpen = () => !!sequence || making;
 var tidy = (text) => text.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd();
@@ -71348,6 +71350,11 @@ function describe$1(q, i) {
 		...s.select ? { selects: s.select.slice(0, 300) } : {},
 		...draws.length ? { draws } : {}
 	};
+}
+/** One still to come: what will happen, but not its words, which come as it begins. Given them now, the voice tells it early. */
+function ahead(q, i) {
+	const { say: _say, explain: _explain, ...rest } = describe$1(q, i);
+	return rest;
 }
 /** The steps by number and name, with what became of each. */
 var names$3 = (q) => q.steps.map((s, i) => `${i + 1}/${q.steps.length} ${titleOf(s)}${i + 1 < q.at || i + 1 === q.at && !q.showing ? " (done)" : i + 1 === q.at ? " (showing)" : ""}`);
@@ -71414,30 +71421,44 @@ async function prepareSteps(instruction) {
 		texts: textsOf(text, out.steps),
 		left: text,
 		showing: null,
-		waiting: false
+		waiting: false,
+		began: 0,
+		reminded: false
 	};
 	sequence = q;
 	last$1 = null;
 	return {
 		prepared: true,
 		of_steps: q.steps.length,
-		steps: q.steps.map((_, i) => describe$1(q, i)),
+		steps: q.steps.map((_, i) => ahead(q, i)),
 		can_draw: k.draws()
 	};
 }
-/** Show the next step, exactly one: answers as it begins, so that it is told while it is shown. */
-async function nextStep() {
+/** Show the next step, exactly one: answers as it begins, so that it is told while it is shown. The one before is over
+*  first: shown to its end, and told to its end. Not `told` at all, it stays: else the picture runs ahead of the voice,
+*  which then tells an earlier step over a later one. */
+async function nextStep(told = () => Promise.resolve(true)) {
 	const k = board(), q = open();
 	if (!q) throw new Error(`No steps are open. ${last$1 ? `${last$1.how} ` : ""}Call prepare first.`);
 	if (q.waiting) throw new Error("The next step is asked for already: it begins when the one showing is over.");
-	if (q.showing) {
+	if (q.showing || q.at) {
 		q.waiting = true;
+		let was = true;
 		try {
 			await q.showing;
+			was = await told(q.began, q.steps[q.at - 1].say, () => sequence !== q);
 		} finally {
 			q.waiting = false;
 		}
 		if (open() !== q) throw new Error(`It is over. ${last$1?.how ?? ""}`.trim());
+		if (!was && !q.reminded) {
+			q.reminded = true;
+			return {
+				shown: false,
+				not_told_yet: true,
+				still_showing: describe$1(q, q.at - 1)
+			};
+		}
 	}
 	const no = k.unavailable();
 	if (no) throw new Error(no);
@@ -71451,6 +71472,8 @@ async function nextStep() {
 		};
 	}
 	const at = q.at++, step = q.steps[at];
+	q.began = Date.now();
+	q.reminded = false;
 	q.showing = k.play(step, at, q.steps.length).catch((e) => {
 		console.warn("[live voice] a code step failed:", e);
 		return false;
@@ -71465,7 +71488,7 @@ async function nextStep() {
 		shown: true,
 		...describe$1(q, at),
 		steps_left: q.steps.length - at - 1,
-		...q.steps[at + 1] ? { then: titleOf(q.steps[at + 1]) } : { last: true }
+		...q.steps[at + 1] ? {} : { last: true }
 	};
 }
 /** Where it is, with every step's contents. */
@@ -71488,7 +71511,7 @@ function stepsStatus() {
 		showing_now: !!q.showing,
 		steps_left: q.steps.length - q.at,
 		steps: names$3(q),
-		coming: q.steps.slice(q.at).map((_, i) => describe$1(q, q.at + i)),
+		coming: q.steps.slice(q.at).map((_, i) => ahead(q, q.at + i)),
 		...changed ? { learner_changed: changed } : {},
 		can_draw: board().draws()
 	};
@@ -79007,6 +79030,7 @@ function focusStatus(ctx) {
 		return {
 			focus: "Type Along",
 			fullscreen,
+			your_hands: "You can work in this editor with type_along. Explain with it, showing each thing as you tell it. " + (stepsCanDraw() ? "You can write notes and draw over the code without changing it: explain and give examples that way." : "Drawing over the code is off now (it needs focus mode with Present on), so explain by selecting."),
 			...steps ? { your_steps: steps } : {},
 			task: text(".cp-target-choose > span"),
 			progress: text(".cp-total"),
@@ -80127,7 +80151,7 @@ var chat = () => window.algebenchChatStatus?.(CHAT_MESSAGES) ?? {
 	working: false,
 	failure: ""
 };
-var sleep = (ms) => new Promise((resolve) => {
+var sleep$1 = (ms) => new Promise((resolve) => {
 	setTimeout(resolve, ms);
 });
 /** With every answer from the chat: the live voice does not hear it read, so it reads it itself, right away. */
@@ -80215,7 +80239,7 @@ var drawing = false;
 var playing = null;
 var animationPlaying = () => !!playing;
 /** One that is ready waits this long for the voice to start it, then starts by itself. */
-var START_MS = 6e3;
+var START_MS$1 = 6e3;
 var startTimer = 0;
 /** The call is over: nothing starts by itself any more. */
 var callOver = () => {
@@ -80225,7 +80249,7 @@ var callOver = () => {
 var SENTENCE_MS = 5e3;
 /** Throws, in words, why a new visual cannot be put on screen now. */
 function roomFor(what) {
-	if (focusTarget() === "typealong") throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain in words.`);
+	if (focusTarget() === "typealong") throw new Error(`Type Along covers the page, so no ${what} can be shown on it. Explain it in their editor instead, with type_along.`);
 	if (presenting()) throw new Error("The chat is presenting now. Ask again once it is over.");
 	const open = ownOpen();
 	if (open) throw new Error(`Your presentation is open at step ${open.step} of ${open.of_steps}, and the ${what} would cover it. Go on with it, or call presentation, action stop first if the learner wants the ${what} now.`);
@@ -80286,7 +80310,7 @@ function whole(args, name, from, to, what) {
 	return n;
 }
 var CONFIRM = "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.";
-function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, readback, liveState, times, saidAloud }) {
+function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, told, readback, liveState, times, saidAloud }) {
 	let known = context().lessonTitle;
 	const scene = () => {
 		const ctx = context(), changed = ctx.lessonTitle !== known;
@@ -80312,7 +80336,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			};
 		}
 		if (args.section === "chat") {
-			for (const until = Date.now() + READING_MS; appSpeaking() && Date.now() < until;) await sleep(250);
+			for (const until = Date.now() + READING_MS; appSpeaking() && Date.now() < until;) await sleep$1(250);
 			return {
 				...chatStatus(chat(), (text) => written.some((w) => text.startsWith(w))),
 				said_aloud_by_the_team: saidAloud()
@@ -80340,7 +80364,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				scene: n,
 				step
 			});
-			await sleep(CHECK_MS);
+			await sleep$1(CHECK_MS);
 			const now = scene();
 			const check = checkPlace({
 				scene: n,
@@ -80362,7 +80386,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			const bad = wanted.filter(([id, v]) => !Object.hasOwn(sliders, id) || v === null || v === "" || !Number.isFinite(Number(v)));
 			if (!wanted.length || bad.length) throw new Error(`Give numbers for these slider ids: ${ids.join(", ")}.`);
 			await moveSliders({ values: Object.fromEntries(wanted) });
-			await sleep(CHECK_MS);
+			await sleep$1(CHECK_MS);
 			const now = context().runtime?.sliders ?? {};
 			const asked = Object.fromEntries(wanted.map(([id, v]) => [id, Number(v)]));
 			const check = checkSliders(asked, now);
@@ -80383,7 +80407,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				const wanted = action === "toggle" ? !before.enabled : action === "on";
 				const view = typeof args.view === "string" && args.view ? chooseCamera(args.view) : void 0;
 				angleLock(action);
-				await sleep(view ? CAMERA_MS : CHECK_MS);
+				await sleep$1(view ? CAMERA_MS : CHECK_MS);
 				const lock = verifyLock(wanted, before.following && !view);
 				const pose = view && verifyView(view.key);
 				const check = pose && !pose.ok ? pose : lock;
@@ -80409,7 +80433,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				if (!args.position && !args.target || !point(args.position) || !point(args.target)) throw new Error(`Give a view (${cameraButtons().map((v) => v.name).join(", ")}), or a position or target as [x, y, z].`);
 				moveCamera(args);
 			}
-			await sleep(CAMERA_MS);
+			await sleep$1(CAMERA_MS);
 			const check = verifyView(key);
 			return {
 				check: report(check, `3D camera${name ? `: ${name}` : " moved"}`),
@@ -80418,7 +80442,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 		},
 		async press_viewport_button(args) {
 			const pressed = pressViewportButton(String(args.button ?? ""));
-			await sleep(pressed.camera ? CAMERA_MS : CHECK_MS);
+			await sleep$1(pressed.camera ? CAMERA_MS : CHECK_MS);
 			const check = pressed.verify();
 			return {
 				check: report(check, pressed.name),
@@ -80459,7 +80483,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				did("Presentation ended");
 				return over("Stopped; the view is cleared.");
 			}
-			if (focusTarget() === "typealong") throw new Error("Type Along covers the view, so nothing can be presented on it. Explain in words.");
+			if (focusTarget() === "typealong") throw new Error("Type Along covers the view, so nothing can be presented on it. Explain it in their editor instead, with type_along: action prepare, then next.");
 			if (action === "start") {
 				const question = String(args.question ?? "").trim();
 				if (!question) {
@@ -80494,11 +80518,15 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					const out = await prepareSteps(instruction);
 					return {
 						...out,
-						next: out.learner_changed ? again : out.prepared ? "Nothing is shown yet. Say in a short sentence what you are about to do, and call next with it: do not ask for permission. Should it not be what you wanted, prepare again." : "Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction."
+						next: out.learner_changed ? again : out.prepared ? "Nothing is shown yet. Call next now, without a word: do not ask for permission. Should it not be what you wanted, prepare again." : "Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction."
 					};
 				}
 				case "next": {
-					const out = await nextStep();
+					const out = await nextStep(told);
+					if (out.not_told_yet) return {
+						...out,
+						next: "No new step: this one is on their screen and you have not told it yet. Tell it now, from its say, then call next."
+					};
 					if (!out.shown) return {
 						...out,
 						next: again
@@ -80506,7 +80534,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					did(`Type Along: step ${String(out.step)}`);
 					return {
 						...out,
-						next: `It is happening on their screen now: tell it as it happens, in your own words, from say. ${out.last ? "It is the last step; the keyboard is the learner's after it." : "Then wait for the learner if it asked something of them or they may want to speak; else call next."}`
+						next: `It is on their screen now: begin at once with what is new in this step, from say, in your own words. No look back at the steps before or at how it all began, no count of the steps, nothing of the next one.${out.last ? "" : " Do not ask whether to go on."} ${out.last ? "It is the last step; the keyboard is the learner's after it." : "Then wait for the learner if it asked something of them or they may want to speak; else call next: it waits by itself until you have finished speaking, and the next step's words come with it."}`
 					};
 				}
 				case "status": return stepsStatus();
@@ -80546,7 +80574,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					on_screen: false,
 					next: "It is drawn but not on screen, as something else is there now. Say so, and that it is in the library."
 				};
-				await sleep(SHOW_MS);
+				await sleep$1(SHOW_MS);
 				did(`Illustration: ${made.title}`);
 				const drawing = made.id ? document.querySelector(`.code-shown-visual[data-visual="${CSS.escape(made.id)}"]`) : null;
 				const source = drawing ? await showPicture("code", {
@@ -80575,7 +80603,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				const { title, steps } = card.stage.plan, name = title ?? "Animation";
 				did(`Animation: ${name}`);
 				const closed = async () => {
-					while (!card.closed) await sleep(300);
+					while (!card.closed) await sleep$1(300);
 					return false;
 				};
 				const ended = await Promise.race([replayAnimation(card, start), closed()]);
@@ -80595,7 +80623,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			};
 			const play = async (card, start) => {
 				clearTimeout(startTimer);
-				for (const until = Date.now() + SENTENCE_MS; voiceSpeaking() && Date.now() < until;) await sleep(100);
+				for (const until = Date.now() + SENTENCE_MS; voiceSpeaking() && Date.now() < until;) await sleep$1(100);
 				const mine = playing ?? run(card, start);
 				playing = mine;
 				try {
@@ -80630,7 +80658,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				const { card } = made;
 				startTimer = window.setTimeout(() => {
 					if (!playing && !cardPointing() && !card.closed && wanted()) play(card, 0).catch(() => {});
-				}, START_MS);
+				}, START_MS$1);
 				did("Animation ready");
 				return {
 					title: made.title,
@@ -80658,7 +80686,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				sent.then((ok) => {
 					if (!ok || chat().failure) did("Chat request failed");
 				}, () => did("Chat request failed"));
-				if (await Promise.race([sent.catch(() => false), sleep(ANSWER_MS).then(() => false)]) && !chat().failure) return {
+				if (await Promise.race([sent.catch(() => false), sleep$1(ANSWER_MS).then(() => false)]) && !chat().failure) return {
 					recipient: target.name,
 					message: target.text,
 					sent_to_chat: true,
@@ -80688,9 +80716,9 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					sent: true,
 					still_working: true
 				};
-				await sleep(250);
+				await sleep$1(250);
 			}
-			await sleep(500);
+			await sleep$1(500);
 			if (appSpeaking()) return readAloud();
 			const { failure, messages } = chat();
 			if (failure) {
@@ -80995,6 +81023,135 @@ var Silence = class {
 		return null;
 	}
 };
+// src/live-voice/pace.ts
+/**
+* Keeps the live voice and what it shows together. Two things its model leaves to the app: it talks on while a tool is
+* slow ("still looking at it…", by design: no dead air), and it asks for the next step while still telling this one.
+* So the page listens to how loud the model really is, silences the talk of a long wait after its first sentence, and
+* holds a next step until the words about this one are over.
+*/
+/** Quieter than this is silence (RMS, 0 to 1). */
+var LEVEL = .01;
+/** A gap this long is a place to cut in a wait. */
+var GAP_MS = 300;
+/** Its first sentence in a wait gets no longer than this. */
+var FIRST_MS = 5e3;
+/** Said just before the call, it was that sentence. */
+var JUST_MS = 2500;
+/** After the result: its answer is waited for, no longer than this. */
+var TAIL_MS = 6e3;
+/** Quiet for this long without having told a step, it is not going to. */
+var START_MS = 6e3;
+/** A step is told once this much of what there is to say was said, in characters: a lone "right" is not telling it. */
+var enough = (say) => Math.min(say.trim().length * .4, 120);
+/** However long it talks about one: something is wrong. */
+var TELL_MS = 6e4;
+var sleep = (ms) => new Promise((resolve) => {
+	setTimeout(resolve, ms);
+});
+/** When the model was last heard, from the sound itself: Google's events don't say when it stops. */
+var Heard = class {
+	constructor() {
+		this.at = 0;
+		this.since = 0;
+		this.learnerAt = 0;
+		this.words = [];
+	}
+	/** Words of the model's that are heard, as they are written down. */
+	said(text, now) {
+		this.words.push({
+			at: now,
+			n: text.length
+		});
+	}
+	saidSince(from) {
+		return this.words.reduce((sum, w) => w.at > from ? sum + w.n : sum, 0);
+	}
+	note(level, now) {
+		if (level < LEVEL) return;
+		if (now - this.at > GAP_MS) this.since = now;
+		this.at = now;
+	}
+	quietFor(now) {
+		return this.at ? now - this.at : Infinity;
+	}
+};
+/** A wait for a slow tool: `silent` once the first sentence is said. */
+var Hush = class {
+	constructor() {
+		this.silent = false;
+		this.began = 0;
+		this.ended = 0;
+		this.spoke = false;
+		this.kept = false;
+	}
+	get on() {
+		return !!this.began;
+	}
+	begin(heard, now) {
+		this.began = now;
+		this.ended = 0;
+		this.silent = false;
+		this.spoke = heard.quietFor(now) < JUST_MS;
+	}
+	/** The result is there. `kept`: another call must follow before there is anything to say. */
+	result(now, kept = false) {
+		if (this.on) {
+			this.ended = now;
+			this.kept = kept;
+		}
+	}
+	end() {
+		this.began = this.ended = 0;
+		this.silent = this.kept = false;
+	}
+	/** The learner spoke: they are answered aloud, and it gets a sentence again. */
+	learner(now) {
+		if (this.on) {
+			this.began = now;
+			this.silent = this.spoke = false;
+		}
+	}
+	update(heard, now) {
+		if (!this.on) return;
+		const gap = heard.quietFor(now) >= GAP_MS;
+		if (this.ended && (!this.kept && gap || now - this.ended > TAIL_MS)) {
+			this.end();
+			return;
+		}
+		if (heard.at > this.began) this.spoke = true;
+		if (!this.silent && (this.spoke && gap || now - this.began > FIRST_MS)) this.silent = true;
+	}
+};
+/** Until what is said about the step that began at `from` is over: `say` was told, and it has been quiet since. Words
+*  already under way at `from` are not about it. False when it stayed quiet instead, unless the learner spoke: they may
+*  have asked to go on. */
+async function untilTold(heard, from, say = "", off = () => false) {
+	const asked = Date.now();
+	for (;;) {
+		const now = Date.now();
+		if (off() || now - from > TELL_MS) return true;
+		if (heard.quietFor(now) >= 900 && (heard.since > from && heard.saidSince(from) >= enough(say) || heard.learnerAt > from)) return true;
+		if (now - Math.max(asked, heard.at) > START_MS) return false;
+		await sleep(50);
+	}
+}
+/** Listens to the model's stream; returns how to stop. */
+function listen(stream, heard) {
+	const ctx = new AudioContext(), ear = ctx.createAnalyser();
+	ear.fftSize = 1024;
+	ctx.createMediaStreamSource(stream).connect(ear);
+	ctx.resume().catch(() => {});
+	const wave = new Float32Array(ear.fftSize);
+	const timer = setInterval(() => {
+		ear.getFloatTimeDomainData(wave);
+		heard.note(Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length), Date.now());
+	}, 40);
+	return () => {
+		clearInterval(timer);
+		ctx.close().catch(() => {});
+	};
+}
 // src/live-voice/view-watch.ts
 /**
 * When to send the live voice a new picture of the scene without being asked: as the session starts, and each time the
@@ -81468,8 +81625,42 @@ function setupLiveVoice() {
 	let handedOff = null;
 	function resumeLive() {
 		handedOff = null;
-		client.setVolume(floor.taken ? 0 : 1);
+		setLoud();
 	}
+	/** What is heard of the model, and its talk in a long wait silenced (pace.ts). */
+	let heard = new Heard(), stopListening = () => {};
+	const hush = new Hush();
+	const setLoud = () => {
+		client.setVolume(floor.taken || handedOff || hush.silent ? 0 : 1);
+	};
+	/** Tools that take long, by the action that does. */
+	const SLOW = {
+		type_along: "prepare",
+		presentation: "start",
+		animation: "make",
+		make_illustration: ""
+	};
+	/** Wraps a slow tool: one sentence is heard while it runs. */
+	const paced = (name, run) => async (args) => {
+		const action = String(args.action ?? "");
+		if (name === "type_along" && action !== "prepare") hush.result(Date.now());
+		if (SLOW[name] !== action) return run(args);
+		hush.begin(heard, Date.now());
+		let kept = false;
+		try {
+			const out = await run(args);
+			kept = name === "type_along" && out.prepared === true;
+			return out;
+		} finally {
+			hush.result(Date.now(), kept);
+		}
+	};
+	function pace() {
+		const was = hush.silent;
+		hush.update(heard, Date.now());
+		if (hush.silent !== was) setLoud();
+	}
+	let pacing = 0;
 	let ticking = 0, noteTimer = 0;
 	let silence = new Silence(0), watch = new ViewWatch(), floor = new Floor();
 	const transcript = new Transcript();
@@ -81820,8 +82011,17 @@ function setupLiveVoice() {
 			paint();
 		}
 		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
-		const learner = transcript.add(event);
-		if (type === "output.transcript.delta" && transcript.isModel(event)) wordAt = Date.now();
+		const unsaid = hush.silent && type === "output.transcript.delta" && transcript.isModel(event);
+		const learner = unsaid ? void 0 : transcript.add(event);
+		if (learner) {
+			heard.learnerAt = Date.now();
+			hush.learner(Date.now());
+			setLoud();
+		}
+		if (type === "output.transcript.delta" && transcript.isModel(event)) {
+			wordAt = Date.now();
+			if (!unsaid) heard.said(String(event.text ?? ""), wordAt);
+		}
 		if (event.event_type === "function_call" && event.name === "send_to_chat") {
 			clearTimeout(greetingTimer);
 			clearTimeout(askTimer);
@@ -81846,6 +82046,12 @@ function setupLiveVoice() {
 		}
 		setLiveVoiceName(next === "live" ? requestedVoice : "", next === "live" ? requestedCharacter : "");
 		clearInterval(ticking);
+		clearInterval(pacing);
+		hush.end();
+		if (next === "idle") {
+			stopListening();
+			stopListening = () => {};
+		}
 		screenRequest.reset();
 		if (next === "live") {
 			if (!pop.hidden) status.textContent = GOES_ON;
@@ -81866,6 +82072,7 @@ function setupLiveVoice() {
 			resumeLive();
 			asleep = speaking = changing = false;
 			ticking = window.setInterval(tick, 200);
+			pacing = window.setInterval(pace, 50);
 			tick();
 			playChime("liveStart");
 		}
@@ -81968,7 +82175,7 @@ function setupLiveVoice() {
 		if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
 		const other = floor.update(tts || !!handedOff || animationPlaying(), presenting() || cardPointing(), now - wordAt < WORD_MS, now);
 		if (other !== before) {
-			client.setVolume(other ? 0 : 1);
+			setLoud();
 			client.holdMic(other);
 		}
 		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
@@ -81995,6 +82202,11 @@ function setupLiveVoice() {
 		onHeard: () => {
 			silence.broken(Date.now());
 		},
+		onVoice: (voice) => {
+			stopListening();
+			heard = new Heard();
+			stopListening = listen(voice, heard);
+		},
 		onState,
 		onEvent
 	});
@@ -82019,6 +82231,7 @@ function setupLiveVoice() {
 			verifyPicture: (code) => receipt.verify(code),
 			appSpeaking: () => floor.taken,
 			voiceSpeaking: () => Date.now() - wordAt < WORD_MS,
+			told: (since, say, off) => untilTold(heard, since, say, off),
 			readback: (text, answered) => {
 				if (state !== "live") return;
 				const handoff = { answered: false }, over = () => {
@@ -82074,6 +82287,7 @@ function setupLiveVoice() {
 				}
 			} : result;
 		};
+		for (const [name, run] of Object.entries(tools)) if (name in SLOW) tools[name] = paced(name, run);
 		client.start();
 	}
 	async function changeVoice() {

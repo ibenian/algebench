@@ -448,7 +448,8 @@ def voice_steps(req: CodeAssistRequest) -> dict:
         return {"reason": ASK_FIRST}
     req, solutions = follow(req, _numbered)
     # One voice says it all: no participants, no presenter's manner, only the instruction.
-    inputs = {**render_inputs(req), **solutions, "request": req.request.strip()}
+    # The canvas is there only with Present on; told that it is off, the model doesn't draw.
+    inputs = {**render_inputs(req), **solutions, "request": req.request.strip(), "presenter": "on" if req.canvas else "off"}
     out = assist_code("voice", editor_text=req.typed, canvas=req.canvas, **inputs)
     if out.error:
         return {"reason": out.error}

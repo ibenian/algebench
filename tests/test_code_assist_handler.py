@@ -663,6 +663,16 @@ def test_voice_draws_only_with_the_canvas_and_says_why_there_is_nothing(monkeypa
     assert h.code_assist(_req(scope="voice")) == {"reason": h.ASK_FIRST}
 
 
+def test_voice_hears_that_present_is_on_with_the_canvas(monkeypatch):
+    """Told that it is off, the model draws nothing."""
+    from backend.experts.modules.code_assist.voice import VoiceStep
+    seen = []
+    monkeypatch.setattr(intent, "_voice_assistant", _voice_model([VoiceStep(title="t", say="s")], seen=seen))
+    for canvas in (True, False):
+        h.code_assist(_req(scope="voice", request="explain", canvas=canvas))
+    assert [i["presenter"] for i in seen] == ["on", "off"]
+
+
 def test_only_the_voice_may_ask_at_length():
     import pytest
     from pydantic import ValidationError
