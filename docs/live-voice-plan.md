@@ -74,6 +74,7 @@ the live client call, with no change in behaviour.
 | `set_sliders` | Move sliders |
 | `set_3d_camera` | Move the viewport's camera (never a plain "camera": the model takes that for the learner's own, and says it cannot see) |
 | `presentation` (new) | The live voice's own presentation, a step at a time (below) |
+| `type_along` (new) | Steps in the learner's Type Along editor, one at a time (below) |
 | `send_to_chat` (new) | Post to the chat: a visible prompt and an optional hidden one |
 | `get_status` (new) | Read one focused part of the app's state |
 
@@ -297,6 +298,26 @@ who is, so passing on a message needs no look first.
 
 "Ask the chat ..." and "ask <name> ...", in Turkish and English, are sent by the page too (`src/live-voice/ask.ts`): the
 model takes some 5 seconds to call the tool. Its own call, when it comes, gets the same answer; nothing is asked twice.
+
+## At the keyboard in Type Along
+
+`type_along` is the same kind of remote control for the learner's editor: `prepare`, `next`, `status`, `stop`. The voice decides
+and tells, the `code_assist` expert writes the steps, Type Along shows them.
+
+- `prepare` sends the voice's instruction to `code_assist` with scope `voice` (`backend/experts/modules/code_assist/voice.py`: a
+  signature of its own, so the other scopes' prompts are untouched). It returns every step with its number, name, `say`, the lines it changes,
+  and what it selects and draws. Nothing is shown yet.
+- `next` shows exactly one and answers as it begins, so that the voice talks while the code is typed; `typing_seconds` says for about
+  how long. Asked for while one is still being shown, it waits for that one's end. No TTS is started, so nothing silences the voice.
+- `src/live-voice/code-steps.ts` holds only where the sequence is. The typing, selecting, drawing and the counting of AI-typed lines
+  are Type Along's own (`typeStep`, `drawOnCode`, `settleTyped` in `src/code-practice.ts`), shared with Help me.
+- Between steps the keyboard is the learner's. A step's code is the whole editor after it, so once they have changed the code the
+  steps left are dropped: `next` shows nothing and returns their changes, for the voice to prepare anew.
+- While steps are open the coach's own reviews and pairing turns are held. Take back, Esc, a toolbar button, another voice, another
+  block or the end of the call stop it; what is typed stays.
+- Not while a quiz, a bug hunt, a comparison, the alternatives or one of the coach's own talks is on: it says which.
+- Drawing needs what it needs elsewhere: focus mode and Present on. Without them a step selects. Animations are left out: they
+  speak for themselves.
 
 ## Drawing an illustration
 

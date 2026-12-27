@@ -10,7 +10,7 @@
 export interface Edit { at: number; remove: number; insert: string }
 
 /** The lines of a and b that stay, as pairs of indices (a longest common subsequence). */
-function commonLines(a: string[], b: string[]): [number, number][] {
+export function commonLines(a: string[], b: string[]): [number, number][] {
     const n = a.length, m = b.length;
     const len: number[][] = Array.from({length: n + 1}, () => new Array<number>(m + 1).fill(0));
     for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)

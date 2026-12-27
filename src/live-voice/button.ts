@@ -7,6 +7,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  */
 import { Calls } from '/live-voice/calls.js';
 import { SILENCE_END, signOff } from '/live-voice/farewell.js';
+import { stopSteps } from '/live-voice/code-steps.js';
 import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
 import { setLiveVoiceName, voiceRoster } from '/participants.js';
@@ -544,6 +545,7 @@ export function setupLiveVoice(): void {
                 muted = false;
                 calls.end(reason);
                 endOwn(false);   // nobody is left to tell it
+                stopSteps();
                 remember();
                 showTalk();
                 transcript.clear();

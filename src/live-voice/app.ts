@@ -18,6 +18,7 @@ import { addressedMessage } from '/live-voice/chat-target.js';
 import { voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
+import { nextStep, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
 import { codeForPresenter, codePanelFiles, codePanelView, codeView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
 import { lessonId } from '/lesson-id.js';
@@ -325,6 +326,35 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
             if (step) return shown(step);
             did('Presentation ended');
             return over('Told to its last step; what was drawn stays.');
+        },
+        async type_along(args) {
+            // The voice decides and tells; the expert writes the steps, and Type Along shows them.
+            const again = 'Take their code as it is now: talk about what they did, or call prepare again for what is still worth doing. Do not put back what they changed.';
+            switch (args.action) {
+                case 'prepare': {
+                    const instruction = [String(args.instruction ?? '').trim(), args.context ? `(What you two talked about, for context: ${String(args.context).trim()})` : ''].filter(Boolean).join('\n\n');
+                    if (!String(args.instruction ?? '').trim()) throw new Error('Say in instruction what is to happen in the editor.');
+                    did('Preparing steps in the editor');
+                    const out = await prepareSteps(instruction);
+                    return { ...out, next: out.learner_changed ? again : out.prepared
+                        ? 'Nothing is shown yet. Say in a short sentence what you are about to do, and call next with it: do not ask for permission. Should it not be what you wanted, prepare again.'
+                        : 'Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction.' };
+                }
+                case 'next': {
+                    const out = await nextStep();
+                    if (!out.shown) return { ...out, next: again };
+                    did(`Type Along: step ${String(out.step)}`);
+                    return { ...out, next: `It is happening on their screen now: tell it as it happens, in your own words, from say. ${out.last
+                        ? 'It is the last step; the keyboard is the learner\'s after it.' : 'Then wait for the learner if it asked something of them or they may want to speak; else call next.'}` };
+                }
+                case 'status': return stepsStatus();
+                case 'stop': {
+                    const was = stopSteps();
+                    if (was) did('Type Along: steps stopped');
+                    return { stopped: was, note: was ? 'What is typed so far stays. The keyboard is the learner\'s.' : 'There were none open.' };
+                }
+                default: throw new Error('Use action prepare, next, status or stop.');
+            }
         },
         async make_illustration(args) {
             const topic = String(args.topic ?? '').trim();

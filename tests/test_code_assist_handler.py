@@ -604,3 +604,68 @@ def test_number_steps_gives_every_step_its_derivation_step():
     numbers = [s.derivation_step for s in steps]
     assert numbers == [1] + [2] * first + [3] * (len(moves) - first + 1)
     assert numbers == sorted(numbers)
+
+
+# ── The live voice's step sequences (scope "voice") ──
+
+def _voice_model(steps, closing="", seen=None):
+    def ask(*_):
+        def predict(**inputs):
+            if seen is not None:
+                seen.append(inputs)
+            return SimpleNamespace(plan="", steps=steps, closing=closing)
+        return predict
+    return ask
+
+
+def test_only_the_voice_scope_hears_of_the_voice():
+    from backend.experts.modules.code_assist.voice import VOICE_RULES, CodeAssistVoiceCanvasSig, CodeAssistVoiceSig
+    assert VOICE_RULES in CodeAssistVoiceSig.instructions and VOICE_RULES in CodeAssistVoiceCanvasSig.instructions
+    for sig in (CodeAssistSig, CodeAssistCanvasSig):
+        assert "live tutor" not in sig.instructions
+    assert set(CodeAssistVoiceSig.input_fields) == set(INPUT_FIELDS)
+
+
+def test_voice_steps_keep_titles_and_the_learners_lines_and_talk_stays_a_step(monkeypatch):
+    from backend.experts.modules.code_assist.voice import VoiceStep
+    typed = "def f(n):\n    my_sum = 0\n    for i in range(n - 1):"
+    steps = [VoiceStep(title="Look at the bound", say="See where it stops.", select="n - 1", select_line=3, animate="a loop"),
+             VoiceStep(title="Fix the bound", say="It has to reach n.", code="def f(n):\n    my_sum = 0\n    for i in range(n):", erase=[3],
+                       draft="def f(n):", notice="Hm"),
+             VoiceStep(title="Your turn", say="Write the body."),
+             VoiceStep(title="Nothing at all", say="")]
+    seen: list = []
+    monkeypatch.setattr(intent, "_voice_assistant", _voice_model(steps, seen=seen))
+    out = h.code_assist(_req(scope="voice", typed=typed, request="Fix the loop bound, then let them write the body"))["result"]["steps"]
+    assert [s["title"] for s in out] == ["Look at the bound", "Fix the bound", "Your turn"]
+    assert out[0]["code"] == "" and out[0]["select"] == "n - 1" and out[0]["animate"] == ""
+    assert "my_sum = 0" in out[1]["code"] and out[1]["draft"] == ""
+    assert seen[0]["request"] == "Fix the loop bound, then let them write the body" and seen[0]["scope"] == "voice"
+
+
+def test_voice_puts_back_a_line_the_model_dropped_without_saying_so(monkeypatch):
+    from backend.experts.modules.code_assist.voice import VoiceStep
+    typed = "def f(n):\n    keep = 1\n    total = 0"
+    monkeypatch.setattr(intent, "_voice_assistant", _voice_model([VoiceStep(title="Return", say="s", code="def f(n):\n    total = 0\n    return total")]))
+    [step] = h.code_assist(_req(scope="voice", typed=typed, request="add the return"))["result"]["steps"]
+    assert "keep = 1" in step["code"] and step["code"].endswith("return total")
+
+
+def test_voice_draws_only_with_the_canvas_and_says_why_there_is_nothing(monkeypatch):
+    from backend.experts.modules.code_assist.voice import VoiceStep
+    mark = CanvasMark(kind="circle", line=1, text="n")
+    monkeypatch.setattr(intent, "_voice_assistant", lambda *_: (lambda **_: SimpleNamespace(plan="", steps=[VoiceStep(title="t", say="s", draw=[mark])], closing="")))
+    ask = dict(scope="voice", request="circle n")
+    assert h.code_assist(_req(**ask))["result"]["steps"][0]["draw"] == []
+    assert h.code_assist(_req(**ask, canvas=True))["result"]["steps"][0]["draw"][0]["text"] == "n"
+    monkeypatch.setattr(intent, "_voice_assistant", _voice_model([], closing="It is there already."))
+    assert h.code_assist(_req(**ask)) == {"reason": "It is there already."}
+    assert h.code_assist(_req(scope="voice")) == {"reason": h.ASK_FIRST}
+
+
+def test_only_the_voice_may_ask_at_length():
+    import pytest
+    from pydantic import ValidationError
+    assert _req(scope="voice", request="x" * 2000)
+    with pytest.raises(ValidationError):
+        _req(scope="ask", request="x" * 601)

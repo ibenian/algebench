@@ -32890,7 +32890,7 @@ function shapes(d) {
 	return out;
 }
 /** The kind of thing an address names, in words. */
-function describe$1(n, address) {
+function describe$2(n, address) {
 	const d = n.diagram;
 	if (!d) return null;
 	const link = d.links.find((l) => l.id === address);
@@ -32927,7 +32927,7 @@ function describe$1(n, address) {
 */
 function structureAsk(n, own, shows, place) {
 	const address = elementOf(own);
-	const about = address ? describe$1(n, address) : null;
+	const about = address ? describe$2(n, address) : null;
 	if (!about) return null;
 	const title = place.title ?? n.diagram?.title;
 	const seen = [...new Set(shows.map((s) => s.trim()).filter(Boolean))].slice(0, 24);
@@ -33082,7 +33082,7 @@ function enableStructureAsk(host, current) {
 		const now = current();
 		if (!now?.rendered || !hovered) return null;
 		if (hovered === CAPTION) return structureCaptionAsk(now.rendered.normalized, host.querySelector(".sv-caption")?.textContent ?? "", now.place);
-		return structureAsk(now.rendered.normalized, hovered, textsOf(now.rendered, hovered), now.place);
+		return structureAsk(now.rendered.normalized, hovered, textsOf$1(now.rendered, hovered), now.place);
 	});
 	Object.assign(btn.style, {
 		position: "fixed",
@@ -33205,7 +33205,7 @@ function visibleTexts(r) {
 	return out;
 }
 /** The text shown for an element now: its own and its parts' visible text (never a hidden part's). */
-function textsOf(r, own) {
+function textsOf$1(r, own) {
 	const address = elementOf(own), out = [];
 	r.layout?.prims.forEach((p, i) => {
 		const o = elementOf(ownerOf(p)), e = r.drawn[i];
@@ -33232,9 +33232,9 @@ function structureTargets(r, max = 160) {
 	const add = (address) => {
 		if (!address || seen.has(address) || out.length >= max) return;
 		seen.add(address);
-		const about = describe$1(r.normalized, address);
+		const about = describe$2(r.normalized, address);
 		if (!about) return;
-		const texts = [...new Set(textsOf(r, address).map((t) => t.trim()).filter(Boolean))].slice(0, 6);
+		const texts = [...new Set(textsOf$1(r, address).map((t) => t.trim()).filter(Boolean))].slice(0, 6);
 		out.push({
 			address,
 			about: `${about.what}${texts.length ? `, showing ${texts.map((t) => `"${t.slice(0, 40)}"`).join(" · ")}` : ""}`
@@ -44740,12 +44740,12 @@ function updateTreeHighlight$1() {
 	});
 }
 // src/title-pick.ts
-var open = null;
+var open$1 = null;
 function isPickOpenFor(anchor) {
-	return open?.anchor === anchor;
+	return open$1?.anchor === anchor;
 }
 function closePick() {
-	open?.close();
+	open$1?.close();
 }
 /** What `query` matches among rows titled `texts` (numbered from 1): the rows whose number starts with it (when it is
 *  a number) or whose title holds it (case and accents aside), and the row a number names exactly (-1 for none). An
@@ -44897,12 +44897,12 @@ function openPick(anchor, label, items, onPick) {
 		document.removeEventListener("mousedown", onDown, true);
 		el.removeEventListener("keydown", onKey);
 		window.removeEventListener("resize", close);
-		if (open?.el === el) open = null;
+		if (open$1?.el === el) open$1 = null;
 	}
 	document.addEventListener("mousedown", onDown, true);
 	el.addEventListener("keydown", onKey);
 	window.addEventListener("resize", close);
-	open = {
+	open$1 = {
 		el,
 		anchor,
 		close
@@ -50679,7 +50679,7 @@ function focusItems() {
 		};
 	})].filter((i) => !!i);
 }
-var board = [];
+var board$1 = [];
 var noteByText = /* @__PURE__ */ new Map();
 var noteKey = (t) => t.replace(/\s+/g, " ").trim();
 /** A note on the view, by what was written, or the `part` of it named (the box round those words); null when gone. */
@@ -50799,7 +50799,7 @@ function placeNoteClear(w, h, near, side, bodies) {
 	const panels = [...document.querySelectorAll(".annotation-badge, #step-caption, #state-player, .code-step-targets, #dock-tab-code .code-source")].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect());
 	const gap = 16, taken = [
 		...notes.filter((n) => n.classList.contains("ai-note") || n.classList.contains("ai-drawing")).map((n) => n.getBoundingClientRect()),
-		...board.map((n) => n.getBoundingClientRect()),
+		...board$1.map((n) => n.getBoundingClientRect()),
 		...panels,
 		...bodies,
 		...near ? [near] : []
@@ -50938,7 +50938,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 	ink.textContent = "";
 	if (!onBoard && anchor && at.side) followAnchor(note, near, at.side, size.width + 12, size.height, at);
 	if (onBoard) {
-		board.push(note);
+		board$1.push(note);
 		note.classList.add("boarded");
 	} else notes.push(note);
 	noteByText.set(noteKey(text), note);
@@ -50957,7 +50957,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 		note.classList.add("set");
 		if (!ink.textContent) {
 			notes = notes.filter((n) => n !== note);
-			board = board.filter((n) => n !== note);
+			board$1 = board$1.filter((n) => n !== note);
 			if (noteByText.get(noteKey(text)) === note) noteByText.delete(noteKey(text));
 			note.remove();
 		}
@@ -52038,11 +52038,11 @@ function makeMovable(note) {
 }
 /** Wipe the notes: they fade away (the board stays; `all` wipes it too). */
 function eraseNotes(all = false) {
-	const going = all ? [...notes, ...board] : notes;
+	const going = all ? [...notes, ...board$1] : notes;
 	if (sketch && going.includes(sketch.el)) sketch = null;
 	notes = [];
 	if (all) {
-		board = [];
+		board$1 = [];
 		noteByText.clear();
 		closeAnimations();
 	}
@@ -52060,14 +52060,14 @@ function boardSlot() {
 	const view = state.renderer?.domElement.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
 	return {
 		x: view.left + 16,
-		y: board.reduce((top, n) => Math.max(top, n.getBoundingClientRect().bottom + 8), view.top + 52)
+		y: board$1.reduce((top, n) => Math.max(top, n.getBoundingClientRect().bottom + 8), view.top + 52)
 	};
 }
 async function sendToBoard(note, r) {
-	if (board.includes(note)) return;
+	if (board$1.includes(note)) return;
 	notes = notes.filter((n) => n !== note);
 	const slot = boardSlot();
-	board.push(note);
+	board$1.push(note);
 	note.classList.add("boarded");
 	note.style.transition = "left .65s cubic-bezier(.4, 0, .2, 1), top .65s cubic-bezier(.4, 0, .2, 1), opacity .3s, transform .3s";
 	note.style.left = `${slot.x}px`;
@@ -52269,7 +52269,7 @@ function onView() {
 	});
 	return {
 		notes: texts(notes),
-		board: texts(board),
+		board: texts(board$1),
 		drawn
 	};
 }
@@ -52399,7 +52399,7 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 		if (spoken && steps) addReplay(body, steps, start);
 		return spoken || null;
 	} finally {
-		end(r);
+		end$1(r);
 	}
 }
 /** A walk-through's start: a new run, the pointer's mode on, the lesson's own playback paused (unless it narrates it). */
@@ -52416,7 +52416,7 @@ function begin(pause = true) {
 	if (pause) window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	return r;
 }
-function end(r) {
+function end$1(r) {
 	if (r !== run$2) return;
 	markPlaying(null);
 	playing$1 = false;
@@ -52470,7 +52470,7 @@ async function playBeats(steps, body, r, onBeat, cast = [], unsaid = false) {
 			if (!n?.isConnected) continue;
 			const going = [n, ...arrowEls.get(n) ?? []];
 			notes = notes.filter((x) => !going.includes(x));
-			board = board.filter((x) => x !== n);
+			board$1 = board$1.filter((x) => x !== n);
 			for (const el of going) {
 				el.classList.add("fading");
 				window.setTimeout(() => el.remove(), 700);
@@ -52582,7 +52582,7 @@ function addReplay(body, steps, start) {
 		} finally {
 			if (whole) body.append(btn);
 			else body.replaceChildren(...kept);
-			end(r);
+			end$1(r);
 		}
 	};
 	btn.addEventListener("click", () => void replay());
@@ -52893,7 +52893,7 @@ function setupPresenter() {
 			e.preventDefault();
 			window.dispatchEvent(new CustomEvent("algebench:learnerstop"));
 			halt();
-		} else if (notes.length || board.length || animations.some((o) => !o.closed && !o.pinned)) eraseNotes(true);
+		} else if (notes.length || board$1.length || animations.some((o) => !o.closed && !o.pinned)) eraseNotes(true);
 	});
 	window.addEventListener("algebench:navchange", () => {
 		halt();
@@ -62404,7 +62404,7 @@ function visualsTurn(results, last = false) {
 * make them everywhere else, and shown in the Code panel's own Illustration and Animation tabs. One shown before is read
 * back by its id with resolveVisual(), wherever it is kept.
 */
-var titleOf = (c, kind) => String(c.title ?? (kind === "animation" ? "Animation" : "Illustration"));
+var titleOf$1 = (c, kind) => String(c.title ?? (kind === "animation" ? "Animation" : "Illustration"));
 /** The cards opened here, by visual id: one shown again replaces its card. */
 var cards = /* @__PURE__ */ new Map();
 function openCard(v, float) {
@@ -62439,7 +62439,7 @@ async function showVisuals(ids, play = true) {
 		return v ? {
 			id,
 			kind,
-			title: titleOf(v.content, kind)
+			title: titleOf$1(v.content, kind)
 		} : {
 			id,
 			kind,
@@ -62529,7 +62529,7 @@ async function animationToTell(topic, about, code, wanted) {
 	toldId = got.id;
 	const steps = planAnimation(got.content).steps.map((s) => s.say);
 	return {
-		title: titleOf(got.content, "animation"),
+		title: titleOf$1(got.content, "animation"),
 		steps,
 		card: wanted() ? openCard(got, false) : null
 	};
@@ -62572,7 +62572,7 @@ async function runVisuals(calls, about, wanted) {
 		out.push({
 			id: got.id,
 			kind: got.kind,
-			title: titleOf(got.content, got.kind),
+			title: titleOf$1(got.content, got.kind),
 			...got.takeaway ? { takeaway: got.takeaway } : {}
 		});
 	}
@@ -71283,6 +71283,237 @@ function createDerivationView(hooks) {
 		openId: () => root.hidden ? null : activeDerivation()?.id ?? null
 	};
 }
+// src/live-voice/code-steps.ts
+/**
+* The live voice at Type Along's keyboard: a sequence of steps made from its instruction (the `code_assist` expert, scope
+* "voice"), shown one at a time as it asks for them, and told by it. This holds where the sequence is and nothing else:
+* Type Along (code-practice.ts) registers its keyboard here, and does the typing, selecting and drawing as in any other
+* turn of its own.
+*
+* Between steps the keyboard is the learner's. A step's code is the whole editor after it, worked out before they
+* typed; so once they have changed the code, the steps left are not played over it: new ones have to be made.
+*/
+var keyboard = null;
+var sequence = null;
+var asked = 0;
+var making = false;
+/** How the last one ended, for whoever asks later. */
+var last$1 = null;
+function registerKeyboard(k) {
+	keyboard = k;
+}
+/** A sequence is open, or being made: Type Along's own coach keeps quiet. */
+var codeStepsOpen = () => !!sequence || making;
+var tidy = (text) => text.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd();
+var titleOf = (s) => s.title?.trim() || (s.say.length > 60 ? `${s.say.slice(0, 60).replace(/\s+\S*$/, "")}…` : s.say);
+var MAX_LINES = 30;
+/** What changes from one text to another, by line, each numbered in the text it is in. */
+function lineChanges(before, after) {
+	const a = tidy(before).split("\n"), b = tidy(after).split("\n"), kept = commonLines(a, b);
+	const left = (lines, stay) => lines.flatMap((l, i) => stay.has(i) || !l.trim() ? [] : [`${i + 1}: ${l}`]).slice(0, MAX_LINES);
+	const removes = left(a, new Set(kept.map((k) => k[0]))), adds = left(b, new Set(kept.map((k) => k[1])));
+	return {
+		...removes.length ? { removes } : {},
+		...adds.length ? { adds } : {}
+	};
+}
+/** About how long typing a change takes, in seconds, for the voice to talk about as long. */
+function secondsFor(before, after) {
+	const { removes = [], adds = [] } = lineChanges(before, after);
+	const typed = adds.join("").length, gone = removes.join("").length;
+	return Math.max(1, Math.round(typed * .065 + Math.min(gone * .03, 3) + .8));
+}
+/** The editor as each step finds it, and as the last leaves it. */
+function textsOf(start, steps) {
+	const out = [start];
+	for (const s of steps) out.push(s.clear ? "" : s.code || out.at(-1));
+	return out;
+}
+function describe$1(q, i) {
+	const s = q.steps[i], before = q.texts[i], after = q.texts[i + 1], types = tidy(before) !== tidy(after);
+	const draws = (s.draw ?? []).map((m) => [
+		m.kind,
+		m.line ? `line ${m.line}` : "",
+		m.text || m.label || ""
+	].filter(Boolean).join(" · "));
+	return {
+		step: `${i + 1}/${q.steps.length}`,
+		title: titleOf(s),
+		say: s.say,
+		...s.explain ? { explain: s.explain } : {},
+		...types ? {
+			code_changes: lineChanges(before, after),
+			typing_seconds: secondsFor(before, after)
+		} : { code_changes: "none" },
+		...s.select ? { selects: s.select.slice(0, 300) } : {},
+		...draws.length ? { draws } : {}
+	};
+}
+/** The steps by number and name, with what became of each. */
+var names$3 = (q) => q.steps.map((s, i) => `${i + 1}/${q.steps.length} ${titleOf(s)}${i + 1 < q.at || i + 1 === q.at && !q.showing ? " (done)" : i + 1 === q.at ? " (showing)" : ""}`);
+/** What the learner changed since the last step left the code; null when nothing did. */
+var learnerChanged = (q) => tidy(keyboard.text()) === tidy(q.left) ? null : lineChanges(q.left, keyboard.text());
+function end(how) {
+	const q = sequence;
+	if (!q) return;
+	last$1 = {
+		how,
+		titles: q.steps.map(titleOf),
+		shown: q.at
+	};
+	sequence = null;
+	keyboard?.ended();
+}
+function board() {
+	if (!keyboard) throw new Error("Type Along is not on this page.");
+	return keyboard;
+}
+/** The sequence, if it still belongs to what the learner is typing. */
+function open() {
+	if (sequence && keyboard && keyboard.place() !== sequence.place) {
+		keyboard.halt();
+		end("The learner went to another piece of code.");
+	}
+	return sequence;
+}
+/** Have a sequence made for `instruction`; it takes the place of one still open. Nothing is shown yet. */
+async function prepareSteps(instruction) {
+	const k = board(), turn = ++asked;
+	await open()?.showing;
+	if (turn !== asked) throw new Error("Other steps were asked for meanwhile, or it was stopped.");
+	const no = k.unavailable();
+	if (no) throw new Error(no);
+	end("Other steps took its place.");
+	const place = k.place(), text = k.text();
+	making = true;
+	let out;
+	try {
+		out = await k.ask(instruction);
+	} finally {
+		if (turn === asked) {
+			making = false;
+			if (!sequence) k.ended();
+		}
+	}
+	if (turn !== asked) throw new Error("Other steps were asked for meanwhile, or it was stopped.");
+	if (k.place() !== place) throw new Error("The learner went to another piece of code meanwhile. Prepare again for that one.");
+	if (!out.steps?.length) return {
+		prepared: false,
+		reason: out.reason ?? "No steps came back."
+	};
+	if (tidy(k.text()) !== tidy(text)) return {
+		prepared: false,
+		learner_changed: lineChanges(text, k.text()),
+		reason: "The learner changed the code meanwhile."
+	};
+	const q = {
+		instruction,
+		place,
+		steps: out.steps,
+		at: 0,
+		texts: textsOf(text, out.steps),
+		left: text,
+		showing: null,
+		waiting: false
+	};
+	sequence = q;
+	last$1 = null;
+	return {
+		prepared: true,
+		of_steps: q.steps.length,
+		steps: q.steps.map((_, i) => describe$1(q, i)),
+		can_draw: k.draws()
+	};
+}
+/** Show the next step, exactly one: answers as it begins, so that it is told while it is shown. */
+async function nextStep() {
+	const k = board(), q = open();
+	if (!q) throw new Error(`No steps are open. ${last$1 ? `${last$1.how} ` : ""}Call prepare first.`);
+	if (q.waiting) throw new Error("The next step is asked for already: it begins when the one showing is over.");
+	if (q.showing) {
+		q.waiting = true;
+		try {
+			await q.showing;
+		} finally {
+			q.waiting = false;
+		}
+		if (open() !== q) throw new Error(`It is over. ${last$1?.how ?? ""}`.trim());
+	}
+	const no = k.unavailable();
+	if (no) throw new Error(no);
+	const changed = learnerChanged(q);
+	if (changed) {
+		end("The learner changed the code.");
+		return {
+			shown: false,
+			learner_changed: changed,
+			not_shown: q.steps.slice(q.at).map(titleOf)
+		};
+	}
+	const at = q.at++, step = q.steps[at];
+	q.showing = k.play(step, at, q.steps.length).catch((e) => {
+		console.warn("[live voice] a code step failed:", e);
+		return false;
+	}).then((done) => {
+		q.showing = null;
+		if (sequence !== q) return;
+		q.left = k.text();
+		if (!done) end(`Step ${at + 1} was stopped before its end: the learner took the keyboard back, or something else began to speak.`);
+		else if (q.at >= q.steps.length) end("Every step was shown.");
+	});
+	return {
+		shown: true,
+		...describe$1(q, at),
+		steps_left: q.steps.length - at - 1,
+		...q.steps[at + 1] ? { then: titleOf(q.steps[at + 1]) } : { last: true }
+	};
+}
+/** Where it is, with every step's contents. */
+function stepsStatus() {
+	const q = open();
+	if (making) return { preparing: true };
+	if (!q) return {
+		open: false,
+		...last$1 ? { last_sequence: {
+			ended: last$1.how,
+			steps: last$1.titles,
+			shown: last$1.shown
+		} } : {}
+	};
+	const changed = q.showing ? null : learnerChanged(q);
+	return {
+		open: true,
+		instruction: q.instruction,
+		at: `${q.at}/${q.steps.length}`,
+		showing_now: !!q.showing,
+		steps_left: q.steps.length - q.at,
+		steps: names$3(q),
+		coming: q.steps.slice(q.at).map((_, i) => describe$1(q, q.at + i)),
+		...changed ? { learner_changed: changed } : {},
+		can_draw: board().draws()
+	};
+}
+/** In short, for the results of other tools; null when none is open. */
+function stepsBrief() {
+	const q = keyboard && open();
+	return q ? {
+		at: `${q.at}/${q.steps.length}`,
+		steps_left: q.steps.length - q.at,
+		...q.steps[q.at] ? { then: titleOf(q.steps[q.at]) } : {},
+		...!q.showing && learnerChanged(q) ? { learner_changed_the_code: true } : {}
+	} : null;
+}
+/** End it: what is typed stays, also a step half done. False when there was none. */
+function stopSteps() {
+	asked++;
+	const was = making || !!sequence;
+	making = false;
+	const showing = !!sequence?.showing;
+	if (sequence) end("It was stopped.");
+	else if (was) keyboard?.ended();
+	if (showing) keyboard?.halt();
+	return was;
+}
 // src/code-practice.ts
 /**
 * Type along: under the Doc, the learner types the code running now (the Code panel's running block; in a scene
@@ -72793,6 +73024,7 @@ function setupCodePractice() {
 	/** Only a change to the code itself calls for a review: not Enter's new indented line, nor a move of the cursor. */
 	const reviewKey = (text) => `${hintsOn()}${allowing() ? "+alternatives" : ""}\n${text.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd()}`;
 	async function review(force) {
+		if (codeStepsOpen()) return;
 		if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || !input.value.trim() && !hintsOn()) return;
 		const cursor = input.value.slice(0, input.selectionStart).split("\n").length - 1;
 		const focus = isPseudocode(current.file.language) || allowing() ? null : focusSection(score, cursor, sections);
@@ -74667,7 +74899,7 @@ function setupCodePractice() {
 	}
 	/** A long pause on a line: the assistant offers help with it, once a line, once nothing is being said (the coach's word or the chat's). */
 	function pairNudge() {
-		if (!pairing || assisting || quiz) return;
+		if (!pairing || assisting || quiz || codeStepsOpen()) return;
 		if (window.algebenchTTSActive?.() || chatTalking() || held) {
 			pairIdle = window.setTimeout(pairNudge, 1e3);
 			return;
@@ -74681,7 +74913,7 @@ function setupCodePractice() {
 		if (pairNudged === line) return;
 		pairNudged = line;
 		aiLine(`the learner has paused a while on line ${line + 1} while we pair. Offer a hand with it (a hint, or finishing the line), without pressing.`, "pairNudge").then((text) => {
-			if (!pairing || assisting || caretLine() !== line) return;
+			if (!pairing || assisting || codeStepsOpen() || caretLine() !== line) return;
 			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
@@ -74691,7 +74923,7 @@ function setupCodePractice() {
 	* turn too: the learner has nothing to add there, and hands over after the last line they wrote.
 	*/
 	function pairLineDone(finished, sameLine = false) {
-		if (!pairing || assisting) return;
+		if (!pairing || assisting || codeStepsOpen()) return;
 		const lines = input.value.split("\n"), j = caretLine() - (sameLine ? 0 : 1), text = lines[j] ?? "";
 		if (j < 0) return;
 		if (finished.trim()) {
@@ -75495,6 +75727,36 @@ function setupCodePractice() {
 		canvas.erase(step.erase_marks ?? []);
 		return canvas.play(step.draw ?? []);
 	};
+	/** What the expert is told of the canvas. */
+	const canvasFor = () => ({
+		canvas: canvasOn(),
+		canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : []
+	});
+	/** The coach's remarks, while they still number the lines as they are. */
+	const openIssues = () => attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [];
+	/** What the expert is told of the code: the reference, the section and what is typed. */
+	const whereFor = async (focus) => ({
+		language: current.file.language ?? "",
+		expected: block,
+		first_line: current.from,
+		section: focus ? {
+			title: focus.title,
+			hint: focus.hint ?? "",
+			start: focus.from,
+			end: focus.to
+		} : null,
+		typed: input.value,
+		...await solutionsForHelp()
+	});
+	/** A step's change typed, its lines counted as the assistant's, and what it points at selected. */
+	async function typeStep(step, run, exactBefore, body) {
+		clearSelection();
+		await typeTo(step.code, run);
+		paintDerivationProgress();
+		markAssisted(exactBefore);
+		body.classList.remove("typing");
+		if (step.select) selectText(step.select, step.select_line);
+	}
 	const animationsShown = [];
 	const closeAnimations = () => {
 		for (const o of animationsShown.splice(0)) o.close();
@@ -75612,11 +75874,7 @@ function setupCodePractice() {
 		takeBack.hidden = false;
 		reportSummary.textContent = "comparing…";
 		startRecording(null);
-		const exactBefore = {
-			own: new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line)),
-			other: exactOther(),
-			on: shownOn
-		};
+		const exactBefore = exactNow();
 		const assistedBefore = assistedCount();
 		const waiting = message("assistant", el("div", "chat-loading"));
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
@@ -76163,11 +76421,7 @@ function setupCodePractice() {
 		input.readOnly = true;
 		takeBack.hidden = false;
 		reportSummary.textContent = "taking the keyboard…";
-		const exactBefore = {
-			own: new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line)),
-			other: exactOther(),
-			on: shownOn
-		};
+		const exactBefore = exactNow();
 		const assistedBefore = assistedCount();
 		const waiting = message("assistant", el("div", "chat-loading"));
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
@@ -76202,19 +76456,7 @@ function setupCodePractice() {
 				...cast.length ? { participants: forExpert() } : {},
 				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
 			});
-			const where = {
-				language: current.file.language ?? "",
-				expected: block,
-				first_line: current.from,
-				section: focus ? {
-					title: focus.title,
-					hint: focus.hint ?? "",
-					start: focus.from,
-					end: focus.to
-				} : null,
-				typed: input.value,
-				...await solutionsForHelp()
-			};
+			const where = await whereFor(focus);
 			if (assisting !== run) throw new Stopped();
 			const goal = aim(), finishTo = finishing && !unready() ? finishLine(goal.code, goal.first, input.value, input.value.slice(0, userCaret).split("\n").length - 1, goal.score) : null;
 			const out = finishing ? finishTo != null ? { result: {
@@ -76258,11 +76500,10 @@ function setupCodePractice() {
 				hint_level: pairing ? hintLevel() : "direct",
 				last_said: said.slice(0, 600),
 				recent_turns: recentTurns(),
-				canvas: canvasOn(),
-				canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : [],
+				...canvasFor(),
 				...visualOf() ? { structure: structureSummary(visualOf().json).slice(0, 4e3) } : {},
 				cursor: input.value.slice(0, userCaret).split("\n").length,
-				issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
+				issues: openIssues(),
 				...scope === "pair" ? {
 					achieved: (attempt.achieved ?? []).slice(-60),
 					...visualContext() ? { visual: visualContext() } : {}
@@ -76458,12 +76699,7 @@ function setupCodePractice() {
 					await say(step.notice, caught, run);
 					body.classList.add("typing");
 				}
-				clearSelection();
-				await typeTo(step.code, run);
-				paintDerivationProgress();
-				markAssisted(exactBefore);
-				body.classList.remove("typing");
-				if (step.select) selectText(step.select, step.select_line);
+				await typeStep(step, run, exactBefore, body);
 				const drawn = drawOnCode(step);
 				if (step.explain) {
 					const why = el("div", "cp-assist-why");
@@ -76680,6 +76916,11 @@ function setupCodePractice() {
 		const s = recognised();
 		return (s ? marksOn(s).assisted : attempt.assisted)?.length ?? 0;
 	};
+	const exactNow = () => ({
+		own: new Set(score?.lines.filter((l) => l.similarity === 1).map((l) => l.line)),
+		other: exactOther(),
+		on: shownOn
+	});
 	function markAssisted(exactBefore) {
 		render(false);
 		const theirs = recognised();
@@ -76703,7 +76944,8 @@ function setupCodePractice() {
 			render(false);
 		}
 	}
-	function handBack(run, blockKey, exactBefore, assistedBefore, ended) {
+	/** The assistant's hands off the keyboard. */
+	function releaseKeyboard(run) {
 		if (assisting === run) assisting = 0;
 		root.classList.remove("cp-assisting");
 		input.readOnly = false;
@@ -76712,18 +76954,25 @@ function setupCodePractice() {
 		clearSelection();
 		questionAnswered();
 		reportSummary.textContent = "";
-		if (key !== blockKey || dropped) {
-			dropped = false;
-			return;
-		}
+	}
+	/** What the assistant typed becomes the attempt, its lines counted as its own. */
+	function settleTyped(exactBefore) {
 		attempt.text = input.value;
 		render(false);
 		markAssisted(exactBefore);
-		const helped = Math.max(0, assistedCount() - assistedBefore);
 		attempt.reviewed = input.value;
 		lastReviewed = reviewKey(input.value);
 		persist();
 		highlight();
+	}
+	function handBack(run, blockKey, exactBefore, assistedBefore, ended) {
+		releaseKeyboard(run);
+		if (key !== blockKey || dropped) {
+			dropped = false;
+			return;
+		}
+		settleTyped(exactBefore);
+		const helped = Math.max(0, assistedCount() - assistedBefore);
 		const msg = ended ? report.lastElementChild : message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("keyboardYours") }));
 		if (helped) {
 			const note = el("div", "cp-assist-note");
@@ -76774,17 +77023,108 @@ function setupCodePractice() {
 		held = null;
 		coachTalking = false;
 		if (!assisting) return;
-		const stillPairing = pairing;
 		voiceTaken = true;
-		stopAssist();
+		stopTurn();
 		voiceTaken = false;
+	});
+	/** Stop the turn alone: a pairing goes on. */
+	function stopTurn() {
+		const stillPairing = pairing && !!assisting;
+		stopAssist();
 		if (stillPairing) {
 			pairing = true;
 			modesChanged();
 			pairWait();
 		}
-	});
+	}
 	takeBack.addEventListener("click", () => stopAssist());
+	/** Why it can't have the keyboard now, in words for it; '' when it can. */
+	function voiceBarred() {
+		if (!current || !score || input.disabled || !shownNow()) return "Type Along is not open on any code. The learner opens it with the Type along button on the Code panel.";
+		const busy = comparing ? "The comparison with the original is open" : alternating ? "The alternatives are open" : hunt ? "A bug hunt is on" : quiz || series || quizAsking ? "The coach's quiz is on" : candidate || thinking || debugging ? "The coach is working through the problem in the editor" : replaying ? "A replay is on" : assisting || turnsOpen ? "The coach is at the keyboard" : "";
+		if (busy) return `${busy}, so the keyboard is not free. It is once that is over, or the learner ends it.`;
+		return chatTalking() ? "The app is speaking. Try again once it is over." : "";
+	}
+	async function voiceStep(step, at, of) {
+		const run = ++assistSeq, blockKey = key, exactBefore = exactNow();
+		assisting = run;
+		clearTimeout(idle);
+		reviewSeq++;
+		clearInterval(holdTimer);
+		holdTimer = 0;
+		held = null;
+		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+		dropKept();
+		clearSelection();
+		selectedTo = 0;
+		resumeAt = -1;
+		root.classList.add("cp-assisting");
+		input.readOnly = true;
+		takeBack.hidden = false;
+		reportSummary.textContent = "✦ live voice at the keyboard";
+		const body = message("assistant", el("div", "cp-assist cp-assist-step")).querySelector(".msg-body"), head = el("div", "cp-assist-head");
+		head.textContent = `Live voice${of > 1 ? ` · step ${at + 1} of ${of}` : ""}`;
+		body.append(head);
+		if (step.title) {
+			const name = el("div", "");
+			name.textContent = step.title;
+			body.append(name);
+		}
+		const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
+		let done = false;
+		try {
+			if (types) {
+				body.classList.add("typing");
+				await typeStep(step, run, exactBefore, body);
+			} else if (step.select) selectText(step.select, step.select_line);
+			await drawOnCode(step);
+			done = assisting === run;
+		} catch (e) {
+			if (!(e instanceof Stopped)) throw e;
+		} finally {
+			body.classList.remove("typing");
+			const lit = done ? selection : null, caret = resumeAt;
+			if (!assisting || assisting === run) releaseKeyboard(run);
+			if (key !== blockKey || dropped) {
+				dropped = false;
+				done = false;
+			} else if (types) {
+				settleTyped(exactBefore);
+				noteSession();
+				if (caret >= 0) input.setSelectionRange(caret, caret);
+			}
+			if (lit && key === blockKey) leavePointing(lit, 0);
+			resumeAt = -1;
+		}
+		return done;
+	}
+	registerKeyboard({
+		unavailable: voiceBarred,
+		place: () => key,
+		text: () => input.value,
+		draws: () => canvasOn(),
+		async ask(instruction) {
+			const out = await invokeExpert("code_assist", {
+				...await whereFor(focusNow()),
+				scope: "voice",
+				request: instruction.slice(0, 2500),
+				recent_turns: recentTurns(),
+				...derivingBrief() ? { derivation: derivingBrief() } : {},
+				...canvasFor(),
+				issues: openIssues(),
+				cursor: caretLine() + 1
+			});
+			return {
+				steps: out.result?.steps,
+				reason: out.reason
+			};
+		},
+		play: voiceStep,
+		halt: () => stopTurn(),
+		ended: () => {
+			if (pairing) pairWait();
+		}
+	});
 	tools.addEventListener("click", (e) => {
 		if (!e.target.closest("button")) return;
 		clearTimeout(idle);
@@ -76793,13 +77133,7 @@ function setupCodePractice() {
 		holdTimer = 0;
 		held = null;
 		coachTalking = false;
-		const stillPairing = pairing && !!assisting;
-		stopAssist();
-		if (stillPairing) {
-			pairing = true;
-			modesChanged();
-			pairWait();
-		}
+		stopTurn();
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		for (const dots of report.querySelectorAll(".cp-msg > .chat-loading")) dots.parentElement.remove();
 		if (/^(reviewing|↻)/.test(reportSummary.textContent ?? "")) reportSummary.textContent = "";
@@ -78669,9 +79003,11 @@ function focusStatus(ctx) {
 		const readable = input && !input.closest(".cp-hunt-dark");
 		const visibleDiagrams = visualProgress(ctx.runtime?.structure?.visible ?? []);
 		const marked = (kind) => Array.from(document.querySelectorAll(root + " .cp-mark." + kind + " .cp-n"), (n) => Number(n.textContent)).filter(Number.isFinite).slice(0, 50);
+		const steps = stepsBrief();
 		return {
 			focus: "Type Along",
 			fullscreen,
+			...steps ? { your_steps: steps } : {},
 			task: text(".cp-target-choose > span"),
 			progress: text(".cp-total"),
 			summary: text(".cp-code-summary"),
@@ -80148,6 +80484,43 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			did("Presentation ended");
 			return over("Told to its last step; what was drawn stays.");
 		},
+		async type_along(args) {
+			const again = "Take their code as it is now: talk about what they did, or call prepare again for what is still worth doing. Do not put back what they changed.";
+			switch (args.action) {
+				case "prepare": {
+					const instruction = [String(args.instruction ?? "").trim(), args.context ? `(What you two talked about, for context: ${String(args.context).trim()})` : ""].filter(Boolean).join("\n\n");
+					if (!String(args.instruction ?? "").trim()) throw new Error("Say in instruction what is to happen in the editor.");
+					did("Preparing steps in the editor");
+					const out = await prepareSteps(instruction);
+					return {
+						...out,
+						next: out.learner_changed ? again : out.prepared ? "Nothing is shown yet. Say in a short sentence what you are about to do, and call next with it: do not ask for permission. Should it not be what you wanted, prepare again." : "Nothing was changed. Go by the reason: say what matters of it in your own words, or prepare again with a clearer instruction."
+					};
+				}
+				case "next": {
+					const out = await nextStep();
+					if (!out.shown) return {
+						...out,
+						next: again
+					};
+					did(`Type Along: step ${String(out.step)}`);
+					return {
+						...out,
+						next: `It is happening on their screen now: tell it as it happens, in your own words, from say. ${out.last ? "It is the last step; the keyboard is the learner's after it." : "Then wait for the learner if it asked something of them or they may want to speak; else call next."}`
+					};
+				}
+				case "status": return stepsStatus();
+				case "stop": {
+					const was = stopSteps();
+					if (was) did("Type Along: steps stopped");
+					return {
+						stopped: was,
+						note: was ? "What is typed so far stays. The keyboard is the learner's." : "There were none open."
+					};
+				}
+				default: throw new Error("Use action prepare, next, status or stop.");
+			}
+		},
 		async make_illustration(args) {
 			const topic = String(args.topic ?? "").trim();
 			if (!topic) throw new Error("Say in topic what it should show.");
@@ -81503,6 +81876,7 @@ function setupLiveVoice() {
 				muted = false;
 				calls.end(reason);
 				endOwn(false);
+				stopSteps();
 				remember();
 				showTalk();
 				transcript.clear();

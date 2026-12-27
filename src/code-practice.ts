@@ -59,6 +59,7 @@ import { createDerivationView } from '/code-derivation-view.js';
 import type { CodeFile, LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
+import { codeStepsOpen, registerKeyboard, type VoiceStep } from '/live-voice/code-steps.js';
 import { forExpert, lead, liveContext, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
 /** The picker's value for typing the whole file as one block. */
@@ -1183,6 +1184,7 @@ export function setupCodePractice(): void {
     async function review(force: boolean) {
         // With hints, an empty editor is a beginning: the coach says how to start.
         // While a question waits for its answer, the coach holds its tongue: the answer is the learner's own.
+        if (codeStepsOpen()) return;   // the live voice is teaching: it sees what they type itself
         if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || (!input.value.trim() && !hintsOn())) return;
         const cursor = input.value.slice(0, input.selectionStart).split('\n').length - 1;
         // Pseudocode is reviewed whole: its sections can't be placed in text the learner worded themself.
@@ -2403,7 +2405,7 @@ export function setupCodePractice(): void {
     }
     /** A long pause on a line: the assistant offers help with it, once a line, once nothing is being said (the coach's word or the chat's). */
     function pairNudge() {
-        if (!pairing || assisting || quiz) return;
+        if (!pairing || assisting || quiz || codeStepsOpen()) return;
         if (window.algebenchTTSActive?.() || chatTalking() || held) { pairIdle = window.setTimeout(pairNudge, 1000);return; }   // typing meanwhile resets the wait
         // In the answer box, or with words waiting there, they aren't stuck: another round. (The offer would wipe the words.)
         const active = document.activeElement;
@@ -2415,7 +2417,7 @@ export function setupCodePractice(): void {
         pairNudged = line;
         void aiLine(`the learner has paused a while on line ${line + 1} while we pair. Offer a hand with it (a hint, or finishing the line), without pressing.`, 'pairNudge').then(text => {
             // Something started meanwhile (they typed on, asked, or pairing ended): the offer is late, so it is dropped.
-            if (!pairing || assisting || caretLine() !== line) return;
+            if (!pairing || assisting || codeStepsOpen() || caretLine() !== line) return;
             offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
@@ -2425,7 +2427,7 @@ export function setupCodePractice(): void {
      * turn too: the learner has nothing to add there, and hands over after the last line they wrote.
      */
     function pairLineDone(finished: string, sameLine = false) {
-        if (!pairing || assisting) return;
+        if (!pairing || assisting || codeStepsOpen()) return;
         // After Enter the finished line is the one above the caret; handed over with no new line, it is the caret's own.
         const lines = input.value.split('\n'), j = caretLine() - (sameLine ? 0 : 1), text = lines[j] ?? '';
         if (j < 0) return;
@@ -3001,6 +3003,22 @@ export function setupCodePractice(): void {
         canvas.erase(step.erase_marks ?? []);
         return canvas.play(step.draw ?? []);
     };
+    /** What the expert is told of the canvas. */
+    const canvasFor = () => ({canvas: canvasOn(), canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : []});
+    /** The coach's remarks, while they still number the lines as they are. */
+    const openIssues = () => attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [];
+    /** What the expert is told of the code: the reference, the section and what is typed. */
+    const whereFor = async (focus: CodeSection | null) => ({language: current!.file.language ?? '', expected: block, first_line: current!.from,
+        section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null, typed: input.value, ...await solutionsForHelp()});
+    /** A step's change typed, its lines counted as the assistant's, and what it points at selected. */
+    async function typeStep(step: Pick<AssistStep, 'code' | 'select' | 'select_line'>, run: number, exactBefore: ExactBefore, body: HTMLElement) {
+        clearSelection();
+        await typeTo(step.code, run);
+        paintDerivationProgress();   // Code it: a derivation step reached is ticked as it is reached
+        markAssisted(exactBefore);
+        body.classList.remove('typing');
+        if (step.select) selectText(step.select, step.select_line);
+    }
     // Animation Presentation (structure/animation-present.ts): a step's animation, played after its words, each of its
     // steps said in the same voice. Like the marks, it stays after it plays: until the assistant takes it off
     // (`erase_marks`: "animation" or "all", listed in `canvas_marks` by that name), another takes its place, Reset or
@@ -3084,7 +3102,7 @@ export function setupCodePractice(): void {
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = 'comparing…';
         startRecording(null);
-        const exactBefore = {own: new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line)), other: exactOther(), on: shownOn};
+        const exactBefore = exactNow();
         const assistedBefore = assistedCount();
         const waiting = message('assistant', el('div', 'chat-loading'));
         waiting.querySelector('.chat-loading')!.innerHTML = '<span></span><span></span><span></span>';
@@ -3423,7 +3441,7 @@ export function setupCodePractice(): void {
         if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;quizAsking = true;modesChanged(); }
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = 'taking the keyboard…';
-        const exactBefore = {own: new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line)), other: exactOther(), on: shownOn};
+        const exactBefore = exactNow();
         const assistedBefore = assistedCount();
         const waiting = message('assistant', el('div', 'chat-loading'));
         waiting.querySelector('.chat-loading')!.innerHTML = '<span></span><span></span><span></span>';
@@ -3445,8 +3463,7 @@ export function setupCodePractice(): void {
             const cast = participants();
             // The session's participants, who may chip in while a question is set up or an answer explained.
             const quizCast = () => ({...liveContext(), ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})});
-            const where = {language: current.file.language ?? '', expected: block, first_line: current.from,
-                section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null, typed: input.value, ...await solutionsForHelp()};
+            const where = await whereFor(focus);
             if (assisting !== run) throw new Stopped();
             // Finishing a line needs no model: the reference has the line. That is the solution recognised as theirs.
             const goal = aim(), finishTo = finishing && !unready() ? finishLine(goal.code, goal.first, input.value, input.value.slice(0, userCaret).split('\n').length - 1, goal.score) : null;
@@ -3457,9 +3474,8 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...liveContext(), ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : [], ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
-                    // The coach's remarks, while they still number the lines as they are.
-                    issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
+                : await invokeExpert('code_assist', {...where, scope, ...liveContext(), ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), ...canvasFor(), ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
+                    issues: openIssues(),
                     // Pairing: what was celebrated already, so the turn names only new achievements.
                     ...(scope === 'pair' ? {achieved: (attempt.achieved ?? []).slice(-MAX_ACHIEVED), ...(visualContext() ? {visual: visualContext()} : {})} : {})}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean; achievements?: Achievement[]};
             waiting.remove();
@@ -3614,12 +3630,7 @@ export function setupCodePractice(): void {
                     await sleep(500);await say(step.notice, caught, run);
                     body.classList.add('typing');
                 }
-                clearSelection();
-                await typeTo(step.code, run);
-                paintDerivationProgress();   // Code it: a derivation step reached is ticked as it is reached
-                markAssisted(exactBefore);
-                body.classList.remove('typing');
-                if (step.select) selectText(step.select, step.select_line);
+                await typeStep(step, run, exactBefore, body);
                 const drawn = drawOnCode(step);
                 if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run); }
                 await drawn;
@@ -3759,6 +3770,7 @@ export function setupCodePractice(): void {
     interface ExactBefore { own: Set<number>; /** Of the other solution theirs is recognised as, whose text is `on`. */ other: Set<number>; on: string }
     /** How many lines the assistant typed so far, of the solution being written. */
     const assistedCount = () => { const s = recognised();return (s ? marksOn(s).assisted : attempt.assisted)?.length ?? 0; };
+    const exactNow = (): ExactBefore => ({own: new Set((score as PracticeScore | null)?.lines.filter(l => l.similarity === 1).map(l => l.line)), other: exactOther(), on: shownOn});
     function markAssisted(exactBefore: ExactBefore) {
         render(false);
         // Theirs is another solution: its lines are the ones that count, so the assistant's part in it is kept on them.
@@ -3771,19 +3783,27 @@ export function setupCodePractice(): void {
         const helped = score?.lines.filter(l => l.similarity === 1 && !exactBefore.own.has(l.line) && !l.assisted).map(l => l.line) ?? [];
         if (helped.length) { attempt.assisted = [...(attempt.assisted ?? []), ...helped];persist();render(false); }
     }
-    function handBack(run: number, blockKey: string, exactBefore: ExactBefore, assistedBefore: number, ended: boolean) {
+    /** The assistant's hands off the keyboard. */
+    function releaseKeyboard(run: number) {
         if (assisting === run) assisting = 0;
         root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
         reportSummary.textContent = '';
-        // The lesson moved on meanwhile (that block's report is gone), or Reset started the block afresh: nothing to hand back.
-        if (key !== blockKey || dropped) { dropped = false;return; }
+    }
+    /** What the assistant typed becomes the attempt, its lines counted as its own. */
+    function settleTyped(exactBefore: ExactBefore) {
         attempt.text = input.value;render(false);
         // Not typed by the learner at all: a line the assistant wrote counts a tenth (ASSIST_FACTOR), seen or not.
         markAssisted(exactBefore);
-        const helped = Math.max(0, assistedCount() - assistedBefore);
         // What the assistant typed isn't news to the coach: its next review starts from here.
         attempt.reviewed = input.value;lastReviewed = reviewKey(input.value);
         persist();highlight();
+    }
+    function handBack(run: number, blockKey: string, exactBefore: ExactBefore, assistedBefore: number, ended: boolean) {
+        releaseKeyboard(run);
+        // The lesson moved on meanwhile (that block's report is gone), or Reset started the block afresh: nothing to hand back.
+        if (key !== blockKey || dropped) { dropped = false;return; }
+        settleTyped(exactBefore);
+        const helped = Math.max(0, assistedCount() - assistedBefore);
         const msg = ended ? report.lastElementChild as HTMLElement : message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: ownLine('keyboardYours')}));
         if (helped) {
             const note = el('div', 'cp-assist-note');
@@ -3825,11 +3845,68 @@ export function setupCodePractice(): void {
         if ((e as CustomEvent<{owner: string}>).detail.owner === 'coach') return;
         clearInterval(holdTimer);holdTimer = 0;held = null;coachTalking = false;
         if (!assisting) return;
-        const stillPairing = pairing;
-        voiceTaken = true;stopAssist();voiceTaken = false;
-        if (stillPairing) { pairing = true;modesChanged();pairWait(); }
+        voiceTaken = true;stopTurn();voiceTaken = false;
     });
+    /** Stop the turn alone: a pairing goes on. */
+    function stopTurn() {
+        const stillPairing = pairing && !!assisting;
+        stopAssist();
+        if (stillPairing) { pairing = true;modesChanged();pairWait(); }
+    }
     takeBack.addEventListener('click', () => stopAssist());
+
+    // ── The live voice at the keyboard (live-voice/code-steps.ts): it asks for steps and shows them one at a time,
+    // telling them itself. The same typing, selecting and drawing as in any turn above, without a word said here. ──
+    /** Why it can't have the keyboard now, in words for it; '' when it can. */
+    function voiceBarred(): string {
+        if (!current || !score || input.disabled || !shownNow()) return 'Type Along is not open on any code. The learner opens it with the Type along button on the Code panel.';
+        const busy = comparing ? 'The comparison with the original is open' : alternating ? 'The alternatives are open' : hunt ? 'A bug hunt is on'
+            : quiz || series || quizAsking ? 'The coach\'s quiz is on' : candidate || thinking || debugging ? 'The coach is working through the problem in the editor' : replaying ? 'A replay is on'
+            : assisting || turnsOpen ? 'The coach is at the keyboard' : '';
+        if (busy) return `${busy}, so the keyboard is not free. It is once that is over, or the learner ends it.`;
+        return chatTalking() ? 'The app is speaking. Try again once it is over.' : '';
+    }
+    async function voiceStep(step: VoiceStep, at: number, of: number): Promise<boolean> {
+        const run = ++assistSeq, blockKey = key, exactBefore = exactNow();assisting = run;
+        clearTimeout(idle);reviewSeq++;   // a review on its way is not shown over it
+        clearInterval(holdTimer);holdTimer = 0;held = null;
+        if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();   // the coach's word: chatTalking was asked before
+        dropKept();clearSelection();selectedTo = 0;resumeAt = -1;
+        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
+        reportSummary.textContent = '✦ live voice at the keyboard';
+        const body = message('assistant', el('div', 'cp-assist cp-assist-step')).querySelector<HTMLElement>('.msg-body')!, head = el('div', 'cp-assist-head');
+        head.textContent = `Live voice${of > 1 ? ` · step ${at + 1} of ${of}` : ''}`;body.append(head);
+        if (step.title) { const name = el('div', '');name.textContent = step.title;body.append(name); }
+        const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
+        let done = false;
+        try {
+            if (types) { body.classList.add('typing');await typeStep(step, run, exactBefore, body); }
+            else if (step.select) selectText(step.select, step.select_line);
+            await drawOnCode(step as AssistStep);
+            done = assisting === run;
+        } catch (e) { if (!(e instanceof Stopped)) throw e; }
+        finally {
+            body.classList.remove('typing');
+            const lit = done ? selection : null, caret = resumeAt;
+            // Taken by another turn meanwhile: the keyboard is that one's.
+            if (!assisting || assisting === run) releaseKeyboard(run);
+            if (key !== blockKey || dropped) { dropped = false;done = false; }
+            else if (types) { settleTyped(exactBefore);noteSession();if (caret >= 0) input.setSelectionRange(caret, caret); }
+            // What it points at stays lit while it is talked about, until the learner turns to the editor.
+            if (lit && key === blockKey) leavePointing(lit, 0);
+            resumeAt = -1;
+        }
+        return done;
+    }
+    registerKeyboard({
+        unavailable: voiceBarred, place: () => key, text: () => input.value, draws: () => canvasOn(),
+        async ask(instruction) {
+            const out = await invokeExpert('code_assist', {...await whereFor(focusNow()), scope: 'voice', request: instruction.slice(0, 2500), recent_turns: recentTurns(),
+                ...(derivingBrief() ? {derivation: derivingBrief()} : {}), ...canvasFor(), issues: openIssues(), cursor: caretLine() + 1}) as {result?: {steps: VoiceStep[]}; reason?: string};
+            return {steps: out.result?.steps, reason: out.reason};
+        },
+        play: voiceStep, halt: () => stopTurn(), ended: () => { if (pairing) pairWait(); },
+    });
     // A toolbar button is the learner's word: whatever the AI is doing stops at once (its turn at the keyboard, a
     // review on its way, anything being said), before the button does its own work. Pairing stays on, as when
     // another voice takes over: only the turn is cut.
@@ -3837,9 +3914,7 @@ export function setupCodePractice(): void {
         if (!(e.target as HTMLElement).closest('button')) return;
         clearTimeout(idle);reviewSeq++;
         clearInterval(holdTimer);holdTimer = 0;held = null;coachTalking = false;
-        const stillPairing = pairing && !!assisting;
-        stopAssist();
-        if (stillPairing) { pairing = true;modesChanged();pairWait(); }
+        stopTurn();
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         // An answer still on its way is dropped when it lands: its waiting dots go now.
         for (const dots of report.querySelectorAll('.cp-msg > .chat-loading')) dots.parentElement!.remove();

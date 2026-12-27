@@ -442,10 +442,31 @@ def code_assist(req: CodeAssistRequest) -> dict:
     return {**reply, "achievements": [a.model_dump() for a in kept]} if kept else reply
 
 
+def voice_steps(req: CodeAssistRequest) -> dict:
+    """The live voice's instruction as steps, which it shows one at a time and tells itself; or why there are none."""
+    if not req.request.strip():
+        return {"reason": ASK_FIRST}
+    req, solutions = follow(req, _numbered)
+    # One voice says it all: no participants, no presenter's manner, only the instruction.
+    inputs = {**render_inputs(req), **solutions, "request": req.request.strip()}
+    out = assist_code("voice", editor_text=req.typed, canvas=req.canvas, **inputs)
+    if out.error:
+        return {"reason": out.error}
+    if not req.canvas:   # the canvas is focus mode's alone
+        for step in out.steps:
+            step.draw, step.erase_marks = [], []
+    if not out.steps:
+        return {"reason": out.closing or NO_STEPS}
+    log.info("%s voice: %d step(s)", LOG_TAG, len(out.steps))
+    return {"result": out.model_dump(include={"steps"})}
+
+
 def _code_assist(req: CodeAssistRequest, found: list) -> dict:
     """The turn itself; a pairing turn's achievements, as the model gave them, are left in ``found``."""
     if req.scope == "ask" and not req.request.strip():
         return {"reason": ASK_FIRST}
+    if req.scope == "voice":
+        return voice_steps(req)
     if req.scope == "lines":
         # The app's own fixed lines (a nudge, a cheer), in the learner's language; as they are in English, or
         # when the answer does not line up with what was asked.

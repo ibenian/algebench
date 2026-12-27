@@ -1,4 +1,5 @@
 import { visualProgress } from '/live-voice/type-along.js';
+import { stepsBrief } from '/live-voice/code-steps.js';
 import type { PictureTarget } from '/live-voice/picture.js';
 
 type Focus = Exclude<PictureTarget, 'notebook'>;
@@ -74,7 +75,8 @@ export function focusStatus(ctx: AlgeBenchChatContext): Record<string, unknown> 
         const visibleDiagrams = visualProgress(ctx.runtime?.structure?.visible ?? []);
         const marked = (kind: string) => Array.from(document.querySelectorAll<HTMLElement>(root + ' .cp-mark.' + kind + ' .cp-n'),
             n => Number(n.textContent)).filter(Number.isFinite).slice(0, 50);
-        return { focus: 'Type Along', fullscreen, task: text('.cp-target-choose > span'),
+        const steps = stepsBrief();
+        return { focus: 'Type Along', fullscreen, ...(steps ? { your_steps: steps } : {}), task: text('.cp-target-choose > span'),
             progress: text('.cp-total'), summary: text('.cp-code-summary'),
             visual_cue: { visible: !!visible(root + ' .cp-visual'), diagrams: visibleDiagrams },
             ...(readable && !document.querySelector(root + '.cp-hunting') ? { partial_lines: marked('fuzzy'), unmatched_lines: marked('miss') } : {}),

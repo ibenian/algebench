@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.experts.alternatives import MAX_ALTERNATIVES, Alternative
 from backend.experts.microfeedback import MAX_ACHIEVED, Achieved, VisualContext
@@ -43,13 +43,14 @@ class CodeAssistRequest(SessionContext):
     issues: list[OpenNote] = Field(default_factory=list, max_length=40)
     #: The next logical piece, the rest of the section, the rest of the block, only fixes to what is typed, or what
     #: the learner asked for in ``request``.
-    scope: Literal["next", "section", "all", "fix", "narrate", "pair", "ask", "candidate", "think", "debug", "plant", "hunt", "lines"] = "next"
+    scope: Literal["next", "section", "all", "fix", "narrate", "pair", "ask", "candidate", "think", "debug", "plant", "hunt", "lines", "voice"] = "next"
     #: Bug hunt: the bug the assistant planted (the line and what it does wrong), kept by the client, never shown.
     secret: str = Field(default="", max_length=600)
     #: Bug hunt: how many hints the learner has had so far.
     hints: int = Field(default=0, ge=0, le=50)
-    #: The learner's own words: what "ask" does, or how to go about another scope.
-    request: str = Field(default="", max_length=600)
+    #: The learner's own words: what "ask" does, or how to go about another scope. With "voice", the live voice's
+    #: instruction, which may be longer (see ``_length``).
+    request: str = Field(default="", max_length=2500)
     #: An authored code derivation, as the client's brief (src/code-derivations.ts derivationBrief): the editor
     #: started from its source and ``expected`` is its target. With "all" (Code it) the assistant transforms one into
     #: the other along the steps; with any other scope (Let me code) the learner is doing that, and help follows the
@@ -84,3 +85,9 @@ class CodeAssistRequest(SessionContext):
     achieved: list[Achieved] = Field(default_factory=list, max_length=MAX_ACHIEVED)
     #: Pairing, Visual Cue: the code's structure diagram, its element ids and those revealed already; absent without one.
     visual: Optional[VisualContext] = None
+
+    @model_validator(mode="after")
+    def _length(self) -> "CodeAssistRequest":
+        if self.scope != "voice" and len(self.request) > 600:
+            raise ValueError("request is at most 600 characters")
+        return self
