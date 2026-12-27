@@ -15,7 +15,7 @@ import { angleLock, cameraButtons, chooseCamera } from '/live-voice/camera-views
 import { openChatPanel } from '/labels.js';
 import { localTime } from '/local-time.js';
 import { addressedMessage } from '/live-voice/chat-target.js';
-import { voiceRoster, voiceStatus } from '/participants.js';
+import { SOLO_TOLD, soloOn, voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
 import { nextStep, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
@@ -431,6 +431,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
         async send_to_chat(args) {
             const prompt = String(args.prompt ?? '').trim(), hidden = String(args.hidden ?? '').trim();
             if (!prompt) throw new Error('prompt is empty.');
+            if (soloOn()) throw new Error('No message sent. Solo is on: the chat and everyone else are off, and you are the only one here. Answer it yourself with your own tools. If only the chat can do it, tell the learner that turning Solo off brings it back.');
             if (!window.algebenchChatAvailable?.()) throw new Error('The chat is not available.');
             const target = addressedMessage(args.recipient, prompt);
             if (target) {
@@ -477,7 +478,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
         },
         async get_status(args) {
             did('Checking status');
-            return { ...await statusSection(args), currentTime: localTime() };
+            return { ...await statusSection(args), ...(soloOn() ? { solo: SOLO_TOLD } : {}), currentTime: localTime() };
         },
         get_participants() {
             did('Checking participants');

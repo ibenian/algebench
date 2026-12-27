@@ -8421,6 +8421,16 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .live-chip .live-note { max-width: 180px; overflow: hidden; text-overflow: ellipsis; opacity: .8; font-weight: 400; }
 .live-chip .live-note:empty { display: none; }
 #status-bar .live-chip [hidden] { display: none; }
+/* Solo: the live voice alone. The others in the strip fade, and the chat and Type Along say why they are quiet. */
+#status-bar .live-solo { border: 1px solid color-mix(in srgb, var(--chip) 55%, transparent); border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 600; line-height: 13px; padding: 0 6px; cursor: pointer; }
+#status-bar .live-solo:hover { background: color-mix(in srgb, var(--chip) 25%, transparent); }
+#status-bar .live-solo[aria-pressed="true"] { background: var(--chip); border-color: var(--chip); color: #06281a; }
+.participants-strip.solo .participant-mute { cursor: default; }
+.solo-note { padding: 5px 10px; font-size: 11.5px; opacity: .85; border-left: 2px solid #3fc48a; background: color-mix(in srgb, #3fc48a 10%, transparent); }
+.solo-note[hidden] { display: none; }
+.solo-note button { border: 0; background: none; color: #3fc48a; font: inherit; padding: 0; cursor: pointer; text-decoration: underline; }
+.code-practice .cp-tool[inert] { opacity: .4; }
+.code-practice.cp-solo .cp-help { display: none; }
 .live-popover[hidden], .live-popover [hidden] { display: none !important; }
 /* The popup's own layer, over the page and above the status bar; the window itself is a dockable panel. */
 /* Where the live voice just looked. Drawn inward, so it shows at the window's edge too. */

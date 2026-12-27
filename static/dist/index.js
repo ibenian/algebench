@@ -49351,6 +49351,8 @@ function voiceRoster() {
 		status: current === p.id ? "mode" in p && p.mode === "silent" ? "text_only" : "speaking" : p.muted ? "muted" : "mode" in p && p.mode === "silent" ? "text_only" : "idle"
 	}));
 }
+/** What the live voice reads of it. */
+var SOLO_TOLD = "on: you are the only one taking part. The chat, the coach and everyone else are off";
 /** Snapshot on demand. Muting the microphone does not mute the assistant's output. */
 function voiceStatus({ waiting, muted, asleep, speaking }) {
 	const others = voiceRoster();
@@ -49367,6 +49369,7 @@ function voiceStatus({ waiting, muted, asleep, speaking }) {
 		your_name: liveVoiceName(),
 		live,
 		others,
+		...solo ? { solo: SOLO_TOLD } : {},
 		speaking_now: live?.status === "speaking" ? live.name : others.find((p) => p.status === "speaking")?.name ?? "nobody"
 	};
 }
@@ -49382,8 +49385,42 @@ function changed() {
 	write(() => sessionStorage, PRESENTER_KEY, presenterOff);
 	window.dispatchEvent(new CustomEvent("algebench:participants", { detail: { participants: participants() } }));
 }
+/** The live voice is the only one taking part: the presenter and every participant count as muted, whatever their own
+*  mute says (it is theirs again afterwards), and the chat and Type along's coach write nothing. It lasts for the call. */
+var solo = false;
+var soloOn = () => solo;
+function setSolo(on) {
+	if (solo === on) return;
+	solo = on;
+	changed();
+	window.dispatchEvent(new CustomEvent("algebench:solo", { detail: { on } }));
+}
+/** What the app itself has to read aloud in solo, such as an animation's steps: in the live voice's own voice. */
+var soloVoice = () => solo && connectedVoice ? {
+	character: "",
+	voice: connectedVoice,
+	mode: "read",
+	speaker: "live"
+} : null;
+/** Says, where an answer would otherwise come, why none does, with a button to end it. Shown in solo only. */
+function soloNote() {
+	const note = document.createElement("div"), off = document.createElement("button");
+	note.className = "solo-note";
+	note.hidden = !solo;
+	off.type = "button";
+	off.textContent = "Turn Solo off";
+	off.addEventListener("click", () => setSolo(false));
+	note.append("Solo: only the live voice answers. ", off);
+	window.addEventListener("algebench:solo", () => {
+		note.hidden = !solo;
+	});
+	return note;
+}
 /** Who is in the session, in the order they joined. */
-var participants = () => session.map((p) => ({ ...p }));
+var participants = () => session.map((p) => solo ? {
+	...p,
+	muted: true
+} : { ...p });
 /** The roles whose labels a participant in `role` can't go by: all but its own (a Skeptic may be called that). */
 var otherRoles = (role, all) => all.filter((r) => r.custom || r.id !== role);
 /** Invite a participant in `role`, configured as `cfg`. Its id is the role's (with a number when the role is there
@@ -49454,9 +49491,9 @@ function setMuted(id, muted) {
 	changed();
 }
 /** Whether the learner muted the presenter's own voice. */
-var presenterMuted = () => presenterOff;
+var presenterMuted = () => presenterOff || solo;
 /** Check after resolving a stand-in, so muting the presenter leaves guest voices alone. */
-var presenterSpeechMuted = (speaker) => presenterOff && (!speaker || speaker === "presenter");
+var presenterSpeechMuted = (speaker) => solo ? speaker !== "live" : presenterOff && (!speaker || speaker === "presenter");
 /** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
 function setPresenterMuted(muted) {
 	if (presenterOff === muted) return;
@@ -49467,7 +49504,7 @@ function setPresenterMuted(muted) {
 *  the first unmuted participant, who then says the presenter's lines in its own character and voice (it is no
 *  longer a separate voice beside it). Without a stand-in the muted presenter contributes text only. */
 function lead(cast = session) {
-	if (!presenterOff) return null;
+	if (!presenterOff || solo) return null;
 	const p = cast.find((x) => !x.muted);
 	return p ? { ...p } : null;
 }
@@ -49483,6 +49520,7 @@ function withLead(steps, cast = session) {
 /** The participants as an expert request names them (`participants` of scene_present and code_assist): the muted
 *  ones left out, so the next dialog is written without them, and the lead too: it says the presenter's lines. */
 function forExpert() {
+	if (solo) return [];
 	const l = lead();
 	return session.filter((p) => !p.muted && p.id !== l?.id).map(({ id, role, name, style }) => ({
 		id,
@@ -52325,6 +52363,7 @@ function transcript(body, beats) {
 * the chat's history holds what was said even while it plays (a follow-up asked mid-walk-through sees it).
 */
 async function presentQuestion(question, { joinHistory = true, narrating = false, onProgress, code = "off", structure = "off", asked = "" } = {}) {
+	if (soloOn()) return null;
 	if (narrating) eraseNotes(true);
 	const r = begin(!narrating);
 	narratingRun = narrating ? r : 0;
@@ -68652,6 +68691,13 @@ function setupChat() {
 	const input = document.getElementById("chat-input");
 	const sendBtn = document.getElementById("chat-send");
 	initChatTtsControls();
+	document.getElementById("chat-input-area").before(soloNote());
+	window.addEventListener("algebench:solo", () => {
+		if (soloOn()) {
+			stopPresenting();
+			stopReplyAndVoice();
+		}
+	});
 	input.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && !e.isComposing) {
 			if (stopReplyAndVoice()) e.preventDefault();
@@ -68664,7 +68710,7 @@ function setupChat() {
 	});
 	const sendNow = () => {
 		const text = input.value.trim();
-		if (!text) return;
+		if (!text || soloOn()) return;
 		input.value = "";
 		input.style.height = "auto";
 		stopReplyAndVoice();
@@ -68958,7 +69004,9 @@ function showBuiltScene(lesson, index, step) {
 * Send one chat turn. Single-flight (chat-flight.ts): mid-turn, a visible ask
 * is queued and a silent one is turned away with `false`.
 */
-var sendChatMessage$1 = singleFlightSender(() => chatSending, _sendTurn);
+var sendTurn = singleFlightSender(() => chatSending, _sendTurn);
+/** In solo the chat answers nobody: the note over its box says so. */
+var sendChatMessage$1 = (text, opts) => soloOn() ? Promise.resolve(false) : sendTurn(text, opts);
 var autoTurnAbort = null;
 var turnAbort = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
@@ -68970,6 +69018,7 @@ var answeredAgain = /* @__PURE__ */ new Set();
 * together, the tutor answers the older one and the new one is lost.
 */
 async function _sendTurn(text, opts) {
+	if (soloOn()) return;
 	if (opts.silent) return _runTurn(text, opts, false);
 	if (!presenting()) while (chatHistory.length && chatHistory[chatHistory.length - 1].role === "assistant" && !chatHistory[chatHistory.length - 1].text) chatHistory.pop();
 	const pending = chatHistory[chatHistory.length - 1];
@@ -69838,7 +69887,7 @@ window.algebenchStopTTS = function() {
 };
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
 window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null, verbatim = false) {
-	voice ??= leadVoice();
+	voice ??= (owner === "animation" ? soloVoice() : null) ?? leadVoice();
 	if (presenterSpeechMuted(voice?.speaker)) {
 		if (typeof onEnd === "function") window.setTimeout(onEnd, readingMs(text));
 		return;
@@ -71942,7 +71991,7 @@ function setupCodePractice() {
 	};
 	const codeTabBtn = tabButton("Your code"), visualTabBtn = tabButton("Visual Cue");
 	codeTitle.after(tabs);
-	bodyEl.append(codeHead, chips, work, cheer, reportGrip, report);
+	bodyEl.append(codeHead, chips, work, cheer, reportGrip, soloNote(), report);
 	const grip = el("div", "cp-resize");
 	grip.setAttribute("role", "separator");
 	grip.setAttribute("aria-orientation", "horizontal");
@@ -72188,7 +72237,10 @@ function setupCodePractice() {
 		b.title = title;
 		return b;
 	}
-	const coachOn = () => coach.getAttribute("aria-pressed") === "true";
+	/** The Coach button is on (the learner's setting). */
+	const coachPressed = () => coach.getAttribute("aria-pressed") === "true";
+	/** The coach takes part: not in solo, where only the live voice does. */
+	const coachOn = () => coachPressed() && !soloOn();
 	/** The speaker button is on (the learner's setting). */
 	const speakPressed = () => speak.getAttribute("aria-pressed") === "true";
 	/** Type along is on screen: open, and not in a hidden tab or a folded panel. */
@@ -72198,7 +72250,7 @@ function setupCodePractice() {
 	const hintsOn = () => hint.getAttribute("aria-pressed") === "true";
 	const savePrefs = () => saveJson(VIEW_KEY, {
 		allowAlternatives: prefs.allowAlternatives,
-		coach: coachOn(),
+		coach: coachPressed(),
 		hints: hintsOn(),
 		speak: speakPressed(),
 		height: prefs.height,
@@ -72937,7 +72989,7 @@ function setupCodePractice() {
 	* the picker does; the picker stays there for any other.
 	*/
 	function offerNextBlock() {
-		if (!current || picker.hidden || offeredNext.has(key)) return;
+		if (!current || picker.hidden || offeredNext.has(key) || soloOn()) return;
 		const blocks = current.blocks();
 		if (blocks.length < 2) return;
 		const at = blocks.findIndex((b) => b.from === current.from), next = blocks[(at + 1) % blocks.length];
@@ -73993,6 +74045,7 @@ function setupCodePractice() {
 	}
 	/** Code it: the assistant turns the source into the target, briefed with the derivation (see startDerivation). */
 	async function codeIt(d, replace = false, mine) {
+		if (soloOn()) return;
 		const ends = await startDerivation(d, replace, () => void codeIt(d, true, mine), mine, () => {
 			derivation.fold(true);
 			codeItAt = {
@@ -74031,7 +74084,7 @@ function setupCodePractice() {
 	async function letMeCode(d, replace = false) {
 		const ends = await startDerivation(d, replace, () => void letMeCode(d, true), void 0, () => {
 			const text = `Your turn: carry on from the code that is there, toward ${derivationEndNames(lessonCode()?.codeFiles ?? [], d)[1]}. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
+			if (!soloOn()) offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 			derivation.fold(true);
 			input.focus();
@@ -74040,7 +74093,7 @@ function setupCodePractice() {
 		const { from, to } = ends, leaps = d.steps.filter((s) => s.leap).length;
 		message("user", Object.assign(el("div", ""), { textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.` }));
 		const text = `Your turn: edit ${from.name} into ${to.name}, step by step. There are ${d.steps.length} steps` + (leaps ? `, ${leaps} of them leaps` : "") + `; the first is “${d.steps[0].title}”. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-		offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
+		if (!soloOn()) offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
 		if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		derivation.fold(true);
 		input.focus();
@@ -74748,7 +74801,7 @@ function setupCodePractice() {
 	}
 	/** Bug hunt, its start: the assistant picks a bug unseen, the editor goes dark for a moment, and the code comes back with it in. */
 	async function startHunt() {
-		if (!current || assisting) return;
+		if (!current || assisting || soloOn()) return;
 		endHunt();
 		candidate = thinking = debugging = pairing = false;
 		series = null;
@@ -75939,7 +75992,7 @@ function setupCodePractice() {
 	}
 	/** Compare takes the turn: the original opens beside their code, read only, and the agent walks through what matters. */
 	async function compare(announce = true) {
-		if (!current || !score || assisting) return;
+		if (!current || !score || assisting || soloOn()) return;
 		closeAlternatives();
 		setFocus(true);
 		const typed = input.value.trimEnd();
@@ -76119,6 +76172,7 @@ function setupCodePractice() {
 	}
 	/** Alternatives opens on the lesson's group: the first other way on the left, the code in hand on the right, compared at once. */
 	async function openAlternatives() {
+		if (soloOn()) return;
 		let group = altGroup();
 		if (!current || !score || assisting || altOpening || !group) return;
 		if (group.others.some((o) => !o.code)) {
@@ -76284,7 +76338,7 @@ function setupCodePractice() {
 	}
 	/** `extra`: Code it's derivation brief for the expert, and what the learner's message shows in place of the request. */
 	async function assist(scope, request = "", extra = {}) {
-		if (!current || !score || assisting) return;
+		if (!current || !score || assisting || soloOn()) return;
 		if (scope === "ask" && codeItAt?.key === key && /^\s*(resume|continue|carry on|go on|keep going)\b[\s.!]*$/i.test(request)) {
 			resumeAfter = null;
 			resumeCodeIt();
@@ -77149,7 +77203,9 @@ function setupCodePractice() {
 		}
 	});
 	tools.addEventListener("click", (e) => {
-		if (!e.target.closest("button")) return;
+		if (e.target.closest("button")) silenceCoach();
+	}, true);
+	function silenceCoach() {
 		clearTimeout(idle);
 		reviewSeq++;
 		clearInterval(holdTimer);
@@ -77160,7 +77216,30 @@ function setupCodePractice() {
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		for (const dots of report.querySelectorAll(".cp-msg > .chat-loading")) dots.parentElement.remove();
 		if (/^(reviewing|↻)/.test(reportSummary.textContent ?? "")) reportSummary.textContent = "";
-	}, true);
+	}
+	window.addEventListener("algebench:solo", () => {
+		const on = soloOn();
+		root.classList.toggle("cp-solo", on);
+		for (const b of [
+			coach,
+			hint,
+			compareTool,
+			altTool,
+			questionTool
+		]) b.inert = on;
+		if (!on) return;
+		if (!codeStepsOpen()) silenceCoach();
+		clearQuestion();
+		closeCompare();
+		closeAlternatives();
+		endHunt();
+		quiz?.card.querySelector(".cp-quiz-controls")?.remove();
+		quiz = null;
+		series = null;
+		candidate = thinking = debugging = pairing = quizAsking = false;
+		clearTimeout(pairIdle);
+		modesChanged();
+	});
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && assisting) {
 			e.preventDefault();
@@ -77216,7 +77295,7 @@ function setupCodePractice() {
 				if (!e.shiftKey) trimPairTail();
 				if (!quiet) pairLineDone(line);
 			} else if (coachOn() && !quiet) review(false);
-			if (!quiet && (hunt || pairing || coachOn())) turnGiven();
+			if (!quiet && (hunt || pairing || coachOn() || soloOn())) turnGiven();
 		}
 	});
 	input.addEventListener("input", () => {
@@ -77275,7 +77354,7 @@ function setupCodePractice() {
 	});
 	window.addEventListener("algebench:codehidden", (e) => hide.setAttribute("aria-pressed", String(e.detail.hidden)));
 	coach.addEventListener("click", () => {
-		coach.setAttribute("aria-pressed", String(!coachOn()));
+		coach.setAttribute("aria-pressed", String(!coachPressed()));
 		savePrefs();
 		paintCoach();
 		if (coachOn()) {
@@ -78249,6 +78328,7 @@ function characterField(onPick, { storageKey = "algebenchInviteCharacter", defau
 * hello waits for it to finish.
 */
 async function greet(p) {
+	if (soloOn()) return;
 	const topic = [(window.algebenchBuildChatContext?.())?.lessonTitle, document.querySelector("#scene-title, .scene-title")?.textContent].filter(Boolean).join(": ").slice(0, 300);
 	let text = "";
 	try {
@@ -78838,6 +78918,7 @@ function setupInvite() {
 			strip.replaceChildren();
 			return;
 		}
+		strip.classList.toggle("solo", soloOn());
 		const presenterName = characterLabel(localStorage.getItem("algebenchTtsCharacter") ?? "") || "Presenter";
 		const off = presenterMuted(), standIn = lead();
 		const presenter = chip("🎙 Presenter", `The presenter: ${presenterName}, the chat’s own character and voice`, "presenter", null);
@@ -78913,6 +78994,10 @@ function setupInvite() {
 		m.title = `${muted ? "Unmute" : "Mute"} ${who}: ${then}`;
 		m.setAttribute("aria-label", m.title);
 		m.addEventListener("click", toggle);
+		if (soloOn()) {
+			m.disabled = true;
+			m.title = `Solo is on: ${who} is off until it ends`;
+		}
 		return m;
 	};
 	const lightSpeaker = (id) => {
@@ -79529,7 +79614,7 @@ async function scenePicture(target, code, asked) {
 		draw.fillText(code, 6, strip / 2, canvas.width - 12);
 		const offset = Math.ceil(strip * 2.15);
 		draw.font = Math.floor(strip * .55) + "px sans-serif";
-		if (canvas.width > offset + 60) draw.fillText(source, offset, strip / 2, canvas.width - offset - 6);
+		if (canvas.width > offset + 60) draw.fillText(soloOn() ? "SOLO · " + source : source, offset, strip / 2, canvas.width - offset - 6);
 		for (const quality of [
 			.8,
 			.6,
@@ -80682,6 +80767,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 		async send_to_chat(args) {
 			const prompt = String(args.prompt ?? "").trim(), hidden = String(args.hidden ?? "").trim();
 			if (!prompt) throw new Error("prompt is empty.");
+			if (soloOn()) throw new Error("No message sent. Solo is on: the chat and everyone else are off, and you are the only one here. Answer it yourself with your own tools. If only the chat can do it, tell the learner that turning Solo off brings it back.");
 			if (!window.algebenchChatAvailable?.()) throw new Error("The chat is not available.");
 			const target = addressedMessage(args.recipient, prompt);
 			if (target) {
@@ -80744,6 +80830,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			did("Checking status");
 			return {
 				...await statusSection(args),
+				...soloOn() ? { solo: SOLO_TOLD } : {},
 				currentTime: localTime()
 			};
 		},
@@ -81518,7 +81605,9 @@ function setupLiveVoice() {
 	mute.type = end.type = "button";
 	end.title = "End the live voice";
 	end.setAttribute("aria-label", end.title);
-	chip.append(el("span", "participant-dot"), name, note, mute, end);
+	const solo = el("button", "live-solo", "Solo");
+	solo.type = "button";
+	chip.append(el("span", "participant-dot"), name, note, solo, mute, end);
 	(document.getElementById("session-invite-btn") ?? strip).after(chip);
 	const body = el("div", "live-main");
 	const status = el("div", "live-status");
@@ -82092,6 +82181,7 @@ function setupLiveVoice() {
 			if (was !== "ending") changing = false;
 			if (!changing) {
 				muted = false;
+				setSolo(false);
 				calls.end(reason);
 				endOwn(false);
 				stopSteps();
@@ -82342,7 +82432,9 @@ function setupLiveVoice() {
 		if (sideState.textContent !== now) sideState.textContent = now;
 		sideState.dataset.state = state;
 		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${doing} · press to change the voice or character`;
-		mute.hidden = state !== "live";
+		solo.hidden = mute.hidden = state !== "live";
+		solo.setAttribute("aria-pressed", String(soloOn()));
+		solo.title = soloOn() ? "Solo is on: only the live voice takes part. Click to bring the others back" : "Solo: the live voice alone. Everyone else is muted, and the chat and the coach write nothing";
 		end.hidden = !on;
 		history.hidden = !on && !(ownKept() || rows.length || transcript.log().length || loadMemory(lessonId()));
 		showTalk();
@@ -82420,6 +82512,15 @@ function setupLiveVoice() {
 		muted = !muted;
 		client.setMuted(muted);
 		paint();
+	});
+	solo.addEventListener("click", (e) => {
+		e.stopPropagation();
+		setSolo(!soloOn());
+	});
+	window.addEventListener("algebench:solo", () => {
+		if (state !== "live") return;
+		paint();
+		if (!asleep && !document.hidden) showScene(false, focusTarget(), void 0, true).catch(() => {});
 	});
 	end.addEventListener("click", (e) => {
 		e.stopPropagation();

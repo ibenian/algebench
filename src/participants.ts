@@ -189,6 +189,9 @@ export function voiceRoster() {
     }));
 }
 
+/** What the live voice reads of it. */
+export const SOLO_TOLD = 'on: you are the only one taking part. The chat, the coach and everyone else are off';
+
 /** Snapshot on demand. Muting the microphone does not mute the assistant's output. */
 export function voiceStatus({ waiting, muted, asleep, speaking }: {
     waiting: boolean; muted: boolean; asleep: boolean; speaking: boolean;
@@ -197,7 +200,7 @@ export function voiceStatus({ waiting, muted, asleep, speaking }: {
     const status = waiting ? 'waiting' : asleep ? 'standby' : speaking ? 'speaking' : muted ? 'idle' : 'listening';
     const live = connectedVoice ? { name: liveVoiceName(), voice: connectedVoice, role: 'live_voice', status,
         microphone_muted: muted, listening_enabled: !muted && !waiting } : null;
-    return { your_name: liveVoiceName(), live, others,
+    return { your_name: liveVoiceName(), live, others, ...(solo ? { solo: SOLO_TOLD } : {}),
         speaking_now: live?.status === 'speaking' ? live.name : others.find(p => p.status === 'speaking')?.name ?? 'nobody' };
 }
 
@@ -216,8 +219,34 @@ function changed() {
     window.dispatchEvent(new CustomEvent('algebench:participants', {detail: {participants: participants()}}));
 }
 
+// ── Solo: the live voice alone ──
+
+/** The live voice is the only one taking part: the presenter and every participant count as muted, whatever their own
+ *  mute says (it is theirs again afterwards), and the chat and Type along's coach write nothing. It lasts for the call. */
+let solo = false;
+export const soloOn = (): boolean => solo;
+export function setSolo(on: boolean): void {
+    if (solo === on) return;
+    solo = on;
+    changed();
+    window.dispatchEvent(new CustomEvent('algebench:solo', {detail: {on}}));
+}
+/** What the app itself has to read aloud in solo, such as an animation's steps: in the live voice's own voice. */
+export const soloVoice = (): SpeechVoice | null => solo && connectedVoice ? {character: '', voice: connectedVoice, mode: 'read', speaker: 'live'} : null;
+
+/** Says, where an answer would otherwise come, why none does, with a button to end it. Shown in solo only. */
+export function soloNote(): HTMLElement {
+    const note = document.createElement('div'), off = document.createElement('button');
+    note.className = 'solo-note';note.hidden = !solo;
+    off.type = 'button';off.textContent = 'Turn Solo off';
+    off.addEventListener('click', () => setSolo(false));
+    note.append('Solo: only the live voice answers. ', off);
+    window.addEventListener('algebench:solo', () => { note.hidden = !solo; });
+    return note;
+}
+
 /** Who is in the session, in the order they joined. */
-export const participants = (): Participant[] => session.map(p => ({...p}));
+export const participants = (): Participant[] => session.map(p => solo ? {...p, muted: true} : {...p});
 
 /** The roles whose labels a participant in `role` can't go by: all but its own (a Skeptic may be called that). */
 export const otherRoles = (role: string, all: readonly Role[]): Role[] => all.filter(r => r.custom || r.id !== role);
@@ -276,10 +305,10 @@ export function setMuted(id: string, muted: boolean): void {
 // ── The presenter, and who stands in for it ──
 
 /** Whether the learner muted the presenter's own voice. */
-export const presenterMuted = () => presenterOff;
+export const presenterMuted = () => presenterOff || solo;
 
 /** Check after resolving a stand-in, so muting the presenter leaves guest voices alone. */
-export const presenterSpeechMuted = (speaker?: string) => presenterOff && (!speaker || speaker === 'presenter');
+export const presenterSpeechMuted = (speaker?: string) => solo ? speaker !== 'live' : presenterOff && (!speaker || speaker === 'presenter');
 
 /** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
 export function setPresenterMuted(muted: boolean): void {
@@ -292,7 +321,7 @@ export function setPresenterMuted(muted: boolean): void {
  *  the first unmuted participant, who then says the presenter's lines in its own character and voice (it is no
  *  longer a separate voice beside it). Without a stand-in the muted presenter contributes text only. */
 export function lead(cast: readonly Participant[] = session): Participant | null {
-    if (!presenterOff) return null;
+    if (!presenterOff || solo) return null;
     const p = cast.find(x => !x.muted);
     return p ? {...p} : null;
 }
@@ -307,6 +336,7 @@ export function withLead<T extends {speaker?: string}>(steps: T[], cast: readonl
 /** The participants as an expert request names them (`participants` of scene_present and code_assist): the muted
  *  ones left out, so the next dialog is written without them, and the lead too: it says the presenter's lines. */
 export function forExpert(): {id: string; role: string; name: string; style?: string}[] {
+    if (solo) return [];
     const l = lead();
     return session.filter(p => !p.muted && p.id !== l?.id).map(({id, role, name, style}) => ({id, role, name, ...(style ? {style} : {})}));
 }

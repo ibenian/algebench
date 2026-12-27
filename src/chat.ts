@@ -16,7 +16,7 @@
 export {};
 
 import { setModes } from '/mode-badges.js';
-import { lead, liveContext, participants, presenterSpeechMuted, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { lead, liveContext, participants, presenterSpeechMuted, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, soloNote, soloOn, soloVoice, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -953,6 +953,9 @@ function setupChat(): void {
     const input = document.getElementById('chat-input') as HTMLTextAreaElement;
     const sendBtn = document.getElementById('chat-send')!;
     initChatTtsControls();
+    document.getElementById('chat-input-area')!.before(soloNote());
+    // Whatever the others were saying, writing or presenting ends as solo begins.
+    window.addEventListener('algebench:solo', () => { if (soloOn()) { stopPresenting();stopReplyAndVoice(); } });
 
     // Send on Enter (Shift+Enter for newline)
     input.addEventListener('keydown', (e) => {
@@ -964,7 +967,7 @@ function setupChat(): void {
     // stopped turn has wound down (the sender queues it behind it).
     const sendNow = () => {
         const text = input.value.trim();
-        if (!text) return;
+        if (!text || soloOn()) return;   // what is typed stays, for after
         input.value = '';
         input.style.height = 'auto';
         stopReplyAndVoice();
@@ -1330,7 +1333,9 @@ function showBuiltScene(lesson: { scenes: unknown[] }, index: number, step?: num
  * Send one chat turn. Single-flight (chat-flight.ts): mid-turn, a visible ask
  * is queued and a silent one is turned away with `false`.
  */
-const sendChatMessage = singleFlightSender(() => chatSending, _sendTurn);
+const sendTurn = singleFlightSender(() => chatSending, _sendTurn);
+/** In solo the chat answers nobody: the note over its box says so. */
+const sendChatMessage: typeof sendTurn = (text, opts) => soloOn() ? Promise.resolve(false) : sendTurn(text, opts);
 
 // The automatic turn in flight (silent, not asked by the learner): a narration, a welcome. It can be dropped.
 let autoTurnAbort: AbortController | null = null;
@@ -1352,6 +1357,7 @@ const answeredAgain = new Set<string>();
  * together, the tutor answers the older one and the new one is lost.
  */
 async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
+    if (soloOn()) return;   // one that was waiting its turn
     if (opts.silent) return _runTurn(text, opts, false);
     // A walk-through just stopped before its first word leaves an empty reply behind for a moment: not an answer.
     if (!presenting()) while (chatHistory.length && chatHistory[chatHistory.length - 1]!.role === 'assistant' && !chatHistory[chatHistory.length - 1]!.text) chatHistory.pop();
@@ -2367,7 +2373,7 @@ window.algebenchStopTTS = function() {
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
 window.algebenchSpeakText = function(text, onEnd, owner = 'chat', voice = null, verbatim = false) {
     // The presenter's speech (no voice given), the presenter muted: the participant standing in for it says it.
-    voice ??= leadVoice();
+    voice ??= (owner === 'animation' ? soloVoice() : null) ?? leadVoice();
     if (presenterSpeechMuted(voice?.speaker)) {
         // Keep the text on screen for reading and let the next turn proceed.
         if (typeof onEnd === 'function') window.setTimeout(onEnd, readingMs(text));

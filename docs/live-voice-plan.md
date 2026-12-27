@@ -220,11 +220,20 @@ ten sessions of about 40 seconds, five English and five Turkish. Small numbers, 
 - **Closing the tab** sends the end message, but whether Google stops billing at once is still unknown: its API does not
   report the state of a live session.
 
+## Solo
+
+The Solo button on the voice's chip, there while a call is on, makes the live voice the only one taking part. The presenter and the invited participants count as muted
+(their own mute comes back afterwards), and nothing asks them for a word: the chat sends no turn, no walk-through starts,
+and Type Along's coach, its modes, Compare, Alternatives and Question are off. What the voice does with its own tools goes on; an
+animation is read in the live voice's own voice. The state is `soloOn()` in `src/participants.ts`; it lasts for the call, a
+change of voice included. The model reads it in `get_status`, `get_participants` and the header of each picture, one of
+which is sent as it is switched.
+
 ## Seeing the scene
 
 The assistant is shown a still picture of the scene as the session starts and each time the view settles after a change,
 and `look` takes a new one. Type Along is sent only when Enter hands the code to the coach (or a pairing partner, or a bug
-hunt), once per change; Shift+Enter sends nothing. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
+hunt), or in Solo, once per change; Shift+Enter sends nothing. The page draws it itself (`src/live-voice/picture.ts`), so the browser asks for no screen
 sharing. Google bills a second with a picture at $0.105 a minute instead of $0.09; each is sent for two or three seconds.
 `zoom_picture` takes one of a
 named thing at its own size and a fifth more (`src/live-voice/things.ts`: a caption, an object, words on screen), or of a

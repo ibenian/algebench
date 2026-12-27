@@ -60,7 +60,7 @@ import type { CodeFile, LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
 import { codeStepsOpen, registerKeyboard, type VoiceStep } from '/live-voice/code-steps.js';
-import { forExpert, lead, liveContext, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { forExpert, lead, liveContext, participants, presenterStyleNow, soloNote, soloOn, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
 /** The picker's value for typing the whole file as one block. */
 const WHOLE_FILE = 'file';
@@ -366,7 +366,7 @@ export function setupCodePractice(): void {
     const tabButton = (text: string) => { const b = el('button', 'cp-tab');b.type = 'button';b.setAttribute('role', 'tab');b.textContent = text;tabs.append(b);return b; };
     const codeTabBtn = tabButton('Your code'), visualTabBtn = tabButton('Visual Cue');
     codeTitle.after(tabs);
-    bodyEl.append(codeHead, chips, work, cheer, reportGrip, report);
+    bodyEl.append(codeHead, chips, work, cheer, reportGrip, soloNote(), report);
     // The top edge resizes the panel, as the side panel's edge does; double-click returns to the default height.
     const grip = el('div', 'cp-resize');grip.setAttribute('role', 'separator');grip.setAttribute('aria-orientation', 'horizontal');
     grip.setAttribute('aria-label', 'Resize the Type along panel');grip.title = 'Drag to resize · double-click to reset';
@@ -545,7 +545,10 @@ export function setupCodePractice(): void {
     function tool(text: string, title: string) {
         const b = el('button', 'cp-tool');b.type = 'button';b.textContent = text;b.title = title;return b;
     }
-    const coachOn = () => coach.getAttribute('aria-pressed') === 'true';
+    /** The Coach button is on (the learner's setting). */
+    const coachPressed = () => coach.getAttribute('aria-pressed') === 'true';
+    /** The coach takes part: not in solo, where only the live voice does. */
+    const coachOn = () => coachPressed() && !soloOn();
     /** The speaker button is on (the learner's setting). */
     const speakPressed = () => speak.getAttribute('aria-pressed') === 'true';
     /** Type along is on screen: open, and not in a hidden tab or a folded panel. */
@@ -553,7 +556,7 @@ export function setupCodePractice(): void {
     /** The coach speaks: the speaker on, and only while Type along can be seen. */
     const speakOn = () => speakPressed() && shownNow();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
-    const savePrefs = () => saveJson(VIEW_KEY, {allowAlternatives: prefs.allowAlternatives, coach: coachOn(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
+    const savePrefs = () => saveJson(VIEW_KEY, {allowAlternatives: prefs.allowAlternatives, coach: coachPressed(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
         reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
         visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
@@ -1096,7 +1099,7 @@ export function setupCodePractice(): void {
      * the picker does; the picker stays there for any other.
      */
     function offerNextBlock() {
-        if (!current || picker.hidden || offeredNext.has(key)) return;
+        if (!current || picker.hidden || offeredNext.has(key) || soloOn()) return;
         const blocks = current.blocks();
         if (blocks.length < 2) return;
         const at = blocks.findIndex(b => b.from === current!.from), next = blocks[(at + 1) % blocks.length];
@@ -1838,6 +1841,7 @@ export function setupCodePractice(): void {
     }
     /** Code it: the assistant turns the source into the target, briefed with the derivation (see startDerivation). */
     async function codeIt(d: CodeDerivation, replace = false, mine?: string) {
+        if (soloOn()) return;
         const ends = await startDerivation(d, replace, () => void codeIt(d, true, mine), mine,
             () => { derivation.fold(true);codeItAt = {id: d.id, key, done: 0};resumeAfter = null;resumeCodeIt(); });
         if (!ends) return;
@@ -1863,7 +1867,7 @@ export function setupCodePractice(): void {
             // The code there is kept: the learner carries on from it, with the same help along the derivation.
             const names = derivationEndNames(lessonCode()?.codeFiles ?? [], d);
             const text = `Your turn: carry on from the code that is there, toward ${names[1]}. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-            offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
+            if (!soloOn()) offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
             derivation.fold(true);input.focus();
         });
@@ -1872,7 +1876,7 @@ export function setupCodePractice(): void {
         message('user', Object.assign(el('div', ''), {textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.`}));
         const text = `Your turn: edit ${from.name} into ${to.name}, step by step. There are ${d.steps.length} steps`
             + (leaps ? `, ${leaps} of them leaps` : '') + `; the first is “${d.steps[0]!.title}”. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-        offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
+        if (!soloOn()) offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
         if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         // The editor takes the room: Derivations folds to its header, which keeps the progress (2/4 ✓).
         derivation.fold(true);
@@ -2302,7 +2306,7 @@ export function setupCodePractice(): void {
     }
     /** Bug hunt, its start: the assistant picks a bug unseen, the editor goes dark for a moment, and the code comes back with it in. */
     async function startHunt() {
-        if (!current || assisting) return;
+        if (!current || assisting || soloOn()) return;
         endHunt();
         candidate = thinking = debugging = pairing = false;series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged();
         clearTimeout(pairIdle);clearTimeout(idle);reviewSeq++;
@@ -3142,7 +3146,7 @@ export function setupCodePractice(): void {
     }
     /** Compare takes the turn: the original opens beside their code, read only, and the agent walks through what matters. */
     async function compare(announce = true) {
-        if (!current || !score || assisting) return;
+        if (!current || !score || assisting || soloOn()) return;
         closeAlternatives();
         setFocus(true);
         const typed = input.value.trimEnd();
@@ -3251,6 +3255,7 @@ export function setupCodePractice(): void {
     }
     /** Alternatives opens on the lesson's group: the first other way on the left, the code in hand on the right, compared at once. */
     async function openAlternatives() {
+        if (soloOn()) return;
         let group = altGroup();
         if (!current || !score || assisting || altOpening || !group) return;
         // On pseudocode, what the others are missing is written first, all in one request.
@@ -3342,7 +3347,7 @@ export function setupCodePractice(): void {
     }
     /** `extra`: Code it's derivation brief for the expert, and what the learner's message shows in place of the request. */
     async function assist(scope: AssistScope, request = '', extra: {derivation?: string; display?: string; states?: {step: number; code: string}[]} = {}) {
-        if (!current || !score || assisting) return;
+        if (!current || !score || assisting || soloOn()) return;
         // "resume" (or "continue") after Code it was stopped: the derivation carries on from the code as it is.
         if (scope === 'ask' && codeItAt?.key === key && /^\s*(resume|continue|carry on|go on|keep going)\b[\s.!]*$/i.test(request)) { resumeAfter = null;resumeCodeIt();return; }
         // A walk-through still playing (one asked for in the chat) ends here: this turn takes the voice and the pointer.
@@ -3911,7 +3916,9 @@ export function setupCodePractice(): void {
     // review on its way, anything being said), before the button does its own work. Pairing stays on, as when
     // another voice takes over: only the turn is cut.
     tools.addEventListener('click', e => {
-        if (!(e.target as HTMLElement).closest('button')) return;
+        if ((e.target as HTMLElement).closest('button')) silenceCoach();
+    }, true);
+    function silenceCoach() {
         clearTimeout(idle);reviewSeq++;
         clearInterval(holdTimer);holdTimer = 0;held = null;coachTalking = false;
         stopTurn();
@@ -3919,7 +3926,19 @@ export function setupCodePractice(): void {
         // An answer still on its way is dropped when it lands: its waiting dots go now.
         for (const dots of report.querySelectorAll('.cp-msg > .chat-loading')) dots.parentElement!.remove();
         if (/^(reviewing|↻)/.test(reportSummary.textContent ?? '')) reportSummary.textContent = '';
-    }, true);
+    }
+    // Solo: the coach steps out, with every mode it plays a part in, and what calls it can't be pressed. The live voice's
+    // own steps at the keyboard go on.
+    window.addEventListener('algebench:solo', () => {
+        const on = soloOn();
+        root.classList.toggle('cp-solo', on);
+        for (const b of [coach, hint, compareTool, altTool, questionTool]) b.inert = on;
+        if (!on) return;
+        if (!codeStepsOpen()) silenceCoach();
+        clearQuestion();closeCompare();closeAlternatives();endHunt();
+        quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;series = null;
+        candidate = thinking = debugging = pairing = quizAsking = false;clearTimeout(pairIdle);modesChanged();
+    });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && assisting) { e.preventDefault();stopAssist(); } });
 
     /** While pairing, the empty lines at the end go: only the one being written on stays. */
@@ -3969,7 +3988,7 @@ export function setupCodePractice(): void {
             if (hunt) { if (!quiet) huntSaid(); }
             else if (pairing) { if (!e.shiftKey) trimPairTail();if (!quiet) pairLineDone(line); }
             else if (coachOn() && !quiet) void review(false);
-            if (!quiet && (hunt || pairing || coachOn())) turnGiven();
+            if (!quiet && (hunt || pairing || coachOn() || soloOn())) turnGiven();
         }
     });
     input.addEventListener('input', () => {
@@ -4015,7 +4034,7 @@ export function setupCodePractice(): void {
     // The Code panel's own Hide code button flips the same switch.
     window.addEventListener('algebench:codehidden', e => hide.setAttribute('aria-pressed', String((e as CustomEvent<{hidden: boolean}>).detail.hidden)));
     coach.addEventListener('click', () => {
-        coach.setAttribute('aria-pressed', String(!coachOn()));savePrefs();paintCoach();
+        coach.setAttribute('aria-pressed', String(!coachPressed()));savePrefs();paintCoach();
         if (coachOn()) {
             const seq = reviewSeq;
             welcome();void review(false);

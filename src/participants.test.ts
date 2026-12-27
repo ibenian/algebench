@@ -287,3 +287,29 @@ test('character is the display name while the selected voice stays available for
     assert.equal(P.liveContext().live_character, 'Natural');
     P.setLiveVoiceName('');
 });
+
+test('solo: the live voice alone, and everyone as they were afterwards', async () => {
+    const { addressedMessage } = await import('./live-voice/chat-target.js');
+    for (const p of P.participants()) P.remove(p.id);
+    const a = P.invite(skeptic, P.roleConfig(skeptic))!, b = P.invite(student, P.roleConfig(student))!;
+    P.setMuted(b.id, true);
+    P.setLiveVoiceName('Puck', 'Natural');
+    P.setSolo(true);
+    assert.deepEqual(P.forExpert(), []);
+    assert.ok(P.voiceRoster().every(p => p.muted));
+    assert.equal(P.lead(), null);
+    assert.ok(P.presenterSpeechMuted());
+    assert.ok(P.presenterSpeechMuted(a.id));
+    // The learner's words read out for them, and an animation's steps, are the live voice's.
+    assert.equal(P.presenterSpeechMuted('live'), false);
+    assert.equal(P.soloVoice()?.voice, 'Puck');
+    assert.throws(() => addressedMessage('Presenter', 'Hello'), /muted/);
+    // Someone who joins meanwhile, or a reload, keeps their own mute only.
+    assert.deepEqual(JSON.parse(sessionStorage.getItem('algebench-participants')!).map((p: {muted?: boolean}) => !!p.muted), [false, true]);
+    P.setSolo(false);
+    assert.deepEqual(P.participants().map(p => !!p.muted), [false, true]);
+    assert.equal(P.presenterMuted(), false);
+    assert.equal(P.soloVoice(), null);
+    P.setLiveVoiceName('');
+    for (const p of P.participants()) P.remove(p.id);
+});

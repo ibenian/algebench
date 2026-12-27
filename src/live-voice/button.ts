@@ -10,7 +10,7 @@ import { SILENCE_END, signOff } from '/live-voice/farewell.js';
 import { stopSteps } from '/live-voice/code-steps.js';
 import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
-import { setLiveVoiceName, voiceRoster } from '/participants.js';
+import { setLiveVoiceName, setSolo, soloOn, voiceRoster } from '/participants.js';
 import { characterField } from '/invite-ui.js';
 import { getLanguage } from '/language.js';
 import { localTime } from '/local-time.js';
@@ -100,7 +100,10 @@ export function setupLiveVoice(): void {
     mute.type = end.type = 'button';
     end.title = 'End the live voice';
     end.setAttribute('aria-label', end.title);
-    chip.append(el('span', 'participant-dot'), name, note, mute, end);
+    // Everyone else off, the chat and Type Along's coach included, for as long as the call lasts.
+    const solo = el('button', 'live-solo', 'Solo');
+    solo.type = 'button';
+    chip.append(el('span', 'participant-dot'), name, note, solo, mute, end);
     // After the strip and its Invite button, which belongs to it.
     (document.getElementById('session-invite-btn') ?? strip).after(chip);
 
@@ -582,6 +585,7 @@ export function setupLiveVoice(): void {
             if (was !== 'ending') changing = false;
             if (!changing) {
                 muted = false;
+                setSolo(false);   // nobody would be left to answer
                 calls.end(reason);
                 endOwn(false);   // nobody is left to tell it
                 stopSteps();
@@ -784,7 +788,10 @@ export function setupLiveVoice(): void {
         sideState.dataset.state = state;
         chip.title = !on ? 'Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting.'
             : `${doing} · press to change the voice or character`;
-        mute.hidden = state !== 'live';
+        solo.hidden = mute.hidden = state !== 'live';
+        solo.setAttribute('aria-pressed', String(soloOn()));
+        solo.title = soloOn() ? 'Solo is on: only the live voice takes part. Click to bring the others back'
+            : 'Solo: the live voice alone. Everyone else is muted, and the chat and the coach write nothing';
         end.hidden = !on;
         history.hidden = !on && !(ownKept() || rows.length || transcript.log().length || loadMemory(lessonId()));
         showTalk();
@@ -841,6 +848,13 @@ export function setupLiveVoice(): void {
         muted = !muted;
         client.setMuted(muted);
         paint();
+    });
+    solo.addEventListener('click', e => { e.stopPropagation(); setSolo(!soloOn()); });
+    window.addEventListener('algebench:solo', () => {
+        if (state !== 'live') return;
+        paint();
+        // The model learns of it from the picture's header.
+        if (!asleep && !document.hidden) void showScene(false, focusTarget(), undefined, true).catch(() => {});
     });
     end.addEventListener('click', e => { e.stopPropagation(); stop(); });
     act.addEventListener('click', () => { if (state === 'idle') start(); else stop(); });

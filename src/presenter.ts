@@ -49,7 +49,7 @@ export { presentCodeSetting };
 export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
 import { esc, mathHtml, strayMath } from '/presenter-math.js';
-import { attributed, forExpert, liveContext, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
+import { attributed, forExpert, liveContext, participants, presenterStyleNow, soloOn, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
 import type { Katex } from '/presenter-math.js';
 
 interface Beat { say: string;
@@ -2087,6 +2087,7 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
     structure?: CodeMode;
     /** The learner's own words, when `question` is the chat agent's rewording of them (who they asked to speak). */
     asked?: string} = {}): Promise<string | null> {
+    if (soloOn()) return null;   // the live voice presents by itself (ownPresentation)
     // Narrating playback: the run moves on by itself, so the walk-through stays at the state on screen (no slider
     // moves, no pause) and starts on a clean board; the run moving on ends it.
     if (narrating) { eraseNotes(true); }

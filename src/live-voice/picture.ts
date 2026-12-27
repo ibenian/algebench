@@ -3,6 +3,7 @@
  * lie over it. Drawn by the page itself, so the browser asks the learner for no screen sharing. The panels are HTML,
  * copied with their computed styles into an SVG image; web fonts do not reach it, so maths may look a little plainer.
  */
+import { soloOn } from '/participants.js';
 import { findThing } from '/live-voice/things.js';
 import { boxAround, type Box } from '/live-voice/zoom.js';
 
@@ -125,7 +126,7 @@ export async function scenePicture(target: PictureTarget, code: string, asked?: 
         draw.fillText(code, 6, strip / 2, canvas.width - 12);
         const offset = Math.ceil(strip * 2.15);
         draw.font = Math.floor(strip * 0.55) + 'px sans-serif';
-        if (canvas.width > offset + 60) draw.fillText(source, offset, strip / 2, canvas.width - offset - 6);
+        if (canvas.width > offset + 60) draw.fillText(soloOn() ? 'SOLO · ' + source : source, offset, strip / 2, canvas.width - offset - 6);
         for (const quality of [0.8, 0.6, 0.45]) {
             const jpeg = canvas.toDataURL('image/jpeg', quality).split(',')[1]!;
             if (jpeg.length * 0.75 <= MAX_BYTES) return { jpeg, source, ...(box ? { box } : {}) };
