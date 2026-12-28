@@ -18,7 +18,7 @@ import { addressedMessage } from '/live-voice/chat-target.js';
 import { SOLO_TOLD, soloOn, voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
-import { nextStep, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
+import { focusMode, nextStep, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
 import { codeForPresenter, codePanelFiles, codePanelView, codeView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
 import { lessonId } from '/lesson-id.js';
@@ -354,7 +354,15 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                     if (was) did('Type Along: steps stopped');
                     return { stopped: was, note: was ? 'What is typed so far stays. The keyboard is the learner\'s.' : 'There were none open.' };
                 }
-                default: throw new Error('Use action prepare, next, status or stop.');
+                case 'open_focus':
+                case 'close_focus': {
+                    const on = args.action === 'open_focus';
+                    if (on && ownOpen()) throw new Error('Your presentation is open, and focus mode would cover it. Stop that first if the learner wants to go over to Type Along.');
+                    const out = focusMode(on);
+                    did(`Type Along: focus mode ${on ? 'opened' : 'closed'}`);
+                    return out;
+                }
+                default: throw new Error('Use action prepare, next, status, stop, open_focus or close_focus.');
             }
         },
         async make_illustration(args) {

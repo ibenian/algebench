@@ -3864,7 +3864,7 @@ export function setupCodePractice(): void {
     // telling them itself. The same typing, selecting and drawing as in any turn above, without a word said here. ──
     /** Why it can't have the keyboard now, in words for it; '' when it can. */
     function voiceBarred(): string {
-        if (!current || !score || input.disabled || !shownNow()) return 'Type Along is not open on any code. The learner opens it with the Type along button on the Code panel.';
+        if (!current || !score || input.disabled || !shownNow()) return 'Type Along is not open on any code. Open it with type_along, action open_focus, then prepare.';
         const busy = comparing ? 'The comparison with the original is open' : alternating ? 'The alternatives are open' : hunt ? 'A bug hunt is on'
             : quiz || series || quizAsking ? 'The coach\'s quiz is on' : candidate || thinking || debugging ? 'The coach is working through the problem in the editor' : replaying ? 'A replay is on'
             : assisting || turnsOpen ? 'The coach is at the keyboard' : '';
@@ -3910,6 +3910,7 @@ export function setupCodePractice(): void {
                 ...(derivingBrief() ? {derivation: derivingBrief()} : {}), ...canvasFor(), issues: openIssues(), cursor: caretLine() + 1}) as {result?: {steps: VoiceStep[]}; reason?: string};
             return {steps: out.result?.steps, reason: out.reason};
         },
+        focus: on => { if (on) focusOnShown();else setFocus(false);return focused; },
         play: voiceStep, halt: () => stopTurn(), ended: () => { if (pairing) pairWait(); },
     });
     // A toolbar button is the learner's word: whatever the AI is doing stops at once (its turn at the keyboard, a
@@ -4153,13 +4154,14 @@ export function setupCodePractice(): void {
     focusBtn.addEventListener('click', e => { e.stopPropagation();setFocus(!focused); });
     // The Code panel's Type along button: straight into focus mode on the code shown there. A file opened to read, not
     // the one running, is typed in place of the running block (as the panel shows it).
-    window.addEventListener('algebench:practicefocus', () => {
+    window.addEventListener('algebench:practicefocus', focusOnShown);
+    function focusOnShown() {
         const shown = codeView();
         if (shown && !shown.running && shown.file.id !== current?.file.id) {
             opened = {file: shown.file.id, place: `${state.currentSceneIndex}/${state.currentStepIndex}`};pinned = null;retarget();
         }
         if (!root.hidden) setFocus(true);
-    });
+    }
     // Anything that opens the chat (an Ask AI anywhere, Cmd-click filling its box) needs it on screen: focus mode
     // covers it, so it ends.
     window.addEventListener('algebench:chatopen', () => setFocus(false));

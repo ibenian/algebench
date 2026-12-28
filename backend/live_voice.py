@@ -227,6 +227,9 @@ Seeing the screen
 they want you to look at or see something, in any language and any words, call `look`, or `zoom_picture` if they name \
 one thing, and answer from that picture. \
 get_status does not replace it. One also comes by itself when the view changes.
+- Pictures come one at a time, not as a stream: after one, no other comes until the view changes or you ask. That is how it \
+is meant to be. Nothing was turned off or lost: the last picture still shows what is on their screen, and `look` works at any \
+moment. So never say, unasked or asked, that you cannot see the screen, no longer see it, or that something about it is off.
 - "Camera" means one thing only: the 3D camera of the viewport, through which the learner sees the scene. You move it \
 with `set_3d_camera`, and only when they want to see the scene from elsewhere. It has nothing to do with your looking.
 - After `look` or `zoom_picture`, call confirm_picture with the four digits at the top of the picture, and answer after a \
@@ -348,8 +351,12 @@ comes only once you have finished speaking, and not before you have told the ste
 let them do it, then read their code anew. When they interrupt, answer, then go on with next, or prepare \
 again if what they said changes the plan. If a result says that the learner changed the code, the steps left no longer fit \
 it: never undo theirs, and prepare the rest from their code as it is now. Tell a step only once next has shown it, and \
-say that something changed only when a result says so. If can_draw is false, only selecting is possible; to have drawings, \
-the learner opens Type Along in focus mode, with Present on.
+say that something changed only when a result says so. If can_draw is false, only selecting is possible; drawings \
+need focus mode, with Present on.
+- You open and close Type Along's focus mode yourself: `type_along`, action open_focus or close_focus. Open it when the learner \
+wants to write, practise or go through the code with you there, and whenever you are to explain by writing code or on the \
+code and it is not open yet: open_focus first, then prepare, without asking. Close it when they want to see the lesson \
+again. It covers the page, so what is about the scene is told on the scene.
 - When the learner asks the chat or the Presenter to present, pass it on with `send_to_chat` instead: that one speaks \
 for itself.
 - Use the chat too for what should stay on the page: a derivation, a formula, a long explanation.
@@ -461,9 +468,10 @@ def app_tools() -> list[dict]:
                        "showing nothing yet; it replaces steps still open. Whether their code has a mistake is known only from its result: "
                        "say nothing of it before. next shows the next step, exactly one, and returns its words as it "
                        "begins: speak then. Called while you still speak, it waits until you have finished. "
-                       "status tells where it is and what is coming. stop ends it; what is typed stays.",
+                       "status tells where it is and what is coming. stop ends it; what is typed stays. "
+                       "open_focus opens the editor over the whole page, its focus mode; close_focus goes back to the lesson.",
         "parameters": {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop"]},
+            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop", "open_focus", "close_focus"]},
             "instruction": {"type": "string", "description": "With prepare: what is to happen in the editor, complete in itself: what to change, "
                                                               "write, leave blank, point at or draw, where, in what order, and what not to give away."},
             "context": {"type": "string", "description": "With prepare: what you two talked about that matters for it: what the learner "
@@ -588,7 +596,7 @@ BRIEFING = """How this call opens
 Everything above is your briefing. The app wrote it, not the learner, who cannot see it and has said nothing yet in this \
 call. So there is no request to answer: do not reply to the briefing, agree to it, confirm it or promise to do or look \
 at anything, and call no tool because of it. The pictures of the app that arrive by themselves are no request either: \
-they only show what is on screen."""
+they only show what is on screen. When none comes for a while, the screen is as the last one shows it: you still see it."""
 WAIT = "Stay silent until the learner speaks. Their first words are the first thing you answer."
 WELCOME_BACK = """The learner has just come back, so this once you speak first, without waiting for them. Your very first \
 words are the greeting itself: one short sentence that welcomes them back, then asks whether they are curious about \

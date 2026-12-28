@@ -71371,6 +71371,17 @@ function registerKeyboard(k) {
 }
 /** Whether steps can draw over the code now, or only select in it. */
 var stepsCanDraw = () => !!keyboard?.draws();
+/** Open or close Type Along's focus mode. */
+function focusMode(on) {
+	if (!keyboard || keyboard.focus(on) !== on) throw new Error(on ? "It did not open: there is no code to type at this step. Go to a step with code first." : "It is still open.");
+	return {
+		focus_mode: on ? "open" : "closed",
+		...on ? {
+			can_draw: keyboard.draws(),
+			...keyboard.draws() ? {} : { to_draw: "Drawing needs Present on: the learner presses it in Type Along's toolbar." }
+		} : {}
+	};
+}
 /** A sequence is open, or being made: Type Along's own coach keeps quiet. */
 var codeStepsOpen = () => !!sequence || making;
 var tidy = (text) => text.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd();
@@ -77135,7 +77146,7 @@ function setupCodePractice() {
 	takeBack.addEventListener("click", () => stopAssist());
 	/** Why it can't have the keyboard now, in words for it; '' when it can. */
 	function voiceBarred() {
-		if (!current || !score || input.disabled || !shownNow()) return "Type Along is not open on any code. The learner opens it with the Type along button on the Code panel.";
+		if (!current || !score || input.disabled || !shownNow()) return "Type Along is not open on any code. Open it with type_along, action open_focus, then prepare.";
 		const busy = comparing ? "The comparison with the original is open" : alternating ? "The alternatives are open" : hunt ? "A bug hunt is on" : quiz || series || quizAsking ? "The coach's quiz is on" : candidate || thinking || debugging ? "The coach is working through the problem in the editor" : replaying ? "A replay is on" : assisting || turnsOpen ? "The coach is at the keyboard" : "";
 		if (busy) return `${busy}, so the keyboard is not free. It is once that is over, or the learner ends it.`;
 		return chatTalking() ? "The app is speaking. Try again once it is over." : "";
@@ -77213,6 +77224,11 @@ function setupCodePractice() {
 				steps: out.result?.steps,
 				reason: out.reason
 			};
+		},
+		focus: (on) => {
+			if (on) focusOnShown();
+			else setFocus(false);
+			return focused;
 		},
 		play: voiceStep,
 		halt: () => stopTurn(),
@@ -77554,7 +77570,8 @@ function setupCodePractice() {
 		e.stopPropagation();
 		setFocus(!focused);
 	});
-	window.addEventListener("algebench:practicefocus", () => {
+	window.addEventListener("algebench:practicefocus", focusOnShown);
+	function focusOnShown() {
 		const shown = codeView();
 		if (shown && !shown.running && shown.file.id !== current?.file.id) {
 			opened = {
@@ -77565,7 +77582,7 @@ function setupCodePractice() {
 			retarget();
 		}
 		if (!root.hidden) setFocus(true);
-	});
+	}
 	window.addEventListener("algebench:chatopen", () => setFocus(false));
 	const presenterSwitch = document.getElementById("presenter-toggle-btn");
 	if (presenterSwitch) {
@@ -79153,7 +79170,7 @@ function focusStatus(ctx) {
 		return {
 			focus: "Type Along",
 			fullscreen,
-			your_hands: "You can work in this editor with type_along. Explain with it, showing each thing as you tell it. " + (stepsCanDraw() ? "You can write notes and draw over the code without changing it: explain and give examples that way." : "Drawing over the code is off now (it needs focus mode with Present on), so explain by selecting."),
+			your_hands: "You can work in this editor with type_along. Explain with it, showing each thing as you tell it. " + (stepsCanDraw() ? "You can write notes and draw over the code without changing it: explain and give examples that way." : "Drawing over the code is off now (it needs focus mode, which you open with type_along, action open_focus, and Present on), so until then explain by selecting."),
 			...steps ? { your_steps: steps } : {},
 			task: text(".cp-target-choose > span"),
 			progress: text(".cp-total"),
@@ -80680,7 +80697,15 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 						note: was ? "What is typed so far stays. The keyboard is the learner's." : "There were none open."
 					};
 				}
-				default: throw new Error("Use action prepare, next, status or stop.");
+				case "open_focus":
+				case "close_focus": {
+					const on = args.action === "open_focus";
+					if (on && ownOpen()) throw new Error("Your presentation is open, and focus mode would cover it. Stop that first if the learner wants to go over to Type Along.");
+					const out = focusMode(on);
+					did(`Type Along: focus mode ${on ? "opened" : "closed"}`);
+					return out;
+				}
+				default: throw new Error("Use action prepare, next, status, stop, open_focus or close_focus.");
 			}
 		},
 		async make_illustration(args) {

@@ -1,6 +1,6 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeStepsOpen, lineChanges, nextStep, prepareSteps, registerKeyboard, stepsBrief, stepsStatus, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
+import { codeStepsOpen, focusMode, lineChanges, nextStep, prepareSteps, registerKeyboard, stepsBrief, stepsStatus, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
 
 let text = '', place = 'a', barred = '', made: { steps?: VoiceStep[]; reason?: string } = {}, played: VoiceStep[] = [], halted = 0;
 /** Ends the step being shown: true when it was shown to its end. */
@@ -11,7 +11,7 @@ registerKeyboard({
     unavailable: () => barred, place: () => place, text: () => text, draws: () => true,
     ask: () => slow ? new Promise(res => { answer = () => { res(made); }; }) : Promise.resolve(made),
     play: step => { played.push(step); return new Promise(res => { finish = done => { if (done && step.code) text = step.code; res(done); }; }); },
-    halt: () => { halted++; finish?.(false); }, ended: () => {},
+    halt: () => { halted++; finish?.(false); }, ended: () => {}, focus: on => on && !barred,
 });
 const step = (title: string, code = '', more: Partial<VoiceStep> = {}): VoiceStep => ({ title, say: `${title}.`, code, ...more });
 const settle = () => new Promise(res => { setTimeout(res, 0); });
@@ -145,4 +145,11 @@ test('the words of a step come only as it begins', async () => {
     assert.ok(steps.every(s => !('say' in s) && !('explain' in s)));
     assert.equal((await nextStep()).say, 'Fix a.');
     assert.ok((stepsStatus().coming as Record<string, unknown>[]).every(s => !('say' in s)));
+});
+
+test('focus mode opens only where there is code', () => {
+    assert.deepEqual(focusMode(true), { focus_mode: 'open', can_draw: true });
+    assert.deepEqual(focusMode(false), { focus_mode: 'closed' });
+    barred = 'no code';
+    assert.throws(() => focusMode(true), /no code to type/);
 });

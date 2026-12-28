@@ -236,7 +236,7 @@ def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     assert show["properties"]["illustration"]["enum"] == ["off", "with", "only"]
     assert "repeat the last" in show["properties"]["question"]["description"]
     hands = next(t for t in tools if t["name"] == "type_along")["parameters"]
-    assert hands["properties"]["action"]["enum"] == ["prepare", "next", "status", "stop"] and hands["required"] == ["action"]
+    assert hands["properties"]["action"]["enum"] == ["prepare", "next", "status", "stop", "open_focus", "close_focus"] and hands["required"] == ["action"]
     draw = next(t for t in tools if t["name"] == "make_illustration")["parameters"]
     assert draw["required"] == ["topic"] and "Cheat sheet" in draw["properties"]["diagram"]["description"]
     moving = next(t for t in tools if t["name"] == "animation")["parameters"]

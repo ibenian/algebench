@@ -79,7 +79,7 @@ export function focusStatus(ctx: AlgeBenchChatContext): Record<string, unknown> 
         return { focus: 'Type Along', fullscreen,
             your_hands: 'You can work in this editor with type_along. Explain with it, showing each thing as you tell it. ' + (stepsCanDraw()
                 ? 'You can write notes and draw over the code without changing it: explain and give examples that way.'
-                : 'Drawing over the code is off now (it needs focus mode with Present on), so explain by selecting.'), ...(steps ? { your_steps: steps } : {}), task: text('.cp-target-choose > span'),
+                : 'Drawing over the code is off now (it needs focus mode, which you open with type_along, action open_focus, and Present on), so until then explain by selecting.'), ...(steps ? { your_steps: steps } : {}), task: text('.cp-target-choose > span'),
             progress: text('.cp-total'), summary: text('.cp-code-summary'),
             visual_cue: { visible: !!visible(root + ' .cp-visual'), diagrams: visibleDiagrams },
             ...(readable && !document.querySelector(root + '.cp-hunting') ? { partial_lines: marked('fuzzy'), unmatched_lines: marked('miss') } : {}),
