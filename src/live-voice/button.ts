@@ -6,7 +6,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  * opens, so choosing another starts a new one, given the end of the conversation to go on from. See docs/live-voice-plan.md.
  */
 import { Calls } from '/live-voice/calls.js';
-import { SILENCE_END, signOff } from '/live-voice/farewell.js';
+import { errorOf, failure, SILENCE_END, signOff } from '/live-voice/farewell.js';
 import { stopSteps } from '/live-voice/code-steps.js';
 import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
@@ -29,6 +29,7 @@ import { BRACES_ICON, WINDOW_CLOSE_ICON } from '/icons.js';
 import { showJson } from '/json-browser.js';
 import { Silence } from '/live-voice/silence.js';
 import { Heard, Hush, listen, untilTold } from '/live-voice/pace.js';
+import { Stuck } from '/live-voice/stuck.js';
 import { FRAME_GAP_MS, scenePicture, type PictureTarget } from '/live-voice/picture.js';
 import { sliderKey, ViewWatch } from '/live-voice/view-watch.js';
 import { isToolCall, parseArgs, type LiveEvent, type ToolHandler } from '/live-voice/tool-calls.js';
@@ -110,6 +111,10 @@ export function setupLiveVoice(): void {
     // ── The popup: the voice, and why a session ended by itself ──
     const body = el('div', 'live-main');
     const status = el('div', 'live-status');
+    /** What went wrong, above everything else, until the next call. */
+    const problem = el('div', 'live-error');
+    problem.setAttribute('role', 'alert');
+    problem.hidden = true;
     const field = el('label', 'invite-field'), select = el('select', '');
     select.append(...voices.map(v => new Option(v, v)));
     field.append(el('span', 'invite-label', 'Voice'), select);
@@ -164,7 +169,7 @@ export function setupLiveVoice(): void {
     function clearSide(): void { side.hidden = seen.hidden = read.hidden = true; paintWide(); }
     const paintWide = () => { pop.classList.toggle('wide', !side.hidden || told.open || past.open || (talk.open && !talk.hidden) || (show.open && !show.hidden)); };
     for (const d of [show, talk, told, past]) d.addEventListener('toggle', paintWide);
-    body.append(status, charRow, field, show, talk, past, told, actions);
+    body.append(problem, status, charRow, field, show, talk, past, told, actions);
     // It stays on screen until this is pressed, or Escape: the conversation is read while working on the lesson.
     const shut = el('button', 'plan-head-btn');
     shut.type = 'button';
@@ -211,6 +216,7 @@ export function setupLiveVoice(): void {
     /** What is heard of the model, and its talk in a long wait silenced (pace.ts). */
     let heard = new Heard(), stopListening = () => {};
     const hush = new Hush();
+    const stuck = new Stuck();
     const setLoud = () => { client.setVolume(floor.taken || handedOff || hush.silent ? 0 : 1); };
     /** Tools that take long, by the action that does. */
     const SLOW: Readonly<Record<string, string>> = { type_along: 'prepare', presentation: 'start', animation: 'make', make_illustration: '' };
@@ -407,6 +413,8 @@ export function setupLiveVoice(): void {
 
     // Tool calls survive picture rotation, even if they never return.
     const toolCalls = new Map<string, (state: string, result?: unknown) => void>();
+    /** Those that wait for the chat's answer. */
+    const chatCalls = new Set<string>();
     let count = 0;
     const history = el('button', 'participant-mute', '☷');
     history.type = 'button';
@@ -513,25 +521,32 @@ export function setupLiveVoice(): void {
                 const id = String(event.call_id);
                 toolCalls.get(id)?.(event.is_error ? 'Error' : 'Returned', event.result);
                 toolCalls.delete(id);
+                // Not for a step being told while the next is asked for: that is no talk of a wait.
+                if (chatCalls.delete(id)) transcript.result();
             }
             return;
         }
-        if (isToolCall(event)) { beginCall(event); playChime('liveTool'); }
+        if (isToolCall(event)) { beginCall(event); if (event.name === 'send_to_chat') chatCalls.add(event.call_id); playChime('liveTool'); hush.acts(); setLoud(); }
         const type = event.event_type ?? '';
+        const wrong = errorOf(event);
+        if (wrong) { serverError = wrong; showProblem(wrong); }
         if (type === 'media.standby' || type === 'media.active') {
             asleep = type === 'media.standby';
             if (asleep) speaking = false;
             paint();
         }
         if (type === 'output.audio.start' || type === 'output.audio.stop') { speaking = type.endsWith('start'); paint(); }
-        if (type.startsWith('output.') || type === 'function_call') silence.broken(Date.now());
+        // Talk that nobody hears keeps no session open.
+        if ((type.startsWith('output.') && !hush.silent) || type === 'function_call') silence.broken(Date.now());
         // What the learner did not hear is not what was said: neither shown nor remembered.
         const unsaid = hush.silent && type === 'output.transcript.delta' && transcript.isModel(event);
         const learner = unsaid ? undefined : transcript.add(event);
-        if (learner) { heard.learnerAt = Date.now(); hush.learner(Date.now()); setLoud(); }
+        if (learner) { heard.learnerAt = Date.now(); stuck.learner(Date.now()); hush.learner(Date.now()); setLoud(); }
         if (type === 'output.transcript.delta' && transcript.isModel(event)) {
             wordAt = Date.now();
             if (!unsaid) heard.said(String(event.text ?? ''), wordAt);
+            // In a tool's wait it may well say the same again.
+            if (state === 'live' && !toolCalls.size && stuck.add(String(event.text ?? ''), wordAt)) unstick();
         }
         if (event.event_type === 'function_call' && event.name === 'send_to_chat') { clearTimeout(greetingTimer); clearTimeout(askTimer); }
         if (learner !== undefined && state === 'live') { passGreeting(learner); passQuestion(learner); }
@@ -539,14 +554,27 @@ export function setupLiveVoice(): void {
         else if (learner && state === 'live' && !muted && !floor.taken) screenRequest.update(learner);
     }
 
+    /** What Google said went wrong in this session. */
+    let serverError = '';
+    /** An error is heard, and read at the top of the popup, which opens for it. */
+    function showProblem(text: string): void {
+        if (problem.hidden || problem.textContent !== text) playChime('liveError');
+        problem.textContent = text;
+        problem.hidden = false;
+        open(state === 'idle' ? 'No call is on.' : undefined);
+        body.scrollTop = 0;
+    }
+
     function onState(next: LiveState, reason: string): void {
         const was = state;
         state = next;
+        if (next === 'connecting') { serverError = ''; problem.hidden = true; }
         if (state !== 'live') readback.finish();
         if (state === 'idle') {
             callOver();
             for (const update of toolCalls.values()) update('Interrupted');
             toolCalls.clear();
+            chatCalls.clear();
         }
         setLiveVoiceName(next === 'live' ? requestedVoice : '', next === 'live' ? requestedCharacter : '');
         clearInterval(ticking);
@@ -563,6 +591,7 @@ export function setupLiveVoice(): void {
             receipt = new PictureReceipt();
             nextFrameAt = autoAfter = 0;
             codeEntered = false;
+            stuck.clear();
             unheard.clear();
             wordAt = 0;
             asked = null;
@@ -596,8 +625,9 @@ export function setupLiveVoice(): void {
                 talkVersion = transcript.version;
                 savedVersion = transcript.version;
                 void foldMemory(lesson, summarise).then(showPast);
-                if (was !== 'connecting') signOff(reason, getLanguage(), () => { if (state === 'idle') playChime('liveEnd'); });
-                if (reason) open(reason); else if (!pop.hidden) status.textContent = 'The call ended.';
+                const failed = failure(reason, serverError);
+                if (!failed && was !== 'connecting') signOff(reason, getLanguage(), () => { if (state === 'idle') playChime('liveEnd'); });
+                if (failed) showProblem(failed); else if (reason) open(reason); else if (!pop.hidden) status.textContent = 'The call ended.';
             }
         }
         paint();
@@ -608,7 +638,10 @@ export function setupLiveVoice(): void {
     let nextFrameAt = 0, autoAfter = 0, queued = false;
     /** Enter was pressed in Type Along: its code is being judged, and the model is to see it too. */
     let codeEntered = false;
-    window.addEventListener('algebench:codeentered', () => { codeEntered = state === 'live'; });
+    window.addEventListener('algebench:codeentered', () => {
+        codeEntered = state === 'live';
+        if (codeEntered) hush.unasked(heard, Date.now());
+    });
     let pending: Promise<string> | null = null;
     /** The part the last picture showed, if not the whole: a closer look goes on inside it. */
     let zoomed: { target: PictureTarget; box: Box } | null = null;
@@ -760,9 +793,21 @@ export function setupLiveVoice(): void {
         void client.start();
     }
 
+    /** It repeats itself and hears nobody: a new connection, given the conversation without the loop, goes on from here. */
+    function unstick(): void {
+        stuck.clear();
+        if (changing) return;
+        client.setVolume(0);
+        void reconnect().then(() => { showNote('It was going in circles: reconnected'); });
+    }
+
     async function changeVoice(): Promise<void> {
         try { localStorage.setItem(VOICE_KEY, select.value); } catch { /* not saved; this page still uses it */ }
         if (state !== 'live') { paint(); return; }
+        await reconnect();
+    }
+
+    async function reconnect(): Promise<void> {
         changing = true;
         await client.stop();
         // Ended by the learner while it was closing: that wins.

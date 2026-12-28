@@ -42,7 +42,7 @@ test('a panel picture is named for the capture, independent of a graph in the ma
     assert.equal(pictureSource('viewport', true, false), 'Semantic graph');
     assert.equal(pictureSource('viewport', true, true), 'Main viewport + Semantic graph');
     assert.equal(pictureSource('notebook', true, true), 'Notebook');
-    assert.equal(pictureSource('code', true, false), 'Code');
+    assert.equal(pictureSource('code', true, false), 'Code · read-only');
 });
 
 test('only the latest sent picture can be confirmed, and text results never give away the code', () => {

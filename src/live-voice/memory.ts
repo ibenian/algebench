@@ -3,6 +3,8 @@
  * summary of all before them, brought up to date by the server when enough new turns have gathered. The next session
  * is given both. The learner can read it in the live voice's menu, and delete it there.
  */
+import { sentenceKey, sentences } from '/live-voice/stuck.js';
+
 export interface MemoryLine { who: 'Learner' | 'You' | 'Team' | 'Did'; text: string; /** The character `You` spoke as. */ as?: string }
 export interface Memory { /** New after a deletion, so that a summary still being made does not bring back the old. */ id: string; at: number; summary: string; lines: MemoryLine[] }
 
@@ -45,9 +47,25 @@ export function overdue(lines: readonly MemoryLine[]): number {
 
 export const asText = (lines: readonly MemoryLine[]) => lines.map(l => `${l.who}: ${l.text}`).join('\n');
 
+/** Without the sentences the model said more than once: talk of a wait, or a loop it was caught in. Given them again, it
+ *  takes them up where it left off. */
+export function withoutRepeats<T extends MemoryLine>(lines: readonly T[]): T[] {
+    const count = new Map<string, number>();
+    const own = lines.filter(l => l.who === 'You');
+    for (const key of own.flatMap(l => sentences(l.text)).map(sentenceKey)) if (key) count.set(key, (count.get(key) ?? 0) + 1);
+    const again = (s: string) => (count.get(sentenceKey(s)) ?? 0) > 1;
+    return lines.map(l => {
+        if (l.who !== 'You') return l;
+        const all = sentences(l.text), from = all.findIndex(again);
+        // Several in one turn: it was in the loop from there on, whatever else is in it.
+        const kept = all.filter(again).length > 1 ? all.slice(0, from) : all.filter(s => !again(s));
+        return { ...l, text: kept.join('').trim() };
+    }).filter(l => l.text);
+}
+
 /** The last turns for a new session, without what was said as another character: given that, it goes on in its manner. */
 export function recent(lines: readonly MemoryLine[], character: string): string {
-    return asText(lines.filter(l => l.who !== 'You' || (l.as ?? '') === character)).slice(-RECENT_MAX);
+    return asText(withoutRepeats(lines).filter(l => l.who !== 'You' || (l.as ?? '') === character)).slice(-RECENT_MAX);
 }
 
 export function loadMemory(lesson: string): Memory | null {
@@ -77,7 +95,7 @@ export function foldMemory(lesson: string, summarise: (summary: string, lines: s
             const n = overdue(m.lines);
             if (!n) return;
             // One turn can be longer than the server takes.
-            const summary = await summarise(m.summary, asText(m.lines.slice(0, n)).slice(0, CHUNK_MAX));
+            const summary = await summarise(m.summary, asText(withoutRepeats(m.lines.slice(0, n))).slice(0, CHUNK_MAX));
             const now = loadMemory(lesson);
             // Deleted meanwhile, or no longer beginning with what was summed up.
             if (now?.id !== m.id || now.summary !== m.summary || !summary) return;

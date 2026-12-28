@@ -53291,6 +53291,7 @@ function getCursor() {
 * - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
 *   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
 * - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
+*   liveError: two low notes, the second a tritone down: it broke off, or never began.
 *   liveOpen: one very soft note in a long silence, the session is still open.
 */
 var ctx = null;
@@ -53363,6 +53364,14 @@ var CUES = {
 		ring: .36,
 		wave: "triangle",
 		peak: .14
+	},
+	/** B4, F4: unlike the end's three, so a failure is not heard as a goodbye. */
+	liveError: {
+		notes: [493.9, 349.2],
+		step: .18,
+		ring: .4,
+		wave: "triangle",
+		peak: .2
 	},
 	/** A short, quiet tick when the live voice calls a tool. */
 	liveTool: {
@@ -78449,10 +78458,12 @@ function setupInvite() {
 	del.id = "invite-delete";
 	const go = el$1("button", "invite-go", "Invite");
 	go.type = "button";
+	const removeBtn = el$1("button", "invite-remove", "Remove");
+	removeBtn.type = "button";
 	const full = el$1("div", "invite-full", `The session is full (4 participants).`);
 	const status = el$1("div", "invite-status");
 	const actions = el$1("div", "invite-actions");
-	actions.append(reset, go);
+	actions.append(reset, removeBtn, go);
 	const details = el$1("div", "invite-details");
 	details.append(field("Character", charField.button), field("Voice", voiceSel), field("Delivery", modeSel));
 	const emojiField = el$1("div", "invite-field");
@@ -78611,6 +78622,8 @@ function setupInvite() {
 	const paintDelete = () => {
 		window.clearTimeout(armed);
 		armed = 0;
+		removeBtn.hidden = !editing;
+		if (editing) removeBtn.title = `Remove ${editing.name} from the session`;
 		const mine = presenterEdit ? null : savedNow();
 		del.hidden = !mine;
 		del.classList.remove("armed");
@@ -78807,6 +78820,18 @@ function setupInvite() {
 		presenterEdit = false;
 		expanded(null);
 	};
+	/** It leaves the session, from its chip's × or from its settings. */
+	const removeFromSession = (id) => {
+		if (editing?.id === id) close();
+		remove(id);
+		playChime("leave");
+	};
+	removeBtn.addEventListener("click", () => {
+		if (editing) {
+			removeFromSession(editing.id);
+			stripBtn.focus();
+		}
+	});
 	const inviters = [btn, stripBtn];
 	/** Which of the two Invite buttons has the popup open, or none. */
 	const expanded = (by) => {
@@ -78974,11 +78999,7 @@ function setupInvite() {
 			x.type = "button";
 			x.title = `Remove ${p.name} from the presentation`;
 			x.setAttribute("aria-label", x.title);
-			x.addEventListener("click", () => {
-				if (editing?.id === p.id) close();
-				remove(p.id);
-				playChime("leave");
-			});
+			x.addEventListener("click", () => removeFromSession(p.id));
 			c.append(m, x);
 			items.push(c);
 		}
@@ -79146,6 +79167,7 @@ function focusStatus(ctx) {
 		const code = ctx.runtime?.activeCode;
 		return {
 			focus: "Code",
+			read_only: "The lesson's own code, to read and run: nobody can type in it, so nothing in it changes. The learner writes only in Type Along.",
 			file: code?.path,
 			section: code?.section?.title,
 			running: code?.lines.slice(0, 6),
@@ -79166,6 +79188,16 @@ function focusStatus(ctx) {
 // src/live-voice/farewell.ts
 /** Only the automatic stop gets a spoken sign-off. */
 var SILENCE_END = "It ended by itself after two minutes of silence.";
+/** Why it ended, when that is a failure: neither the learner nor the silence ended it. What Google said of it, if anything,
+*  tells more than that the connection closed. */
+var failure = (reason, said = "") => !reason || reason === "It ended by itself after two minutes of silence." ? "" : said || reason;
+/** The message of an error event; '' for any other event. */
+function errorOf(event) {
+	if (event.event_type !== "error" && !event.event_type?.endsWith(".error")) return "";
+	const e = event.error;
+	const text = typeof e === "string" ? e : e?.message ?? event.message;
+	return typeof text === "string" && text.trim() ? text.trim() : "Google reported an error.";
+}
 var phrases = /* @__PURE__ */ new Map([
 	["Turkish", ["tr-TR", "Görüşürüz!"]],
 	["Türkçe", ["tr-TR", "Görüşürüz!"]],
@@ -79556,7 +79588,7 @@ var pictureTargets = [
 ];
 function pictureSource(target, graph, split) {
 	if (target === "typealong") return "Type Along · Full screen";
-	if (target === "code") return "Code";
+	if (target === "code") return "Code · read-only";
 	if (target === "notebook") return "Notebook";
 	if (target === "graph") return "Semantic graph";
 	if (!graph) return "Main viewport";
@@ -81135,6 +81167,10 @@ var GAP_MS = 300;
 var FIRST_MS = 5e3;
 /** Said just before the call, it was that sentence. */
 var JUST_MS = 2500;
+/** A remark nobody asked for is over after this pause, once it said something, and goes on no longer than so many characters. */
+var REMARK_GAP_MS = 600;
+var REMARK_MIN = 25;
+var REMARK_MAX = 220;
 /** After the result: its answer is waited for, no longer than this. */
 var TAIL_MS = 6e3;
 /** Quiet for this long without having told a step, it is not going to. */
@@ -81180,15 +81216,27 @@ var Hush = class {
 		this.began = 0;
 		this.ended = 0;
 		this.spoke = false;
+		this.remark = false;
 		this.kept = false;
 	}
 	get on() {
 		return !!this.began;
 	}
+	/** Something was shown to it that asks for no answer. Not while it talks, or owes the learner one. */
+	unasked(heard, now) {
+		if (this.on && !this.remark || heard.quietFor(now) < 900 || heard.learnerAt > heard.at) return;
+		this.end();
+		this.began = now;
+		this.remark = true;
+	}
+	/** It does something: what comes of it is heard. */
+	acts() {
+		if (this.remark) this.end();
+	}
 	begin(heard, now) {
 		this.began = now;
 		this.ended = 0;
-		this.silent = false;
+		this.silent = this.remark = false;
 		this.spoke = heard.quietFor(now) < JUST_MS;
 	}
 	/** The result is there. `kept`: another call must follow before there is anything to say. */
@@ -81200,17 +81248,23 @@ var Hush = class {
 	}
 	end() {
 		this.began = this.ended = 0;
-		this.silent = this.kept = false;
+		this.silent = this.kept = this.remark = false;
 	}
 	/** The learner spoke: they are answered aloud, and it gets a sentence again. */
 	learner(now) {
-		if (this.on) {
+		if (this.remark) this.end();
+		else if (this.on) {
 			this.began = now;
 			this.silent = this.spoke = false;
 		}
 	}
 	update(heard, now) {
 		if (!this.on) return;
+		if (this.remark) {
+			const said = heard.saidSince(this.began), quiet = heard.quietFor(now);
+			if (said >= REMARK_MIN && quiet >= REMARK_GAP_MS || said >= REMARK_MAX && quiet >= GAP_MS) this.silent = true;
+			return;
+		}
 		const gap = heard.quietFor(now) >= GAP_MS;
 		if (this.ended && (!this.kept && gap || now - this.ended > TAIL_MS)) {
 			this.end();
@@ -81249,6 +81303,59 @@ function listen(stream, heard) {
 		ctx.close().catch(() => {});
 	};
 }
+// src/live-voice/stuck.ts
+/**
+* The live model can fall into a loop: it says that it waits for a result, though no tool is running, over and over in
+* the same sentences, and no longer listens to the learner. Told by the repetition alone, in any language: nothing it
+* hears ends it, only a new connection does (button.ts).
+*/
+/** Sentences said longer ago than this don't count. */
+var WINDOW_MS = 12e4;
+/** Shorter ones ("Yes, exactly.") may well come again. */
+var MIN_WORDS = 3;
+/** What two tellings of a sentence have in common; '' for one too short to tell. */
+function sentenceKey(sentence) {
+	const words = sentence.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+	return words.length < MIN_WORDS ? "" : words.join(" ");
+}
+var sentences = (text) => text.match(/[^.!?…。！？]+[.!?…。！？]*\s*/gu) ?? [];
+var Stuck = class {
+	constructor() {
+		this.said = [];
+		this.open = "";
+		this.learnerAt = 0;
+		this.again = 0;
+	}
+	/** The learner may have asked to hear it once more. */
+	learner(now) {
+		this.learnerAt = now;
+		this.again = 0;
+	}
+	clear() {
+		this.said = [];
+		this.open = "";
+		this.again = 0;
+	}
+	/** More of the model's words, as they come. True once it goes round in circles: two sentences said again since the
+	*  learner last spoke, or one for the third time whatever they said. */
+	add(text, now) {
+		const parts = sentences(this.open + text);
+		this.open = /[.!?…。！？]\s*$/u.test(parts.at(-1) ?? "") ? "" : parts.pop() ?? "";
+		this.said = this.said.filter((s) => now - s.at < WINDOW_MS);
+		let stuck = false;
+		for (const key of parts.map(sentenceKey)) {
+			if (!key) continue;
+			const before = this.said.filter((s) => s.key === key);
+			if (before.some((s) => s.at > this.learnerAt)) this.again++;
+			if (this.again >= 2 || before.length >= 2) stuck = true;
+			this.said.push({
+				key,
+				at: now
+			});
+		}
+		return stuck;
+	}
+};
 // src/live-voice/view-watch.ts
 /**
 * When to send the live voice a new picture of the scene without being asked: as the session starts, and each time the
@@ -81368,6 +81475,11 @@ var ScreenRequest = class {
 	}
 };
 // src/live-voice/memory.ts
+/**
+* What was talked about with the live voice, per lesson, in this browser: the last turns word for word, and one short
+* summary of all before them, brought up to date by the server when enough new turns have gathered. The next session
+* is given both. The learner can read it in the live voice's menu, and delete it there.
+*/
 /** Turns kept word for word once older ones are summed up, and how many gather before that is worth a request. */
 var KEEP = 12;
 var FULL = 20;
@@ -81403,9 +81515,26 @@ function overdue(lines) {
 	return end;
 }
 var asText = (lines) => lines.map((l) => `${l.who}: ${l.text}`).join("\n");
+/** Without the sentences the model said more than once: talk of a wait, or a loop it was caught in. Given them again, it
+*  takes them up where it left off. */
+function withoutRepeats(lines) {
+	const count = /* @__PURE__ */ new Map();
+	const own = lines.filter((l) => l.who === "You");
+	for (const key of own.flatMap((l) => sentences(l.text)).map(sentenceKey)) if (key) count.set(key, (count.get(key) ?? 0) + 1);
+	const again = (s) => (count.get(sentenceKey(s)) ?? 0) > 1;
+	return lines.map((l) => {
+		if (l.who !== "You") return l;
+		const all = sentences(l.text), from = all.findIndex(again);
+		const kept = all.filter(again).length > 1 ? all.slice(0, from) : all.filter((s) => !again(s));
+		return {
+			...l,
+			text: kept.join("").trim()
+		};
+	}).filter((l) => l.text);
+}
 /** The last turns for a new session, without what was said as another character: given that, it goes on in its manner. */
 function recent(lines, character) {
-	return asText(lines.filter((l) => l.who !== "You" || (l.as ?? "") === character)).slice(-6e3);
+	return asText(withoutRepeats(lines).filter((l) => l.who !== "You" || (l.as ?? "") === character)).slice(-6e3);
 }
 function loadMemory(lesson) {
 	try {
@@ -81437,7 +81566,7 @@ function foldMemory(lesson, summarise) {
 		for (let m = loadMemory(lesson); m; m = loadMemory(lesson)) {
 			const n = overdue(m.lines);
 			if (!n) return;
-			const summary = await summarise(m.summary, asText(m.lines.slice(0, n)).slice(0, CHUNK_MAX));
+			const summary = await summarise(m.summary, asText(withoutRepeats(m.lines.slice(0, n))).slice(0, CHUNK_MAX));
 			const now = loadMemory(lesson);
 			if (now?.id !== m.id || now.summary !== m.summary || !summary) return;
 			saveMemory(lesson, {
@@ -81500,6 +81629,11 @@ var Transcript = class {
 			if (l.who === "You") l.early = l.text.length;
 		}
 	}
+	/** A tool's result is there: what was said while it ran was talk of the wait. */
+	result() {
+		this.guessed();
+		this.version++;
+	}
 	clear() {
 		this.lines = [];
 	}
@@ -81529,7 +81663,7 @@ var Transcript = class {
 	}
 	/** The end of it, as far back as fits, without what was said as another character: given that, it goes on in its manner. */
 	tail() {
-		const text = asText(this.all().filter((l) => l.who !== "You" || (l.as ?? "") === this.character));
+		const text = asText(withoutRepeats(this.all()).filter((l) => l.who !== "You" || (l.as ?? "") === this.character));
 		return text.length <= MAX ? text : text.slice(-6e3);
 	}
 };
@@ -81611,6 +81745,10 @@ function setupLiveVoice() {
 	(document.getElementById("session-invite-btn") ?? strip).after(chip);
 	const body = el("div", "live-main");
 	const status = el("div", "live-status");
+	/** What went wrong, above everything else, until the next call. */
+	const problem = el("div", "live-error");
+	problem.setAttribute("role", "alert");
+	problem.hidden = true;
 	const field = el("label", "invite-field"), select = el("select", "");
 	select.append(...voices.map((v) => new Option(v, v)));
 	field.append(el("span", "invite-label", "Voice"), select);
@@ -81677,7 +81815,7 @@ function setupLiveVoice() {
 		told,
 		past
 	]) d.addEventListener("toggle", paintWide);
-	body.append(status, charRow, field, show, talk, past, told, actions);
+	body.append(problem, status, charRow, field, show, talk, past, told, actions);
 	const shut = el("button", "plan-head-btn");
 	shut.type = "button";
 	shut.title = "Close (Esc)";
@@ -81729,6 +81867,7 @@ function setupLiveVoice() {
 	/** What is heard of the model, and its talk in a long wait silenced (pace.ts). */
 	let heard = new Heard(), stopListening = () => {};
 	const hush = new Hush();
+	const stuck = new Stuck();
 	const setLoud = () => {
 		client.setVolume(floor.taken || handedOff || hush.silent ? 0 : 1);
 	};
@@ -81973,6 +82112,8 @@ function setupLiveVoice() {
 		}, GREETING_MS);
 	}
 	const toolCalls = /* @__PURE__ */ new Map();
+	/** Those that wait for the chat's answer. */
+	const chatCalls = /* @__PURE__ */ new Set();
 	let count = 0;
 	const history = el("button", "participant-mute", "☷");
 	history.type = "button";
@@ -82092,14 +82233,23 @@ function setupLiveVoice() {
 				const id = String(event.call_id);
 				toolCalls.get(id)?.(event.is_error ? "Error" : "Returned", event.result);
 				toolCalls.delete(id);
+				if (chatCalls.delete(id)) transcript.result();
 			}
 			return;
 		}
 		if (isToolCall(event)) {
 			beginCall(event);
+			if (event.name === "send_to_chat") chatCalls.add(event.call_id);
 			playChime("liveTool");
+			hush.acts();
+			setLoud();
 		}
 		const type = event.event_type ?? "";
+		const wrong = errorOf(event);
+		if (wrong) {
+			serverError = wrong;
+			showProblem(wrong);
+		}
 		if (type === "media.standby" || type === "media.active") {
 			asleep = type === "media.standby";
 			if (asleep) speaking = false;
@@ -82109,17 +82259,19 @@ function setupLiveVoice() {
 			speaking = type.endsWith("start");
 			paint();
 		}
-		if (type.startsWith("output.") || type === "function_call") silence.broken(Date.now());
+		if (type.startsWith("output.") && !hush.silent || type === "function_call") silence.broken(Date.now());
 		const unsaid = hush.silent && type === "output.transcript.delta" && transcript.isModel(event);
 		const learner = unsaid ? void 0 : transcript.add(event);
 		if (learner) {
 			heard.learnerAt = Date.now();
+			stuck.learner(Date.now());
 			hush.learner(Date.now());
 			setLoud();
 		}
 		if (type === "output.transcript.delta" && transcript.isModel(event)) {
 			wordAt = Date.now();
 			if (!unsaid) heard.said(String(event.text ?? ""), wordAt);
+			if (state === "live" && !toolCalls.size && stuck.add(String(event.text ?? ""), wordAt)) unstick();
 		}
 		if (event.event_type === "function_call" && event.name === "send_to_chat") {
 			clearTimeout(greetingTimer);
@@ -82134,14 +82286,29 @@ function setupLiveVoice() {
 			if (asked) asked.at = 0;
 		} else if (learner && state === "live" && !muted && !floor.taken) screenRequest.update(learner);
 	}
+	/** What Google said went wrong in this session. */
+	let serverError = "";
+	/** An error is heard, and read at the top of the popup, which opens for it. */
+	function showProblem(text) {
+		if (problem.hidden || problem.textContent !== text) playChime("liveError");
+		problem.textContent = text;
+		problem.hidden = false;
+		open(state === "idle" ? "No call is on." : void 0);
+		body.scrollTop = 0;
+	}
 	function onState(next, reason) {
 		const was = state;
 		state = next;
+		if (next === "connecting") {
+			serverError = "";
+			problem.hidden = true;
+		}
 		if (state !== "live") readback.finish();
 		if (state === "idle") {
 			callOver();
 			for (const update of toolCalls.values()) update("Interrupted");
 			toolCalls.clear();
+			chatCalls.clear();
 		}
 		setLiveVoiceName(next === "live" ? requestedVoice : "", next === "live" ? requestedCharacter : "");
 		clearInterval(ticking);
@@ -82161,6 +82328,7 @@ function setupLiveVoice() {
 			receipt = new PictureReceipt();
 			nextFrameAt = autoAfter = 0;
 			codeEntered = false;
+			stuck.clear();
 			unheard.clear();
 			wordAt = 0;
 			asked = null;
@@ -82191,10 +82359,12 @@ function setupLiveVoice() {
 				talkVersion = transcript.version;
 				savedVersion = transcript.version;
 				foldMemory(lesson, summarise).then(showPast);
-				if (was !== "connecting") signOff(reason, getLanguage(), () => {
+				const failed = failure(reason, serverError);
+				if (!failed && was !== "connecting") signOff(reason, getLanguage(), () => {
 					if (state === "idle") playChime("liveEnd");
 				});
-				if (reason) open(reason);
+				if (failed) showProblem(failed);
+				else if (reason) open(reason);
 				else if (!pop.hidden) status.textContent = "The call ended.";
 			}
 		}
@@ -82213,6 +82383,7 @@ function setupLiveVoice() {
 	let codeEntered = false;
 	window.addEventListener("algebench:codeentered", () => {
 		codeEntered = state === "live";
+		if (codeEntered) hush.unasked(heard, Date.now());
 	});
 	let pending = null;
 	/** The part the last picture showed, if not the whole: a closer look goes on inside it. */
@@ -82401,6 +82572,15 @@ function setupLiveVoice() {
 		for (const [name, run] of Object.entries(tools)) if (name in SLOW) tools[name] = paced(name, run);
 		client.start();
 	}
+	/** It repeats itself and hears nobody: a new connection, given the conversation without the loop, goes on from here. */
+	function unstick() {
+		stuck.clear();
+		if (changing) return;
+		client.setVolume(0);
+		reconnect().then(() => {
+			showNote("It was going in circles: reconnected");
+		});
+	}
 	async function changeVoice() {
 		try {
 			localStorage.setItem(VOICE_KEY, select.value);
@@ -82409,6 +82589,9 @@ function setupLiveVoice() {
 			paint();
 			return;
 		}
+		await reconnect();
+	}
+	async function reconnect() {
 		changing = true;
 		await client.stop();
 		if (changing) start();

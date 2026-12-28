@@ -62,7 +62,7 @@ export type PictureTarget = typeof pictureTargets[number];
 
 export function pictureSource(target: PictureTarget, graph: boolean, split: boolean): string {
     if (target === 'typealong') return 'Type Along · Full screen';
-    if (target === 'code') return 'Code';
+    if (target === 'code') return 'Code · read-only';
     if (target === 'notebook') return 'Notebook';
     if (target === 'graph') return 'Semantic graph';
     if (!graph) return 'Main viewport';

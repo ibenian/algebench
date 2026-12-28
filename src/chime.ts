@@ -10,6 +10,7 @@
  * - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
  *   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
  * - liveStart / liveEnd: the live voice's (live-voice/button.ts), three notes up as it connects and down as it ends.
+ *   liveError: two low notes, the second a tritone down: it broke off, or never began.
  *   liveOpen: one very soft note in a long silence, the session is still open.
  */
 
@@ -42,6 +43,8 @@ const CUES = {
     /** C5, E5, G5, and back down: a line opening, a line closing. */
     liveStart: {notes: [523.3, 659.3, 784], step: 0.1, ring: 0.36, wave: 'triangle', peak: 0.14},
     liveEnd: {notes: [784, 659.3, 523.3], step: 0.1, ring: 0.36, wave: 'triangle', peak: 0.14},
+    /** B4, F4: unlike the end's three, so a failure is not heard as a goodbye. */
+    liveError: {notes: [493.9, 349.2], step: 0.18, ring: 0.4, wave: 'triangle', peak: 0.2},
     /** A short, quiet tick when the live voice calls a tool. */
     liveTool: {notes: [1250], step: 0, attack: 0.005, ring: 0.18, wave: 'sine', peak: 0.07},
     /** One low E5: barely there. */

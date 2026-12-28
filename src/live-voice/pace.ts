@@ -15,6 +15,8 @@ const GAP_MS = 300;
 const FIRST_MS = 5_000;
 /** Said just before the call, it was that sentence. */
 const JUST_MS = 2_500;
+/** A remark nobody asked for is over after this pause, once it said something, and goes on no longer than so many characters. */
+const REMARK_GAP_MS = 600, REMARK_MIN = 25, REMARK_MAX = 220;
 /** After the result: its answer is waited for, no longer than this. */
 const TAIL_MS = 6_000;
 /** Quiet for this long without having told a step, it is not going to. */
@@ -52,21 +54,36 @@ export class Hush {
     private began = 0;
     private ended = 0;
     private spoke = false;
+    /** Not a tool's wait: the model was shown something unasked, and a sentence about it is enough. */
+    private remark = false;
     get on(): boolean { return !!this.began; }
 
+    /** Something was shown to it that asks for no answer. Not while it talks, or owes the learner one. */
+    unasked(heard: Heard, now: number): void {
+        if ((this.on && !this.remark) || heard.quietFor(now) < DONE_MS || heard.learnerAt > heard.at) return;
+        this.end(); this.began = now; this.remark = true;
+    }
+    /** It does something: what comes of it is heard. */
+    acts(): void { if (this.remark) this.end(); }
+
     begin(heard: Heard, now: number): void {
-        this.began = now; this.ended = 0; this.silent = false;
+        this.began = now; this.ended = 0; this.silent = this.remark = false;
         this.spoke = heard.quietFor(now) < JUST_MS;
     }
     /** The result is there. `kept`: another call must follow before there is anything to say. */
     result(now: number, kept = false): void { if (this.on) { this.ended = now; this.kept = kept; } }
     private kept = false;
-    end(): void { this.began = this.ended = 0; this.silent = this.kept = false; }
+    end(): void { this.began = this.ended = 0; this.silent = this.kept = this.remark = false; }
     /** The learner spoke: they are answered aloud, and it gets a sentence again. */
-    learner(now: number): void { if (this.on) { this.began = now; this.silent = this.spoke = false; } }
+    learner(now: number): void { if (this.remark) this.end(); else if (this.on) { this.began = now; this.silent = this.spoke = false; } }
 
     update(heard: Heard, now: number): void {
         if (!this.on) return;
+        if (this.remark) {
+            const said = heard.saidSince(this.began), quiet = heard.quietFor(now);
+            if ((said >= REMARK_MIN && quiet >= REMARK_GAP_MS) || (said >= REMARK_MAX && quiet >= GAP_MS)) this.silent = true;
+            return;
+        }
         const gap = heard.quietFor(now) >= GAP_MS;
         if (this.ended && ((!this.kept && gap) || now - this.ended > TAIL_MS)) { this.end(); return; }
         if (heard.at > this.began) this.spoke = true;

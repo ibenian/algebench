@@ -76,3 +76,22 @@ test('a step it stays quiet about is not told, unless the learner spoke', async 
     h.learnerAt = Date.now();
     assert.equal(await untilTold(h, from, 'The window covers t now.'), true);
 });
+
+test('about what it was shown unasked one sentence is heard, until the learner speaks or it acts', () => {
+    const h = new Heard(), hush = new Hush();
+    hush.unasked(h, 10_000);
+    talk(h, 11_000, 11_300, hush); h.said('Hm,', 11_300);
+    hush.update(h, 12_000);
+    assert.equal(hush.silent, false, 'a lone word is not it');
+    talk(h, 12_100, 14_000, hush); h.said('that one is off by one there.', 14_000);
+    hush.update(h, 14_700);
+    assert.equal(hush.silent, true);
+    talk(h, 15_000, 40_000, hush);
+    assert.equal(hush.silent, true);
+    hush.learner(40_100);
+    assert.equal(hush.on, false);
+    // While it still owes the learner an answer, that is not cut.
+    h.learnerAt = 41_000;
+    hush.unasked(h, 42_000);
+    assert.equal(hush.on, false);
+});

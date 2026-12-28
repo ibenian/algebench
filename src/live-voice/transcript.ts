@@ -2,7 +2,7 @@
  * The conversation's words, from the session's transcript events, and what was done in it: a change of voice, which needs
  * a new session, goes on from where it was, and the next conversation remembers it (memory.ts).
  */
-import { asText, turns, type MemoryLine } from '/live-voice/memory.js';
+import { asText, turns, withoutRepeats, type MemoryLine } from '/live-voice/memory.js';
 import type { LiveEvent } from '/live-voice/tool-calls.js';
 
 const MAX = 6_000;   // the server's limit (AppSessionRequest.earlier)
@@ -38,6 +38,9 @@ export class Transcript {
         }
     }
 
+    /** A tool's result is there: what was said while it ran was talk of the wait. */
+    result(): void { this.guessed(); this.version++; }
+
     clear(): void { this.lines = []; }
 
     /** Whether this event is about the model's own words. */
@@ -52,7 +55,7 @@ export class Transcript {
 
     /** The end of it, as far back as fits, without what was said as another character: given that, it goes on in its manner. */
     tail(): string {
-        const text = asText(this.all().filter(l => l.who !== 'You' || (l.as ?? '') === this.character));
+        const text = asText(withoutRepeats(this.all()).filter(l => l.who !== 'You' || (l.as ?? '') === this.character));
         return text.length <= MAX ? text : text.slice(-MAX);
     }
 }

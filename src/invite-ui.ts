@@ -160,9 +160,11 @@ export function setupInvite(): void {
     // One of the learner's own, deleted for good: asked for a second click.
     const del = el('button', 'invite-delete');del.type = 'button';del.id = 'invite-delete';
     const go = el('button', 'invite-go', 'Invite');go.type = 'button';
+    // The participant being edited leaves the session, as with the × on its chip.
+    const removeBtn = el('button', 'invite-remove', 'Remove');removeBtn.type = 'button';
     const full = el('div', 'invite-full', `The session is full (${MAX_PARTICIPANTS} participants).`);
     const status = el('div', 'invite-status');
-    const actions = el('div', 'invite-actions');actions.append(reset, go);
+    const actions = el('div', 'invite-actions');actions.append(reset, removeBtn, go);
     const details = el('div', 'invite-details');
     details.append(field('Character', charField.button), field('Voice', voiceSel), field('Delivery', modeSel));
     const emojiField = el('div', 'invite-field');emojiField.append(el('span', 'invite-label', 'Emoji'), picker.el);
@@ -268,6 +270,8 @@ export function setupInvite(): void {
     let armed = 0;
     const paintDelete = () => {
         window.clearTimeout(armed);armed = 0;
+        removeBtn.hidden = !editing;
+        if (editing) removeBtn.title = `Remove ${editing.name} from the session`;
         const mine = presenterEdit ? null : savedNow();
         del.hidden = !mine;del.classList.remove('armed');
         del.textContent = 'Delete from your own';
@@ -376,6 +380,9 @@ export function setupInvite(): void {
         if (!editing && !presenterEdit && role()?.custom && !savedNow()) draft = {...config(), name: nameIn.value, emoji};
         picker.close();charField.close();paintDelete();pop.hidden = true;editing = null;presenterEdit = false;expanded(null);
     };
+    /** It leaves the session, from its chip's × or from its settings. */
+    const removeFromSession = (id: string) => { if (editing?.id === id) close();remove(id);playChime('leave'); };
+    removeBtn.addEventListener('click', () => { if (editing) { removeFromSession(editing.id);stripBtn.focus(); } });
     const inviters = [btn, stripBtn];
     /** Which of the two Invite buttons has the popup open, or none. */
     const expanded = (by: HTMLElement | null) => { for (const b of inviters) b.setAttribute('aria-expanded', String(b === by)); };
@@ -491,7 +498,7 @@ export function setupInvite(): void {
             name.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault();edit(); } });
             const x = el('button', 'participant-remove', '×');x.type = 'button';
             x.title = `Remove ${p.name} from the presentation`;x.setAttribute('aria-label', x.title);
-            x.addEventListener('click', () => { if (editing?.id === p.id) close();remove(p.id);playChime('leave'); });
+            x.addEventListener('click', () => removeFromSession(p.id));
             c.append(m, x);
             items.push(c);
         }

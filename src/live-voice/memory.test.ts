@@ -59,3 +59,9 @@ test('what is stored and unreadable is ignored', () => {
     store.set('algebench.liveMemory.l', '{');
     assert.equal(loadMemory('l'), null);
 });
+
+test('a loop the model was caught in is not handed on', () => {
+    const loop = 'Kontrolün onaylanmasını bekliyorum... Yanıt için haber bekliyorum... ';
+    const lines: MemoryLine[] = [{ who: 'You', text: `Listeyi ekledin, gayet iyi. ${loop}Az kaldı, bitiyor... ${loop}Az` }, { who: 'Learner', text: 'Tamam.' }, { who: 'You', text: loop }];
+    assert.equal(recent(lines, ''), 'You: Listeyi ekledin, gayet iyi.\nLearner: Tamam.');
+});

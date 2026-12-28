@@ -87,7 +87,7 @@ export function focusStatus(ctx: AlgeBenchChatContext): Record<string, unknown> 
     }
     if (area === 'code') {
         const code = ctx.runtime?.activeCode;
-        return { focus: 'Code', file: code?.path, section: code?.section?.title, running: code?.lines.slice(0, 6),
+        return { focus: 'Code', read_only: 'The lesson\'s own code, to read and run: nobody can type in it, so nothing in it changes. The learner writes only in Type Along.', file: code?.path, section: code?.section?.title, running: code?.lines.slice(0, 6),
             selected_lines: Array.from(document.querySelectorAll<HTMLElement>('#dock-tab-code .code-line.selected'), e => e.dataset.line).slice(0, 30) };
     }
     if (area === 'graph') {

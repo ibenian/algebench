@@ -220,6 +220,19 @@ ten sessions of about 40 seconds, five English and five Turkish. Small numbers, 
 - **Closing the tab** sends the end message, but whether Google stops billing at once is still unknown: its API does not
   report the state of a live session.
 
+## Errors
+
+A call that cannot start, breaks off, or gets an error event from Google plays its own tone (`liveError`), and the popup
+opens with the message in a red box at the top, until the next call. An end by the learner or by the silence is none.
+
+## Going in circles
+
+The model can get caught saying that it waits for a result, though no tool runs, in the same sentences over and over, deaf
+to the learner. `src/live-voice/stuck.ts` tells it by the repetition alone, in any language, and the page then connects
+anew, as for a change of voice. Repeated sentences, and what was said while a tool ran, are left out of what the next
+session is given: read there, they start the loop again. After Enter in Type Along one sentence is heard
+(`Hush.unasked`), and the rest until the learner speaks or the model uses a tool is not.
+
 ## Solo
 
 The Solo button on the voice's chip, there while a call is on, makes the live voice the only one taking part. The presenter and the invited participants count as muted

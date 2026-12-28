@@ -7808,6 +7808,9 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .emoji-cell.on { border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
 .emoji-none { grid-column: 1 / -1; padding: 12px; text-align: center; opacity: .6; }
 .invite-go { padding: 5px 14px; border-radius: 8px; border: 1px solid var(--accent-color); background: color-mix(in srgb, var(--accent-color) 75%, transparent); color: #fff; font-weight: 700; font-size: 0.78em; cursor: pointer; }
+.invite-remove { padding: 5px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, #ff8a7a 60%, transparent); background: none; color: #ff8a7a; font-weight: 700; font-size: 0.78em; cursor: pointer; }
+.invite-remove:hover { background: color-mix(in srgb, #ff8a7a 16%, transparent); }
+.invite-remove[hidden] { display: none; }
 .invite-go:disabled { opacity: .45; cursor: not-allowed; }
 .invite-full, .invite-status { font-size: 0.72em; opacity: .75; }
 .invite-full[hidden], .invite-status:empty { display: none; }
@@ -8484,6 +8487,9 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .live-told pre { margin: 4px 0; padding: 8px; font: 11px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--text-color) 6%, transparent); border-radius: 7px; user-select: text; }
 .live-told > .invite-go { margin-top: 2px; }
 .live-popover .live-status { font-size: 0.78em; line-height: 1.4; }
+.live-popover .live-error { padding: 8px 10px; border: 1px solid #ff5a4e; border-left-width: 4px; border-radius: 7px; background: color-mix(in srgb, #ff5a4e 16%, transparent);
+  font-size: 0.82em; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; user-select: text; }
+.live-popover .live-error::before { content: '⚠ '; }
 .live-popover .live-end { border-color: #ff5a4e; background: color-mix(in srgb, #ff5a4e 18%, transparent); }
 
 /* Keep the mode pair together and wrap the realistic tools as a group. */
