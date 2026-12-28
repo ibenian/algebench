@@ -189,6 +189,15 @@ export function voiceRoster() {
     }));
 }
 
+/** The learner turned the live voice's sound off, for this call: it listens and works on, and its words are only written. */
+let liveOff = false;
+export const liveSoundOff = (): boolean => liveOff;
+export function setLiveSoundOff(off: boolean): void {
+    if (liveOff === off) return;
+    liveOff = off;
+    changed();
+}
+
 /** What the live voice reads of it. */
 export const SOLO_TOLD = 'on: you are the only one taking part. The chat, the coach and everyone else are off';
 
@@ -199,6 +208,7 @@ export function voiceStatus({ waiting, muted, asleep, speaking }: {
     const others = voiceRoster();
     const status = waiting ? 'waiting' : asleep ? 'standby' : speaking ? 'speaking' : muted ? 'idle' : 'listening';
     const live = connectedVoice ? { name: liveVoiceName(), voice: connectedVoice, role: 'live_voice', status,
+        ...(liveOff ? { sound_off: 'the learner turned your sound off: they read your words in the popup, and do not hear them' } : {}),
         microphone_muted: muted, listening_enabled: !muted && !waiting } : null;
     return { your_name: liveVoiceName(), live, others, ...(solo ? { solo: SOLO_TOLD } : {}),
         speaking_now: live?.status === 'speaking' ? live.name : others.find(p => p.status === 'speaking')?.name ?? 'nobody' };
@@ -308,7 +318,7 @@ export function setMuted(id: string, muted: boolean): void {
 export const presenterMuted = () => presenterOff || solo;
 
 /** Check after resolving a stand-in, so muting the presenter leaves guest voices alone. */
-export const presenterSpeechMuted = (speaker?: string) => solo ? speaker !== 'live' : presenterOff && (!speaker || speaker === 'presenter');
+export const presenterSpeechMuted = (speaker?: string) => speaker === 'live' && liveOff ? true : solo ? speaker !== 'live' : presenterOff && (!speaker || speaker === 'presenter');
 
 /** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
 export function setPresenterMuted(muted: boolean): void {

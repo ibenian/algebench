@@ -302,6 +302,9 @@ test('solo: the live voice alone, and everyone as they were afterwards', async (
     assert.ok(P.presenterSpeechMuted(a.id));
     // The learner's words read out for them, and an animation's steps, are the live voice's.
     assert.equal(P.presenterSpeechMuted('live'), false);
+    P.setLiveSoundOff(true);
+    assert.equal(P.presenterSpeechMuted('live'), true, 'its sound turned off, what the app reads in its voice is too');
+    P.setLiveSoundOff(false);
     assert.equal(P.soloVoice()?.voice, 'Puck');
     assert.throws(() => addressedMessage('Presenter', 'Hello'), /muted/);
     // Someone who joins meanwhile, or a reload, keeps their own mute only.

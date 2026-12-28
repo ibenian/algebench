@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as PLAY_ICON, B as WINDOW_DOCK_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, H as WINDOW_FULLSCREEN_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON$1, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_POPUP_ICON, V as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as WINDOW_CLOSE_ICON } from "./theme.js";
+import { A as PLAY_ICON, B as VOICE_OFF_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, G as WINDOW_POPUP_ICON, H as WINDOW_DOCK_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_EXIT_FULLSCREEN_ICON, V as WINDOW_CLOSE_ICON, W as WINDOW_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as VOICE_ICON } from "./theme.js";
 import { a as setRecordMic, i as recordsMic, n as isToolCall, o as startRecordingAudio, r as parseArgs, t as LiveClient } from "./live-client.js";
 // \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
@@ -37713,7 +37713,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	x.title = "Close the animation";
 	x.setAttribute("aria-label", x.title);
 	const playBtn = barButton("sv-anim-play sv-anim-filled", PLAY_ICON, "Play");
-	const voice = barButton("sv-anim-voice sv-anim-filled", SPEAKER_ICON$1, "");
+	const voice = barButton("sv-anim-voice sv-anim-filled", SPEAKER_ICON, "");
 	const marks = keyPositions(plan);
 	const seekWrap = document.createElement("span");
 	seekWrap.className = "sv-pinned sv-anim-seek";
@@ -49351,6 +49351,14 @@ function voiceRoster() {
 		status: current === p.id ? "mode" in p && p.mode === "silent" ? "text_only" : "speaking" : p.muted ? "muted" : "mode" in p && p.mode === "silent" ? "text_only" : "idle"
 	}));
 }
+/** The learner turned the live voice's sound off, for this call: it listens and works on, and its words are only written. */
+var liveOff = false;
+var liveSoundOff = () => liveOff;
+function setLiveSoundOff(off) {
+	if (liveOff === off) return;
+	liveOff = off;
+	changed();
+}
 /** What the live voice reads of it. */
 var SOLO_TOLD = "on: you are the only one taking part. The chat, the coach and everyone else are off";
 /** Snapshot on demand. Muting the microphone does not mute the assistant's output. */
@@ -49362,6 +49370,7 @@ function voiceStatus({ waiting, muted, asleep, speaking }) {
 		voice: connectedVoice,
 		role: "live_voice",
 		status,
+		...liveOff ? { sound_off: "the learner turned your sound off: they read your words in the popup, and do not hear them" } : {},
 		microphone_muted: muted,
 		listening_enabled: !muted && !waiting
 	} : null;
@@ -49493,7 +49502,7 @@ function setMuted(id, muted) {
 /** Whether the learner muted the presenter's own voice. */
 var presenterMuted = () => presenterOff || solo;
 /** Check after resolving a stand-in, so muting the presenter leaves guest voices alone. */
-var presenterSpeechMuted = (speaker) => solo ? speaker !== "live" : presenterOff && (!speaker || speaker === "presenter");
+var presenterSpeechMuted = (speaker) => speaker === "live" && liveOff ? true : solo ? speaker !== "live" : presenterOff && (!speaker || speaker === "presenter");
 /** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
 function setPresenterMuted(muted) {
 	if (presenterOff === muted) return;
@@ -78240,8 +78249,6 @@ function createParticipantStore(factory = globalThis.indexedDB) {
 * them is remembered for that role (participants.ts). A custom participant is kept once invited (participant-store.ts)
 * and offered beside the roles from then on, until the learner deletes it here; each session still invites its own.
 */
-var SPEAKER_ICON = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z\"/></svg>";
-var MUTED_ICON = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z\"/><path d=\"M10.5 5.5l4 5m0-5l-4 5\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\"/></svg>";
 var MODES = [
 	["read", "Read"],
 	["perform", "Perform"],
@@ -79011,7 +79018,7 @@ function setupInvite() {
 		const m = el$1("button", "participant-mute");
 		m.type = "button";
 		m.setAttribute("aria-pressed", String(muted));
-		m.innerHTML = muted ? MUTED_ICON : SPEAKER_ICON;
+		m.innerHTML = muted ? VOICE_OFF_ICON : VOICE_ICON;
 		m.title = `${muted ? "Unmute" : "Mute"} ${who}: ${then}`;
 		m.setAttribute("aria-label", m.title);
 		m.addEventListener("click", toggle);
@@ -81758,13 +81765,14 @@ function setupLiveVoice() {
 	const note = el("span", "live-note");
 	note.setAttribute("role", "status");
 	const mute = el("button", "participant-mute"), end = el("button", "participant-remove", "×");
-	mute.type = end.type = "button";
+	const sound = el("button", "participant-mute");
+	mute.type = end.type = sound.type = "button";
 	end.title = "End the live voice";
 	end.setAttribute("aria-label", end.title);
 	const solo = el("button", "live-solo", "Solo");
 	solo.type = "button";
 	const dot = el("span", "participant-dot");
-	chip.append(dot, name, note, solo, mute, end);
+	chip.append(dot, name, note, solo, sound, mute, end);
 	(document.getElementById("session-invite-btn") ?? strip).after(chip);
 	const body = el("div", "live-main");
 	const status = el("div", "live-status");
@@ -81895,11 +81903,11 @@ function setupLiveVoice() {
 	/** What it says now is not for the learner's ears. */
 	const unheardNow = () => hush.silent || stopped.on;
 	const setLoud = () => {
-		client.setVolume(floor.taken || handedOff || unheardNow() ? 0 : 1);
+		client.setVolume(floor.taken || handedOff || unheardNow() || liveSoundOff() ? 0 : 1);
 	};
 	const STOPPED = "The learner stopped you with a click. Nothing you say is heard until they speak: say nothing, and wait for them.";
 	/** From the sound itself: the events don't say when it stops. */
-	const sounding = () => state === "live" && !floor.taken && !handedOff && !unheardNow() && heard.quietFor(Date.now()) < SOUND_MS;
+	const sounding = () => state === "live" && !floor.taken && !handedOff && !unheardNow() && !liveSoundOff() && heard.quietFor(Date.now()) < SOUND_MS;
 	/** More is to be told after this step. */
 	const stepping = () => !!ownOpen() || codeStepsOpen();
 	/** Tools that take long, by the action that does. */
@@ -82369,7 +82377,10 @@ function setupLiveVoice() {
 			queued = false;
 			pending = zoomed = null;
 			floor = new Floor();
-			if (!changing) muted = false;
+			if (!changing) {
+				muted = false;
+				setLiveSoundOff(false);
+			}
 			client.setMuted(muted);
 			resumeLive();
 			asleep = speaking = changing = false;
@@ -82382,7 +82393,9 @@ function setupLiveVoice() {
 			asleep = speaking = false;
 			if (was !== "ending") changing = false;
 			if (!changing) {
+				const silent = liveSoundOff();
 				muted = false;
+				setLiveSoundOff(false);
 				setSolo(false);
 				calls.end(reason);
 				endOwn(false);
@@ -82394,7 +82407,7 @@ function setupLiveVoice() {
 				savedVersion = transcript.version;
 				foldMemory(lesson, summarise).then(showPast);
 				const failed = failure(reason, serverError);
-				if (!failed && was !== "connecting") signOff(reason, getLanguage(), () => {
+				if (!failed && was !== "connecting") signOff(silent ? "" : reason, getLanguage(), () => {
 					if (state === "idle") playChime("liveEnd");
 				});
 				if (failed) showProblem(failed);
@@ -82651,11 +82664,11 @@ function setupLiveVoice() {
 		dot.title = talking ? "Stop speaking" : "";
 		dot.setAttribute("role", talking ? "button" : "presentation");
 		dot.setAttribute("aria-label", dot.title);
-		chip.classList.toggle("muted", muted);
+		chip.classList.toggle("muted", on && liveSoundOff());
 		const busy = changing ? "Changing voice…" : state === "connecting" ? "Connecting…" : "Ending…";
 		const label = !on ? changing ? busy : `${characterName()} · Talk live` : state === "live" ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${waiting ? " · waiting" : ""}` : busy;
 		if (name.textContent !== label) name.textContent = label;
-		const doing = waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : stopped.on ? "Stopped: speak to go on" : talking ? "Speaking" : "Listening";
+		const doing = waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : stopped.on ? "Stopped: speak to go on" : talking ? "Speaking" : liveSoundOff() ? "Listening; its voice is muted" : "Listening";
 		if (state === "live" && side.hidden) {
 			side.hidden = false;
 			paintWide();
@@ -82664,7 +82677,14 @@ function setupLiveVoice() {
 		if (sideState.textContent !== now) sideState.textContent = now;
 		sideState.dataset.state = state;
 		chip.title = !on ? "Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting." : `${doing} · press to change the voice or character`;
-		solo.hidden = mute.hidden = state !== "live";
+		solo.hidden = mute.hidden = sound.hidden = state !== "live";
+		const off = liveSoundOff();
+		if (sound.getAttribute("aria-pressed") !== String(off)) {
+			sound.innerHTML = off ? VOICE_OFF_ICON : VOICE_ICON;
+			sound.title = off ? "Unmute the live voice" : "Mute the live voice: it goes on listening, and its words are in the conversation. Signal sounds stay on";
+			sound.setAttribute("aria-label", sound.title);
+			sound.setAttribute("aria-pressed", String(off));
+		}
 		solo.setAttribute("aria-pressed", String(soloOn()));
 		solo.title = soloOn() ? "Solo is on: only the live voice takes part. Click to bring the others back" : "Solo: the live voice alone. Everyone else is muted, and the chat and the coach write nothing";
 		end.hidden = !on;
@@ -82697,7 +82717,7 @@ function setupLiveVoice() {
 		const box = pop.getBoundingClientRect(), room = panel.getCorner().includes("bottom") ? box.bottom : innerHeight - box.top;
 		const sized = !!pop.style.height, atEnd = talkList.scrollHeight - talkList.scrollTop - talkList.clientHeight < 40;
 		pop.style.maxHeight = `${Math.max(120, Math.round(Math.min(room - 8, sized ? Infinity : innerHeight * .7)))}px`;
-		const rest = actions.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 12 - talkList.offsetHeight;
+		const rest = told.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 8 + actions.offsetHeight + 12 - talkList.offsetHeight;
 		talkList.style.maxHeight = sized ? `${Math.max(120, Math.round(body.clientHeight - rest))}px` : "";
 		if (atEnd) talkList.scrollTop = talkList.scrollHeight;
 	}
@@ -82751,6 +82771,12 @@ function setupLiveVoice() {
 		e.stopPropagation();
 		muted = !muted;
 		client.setMuted(muted);
+		paint();
+	});
+	sound.addEventListener("click", (e) => {
+		e.stopPropagation();
+		setLiveSoundOff(!liveSoundOff());
+		setLoud();
 		paint();
 	});
 	solo.addEventListener("click", (e) => {

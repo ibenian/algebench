@@ -9,7 +9,7 @@
  * them is remembered for that role (participants.ts). A custom participant is kept once invited (participant-store.ts)
  * and offered beside the roles from then on, until the learner deletes it here; each session still invites its own.
  */
-import { INVITE_ICON } from '/icons.js';
+import { INVITE_ICON, VOICE_OFF_ICON, VOICE_ICON } from '/icons.js';
 import { invokeExpert } from '/expert-client.js';
 import { presenting } from '/presenter.js';
 import { playChime } from '/chime.js';
@@ -17,8 +17,6 @@ import { emojiPicker } from '/emoji-picker.js';
 import { createParticipantStore, newSavedId, type SavedParticipant } from '/participant-store.js';
 import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, freeName, liveContext, nameTaken, otherRoles, roleName, invite, isDefault, lead, takeOldCustom, loadRoles, participants, presenterMuted, soloOn, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, update, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
 
-const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
-const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
 const MODES: [DeliveryMode, string][] = [['read', 'Read'], ['perform', 'Perform'], ['silent', 'Silent']];
 const MODE_TITLE = 'Read: verbatim · Perform: the character interprets first · Silent: shown, not spoken';
 
@@ -509,7 +507,7 @@ export function setupInvite(): void {
     const muteButton = (who: string, muted: boolean, then: string, toggle: () => void) => {
         const m = el('button', 'participant-mute');m.type = 'button';
         m.setAttribute('aria-pressed', String(muted));
-        m.innerHTML = muted ? MUTED_ICON : SPEAKER_ICON;
+        m.innerHTML = muted ? VOICE_OFF_ICON : VOICE_ICON;
         m.title = `${muted ? 'Unmute' : 'Mute'} ${who}: ${then}`;
         m.setAttribute('aria-label', m.title);
         m.addEventListener('click', toggle);

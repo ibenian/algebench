@@ -10,7 +10,7 @@ import { errorOf, failure, SILENCE_END, signOff } from '/live-voice/farewell.js'
 import { codeStepsOpen, stopSteps } from '/live-voice/code-steps.js';
 import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
-import { setLiveVoiceName, setSolo, soloOn, voiceRoster } from '/participants.js';
+import { setLiveVoiceName, setSolo, soloOn, voiceRoster, liveSoundOff, setLiveSoundOff } from '/participants.js';
 import { characterField } from '/invite-ui.js';
 import { getLanguage } from '/language.js';
 import { localTime } from '/local-time.js';
@@ -25,7 +25,7 @@ import { greetingRequest, onlyHello } from '/live-voice/greeting.js';
 import { Floor } from '/live-voice/floor.js';
 import { zoomBox, type Box, type Zoom } from '/live-voice/zoom.js';
 import { createDockablePanel } from '/dockable-panel.js';
-import { BRACES_ICON, WINDOW_CLOSE_ICON } from '/icons.js';
+import { BRACES_ICON, WINDOW_CLOSE_ICON, VOICE_OFF_ICON, VOICE_ICON } from '/icons.js';
 import { showJson } from '/json-browser.js';
 import { Silence } from '/live-voice/silence.js';
 import { Heard, Hush, listen, Stopped, untilTold } from '/live-voice/pace.js';
@@ -100,7 +100,8 @@ export function setupLiveVoice(): void {
     const note = el('span', 'live-note');
     note.setAttribute('role', 'status');
     const mute = el('button', 'participant-mute'), end = el('button', 'participant-remove', '×');
-    mute.type = end.type = 'button';
+    const sound = el('button', 'participant-mute');
+    mute.type = end.type = sound.type = 'button';
     end.title = 'End the live voice';
     end.setAttribute('aria-label', end.title);
     // Everyone else off, the chat and Type Along's coach included, for as long as the call lasts.
@@ -108,7 +109,7 @@ export function setupLiveVoice(): void {
     solo.type = 'button';
     // As the others': it pulses while the voice is heard, and stops it.
     const dot = el('span', 'participant-dot');
-    chip.append(dot, name, note, solo, mute, end);
+    chip.append(dot, name, note, solo, sound, mute, end);
     // After the strip and its Invite button, which belongs to it.
     (document.getElementById('session-invite-btn') ?? strip).after(chip);
 
@@ -224,10 +225,10 @@ export function setupLiveVoice(): void {
     const stopped = new Stopped();
     /** What it says now is not for the learner's ears. */
     const unheardNow = () => hush.silent || stopped.on;
-    const setLoud = () => { client.setVolume(floor.taken || handedOff || unheardNow() ? 0 : 1); };
+    const setLoud = () => { client.setVolume(floor.taken || handedOff || unheardNow() || liveSoundOff() ? 0 : 1); };
     const STOPPED = 'The learner stopped you with a click. Nothing you say is heard until they speak: say nothing, and wait for them.';
     /** From the sound itself: the events don't say when it stops. */
-    const sounding = () => state === 'live' && !floor.taken && !handedOff && !unheardNow() && heard.quietFor(Date.now()) < SOUND_MS;
+    const sounding = () => state === 'live' && !floor.taken && !handedOff && !unheardNow() && !liveSoundOff() && heard.quietFor(Date.now()) < SOUND_MS;
     /** More is to be told after this step. */
     const stepping = () => !!ownOpen() || codeStepsOpen();
     /** Tools that take long, by the action that does. */
@@ -613,7 +614,7 @@ export function setupLiveVoice(): void {
             pending = zoomed = null;
             floor = new Floor();
             // Muted stays muted in the new voice's session: the microphone must not open by itself.
-            if (!changing) muted = false;
+            if (!changing) { muted = false; setLiveSoundOff(false); }
             client.setMuted(muted);
             resumeLive();
             asleep = speaking = changing = false;
@@ -627,7 +628,9 @@ export function setupLiveVoice(): void {
             // The old voice's session is over and the new one is next; a new one that never connected is an end.
             if (was !== 'ending') changing = false;
             if (!changing) {
+                const silent = liveSoundOff();
                 muted = false;
+                setLiveSoundOff(false);
                 setSolo(false);   // nobody would be left to answer
                 calls.end(reason);
                 endOwn(false);   // nobody is left to tell it
@@ -640,7 +643,8 @@ export function setupLiveVoice(): void {
                 savedVersion = transcript.version;
                 void foldMemory(lesson, summarise).then(showPast);
                 const failed = failure(reason, serverError);
-                if (!failed && was !== 'connecting') signOff(reason, getLanguage(), () => { if (state === 'idle') playChime('liveEnd'); });
+                // The goodbye is speech too; the end tone is not.
+                if (!failed && was !== 'connecting') signOff(silent ? '' : reason, getLanguage(), () => { if (state === 'idle') playChime('liveEnd'); });
                 if (failed) showProblem(failed); else if (reason) open(reason); else if (!pop.hidden) status.textContent = 'The call ended.';
             }
         }
@@ -848,19 +852,27 @@ export function setupLiveVoice(): void {
         dot.title = talking ? 'Stop speaking' : '';
         dot.setAttribute('role', talking ? 'button' : 'presentation');
         dot.setAttribute('aria-label', dot.title);
-        chip.classList.toggle('muted', muted);
+        // As the others': its voice is off. The microphone's own button shows that one.
+        chip.classList.toggle('muted', on && liveSoundOff());
         const busy = changing ? 'Changing voice…' : state === 'connecting' ? 'Connecting…' : 'Ending…';
         const label = !on ? changing ? busy : `${characterName()} · Talk live`
             : state === 'live' ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${waiting ? ' · waiting' : ''}` : busy;
         if (name.textContent !== label) name.textContent = label;
-        const doing = waiting ? muted ? 'Silent while the tutor speaks; microphone muted' : 'Silent while the tutor speaks; it hears you, and answers after' : muted ? 'Microphone muted' : asleep ? 'Asleep: speak to wake it' : stopped.on ? 'Stopped: speak to go on' : talking ? 'Speaking' : 'Listening';
+        const doing = waiting ? muted ? 'Silent while the tutor speaks; microphone muted' : 'Silent while the tutor speaks; it hears you, and answers after' : muted ? 'Microphone muted' : asleep ? 'Asleep: speak to wake it' : stopped.on ? 'Stopped: speak to go on' : talking ? 'Speaking' : liveSoundOff() ? 'Listening; its voice is muted' : 'Listening';
         if (state === 'live' && side.hidden) { side.hidden = false; paintWide(); }
         const now = state === 'live' ? doing : on ? busy : 'The call ended';
         if (sideState.textContent !== now) sideState.textContent = now;
         sideState.dataset.state = state;
         chip.title = !on ? 'Talk with the live voice (billed per connected minute). Shift-click to test the tool tick without connecting.'
             : `${doing} · press to change the voice or character`;
-        solo.hidden = mute.hidden = state !== 'live';
+        solo.hidden = mute.hidden = sound.hidden = state !== 'live';
+        const off = liveSoundOff();
+        if (sound.getAttribute('aria-pressed') !== String(off)) {
+            sound.innerHTML = off ? VOICE_OFF_ICON : VOICE_ICON;
+            sound.title = off ? 'Unmute the live voice' : 'Mute the live voice: it goes on listening, and its words are in the conversation. Signal sounds stay on';
+            sound.setAttribute('aria-label', sound.title);
+            sound.setAttribute('aria-pressed', String(off));
+        }
         solo.setAttribute('aria-pressed', String(soloOn()));
         solo.title = soloOn() ? 'Solo is on: only the live voice takes part. Click to bring the others back'
             : 'Solo: the live voice alone. Everyone else is muted, and the chat and the coach write nothing';
@@ -897,7 +909,7 @@ export function setupLiveVoice(): void {
         const sized = !!pop.style.height, atEnd = talkList.scrollHeight - talkList.scrollTop - talkList.clientHeight < 40;
         pop.style.maxHeight = `${Math.max(120, Math.round(Math.min(room - 8, sized ? Infinity : innerHeight * 0.7)))}px`;
         // Made taller, the conversation gets the room the rest leaves.
-        const rest = actions.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 12 - talkList.offsetHeight;
+        const rest = told.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop + 8 + actions.offsetHeight + 12 - talkList.offsetHeight;
         talkList.style.maxHeight = sized ? `${Math.max(120, Math.round(body.clientHeight - rest))}px` : '';
         if (atEnd) talkList.scrollTop = talkList.scrollHeight;
     }
@@ -927,6 +939,12 @@ export function setupLiveVoice(): void {
         e.stopPropagation();
         muted = !muted;
         client.setMuted(muted);
+        paint();
+    });
+    sound.addEventListener('click', e => {
+        e.stopPropagation();
+        setLiveSoundOff(!liveSoundOff());
+        setLoud();
         paint();
     });
     solo.addEventListener('click', e => { e.stopPropagation(); setSolo(!soloOn()); });

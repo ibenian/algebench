@@ -8421,6 +8421,10 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .live-chip[data-asleep="true"] { opacity: .75; }
 .live-chip[data-state="connecting"] .participant-dot, .live-chip[data-state="ending"] .participant-dot { animation: participant-talk 0.9s ease-in-out infinite; }
 .live-chip .participant-dot { cursor: inherit; }
+/* Two of them here, the microphone's and the voice's: each in red only when it is off itself. */
+#status-bar .live-chip .participant-mute { opacity: .55; color: inherit; }
+#status-bar .live-chip .participant-mute:hover { opacity: 1; }
+#status-bar .live-chip .participant-mute[aria-pressed="true"] { opacity: 1; color: #ff8a7a; }
 .live-chip .live-note { max-width: 180px; overflow: hidden; text-overflow: ellipsis; opacity: .8; font-weight: 400; }
 .live-chip .live-note:empty { display: none; }
 #status-bar .live-chip [hidden] { display: none; }
@@ -8449,6 +8453,7 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .live-popover .dockable-panel-body { display: flex; padding: 0; overflow: hidden; }
 .live-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; overflow: auto; }
 .live-main > * { flex-shrink: 0; }
+.live-main > .invite-actions { margin-top: auto; }
 .live-side { flex: 0 0 34%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 14px; overflow: auto;
     border-left: 1px solid var(--border-color); background: color-mix(in srgb, var(--text-color) 3%, transparent); font-size: 12px; }
 .live-side-state { font-weight: 600; }
