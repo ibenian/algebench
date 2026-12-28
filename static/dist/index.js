@@ -50106,11 +50106,11 @@ function paintPointer() {
 /** The live voice's own presentation (below) catches up: strokes, typing and pauses take no time. */
 var hurry = false;
 var sleep$2 = (ms) => hurry ? Promise.resolve() : new Promise((res) => window.setTimeout(res, ms));
-var Stopped = class extends Error {};
+var Stopped$1 = class extends Error {};
 var run$2 = 0;
 var stopFetch = null;
 var alive = (r) => {
-	if (r !== run$2) throw new Stopped();
+	if (r !== run$2) throw new Stopped$1();
 };
 /** Glide to (x, y): eased, quicker for short hops, as a hand moves. */
 async function glide(x, y, r, ms) {
@@ -50492,7 +50492,7 @@ async function pointerTrace(path, live) {
 			path.style.strokeDashoffset = String(1 - k);
 		}, run$2, () => live() && path.isConnected && onScreen$1(svg));
 	} catch (e) {
-		if (!(e instanceof Stopped)) throw e;
+		if (!(e instanceof Stopped$1)) throw e;
 	}
 	show();
 	path.style.strokeDashoffset = "0";
@@ -50503,7 +50503,7 @@ async function pointerTo(x, y, el) {
 	try {
 		await glide(x, y, run$2, 200);
 	} catch (e) {
-		if (!(e instanceof Stopped)) throw e;
+		if (!(e instanceof Stopped$1)) throw e;
 	}
 }
 /**
@@ -50530,7 +50530,7 @@ async function pointerMark(rect, shape = "circle", holdMs = 900) {
 			});
 		}
 	} catch (e) {
-		if (!(e instanceof Stopped)) throw e;
+		if (!(e instanceof Stopped$1)) throw e;
 	}
 	if (run$2 === mine && !playing$1) drawRing(null);
 }
@@ -52389,7 +52389,7 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 		} : view);
 		request.catch(() => {});
 		const out = await Promise.race([request, new Promise((_, reject) => {
-			stopFetch = () => reject(new Stopped());
+			stopFetch = () => reject(new Stopped$1());
 		})]).finally(() => {
 			stopFetch = null;
 		});
@@ -52419,7 +52419,7 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 		if (joinHistory) window.algebenchRecordChatTurn?.(question, said);
 		return said;
 	} catch (e) {
-		if (!(e instanceof Stopped)) {
+		if (!(e instanceof Stopped$1)) {
 			body.textContent = e.message || "The walk-through failed.";
 			return "";
 		}
@@ -52617,7 +52617,7 @@ function addReplay(body, steps, start) {
 			await playBeats(steps, body, r, void 0, start.cast);
 			whole = true;
 		} catch (e) {
-			if (!(e instanceof Stopped)) throw e;
+			if (!(e instanceof Stopped$1)) throw e;
 		} finally {
 			if (whole) body.append(btn);
 			else body.replaceChildren(...kept);
@@ -52779,7 +52779,7 @@ async function showOwn(own, at) {
 	for (const o of animations) o.player.stop();
 	showing = showing.then(() => showBeat(own, first ? 0 : from, at, turn)).catch((e) => {
 		if (turn === asks) hurry = false;
-		if (!(e instanceof Stopped)) console.warn("[presentation]", e);
+		if (!(e instanceof Stopped$1)) console.warn("[presentation]", e);
 	});
 	const beat = own.steps[at], shows = shownBy(beat).trim();
 	const told = (beat._anim && await Promise.race([beat._anim.catch(() => null), new Promise((res) => window.setTimeout(() => res(null), 8e3))]))?.plan?.steps.map((s) => s.say).filter(Boolean);
@@ -81274,6 +81274,26 @@ var Hush = class {
 		if (!this.silent && (this.spoke && gap || now - this.began > FIRST_MS)) this.silent = true;
 	}
 };
+/** Quiet for this long, what the learner stopped is over: the next thing it says is another. */
+var STOPPED_MS = 2e3;
+/** The learner stopped it with a click. Google has no event for that, so the rest is only not heard: until it is over, or,
+*  with more steps to tell (`more`), until they speak. */
+var Stopped = class {
+	constructor() {
+		this.on = false;
+		this.at = 0;
+	}
+	begin(now) {
+		this.on = true;
+		this.at = now;
+	}
+	end() {
+		this.on = false;
+	}
+	update(heard, now, more) {
+		if (this.on && !more && now - Math.max(this.at, heard.at) > STOPPED_MS) this.on = false;
+	}
+};
 /** Until what is said about the step that began at `from` is over: `say` was told, and it has been quiet since. Words
 *  already under way at `from` are not about it. False when it stayed quiet instead, unless the learner spoke: they may
 *  have asked to go on. */
@@ -81692,6 +81712,8 @@ var GREETED_MS = 3e5;
 var SAVE_MS = 3e3;
 /** A new session waits this long for the summary of the last one, then starts without. */
 var FOLD_MS = 5e3;
+/** Still speaking in a pause this short: between words, not after them. */
+var SOUND_MS = 700;
 var GOES_ON = "Another character or voice reconnects; the conversation goes on.";
 /** As the learner reads them. */
 var SPEAKERS = {
@@ -81741,7 +81763,8 @@ function setupLiveVoice() {
 	end.setAttribute("aria-label", end.title);
 	const solo = el("button", "live-solo", "Solo");
 	solo.type = "button";
-	chip.append(el("span", "participant-dot"), name, note, solo, mute, end);
+	const dot = el("span", "participant-dot");
+	chip.append(dot, name, note, solo, mute, end);
 	(document.getElementById("session-invite-btn") ?? strip).after(chip);
 	const body = el("div", "live-main");
 	const status = el("div", "live-status");
@@ -81868,9 +81891,17 @@ function setupLiveVoice() {
 	let heard = new Heard(), stopListening = () => {};
 	const hush = new Hush();
 	const stuck = new Stuck();
+	const stopped = new Stopped();
+	/** What it says now is not for the learner's ears. */
+	const unheardNow = () => hush.silent || stopped.on;
 	const setLoud = () => {
-		client.setVolume(floor.taken || handedOff || hush.silent ? 0 : 1);
+		client.setVolume(floor.taken || handedOff || unheardNow() ? 0 : 1);
 	};
+	const STOPPED = "The learner stopped you with a click. Nothing you say is heard until they speak: say nothing, and wait for them.";
+	/** From the sound itself: the events don't say when it stops. */
+	const sounding = () => state === "live" && !floor.taken && !handedOff && !unheardNow() && heard.quietFor(Date.now()) < SOUND_MS;
+	/** More is to be told after this step. */
+	const stepping = () => !!ownOpen() || codeStepsOpen();
 	/** Tools that take long, by the action that does. */
 	const SLOW = {
 		type_along: "prepare",
@@ -81894,9 +81925,10 @@ function setupLiveVoice() {
 		}
 	};
 	function pace() {
-		const was = hush.silent;
+		const was = unheardNow();
 		hush.update(heard, Date.now());
-		if (hush.silent !== was) setLoud();
+		stopped.update(heard, Date.now(), stepping());
+		if (unheardNow() !== was) setLoud();
 	}
 	let pacing = 0;
 	let ticking = 0, noteTimer = 0;
@@ -82130,7 +82162,7 @@ function setupLiveVoice() {
 		if (!talk.hidden) talk.open = true;
 		else if (show.hidden) past.open = true;
 	});
-	chip.append(history);
+	end.before(history);
 	function beginCall(event) {
 		const args = parseArgs(event.arguments);
 		const detail = args?.recipient ?? args?.section ?? args?.target;
@@ -82259,13 +82291,14 @@ function setupLiveVoice() {
 			speaking = type.endsWith("start");
 			paint();
 		}
-		if (type.startsWith("output.") && !hush.silent || type === "function_call") silence.broken(Date.now());
-		const unsaid = hush.silent && type === "output.transcript.delta" && transcript.isModel(event);
+		if (type.startsWith("output.") && !unheardNow() || type === "function_call") silence.broken(Date.now());
+		const unsaid = unheardNow() && type === "output.transcript.delta" && transcript.isModel(event);
 		const learner = unsaid ? void 0 : transcript.add(event);
 		if (learner) {
 			heard.learnerAt = Date.now();
 			stuck.learner(Date.now());
 			hush.learner(Date.now());
+			stopped.end();
 			setLoud();
 		}
 		if (type === "output.transcript.delta" && transcript.isModel(event)) {
@@ -82314,6 +82347,7 @@ function setupLiveVoice() {
 		clearInterval(ticking);
 		clearInterval(pacing);
 		hush.end();
+		stopped.end();
 		if (next === "idle") {
 			stopListening();
 			stopListening = () => {};
@@ -82455,7 +82489,7 @@ function setupLiveVoice() {
 			setLoud();
 			client.holdMic(other);
 		}
-		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
+		if (speaking && !stopped.on || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (codeEntered && focusTarget() !== "typealong") codeEntered = false;
 		else if (codeEntered && !pending && now >= autoAfter && !asleep && !other && !document.hidden) {
 			codeEntered = false;
@@ -82513,7 +82547,11 @@ function setupLiveVoice() {
 			verifyPicture: (code) => receipt.verify(code),
 			appSpeaking: () => floor.taken,
 			voiceSpeaking: () => Date.now() - wordAt < WORD_MS,
-			told: (since, say, off) => untilTold(heard, since, say, off),
+			told: async (since, say, off) => {
+				const was = await untilTold(heard, since, say, () => stopped.on || off());
+				if (stopped.on) throw new Error(STOPPED);
+				return was;
+			},
 			readback: (text, answered) => {
 				if (state !== "live") return;
 				const handoff = { answered: false }, over = () => {
@@ -82570,6 +82608,13 @@ function setupLiveVoice() {
 			} : result;
 		};
 		for (const [name, run] of Object.entries(tools)) if (name in SLOW) tools[name] = paced(name, run);
+		for (const name of ["presentation", "type_along"]) {
+			const run = tools[name];
+			if (run) tools[name] = (args) => {
+				if (stopped.on && args.action === "next") throw new Error(STOPPED);
+				return run(args);
+			};
+		}
 		client.start();
 	}
 	/** It repeats itself and hears nobody: a new connection, given the conversation without the loop, goes on from here. */
@@ -82601,12 +82646,16 @@ function setupLiveVoice() {
 		chip.dataset.state = state;
 		const waiting = state === "live" && floor.taken;
 		chip.dataset.asleep = String(asleep || waiting);
-		chip.classList.toggle("speaking", state === "live" && speaking && !handedOff && !waiting);
+		const talking = sounding();
+		chip.classList.toggle("speaking", talking);
+		dot.title = talking ? "Stop speaking" : "";
+		dot.setAttribute("role", talking ? "button" : "presentation");
+		dot.setAttribute("aria-label", dot.title);
 		chip.classList.toggle("muted", muted);
 		const busy = changing ? "Changing voice…" : state === "connecting" ? "Connecting…" : "Ending…";
 		const label = !on ? changing ? busy : `${characterName()} · Talk live` : state === "live" ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${waiting ? " · waiting" : ""}` : busy;
 		if (name.textContent !== label) name.textContent = label;
-		const doing = waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : speaking && !handedOff ? "Speaking" : "Listening";
+		const doing = waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : stopped.on ? "Stopped: speak to go on" : talking ? "Speaking" : "Listening";
 		if (state === "live" && side.hidden) {
 			side.hidden = false;
 			paintWide();
@@ -82689,6 +82738,14 @@ function setupLiveVoice() {
 			e.preventDefault();
 			press();
 		}
+	});
+	dot.addEventListener("click", (e) => {
+		if (!sounding()) return;
+		e.stopPropagation();
+		stopped.begin(Date.now());
+		setLoud();
+		transcript.did("Stopped by the learner");
+		paint();
 	});
 	mute.addEventListener("click", (e) => {
 		e.stopPropagation();
