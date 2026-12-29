@@ -120,6 +120,7 @@ find-in-page and out of the accessibility tree (`.sv-concealed` in `static/style
 ## In focus mode
 
 Visual Cue appears in Type along's focus mode when the code has a diagram.
+While two versions are compared (Compare, Alternatives) it is a tab, even if docked; it docks again when the comparison closes.
 
 | control | what it does |
 |---|---|

@@ -73658,15 +73658,21 @@ function setupCodePractice() {
 	const visualDocked = () => prefs.visualDocked !== false;
 	/** On screen now: focus mode, with its tab chosen or docked. */
 	const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains("open") && !root.classList.contains("cp-code-folded");
+	/** The tab in view while two versions are compared: not remembered, and not the one of the learner's own code. */
+	let compareTab = "code";
 	/** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
 	function paintVisual() {
 		pinnedList.refresh();
 		window.dispatchEvent(new CustomEvent("algebench:structurereveal"));
-		const v = visualOf(), rv = recipeVisOf(), on = !!(v || rv) && focused;
-		const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === "visual";
+		const v = visualOf(), rv = recipeVisOf(), sideBySide = root.classList.contains("cp-comparing") || root.classList.contains("cp-alt-comparing");
+		const on = !!(v || rv) && focused;
+		if (!sideBySide) compareTab = "code";
+		const docked = on && visualDocked() && !sideBySide, tab = on && !docked && (sideBySide ? compareTab : prefs.visualTab) === "visual";
 		root.classList.toggle("cp-has-visual", on);
 		root.classList.toggle("cp-visual-docked", docked);
 		root.classList.toggle("cp-visual-tab", tab);
+		dockBtn.hidden = sideBySide;
+		codeTabBtn.textContent = sideBySide ? "Code" : "Your code";
 		tabs.hidden = !on || docked;
 		codeTitle.hidden = on && !docked;
 		codeTabBtn.setAttribute("aria-selected", String(!tab));
@@ -73804,6 +73810,11 @@ function setupCodePractice() {
 		recordOutside("code", conceptsTaughtHere(), finishedScore(shownScore ?? score, review));
 	}
 	const pickTab = (t) => {
+		if (comparing || alternating) {
+			compareTab = t;
+			paintVisual();
+			return;
+		}
 		prefs.visualTab = t;
 		savePrefs();
 		paintVisual();
@@ -73986,6 +73997,7 @@ function setupCodePractice() {
 		root.classList.remove("cp-comparing");
 		compareView.clear();
 		paintCompareTool();
+		paintVisual();
 		if (goOn && pairAfterCompare) {
 			pairing = true;
 			modesChanged();
@@ -74625,6 +74637,7 @@ function setupCodePractice() {
 		reportTitle.textContent = "Coach review";
 		alt.clear();
 		paintAltTool();
+		paintVisual();
 		if (goOn && pairAfterCompare) {
 			pairing = true;
 			modesChanged();
@@ -76300,6 +76313,7 @@ function setupCodePractice() {
 		compareShown = s;
 		root.classList.add("cp-comparing");
 		paintCompareTool();
+		paintVisual();
 		compareTitle = s.title ?? "Original";
 		compareView.show(s.result, s.reference, s.typed.split("\n"), s.language, s.blurred);
 		compareView.setVisible(canvasOn());
@@ -76442,6 +76456,7 @@ function setupCodePractice() {
 			codeTitle.textContent = "Code";
 			reportTitle.textContent = "Discussion";
 			paintAltTool();
+			paintVisual();
 		}
 		alt.clear();
 		alt.info.append(derivation.root);

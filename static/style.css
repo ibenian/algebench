@@ -7192,7 +7192,7 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 /* The structure, then the recipe, each folding away: one scroll. The empty note centres on the structure's own area. */
 .cp-visual-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .cp-visual-stage { position: relative; flex: 1 0 auto; min-height: 120px; }
-.cp-visual-stage[hidden], .cp-recipe[hidden], .cp-visual-modes[hidden], .cp-visual-hint[hidden] { display: none !important; }
+.cp-visual-stage[hidden], .cp-recipe[hidden], .cp-visual-modes[hidden], .cp-visual-hint[hidden], .cp-visual-dock[hidden] { display: none !important; }
 .cp-visual-host { padding: 14px 12px; }
 .cp-visual-empty { position: absolute; inset: 50% 16px auto; transform: translateY(-50%); text-align: center; font-size: 13px; color: var(--muted-color); pointer-events: none; }
 /* A recipe alone: the dock button keeps to the right. */

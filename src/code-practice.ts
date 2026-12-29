@@ -1455,14 +1455,20 @@ export function setupCodePractice(): void {
     const visualDocked = () => prefs.visualDocked !== false;
     /** On screen now: focus mode, with its tab chosen or docked. */
     const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains('open') && !root.classList.contains('cp-code-folded');
+    /** The tab in view while two versions are compared: not remembered, and not the one of the learner's own code. */
+    let compareTab: 'code' | 'visual' = 'code';
     /** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
     function paintVisual() {
         pinnedList.refresh();
         // Whatever shows here, the Code panel's Structure tab follows what is revealed while the code is hidden.
         window.dispatchEvent(new CustomEvent('algebench:structurereveal'));
-        const v = visualOf(), rv = recipeVisOf(), on = !!(v || rv) && focused;
-        const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === 'visual';
+        const v = visualOf(), rv = recipeVisOf(), sideBySide = root.classList.contains('cp-comparing') || root.classList.contains('cp-alt-comparing');
+        const on = !!(v || rv) && focused;
+        // Two versions side by side need the room: Visual Cue is a tab until the comparison closes, which opens on the code.
+        if (!sideBySide) compareTab = 'code';
+        const docked = on && visualDocked() && !sideBySide, tab = on && !docked && (sideBySide ? compareTab : prefs.visualTab) === 'visual';
         root.classList.toggle('cp-has-visual', on);root.classList.toggle('cp-visual-docked', docked);root.classList.toggle('cp-visual-tab', tab);
+        dockBtn.hidden = sideBySide;codeTabBtn.textContent = sideBySide ? 'Code' : 'Your code';
         tabs.hidden = !on || docked;codeTitle.hidden = on && !docked;
         codeTabBtn.setAttribute('aria-selected', String(!tab));visualTabBtn.setAttribute('aria-selected', String(tab));
         visual.hidden = !(docked || tab);visualSplit.hidden = !docked;visualTitle.hidden = !docked;
@@ -1555,7 +1561,9 @@ export function setupCodePractice(): void {
         attempt.counted = true;persist();
         void recordOutside('code', conceptsTaughtHere(), finishedScore(shownScore ?? score, review));
     }
-    const pickTab = (t: 'code' | 'visual') => { prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
+    const pickTab = (t: 'code' | 'visual') => {
+        if (comparing || alternating) { compareTab = t;paintVisual();return; }
+        prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
     codeTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('code'); });
     visualTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('visual'); });
     dockBtn.addEventListener('click', () => { prefs.visualDocked = !visualDocked();savePrefs();paintVisual(); });
@@ -1654,7 +1662,7 @@ export function setupCodePractice(): void {
     paintCompareTool();
     function closeCompare(goOn = true) {
         if (!comparing) { pairAfterCompare = false;return; }
-        comparing = false;askAbout = null;compareShown = null;compareQuestion.stop();root.classList.remove('cp-comparing');compareView.clear();paintCompareTool();
+        comparing = false;askAbout = null;compareShown = null;compareQuestion.stop();root.classList.remove('cp-comparing');compareView.clear();paintCompareTool();paintVisual();
         if (goOn && pairAfterCompare) { pairing = true;modesChanged();pairWait(); }
         pairAfterCompare = false;
         if (assisting) stopAssist();
@@ -2081,7 +2089,7 @@ export function setupCodePractice(): void {
     paintAltTool();
     function closeAlternatives(goOn = true) {
         if (!alternating) return;
-        alternating = false;altShown = null;altShownResult = null;altAbout = null;altTurns = [];altOverride = null;codeHead.before(derivation.root);altFold.hidden = true;head.classList.remove('cp-alt-foldable');altQuestion.stop();root.classList.remove('cp-alt-comparing');title.textContent = 'Type along';codeTitle.textContent = 'Your code';reportTitle.textContent = 'Coach review';alt.clear();paintAltTool();
+        alternating = false;altShown = null;altShownResult = null;altAbout = null;altTurns = [];altOverride = null;codeHead.before(derivation.root);altFold.hidden = true;head.classList.remove('cp-alt-foldable');altQuestion.stop();root.classList.remove('cp-alt-comparing');title.textContent = 'Type along';codeTitle.textContent = 'Your code';reportTitle.textContent = 'Coach review';alt.clear();paintAltTool();paintVisual();
         if (goOn && pairAfterCompare) { pairing = true;modesChanged();pairWait(); }
         pairAfterCompare = false;
         if (assisting) stopAssist();
@@ -3189,7 +3197,7 @@ export function setupCodePractice(): void {
     function showCompare(s: NonNullable<typeof compareShown>): boolean {
         if (s.blockKey !== key) return false;
         closeAlternatives();setFocus(true);
-        comparing = true;comparedText = s.typed;compareShown = s;root.classList.add('cp-comparing');paintCompareTool();
+        comparing = true;comparedText = s.typed;compareShown = s;root.classList.add('cp-comparing');paintCompareTool();paintVisual();
         compareTitle = s.title ?? 'Original';
         compareView.show(s.result, s.reference, s.typed.split('\n'), s.language, s.blurred);
         compareView.setVisible(canvasOn());
@@ -3279,7 +3287,7 @@ export function setupCodePractice(): void {
             closeCompare();stopQuestion();setFocus(true);
             // The fold chevron goes last on the bar, after the focus switch: the far right.
             head.append(altFold);
-            alternating = true;altTurns = [];altFold.hidden = false;paintAltFold();head.classList.add('cp-alt-foldable');root.classList.add('cp-alt-comparing');title.textContent = 'Compare alternatives';codeTitle.textContent = 'Code';reportTitle.textContent = 'Discussion';paintAltTool();
+            alternating = true;altTurns = [];altFold.hidden = false;paintAltFold();head.classList.add('cp-alt-foldable');root.classList.add('cp-alt-comparing');title.textContent = 'Compare alternatives';codeTitle.textContent = 'Code';reportTitle.textContent = 'Discussion';paintAltTool();paintVisual();
         }
         alt.clear();
         // The derivation card goes in with the approaches, so the title bar folds it away with them.
