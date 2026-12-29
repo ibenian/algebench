@@ -7,7 +7,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
  */
 import { Calls } from '/live-voice/calls.js';
 import { errorOf, failure, SILENCE_END, signOff } from '/live-voice/farewell.js';
-import { codeStepsOpen, stopSteps } from '/live-voice/code-steps.js';
+import { stopSteps } from '/live-voice/code-steps.js';
 import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
 import { setLiveVoiceName, setSolo, soloOn, voiceRoster, liveSoundOff, setLiveSoundOff } from '/participants.js';
@@ -28,7 +28,7 @@ import { createDockablePanel } from '/dockable-panel.js';
 import { BRACES_ICON, WINDOW_CLOSE_ICON, VOICE_OFF_ICON, VOICE_ICON } from '/icons.js';
 import { showJson } from '/json-browser.js';
 import { Silence } from '/live-voice/silence.js';
-import { Heard, Hush, listen, Stopped, untilTold } from '/live-voice/pace.js';
+import { Heard, Hush, listen, untilTold } from '/live-voice/pace.js';
 import { Stuck } from '/live-voice/stuck.js';
 import { FRAME_GAP_MS, scenePicture, type PictureTarget } from '/live-voice/picture.js';
 import { sliderKey, ViewWatch } from '/live-voice/view-watch.js';
@@ -222,15 +222,15 @@ export function setupLiveVoice(): void {
     let heard = new Heard(), stopListening = () => {};
     const hush = new Hush();
     const stuck = new Stuck();
-    const stopped = new Stopped();
+    /** The learner stopped it with its dot, speaking or not: Google has no event for that, so it is not heard, and goes on
+     *  with no step, until they speak or press the dot again. */
+    let stopped = false;
     /** What it says now is not for the learner's ears. */
-    const unheardNow = () => hush.silent || stopped.on;
+    const unheardNow = () => hush.silent || stopped;
     const setLoud = () => { client.setVolume(floor.taken || handedOff || unheardNow() || liveSoundOff() ? 0 : 1); };
     const STOPPED = 'The learner stopped you with a click. Nothing you say is heard until they speak: say nothing, and wait for them.';
     /** From the sound itself: the events don't say when it stops. */
     const sounding = () => state === 'live' && !floor.taken && !handedOff && !unheardNow() && !liveSoundOff() && heard.quietFor(Date.now()) < SOUND_MS;
-    /** More is to be told after this step. */
-    const stepping = () => !!ownOpen() || codeStepsOpen();
     /** Tools that take long, by the action that does. */
     const SLOW: Readonly<Record<string, string>> = { type_along: 'prepare', presentation: 'start', animation: 'make', make_illustration: '' };
     /** Wraps a slow tool: one sentence is heard while it runs. */
@@ -251,7 +251,6 @@ export function setupLiveVoice(): void {
     function pace(): void {
         const was = unheardNow();
         hush.update(heard, Date.now());
-        stopped.update(heard, Date.now(), stepping());
         if (unheardNow() !== was) setLoud();
     }
     let pacing = 0;
@@ -555,7 +554,7 @@ export function setupLiveVoice(): void {
         // What the learner did not hear is not what was said: neither shown nor remembered.
         const unsaid = unheardNow() && type === 'output.transcript.delta' && transcript.isModel(event);
         const learner = unsaid ? undefined : transcript.add(event);
-        if (learner) { heard.learnerAt = Date.now(); stuck.learner(Date.now()); hush.learner(Date.now()); stopped.end(); setLoud(); }
+        if (learner) { heard.learnerAt = Date.now(); stuck.learner(Date.now()); hush.learner(Date.now()); stopped = false; setLoud(); }
         if (type === 'output.transcript.delta' && transcript.isModel(event)) {
             wordAt = Date.now();
             if (!unsaid) heard.said(String(event.text ?? ''), wordAt);
@@ -594,7 +593,7 @@ export function setupLiveVoice(): void {
         clearInterval(ticking);
         clearInterval(pacing);
         hush.end();
-        stopped.end();
+        stopped = false;
         if (next === 'idle') { stopListening(); stopListening = () => {}; }
         screenRequest.reset();
         if (next === 'live') {
@@ -736,7 +735,7 @@ export function setupLiveVoice(): void {
         }
         // The model speaking, the chat answering or reading its answer aloud: the learner is waiting, not gone.
         // Speech the learner paused and left is silence.
-        if ((speaking && !stopped.on) || (other && !window.algebenchIsTTSPaused()) || window.algebenchChatStatus?.(1).working) silence.broken(now);
+        if ((speaking && !stopped) || (other && !window.algebenchIsTTSPaused()) || window.algebenchChatStatus?.(1).working) silence.broken(now);
         // Type Along is otherwise never sent by itself: its text is in get_status.
         if (codeEntered && focusTarget() !== 'typealong') codeEntered = false;
         else if (codeEntered && !pending && now >= autoAfter && !asleep && !other && !document.hidden) {
@@ -776,8 +775,8 @@ export function setupLiveVoice(): void {
             toldTitle.textContent = 'What it knows';
         }
         Object.assign(tools, appTools({ did: what => { showNote(what); if (!LOOKED_UP.test(what)) transcript.did(what); }, showPicture: (target, zoom) => zoom ? showScene(true, target, zoom) : screenRequest.look(target), verifyPicture: code => receipt.verify(code), appSpeaking: () => floor.taken, voiceSpeaking: () => Date.now() - wordAt < WORD_MS, told: async (since, say, off) => {
-                const was = await untilTold(heard, since, say, () => stopped.on || off());
-                if (stopped.on) throw new Error(STOPPED);
+                const was = await untilTold(heard, since, say, () => stopped || off());
+                if (stopped) throw new Error(STOPPED);
                 return was;
             },
             readback: (text, answered) => {
@@ -815,7 +814,7 @@ export function setupLiveVoice(): void {
         // Stopped, it goes on with no step either.
         for (const name of ['presentation', 'type_along']) {
             const run = tools[name];
-            if (run) tools[name] = args => { if (stopped.on && args.action === 'next') throw new Error(STOPPED); return run(args); };
+            if (run) tools[name] = args => { if (stopped && args.action === 'next') throw new Error(STOPPED); return run(args); };
         }
         void client.start();
     }
@@ -849,8 +848,9 @@ export function setupLiveVoice(): void {
         chip.dataset.asleep = String(asleep || waiting);
         const talking = sounding();
         chip.classList.toggle('speaking', talking);
-        dot.title = talking ? 'Stop speaking' : '';
-        dot.setAttribute('role', talking ? 'button' : 'presentation');
+        chip.classList.toggle('stopped', stopped);
+        dot.title = state !== 'live' ? '' : stopped ? 'Let it speak again' : talking ? 'Stop speaking' : 'Stop it: silent until you speak, or press this again';
+        dot.setAttribute('role', dot.title ? 'button' : 'presentation');
         dot.setAttribute('aria-label', dot.title);
         // As the others': its voice is off. The microphone's own button shows that one.
         chip.classList.toggle('muted', on && liveSoundOff());
@@ -858,7 +858,7 @@ export function setupLiveVoice(): void {
         const label = !on ? changing ? busy : `${characterName()} · Talk live`
             : state === 'live' ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${waiting ? ' · waiting' : ''}` : busy;
         if (name.textContent !== label) name.textContent = label;
-        const doing = waiting ? muted ? 'Silent while the tutor speaks; microphone muted' : 'Silent while the tutor speaks; it hears you, and answers after' : muted ? 'Microphone muted' : asleep ? 'Asleep: speak to wake it' : stopped.on ? 'Stopped: speak to go on' : talking ? 'Speaking' : liveSoundOff() ? 'Listening; its voice is muted' : 'Listening';
+        const doing = waiting ? muted ? 'Silent while the tutor speaks; microphone muted' : 'Silent while the tutor speaks; it hears you, and answers after' : muted ? 'Microphone muted' : asleep ? 'Asleep: speak to wake it' : stopped ? 'Stopped: speak to go on' : talking ? 'Speaking' : liveSoundOff() ? 'Listening; its voice is muted' : 'Listening';
         if (state === 'live' && side.hidden) { side.hidden = false; paintWide(); }
         const now = state === 'live' ? doing : on ? busy : 'The call ended';
         if (sideState.textContent !== now) sideState.textContent = now;
@@ -928,11 +928,11 @@ export function setupLiveVoice(): void {
     });
     name.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } });
     dot.addEventListener('click', e => {
-        if (!sounding()) return;
+        if (state !== 'live') return;
         e.stopPropagation();
-        stopped.begin(Date.now());
+        stopped = !stopped;
         setLoud();
-        transcript.did('Stopped by the learner');
+        if (stopped) transcript.did('Stopped by the learner');
         paint();
     });
     mute.addEventListener('click', e => {

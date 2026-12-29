@@ -91,21 +91,6 @@ export class Hush {
     }
 }
 
-/** Quiet for this long, what the learner stopped is over: the next thing it says is another. */
-const STOPPED_MS = 2_000;
-
-/** The learner stopped it with a click. Google has no event for that, so the rest is only not heard: until it is over, or,
- *  with more steps to tell (`more`), until they speak. */
-export class Stopped {
-    on = false;
-    private at = 0;
-    begin(now: number): void { this.on = true; this.at = now; }
-    end(): void { this.on = false; }
-    update(heard: Heard, now: number, more: boolean): void {
-        if (this.on && !more && now - Math.max(this.at, heard.at) > STOPPED_MS) this.on = false;
-    }
-}
-
 /** Until what is said about the step that began at `from` is over: `say` was told, and it has been quiet since. Words
  *  already under way at `from` are not about it. False when it stayed quiet instead, unless the learner spoke: they may
  *  have asked to go on. */

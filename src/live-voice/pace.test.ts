@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DONE_MS, Heard, Hush, Stopped, untilTold } from '/live-voice/pace.js';
+import { DONE_MS, Heard, Hush, untilTold } from '/live-voice/pace.js';
 
 const LOUD = 0.1;
 /** Heard from `from` to `to`, every 40 ms. */
@@ -94,17 +94,4 @@ test('about what it was shown unasked one sentence is heard, until the learner s
     h.learnerAt = 41_000;
     hush.unasked(h, 42_000);
     assert.equal(hush.on, false);
-});
-
-test('stopped, it is not heard until that is over, or with more steps to tell until the learner speaks', () => {
-    const h = new Heard(), cut = new Stopped();
-    talk(h, 9_000, 10_000);
-    cut.begin(10_000);
-    talk(h, 10_040, 13_000);
-    cut.update(h, 14_000, false);
-    assert.equal(cut.on, true, 'a pause in it is not its end');
-    cut.update(h, 60_000, true);
-    assert.equal(cut.on, true);
-    cut.update(h, 60_000, false);
-    assert.equal(cut.on, false);
 });

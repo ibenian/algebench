@@ -8421,6 +8421,11 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .live-chip[data-asleep="true"] { opacity: .75; }
 .live-chip[data-state="connecting"] .participant-dot, .live-chip[data-state="ending"] .participant-dot { animation: participant-talk 0.9s ease-in-out infinite; }
 .live-chip .participant-dot { cursor: inherit; }
+/* In a call it stops the voice at any time, speaking or not; a square while it is stopped. */
+.live-chip[data-state="live"] .participant-dot { cursor: pointer; position: relative; }
+.live-chip[data-state="live"] .participant-dot::before { content: ''; position: absolute; inset: -5px; }
+.live-chip[data-state="live"] .participant-dot:hover, .live-chip.stopped .participant-dot { border-radius: 1.5px; transform: scale(1.4); }
+.live-chip.stopped .participant-dot { background: #ff8a7a; }
 /* Two of them here, the microphone's and the voice's: each in red only when it is off itself. */
 #status-bar .live-chip .participant-mute { opacity: .55; color: inherit; }
 #status-bar .live-chip .participant-mute:hover { opacity: 1; }
