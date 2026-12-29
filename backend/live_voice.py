@@ -357,6 +357,10 @@ again if what they said changes the plan. If a result says that the learner chan
 it: never undo theirs, and prepare the rest from their code as it is now. Tell a step only once next has shown it, and \
 say that something changed only when a result says so. If can_draw is false, only selecting is possible; drawings \
 need focus mode, with Present on.
+- Game Film is a recording of the learner's own typing session, with a coach's review. When they ask how they did, where they were stuck or \
+what to work on, or about the film or its review, read it with `type_along`, action film_status, and talk it over with them: from what \
+is in it, a point at a time, never the whole list read out, and show the moment with film_goto when seeing it helps. While a film is on, \
+the editor holds a past moment of theirs, not their code of now.
 - You take the learner into Type Along and out of it yourself: `type_along`, action open_focus or main_screen. Open it when the learner \
 wants to write, practise or go through the code with you there, and whenever you are to explain by writing code or on the \
 code and it is not open yet: open_focus first, then prepare, without asking. It covers the page, so before you tell or show something \
@@ -473,9 +477,14 @@ def app_tools() -> list[dict]:
                        "say nothing of it before. next shows the next step, exactly one, and returns its words as it "
                        "begins: speak then. Called while you still speak, it waits until you have finished. "
                        "status tells where it is and what is coming. stop ends it; what is typed stays. "
-                       "open_focus opens the editor over the whole page, its focus mode; main_screen leaves Type Along, whether it covers the page or not, and goes back to the lesson's main screen.",
+                       "open_focus opens the editor over the whole page, its focus mode; main_screen leaves Type Along, whether it covers the page or not, and goes back to the lesson's main screen. "
+                       "The film_ actions are for Game Film, the learner's recorded typing session: film_status has the whole review the coach made of it, "
+                       "with times, and what they answered; film_play plays it in the editor or goes on, film_pause and film_stop hold and end it, "
+                       "film_goto plays it from a time, film_review has the coach review it.",
         "parameters": {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop", "open_focus", "main_screen"]},
+            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop", "open_focus", "main_screen",
+                                                  "film_status", "film_play", "film_pause", "film_stop", "film_goto", "film_review"]},
+            "time": {"type": "string", "description": "With film_goto: minutes and seconds into the film, 1:05, as film_status gives them."},
             "instruction": {"type": "string", "description": "With prepare: what is to happen in the editor, complete in itself: what to change, "
                                                               "write, leave blank, point at or draw, where, in what order, and what not to give away."},
             "context": {"type": "string", "description": "With prepare: what you two talked about that matters for it: what the learner "

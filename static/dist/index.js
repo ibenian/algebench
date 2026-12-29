@@ -71176,7 +71176,9 @@ function createFilmView(host, store) {
 	seek.min = "0";
 	seek.step = "100";
 	seek.setAttribute("aria-label", "Time in the film");
-	track.append(seek, marks);
+	const tip = make("div", "cp-film-peek");
+	tip.hidden = true;
+	track.append(seek, marks, tip);
 	const speed = button("1×", "Playing speed"), skip = button("Skip pauses", "Play long pauses short; off, the film keeps its real timing");
 	skip.setAttribute("aria-pressed", "false");
 	bar.append(restart, play, stop, track, time, speed, skip);
@@ -71190,6 +71192,9 @@ function createFilmView(host, store) {
 	let said = /* @__PURE__ */ new Set();
 	const reviewing = /* @__PURE__ */ new Set();
 	const failed = /* @__PURE__ */ new Map();
+	let marksOf = "";
+	/** The comment being said, and that it waits for the learner's answer; why the keyboard was refused last. */
+	let saying = null, waiting = false, passed = false, refused = "";
 	function paint() {
 		const on = host.recordingOn(), now = host.recordingNow();
 		record.textContent = on ? "● Recording on" : "Turn on recording";
@@ -71212,12 +71217,31 @@ function createFilmView(host, store) {
 		play.setAttribute("aria-label", play.title);
 		stop.disabled = state === "stopped";
 		seek.max = String(Math.max(1, length));
-		marks.replaceChildren(...(film.review?.comments ?? []).map((c) => {
-			const m = make("span", `cp-film-mark ${c.kind}`);
-			m.style.left = `${100 * c.t / Math.max(1, length)}%`;
-			m.title = KINDS[c.kind][1];
-			return m;
-		}));
+		const marked = `${film.id} ${film.review?.at ?? ""} ${length}`;
+		if (marked !== marksOf) {
+			marksOf = marked;
+			tip.hidden = true;
+			marks.replaceChildren(...(film.review?.comments ?? []).map((c) => {
+				const m = make("span", `cp-film-mark ${c.kind}`);
+				m.style.left = `${100 * c.t / Math.max(1, length)}%`;
+				const [icon, label] = KINDS[c.kind];
+				m.setAttribute("aria-label", `The coach stops here: ${label}, ${clock(c.t)}`);
+				m.addEventListener("pointerenter", () => {
+					const head = make("b", ""), said = make("span", "");
+					head.textContent = `${icon} ${label} · ${clock(c.t)}`;
+					const say = c.say.replace(/[`*]/g, "");
+					said.textContent = say.length > 140 ? `${say.slice(0, 140).replace(/\s+\S*$/, "")}…` : say;
+					tip.replaceChildren(head, said);
+					tip.hidden = false;
+					tip.style.left = `${Math.max(0, Math.min(marks.offsetLeft + m.offsetLeft - tip.offsetWidth / 2, track.offsetWidth - tip.offsetWidth))}px`;
+				});
+				m.addEventListener("pointerleave", () => {
+					tip.hidden = true;
+				});
+				m.addEventListener("click", () => void goTo(c.t, state === "playing"));
+				return m;
+			}));
+		}
 		paintTime();
 	}
 	function paintTime(pause = 0) {
@@ -71355,6 +71379,7 @@ function createFilmView(host, store) {
 	}
 	function begin() {
 		const got = host.take();
+		refused = typeof got === "string" ? got : "";
 		if (typeof got === "string") {
 			thread.append(make("div", "cp-film-event cp-film-act", got));
 			thread.scrollTop = thread.scrollHeight;
@@ -71450,6 +71475,7 @@ function createFilmView(host, store) {
 		const [icon, label] = KINDS[c.kind], body = make("div", `cp-film-comment ${c.kind}`), words = make("div", "");
 		body.append(make("div", "cp-film-when", `${icon} ${label} · ${clock(c.t)}`), words);
 		const msg = bubble("assistant", body, "cp-film-played").parentElement;
+		saying = c;
 		try {
 			host.light(c.select);
 			await host.say(c.say, words, mine);
@@ -71457,6 +71483,9 @@ function createFilmView(host, store) {
 		} catch (e) {
 			msg.remove();
 			throw e;
+		} finally {
+			saying = null;
+			waiting = false;
 		}
 		thread.scrollTop = thread.scrollHeight;
 		await sleep$2(300);
@@ -71484,10 +71513,14 @@ function createFilmView(host, store) {
 				if (input.value.trim()) go = "send";
 			}
 		});
+		waiting = true;
+		passed = false;
 		while (!go) {
 			await sleep$2(120);
+			if (passed) go = "pass";
 			if (!host.running(mine)) throw new Error("stopped");
 		}
+		waiting = false;
 		const answer = input.value.trim();
 		box.remove();
 		if (go === "pass" || !film) return;
@@ -71585,7 +71618,6 @@ function createFilmView(host, store) {
 	});
 	record.addEventListener("click", () => {
 		host.setRecording(!host.recordingOn());
-		load();
 	});
 	close.addEventListener("click", () => host.closed());
 	let armed = 0;
@@ -71628,7 +71660,40 @@ function createFilmView(host, store) {
 		},
 		open(id) {
 			el.hidden = false;
-			load(id);
+			if (id && id !== film?.id) stopPlaying();
+			return load(id);
+		},
+		load: () => state === "stopped" ? load() : Promise.resolve(),
+		/** For the live voice: where it is. */
+		now: () => ({
+			film,
+			state,
+			pos,
+			comment: saying,
+			waiting,
+			reviewing: !!film && reviewing.has(film.id),
+			failed: film ? failed.get(film.id) : void 0
+		}),
+		/** For the live voice: as the buttons do; why it could not, or ''. */
+		async move(what, t = 0) {
+			if (!film) return "No session of theirs with this code is recorded.";
+			refused = "";
+			if (what === "pause") pause();
+			else if (what === "stop") stop.click();
+			else if (what === "review") {
+				if (reviewing.has(film.id)) return "The coach is making it already.";
+				reviewBtn.click();
+			} else if (what === "goto") {
+				if (t > filmLength(film)) return `The film is ${clock(filmLength(film))} long.`;
+				await goTo(t, true);
+			} else if (waiting) {
+				passed = true;
+				await sleep$2(250);
+			} else if (state !== "playing") {
+				playOn();
+				await sleep$2(200);
+			}
+			return refused;
 		},
 		close() {
 			stopPlaying();
@@ -72494,6 +72559,104 @@ function createDerivationView(hooks) {
 		},
 		/** The derivation on screen, if one is open (not the menu). */
 		openId: () => root.hidden ? null : activeDerivation()?.id ?? null
+	};
+}
+// src/live-voice/film.ts
+/**
+* The live voice and Game Film (docs/game-film.md): what it is told of the learner's recorded session and the film
+* coach's review of it, and how it plays the film. Type Along (code-practice.ts) registers the film here.
+*/
+var remote = null;
+function registerFilm(r) {
+	remote = r;
+}
+/** "1:05" or seconds, as ms; NaN for anything else. */
+function filmTime(v) {
+	const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(String(v ?? "").trim());
+	return m ? (Number(m[1] ?? 0) * 60 + Number(m[2])) * 1e3 : NaN;
+}
+/** In short, for get_status; null when there is nothing of it to say. */
+function filmBrief(n = remote?.now() ?? null) {
+	if (!n || !n.recording && !n.open && n.state === "stopped") return null;
+	const f = n.film;
+	return {
+		...n.recording ? { recording: "Their typing is being recorded, as they chose." } : {},
+		...f && (n.open || n.state !== "stopped") ? {
+			state: n.state,
+			at: clock(n.pos),
+			length: clock(filmLength(f))
+		} : {},
+		...n.state !== "stopped" ? { editor_shows: "The recording, not their code of now: an earlier moment, unfinished on purpose. Its mistakes may be long put right. Their own code is put aside and comes back when the film ends. Nobody can type in it meanwhile." } : {},
+		...n.comment ? {
+			coach_says: {
+				kind: n.comment.kind,
+				say: n.comment.say
+			},
+			...n.waiting ? { waiting: "The film waits for the learner to answer that. They type it to the coach, or tell you: then talk it over, and film_play goes on." } : {}
+		} : {},
+		...n.reviewing ? { review: "being made" } : f?.review ? {
+			review: f.review.headline,
+			more: "The whole review: type_along, action film_status."
+		} : {}
+	};
+}
+/** All of it: the film, and the coach's whole review, each point with its time. */
+async function filmStatus() {
+	if (!remote) throw new Error("Type Along is not on this page.");
+	await remote.load();
+	return filmReport(remote.now());
+}
+function filmReport(n) {
+	const f = n.film, r = f?.review;
+	if (!f) return {
+		film: "none",
+		recording: n.recording,
+		note: n.recording ? "Recording is on: a film begins as they type." : "No session of theirs with this code is recorded. Recording is off until they turn it on themselves: Film in Type Along's toolbar, then Turn on recording. You cannot do that for them."
+	};
+	return {
+		...filmBrief({
+			...n,
+			open: true
+		}),
+		recorded: new Date(f.startedAt).toLocaleString(),
+		code_finished: f.done,
+		...n.failed ? { review_failed: n.failed } : {},
+		review: n.reviewing ? "being made: about half a minute" : !r ? "none yet: film_review has the coach make it" : {
+			headline: r.headline,
+			summary: r.summary,
+			did_well: r.strengths.map((s) => ({
+				at: clock(s.t),
+				point: s.point
+			})),
+			struggled: r.struggles.map((s) => ({
+				at: clock(s.t),
+				title: s.title,
+				what: s.what,
+				why: s.why,
+				tip: s.tip
+			})),
+			practice: r.practice,
+			comments: r.comments.map((c) => ({
+				at: clock(c.t),
+				kind: c.kind,
+				say: c.say,
+				...c.answer ? { learner_answered: c.answer } : {},
+				...c.reply ? { coach_replied: c.reply } : {}
+			}))
+		},
+		more: void 0
+	};
+}
+/** Play, pause, move or review it; what it is after that. */
+async function moveFilm(what, time) {
+	if (!remote) throw new Error("Type Along is not on this page.");
+	const t = filmTime(time);
+	if (what === "goto" && Number.isNaN(t)) throw new Error("Give the time to go to, as film_status has it: 1:05.");
+	const no = await remote.move(what, Number.isNaN(t) ? void 0 : t);
+	if (no) throw new Error(no);
+	return {
+		done: true,
+		...filmBrief(remote.now())
 	};
 }
 // src/live-voice/code-steps.ts
@@ -78326,7 +78489,7 @@ function setupCodePractice() {
 	/** Why it can't have the keyboard now, in words for it; '' when it can. */
 	function voiceBarred() {
 		if (!current || !score || input.disabled || !shownNow()) return "Type Along is not open on any code. Open it with type_along, action open_focus, then prepare.";
-		const busy = comparing ? "The comparison with the original is open" : alternating ? "The alternatives are open" : hunt ? "A bug hunt is on" : quiz || series || quizAsking ? "The coach's quiz is on" : candidate || thinking || debugging ? "The coach is working through the problem in the editor" : replaying ? "A replay is on" : assisting || turnsOpen ? "The coach is at the keyboard" : "";
+		const busy = filmKept ? "The learner's game film is on in the editor (film_stop ends it)" : comparing ? "The comparison with the original is open" : alternating ? "The alternatives are open" : hunt ? "A bug hunt is on" : quiz || series || quizAsking ? "The coach's quiz is on" : candidate || thinking || debugging ? "The coach is working through the problem in the editor" : replaying ? "A replay is on" : assisting || turnsOpen ? "The coach is at the keyboard" : "";
 		if (busy) return `${busy}, so the keyboard is not free. It is once that is over, or the learner ends it.`;
 		return chatTalking() ? "The app is speaking. Try again once it is over." : "";
 	}
@@ -78616,13 +78779,16 @@ function setupCodePractice() {
 		}),
 		recordingOn: () => !!prefs.film,
 		setRecording(on) {
-			prefs.film = on;
+			if (!on) {
+				stopRecording();
+				return;
+			}
+			prefs.film = true;
 			savePrefs();
-			if (on) {
-				filmLast = filmKept?.text ?? input.value;
-				filmKey = key;
-			} else closeFilm();
+			filmLast = filmKept?.text ?? input.value;
+			filmKey = key;
 			paintFilm();
+			openFilmPanel(false);
 		},
 		recordingNow: () => recorder?.film ?? null,
 		flush: () => saveFilm(),
@@ -78634,19 +78800,50 @@ function setupCodePractice() {
 				paintFilm();
 			}
 		},
-		closed: () => openFilmPanel(false)
+		closed: () => void openFilmPanel(false)
 	}, filmStore);
 	report.after(film.el);
+	/** Recording turned off: the film ends there and is shown at once. With nothing worth one recorded, back to the coach's panel. */
+	function stopRecording() {
+		const ended = recorder?.film;
+		if (ended) ended.stopped = true;
+		prefs.film = false;
+		savePrefs();
+		closeFilm().then(() => openFilmPanel(!!ended && worthKeeping(ended), ended?.id));
+	}
 	function openFilmPanel(on, id) {
 		root.classList.toggle("cp-film-open", on);
 		filmTool.setAttribute("aria-pressed", String(on));
 		if (on) {
 			filmTool.classList.remove("fresh");
 			film.setBlock(filmBlock());
-			film.open(id);
-		} else film.close();
+			return film.open(id);
+		}
+		film.close();
+		return Promise.resolve();
 	}
-	filmTool.addEventListener("click", () => openFilmPanel(!!film.el.hidden));
+	filmTool.addEventListener("click", () => void openFilmPanel(!!film.el.hidden));
+	registerFilm({
+		now: () => ({
+			...film.now(),
+			recording: !!prefs.film,
+			open: !film.el.hidden && shownNow()
+		}),
+		async load() {
+			film.setBlock(filmBlock());
+			await film.load();
+		},
+		async move(what, t) {
+			if (!shownNow()) {
+				focusOnShown();
+				await sleep(400);
+			}
+			if (!current || !shownNow()) return "Type Along is not open on any code. Open it with type_along, action open_focus.";
+			stopSteps();
+			if (film.el.hidden) await openFilmPanel(true);
+			return film.move(what, t);
+		}
+	});
 	/** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
 	function paintFilm() {
 		filmTool.classList.toggle("recording", !!prefs.film);
@@ -78654,11 +78851,7 @@ function setupCodePractice() {
 			icon: "🔴",
 			label: "Recording film",
 			title: "Game Film: your Type along session is being recorded, in this browser. × turns recording off",
-			end: () => {
-				prefs.film = false;
-				savePrefs();
-				closeFilm().then(film.refresh);
-			}
+			end: stopRecording
 		}] : []);
 	}
 	function filmBlock() {
@@ -78678,7 +78871,7 @@ function setupCodePractice() {
 		const last = (await filmStore.list(filmBlock()))[0];
 		filmOpening = false;
 		if (key !== wanted || recorder || !prefs.film) return;
-		if (last && !last.done && filmText(last) === text) {
+		if (last && !last.done && !last.stopped && filmText(last) === text) {
 			recorder = new FilmRecorder(last, () => performance.now());
 			recorder.act("Came back to it");
 			paintFilm();
@@ -78796,7 +78989,7 @@ function setupCodePractice() {
 		body.textContent = "Your game film is ready. Shall we go over it together? ";
 		watch.type = "button";
 		watch.textContent = "🎬 Watch it with the coach";
-		watch.addEventListener("click", () => openFilmPanel(true, done.id));
+		watch.addEventListener("click", () => void openFilmPanel(true, done.id));
 		body.append(watch);
 		message("assistant", body);
 	}
@@ -80639,12 +80832,13 @@ function focusStatus(ctx) {
 		const readable = input && !input.closest(".cp-hunt-dark");
 		const visibleDiagrams = visualProgress(ctx.runtime?.structure?.visible ?? []);
 		const marked = (kind) => Array.from(document.querySelectorAll(root + " .cp-mark." + kind + " .cp-n"), (n) => Number(n.textContent)).filter(Number.isFinite).slice(0, 50);
-		const steps = stepsBrief();
+		const steps = stepsBrief(), film = filmBrief();
 		return {
 			focus: "Type Along",
 			fullscreen,
 			your_hands: "You can work in this editor with type_along. Explain with it, showing each thing as you tell it. " + (stepsCanDraw() ? "You can write notes and draw over the code without changing it: explain and give examples that way." : "Drawing over the code is off now (it needs focus mode, which you open with type_along, action open_focus, and Present on), so until then explain by selecting.") + " Action main_screen leaves it for the lesson.",
 			...steps ? { your_steps: steps } : {},
+			...film ? { game_film: film } : {},
 			task: text(".cp-target-choose > span"),
 			progress: text(".cp-total"),
 			summary: text(".cp-code-summary"),
@@ -82316,6 +82510,20 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					};
 				}
 				case "status": return stepsStatus();
+				case "film_status": return filmStatus();
+				case "film_play":
+				case "film_pause":
+				case "film_stop":
+				case "film_goto":
+				case "film_review": {
+					if (ownOpen()) throw new Error("Your presentation is open. Stop that first.");
+					const what = args.action.slice(5), out = await moveFilm(what, args.time);
+					did(`Game Film: ${what}`);
+					return {
+						...out,
+						note: what === "review" ? "The coach is making it: about half a minute. film_status has it once it is there." : what === "play" || what === "goto" ? "It plays. Where it stops, the coach comments itself, aloud unless its speaker is off. Keep quiet while it plays, unless they speak to you." : void 0
+					};
+				}
 				case "stop": {
 					const was = stopSteps();
 					if (was) did("Type Along: steps stopped");
@@ -82342,7 +82550,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 						step: context().runtime?.stepNumber,
 						note: "Type Along is closed; what they typed is kept."
 					};
-				default: throw new Error("Use action prepare, next, status, stop, open_focus or main_screen.");
+				default: throw new Error("Use action prepare, next, status, stop, open_focus, main_screen, film_status, film_play, film_pause, film_stop, film_goto or film_review.");
 			}
 		},
 		async make_illustration(args) {

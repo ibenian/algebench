@@ -74,7 +74,8 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     const bar = make('div', 'cp-film-row cp-film-bar');
     const restart = button('⏮', 'Back to the start'), play = button('▶', 'Play', 'cp-film-play'), stop = button('⏹', 'Stop: your own code comes back');
     const track = make('div', 'cp-film-track'), seek = make('input', 'cp-film-seek'), marks = make('div', 'cp-film-marks'), time = make('span', 'cp-film-time');
-    seek.type = 'range';seek.min = '0';seek.step = '100';seek.setAttribute('aria-label', 'Time in the film');track.append(seek, marks);
+    seek.type = 'range';seek.min = '0';seek.step = '100';seek.setAttribute('aria-label', 'Time in the film');
+    const tip = make('div', 'cp-film-peek');tip.hidden = true;track.append(seek, marks, tip);   // what a mark is
     const speed = button('1×', 'Playing speed'), skip = button('Skip pauses', 'Play long pauses short; off, the film keeps its real timing');
     skip.setAttribute('aria-pressed', 'false');
     bar.append(restart, play, stop, track, time, speed, skip);
@@ -88,6 +89,9 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     let said = new Set<FilmComment>();
     const reviewing = new Set<string>();
     const failed = new Map<string, string>();
+    let marksOf = '';
+    /** The comment being said, and that it waits for the learner's answer; why the keyboard was refused last. */
+    let saying: FilmComment | null = null, waiting = false, passed = false, refused = '';
 
     // ── The panel ──
     function paint(): void {
@@ -109,9 +113,20 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         play.textContent = state === 'playing' ? '⏸' : '▶';play.title = state === 'playing' ? 'Pause' : state === 'paused' ? 'Go on' : 'Play the film in the editor';
         play.setAttribute('aria-label', play.title);stop.disabled = state === 'stopped';
         seek.max = String(Math.max(1, length));
-        marks.replaceChildren(...(film.review?.comments ?? []).map(c => {
-            const m = make('span', `cp-film-mark ${c.kind}`);m.style.left = `${100 * c.t / Math.max(1, length)}%`;m.title = KINDS[c.kind][1];return m;
-        }));
+        // Made anew only when they change: one may be pointed at.
+        const marked = `${film.id} ${film.review?.at ?? ''} ${length}`;
+        if (marked !== marksOf) { marksOf = marked;tip.hidden = true;marks.replaceChildren(...(film.review?.comments ?? []).map(c => {
+            const m = make('span', `cp-film-mark ${c.kind}`);m.style.left = `${100 * c.t / Math.max(1, length)}%`;const [icon, label] = KINDS[c.kind];m.setAttribute('aria-label', `The coach stops here: ${label}, ${clock(c.t)}`);
+            m.addEventListener('pointerenter', () => {
+                const head = make('b', ''), said = make('span', '');head.textContent = `${icon} ${label} · ${clock(c.t)}`;
+                const say = c.say.replace(/[`*]/g, '');
+                said.textContent = say.length > 140 ? `${say.slice(0, 140).replace(/\s+\S*$/, '')}…` : say;
+                tip.replaceChildren(head, said);tip.hidden = false;
+                tip.style.left = `${Math.max(0, Math.min(marks.offsetLeft + m.offsetLeft - tip.offsetWidth / 2, track.offsetWidth - tip.offsetWidth))}px`;
+            });
+            m.addEventListener('pointerleave', () => { tip.hidden = true; });
+            m.addEventListener('click', () => void goTo(c.t, state === 'playing'));return m;
+        })); }
         paintTime();
     }
     function paintTime(pause = 0): void {
@@ -193,7 +208,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         host.show(at, false);paintTime();
     }
     function begin(): boolean {
-        const got = host.take();
+        const got = host.take();refused = typeof got === 'string' ? got : '';
         if (typeof got === 'string') { thread.append(make('div', 'cp-film-event cp-film-act', got));thread.scrollTop = thread.scrollHeight;return false; }
         run = got;return true;
     }
@@ -254,11 +269,13 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         const [icon, label] = KINDS[c.kind], body = make('div', `cp-film-comment ${c.kind}`), words = make('div', '');
         body.append(make('div', 'cp-film-when', `${icon} ${label} · ${clock(c.t)}`), words);
         const msg = bubble('assistant', body, 'cp-film-played').parentElement!;
+        saying = c;
         try {
             host.light(c.select);
             await host.say(c.say, words, mine);
             if (c.kind === 'question') await answered(c, body, mine);
         } catch (e) { msg.remove();throw e; }   // paused partway: said again from its start
+        finally { saying = null;waiting = false; }
         thread.scrollTop = thread.scrollHeight;
         await sleep(300);
     }
@@ -269,7 +286,9 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         let go: 'send' | 'pass' | null = null;
         send.addEventListener('click', () => { if (input.value.trim()) go = 'send'; });pass.addEventListener('click', () => { go = 'pass'; });
         input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault();if (input.value.trim()) go = 'send'; } });
-        while (!go) { await sleep(120);if (!host.running(mine)) throw new Error('stopped'); }
+        waiting = true;passed = false;
+        while (!go) { await sleep(120);if (passed) go = 'pass';if (!host.running(mine)) throw new Error('stopped'); }
+        waiting = false;
         const answer = input.value.trim();box.remove();
         if (go === 'pass' || !film) return;
         const f = film;c.answer = answer.slice(0, 3000);
@@ -301,7 +320,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     skip.addEventListener('click', () => { skipping = !skipping;skip.setAttribute('aria-pressed', String(skipping)); });
     pick.addEventListener('change', () => { stopPlaying();film = films.find(f => f.id === pick.value) ?? null;pos = 0;at = null;said = new Set();paint();showReview(); });
     reviewBtn.addEventListener('click', () => { if (film) { stopPlaying();const f = film;void host.flush().then(() => review(f)); } });
-    record.addEventListener('click', () => { host.setRecording(!host.recordingOn());void load(); });
+    record.addEventListener('click', () => { host.setRecording(!host.recordingOn()); });
     close.addEventListener('click', () => host.closed());
     let armed = 0;
     const disarm = () => { clearTimeout(armed);armed = 0;del.textContent = 'Delete'; };
@@ -319,7 +338,22 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         el,
         /** The block the panel is about; its films are read when it is open. */
         setBlock(key: string) { if (key === block) return;stopPlaying();block = key;film = null;films = [];pos = 0;at = null;thread.replaceChildren();if (!el.hidden) void load(); },
-        open(id?: string) { el.hidden = false;void load(id); },
+        open(id?: string): Promise<void> { el.hidden = false;if (id && id !== film?.id) stopPlaying();return load(id); },
+        load: () => state === 'stopped' ? load() : Promise.resolve(),
+        /** For the live voice: where it is. */
+        now: () => ({film, state, pos, comment: saying, waiting, reviewing: !!film && reviewing.has(film.id), failed: film ? failed.get(film.id) : undefined}),
+        /** For the live voice: as the buttons do; why it could not, or ''. */
+        async move(what: 'play' | 'pause' | 'stop' | 'goto' | 'review', t = 0): Promise<string> {
+            if (!film) return 'No session of theirs with this code is recorded.';
+            refused = '';
+            if (what === 'pause') pause();
+            else if (what === 'stop') stop.click();
+            else if (what === 'review') { if (reviewing.has(film.id)) return 'The coach is making it already.';reviewBtn.click(); }
+            else if (what === 'goto') { if (t > filmLength(film)) return `The film is ${clock(filmLength(film))} long.`;await goTo(t, true); }
+            else if (waiting) { passed = true;await sleep(250); }   // its question was talked over: on with the film
+            else if (state !== 'playing') { void playOn();await sleep(200); }
+            return refused;
+        },
         close() { stopPlaying();el.hidden = true; },
         /** The keyboard was taken back. */
         stopped, review, refresh: () => { if (!el.hidden) void load(); },

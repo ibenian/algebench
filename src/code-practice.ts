@@ -63,7 +63,8 @@ import { createDerivationView } from '/code-derivation-view.js';
 import type { CodeFile, LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
-import { codeStepsOpen, registerKeyboard, type VoiceStep } from '/live-voice/code-steps.js';
+import { registerFilm } from '/live-voice/film.js';
+import { codeStepsOpen, registerKeyboard, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
 import { forExpert, lead, liveContext, participants, presenterStyleNow, soloNote, soloOn, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
 /** The picker's value for typing the whole file as one block. */
@@ -3892,7 +3893,7 @@ export function setupCodePractice(): void {
     /** Why it can't have the keyboard now, in words for it; '' when it can. */
     function voiceBarred(): string {
         if (!current || !score || input.disabled || !shownNow()) return 'Type Along is not open on any code. Open it with type_along, action open_focus, then prepare.';
-        const busy = comparing ? 'The comparison with the original is open' : alternating ? 'The alternatives are open' : hunt ? 'A bug hunt is on'
+        const busy = filmKept ? 'The learner\'s game film is on in the editor (film_stop ends it)' : comparing ? 'The comparison with the original is open' : alternating ? 'The alternatives are open' : hunt ? 'A bug hunt is on'
             : quiz || series || quizAsking ? 'The coach\'s quiz is on' : candidate || thinking || debugging ? 'The coach is working through the problem in the editor' : replaying ? 'A replay is on'
             : assisting || turnsOpen ? 'The coach is at the keyboard' : '';
         if (busy) return `${busy}, so the keyboard is not free. It is once that is over, or the learner ends it.`;
@@ -4082,26 +4083,46 @@ export function setupCodePractice(): void {
         about: async () => ({...await whereFor(null), ...liveContext(), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})}),
         recordingOn: () => !!prefs.film,
         setRecording(on) {
-            prefs.film = on;savePrefs();
-            if (on) { filmLast = filmKept?.text ?? input.value;filmKey = key; } else void closeFilm();
-            paintFilm();
+            if (!on) { stopRecording();return; }
+            prefs.film = true;savePrefs();
+            filmLast = filmKept?.text ?? input.value;filmKey = key;paintFilm();
+            void openFilmPanel(false);   // back to typing, with the coach's panel in its place again
         },
         recordingNow: () => recorder?.film ?? null,
         flush: () => saveFilm(),
         forget(id) { if (recorder?.film.id === id) { recorder = null;filmWords = [];filmLast = filmKept?.text ?? input.value;paintFilm(); } },
-        closed: () => openFilmPanel(false),
+        closed: () => void openFilmPanel(false),
     }, filmStore);
     report.after(film.el);
+    /** Recording turned off: the film ends there and is shown at once. With nothing worth one recorded, back to the coach's panel. */
+    function stopRecording() {
+        const ended = recorder?.film;
+        if (ended) ended.stopped = true;
+        prefs.film = false;savePrefs();
+        void closeFilm().then(() => openFilmPanel(!!ended && worthKeeping(ended), ended?.id));
+    }
     function openFilmPanel(on: boolean, id?: string) {
         root.classList.toggle('cp-film-open', on);filmTool.setAttribute('aria-pressed', String(on));
-        if (on) { filmTool.classList.remove('fresh');film.setBlock(filmBlock());film.open(id); } else film.close();
+        if (on) { filmTool.classList.remove('fresh');film.setBlock(filmBlock());return film.open(id); }
+        film.close();return Promise.resolve();
     }
-    filmTool.addEventListener('click', () => openFilmPanel(!!film.el.hidden));
+    filmTool.addEventListener('click', () => void openFilmPanel(!!film.el.hidden));
+    registerFilm({
+        now: () => ({...film.now(), recording: !!prefs.film, open: !film.el.hidden && shownNow()}),
+        async load() { film.setBlock(filmBlock());await film.load(); },
+        async move(what, t) {
+            if (!shownNow()) { focusOnShown();await sleep(400); }
+            if (!current || !shownNow()) return 'Type Along is not open on any code. Open it with type_along, action open_focus.';
+            stopSteps();   // the voice's own steps at the keyboard give way
+            if (film.el.hidden) await openFilmPanel(true);
+            return film.move(what, t);
+        },
+    });
     /** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
     function paintFilm() {
         filmTool.classList.toggle('recording', !!prefs.film);
         setModes('film', prefs.film && recorder ? [{icon: '🔴', label: 'Recording film', title: 'Game Film: your Type along session is being recorded, in this browser. × turns recording off',
-            end: () => { prefs.film = false;savePrefs();void closeFilm().then(film.refresh); }}] : []);
+            end: stopRecording}] : []);
     }
     function filmBlock(): string { return current && key ? attemptKey(lessonId(), current.file.path, key) : ''; }
     /** Reached a block: the film left unfinished there goes on, if the code is still as it left it. */
@@ -4114,7 +4135,7 @@ export function setupCodePractice(): void {
         const last = (await filmStore.list(filmBlock()))[0];
         filmOpening = false;
         if (key !== wanted || recorder || !prefs.film) return;
-        if (last && !last.done && filmText(last) === text) { recorder = new FilmRecorder(last, () => performance.now());recorder.act('Came back to it');paintFilm(); }
+        if (last && !last.done && !last.stopped && filmText(last) === text) { recorder = new FilmRecorder(last, () => performance.now());recorder.act('Came back to it');paintFilm(); }
         filmTyped();
     }
     /** The recording, started if it is on and there is something to record. */
@@ -4198,7 +4219,7 @@ export function setupCodePractice(): void {
         filmTool.classList.add('fresh');
         const body = el('div', 'cp-assist cp-assist-close'), watch = el('button', 'cp-help-btn');
         body.textContent = 'Your game film is ready. Shall we go over it together? ';
-        watch.type = 'button';watch.textContent = '🎬 Watch it with the coach';watch.addEventListener('click', () => openFilmPanel(true, done.id));
+        watch.type = 'button';watch.textContent = '🎬 Watch it with the coach';watch.addEventListener('click', () => void openFilmPanel(true, done.id));
         body.append(watch);message('assistant', body);
     }
     /** The film is off the editor: the learner's own code is back, as they left it. */

@@ -47,6 +47,8 @@ export interface Film {
     events: FilmEvent[];
     /** The code was completed in this film: it is closed. */
     done: boolean;
+    /** Recording was turned off in this film: it isn't gone on with either. */
+    stopped?: boolean;
     review?: FilmReview;
 }
 
