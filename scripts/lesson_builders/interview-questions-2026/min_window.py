@@ -129,6 +129,29 @@ def find_anagrams(s, p):
     return found
 """
 
+#: The same window counted forwards: what it has, not what it lacks. An alternative (alternatives.py), with no step of its own.
+MATCHED_SOURCE = """from collections import Counter
+
+
+def find_anagrams_matched(s, p):
+    target = Counter(p)
+    have = Counter()                    # the letters in the window
+    matched = 0                         # how many of them p asks for
+    found = []
+    for right, ch in enumerate(s):
+        have[ch] += 1
+        if have[ch] <= target[ch]:
+            matched += 1
+        if right >= len(p):             # one letter too many: drop the oldest
+            out = s[right - len(p)]
+            if have[out] <= target[out]:
+                matched -= 1
+            have[out] -= 1
+        if matched == len(p):
+            found.append(right - len(p) + 1)
+    return found
+"""
+
 DISTINCT_SOURCE = """def longest_k_distinct(s, k):
     count = {}                          # the letters in the window
     left = best = 0
@@ -155,7 +178,7 @@ def function(source, name):
 ANSWER = 'BANC'
 assert function(BRUTE_SOURCE, 'min_window_brute')(S, T) == function(SOURCE, 'min_window')(S, T) == function(SINGLE_SOURCE, 'min_window_single')(S, T) == ANSWER
 assert function(LONGEST_SOURCE, 'longest_unique')(UNIQUE) == 5
-assert function(FIXED_SOURCE, 'find_anagrams')(ANAGRAMS, P) == [0, 6]
+assert function(FIXED_SOURCE, 'find_anagrams')(ANAGRAMS, P) == function(MATCHED_SOURCE, 'find_anagrams_matched')(ANAGRAMS, P) == [0, 6]
 assert function(DISTINCT_SOURCE, 'longest_k_distinct')(DISTINCT, K) == 5
 
 
@@ -703,6 +726,47 @@ def recipe_fixed():
     ], 'm = len(p). The size is known, so nothing has to be searched for.')
 
 
+def sections_matched():
+    s = MATCHED_SOURCE
+    return [
+        {'id': 'mw-m-setup', 'title': 'What is asked for, what is there', 'from': line_of(s, 'def find_anagrams_matched'), 'to': line_of(s, 'found = []'), 'hint': 'target never changes; have and matched start at nothing.'},
+        {'id': 'mw-m-in', 'title': 'One letter in', 'from': line_of(s, 'for right, ch'), 'to': line_of(s, 'matched += 1'), 'hint': 'Count it first, then ask whether p has room for it.'},
+        {'id': 'mw-m-out', 'title': 'One letter out', 'from': line_of(s, 'if right >= len(p)'), 'to': line_of(s, 'have[out] -= 1'), 'hint': 'Ask first, then take it off the count: the other way round from a letter coming in.',
+         'prompt': 'Explain why the test comes after the count when a letter comes in, and before it when a letter goes out.'},
+        {'id': 'mw-m-found', 'title': 'All matched: an anagram', 'from': line_of(s, 'if matched == len(p)'), 'to': line_of(s, 'return found'), 'hint': 'Every letter in the window is one that p asks for.'},
+    ]
+
+
+def annotations_matched():
+    s = MATCHED_SOURCE
+    return [
+        {'line': line_of(s, 'def find_anagrams_matched'), 'text': 'LeetCode 438, counted forwards. $O(n + m)$, as with `need` and `missing`.',
+         'concepts': {'main': 'dsa.find-anagrams', 'related': ['dsa.sliding-window', 'dsa.frequency-count']}, 'see': {'file': 'mw-fixed', 'label': 'the same, counting what is missing'}},
+        {'name': 'target', 'text': 'How often `p` has each letter. It never changes; a letter that is not in `p` counts 0.', 'concepts': {'main': 'dsa.frequency-count'}},
+        {'name': 'have', 'text': 'How often each letter is in the window. Where the other version keeps `need`, this is `target - need`.', 'concepts': {'main': 'dsa.frequency-count'}},
+        {'name': 'matched', 'text': 'How many letters of the window `p` asks for, copies included: `len(p) - missing` of the other version.'},
+        {'name': 'out', 'text': 'The oldest letter, `len(p)` places behind `right`.'},
+        {'line': line_of(s, 'if have[ch] <= target[ch]'), 'text': 'Counted already: up to `target[ch]` copies match, any more are to spare.'},
+        {'line': line_of(s, 'if have[out] <= target[out]'), 'text': 'Not taken off yet: if there are more copies than `p` asks for, a spare one goes and nothing is lost.'},
+        {'line': line_of(s, 'if matched == len(p)'), 'text': 'The window has `len(p)` letters and all of them match, so it is `p` in some order.'},
+    ]
+
+
+def structure_matched():
+    return picture('find_anagrams_matched: count what is there', [string_item(ANAGRAMS, {5: 'bad', 6: 'good', 7: 'good', 8: 'good'})],
+                   'c comes in at 8 and matches; the a at 5 was one of two, so it goes out as a spare. matched is 3.',
+                   ranges=[{'id': 'w', 'from': 's.c6', 'to': 's.c8', 'label': 'matched = 3 = len(p)', 'side': 'top', 'tone': 'good'}],
+                   pointers=[{'to': 's.c5', 'label': 'out'}, {'to': 's.c8', 'label': 'right'}])
+
+
+def recipe_matched():
+    return recipe('A fixed window, counted forwards', [
+        {'title': 'Take s[right]', 'text': 'have += 1 · still within target? matched += 1'},
+        {'title': 'More than m letters?', 'text': 'within target? matched -= 1 · have -= 1', 'tone': 'accent'},
+        {'title': 'matched is m', 'text': 'an anagram starts at right - m + 1', 'tone': 'good'},
+    ], 'm = len(p). In: count, then test. Out: test, then count.')
+
+
 def sections_distinct():
     s = DISTINCT_SOURCE
     return [
@@ -761,6 +825,7 @@ def steps(card_ids, keep):
         file('mw-brute', 'min_window_brute', BRUTE_SOURCE, sections_brute(), annotations_brute(), structure_brute(), recipe_brute(), locations=at(brute, 'brute-force', 'Brute force')),
         file('mw-longest', 'longest_unique', LONGEST_SOURCE, sections_longest(), annotations_longest(), structure_longest(), recipe_longest(), locations=at(longest, 'longest', 'Longest')),
         file('mw-fixed', 'find_anagrams', FIXED_SOURCE, sections_fixed(), annotations_fixed(), structure_fixed(), recipe_fixed(), locations=at(fixed, 'fixed-window', 'Anagrams')),
+        file('mw-matched', 'find_anagrams_matched', MATCHED_SOURCE, sections_matched(), annotations_matched(), structure_matched(), recipe_matched()),
         file('mw-distinct', 'longest_k_distinct', DISTINCT_SOURCE, sections_distinct(), annotations_distinct(), structure_distinct(), recipe_distinct(), locations=at(distinct, 'k-distinct', 'k distinct')),
     ]
     side = lambda prefix, items, y, gap=0.8: [note(f'{prefix}-{i}', t, [1.8, round(y - gap * i, 3), 0], c, 12) for i, (t, c) in enumerate(items)]

@@ -178,8 +178,8 @@ roles) that are worth learning, picked from a 164-question research report and p
   each other on every short string.
 - `min_window.py`: the sliding-window question built out: the brute force that leaves the first covering window of each
   start as a bar, the insight read off their right ends, Minimum Window Substring in one pass (first one loop
-  that moves one end a turn, then a for with an inner while), the longest window without repeats, and the follow-ups: a window of fixed size (anagrams) and at most k distinct letters. Six Python
-  versions; the tests compare them with a plain search on every short string.
+  that moves one end a turn, then a for with an inner while), the longest window without repeats, and the follow-ups: a window of fixed size (anagrams) and at most k distinct letters. Seven Python
+  versions (the anagrams twice: counting what is missing, or what is matched); the tests compare them with a plain search on every short string.
 - `knowledge.py`: the lesson's glossary and Knowledge Graph. Each question names its main concept and what it uses;
   concepts other lessons already define (`dsa.*`, `sysd.*`, `cs.*`) keep their id and label, so the graph joins
   this lesson to the ones that teach them.

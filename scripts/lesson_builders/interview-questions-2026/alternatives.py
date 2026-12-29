@@ -150,6 +150,20 @@ GROUPS = {
              'when': 'LC 340 and 904: repeats are fine, variety is limited.'},
         ],
     }],
+    'mw-fixed': [{
+        'id': 'anagrams', 'title': 'Find every anagram of p in s',
+        'prompt': 'The same window of len(p) letters in both. Compare what each counts: what is still missing, down to 0, or what '
+                  'is matched, up to len(p); how need is target minus have, and missing is len(p) minus matched; and where each '
+                  'tests against where it changes the count, as a letter comes in and as one goes out.',
+        'members': [
+            {'function': 'find_anagrams', 'label': 'Count what is missing',
+             'approach': 'One dict, need, lowered as a letter comes in and raised as one goes out; missing says how many are still lacking, and 0 is an anagram. O(n + m).',
+             'when': 'The least to keep, and the same need and missing as in min_window.'},
+            {'file': 'mw-matched', 'function': 'find_anagrams_matched', 'label': 'Count what is matched',
+             'approach': 'Two dicts: target, fixed, and have, the letters inside; matched says how many of them p asks for, and len(p) is an anagram. O(n + m).',
+             'when': 'When counting up reads easier: have is simply what the window holds, with no numbers below 0.'},
+        ],
+    }],
     'islands-brute': [{
         'id': 'islands', 'title': 'Count the islands',
         'prompt': 'Compare how each makes sure an island is counted once: searched again from every cell, sunk by '

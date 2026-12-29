@@ -208,7 +208,7 @@ def test_alternatives_groups_name_real_functions():
     lesson = json.loads(build.render())
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
-    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break', 'min-window', 'longest-window'}
+    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break', 'min-window', 'longest-window', 'anagrams'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:
@@ -307,6 +307,7 @@ def test_window_versions_agree_with_a_plain_search_on_every_short_string():
     single = mw.function(mw.SINGLE_SOURCE, 'min_window_single')
     unique, anagrams = mw.function(mw.LONGEST_SOURCE, 'longest_unique'), mw.function(mw.FIXED_SOURCE, 'find_anagrams')
     distinct = mw.function(mw.DISTINCT_SOURCE, 'longest_k_distinct')
+    matched = mw.function(mw.MATCHED_SOURCE, 'find_anagrams_matched')
     targets = [''.join(p) for n in range(1, 4) for p in product('abc', repeat=n)]
     for s in (''.join(p) for n in range(7) for p in product('abc', repeat=n)):
         pieces = [s[i:j] for i in range(len(s)) for j in range(i + 1, len(s) + 1)]       # by start, then by end
@@ -317,7 +318,7 @@ def test_window_versions_agree_with_a_plain_search_on_every_short_string():
             covering = [w for w in pieces if all(w.count(ch) >= n for ch, n in Counter(t).items())]
             want = min(covering, key=len, default='')       # the first of the shortest
             assert window(s, t) == single(s, t) == brute(s, t) == want, (s, t)
-            assert anagrams(s, t) == [i for i in range(len(s) - len(t) + 1) if sorted(s[i:i + len(t)]) == sorted(t)], (s, t)
+            assert anagrams(s, t) == matched(s, t) == [i for i in range(len(s) - len(t) + 1) if sorted(s[i:i + len(t)]) == sorted(t)], (s, t)
 
 
 def test_the_first_covering_window_never_ends_earlier():

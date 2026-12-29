@@ -242,6 +242,9 @@ NOTES = {
     'mw-fixed': {'find_anagrams': ("Every place in `s` where some ordering of `p` starts: slide a window of `p`'s length and watch what it still lacks. $O(|s| + |p|)$.",
                                    {'s': 'The string to search in.', 'p': 'The word whose letters are looked for, in any order.'},
                                    'A list of start indices, in order. Empty when there is none.')},
+    'mw-matched': {'find_anagrams_matched': ("Every place in `s` where some ordering of `p` starts: slide a window of `p`'s length and count how many of its letters `p` asks for. $O(|s| + |p|)$.",
+                                     {'s': 'The string to search in.', 'p': 'The word whose letters are looked for, in any order.'},
+                                     'A list of start indices, in order. Empty when there is none.')},
     'mw-distinct': {'longest_k_distinct': ('The longest piece of `s` with at most `k` different letters: grow a window on the right, shrink it on the left while it has too many. $O(n)$.',
                                            {'s': 'The string to search in.', 'k': 'How many different letters are allowed.'}, 'Its length, `0` when `s` is empty or `k` is 0.')},
     'islands': {
