@@ -161,6 +161,11 @@ The legend groups elements by `label + color`. Clicking a legend entry toggles *
 
 Use `label` on the **primary labeled element** (the text annotation, or a vector/point whose label you want visible). Use `legendGroup` on **companion elements** (lines, polygons, curves) that should toggle with the group but shouldn't show extra text.
 
+**Colors that mean a state** (just taken, waiting, done), painted by a `colorExpr` on cells or nodes, belong to no single element. List them with a `legend` element: it draws nothing in the 3D view and adds its rows to the scene's legend. Never draw boxes in the scene for this.
+```json
+{"id": "key", "type": "legend", "items": [{"label": "just taken", "color": "#f1c65b"}, {"label": "done", "color": "#58c9a3"}]}
+```
+
 Example — a line with its text annotation:
 ```json
 {"id": "line_entry", "type": "line", "color": "#e74c3c", "legendGroup": "Entry Interface", ...},

@@ -16,7 +16,7 @@ whether diagonals count (they do not).
 A queue version of the optimal one (num_islands_bfs) is there to compare with, for grids too large to recurse on.
 Each frame records the line it ran (found by its text, never a number) and what the step draws.
 """
-from lru_cache import BLUE, GOLD, PINK, TEAL, VIOLET, col, cover, hoverable, line_of, note, recipe
+from lru_cache import BLUE, GOLD, PINK, TEAL, VIOLET, col, color_key, cover, hoverable, line_of, note, recipe
 
 SCENE = 'number-of-islands'
 GRID = ['11001', '10011', '00100', '00110']
@@ -293,11 +293,8 @@ LEGENDS = {'ni_key_dfs': [('water', WATER), ('land', BLUE), ('looking at', GOLD)
            'ni_key_union': [('water', WATER), ('new land', GOLD), ('neighbour', PINK), ('an island', VIOLET)]}
 
 
-def legend(table):
-    return {'id': 'ni-legend', 'type': 'graph', 'label': '', 'lengthExpr': str(len(LEGENDS[table])),
-            'valueExpr': f"dataTable('{table}', idx, 'text')", 'itemType': 'string',
-            'positionExpr': ['-2.25 + idx * 2.7', '-4.9', '0'], 'nodeShape': 'rect', 'nodeWidth': 2.5, 'nodeHeight': 0.5, 'nodeCornerRadius': 0.15,
-            'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane', 'colorExpr': f"dataTable('{table}', idx, 'color')"}
+def legend(key):
+    return color_key('ni-legend', LEGENDS[key])
 
 
 def dfs_elements():
@@ -537,8 +534,7 @@ def steps(card_ids, keep):
     slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
     data = {CELLS: [{'x': X0 + c, 'y': Y0 - r, 'v': GRID[r][c], 'isle': ISLES[idx(r, c)], 'visits': str(VISITS[idx(r, c)]) if VISITS[idx(r, c)] else ''}
                     for r in range(ROWS) for c in range(COLS)],
-            TABLE: dfs, UNION: union, 'ni_positions': [{'t': cell(*p)} for p in POSITIONS],
-            **{k: [{'text': t, 'color': h} for t, h in v] for k, v in LEGENDS.items()}}
+            TABLE: dfs, UNION: union, 'ni_positions': [{'t': cell(*p)} for p in POSITIONS]}
     played = lambda trace, step, name: [{'line': f['line'], 'scene': SCENE, 'step': step, 'snapshot': k, 'label': f"{name} · {f['message']}"} for k, f in enumerate(trace)]
     file = lambda id, name, source, secs, notes, struct, rec, **rest: {
         'id': id, 'path': f'interview/{name}.py', 'language': 'python', 'source': source, 'sections': cover(source, secs),

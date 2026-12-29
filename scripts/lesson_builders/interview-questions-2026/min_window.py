@@ -5,7 +5,7 @@ code they run, and the recorded runs.
   start, the first window from there that covers t; the insight is read off those bars: their right ends never step back.
 - "tmmzuxt": the longest window with no repeat (the same loop, keeping the longest valid window).
 - "cbaebabacd" with p = "abc": a window of fixed size (every anagram), counting what is missing, then what is matched.
-- "ecebbaab" with k = 2: at most k distinct letters.
+- "ecebbaab" with k = 2: at most k distinct letters, told by the keys of a dict, then by a number of its own.
 
         A D O B E C O D E B A N C        s, a letter a cell; left and right mark the ends of the window
         |A D O B E C|                    a bar: the first window from a start that covers t
@@ -14,7 +14,7 @@ Each frame records the line it ran (found by its text, never a number) and what 
 """
 from collections import Counter
 
-from lru_cache import GOLD, PINK, TEAL, col, cover, hoverable, line_of, note, recipe
+from lru_cache import GOLD, PINK, TEAL, col, color_key, cover, hoverable, line_of, note, recipe
 from serialize_tree import GAP, NODE, NODE_DONE, NODE_NOW, NODE_OVER, NODE_WAIT, RED, SOFT, TEXT, row
 from word_break import label, nodes
 
@@ -167,6 +167,28 @@ DISTINCT_SOURCE = """def longest_k_distinct(s, k):
     return best
 """
 
+#: The same window with the number of different letters kept beside the counts.
+COUNTED_SOURCE = """from collections import Counter
+
+
+def longest_k_distinct_counted(s, k):
+    count = Counter()                   # a letter that has left stays, at 0
+    distinct = 0                        # how many letters are above 0
+    left = best = 0
+    for right, ch in enumerate(s):
+        if count[ch] == 0:              # not in the window yet
+            distinct += 1
+        count[ch] += 1
+        while distinct > k:             # too many different letters: shrink
+            out = s[left]
+            count[out] -= 1
+            if count[out] == 0:         # that was the last one
+                distinct -= 1
+            left += 1
+        best = max(best, right - left + 1)
+    return best
+"""
+
 
 # ── The code, run on the strings the steps draw ──
 def function(source, name):
@@ -179,7 +201,7 @@ ANSWER = 'BANC'
 assert function(BRUTE_SOURCE, 'min_window_brute')(S, T) == function(SOURCE, 'min_window')(S, T) == function(SINGLE_SOURCE, 'min_window_single')(S, T) == ANSWER
 assert function(LONGEST_SOURCE, 'longest_unique')(UNIQUE) == 5
 assert function(FIXED_SOURCE, 'find_anagrams')(ANAGRAMS, P) == function(MATCHED_SOURCE, 'find_anagrams_matched')(ANAGRAMS, P) == [0, 6]
-assert function(DISTINCT_SOURCE, 'longest_k_distinct')(DISTINCT, K) == 5
+assert function(DISTINCT_SOURCE, 'longest_k_distinct')(DISTINCT, K) == function(COUNTED_SOURCE, 'longest_k_distinct_counted')(DISTINCT, K) == 5
 
 
 def covering_bars():
@@ -441,20 +463,50 @@ def distinct_trace():
     return frames
 
 
-BRUTE, SINGLE, WINDOW, LONGEST, FIXED, MATCHED, KDIST = 'mw_brute', 'mw_single', 'mw_window', 'mw_longest', 'mw_fixed', 'mw_matched', 'mw_distinct'
+def counted_trace():
+    """longest_k_distinct_counted: the frames of distinct_trace, with distinct beside the counts and no key deleted."""
+    L = lambda text: line_of(COUNTED_SOURCE, text)
+    s, count, distinct, left, best, lo, hi, frames = DISTINCT, Counter(), 0, 0, 0, 0, -1, []
+
+    def emit(line, message, right, gone=-1, ok=1):
+        frames.append(frame(line, message, left, right, lo, hi, count, gone, ok, ch=s[right] if right >= 0 else None, best=best, distinct=distinct))
+
+    emit(L('left = best = 0'), f'The same question, "{s}" with at most {K} different letters. Now distinct says how many there are, and the test reads it.', -1)
+    for right, ch in enumerate(s):
+        new, back = count[ch] == 0, ch in count
+        distinct += new
+        count[ch] += 1
+        if distinct > K:
+            emit(L('while distinct > k'), f'Take {ch}: {"back from 0 to 1" if back else "from 0 to 1"}, so distinct is {distinct}, one too many. Shrink from the left.', right, ok=0)
+            while distinct > K:
+                out, gone = s[left], left
+                count[out] -= 1
+                distinct -= count[out] == 0
+                left += 1
+                emit(L('left += 1'), f'Drop {out}. ' + (f'It is at 0, so distinct goes down to {distinct}. Its key stays.' if count[out] == 0 else f'Another {out} is still inside: distinct stays {distinct}.'),
+                     right, gone, int(distinct <= K))
+        length, longer = right - left + 1, right - left + 1 > best
+        if longer:
+            best, lo, hi = length, left, right
+        emit(L('best = max('), f'"{s[left:right + 1]}": {letters_word(length)}, distinct = {distinct}' + (', the longest so far.' if longer else f'; the best stays {best}.'), right)
+        assert distinct == sum(v > 0 for v in count.values())
+    emit(L('return best'), f'{best}: "{s[lo:hi + 1]}", as before. distinct was len(count) of the other version at every step.', len(s) - 1)
+    assert best == function(COUNTED_SOURCE, 'longest_k_distinct_counted')(s, K)
+    return frames
+
+
+BRUTE, SINGLE, WINDOW, LONGEST, FIXED, MATCHED, KDIST, COUNTED = 'mw_brute', 'mw_single', 'mw_window', 'mw_longest', 'mw_fixed', 'mw_matched', 'mw_distinct', 'mw_counted'
 
 
 # ── What the steps draw ──
 LEGENDS = {'mw_key_brute': [('this start', NODE_NOW), ('shortest yet', NODE_DONE), ('longer', NODE)],
-           'mw_key_window': [('just taken', NODE_NOW), ('in the window', NODE_WAIT), ('covers t', NODE_DONE), ('just dropped', NODE_OVER)],
-           'mw_key_valid': [('just taken', NODE_NOW), ('not valid', NODE_WAIT), ('valid', NODE_DONE), ('just dropped', NODE_OVER)],
-           'mw_key_fixed': [('just taken', NODE_NOW), ('in the window', NODE_WAIT), ('an anagram', NODE_DONE), ('just dropped', NODE_OVER)]}
+           'mw_key_window': [('just taken', GOLD), ('in the window', PINK), ('covers t', TEAL), ('just dropped', RED)],
+           'mw_key_valid': [('just taken', GOLD), ('not valid', PINK), ('valid', TEAL), ('just dropped', RED)],
+           'mw_key_fixed': [('just taken', GOLD), ('in the window', PINK), ('an anagram', TEAL), ('just dropped', RED)]}
 
 
-def legend(table):
-    d = lambda c: f"dataTable('{table}', idx, '{c}')"
-    items = LEGENDS[table]
-    return nodes('mw-legend', table, str(len(items)), d('text'), f'{round(1.8 - (len(items) - 1) * 1.3, 3)} + idx * 2.6', '-4.9', d('color'), 2.4, 0.5)
+def legend(key):
+    return color_key('mw-legend', LEGENDS[key])
 
 
 def string_row(text, y, color, **rest):
@@ -516,9 +568,21 @@ def min_elements(table, **rest):
             note('mw-need-note', 'need: above 0 still missing, below 0 to spare', [1.8, -3.7, 0], SOFT, 12)]
 
 
-def longest_elements(table, text, counts, extra):
-    c = lambda name: col(table, name)
-    return [*window_elements(table, text, 'mw_key_valid', counts), label('mw-longest', f"concat({extra(c)}'best: ', string({c('best')}))", [1.8, -2.5, 0])]
+def longest_elements(table, text, counts, limited=None):
+    """limited: the code's name for the number of different letters and its value, for a version that tests it against
+    k. Both expressions of the test are shown as the code writes them, a row each."""
+    rows = [('best', f"string({col(table, 'best')})")]
+    if limited:
+        name, value = limited
+        rows = [(name, f'string({value})'), (f'{name} > k', f"{value} > {K} ? 'True' : 'False'"), *rows]
+    return [*window_elements(table, text, 'mw_key_valid', counts), *([limit_cell(value)] if limited else []),
+            *(label(f'mw-longest-{i}', f"concat('{name} = ', {shown})", [1.8, round(-2.5 - 0.8 * i, 3), 0]) for i, (name, shown) in enumerate(rows))]
+
+
+def limit_cell(different):
+    """k beside the counts it limits: pink while there are more different letters than that."""
+    over = f"{different} > {K}"
+    return row('mw-k', 'k', '1', str(K), -0.7, 1, size=1.0, codeSymbol='k', colorExpr=f"{over} ? '{PINK}' : '{GOLD}'") | {'itemType': 'number', 'labelSide': 'left', 'origin': [5.8, -0.7, 0]}
 
 
 def found_row(table):
@@ -854,18 +918,55 @@ def recipe_distinct():
     ], 'The same loop; only the test for a valid window is new.')
 
 
+def sections_counted():
+    s = COUNTED_SOURCE
+    return [
+        {'id': 'mw-c-setup', 'title': 'The letters inside, and how many differ', 'from': line_of(s, 'def longest_k_distinct_counted'), 'to': line_of(s, 'left = best = 0'), 'hint': 'distinct is the number of counts above 0.'},
+        {'id': 'mw-c-in', 'title': 'A letter comes in', 'from': line_of(s, 'for right, ch'), 'to': line_of(s, 'count[ch] += 1'),
+         'hint': 'Test, then count.', 'prompt': 'Explain why count[ch] is tested before it is raised.'},
+        {'id': 'mw-c-shrink', 'title': 'Shrink while there are too many', 'from': line_of(s, 'while distinct > k'), 'to': line_of(s, 'left += 1'),
+         'hint': 'Count, then test.', 'prompt': 'Explain why count[out] is tested after it is lowered, and why no key has to be deleted.'},
+        {'id': 'mw-c-answer', 'title': 'The length', 'from': line_of(s, 'best = max('), 'to': line_of(s, 'return best'), 'hint': '0 when k is 0.'},
+    ]
+
+
+def annotations_counted():
+    s = COUNTED_SOURCE
+    return [
+        {'line': line_of(s, 'def longest_k_distinct_counted'), 'text': 'LeetCode 340 again. $O(n)$ time; a key for every different letter of $s$, not only those in the window.',
+         'concepts': {'main': 'dsa.longest-k-distinct', 'related': ['dsa.sliding-window', 'dsa.frequency-count']}, 'see': {'file': 'mw-distinct', 'label': 'len(count) as the test'}},
+        {'name': 'count', 'text': 'A `Counter` answers 0 for a letter it has not seen, so no `get` is needed.', 'concepts': {'main': 'dsa.frequency-count', 'related': ['dsa.hash-map']}},
+        {'name': 'distinct', 'text': 'Changes only when a count leaves 0 or returns to it. The same idea as `missing` in min_window.'},
+    ]
+
+
+def structure_counted():
+    return picture('longest_k_distinct_counted: "bbaab", k = 2', [
+        string_item(DISTINCT, {**{k: 'muted' for k in range(3)}, **{k: 'good' for k in range(3, 8)}}),
+        counts_item('count', ['letter', 'in the window'], [('e', 0, 'muted'), ('c', 0, 'muted'), ('b', 3, 'good'), ('a', 2, 'good')])],
+        'Four keys, but only two above 0: distinct is 2. e and c have left and stay at 0.',
+        pointers=[{'to': 's.c3', 'label': 'left'}, {'to': 's.c7', 'label': 'right'}])
+
+
+def recipe_counted():
+    return recipe('At most k different letters, counted', [
+        {'title': 'Take s[right]', 'text': 'was it at 0? distinct += 1 · count += 1'},
+        {'title': 'While distinct > k', 'text': 'drop s[left]: count -= 1 · now at 0? distinct -= 1', 'tone': 'accent'},
+        {'title': 'Now it is valid', 'text': 'best = max(best, right - left + 1)', 'tone': 'good'},
+    ], 'In: test, then count. Out: count, then test.')
+
+
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows."""
-    brute, single, window, longest, fixed, matched, distinct = brute_trace(), single_trace(), window_trace(), longest_trace(), fixed_trace(), matched_trace(), distinct_trace()
+    brute, single, window, longest, fixed, matched, distinct, counted = brute_trace(), single_trace(), window_trace(), longest_trace(), fixed_trace(), matched_trace(), distinct_trace(), counted_trace()
     tried, moves = brute[-1]['tried'], window[-1]['moves']
     clear = [{'id': '*'}, {'type': 'slider'}]
     slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
-    data = {BRUTE: brute, SINGLE: single, WINDOW: window, LONGEST: longest, FIXED: fixed, MATCHED: matched, KDIST: distinct,
+    data = {BRUTE: brute, SINGLE: single, WINDOW: window, LONGEST: longest, FIXED: fixed, MATCHED: matched, KDIST: distinct, COUNTED: counted,
             'mw_target': [{'k': k, 'v': v} for k, v in Counter(P).items()],
             **{f'mw_s_{text}': [{'t': ch} for ch in text] for text in (S, T, UNIQUE, ANAGRAMS, P, DISTINCT)},
             **{f'mw_bars{n}': [b for b in BARS if b['n'] == n] for n in LENGTHS},
-            'mw_bar_tone': [{'c': c} for c in (NODE, NODE_NOW, NODE_DONE)],
-            **{k: [{'text': t, 'color': h} for t, h in v] for k, v in LEGENDS.items()}}
+            'mw_bar_tone': [{'c': c} for c in (NODE, NODE_NOW, NODE_DONE)]}
     at = lambda trace, step, name: [{'line': f['line'], 'scene': SCENE, 'step': step, 'snapshot': k, 'label': f"{name} · {f['message']}"} for k, f in enumerate(trace)]
     file = lambda id, name, source, secs, notes, struct, rec, **rest: {
         'id': id, 'path': f'interview/{name}.py', 'language': 'python', 'source': source, 'sections': cover(source, secs),
@@ -878,12 +979,14 @@ def steps(card_ids, keep):
         file('mw-fixed', 'find_anagrams', FIXED_SOURCE, sections_fixed(), annotations_fixed(), structure_fixed(), recipe_fixed(), locations=at(fixed, 'fixed-window', 'Anagrams')),
         file('mw-matched', 'find_anagrams_matched', MATCHED_SOURCE, sections_matched(), annotations_matched(), structure_matched(), recipe_matched(), locations=at(matched, 'matched-window', 'Anagrams, matched')),
         file('mw-distinct', 'longest_k_distinct', DISTINCT_SOURCE, sections_distinct(), annotations_distinct(), structure_distinct(), recipe_distinct(), locations=at(distinct, 'k-distinct', 'k distinct')),
+        file('mw-distinct-counted', 'longest_k_distinct_counted', COUNTED_SOURCE, sections_counted(), annotations_counted(), structure_counted(), recipe_counted(), locations=at(counted, 'k-distinct-counted', 'k distinct, counted')),
     ]
     side = lambda prefix, items, y, gap=0.8: [note(f'{prefix}-{i}', t, [1.8, round(y - gap * i, 3), 0], c, 12) for i, (t, c) in enumerate(items)]
     # The code's inputs and its dict of counts, which a run records under names of its own. target has the letters of s
     # that p lacks too, at 0, as a Counter answers for them.
     names = {BRUTE: {'s': repr(S), 't': repr(T)}, SINGLE: {'s': repr(S), 't': repr(T), 'need': col(SINGLE, 'tally')}, WINDOW: {'s': repr(S), 't': repr(T), 'need': col(WINDOW, 'tally')}, LONGEST: {'s': repr(UNIQUE), 'count': col(LONGEST, 'tally')},
-             FIXED: {'s': repr(ANAGRAMS), 'p': repr(P), 'need': col(FIXED, 'tally')}, MATCHED: {'s': repr(ANAGRAMS), 'p': repr(P), 'target': repr({ch: P.count(ch) for ch in sorted(set(P + ANAGRAMS))}), 'have': col(MATCHED, 'tally')}, KDIST: {'s': repr(DISTINCT), 'k': str(K), 'count': col(KDIST, 'tally')}}
+             FIXED: {'s': repr(ANAGRAMS), 'p': repr(P), 'need': col(FIXED, 'tally')}, MATCHED: {'s': repr(ANAGRAMS), 'p': repr(P), 'target': repr({ch: P.count(ch) for ch in sorted(set(P + ANAGRAMS))}), 'have': col(MATCHED, 'tally')}, KDIST: {'s': repr(DISTINCT), 'k': str(K), 'count': col(KDIST, 'tally')},
+             COUNTED: {'s': repr(DISTINCT), 'k': str(K), 'count': col(COUNTED, 'tally')}}
     follow = lambda name, file_id: {'file': file_id, 'lineExpr': col(name, 'line'), 'codeNames': names[name]}
     final = len(BARS) - 1
     steps = [
@@ -921,7 +1024,7 @@ def steps(card_ids, keep):
          'descriptionExpr': col(LONGEST, 'message'),
          'prompt': 'Step through and compare with the step before. Ask when each version shrinks (this one while the window is not valid, min_window while it is) and where each records its answer. When the last t comes in, ask whether it is a repeat: the first t has already left. Ask why only the letter just taken can be there twice.',
          'sliders': slider(longest), 'codeRef': follow(LONGEST, 'mw-longest'), 'remove': clear,
-         'add': [*keep, *longest_elements(LONGEST, UNIQUE, COUNT, lambda c: '')]},
+         'add': [*keep, *longest_elements(LONGEST, UNIQUE, COUNT)]},
         {'id': 'fixed-window', 'title': 'Follow-up: a fixed-size window',
          'description': 'Find every anagram of p in s (LC 438). An anagram has exactly len(p) letters, so the window keeps that size: for each letter that comes in, the oldest goes out.',
          'descriptionExpr': col(FIXED, 'message'),
@@ -937,7 +1040,13 @@ def steps(card_ids, keep):
          'descriptionExpr': col(KDIST, 'message'),
          'prompt': 'Step through. Before each letter, ask whether the window stays valid. When the third letter comes in, ask how far left has to go. Ask why a key is deleted when its count reaches 0. Then have the learner state the general pattern: what makes a window valid, what to keep to know it, and when to record.',
          'sliders': slider(distinct), 'codeRef': follow(KDIST, 'mw-distinct'), 'remove': clear,
-         'add': [*keep, *longest_elements(KDIST, DISTINCT, PRESENT, lambda c: f"'different letters: ', string(arrayCount({c('keys')})), ' of at most {K}     ', ")]},
+         'add': [*keep, *longest_elements(KDIST, DISTINCT, PRESENT, ('len(count)', f"arrayCount({col(KDIST, 'keys')})"))]},
+        {'id': 'k-distinct-counted', 'title': 'The same window, counting distinct letters',
+         'description': 'The same moves with a Counter, and the number of different letters kept beside it in distinct: up when a count leaves 0, down when one returns to 0. No key is deleted.',
+         'descriptionExpr': col(COUNTED, 'message'),
+         'prompt': 'Step through and compare with the step before: the window makes the same moves. Before each letter comes in, ask whether distinct goes up, and why count[ch] is tested before it is raised. Before one goes out, ask whether distinct goes down, and why count[out] is tested after it is lowered. When c has left, point at its key, still there at 0, and ask why len(count) could no longer be used. Then ask what each version pays: this one keeps a key for every letter ever seen, the other never more than k + 1.',
+         'sliders': slider(counted), 'codeRef': follow(COUNTED, 'mw-distinct-counted'), 'remove': clear,
+         'add': [*keep, *longest_elements(COUNTED, DISTINCT, PRESENT, ('distinct', col(COUNTED, 'distinct')))]},
         {'id': 'practice', 'title': 'Practice next',
          'description': 'LeetCode 3 and 76 from memory, then 567 (is some anagram inside?), 209 (the shortest sum of at least a target, positive numbers), 904 (k = 2) and 424 (longest repeat after k changes).',
          'prompt': 'Suggest 3 and 76 from memory, then 567, 209, 904 and 424. For each, ask three things: what makes a window valid, what must be kept to know it, and whether the answer is recorded while shrinking (shortest) or after (longest). For 209 ask why negative numbers would break the window.',

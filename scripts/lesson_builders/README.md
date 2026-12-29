@@ -178,8 +178,15 @@ roles) that are worth learning, picked from a 164-question research report and p
   each other on every short string.
 - `min_window.py`: the sliding-window question built out: the brute force that leaves the first covering window of each
   start as a bar, the insight read off their right ends, Minimum Window Substring in one pass (first one loop
-  that moves one end a turn, then a for with an inner while), the longest window without repeats, and the follow-ups: a window of fixed size (anagrams) and at most k distinct letters. Seven Python
-  versions (the anagrams twice: counting what is missing, or what is matched); the tests compare them with a plain search on every short string.
+  that moves one end a turn, then a for with an inner while), the longest window without repeats, and the follow-ups: a window of fixed size (anagrams) and at most k distinct letters. Eight Python
+  versions (the anagrams twice: counting what is missing, or what is matched; k distinct twice: the keys of a dict, or a number beside it); the tests compare them with a plain search on every short string.
+- `intervals.py`: the Merge Intervals question built out: the brute force that searches for any two that overlap, the
+  sorted pass, the gaps between the merged ones, inserting one more, what two lists share, keeping as many as
+  possible, and the rooms needed at once (a heap of end times, a sweep over events, and jobs that run past midnight).
+  Nine Python versions; the tests compare them with a count of what covers each point, on every small set.
+- `merge_lists.py`: the Merge k Sorted Lists question built out: collect and sort, one list after another, a heap of
+  the heads, pairs in rounds, and sorted runs too big for memory. The nodes move as the code links them, and the arrows
+  are their real `next` pointers. Five Python versions; the tests compare them on every small input.
 - `knowledge.py`: the lesson's glossary and Knowledge Graph. Each question names its main concept and what it uses;
   concepts other lessons already define (`dsa.*`, `sysd.*`, `cs.*`) keep their id and label, so the graph joins
   this lesson to the ones that teach them.

@@ -486,13 +486,29 @@
             "graph",
             "heap",
             "dict",
-            "system_dag"
+            "system_dag",
+            "legend"
           ],
           "description": "Element type determining the renderer. Must be one of the supported types."
         },
         "id": {
           "type": "string",
           "description": "Unique element ID for referencing in remove directives, legend toggle, and element registry. Auto-generated from label if omitted."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "description": "LEGEND ONLY. Rows added to the scene's legend, for colors that say what state something is in (just taken, done) and so belong to no single element. Nothing is drawn in the 3D view. Give the colors the scene uses.",
+          "items": {
+            "type": "object",
+            "required": ["label", "color"],
+            "additionalProperties": false,
+            "properties": {
+              "label": { "type": "string", "description": "What the color means, in a few words." },
+              "color": { "type": "string", "description": "Hex string '#rrggbb'." }
+            }
+          }
         },
         "label": {
           "type": "string",

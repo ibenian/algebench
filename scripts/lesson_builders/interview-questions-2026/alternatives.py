@@ -150,6 +150,19 @@ GROUPS = {
              'when': 'LC 340 and 904: repeats are fine, variety is limited.'},
         ],
     }],
+    'mw-distinct': [{
+        'id': 'k-distinct', 'title': 'At most k different letters',
+        'prompt': 'The same window in both. Compare how each knows the number of different letters: the keys of the dict, '
+                  'or distinct; what each has to do when a count reaches 0; and how many keys each keeps.',
+        'members': [
+            {'function': 'longest_k_distinct', 'label': 'Read it off the keys',
+             'approach': 'One plain dict; a key is deleted when its count reaches 0, so len(count) is the answer. O(n), and never more than k + 1 keys.',
+             'when': 'The least to keep: nothing beside the dict, and little memory when s has many different letters.'},
+            {'file': 'mw-distinct-counted', 'function': 'longest_k_distinct_counted', 'label': 'Keep the number beside it',
+             'approach': 'A Counter, and distinct, up when a count leaves 0 and down when it returns. O(n), with a key for every letter seen.',
+             'when': 'When you want the shape of min_window again, with distinct in the place of missing, and no key to delete.'},
+        ],
+    }],
     'mw-fixed': [{
         'id': 'anagrams', 'title': 'Find every anagram of p in s',
         'prompt': 'The same window of len(p) letters in both. Compare what each counts: what is still missing, down to 0, or what '
@@ -162,6 +175,51 @@ GROUPS = {
             {'file': 'mw-matched', 'function': 'find_anagrams_matched', 'label': 'Count what is matched',
              'approach': 'Two dicts: target, fixed, and have, the letters inside; matched says how many of them p asks for, and len(p) is an anagram. O(n + m).',
              'when': 'When counting up reads easier: have is simply what the window holds, with no numbers below 0.'},
+        ],
+    }],
+    'iv-brute': [{
+        'id': 'merge-intervals', 'title': 'Merge the overlapping intervals',
+        'prompt': 'Compare what each has to ask before it knows that an interval is finished: every pair again after each merge, '
+                  'or one comparison with the last merged one; and what the sort buys for its O(n log n).',
+        'members': [
+            {'function': 'merge_brute', 'label': 'Any two that overlap',
+             'approach': 'Searches all pairs for two that overlap, merges them, and searches again from the start. O(n³) at worst.',
+             'when': 'To say first in an interview, or to check the fast version on small inputs.'},
+            {'file': 'iv', 'function': 'merge', 'label': 'Sort by start, one pass',
+             'approach': 'After sorting, compares each interval with the last merged one only: extend it, or start a new one. O(n log n).',
+             'when': 'The answer expected; O(n) when the intervals come sorted.'},
+        ],
+    }],
+    'iv-rooms': [{
+        'id': 'meeting-rooms', 'title': 'How many rooms do the meetings need?',
+        'prompt': 'Compare what each keeps while time passes: an end time for each room, or only how many meetings are running; '
+                  'how each lets a meeting start the moment another ends; and what each can and cannot tell at the end.',
+        'members': [
+            {'function': 'min_rooms', 'label': 'A heap of end times',
+             'approach': 'Takes meetings by start and keeps when each room is free. The first to empty is reused if it is free, else a room is opened. O(n log n).',
+             'when': 'When it also matters which meeting gets which room: store the room beside its end time.'},
+            {'file': 'iv-sweep', 'function': 'min_rooms_sweep', 'label': 'A sweep over events',
+             'approach': 'Turns each meeting into +1 at its start and -1 at its end, sorts them, and takes the highest running count. O(n log n).',
+             'when': 'When only the number is asked for, or a meeting takes more than one unit (car pooling).'},
+        ],
+    }],
+    'mk-brute': [{
+        'id': 'merge-k', 'title': 'Merge k sorted lists',
+        'prompt': 'Compare how often each touches a node: once in a big sort, once for every list that comes after it, once in and '
+                  'out of a heap of k, or once a round; what each makes of the lists being sorted; and what each keeps in memory.',
+        'members': [
+            {'function': 'merge_k_brute', 'label': 'Collect and sort',
+             'approach': 'Copies every value, sorts them all and builds new nodes. O(N log N) time, O(N) space.',
+             'when': 'To say first in an interview; it does not use that the lists are sorted.'},
+            {'file': 'mk-chain', 'function': 'merge_one_by_one', 'label': 'One list after another',
+             'approach': 'Merges each list into the result so far, which is walked again every time. O(N · k) time, O(1) space.',
+             'when': 'A handful of lists, or as the step on the way to the pairs.'},
+            {'file': 'mk', 'function': 'merge_k_lists', 'label': 'A heap of the k heads',
+             'approach': 'Pops the smallest head, links it, and pushes the node behind it. O(N log k) time, O(k) space.',
+             'when': 'The answer expected, and the only one here that also works on streams.'},
+            {'file': 'mk-pairs', 'function': 'merge_pairs', 'label': 'Pairs, in rounds',
+             'approach': 'Merges lists two at a time until one is left: log₂ k rounds over all nodes. O(N log k) time, no heap.',
+             'when': 'When all the lists are in memory; it needs only the merge of two.'},
         ],
     }],
     'islands-brute': [{

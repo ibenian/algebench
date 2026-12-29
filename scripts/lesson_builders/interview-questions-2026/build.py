@@ -25,6 +25,8 @@ import rate_limiter  # noqa: E402
 import serialize_tree  # noqa: E402
 import word_break  # noqa: E402
 import min_window  # noqa: E402
+import intervals  # noqa: E402
+import merge_lists  # noqa: E402
 import word_ladder  # noqa: E402
 import derivations  # noqa: E402
 import function_notes  # noqa: E402
@@ -43,7 +45,8 @@ TEXT = '#c9d4e2'
 ORDER = ['core', 'next', 'design', 'skim']
 # Questions whose steps are built (each module's steps(card_ids, keep) gives its code files, data and steps).
 BUILT = {'lru-cache': lru_cache.steps, 'topological-sort': course_schedule.steps, 'rate-limiter': rate_limiter.steps, 'word-ladder': word_ladder.steps,
-         'number-of-islands': number_of_islands.steps, 'serialize-tree': serialize_tree.steps, 'word-break': word_break.steps, 'sliding-window': min_window.steps}
+         'number-of-islands': number_of_islands.steps, 'serialize-tree': serialize_tree.steps, 'word-break': word_break.steps, 'sliding-window': min_window.steps,
+         'intervals': intervals.steps, 'merge-k-lists': merge_lists.steps}
 # Follow-up scenes, each after its question: (its description, scene_parts(keep) giving its code files, data and steps).
 FOLLOW_UPS = [(lfu_cache.FOLLOW_UP, lfu_cache.scene_parts)]
 FOLLOWS = {f['after']: f for f, _ in FOLLOW_UPS}

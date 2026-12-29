@@ -391,6 +391,11 @@ def brute_elements(table='brute'):
     ]
 
 
+def color_key(id, items):
+    """What the colours of a step mean, in the scene's legend. items: (text, colour)."""
+    return {'id': id, 'type': 'legend', 'items': [{'label': t, 'color': c} for t, c in items]}
+
+
 def note(id, text, position, color='#c9d4e2', size=13):
     return {'id': id, 'type': 'text', 'text': text, 'position': position, 'color': color, 'fontSize': size}
 

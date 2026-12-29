@@ -26,6 +26,12 @@ WORD_LIST = 'The words the ladder may use, all of the same length.'
 LADDER = 'How many words the shortest ladder has, both ends counted, or `0` when there is none.'
 ROOT, DATA = "The tree's root, or `None` for an empty tree.", 'The string `serialize` made.'
 TEXT, TREE = 'The tree as one string, its tokens joined by commas.', 'The root of the rebuilt tree, or `None` when it was empty.'
+INTERVALS, MEETINGS = 'Intervals `[start, end]`, in any order.', 'Pairs `(start, end)`, in any order. One may start the moment another ends.'
+ROOMS = 'The number of rooms: the most meetings running at the same moment, `0` when there are none.'
+HEADS, MERGED_HEAD = 'The heads of the lists. A list may be empty (`None`).', 'The head of the one sorted list, made of the same nodes, or `None` when there are none.'
+LIST_NODE = 'A node of a singly linked list: a value and the node after it.'
+LIST_NODE_INIT = ('Makes a node, the last of its list unless a next one is given.', {'val': 'The value it holds.', 'next': 'The node after it, or `None`.'}, None)
+MERGE_TWO = (None, {'a': 'The head of a sorted list, or `None`.', 'b': 'The head of another, or `None`.'}, 'The head of the merged list, or `None` when both are empty.')
 NODE_INIT = ('Makes a node, a leaf unless children are given.',
              {'val': "The node's value.", 'left': 'Its left child, or `None`.', 'right': 'Its right child, or `None`.'}, None)
 S, WORDS = 'The string to split.', 'The dictionary. A word may be used any number of times.'
@@ -247,6 +253,42 @@ NOTES = {
                                      'A list of start indices, in order. Empty when there is none.')},
     'mw-distinct': {'longest_k_distinct': ('The longest piece of `s` with at most `k` different letters: grow a window on the right, shrink it on the left while it has too many. $O(n)$.',
                                            {'s': 'The string to search in.', 'k': 'How many different letters are allowed.'}, 'Its length, `0` when `s` is empty or `k` is 0.')},
+    'mw-distinct-counted': {'longest_k_distinct_counted': ('The longest piece of `s` with at most `k` different letters: the same window, with the number of different letters kept beside the counts. $O(n)$.',
+                                           {'s': 'The string to search in.', 'k': 'How many different letters are allowed.'}, 'Its length, `0` when `s` is empty or `k` is 0.')},
+    'iv': {'merge': ('Joins every group of overlapping intervals into one: sort by start, then extend the last merged one or start a new one. $O(n \\log n)$.',
+                     {'intervals': INTERVALS + ' It is not changed.'}, 'The merged intervals as `[start, end]` lists, sorted and without overlaps.')},
+    'iv-brute': {
+        'overlapping_pair': ('Looks for two intervals that overlap, trying every pair: up to $n^2/2$ tests.', {'intervals': INTERVALS}, 'The indices `(i, j)` of the first such pair, or `None` when no two overlap.'),
+        'merge_brute': ('Joins every group of overlapping intervals into one by merging any two that overlap until none do. $O(n^3)$ at worst.', {'intervals': INTERVALS + ' It is not changed.'},
+                        'The merged intervals, sorted and without overlaps.'),
+    },
+    'iv-gaps': {'free_times': ('The stretches that no interval covers, from `opens` to `closes`. $O(n \\log n)$.',
+                               {'busy': 'The busy intervals, in any order, all between `opens` and `closes`. They may overlap.', 'opens': 'Where the time looked at begins.', 'closes': 'Where it ends.'},
+                               'The free stretches as `[start, end]` lists, in order. Empty when everything is busy.')},
+    'iv-insert': {'insert': ('Puts one more interval into a sorted list, joining it with all it overlaps. One pass, no sort: $O(n)$.',
+                             {'intervals': 'Intervals sorted by start, none overlapping another.', 'new': 'The interval to put in, as `[start, end]`.'}, 'A new list, again sorted and without overlaps.')},
+    'iv-both': {'intersections': ('The stretches that are in both lists. A pointer on each list, moving past the interval that ends first: $O(n + m)$.',
+                                  {'a': 'Intervals sorted by start, none overlapping another.', 'b': 'A second such list.'}, 'The shared stretches as `[start, end]` lists, in order. One point in common gives `[x, x]`.')},
+    'iv-keep': {'erase_overlaps': ('The fewest intervals to remove so that no two overlap: sort by end and keep each one that still fits. $O(n \\log n)$.',
+                                   {'intervals': INTERVALS + ' Two that only touch do not overlap here.'}, 'How many have to go. It does not say which.')},
+    'iv-rooms': {'min_rooms': ('How many rooms the meetings need: take them by start, and keep in a min-heap when each room is free again. $O(n \\log n)$.', {'meetings': MEETINGS}, ROOMS)},
+    'iv-sweep': {'min_rooms_sweep': ('How many rooms the meetings need: count +1 at each start and -1 at each end in time order, and take the highest count. $O(n \\log n)$.', {'meetings': MEETINGS}, ROOMS)},
+    'iv-daily': {'servers_daily': ('How many servers jobs need that run every day at the same hours, past midnight too. $O(n \\log n)$.',
+                                   {'jobs': 'Pairs `(start, end)` within one day. An end at or before the start means the next morning.', 'day': 'How long a day is, in the same unit.'},
+                                   'The most jobs running at the same moment.')},
+    'mk': {'ListNode.__init__': LIST_NODE_INIT, 'ListNode': LIST_NODE,
+           'merge_k_lists': ('Merges k sorted linked lists into one: keep the head of each in a min-heap, pop the smallest, push the node behind it. $O(N \\log k)$ for $N$ nodes in all.', {'lists': HEADS}, MERGED_HEAD)},
+    'mk-brute': {'ListNode.__init__': LIST_NODE_INIT, 'ListNode': LIST_NODE,
+                 'merge_k_brute': ('Merges k sorted linked lists by collecting all values, sorting them and building a new list. $O(N \\log N)$.', {'lists': HEADS + ' They are only read.'},
+                                   'The head of a new sorted list, or `None` when there are no nodes.')},
+    'mk-chain': {'ListNode.__init__': LIST_NODE_INIT, 'ListNode': LIST_NODE, 'merge_two': MERGE_TWO,
+                 'merge_one_by_one': ('Merges k sorted linked lists by merging each in turn into the result so far. $O(N \\cdot k)$ for $N$ nodes in all.', {'lists': HEADS}, MERGED_HEAD)},
+    'mk-pairs': {'ListNode.__init__': LIST_NODE_INIT, 'ListNode': LIST_NODE, 'merge_two': MERGE_TWO,
+                 'merge_pairs': ('Merges k sorted linked lists two at a time, in rounds, until one is left. $O(N \\log k)$ for $N$ nodes in all.', {'lists': HEADS}, MERGED_HEAD)},
+    'mk-runs': {
+        'read_blocks': (None, {'run': 'A sorted run: a file, or anything that gives its values in order.', 'size': 'How many values to read at a time.'}, 'A generator of the values of the run, one at a time.'),
+        'merge_runs': (None, {'runs': 'The sorted runs.', 'size': 'How many values of a run to read at a time.'}, 'A generator of all values in sorted order.'),
+    },
     'islands': {
         'num_islands': (None, {'grid': GRID + ' It is changed: every island is sunk.'}, ISLANDS),
         'num_islands.sink': (None, {'r': ROW, 'c': COL + ' Off the grid or water, it does nothing.'}, 'Nothing: it changes `grid`.'),

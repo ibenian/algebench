@@ -123,11 +123,823 @@ export type Element = {
     | 'graph'
     | 'heap'
     | 'dict'
-    | 'system_dag';
+    | 'system_dag'
+    | 'legend';
   /**
    * Unique element ID for referencing in remove directives, legend toggle, and element registry. Auto-generated from label if omitted.
    */
   id?: string;
+  /**
+   * LEGEND ONLY. Rows added to the scene's legend, for colors that say what state something is in (just taken, done) and so belong to no single element. Nothing is drawn in the 3D view. Give the colors the scene uses.
+   *
+   * @minItems 1
+   * @maxItems 12
+   */
+  items?:
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ]
+    | [
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        },
+        {
+          /**
+           * What the color means, in a few words.
+           */
+          label: string;
+          /**
+           * Hex string '#rrggbb'.
+           */
+          color: string;
+        }
+      ];
   /**
    * Display label rendered near the element. Supports KaTeX via $...$. Example: "$\mathbf{v} = (1,0)$".
    */

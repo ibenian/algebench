@@ -9,8 +9,10 @@ exactly, so Code it ends on it (test_interview_questions_lesson.py checks). What
 import re
 
 import course_schedule
+import intervals
 import lfu_cache
 import lru_cache
+import merge_lists
 import min_window
 import number_of_islands
 import rate_limiter
@@ -107,6 +109,11 @@ def code_derivations():
     mw_single, mw, mw_longest, mw_fixed, mw_distinct = (top_code(source, name) for source, name in (
         (min_window.SINGLE_SOURCE, 'min_window_single'), (min_window.SOURCE, 'min_window'), (min_window.LONGEST_SOURCE, 'longest_unique'),
         (min_window.FIXED_SOURCE, 'find_anagrams'), (min_window.DISTINCT_SOURCE, 'longest_k_distinct')))
+    iv, iv_gaps, iv_insert, iv_keep, iv_rooms, iv_sweep, iv_daily = (top_code(source, name) for source, name in (
+        (intervals.SOURCE, 'merge'), (intervals.GAPS_SOURCE, 'free_times'), (intervals.INSERT_SOURCE, 'insert'), (intervals.KEEP_SOURCE, 'erase_overlaps'),
+        (intervals.ROOMS_SOURCE, 'min_rooms'), (intervals.SWEEP_SOURCE, 'min_rooms_sweep'), (intervals.DAILY_SOURCE, 'servers_daily')))
+    mk_chain, mk, mk_pairs, mk_runs = (top_code(source, name) for source, name in (
+        (merge_lists.CHAIN_SOURCE, 'merge_one_by_one'), (merge_lists.SOURCE, 'merge_k_lists'), (merge_lists.PAIRS_SOURCE, 'merge_pairs'), (merge_lists.RUNS_SOURCE, 'merge_runs')))
     islands_queue = top_code(number_of_islands.BFS_SOURCE, 'num_islands_bfs')
     islands_union = top_code(number_of_islands.UNION_SOURCE, 'num_islands2')
     return [
@@ -537,6 +544,205 @@ def code_derivations():
                     'the count row as c leaves', 'k-distinct', 'sliding-window')),
                 step('delete-at-zero', 'Delete a key at 0', 'A Counter keeps a key whose count has dropped to 0, and it would still be counted. So delete it. A plain dict with get(ch, 0) makes that visible.'),
                 step('write-it', 'Write it', 'Shrink while there are more than k keys, then record. With k = 0 the window is emptied each time, and the answer is 0.', code=mw_distinct),
+            ],
+        },
+        {
+            'id': 'iv-pairs-to-sorted', 'title': 'Sort first, compare once', 'intent': 'optimize',
+            'from': {'file': 'iv-brute', 'function': 'merge_brute'}, 'to': {'file': 'iv', 'function': 'merge'},
+            'description': 'The brute force searches all pairs, and starts over after every merge: O(n³) at worst. Sorted by start, the intervals that belong together are neighbours, and each needs one comparison, with the last merged one. The sort is then the only thing that costs more than one pass: O(n log n).',
+            'concepts': ['dsa.merge-intervals', 'dsa.interval-merging', 'cs.time-complexity'],
+            'steps': [
+                step('where-is-the-partner', 'Find what the search is for', 'Which order would put an interval right beside the ones it overlaps?', leap=leap(
+                    'Sorted by start. A group of overlapping intervals then stands together, with no stranger in between.',
+                    'Between the first and the last start of a group there is no gap, so an interval that starts in between touches the group and belongs to it.',
+                    'If you may put the intervals in any order you like, in which one is the partner always next to you?',
+                    'The learner says sort by start, and that overlapping ones become neighbours.',
+                    'the three colours of the staircase', 'insight', 'intervals')),
+                step('only-the-last', 'Compare with the last one only', 'Several intervals are merged already. Which of them can the next one still overlap?', leap=leap(
+                    'Only the last. If the next one starts after that has ended, everything merged so far is final.',
+                    'A new merged interval was started because there was a gap before it, and later intervals start later still. So nothing can reach back over that gap.',
+                    'After a gap, could an interval that comes later in the order still reach the one before the gap?',
+                    'The learner says no, because it starts later still, and so one comparison is enough.',
+                    '1–7 once 8–10 has started', 'optimal', 'intervals')),
+                step('extend-with-max', 'Extend with the later end', 'When they overlap, the start is right already, for the order gave it. The end becomes the later of the two, because the new one may lie wholly inside: 2–4 inside 1–5.'),
+                step('write-it', 'Write the one pass', 'merged is empty only for the first, so test that before looking at its last. Append a new list [start, end], which can be extended later without touching the input.', code=iv),
+            ],
+        },
+        {
+            'id': 'iv-covered-to-free', 'title': 'Keep the gaps instead', 'intent': 'alternative',
+            'from': {'file': 'iv', 'function': 'merge'}, 'to': {'file': 'iv-gaps', 'function': 'free_times'},
+            'description': 'Now the question is what no interval covers, between opens and closes. The pass stays the same; a gap is found exactly where merge starts a new interval.',
+            'concepts': ['dsa.free-time', 'dsa.interval-merging'],
+            'steps': [
+                step('where-gaps-show', 'See where the gaps come up', 'At which line does merge know that there is a gap?', leap=leap(
+                    'In the else: the next one starts after the last merged one has ended. The gap runs from that end to this start.',
+                    'All that came before ends by merged[-1][1], and all that comes later starts at start or after. So nothing covers what lies between.',
+                    'When merge starts a new interval, what does that say about the stretch before it?',
+                    'The learner points at the else and names both ends of the gap.',
+                    'the first gold interval that starts after the line', 'gaps', 'intervals')),
+                step('one-number', 'Keep one number', 'Only the end of the last merged interval is ever read. So keep that alone, as until, and drop merged. It moves on with max, as the end did.'),
+                step('both-ends', 'Mind the two ends of the day', 'Start with until = opens, and the gap before the first interval comes out of the same test. After the last interval no other comes, so the gap up to closes needs a line of its own.'),
+                step('write-it', 'Write it', 'Test for a gap, then move until, in that order. The test is start > until, for a gap of no length is none.', code=iv_gaps),
+            ],
+        },
+        {
+            'id': 'iv-merge-to-insert', 'title': 'Insert without sorting', 'intent': 'optimize',
+            'from': {'file': 'iv', 'function': 'merge'}, 'to': {'file': 'iv-insert', 'function': 'insert'},
+            'description': 'One new interval goes into a list that is sorted and has no overlaps (LC 57). Appending it and calling merge works, but sorts what is sorted already. One pass over the list is enough: O(n).',
+            'concepts': ['dsa.insert-interval', 'dsa.interval-merging', 'cs.time-complexity'],
+            'steps': [
+                step('three-parts', 'Cut the list in three', 'How does each interval in the list stand to the new one?', leap=leap(
+                    'First come those that end before it, then those that overlap it, then those that start after it. In that order.',
+                    'The list is sorted and has no overlaps, so its starts and its ends both go up. Once one is no longer before the new one, no later one is.',
+                    'Go through the list from the left: which intervals does the new one leave as they are?',
+                    'The learner names the three parts and says why they come one after the other.',
+                    'the bars before, over and after the pink one', 'insert', 'intervals')),
+                step('grow-the-new-one', 'Let the new one grow', 'In the middle part, take each interval into the new one: the earlier start, the later end. The start needs a min this time, because the new one was not put in its place by a sort.'),
+                step('stop-early', 'Copy the rest unread', 'The first interval that starts after the new one ends the work: put the new one down, and append everything from here on. If none does, the new one goes last.'),
+                step('write-it', 'Write the three cases', 'e < start is before; otherwise s <= end is an overlap; otherwise it is after.', code=iv_insert),
+            ],
+        },
+        {
+            'id': 'iv-start-to-end', 'title': 'Choose in place of join', 'intent': 'alternative',
+            'from': {'file': 'iv', 'function': 'merge'}, 'to': {'file': 'iv-keep', 'function': 'erase_overlaps'},
+            'description': 'Now overlapping intervals are not joined: one of them has to go, and as few as possible should (LC 435). The pass and the test stay; the order changes, from start to end.',
+            'concepts': ['dsa.non-overlapping-intervals', 'dsa.greedy'],
+            'steps': [
+                step('turn-it-round', 'Count the ones that stay', 'Removing the fewest is the same as keeping the most. So the question at each interval is: does it fit after the last one kept?'),
+                step('sort-by-end', 'Pick the order', 'Which interval is always a good one to keep first?', leap=leap(
+                    'The one that ends first. It leaves the most room for all the others, so sort by end.',
+                    'Take any best choice and swap its first interval for the one that ends first of all. Nothing after it is disturbed, and as many are kept. So there is a best choice that begins with it, and the same holds for what is left.',
+                    'Sorted by start, 1–10 comes first. What happens if you keep it?',
+                    'The learner says a long early interval blocks many, and that ending first is what matters.',
+                    'the red bar 1–10', 'keep-most', 'intervals')),
+                step('touching', 'Settle what touching means', 'In LC 435, 2–4 and 4–7 do not overlap. So an interval fits when start >= until, where merge had start <= end for an overlap.'),
+                step('write-it', 'Write it', 'until begins at minus infinity, so the first one always fits. One that does not fit is counted and forgotten: the one kept ends no later.', code=iv_keep),
+            ],
+        },
+        {
+            'id': 'iv-one-end-to-many', 'title': 'From one end to one for each room', 'intent': 'generalize',
+            'from': {'file': 'iv', 'function': 'merge'}, 'to': {'file': 'iv-rooms', 'function': 'min_rooms'},
+            'description': 'merge asks whether the next interval starts before the last one ends. For rooms (LC 253) several meetings may run at once, so there is an end for each room, and the question is whether any of them has passed.',
+            'concepts': ['dsa.meeting-rooms', 'dsa.min-heap', 'dsa.interval-merging'],
+            'steps': [
+                step('an-end-per-room', 'Keep an end for each room', 'Take the meetings by start, as before. A new one needs a room that is free by then: one whose last meeting has ended.'),
+                step('ask-one-room', 'Ask only one room', 'There may be many rooms. Which one tells you whether any is free?', leap=leap(
+                    'The one that empties first. If that is still taken, all are.',
+                    'A room is free when its end is at or before start. If the smallest end is after start, so is every other.',
+                    'You may ask a single room whether it is free. Which one do you ask?',
+                    'The learner picks the smallest end, and names a min-heap to have it at hand.',
+                    'the pink room, free first', 'meeting-rooms', 'intervals')),
+                step('replace-or-push', 'Reuse, or open one more', 'If it is free, the meeting takes it: the old end goes out and the new one comes in (heapreplace). If not, push a new end. A room once opened stays in the heap.'),
+                step('write-it', 'Read the answer off the heap', 'The heap never shrinks, so its size at the end is the number of rooms that were ever needed.', code=iv_rooms),
+            ],
+        },
+        {
+            'id': 'iv-heap-to-sweep', 'title': 'Count, without the rooms', 'intent': 'alternative',
+            'from': {'file': 'iv-rooms', 'function': 'min_rooms'}, 'to': {'file': 'iv-sweep', 'function': 'min_rooms_sweep'},
+            'description': 'The heap knows which room is free when, but the question asks only how many. So count how many meetings are running: one more at each start, one fewer at each end. The highest count is the answer: O(n log n) again, with no heap.',
+            'concepts': ['dsa.sweep-line', 'dsa.meeting-rooms'],
+            'steps': [
+                step('what-is-needed', 'Ask for less', 'What do you have to know at a moment in time to say how many rooms are in use?', leap=leap(
+                    'Only how many meetings have started and not yet ended. Not which ones, and not in which room.',
+                    'Every running meeting takes one room, whichever it is. So the number of rooms needed is the largest number running at once.',
+                    'You stand in the corridor and see people go in and come out. What do you count?',
+                    'The learner says plus one for a start, minus one for an end, and keeps the highest.',
+                    'the count bars at the bottom', 'rooms-sweep', 'intervals')),
+                step('events', 'Make events', 'Each meeting gives two pairs: (start, +1) and (end, -1). Sort them all by time.'),
+                step('ties', 'Mind equal times', 'At 12 one meeting ends and another starts. Which must be counted first?', leap=leap(
+                    'The end. Then the room is given back before the next one takes it. Sorting the pairs does it by itself: -1 comes before +1.',
+                    'Counting the start first would show both running at 12, one room too many. Pairs with equal times are ordered by their second part.',
+                    'What does the count show at 12 if the start is counted first?',
+                    'The learner gets one too many, and sees that the order of -1 and 1 settles it.',
+                    'the two events at 12', 'rooms-sweep', 'intervals')),
+                step('write-it', 'Write the sweep', 'Add each change to busy and keep the highest value.', code=iv_sweep),
+            ],
+        },
+        {
+            'id': 'iv-day-to-daily', 'title': 'Let them run past midnight', 'intent': 'generalize',
+            'from': {'file': 'iv-sweep', 'function': 'min_rooms_sweep'}, 'to': {'file': 'iv-daily', 'function': 'servers_daily'},
+            'description': 'The jobs now repeat every day, and one may run from 22 to 4. Its end comes before its start, and the sweep would count it wrongly. Cut in two at midnight, it is a case the sweep already handles.',
+            'concepts': ['dsa.sweep-line', 'dsa.meeting-rooms'],
+            'steps': [
+                step('see-it-fail', 'See what goes wrong', 'Put the job 22–4 into the sweep as it is. Its -1 at 4 comes long before its +1 at 22, so from 0 to 4 it is not counted at all.'),
+                step('cut-it', 'Bring it back to one day', 'How can the job be written with intervals that do not wrap?', leap=leap(
+                    'As two: 22 to 24, and 0 to 4. At every moment exactly as many are running as before.',
+                    'The jobs repeat, so the morning part of last night\'s job is running today as well. The two pieces never overlap, so the job is never counted twice.',
+                    'Look at one day only, from 0 to 24. At which hours is this job running?',
+                    'The learner names the two stretches, evening and early morning.',
+                    'the bar 22–4 in two pieces', 'wrap-around', 'intervals')),
+                step('write-it', 'Write the cut, keep the sweep', 'start < end is a job within the day: one piece. Otherwise two. Each piece gives its two events, and the rest is unchanged.', code=iv_daily),
+            ],
+        },
+        {
+            'id': 'mk-sort-to-merge', 'title': 'Use that the lists are sorted', 'intent': 'alternative',
+            'from': {'file': 'mk-brute', 'function': 'merge_k_brute'}, 'to': {'file': 'mk-chain', 'function': 'merge_one_by_one'},
+            'description': 'The brute force throws all values together and sorts. But each list is sorted, and two sorted lists merge in one pass by comparing their heads. Doing that list after list needs no sort and no new nodes. It is not faster yet for many lists: O(N · k).',
+            'concepts': ['dsa.merge-two-lists', 'dsa.linked-list', 'dsa.two-pointers'],
+            'steps': [
+                step('two-lists', 'Start with two lists', 'Two sorted lists. Where can the smallest value be?', leap=leap(
+                    'At the front of one of them. So compare the two heads, take the smaller, and ask again.',
+                    'Everything behind a head is no smaller than it. After one is taken, the same is true of what is left.',
+                    'You see only the front of each list. Is that enough to name the smallest?',
+                    'The learner says the smaller of the two heads, and why nothing behind them can be smaller.',
+                    'the two nodes compared', 'one-by-one', 'merge-k-lists')),
+                step('relink', 'Link the nodes that are there', 'No copying: point tail.next at the node taken and move on in its list. A dummy node in front saves the special case of the first one. When a list runs out, link the rest of the other in one go. This is merge_two, a function beside this one.'),
+                step('write-it', 'Take the lists in turn', 'Begin with no list at all, None, and merge each one in.', code=mk_chain),
+            ],
+        },
+        {
+            'id': 'mk-two-heads-to-k', 'title': 'Look at all the heads at once', 'intent': 'optimize',
+            'from': {'file': 'mk-chain', 'function': 'merge_one_by_one'}, 'to': {'file': 'mk', 'function': 'merge_k_lists'},
+            'description': 'One by one, a node of the first list goes through every later merge: O(N · k). Merge all k lists in a single pass instead: the next node is the smallest of the k heads, and a min-heap finds it in O(log k). O(N log k) in all.',
+            'concepts': ['dsa.merge-k-sorted-lists', 'dsa.min-heap', 'dsa.linked-list'],
+            'steps': [
+                step('passed-again', 'Find the repeated work', 'How often is a node of the first list compared and linked again?', leap=leap(
+                    'Once for every list that comes after it, up to k - 1 times. It was in the right order all along.',
+                    'Each merge starts at the front of the merged list, which holds all the nodes so far.',
+                    'Follow the first node down the rows. How many times is it linked?',
+                    'The learner counts the rows, and says what that means for a thousand lists.',
+                    'the nodes of list 0, one row down at each merge', 'one-by-one', 'merge-k-lists')),
+                step('k-heads', 'Compare k heads in place of two', 'The argument for two lists holds for k: the smallest node left is one of the heads. After it is taken, how many of the candidates change?', leap=leap(
+                    'One. The node behind it takes its place. So keep the heads in a min-heap: pop one, push one.',
+                    'The other heads have not moved. Looking at all k again would cost k for each node; a heap repairs itself in log k.',
+                    'After you take the smallest head, which candidates do you have to look at anew?',
+                    'The learner says only the next node of that list, and asks for a structure that keeps the smallest on top.',
+                    'the gold heads', 'insight', 'merge-k-lists')),
+                step('ties', 'Give Python something to compare', 'Entries are tuples, compared from the left. On equal values Python would go on to compare the nodes, and fail. So put the number of the list between them: (value, i, node).'),
+                step('write-it', 'Write the one pass', 'Push the head of each list that has one. Then pop, link the node behind the answer, and push the node after it, if there is one.', code=mk),
+            ],
+        },
+        {
+            'id': 'mk-chain-to-pairs', 'title': 'Merge in pairs', 'intent': 'optimize',
+            'from': {'file': 'mk-chain', 'function': 'merge_one_by_one'}, 'to': {'file': 'mk-pairs', 'function': 'merge_pairs'},
+            'description': 'merge_two is fine; the order it is used in is not. Merging lists of about the same length, two at a time, passes each node once a round, and there are only log₂ k rounds: O(N log k), with no heap.',
+            'concepts': ['dsa.divide-and-conquer', 'dsa.merge-two-lists', 'dsa.merge-k-sorted-lists'],
+            'steps': [
+                step('another-order', 'Change the order of the merges', 'The merges have to happen anyway. In what order does each node go through as few as possible?', leap=leap(
+                    'In pairs, as in a knockout tournament: every node is in one merge a round, and each round halves the lists.',
+                    'One after another makes one long list that is walked k - 1 times. In pairs no list is walked more often than any other, and k lists are down to one after log₂ k rounds.',
+                    'With 8 lists, how can you make sure that no node goes through more than 3 merges?',
+                    'The learner pairs the lists, then the results, and counts log₂ k rounds.',
+                    'two rows down in place of up to four', 'divide-conquer', 'merge-k-lists')),
+                step('odd-one', 'Mind an odd one', 'With an odd number of lists the last has no partner. It goes into the next round as it is.'),
+                step('write-it', 'Write the rounds', 'Build the lists of the next round in paired, until at most one is left. With no lists at all, return None.', code=mk_pairs),
+            ],
+        },
+        {
+            'id': 'mk-lists-to-runs', 'title': 'Merge what does not fit in memory', 'intent': 'generalize',
+            'from': {'file': 'mk', 'function': 'merge_k_lists'}, 'to': {'file': 'mk-runs', 'function': 'merge_runs'},
+            'description': 'The lists are now sorted runs on disk. The heap only ever needed the head of each, so nothing in the method asks for whole lists: read a little of each run, and give the answer out as it comes.',
+            'concepts': ['dsa.external-merge', 'dsa.min-heap'],
+            'steps': [
+                step('what-must-be-there', 'See what has to be in memory', 'Which nodes does merge_k_lists look at, at any one time?', leap=leap(
+                    'The k heads, and the one that follows the head just taken. The rest could be anywhere, on a disk for instance.',
+                    'A node is first read when it becomes a head. Until then it is only reached through next.',
+                    'If all lists were on disk, which values would you have to load before you can name the smallest?',
+                    'The learner says the first of each, and then one more for each one given out.',
+                    'the gold cells', 'external', 'merge-k-lists')),
+                step('read-in-blocks', 'Read a block at a time', 'One read per value would be slow. read_blocks, a function beside this one, reads a block of each run and hands it out value by value; it reads again only when the block is used up. next(reader, None) takes the place of node.next.'),
+                step('give-it-out', 'Give the answer out, too', 'The answer is as big as all the runs together, so it cannot be collected either. yield hands out each value as soon as it is known.'),
+                step('write-it', 'Write it as a generator', 'There are no nodes to carry, so an entry is (value, run). Memory holds one block of each run and the heap: k · size values.', code=mk_runs),
             ],
         },
         {

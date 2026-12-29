@@ -195,7 +195,9 @@ def test_code_derivations_end_on_their_target():
                                              'ni-search-to-sink', 'ni-recursion-to-queue', 'ni-fixed-to-growing',
                                              'sz-two-lists-to-markers', 'sz-depth-to-levels', 'sz-search-tree', 'sz-binary-to-nary',
                                              'wb-remember', 'wb-recursion-to-table', 'wb-look-back-less', 'wb-set-to-trie', 'wb-yes-to-sentences',
-                                             'mw-starts-to-window', 'mw-one-loop-to-two', 'mw-shortest-to-longest', 'mw-any-to-fixed', 'mw-unique-to-k'}
+                                             'mw-starts-to-window', 'mw-one-loop-to-two', 'mw-shortest-to-longest', 'mw-any-to-fixed', 'mw-unique-to-k',
+                                             'iv-pairs-to-sorted', 'iv-covered-to-free', 'iv-merge-to-insert', 'iv-start-to-end', 'iv-one-end-to-many', 'iv-heap-to-sweep', 'iv-day-to-daily',
+                                             'mk-sort-to-merge', 'mk-two-heads-to-k', 'mk-chain-to-pairs', 'mk-lists-to-runs'}
     for d in derivations:
         _function_code(files[d['from']['file']], d['from']['function'])
         target = _function_code(files[d['to']['file']], d['to']['function'])
@@ -208,7 +210,8 @@ def test_alternatives_groups_name_real_functions():
     lesson = json.loads(build.render())
     files = {f['id']: f['source'] for f in lesson['codeFiles']}
     groups = [(f['id'], g) for f in lesson['codeFiles'] for g in f.get('alternatives') or []]
-    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break', 'min-window', 'longest-window', 'anagrams'}
+    assert {g['id'] for _, g in groups} == {'lru', 'course-order', 'rate-limit', 'word-ladder', 'islands', 'tree-codec', 'word-break', 'min-window', 'longest-window', 'k-distinct', 'anagrams',
+                                         'merge-intervals', 'meeting-rooms', 'merge-k'}
     for owner, g in groups:
         assert len(g['members']) >= 2, g['id']
         for m in g['members']:
@@ -307,13 +310,14 @@ def test_window_versions_agree_with_a_plain_search_on_every_short_string():
     single = mw.function(mw.SINGLE_SOURCE, 'min_window_single')
     unique, anagrams = mw.function(mw.LONGEST_SOURCE, 'longest_unique'), mw.function(mw.FIXED_SOURCE, 'find_anagrams')
     distinct = mw.function(mw.DISTINCT_SOURCE, 'longest_k_distinct')
+    counted = mw.function(mw.COUNTED_SOURCE, 'longest_k_distinct_counted')
     matched = mw.function(mw.MATCHED_SOURCE, 'find_anagrams_matched')
     targets = [''.join(p) for n in range(1, 4) for p in product('abc', repeat=n)]
     for s in (''.join(p) for n in range(7) for p in product('abc', repeat=n)):
         pieces = [s[i:j] for i in range(len(s)) for j in range(i + 1, len(s) + 1)]       # by start, then by end
         assert unique(s) == max((len(w) for w in pieces if len(set(w)) == len(w)), default=0), s
         for k in range(4):
-            assert distinct(s, k) == max((len(w) for w in pieces if len(set(w)) <= k), default=0), (s, k)
+            assert distinct(s, k) == counted(s, k) == max((len(w) for w in pieces if len(set(w)) <= k), default=0), (s, k)
         for t in targets:
             covering = [w for w in pieces if all(w.count(ch) >= n for ch, n in Counter(t).items())]
             want = min(covering, key=len, default='')       # the first of the shortest
@@ -332,3 +336,85 @@ def test_every_word_break_step_that_works_on_the_string_shows_it():
     scene = next(s for s in lesson['scenes'] if s.get('id') == 'word-break')
     without = [step['id'] for step in scene['steps'] if not any(e.get('id') == 'wb-s' for e in step['add'])]
     assert without == ['practice'], 'only the list of what to practise next has no string'
+
+
+def test_interval_versions_agree_with_a_count_of_every_point():
+    """Against the plainest answer there is: go through the line in halves of a unit and see what covers each point."""
+    from itertools import combinations, permutations
+    iv = load('intervals')
+    run = {name: iv.function(source, name) for source, name in (
+        (iv.SOURCE, 'merge'), (iv.BRUTE_SOURCE, 'merge_brute'), (iv.GAPS_SOURCE, 'free_times'), (iv.INSERT_SOURCE, 'insert'), (iv.BOTH_SOURCE, 'intersections'),
+        (iv.KEEP_SOURCE, 'erase_overlaps'), (iv.ROOMS_SOURCE, 'min_rooms'), (iv.SWEEP_SOURCE, 'min_rooms_sweep'), (iv.DAILY_SOURCE, 'servers_daily'))}
+    top = 5
+    points = range(2 * top + 1)     # point p is at p / 2, so the odd ones lie inside the units
+
+    def stretches(covered):
+        """The stretches of a set of points, ends included."""
+        out = []
+        for p in sorted(covered):
+            if out and p == out[-1][1] + 1:
+                out[-1][1] = p
+            else:
+                out.append([p, p])
+        return [[a / 2, b / 2] for a, b in out]
+
+    cover = lambda xs: {p for p in points for a, b in xs if 2 * a <= p <= 2 * b}
+    every = [[a, b] for a in range(top + 1) for b in range(a + 1, top + 1)]
+    apart = lambda xs: all(b < c for (_, b), (c, _) in zip(xs, xs[1:]))
+    sets = [list(c) for n in range(4) for c in combinations(every, n)]
+    lists = [xs for xs in sets if apart(xs)]
+    for xs in sets:
+        before = [list(x) for x in xs]
+        want = stretches(cover(xs))
+        for order in permutations(xs):
+            assert run['merge'](list(order)) == run['merge_brute'](list(order)) == want, order
+        assert xs == before, 'the input is not changed'
+        open_points = [p for p in range(2 * top) if p % 2 and p not in cover(xs)]       # the middles of the free units
+        assert run['free_times'](xs, 0, top) == stretches({q for p in open_points for q in (p - 1, p, p + 1)}) or not open_points
+        assert sum(b - a for a, b in run['free_times'](xs, 0, top)) == len(open_points), xs
+        most = max(sum(2 * a < p < 2 * b for a, b in xs) for p in points)
+        assert run['min_rooms'](xs) == run['min_rooms_sweep'](xs) == most, xs
+        kept = max(len(c) for n in range(len(xs) + 1) for c in combinations(sorted(xs), n) if all(b <= c for (_, b), (c, _) in zip(c, c[1:])))
+        assert run['erase_overlaps'](xs) == len(xs) - kept, xs
+    for xs in lists:
+        for new in every:
+            assert run['insert'](xs, new) == stretches(cover([*xs, new])), (xs, new)
+        for ys in lists:
+            assert run['intersections'](xs, ys) == stretches(cover(xs) & cover(ys)), (xs, ys)
+    # Daily jobs, some past midnight, on a day of five hours; the same start and end is a job that runs all day.
+    jobs = [(a, b) for a in range(top) for b in range(top)]
+    runs_at = lambda job, h: job[0] <= h < job[1] if job[0] < job[1] else h >= job[0] or h < job[1]
+    for n in range(4):
+        for js in combinations(jobs, n):
+            assert run['servers_daily'](js, top) == max(sum(runs_at(j, h) for j in js) for h in range(top)), js
+
+
+def test_merge_k_versions_agree_on_every_small_input():
+    from itertools import combinations_with_replacement, product
+    mk = load('merge_lists')
+    versions = [mk.function(source, name) for source, name in mk.VERSIONS]
+    runs = mk.function(mk.RUNS_SOURCE, 'merge_runs')
+    small = [list(c) for n in range(4) for c in combinations_with_replacement(range(-1, 2), n)]      # empty lists and repeats included
+    for k in range(4):
+        for lists in product(small, repeat=k):
+            want = sorted(v for x in lists for v in x)
+            assert all(f(list(lists)) == want for f in versions), lists
+            assert runs(lists, 1) == runs(lists, 2) == want, lists
+    many = [[i, i + 100, i + 200] for i in range(33)]      # an odd one waits in more than one round
+    assert all(f(many) == sorted(v for x in many for v in x) for f in versions)
+
+
+def test_merging_runs_holds_one_block_of_each():
+    mk = load('merge_lists')
+    space = {}
+    exec(mk.RUNS_SOURCE, space)
+    read = []
+
+    def run(values):
+        for v in values:
+            read.append(v)
+            yield v
+    out = space['merge_runs']([run(range(i, 300, 3)) for i in range(3)], 10)
+    for given, v in enumerate(out, 1):
+        assert v == given - 1 and len(read) - given <= 30, 'never more than a block of each run'
+    assert given == 300

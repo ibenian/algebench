@@ -16,7 +16,7 @@ Each frame records the line it ran (found by its text, never a number) and what 
 """
 from string import ascii_lowercase
 
-from lru_cache import BLUE, DONE, GOLD, GREY, PINK, TEAL, VIOLET, col, cover, hoverable, line_of, note, recipe
+from lru_cache import BLUE, DONE, GOLD, GREY, PINK, TEAL, VIOLET, col, color_key, cover, hoverable, line_of, note, recipe
 
 SCENE = 'word-ladder'
 BEGIN, END = 'hit', 'cog'
@@ -252,12 +252,8 @@ LEGENDS = {'wl_key_bfs': [('not reached', GREY), ('in the queue', PINK), ('takin
            'wl_key_bidir': [(f'reached from {BEGIN}', BLUE), (f'reached from {END}', VIOLET), ('growing from', GOLD), ('where they meet', TEAL)]}
 
 
-def legend(table, y=-4.9):
-    items = LEGENDS[table]
-    return {'id': 'wl-legend', 'type': 'graph', 'label': '', 'lengthExpr': str(len(items)),
-            'valueExpr': f"dataTable('{table}', idx, 'text')", 'itemType': 'string',
-            'positionExpr': ['-2.25 + idx * 2.7', str(y), '0'], 'nodeShape': 'rect', 'nodeWidth': 2.5, 'nodeHeight': 0.5, 'nodeCornerRadius': 0.15,
-            'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane', 'colorExpr': f"dataTable('{table}', idx, 'color')"}
+def legend(key):
+    return color_key('wl-legend', LEGENDS[key])
 
 
 def heads():
@@ -462,7 +458,7 @@ def steps(card_ids, keep):
     # fromHot: only the edges at hot, each once (hit's row holds hit - hot; hot's row the words after it).
     at_hot = lambda w: [hot] if w == BEGIN else [IDX[b] for a, b in EDGES if a == w] if w == 'hot' else []
     data = {NODES_TABLE: [{'w': w, 'x': SPOT[w][0], 'y': SPOT[w][1], 'adj': ADJ[i], 'none': [], 'fromHot': at_hot(w)} for i, w in enumerate(NODES)],
-            TABLE: bfs, BIDIR: bidir, **{k: [{'text': t, 'color': h} for t, h in v] for k, v in LEGENDS.items()}}
+            TABLE: bfs, BIDIR: bidir}
     ends = f"idx == 0 ? '{BLUE}' : (idx == {IDX[END]} ? '{VIOLET}' : '{GREY}')"
     files = [
         {'id': 'word-ladder', 'path': 'interview/word_ladder.py', 'language': 'python', 'source': SOURCE,

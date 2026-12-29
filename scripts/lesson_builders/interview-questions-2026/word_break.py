@@ -14,7 +14,7 @@ Two strings play the scene.
 A position is a place between letters: position i has i letters before it, so ok[i] stands on the line where s[:i] ends.
 Each frame records the line it ran (found by its text, never a number) and what the step draws.
 """
-from lru_cache import GOLD, PINK, TEAL, col, cover, hoverable, line_of, note, recipe
+from lru_cache import GOLD, PINK, TEAL, col, color_key, cover, hoverable, line_of, note, recipe
 from serialize_tree import GAP, NODE, NODE_DONE, NODE_NOW, NODE_OVER, NODE_WAIT, RED, SOFT, TEXT, row, tree
 
 SCENE = 'word-break'
@@ -374,7 +374,7 @@ BRUTE, MEMO, TABLE, LONGEST, TRIE_RUN, ALL = 'wb_brute', 'wb_memo', 'wb_table', 
 # ── What the steps draw ──
 LEGENDS = {'wb_key_brute': [('asked now', NODE_NOW), ('call waiting', NODE_WAIT), ('worked out', NODE_DONE), ('done again', NODE_OVER)],
            'wb_key_memo': [('asked now', NODE_NOW), ('call waiting', NODE_WAIT), ('worked out', NODE_DONE), ('from the cache', NODE_OVER)],
-           'wb_key_table': [('the slice', NODE_NOW), ('ok[j]', NODE_WAIT), ('true / a word', NODE_DONE), ('not looked at', GAP)],
+           'wb_key_table': [('the slice', GOLD), ('ok[j]', PINK), ('true / a word', TEAL), ('not looked at', GAP)],
            'wb_key_trie': [('letter now', NODE_NOW), ('from j', NODE_WAIT), ('ends a word', NODE_DONE), ('no such branch', NODE_OVER)],
            'wb_key_all': [('current', NODE_NOW), ('waiting', NODE_WAIT), ('list ready', NODE_DONE), ('not asked yet', NODE)]}
 HIT, WAITING = TEAL, PINK
@@ -386,9 +386,8 @@ def nodes(id, table, count, text, x, y, color, width, height=0.58, **rest):
             'axisLabels': 'plane', 'colorExpr': color, **rest}
 
 
-def legend(table):
-    d = lambda c: f"dataTable('{table}', idx, '{c}')"
-    return nodes('wb-legend', table, str(len(LEGENDS[table])), d('text'), '-2.1 + idx * 2.6', '-4.9', d('color'), 2.4, 0.5)
+def legend(key):
+    return color_key('wb-legend', LEGENDS[key])
 
 
 def label(id, text, position):
@@ -739,8 +738,7 @@ def steps(card_ids, keep):
             'wb_full': FULL, 'wb_kept': KEPT, 'wb_trie': TRIE, 'wb_s': [{'t': ch} for ch in S], 'wb_slow': [{'t': ch} for ch in SLOW], 'wb_words': [{'t': w} for w in WORDS],
             **{f'wb_bars{n}': [b for b in BARS if len(b['t']) == n] for n in {len(b['t']) for b in BARS}},
             'wb_tone': [{'c': c} for c in TONES], 'wb_light': [{'c': c} for c in (SOFT, TEAL, GOLD, PINK)],
-            'wb_bar_tone': [{'c': c} for c in (GAP, NODE_DONE, NODE_NOW)],
-            **{k: [{'text': t, 'color': h} for t, h in v] for k, v in LEGENDS.items()}}
+            'wb_bar_tone': [{'c': c} for c in (GAP, NODE_DONE, NODE_NOW)]}
     at = lambda trace, step, name: [{'line': f['line'], 'scene': SCENE, 'step': step, 'snapshot': k, 'label': f"{name} · {f['message']}"} for k, f in enumerate(trace)]
     file = lambda id, name, source, secs, notes, struct, rec, **rest: {
         'id': id, 'path': f'interview/{name}.py', 'language': 'python', 'source': source, 'sections': cover(source, secs),

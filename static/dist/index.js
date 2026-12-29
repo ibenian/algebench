@@ -9119,10 +9119,18 @@ function updateTitle(spec) {
 		openEl.title = `Pick a scene of this lesson\n${label ? `File: ${label}${path && path !== label ? `\n${path}` : ""}` : "No file"}`;
 	}
 }
-function buildLegend(elements) {
-	const legend = document.getElementById("legend");
+/** The rows the scene's elements ask for, in order: one for each label and colour, and the rows of `legend` elements. */
+function legendRows(elements) {
 	const grouped = /* @__PURE__ */ new Map();
 	for (const el of elements) {
+		if (el.type === "legend") {
+			for (const { label, color } of el.items ?? []) grouped.set(`${el.id ?? ""}:${label}__${colorToCSS(color)}`, {
+				label,
+				color,
+				ids: []
+			});
+			continue;
+		}
 		if (el.type === "axis" || el.type === "grid") continue;
 		if (el.labelSide === "left") continue;
 		const groupLabel = el.legendGroup || el.label;
@@ -9137,7 +9145,11 @@ function buildLegend(elements) {
 		if (el.id) grouped.get(key).ids.push(el.id);
 	}
 	for (const [key, val] of grouped) if (!val.label) grouped.delete(key);
-	const items = [...grouped.values()];
+	return [...grouped.values()];
+}
+function buildLegend(elements) {
+	const legend = document.getElementById("legend");
+	const items = legendRows(elements);
 	legend.innerHTML = "";
 	if (items.length === 0) {
 		legend.classList.add("hidden");
@@ -24262,6 +24274,7 @@ function renderOne(el, view) {
 		case "dict": return renderDict(el, view);
 		case "tensor": return renderTensor(el, view);
 		case "chart": return renderChart(el, view);
+		case "legend": return null;
 		default:
 			console.warn("Unknown element type:", el.type);
 			return null;

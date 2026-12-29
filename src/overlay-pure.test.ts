@@ -17,7 +17,7 @@ g.math = mathjs;
 g.window ??= globalThis;
 
 const { state } = await import('/state.js');
-const { getAllElements, resolveInfoContent, dockedStripHeight } = await import('/overlay.js');
+const { getAllElements, legendRows, resolveInfoContent, dockedStripHeight } = await import('/overlay.js');
 
 /** overlay.ts keeps its scene interface module-private; recover it by name. */
 type OverlayScene = Parameters<typeof getAllElements>[0];
@@ -127,4 +127,12 @@ test('docked strip height is fixed: saved height wins, else first rendered heigh
     assert.equal(dockedStripHeight(null, 30), 96);         // tiny or hidden captions get the floor
     assert.equal(dockedStripHeight(20, 150), 150);         // an invalid saved height is ignored
     assert.equal(dockedStripHeight(null, NaN), 96);
+});
+
+test('legendRows lists a legend element\'s rows, which toggle nothing, after the elements before it', () => {
+  const rows = legendRows([
+    { id: 'v', type: 'vector', label: 'v', color: '#ff0000' },
+    { id: 'key', type: 'legend', items: [{ label: 'just taken', color: '#f1c65b' }, { label: 'done', color: '#58c9a3' }] },
+  ]);
+  assert.deepEqual(rows.map(r => [r.label, r.color, r.ids]), [['v', '#ff0000', ['v']], ['just taken', '#f1c65b', []], ['done', '#58c9a3', []]]);
 });

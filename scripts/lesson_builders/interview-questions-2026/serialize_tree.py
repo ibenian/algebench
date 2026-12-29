@@ -21,7 +21,7 @@ A slot is a place in the tree, a node or a missing child. Slots are numbered in 
 is token k, and a reader that has taken k tokens has seen the first k slots.
 Each frame records the line it ran (found by its text, never a number) and what the step draws.
 """
-from lru_cache import BLUE, GOLD, PINK, TEAL, col, cover, hoverable, line_of, note, recipe
+from lru_cache import BLUE, GOLD, PINK, TEAL, col, color_key, cover, hoverable, line_of, note, recipe
 
 SCENE = 'serialize-tree'
 TEXT, RED, GAP, SOFT = '#c9d4e2', '#e0645c', '#2c3b4e', '#8296ad'
@@ -540,17 +540,14 @@ def tree(id, table, color, up=None, count=None, width=0.8, height=0.58, **rest):
 
 TABLES = {'sz_pre': PRE, 'sz_lvl': LEVEL, 'sz_vals': VALUES, 'sz_a': A, 'sz_b': B, 'sz_av': A_VALUES, 'sz_bv': B_VALUES, 'sz_nodes': NARY_SLOTS}
 LEGENDS = {'sz_key_write': [('to write', NODE), ('writing', NODE_NOW), ('call waiting', NODE_WAIT), ('written', NODE_DONE)],
-           'sz_key_read': [('just read', NODE_NOW), ('call waiting', NODE_WAIT), ('finished', NODE_DONE), ('# missing', GAP)],
-           'sz_key_level': [('not yet', NODE), ('taken', NODE_NOW), ('done', NODE_DONE), ('# missing', GAP)],
+           'sz_key_read': [('just read', NODE_NOW), ('call waiting', NODE_WAIT), ('finished', NODE_DONE), ('missing (#)', GAP)],
+           'sz_key_level': [('not yet', NODE), ('taken', NODE_NOW), ('done', NODE_DONE), ('missing (#)', GAP)],
            'sz_key_bst': [('just taken', NODE_NOW), ('call waiting', NODE_WAIT), ('finished', NODE_DONE), ('over the limit', NODE_OVER)],
            'sz_key_nary': [('not yet', NODE), ('current', NODE_NOW), ('call waiting', NODE_WAIT), ('done', NODE_DONE)]}
 
 
-def legend(table):
-    return {'id': 'sz-legend', 'type': 'graph', 'label': '', 'lengthExpr': str(len(LEGENDS[table])),
-            'valueExpr': f"dataTable('{table}', idx, 'text')", 'itemType': 'string',
-            'positionExpr': ['-2.1 + idx * 2.6', '-4.9', '0'], 'nodeShape': 'rect', 'nodeWidth': 2.4, 'nodeHeight': 0.5, 'nodeCornerRadius': 0.15,
-            'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane', 'colorExpr': f"dataTable('{table}', idx, 'color')"}
+def legend(key):
+    return color_key('sz-legend', LEGENDS[key])
 
 
 def row(id, label, n, value, y, places, size=0.86, **rest):
@@ -896,8 +893,7 @@ def steps(card_ids, keep):
     writes, reads, levels, bst, nary = write_trace(), read_trace(), level_trace(), bst_trace(), nary_trace()
     clear = [{'id': '*'}, {'type': 'slider'}]
     slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
-    data = {**TABLES, WRITE: writes, READ: reads, LEVELS: levels, BST: bst, NARY_RUN: nary, 'sz_tone': [{'c': c} for c in TONES],
-            **{k: [{'text': t, 'color': h} for t, h in v] for k, v in LEGENDS.items()}}
+    data = {**TABLES, WRITE: writes, READ: reads, LEVELS: levels, BST: bst, NARY_RUN: nary, 'sz_tone': [{'c': c} for c in TONES]}
     at = lambda trace, step, name: [{'line': f['line'], 'scene': SCENE, 'step': step, 'snapshot': k, 'label': f"{name} · {f['message']}"} for k, f in enumerate(trace)]
     file = lambda id, name, source, secs, notes, struct, rec, **rest: {
         'id': id, 'path': f'interview/{name}.py', 'language': 'python', 'source': source, 'sections': cover(source, secs),

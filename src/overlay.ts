@@ -353,11 +353,15 @@ export function updateTitle(spec: OverlayScene | null | undefined): void {
 
 // ----- Legend Builder -----
 
-export function buildLegend(elements: Element[] | null | undefined): void {
-    const legend = document.getElementById('legend')!;
+/** The rows the scene's elements ask for, in order: one for each label and colour, and the rows of `legend` elements. */
+export function legendRows(elements: Element[]): LegendItem[] {
     const grouped = new Map<string, LegendItem>();
-    // Non-null: every caller passes an array; a null one threw in the JS.
-    for (const el of elements!) {
+    for (const el of elements) {
+        // Says what colours mean that change from state to state. A colour is no object, so there is nothing to toggle.
+        if (el.type === 'legend') {
+            for (const { label, color } of el.items ?? []) grouped.set(`${el.id ?? ''}:${label}__${colorToCSS(color)}`, { label, color, ids: [] });
+            continue;
+        }
         if (el.type === 'axis' || el.type === 'grid') continue;
         // An array titled beside its row already names itself in place; a legend entry would repeat it.
         if (el.labelSide === 'left') continue;
@@ -381,7 +385,13 @@ export function buildLegend(elements: Element[] | null | undefined): void {
     for (const [key, val] of grouped) {
         if (!val.label) grouped.delete(key);
     }
-    const items = [...grouped.values()];
+    return [...grouped.values()];
+}
+
+export function buildLegend(elements: Element[] | null | undefined): void {
+    const legend = document.getElementById('legend')!;
+    // Non-null: every caller passes an array; a null one threw in the JS.
+    const items = legendRows(elements!);
     // Clear before the empty-list return, not after it. A step whose elements
     // carry no label+color pair builds no rows, and leaving the previous
     // step's rows in place only hid them behind `.hidden`: they came back on

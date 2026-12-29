@@ -84,6 +84,7 @@ function renderOne(el: Element, view: MathBoxNode) {
         case 'dict': return renderDict(el, view);
         case 'tensor': return renderTensor(el, view);
         case 'chart': return renderChart(el, view);
+        case 'legend': return null;   // drawn in the scene's legend (overlay.ts), not in the 3D view
         default:
             console.warn('Unknown element type:', el.type);
             return null;

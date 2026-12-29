@@ -16,7 +16,7 @@ the picture.
 Each frame records the line it ran (found by its text, never a number) and what the step draws.
 """
 from lfu_cache import at_frame
-from lru_cache import BLUE, DONE, GOLD, GREY, PINK, TEAL, VIOLET, col, cover, hoverable, line_of, note, recipe
+from lru_cache import BLUE, DONE, GOLD, GREY, PINK, TEAL, VIOLET, col, color_key, cover, hoverable, line_of, note, recipe
 
 N = 6
 PREREQS = [[1, 0], [2, 0], [3, 1], [3, 2], [4, 3], [5, 2]]   # [course, prerequisite]: take the prerequisite first
@@ -361,20 +361,15 @@ def array(id, label, table, field, origin, color=None, highlight=None, length=No
             **({'showIndices': False} if length is None else {})}
 
 
-# Colour keys, each a data table (a string array literal reads as JavaScript to the trust check).
+# What the colours of each kind of step mean.
 LEGENDS = {'cs_key_kahn': [('waits', GREY), ('ready (in queue)', PINK), ('taking now', GOLD), ('taken', DONE)],
            'cs_key_dfs': [('WHITE: not seen', GREY), ('GREY: on the path', PINK), ('visiting now', GOLD), ('BLACK: finished', DONE)],
            'cs_key_down': [('failed', RED), ('down too', PINK), ('following', GOLD), ('still up', GREY)]}
 TONES = 'cs_tones'
 
 
-def legend(table, y=-4.9):
-    items = LEGENDS[table]
-    return {'id': 'cs-legend', 'type': 'graph', 'label': '', 'lengthExpr': str(len(items)),
-            'valueExpr': f"dataTable('{table}', idx, 'text')", 'itemType': 'string',
-            'positionExpr': ['-4.05 + idx * 2.7', str(y), '0'], 'nodeShape': 'rect', 'nodeWidth': 2.5, 'nodeHeight': 0.5, 'nodeCornerRadius': 0.15,
-            'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
-            'colorExpr': f"dataTable('{table}', idx, 'color')"}
+def legend(key):
+    return color_key('cs-legend', LEGENDS[key])
 
 
 def kahn_elements():
@@ -777,7 +772,7 @@ def steps(card_ids, keep):
     indeg = {k: v for k, v in run[1].items() if k != 'highlightExpr'}
     data = {NODES_TABLE: [{'x': x, 'y': y, 'adj': ADJ[i]} for i, (x, y) in enumerate(NODES)], TABLE: kahn, LEVELS: levels, DOWN: down, DFS: deep, DFS_CYC: looped,
             NODES_CYC: [{'x': x, 'y': y, 'adj': ADJ_CYC[i]} for i, (x, y) in enumerate(NODES)],
-            TONES: [{'color': t} for t in LEVEL_TONES], **{k: [{'text': t, 'color': h} for t, h in v] for k, v in LEGENDS.items()}}
+            TONES: [{'color': t} for t in LEVEL_TONES]}
     files = [
         {'id': 'course-schedule', 'path': 'interview/course_schedule.py', 'language': 'python', 'source': SOURCE,
          'sections': cover(SOURCE, sections()), 'annotations': hoverable(SOURCE, annotations()), 'structure': structure(), 'recipe': recipe_kahn(),
