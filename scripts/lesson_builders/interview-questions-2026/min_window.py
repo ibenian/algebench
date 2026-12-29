@@ -880,9 +880,10 @@ def steps(card_ids, keep):
         file('mw-distinct', 'longest_k_distinct', DISTINCT_SOURCE, sections_distinct(), annotations_distinct(), structure_distinct(), recipe_distinct(), locations=at(distinct, 'k-distinct', 'k distinct')),
     ]
     side = lambda prefix, items, y, gap=0.8: [note(f'{prefix}-{i}', t, [1.8, round(y - gap * i, 3), 0], c, 12) for i, (t, c) in enumerate(items)]
-    # The code's inputs and its dict of counts, which a run records under names of its own.
+    # The code's inputs and its dict of counts, which a run records under names of its own. target has the letters of s
+    # that p lacks too, at 0, as a Counter answers for them.
     names = {BRUTE: {'s': repr(S), 't': repr(T)}, SINGLE: {'s': repr(S), 't': repr(T), 'need': col(SINGLE, 'tally')}, WINDOW: {'s': repr(S), 't': repr(T), 'need': col(WINDOW, 'tally')}, LONGEST: {'s': repr(UNIQUE), 'count': col(LONGEST, 'tally')},
-             FIXED: {'s': repr(ANAGRAMS), 'p': repr(P), 'need': col(FIXED, 'tally')}, MATCHED: {'s': repr(ANAGRAMS), 'p': repr(P), 'have': col(MATCHED, 'tally')}, KDIST: {'s': repr(DISTINCT), 'k': str(K), 'count': col(KDIST, 'tally')}}
+             FIXED: {'s': repr(ANAGRAMS), 'p': repr(P), 'need': col(FIXED, 'tally')}, MATCHED: {'s': repr(ANAGRAMS), 'p': repr(P), 'target': repr({ch: P.count(ch) for ch in sorted(set(P + ANAGRAMS))}), 'have': col(MATCHED, 'tally')}, KDIST: {'s': repr(DISTINCT), 'k': str(K), 'count': col(KDIST, 'tally')}}
     follow = lambda name, file_id: {'file': file_id, 'lineExpr': col(name, 'line'), 'codeNames': names[name]}
     final = len(BARS) - 1
     steps = [
