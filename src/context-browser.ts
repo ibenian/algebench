@@ -5,6 +5,7 @@
 import { state } from '/state.js';
 import { renderKaTeX } from '/labels.js';
 import { stepFunctionPill, stepPreviewIcons, hidePreview } from '/step-preview.js';
+import { resetSceneSearch } from '/scene-search.js';
 import { sceneActionsButton, closeSceneActions } from '/scene-actions.js';
 
 /** The lesson shape this module reads — only the fields the tree renders. */
@@ -107,6 +108,7 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
 
         tree.appendChild(sceneDiv);
     });
+    resetSceneSearch((scene, step) => { if (_navigateFn) _navigateFn(scene, step); });
 }
 
 export function updateTreeHighlight(): void {

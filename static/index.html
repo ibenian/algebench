@@ -76,6 +76,11 @@
                 <div id="dock-tab-scenes" class="dock-tab-content active">
                     <div id="scene-dock-header">
                         <div id="scene-dock-title">Scenes</div>
+                        <label id="scene-find" title="Point at the list and type: scene and step titles, and function names. ↑ ↓ between the matches, Enter opens one, Esc ends the search">
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+                            <input type="text" placeholder="Type to find" aria-label="Find a scene, a step or a function" autocomplete="off" spellcheck="false">
+                            <span id="scene-find-count" aria-live="polite"></span>
+                        </label>
                     </div>
                     <div id="scene-tree"></div>
                 </div>

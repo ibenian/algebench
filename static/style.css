@@ -2302,6 +2302,18 @@ body.rotating-axis-z, body.rotating-axis-z * {
     text-transform: uppercase;
     color: var(--muted-color);
 }
+/* Type to find (scene-search.ts): the field in the header. */
+#scene-find { flex: 0 1 150px; min-width: 0; display: flex; align-items: center; gap: 4px; margin: -4px 0 -4px 10px; padding: 2px 8px; border: 1px solid var(--border-color); border-radius: 999px; cursor: text; }
+#scene-find svg { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--muted-color); stroke-width: 1.8; stroke-linecap: round; }
+#scene-find:hover svg, #scene-find:focus-within svg { stroke: var(--accent-color); }
+#scene-find:hover { border-color: color-mix(in srgb, var(--accent-color) 35%, var(--border-color)); }
+#scene-find:focus-within { border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); background: color-mix(in srgb, var(--panel-bg) 60%, transparent); }
+#scene-find input { flex: 1; min-width: 0; width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--text-color); font: 11.5px/18px var(--font-body); }
+#scene-find input::placeholder { color: var(--muted-color); opacity: .7; }
+#scene-find-count { flex: none; color: var(--muted-color); font-size: 10px; font-variant-numeric: tabular-nums; }
+::highlight(scene-find) { background-color: var(--accent-color); color: var(--page-bg); }
+#scene-tree .tree-found { outline: 1px solid color-mix(in srgb, var(--accent-color) 75%, transparent); outline-offset: -1px; }
+.tree-step-fn.hit { border-color: var(--accent-color); color: var(--text-color); }
 #scene-tree {
     flex: 1;
     overflow-y: auto;

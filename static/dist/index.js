@@ -17786,7 +17786,7 @@ function layoutTree(kind, n, parentOf, options = {}, sideOf) {
 * connectTo is drawn live by the cell-link layer (a target without `object` stays in this graph).
 * Expressions run on state changes, never per frame.
 */
-var HIGHLIGHT$1 = "#f1cc59";
+var HIGHLIGHT$2 = "#f1cc59";
 var DEFAULT = "#9dbde3";
 var graphMarkerGroup = 0;
 function renderGraph(el, view) {
@@ -18089,7 +18089,7 @@ function renderGraph(el, view) {
 				cells,
 				cellLit,
 				hw,
-				color: color ?? (lit ? HIGHLIGHT$1 : el.color ? null : DEFAULT),
+				color: color ?? (lit ? HIGHLIGHT$2 : el.color ? null : DEFAULT),
 				lit,
 				badge
 			};
@@ -18172,7 +18172,7 @@ function renderGraph(el, view) {
 		};
 		next.forEach((n, i) => {
 			const rgb = parseColor(n.color ?? (typeof el.color === "string" ? el.color : DEFAULT));
-			const fill = n.lit && n.color !== HIGHLIGHT$1 ? rgb.map((c) => c + (1 - c) * .35) : rgb;
+			const fill = n.lit && n.color !== HIGHLIGHT$2 ? rgb.map((c) => c + (1 - c) * .35) : rgb;
 			if (!n.cells) {
 				fan(dataToWorld(drawnAt(i)), outline, fill);
 				return;
@@ -18181,7 +18181,7 @@ function renderGraph(el, view) {
 				n.x - n.hw + (c + .5) * cellW,
 				n.y,
 				n.z
-			]), cellOutline, n.cellLit[c] ? parseColor(HIGHLIGHT$1) : fill));
+			]), cellOutline, n.cellLit[c] ? parseColor(HIGHLIGHT$2) : fill));
 		});
 		const geometry = new THREE.BufferGeometry();
 		geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -22932,7 +22932,7 @@ function intervalBars(n, max, read) {
 /** Most bars one interval set draws; a counted set reserves this many once. */
 var MAX_INTERVALS = 256;
 /** The gold an array cell uses for a highlighted slot, so a bar reads as "selected" the same way. */
-var HIGHLIGHT = [
+var HIGHLIGHT$1 = [
 	241 / 255,
 	204 / 255,
 	89 / 255
@@ -23487,7 +23487,7 @@ function renderChart(el, view) {
 				at(clip(h1, W), clip(v1, H), lift * 1.5),
 				at(clip(h0, W), clip(v1, H), lift * 1.5)
 			].map(dataToWorld);
-			const rgb = b.hl ? HIGHLIGHT : v.color;
+			const rgb = b.hl ? HIGHLIGHT$1 : v.color;
 			for (let j = 0; j < 6; j++) {
 				const p = P[order[j]], o = (k * 6 + j) * 3;
 				a[o] = p[0];
@@ -23988,7 +23988,7 @@ function renderChart(el, view) {
 				if (fontPx < 6) continue;
 				drawLatex(ink.ctx, b.text, X((h0 + h1) / 2), Y(mid), {
 					fontPx,
-					color: barInk(b.hl ? HIGHLIGHT : v.color, v.opacity, inkRgb),
+					color: barInk(b.hl ? HIGHLIGHT$1 : v.color, v.opacity, inkRgb),
 					align: "center",
 					vAlign: "middle"
 				});
@@ -44598,6 +44598,137 @@ function stepPreviewIcons(spec, sceneIdx, stepIdx, navigate) {
 	}
 	return wrap;
 }
+// src/scene-search.ts
+/** Letter by letter as the search compares them (the same length as the text): no case, and `_` is a space. */
+function fold$2(text) {
+	return text.replace(/[^]/g, (c) => c === "_" || /\s/.test(c) ? " " : c.toLowerCase().length === 1 ? c.toLowerCase() : c);
+}
+/** Where `query` starts in `text`; [] for an empty query. */
+function hitsIn(text, query) {
+	const t = fold$2(text), q = fold$2(query.trim()), out = [];
+	if (q) for (let at = t.indexOf(q); at >= 0; at = t.indexOf(q, at + q.length)) out.push(at);
+	return out;
+}
+/** The ranges of `el`'s text that match, across the elements a title is made of (glossary terms, formulas as drawn). */
+function hitRanges(el, query) {
+	const nodes = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+	let text = "";
+	while (walker.nextNode()) {
+		const node = walker.currentNode;
+		if (node.parentElement?.closest(".katex-mathml")) continue;
+		nodes.push({
+			node,
+			from: text.length
+		});
+		text += node.data;
+	}
+	const size = query.trim().length;
+	const edge = (at, end) => nodes.filter((n) => end ? n.from < at : n.from <= at).pop();
+	return hitsIn(text, query).map((at) => {
+		const range = document.createRange(), a = edge(at, false), b = edge(at + size, true);
+		range.setStart(a.node, at - a.from);
+		range.setEnd(b.node, at + size - b.from);
+		return range;
+	});
+}
+var HIGHLIGHT = "scene-find";
+var go$1 = () => {};
+var input = null;
+var count;
+var tree;
+/** The rows found, in tree order, and the one marked. */
+var found = [];
+var at = 0;
+/** The scenes the search opened: closed again when they no longer match. */
+var opened = /* @__PURE__ */ new Set();
+function mark$1() {
+	tree.querySelectorAll(".tree-found").forEach((el) => el.classList.remove("tree-found"));
+	const row = found[at];
+	count.textContent = input.value.trim() ? found.length ? `${at + 1}/${found.length}` : "none" : "";
+	if (!row) return;
+	row.classList.add("tree-found");
+	const top = row.getBoundingClientRect().top - tree.getBoundingClientRect().top + tree.scrollTop;
+	tree.scrollTo({ top: Math.max(0, top - (tree.clientHeight - row.offsetHeight) / 2) });
+}
+function search() {
+	const query = input.value, ranges = [];
+	found = [];
+	at = 0;
+	for (const scene of tree.querySelectorAll(".tree-scene")) {
+		const before = found.length;
+		for (const row of scene.querySelectorAll(".tree-scene-header, .tree-step")) {
+			const title = row.querySelector(".tree-scene-title, .tree-step-title"), fn = row.querySelector(".tree-step-fn");
+			const inTitle = title ? hitRanges(title, query) : [], inName = fn ? hitRanges(fn, query) : [];
+			fn?.classList.toggle("hit", inName.length > 0);
+			ranges.push(...inTitle, ...inName);
+			if (inTitle.length || inName.length) found.push(row);
+		}
+		if (found.length > before) {
+			if (!scene.classList.contains("expanded")) {
+				scene.classList.add("expanded");
+				opened.add(scene);
+			}
+		} else if (opened.delete(scene) && !scene.classList.contains("active")) scene.classList.remove("expanded");
+	}
+	if (typeof Highlight !== "undefined") CSS.highlights.set(HIGHLIGHT, new Highlight(...ranges));
+	mark$1();
+}
+function end$2() {
+	if (!input) return;
+	input.value = "";
+	search();
+	input.blur();
+}
+function onKey(e) {
+	const panel = input.closest(".dock-tab-content");
+	const typing = e.target === input;
+	if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+	if (!typing) {
+		const target = e.target;
+		if (!panel.matches(":hover") || !panel.offsetParent || target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+		if (e.key === "Escape" && input.value) {
+			e.preventDefault();
+			e.stopPropagation();
+			end$2();
+			return;
+		}
+		if (e.key.length !== 1 || e.key === " ") return;
+		input.focus();
+		e.stopPropagation();
+		return;
+	}
+	const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0, row = found[at];
+	if (by) {
+		if (found.length) {
+			at = (at + by + found.length) % found.length;
+			mark$1();
+		}
+	} else if (e.key === "Enter") {
+		if (!row) return;
+		const scene = row.closest(".tree-scene");
+		opened.delete(scene);
+		end$2();
+		go$1(Number(scene.dataset.sceneIdx), Number(row.dataset.stepIdx ?? -1));
+	} else if (e.key === "Escape") end$2();
+	else return;
+	e.preventDefault();
+	e.stopPropagation();
+}
+/** The scene tree was built again: a search starts afresh. `navigate` goes to a step, or to a scene (step -1). */
+function resetSceneSearch(navigate) {
+	go$1 = navigate;
+	if (!input) {
+		const field = document.querySelector("#scene-find input");
+		if (!field) return;
+		input = field;
+		count = document.querySelector("#scene-find-count");
+		tree = document.getElementById("scene-tree");
+		input.addEventListener("input", search);
+		document.addEventListener("keydown", onKey, true);
+	}
+	opened.clear();
+	if (input.value) end$2();
+}
 // src/scene-actions.ts
 /** A scene's visualizations of one kind as notebook cells: snapshots, titled as the Code panel titles them, each
 *  pointing back to its step and code file. */
@@ -44779,6 +44910,9 @@ function buildSceneTree$1(spec) {
 			sceneDiv.appendChild(stepsDiv);
 		}
 		tree.appendChild(sceneDiv);
+	});
+	resetSceneSearch((scene, step) => {
+		if (_navigateFn) _navigateFn(scene, step);
 	});
 }
 function updateTreeHighlight$1() {
