@@ -31,8 +31,10 @@ export interface Keyboard {
     halt(): void;
     /** The sequence is over: the coach may speak again. */
     ended(): void;
-    /** Into focus mode, on the code shown, or out of it; whether it is in it now. */
-    focus(on: boolean): boolean;
+    /** Into focus mode, on the code shown; whether it is in it now. */
+    focus(): boolean;
+    /** Out of focus mode, and folded away; whether it is out now. */
+    leave(): boolean;
 }
 
 interface Sequence {
@@ -60,12 +62,15 @@ let last: { how: string; titles: string[]; shown: number } | null = null;
 export function registerKeyboard(k: Keyboard): void { keyboard = k; }
 /** Whether steps can draw over the code now, or only select in it. */
 export const stepsCanDraw = (): boolean => !!keyboard?.draws();
-/** Open or close Type Along's focus mode. */
-export function focusMode(on: boolean): Record<string, unknown> {
-    if (!keyboard || keyboard.focus(on) !== on) {
-        throw new Error(on ? 'It did not open: there is no code to type at this step. Go to a step with code first.' : 'It is still open.');
-    }
-    return { focus_mode: on ? 'open' : 'closed', ...(on ? { can_draw: keyboard.draws(), ...(keyboard.draws() ? {} : { to_draw: 'Drawing needs Present on: the learner presses it in Type Along\'s toolbar.' }) } : {}) };
+/** Open Type Along's focus mode. */
+export function openFocus(): Record<string, unknown> {
+    if (!keyboard?.focus()) throw new Error('It did not open: there is no code to type at this step. Go to a step with code first.');
+    return { focus_mode: 'open', can_draw: keyboard.draws(), ...(keyboard.draws() ? {} : { to_draw: 'Drawing needs Present on: the learner presses it in Type Along\'s toolbar.' }) };
+}
+/** Leave Type Along: its steps end, its focus mode closes and its panel folds away. What is typed stays. */
+export function leaveTypeAlong(): void {
+    stopSteps();
+    if (keyboard && !keyboard.leave()) throw new Error('Type Along is still open.');
 }
 /** A sequence is open, or being made: Type Along's own coach keeps quiet. */
 export const codeStepsOpen = (): boolean => !!sequence || making;

@@ -223,7 +223,7 @@ def test_the_app_session_is_for_this_machine_with_the_flag(calls):
 def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     tools = live_voice.app_tools()
     names = [t["name"] for t in tools]
-    assert names == ["navigate_to", "set_sliders", "set_3d_camera", "press_viewport_button", "presentation", "type_along", "make_illustration", "animation", "send_to_chat", "get_status", "get_participants", "look", "zoom_picture", "confirm_picture"]
+    assert names == ["navigate_to", "set_sliders", "set_3d_camera", "press_viewport_button", "presentation", "type_along", "make_illustration", "animation", "send_to_chat", "get_status", "search_lesson", "get_participants", "look", "zoom_picture", "confirm_picture"]
 
     chat = next(t for t in tools if t["name"] == "send_to_chat")
     assert "recipient" in chat["parameters"]["properties"]
@@ -236,7 +236,7 @@ def test_the_app_tools_are_plain_json_schema_and_each_has_a_handler():
     assert show["properties"]["illustration"]["enum"] == ["off", "with", "only"]
     assert "repeat the last" in show["properties"]["question"]["description"]
     hands = next(t for t in tools if t["name"] == "type_along")["parameters"]
-    assert hands["properties"]["action"]["enum"] == ["prepare", "next", "status", "stop", "open_focus", "close_focus"] and hands["required"] == ["action"]
+    assert hands["properties"]["action"]["enum"] == ["prepare", "next", "status", "stop", "open_focus", "main_screen"] and hands["required"] == ["action"]
     draw = next(t for t in tools if t["name"] == "make_illustration")["parameters"]
     assert draw["required"] == ["topic"] and "Cheat sheet" in draw["properties"]["diagram"]["description"]
     moving = next(t for t in tools if t["name"] == "animation")["parameters"]

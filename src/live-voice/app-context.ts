@@ -1,4 +1,4 @@
-import { focusStatus, focusTarget } from '/live-voice/focus.js';
+import { focusStatus } from '/live-voice/focus.js';
 import { viewportButtons } from '/live-voice/viewport.js';
 import { angleLock, cameraButtons } from '/live-voice/camera-views.js';
 /**
@@ -6,8 +6,7 @@ import { angleLock, cameraButtons } from '/live-voice/camera-views.js';
  * (its `get_status` tool). Built from the chat's own context snapshot, cut down: a live session keeps all it reads for
  * its whole length, so everything here has a limit.
  */
-const OUTLINE_MAX = 7_000;
-const LESSON_MAX = 20_000;   // the server's limit for the whole (AppSessionRequest)
+const LESSON_MAX = 4_000;
 const STEP_MAX = 220;
 
 const clip = (text: string, max: number) => text.length <= max ? text : `${text.slice(0, max - 1)}…`;
@@ -20,18 +19,6 @@ function limited(value: unknown, max: number): unknown {
 }
 
 const known = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
-
-/** The lesson's scenes and steps by number. */
-export function outline(ctx: AlgeBenchChatContext): string {
-    const lines: string[] = [];
-    for (const scene of ctx.sceneTree ?? []) {
-        lines.push(`Scene ${scene.sceneNumber}: ${scene.title}`);
-        for (const step of scene.steps ?? []) {
-            lines.push(`  Step ${step.stepNumber}: ${step.title}`);
-        }
-    }
-    return clip(lines.join('\n'), OUTLINE_MAX);
-}
 
 /** What a step's elements are called, the unnamed left out. */
 const names = (elements: unknown): string[] => (Array.isArray(elements) ? elements as { label?: unknown; id?: unknown }[] : [])
@@ -99,15 +86,18 @@ export function screenStatus(ctx: AlgeBenchChatContext, looking = ''): Record<st
     });
 }
 
-/** The lesson as the session starts with it. */
+/** The lesson as the session starts with it: what there is and where the learner is, by name only. The rest it asks for,
+ *  with `search_lesson` and `get_status`. The place comes first, as a very long list of scenes is cut. */
 export function lessonText(ctx: AlgeBenchChatContext): string {
-    if (focusTarget() === 'typealong') return clip(JSON.stringify({ attention: focusStatus(ctx) }), LESSON_MAX);
-    const { '3d_camera_views': views, active_3d_camera, angle_lock, viewport_buttons, ...scene } = sceneStatus(ctx);
-    if (!ctx.lessonTitle && !ctx.sceneTree?.length && !views) return '';
-    // Keep the current camera choices before a potentially very long outline.
-    const { attention, ...screen } = screenStatus(ctx);
-    const cameras = JSON.stringify({ attention, '3d_camera_views': views, active_3d_camera, angle_lock, viewport_buttons });
-    return clip(`${ctx.lessonTitle ?? 'Untitled lesson'}\n${cameras}\n\n${outline(ctx)}\n\nNow, as the session starts:\n${JSON.stringify({ ...scene, ...screen })}`, LESSON_MAX);
+    const scenes = ctx.sceneTree ?? [], here = scenes.find(s => s.sceneNumber === ctx.sceneNumber);
+    if (!ctx.lessonTitle && !scenes.length) return '';
+    const steps = here?.steps ?? [], step = ctx.runtime?.stepNumber ?? 0;
+    const place = here && `The learner is at scene ${here.sceneNumber}, ${here.title}, ${step ? `step ${step}` : 'before its first step'}, with this in front of them: ${String(focusStatus(ctx).focus)}.`;
+    return clip([
+        ctx.lessonTitle ?? 'Untitled lesson', place,
+        steps.length ? `The steps of this scene: ${steps.map(s => `${s.stepNumber} ${s.title}`).join('; ')}` : '',
+        `All scenes: ${scenes.map(s => `${s.sceneNumber} ${s.title}`).join('; ')}`,
+    ].filter(Boolean).join('\n'), LESSON_MAX);
 }
 
 /** The chat's last messages: the newest, what is usually asked about, at more length. `mine`: whether the live voice wrote it. */

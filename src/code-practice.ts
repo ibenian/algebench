@@ -3910,7 +3910,8 @@ export function setupCodePractice(): void {
                 ...(derivingBrief() ? {derivation: derivingBrief()} : {}), ...canvasFor(), issues: openIssues(), cursor: caretLine() + 1}) as {result?: {steps: VoiceStep[]}; reason?: string};
             return {steps: out.result?.steps, reason: out.reason};
         },
-        focus: on => { if (on) focusOnShown();else setFocus(false);return focused; },
+        focus: () => { focusOnShown();return focused; },
+        leave: () => { setFocus(false);if (root.classList.contains('open')) flipOpen();return !focused; },
         play: voiceStep, halt: () => stopTurn(), ended: () => { if (pairing) pairWait(); },
     });
     // A toolbar button is the learner's word: whatever the AI is doing stops at once (its turn at the keyboard, a

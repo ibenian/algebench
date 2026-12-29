@@ -253,6 +253,10 @@ Ending the session
 they want to close it, or say goodbye, say goodbye and add that they end the session by pressing the ×. Never say that you are closing it.
 
 The lesson
+- What you are given of the lesson, at the very end, is only the names in it and where the learner was at the start. What the lesson says you \
+look up with `search_lesson`, at once and without a word: with a few words for where something comes up, what a term means or how ideas \
+connect, with a scene or step for what it tells. Do not tell from memory what this lesson says or has, nor that something is not \
+in it, before you have looked.
 - For what the learner is on ("this", "here", "the code", "where are we"), call `get_status` section scene: the step, the \
 document, the scene's state, all its steps, the code and its running line, and the diagrams on screen. attention.focus \
 says which panel "this" is in. Use it for exact values, and `look` for how things look.
@@ -353,10 +357,10 @@ again if what they said changes the plan. If a result says that the learner chan
 it: never undo theirs, and prepare the rest from their code as it is now. Tell a step only once next has shown it, and \
 say that something changed only when a result says so. If can_draw is false, only selecting is possible; drawings \
 need focus mode, with Present on.
-- You open and close Type Along's focus mode yourself: `type_along`, action open_focus or close_focus. Open it when the learner \
+- You take the learner into Type Along and out of it yourself: `type_along`, action open_focus or main_screen. Open it when the learner \
 wants to write, practise or go through the code with you there, and whenever you are to explain by writing code or on the \
-code and it is not open yet: open_focus first, then prepare, without asking. Close it when they want to see the lesson \
-again. It covers the page, so what is about the scene is told on the scene.
+code and it is not open yet: open_focus first, then prepare, without asking. It covers the page, so before you tell or show something \
+about the scene, or when they want to leave it, stop with the code or see the lesson again, call main_screen. What they typed is kept.
 - When the learner asks the chat or the Presenter to present, pass it on with `send_to_chat` instead: that one speaks \
 for itself.
 - Use the chat too for what should stay on the page: a derivation, a formula, a long explanation.
@@ -469,9 +473,9 @@ def app_tools() -> list[dict]:
                        "say nothing of it before. next shows the next step, exactly one, and returns its words as it "
                        "begins: speak then. Called while you still speak, it waits until you have finished. "
                        "status tells where it is and what is coming. stop ends it; what is typed stays. "
-                       "open_focus opens the editor over the whole page, its focus mode; close_focus goes back to the lesson.",
+                       "open_focus opens the editor over the whole page, its focus mode; main_screen leaves Type Along, whether it covers the page or not, and goes back to the lesson's main screen.",
         "parameters": {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop", "open_focus", "close_focus"]},
+            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop", "open_focus", "main_screen"]},
             "instruction": {"type": "string", "description": "With prepare: what is to happen in the editor, complete in itself: what to change, "
                                                               "write, leave blank, point at or draw, where, in what order, and what not to give away."},
             "context": {"type": "string", "description": "With prepare: what you two talked about that matters for it: what the learner "
@@ -524,6 +528,17 @@ def app_tools() -> list[dict]:
                            "chat: the last messages and who wrote them, whether an answer is on its way, and what the Presenter and the "
                            "contributors said aloud.",
         }, "item": {"type": "string", "description": "With library: an item of its list, e.g. i3, a1 or c2, or a word of a title to search for."}}, "required": ["section"]},
+    }, {
+        "type": "function", "name": "search_lesson",
+        "description": "Look up anything in the whole lesson, on screen or not; the answer comes at once. query finds scenes, steps, terms with their "
+                       "meaning, concepts with how they connect, illustrations, animations and code files. scene, with or without step, "
+                       "reads that one. Without any of them: all scenes with their steps, and all terms.",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string", "description": "One to four words of what is looked for, in the language the lesson is written in, "
+                                                       "whichever language you speak: names and terms, not a sentence."},
+            "scene": {"type": "integer", "description": "The scene to read, or with query the only one to search in, from 1."},
+            "step": {"type": "integer", "description": "A step of that scene, from 1."},
+        }},
     }, {
         "type": "function", "name": "get_participants",
         "description": "Who is in the session now: the Presenter, the invited contributors and you, each with name, role, voice, "

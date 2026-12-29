@@ -26184,30 +26184,30 @@ function planFromReply(reply, target, origin, at, newId) {
 	if (errs.length) throw new Error(errs[0]);
 	return plan;
 }
-var clip$5 = (s, max) => s.replace(/\s+/g, " ").trim().slice(0, max);
+var clip$6 = (s, max) => s.replace(/\s+/g, " ").trim().slice(0, max);
 /** The plan as the revision expert needs it: its steps in outline, its objectives, and how the assessment went. */
 function reviseRequest(a) {
-	const contains = (s) => (nestedPlan(s)?.steps ?? []).map((x) => clip$5(x.title, 200)).slice(0, 30);
+	const contains = (s) => (nestedPlan(s)?.steps ?? []).map((x) => clip$6(x.title, 200)).slice(0, 30);
 	const refOf = (s) => isExplain(s) ? { ref: s.activity.ref } : {};
 	return {
 		operation: "revise",
-		target: clip$5(a.target, MAX_TARGET) || clip$5(a.plan.title, MAX_TARGET),
+		target: clip$6(a.target, MAX_TARGET) || clip$6(a.plan.title, MAX_TARGET),
 		where: whereFromView(a.view),
 		...a.context ? { context: a.context } : {},
 		plan: {
-			title: clip$5(a.plan.title, 600),
+			title: clip$6(a.plan.title, 600),
 			checkpoint: a.step.id,
 			depth: a.depth,
 			objectives: a.objectives.slice(0, 20).map((o) => ({
 				id: o.id,
-				text: clip$5(o.text, 600),
-				criterion: clip$5(o.criterion, 600),
+				text: clip$6(o.text, 600),
+				criterion: clip$6(o.criterion, 600),
 				concepts: o.concepts.filter((c) => CONCEPT.test(c)).slice(0, 20)
 			})),
 			steps: aroundCheckpoint(a.plan.steps, a.step.id).map((s) => ({
 				id: s.id,
-				title: clip$5(s.title, 600),
-				why: clip$5(s.why, 600),
+				title: clip$6(s.title, 600),
+				why: clip$6(s.why, 600),
 				state: s.state,
 				...s.activity ? { activity: {
 					type: s.activity.type,
@@ -26215,16 +26215,16 @@ function reviseRequest(a) {
 				} } : { subplan: { contains: contains(s) } }
 			})),
 			later: (a.later ?? []).slice(0, 40).map((s) => ({
-				title: clip$5(s.title, 600),
+				title: clip$6(s.title, 600),
 				...refOf(s)
 			})),
 			assessment: {
 				outcome: a.attempt.outcome,
 				score: a.attempt.score,
-				criterion: clip$5(a.step.activity.criterion, 600),
+				criterion: clip$6(a.step.activity.criterion, 600),
 				items: a.attempt.answers.slice(0, 12).map((x) => ({
-					question: clip$5(x.question, 1200),
-					feedback: clip$5(x.feedback, 1200),
+					question: clip$6(x.question, 1200),
+					feedback: clip$6(x.feedback, 1200),
 					score: x.score,
 					concepts: x.concepts.map((c) => c.id).filter((c) => CONCEPT.test(c)).slice(0, 20)
 				}))
@@ -35277,7 +35277,7 @@ var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === 
 /** A string's text. Models often list its letters as they do an array's cells (`B, A, N, C`): that is the text `BANC`.
 *  Only a list of single characters, comma and space between each; `1,#,2` (a serialized tree) is its own text. */
 var stringText = (s) => /^\S(?:, \S)+$/u.test(s) ? s.split(", ").join("") : s;
-var list$2 = (v) => typeof v === "string" ? splitTop(v).map((x) => plainText(x).slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
+var list$3 = (v) => typeof v === "string" ? splitTop(v).map((x) => plainText(x).slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
 var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
 /** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
 function sourceShape(source, id) {
@@ -35332,9 +35332,9 @@ function animationFromExpert(out, source, code) {
 		delete s.function;
 		if (sh.label) s.label = text(sh.label);
 		if (sh.note) s.note = text(sh.note, 80);
-		const values = list$2(sh.values);
+		const values = list$3(sh.values);
 		if (kind === "table") {
-			if (sh.keys || !base) s.columns = list$2(sh.keys).slice(0, 12).map((c) => {
+			if (sh.keys || !base) s.columns = list$3(sh.keys).slice(0, 12).map((c) => {
 				if (isEllipsis(c)) return "…";
 				const [name, key] = c.split(":").map((x) => x.trim());
 				return key ? {
@@ -35345,21 +35345,21 @@ function animationFromExpert(out, source, code) {
 			if (sh.values || !base) s.rows = (typeof sh.values === "string" ? splitTop(sh.values, ";") : []).map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => isEllipsis(r) ? "…" : { cells: splitTop(r).map((x) => x.slice(0, ANIM_LIMITS.text)) });
 		} else if (kind === "matrix") {
 			if (sh.values || !base) s.rows = matrixRows(String(sh.values ?? ""));
-			if (sh.keys) s.colLabels = list$2(sh.keys);
+			if (sh.keys) s.colLabels = list$3(sh.keys);
 			s.indices ??= true;
 		} else if (kind === "string") {
 			if (sh.values !== void 0 || !base) s.text = stringText(text(sh.values ?? "", 400)).slice(0, 80);
 		} else if (kind === "box") {
 			if (sh.values !== void 0 && !base) s.title = text(sh.values);
 		} else if (kind === "map") {
-			const keys = list$2(sh.keys);
+			const keys = list$3(sh.keys);
 			if (keys.length || !base) s.entries = keys.map((k, j) => ({
 				key: k,
 				value: values[j] ?? ""
 			}));
 		} else if (kind === "graph") {
 			if (values.length || !base) s.nodes = values;
-			if (sh.edges || !base) s.edges = list$2(sh.edges).map((e) => e.split("-").map((x) => x.trim())).filter((e) => e.length === 2);
+			if (sh.edges || !base) s.edges = list$3(sh.edges).map((e) => e.split("-").map((x) => x.trim())).filter((e) => e.length === 2);
 			s.directed = s.directed ?? false;
 		} else if (kind === "value" || kind === "text") {
 			if (sh.values !== void 0 || !base) {
@@ -35389,13 +35389,13 @@ function animationFromExpert(out, source, code) {
 			else actions.push({
 				op,
 				target,
-				targets: list$2(st.targets),
+				targets: list$3(st.targets),
 				index: int(st.index),
 				index2: int(st.index2),
 				value: text(st.value),
 				key: text(st.key),
 				...TONES$1.includes(st.tone) ? { tone: st.tone } : {},
-				expect: st.expect ? list$2(st.expect) : null
+				expect: st.expect ? list$3(st.expect) : null
 			});
 		}
 		if (!say && !actions.length && !st.go) continue;
@@ -39223,11 +39223,11 @@ var CALLS = {
 	float: (a) => a[0] === "'inf'" ? "Infinity" : a[0] === "'-inf'" ? "-Infinity" : `number(${a[0]})`
 };
 /** A recorded value as plain data: a math.js matrix as its array. */
-var plain$3 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
+var plain$4 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
 var isDict = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 /** Python's truth: False, None, 0, '' and empty lists or dicts are false. */
 function pyTruth(value) {
-	const v = plain$3(value);
+	const v = plain$4(value);
 	if (v === null || v === void 0) return false;
 	if (typeof v === "boolean") return v;
 	if (typeof v === "number") return v !== 0 && !Number.isNaN(v);
@@ -39237,7 +39237,7 @@ function pyTruth(value) {
 }
 /** Python's `==`: numbers, strings, None and lists alike, item by item. */
 function pyEq(a, b) {
-	const x = plain$3(a), y = plain$3(b);
+	const x = plain$4(a), y = plain$4(b);
 	if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((v, i) => pyEq(v, y[i]));
 	if (isDict(x) && isDict(y)) {
 		const kx = Object.keys(x), ky = Object.keys(y);
@@ -39248,7 +39248,7 @@ function pyEq(a, b) {
 /** Python's `seq[i]`: a list's or a string's item (negative from the end), a dict's value by key. Out of range, an
 *  IndexError: the condition has no value, so it gets no mark. */
 function pyAt(seq, key) {
-	const s = plain$3(seq), k = plain$3(key);
+	const s = plain$4(seq), k = plain$4(key);
 	if (Array.isArray(s) || typeof s === "string") {
 		const i = Number(k);
 		if (!Number.isInteger(i) || i >= s.length || i < -s.length) throw new Error("index out of range");
@@ -39259,7 +39259,7 @@ function pyAt(seq, key) {
 }
 /** Python's `seq[start:stop:step]` of a list or a string: a bound left out is null, one past the end stops there. */
 function pySlice(seq, start, stop, step) {
-	const s = plain$3(seq), by = step === null ? 1 : Number(step);
+	const s = plain$4(seq), by = step === null ? 1 : Number(step);
 	if (!Array.isArray(s) && typeof s !== "string") throw new Error("not sliceable");
 	if (![start, stop].every((v) => v === null || Number.isInteger(v)) || !Number.isInteger(by) || !by) throw new Error("slice bounds must be whole numbers");
 	const n = s.length, low = by > 0 ? 0 : -1, high = by > 0 ? n : n - 1;
@@ -39271,7 +39271,7 @@ function pySlice(seq, start, stop, step) {
 /** Python's `x in c`: a dict's key, a list's item, a substring. A dict the run records as its list of keys is that
 *  list (keyIndex matches a key as the lesson's dicts do, tuples too). */
 function pyIn(container, x) {
-	const c = plain$3(container), v = plain$3(x);
+	const c = plain$4(container), v = plain$4(x);
 	if (isDict(c)) return String(v) in c;
 	if (typeof c === "string") return c.includes(String(v));
 	if (Array.isArray(c)) return keyIndex(c, v) >= 0 || c.some((item) => pyEq(item, v));
@@ -39279,7 +39279,7 @@ function pyIn(container, x) {
 }
 /** Python's `len`: a list's, a string's or a dict's size. */
 function pyLen(seq) {
-	const s = plain$3(seq);
+	const s = plain$4(seq);
 	if (Array.isArray(s) || typeof s === "string") return s.length;
 	if (isDict(s)) return Object.keys(s).length;
 	throw new Error("has no len()");
@@ -39294,7 +39294,7 @@ function pyGet(d, key, fallback = null) {
 }
 /** Python's `obj.attr`: a field of a value the run records as an object (a trie node as {children: [...]}). */
 function pyAttr(obj, name) {
-	const o = plain$3(obj);
+	const o = plain$4(obj);
 	if (isDict(o) && String(name) in o) return o[String(name)];
 	throw new Error(`no attribute ${String(name)}`);
 }
@@ -39311,7 +39311,7 @@ var WATCH_SCOPE = {
 	pyCall: (call) => {
 		throw new PendingCall(`${String(call)} has not returned yet`);
 	},
-	pyIsNone: (v) => plain$3(v) === null || plain$3(v) === void 0
+	pyIsNone: (v) => plain$4(v) === null || plain$4(v) === void 0
 };
 /**
 * The math.js expression for a Python expression, each name read from `table` at the current frame. `names` are
@@ -44751,13 +44751,13 @@ function closePick() {
 *  a number) or whose title holds it (case and accents aside), and the row a number names exactly (-1 for none). An
 *  empty query matches none; null when it matches no row, so the character that made it is refused. */
 function searchRows(query, texts) {
-	const q = fold(query.trim());
+	const q = fold$1(query.trim());
 	if (!q) return {
 		rows: [],
 		exact: -1
 	};
 	const numeric = /^[1-9]\d*$/.test(q);
-	const rows = texts.flatMap((t, i) => numeric && String(i + 1).startsWith(q) || fold(t).includes(q) ? [i] : []);
+	const rows = texts.flatMap((t, i) => numeric && String(i + 1).startsWith(q) || fold$1(t).includes(q) ? [i] : []);
 	if (!rows.length) return null;
 	const n = numeric ? Number(q) : 0;
 	return {
@@ -44767,7 +44767,7 @@ function searchRows(query, texts) {
 }
 /** `text` as HTML with each place it holds `query` marked (case and accents aside). */
 function markMatches(text, query) {
-	const q = fold(query.trim()), folded = fold(text);
+	const q = fold$1(query.trim()), folded = fold$1(text);
 	if (!q) return esc$2(text);
 	let out = "", at = 0;
 	for (let i = folded.indexOf(q); i >= 0; i = folded.indexOf(q, at)) {
@@ -44776,7 +44776,7 @@ function markMatches(text, query) {
 	}
 	return out + esc$2(text.slice(at));
 }
-var fold = (s) => [...s].map((c) => c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()[0] ?? c).join("");
+var fold$1 = (s) => [...s].map((c) => c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()[0] ?? c).join("");
 var esc$2 = (s) => s.replace(/[&<>"]/g, (c) => ({
 	"&": "&amp;",
 	"<": "&lt;",
@@ -53455,7 +53455,7 @@ function storeRecent(id) {
 	} catch {}
 }
 /** Title and description with the LaTeX and markdown markers taken out, for matching. */
-function plain$2(s) {
+function plain$3(s) {
 	return s.replace(/[$*`_\\{}]/g, " ").toLowerCase();
 }
 /**
@@ -53465,13 +53465,13 @@ function plain$2(s) {
 function scoreLesson(lesson, query) {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (!words.length) return 1;
-	const title = plain$2(lesson.title);
+	const title = plain$3(lesson.title);
 	const titleWords = title.split(/[^a-z0-9π]+/);
 	const id = lesson.id.toLowerCase();
-	const desc = plain$2(lesson.description);
-	const body = plain$2(lesson.searchText || "");
-	const scenes = (lesson.sceneTitles || []).map(plain$2);
-	const glossary = (lesson.glossary || []).map(plain$2);
+	const desc = plain$3(lesson.description);
+	const body = plain$3(lesson.searchText || "");
+	const scenes = (lesson.sceneTitles || []).map(plain$3);
+	const glossary = (lesson.glossary || []).map(plain$3);
 	const domains = lesson.domains.join(" ").toLowerCase();
 	const status = lesson.draft ? "draft" : "built-in builtin";
 	let score = 0;
@@ -55368,7 +55368,7 @@ function conceptSearchText(id, c) {
 	return `${c.label} ${id} ${c.category ?? ""}`.toLowerCase();
 }
 var DEF_MAX = 300;
-var clip$4 = (s, n) => s === void 0 ? void 0 : s.length > n ? s.slice(0, n - 1) + "…" : s;
+var clip$5 = (s, n) => s === void 0 ? void 0 : s.length > n ? s.slice(0, n - 1) + "…" : s;
 function concept(kg, id, extra = {}) {
 	const n = kg.getNode(id);
 	if (!n) return null;
@@ -55415,7 +55415,7 @@ function conceptElsewhere(kg, id, lessonId) {
 }
 function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route = null, lessonId = null) {
 	const kg = vm.engine;
-	const def = (id) => clip$4(kg.getNode(id)?.data.definition, DEF_MAX);
+	const def = (id) => clip$5(kg.getNode(id)?.data.definition, DEF_MAX);
 	const focus = vm.focus ? concept(kg, vm.focus, {
 		role: "focus",
 		definition: def(vm.focus)
@@ -55433,7 +55433,7 @@ function snapshotKnowledgeView(vm, open, now = /* @__PURE__ */ new Date(), route
 			selected = {
 				kind: "relation",
 				sentence,
-				...d ? { description: clip$4(d, DEF_MAX) } : {}
+				...d ? { description: clip$5(d, DEF_MAX) } : {}
 			};
 		}
 	}
@@ -60522,7 +60522,7 @@ function addExchange(c, said, reply) {
 var hasSpoken = (c) => !!c.discussion?.some((l) => l.who === "student");
 /** The interview as the evaluator reads it, the most recent kept when it is long. */
 var interviewText = (c, budget = 13500) => fitLines((c.discussion ?? []).map((l) => `${l.who === "student" ? "Student" : "Interviewer"}: ${l.text}`), budget, "last", 2020);
-var clip$3 = (s, n) => {
+var clip$4 = (s, n) => {
 	const t = String(s ?? "").replace(/\s+/g, " ").trim();
 	return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
@@ -60540,13 +60540,13 @@ function visualSummary(v) {
 				continue;
 			}
 			const vals = Array.isArray(s.items) ? s.items : Array.isArray(s.words) ? s.words : Array.isArray(s.nodes) ? s.nodes : null;
-			const shown = vals ? `: ${clip$3(vals.slice(0, 8).map((x) => typeof x === "object" && x ? x.value ?? "" : x).join(", "), 60)}` : s.value !== void 0 ? ` = ${clip$3(s.value, 30)}` : "";
-			shapes.push(`${String(s.kind ?? "shape")}${s.label ? ` "${clip$3(s.label, 30)}"` : ""}${shown}`);
+			const shown = vals ? `: ${clip$4(vals.slice(0, 8).map((x) => typeof x === "object" && x ? x.value ?? "" : x).join(", "), 60)}` : s.value !== void 0 ? ` = ${clip$4(s.value, 30)}` : "";
+			shapes.push(`${String(s.kind ?? "shape")}${s.label ? ` "${clip$4(s.label, 30)}"` : ""}${shown}`);
 		}
 	};
 	walk(scene?.items);
 	const title = v.animation?.title ?? scene?.title;
-	return clip$3(`${v.animation ? `animation (${v.animation.steps.length} steps)` : "diagram"}${title ? ` "${clip$3(title, 60)}"` : ""}${shapes.length ? `: ${shapes.slice(0, 4).join("; ")}` : ""}`, 240);
+	return clip$4(`${v.animation ? `animation (${v.animation.steps.length} steps)` : "diagram"}${title ? ` "${clip$4(title, 60)}"` : ""}${shapes.length ? `: ${shapes.slice(0, 4).join("; ")}` : ""}`, 240);
 }
 function sourceSummary(s) {
 	if (!s) return "";
@@ -60569,27 +60569,27 @@ function cellLine(c, opts = {}) {
 	const src = sourceSummary(c.source);
 	const tail = src ? ` (${src})` : "";
 	switch (c.type) {
-		case "student": return `student question: ${clip$3(c.text, 300)}${tail}`;
-		case "text": return `explanation${c.title ? ` "${clip$3(c.title, 60)}"` : ""}: ${clip$3(c.markdown, 300)}${tail}`;
-		case "card": return `cheat-sheet card "${clip$3(c.title, 60)}": ${clip$3(c.markdown, 200)}${c.diagram ? `; ${visualSummary({ diagram: c.diagram })}` : ""}${tail}`;
+		case "student": return `student question: ${clip$4(c.text, 300)}${tail}`;
+		case "text": return `explanation${c.title ? ` "${clip$4(c.title, 60)}"` : ""}: ${clip$4(c.markdown, 300)}${tail}`;
+		case "card": return `cheat-sheet card "${clip$4(c.title, 60)}": ${clip$4(c.markdown, 200)}${c.diagram ? `; ${visualSummary({ diagram: c.diagram })}` : ""}${tail}`;
 		case "diagram": return `${visualSummary({ diagram: c.diagram })}${tail}`;
 		case "animation": return `${visualSummary({ animation: c.animation })}${tail}`;
-		case "code": return `code${c.path ? ` ${c.path}` : ""} (${c.language}): ${clip$3(c.code, 200)}${tail}`;
+		case "code": return `code${c.path ? ` ${c.path}` : ""} (${c.language}): ${clip$4(c.code, 200)}${tail}`;
 		case "question": {
 			const q = c.question;
-			const opts2 = q.options.map((o) => `${o.id}) ${clip$3(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`).join(" | ");
-			const parts = [`${q.kind === "next-move" ? "next-move (predict what happens next)" : q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : q.kind === "code" ? "code-completion" : "single-choice"} question: ${clip$3(q.prompt, opts.key ? 400 : 220)}`];
-			if (q.move) parts.push(`scenario (animated, paused before the next move): ${clip$3(q.move.scenario, opts.key ? 400 : 200)}`);
-			if (q.code) parts.push(`snippet (${q.code.language}): ${clip$3(snippetText(q.code).replace(/\n/g, " ⏎ "), opts.key ? 600 : 240)}`);
-			if (c.response) parts.push(q.kind === "code" ? `student wrote: ${c.response.choices.map((l) => clip$3(l, 100)).join(" | ") || "-"}${c.response.text ? `, reasoning: ${clip$3(c.response.text, 160)}` : ""}` : `student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$3(c.response.text, 160)}` : ""}`);
+			const opts2 = q.options.map((o) => `${o.id}) ${clip$4(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`).join(" | ");
+			const parts = [`${q.kind === "next-move" ? "next-move (predict what happens next)" : q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : q.kind === "code" ? "code-completion" : "single-choice"} question: ${clip$4(q.prompt, opts.key ? 400 : 220)}`];
+			if (q.move) parts.push(`scenario (animated, paused before the next move): ${clip$4(q.move.scenario, opts.key ? 400 : 200)}`);
+			if (q.code) parts.push(`snippet (${q.code.language}): ${clip$4(snippetText(q.code).replace(/\n/g, " ⏎ "), opts.key ? 600 : 240)}`);
+			if (c.response) parts.push(q.kind === "code" ? `student wrote: ${c.response.choices.map((l) => clip$4(l, 100)).join(" | ") || "-"}${c.response.text ? `, reasoning: ${clip$4(c.response.text, 160)}` : ""}` : `student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$4(c.response.text, 160)}` : ""}`);
 			else parts.push("not answered yet");
-			if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)})${c.evaluation.interview ? `, solution ${DISCOVERY_WORDS[c.evaluation.interview.discovery]}, help given: ${c.evaluation.interview.assistance}` : ""}: ${clip$3(c.evaluation.feedback, 200)}`);
+			if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)})${c.evaluation.interview ? `, solution ${DISCOVERY_WORDS[c.evaluation.interview.discovery]}, help given: ${c.evaluation.interview.assistance}` : ""}: ${clip$4(c.evaluation.feedback, 200)}`);
 			if (c.attempts?.length) parts.push(`earlier attempts: ${c.attempts.map((a) => `${a.response.choices.join(", ") || "-"} ${a.evaluation.verdict}`).join("; ")}`);
 			if (opts2) parts.push(`options: ${opts2}`);
 			if (q.visual) parts.push(`shows ${visualSummary(q.visual)}`);
 			if (q.concepts.length) parts.push(`concepts: ${q.concepts.join(", ")}`);
 			if (q.pattern) parts.push(`pattern: ${q.pattern}`);
-			if (opts.key) parts.push(`answer key: correct ${q.key.correct.join(", ") || "-"}; ${clip$3(q.key.answer, 200)}; criteria: ${clip$3(q.key.criteria, 200)}`);
+			if (opts.key) parts.push(`answer key: correct ${q.key.correct.join(", ") || "-"}; ${clip$4(q.key.answer, 200)}; criteria: ${clip$4(q.key.criteria, 200)}`);
 			return parts.join("; ") + tail;
 		}
 	}
@@ -60693,7 +60693,7 @@ var EXPERT_TEXT_BUDGET = 9e3;
 * and a note of how many were left out.
 */
 function fitLines(lines, budget = EXPERT_TEXT_BUDGET, keep = "last", lineMax = 1500) {
-	const capped = lines.map((l) => clip$3(l, lineMax));
+	const capped = lines.map((l) => clip$4(l, lineMax));
 	const order = keep === "last" ? [...capped].reverse() : capped;
 	const out = [];
 	let used = 0;
@@ -63269,7 +63269,7 @@ var TYPE_LABEL = {
 /** What the student is writing or choosing in an unanswered question, kept across redraws. */
 var drafts = /* @__PURE__ */ new Map();
 var root;
-var list$1;
+var list$2;
 var status$1;
 var title;
 var nextBtn;
@@ -63746,7 +63746,7 @@ function paintPending() {
 		pending.append(dots, h("span", "nb-pending-label"));
 	}
 	pending.querySelector(".nb-pending-label").textContent = label;
-	if (list$1.lastElementChild !== pending) list$1.append(pending);
+	if (list$2.lastElementChild !== pending) list$2.append(pending);
 	if (fresh) revealCell(pending);
 }
 function paintSpeakAll() {
@@ -63821,9 +63821,9 @@ function setupNotebook() {
 	]) window.addEventListener(ev, later);
 	status$1 = h("div", "nb-status");
 	status$1.setAttribute("role", "status");
-	list$1 = h("div", "nb-cells");
+	list$2 = h("div", "nb-cells");
 	empty = h("div", "nb-empty");
-	root.append(head, status$1, list$1, foot);
+	root.append(head, status$1, list$2, foot);
 	window.addEventListener(NOTEBOOK_EVENT, paint$1);
 	const badge = document.getElementById("notebook-badge");
 	if (badge) {
@@ -63885,12 +63885,12 @@ function paint$1() {
 		if (speakingId) stopSpeaking$1();
 		drawn.clear();
 		evaluated.clear();
-		list$1.replaceChildren();
+		list$2.replaceChildren();
 		drawnFor = nb?.id ?? null;
 	}
 	if (!nb || !nb.cells.length) {
 		empty.innerHTML = nb ? "Empty so far. Ask a question in the chat (\"why does sliding window fail with negative numbers?\"), press <b>Next question</b>, or add a diagram or animation with its 📓 button." : "A notebook keeps what you explore: your questions, the AI's questions and your answers, explanations, diagrams and animations. Press <b>Next question</b> or ask in the chat to start one, or open one from the menu above.";
-		list$1.replaceChildren(empty);
+		list$2.replaceChildren(empty);
 		drawn.clear();
 		paintPending();
 		return;
@@ -63973,7 +63973,7 @@ function paint$1() {
 		d.el.classList.toggle("working", c.id === nb.workingCellId);
 		const tag = d.el.querySelector(".nb-working-tag");
 		if (tag) paintWorkingTag(tag, c.id === nb.workingCellId);
-		if (prev ? prev.nextElementSibling !== d.el : list$1.firstElementChild !== d.el) prev ? prev.after(d.el) : list$1.prepend(d.el);
+		if (prev ? prev.nextElementSibling !== d.el : list$2.firstElementChild !== d.el) prev ? prev.after(d.el) : list$2.prepend(d.el);
 		prev = d.el;
 	}
 	if (added) revealCell(added);
@@ -63994,8 +63994,8 @@ var bottomWatch = null;
 */
 function jumpToBottom() {
 	const jump = () => {
-		list$1.scrollTo({
-			top: list$1.scrollHeight,
+		list$2.scrollTo({
+			top: list$2.scrollHeight,
 			behavior: "instant"
 		});
 	};
@@ -64003,13 +64003,13 @@ function jumpToBottom() {
 	let last = -1, settling = 0;
 	const settle = () => {
 		if (!atBottom) return;
-		if (!list$1.clientHeight) return;
-		if (last >= 0 && list$1.scrollTop < last - 4) {
+		if (!list$2.clientHeight) return;
+		if (last >= 0 && list$2.scrollTop < last - 4) {
 			stop();
 			return;
 		}
 		jump();
-		last = list$1.scrollTop;
+		last = list$2.scrollTop;
 		if (!settling) settling = window.setTimeout(stop, 1500);
 	};
 	const stop = () => {
@@ -64018,8 +64018,8 @@ function jumpToBottom() {
 		bottomWatch = null;
 	};
 	bottomWatch = new ResizeObserver(settle);
-	bottomWatch.observe(list$1);
-	for (const cell of list$1.children) bottomWatch.observe(cell);
+	bottomWatch.observe(list$2);
+	for (const cell of list$2.children) bottomWatch.observe(cell);
 	requestAnimationFrame(() => requestAnimationFrame(settle));
 }
 /** Scroll the cell list so `el` (a cell, or a part of one: an evaluation) shows whole (its top, when it is taller than
@@ -64027,11 +64027,11 @@ function jumpToBottom() {
 function revealCell(el) {
 	requestAnimationFrame(() => requestAnimationFrame(() => {
 		if (!el.isConnected) return;
-		const box = list$1.getBoundingClientRect(), r = el.getBoundingClientRect();
-		const top = r.top - box.top + list$1.scrollTop - 8;
-		const target = r.height + 16 <= list$1.clientHeight ? Math.max(list$1.scrollTop, top + r.height + 16 - list$1.clientHeight) : top;
-		const to = Math.min(target, top), far = Math.abs(to - list$1.scrollTop) > 1.5 * list$1.clientHeight;
-		if (Math.abs(to - list$1.scrollTop) > 1) list$1.scrollTo({
+		const box = list$2.getBoundingClientRect(), r = el.getBoundingClientRect();
+		const top = r.top - box.top + list$2.scrollTop - 8;
+		const target = r.height + 16 <= list$2.clientHeight ? Math.max(list$2.scrollTop, top + r.height + 16 - list$2.clientHeight) : top;
+		const to = Math.min(target, top), far = Math.abs(to - list$2.scrollTop) > 1.5 * list$2.clientHeight;
+		if (Math.abs(to - list$2.scrollTop) > 1) list$2.scrollTo({
 			top: to,
 			behavior: far ? "auto" : "smooth"
 		});
@@ -64196,7 +64196,7 @@ function goToPending() {
 	if (!goTo) return;
 	requestAnimationFrame(() => requestAnimationFrame(() => {
 		if (!goTo) return;
-		if (list$1.clientHeight > 0 && list$1.querySelector(`.nb-cell[data-cell="${goTo}"]`)) {
+		if (list$2.clientHeight > 0 && list$2.querySelector(`.nb-cell[data-cell="${goTo}"]`)) {
 			const id = goTo;
 			goTo = null;
 			jumpToCell(id);
@@ -64211,7 +64211,7 @@ function jumpToCell(id) {
 	atBottom = false;
 	bottomWatch?.disconnect();
 	bottomWatch = null;
-	const far = Math.abs(el.getBoundingClientRect().top - list$1.getBoundingClientRect().top) > 1.5 * list$1.clientHeight;
+	const far = Math.abs(el.getBoundingClientRect().top - list$2.getBoundingClientRect().top) > 1.5 * list$2.clientHeight;
 	el.scrollIntoView({
 		block: "start",
 		behavior: far ? "auto" : "smooth"
@@ -67268,7 +67268,7 @@ function derivationAltGroup(lesson, d) {
 	};
 }
 var CODE_MAX_LINES = 60;
-var clip$2 = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+var clip$3 = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
 var clipCode = (code) => code.split("\n").slice(0, CODE_MAX_LINES).join("\n");
 function endName(files, ref) {
 	const impl = resolveImplementation(files, ref);
@@ -67277,7 +67277,7 @@ function endName(files, ref) {
 function edge(files, d) {
 	return {
 		id: d.id,
-		title: clip$2(d.title, 120),
+		title: clip$3(d.title, 120),
 		intent: d.intent,
 		from: endName(files, d.from),
 		to: endName(files, d.to),
@@ -67400,7 +67400,7 @@ function stepPrompt(d, stepId) {
 // src/activity-chat.ts
 /** Bounds on what one request carries. The server bounds it again (activity_chat_section, agent_tools.py). */
 var MAX_STEPS = 40;
-var clip$1 = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+var clip$2 = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 /** Everything done so far in the tree, in plan order. */
 function history(plan, lookup, seen) {
 	if (seen.has(plan.id)) return [];
@@ -67411,14 +67411,14 @@ function history(plan, lookup, seen) {
 			return sub ? history(sub, lookup, seen) : [];
 		}
 		const base = {
-			title: clip$1(s.title, 160),
+			title: clip$2(s.title, 160),
 			kind: stepKind(s),
 			state: s.state
 		};
 		if (isAssessment(s)) {
 			const last = s.activity.attempts[s.activity.attempts.length - 1];
 			if (last) {
-				const weak = last.answers.filter((a) => a.score < .7).map((a) => clip$1(a.feedback, 200)).filter(Boolean).slice(0, 3).join(" ");
+				const weak = last.answers.filter((a) => a.score < .7).map((a) => clip$2(a.feedback, 200)).filter(Boolean).slice(0, 3).join(" ");
 				return [{
 					...base,
 					result: `${last.outcome} (${Math.round(last.score * 100)}%)`,
@@ -67429,7 +67429,7 @@ function history(plan, lookup, seen) {
 		if (isVisualLearning(s) && s.activity.outcome) return [{
 			...base,
 			result: s.activity.outcome.result.replace("_", " "),
-			notes: clip$1(s.activity.outcome.summary, 500)
+			notes: clip$2(s.activity.outcome.summary, 500)
 		}];
 		return s.state === "done" || s.state === "skipped" ? [base] : [];
 	});
@@ -67447,11 +67447,11 @@ function planOf(root, id, lookup, seen = /* @__PURE__ */ new Set()) {
 function activity(step, objectives, visual, concept) {
 	const served = new Set(stepObjectives(step));
 	const out = {
-		title: clip$1(step.title, 200),
+		title: clip$2(step.title, 200),
 		kind: stepKind(step),
-		why: clip$1(step.why, 400),
-		objectives: objectives.filter((o) => served.has(o.id)).map((o) => clip$1(o.text, 300)).slice(0, 8),
-		concepts: stepConcepts(step).map((c) => clip$1(concept(c), 100)).slice(0, 12)
+		why: clip$2(step.why, 400),
+		objectives: objectives.filter((o) => served.has(o.id)).map((o) => clip$2(o.text, 300)).slice(0, 8),
+		concepts: stepConcepts(step).map((c) => clip$2(concept(c), 100)).slice(0, 12)
 	};
 	if (!isVisualLearning(step)) return out;
 	const a = step.activity;
@@ -67462,16 +67462,16 @@ function activity(step, objectives, visual, concept) {
 	const here = named.flatMap(({ id, is }) => is ? [{
 		id,
 		kind: is.kind,
-		title: clip$1(is.title, 160)
+		title: clip$2(is.title, 160)
 	}] : []);
 	return {
 		...out,
-		instructions: clip$1(a.instructions, 1200),
-		criterion: clip$1(a.criterion, 600),
+		instructions: clip$2(a.instructions, 1200),
+		criterion: clip$2(a.criterion, 600),
 		started: !!a.startedAt,
 		...a.outcome ? { outcome: {
 			result: a.outcome.result,
-			summary: clip$1(a.outcome.summary, 500)
+			summary: clip$2(a.outcome.summary, 500)
 		} } : {},
 		visuals: here.slice(-20),
 		...named.length > here.length ? { missingVisuals: named.length - here.length } : {}
@@ -67487,16 +67487,16 @@ function activityChatContext(root, lookup, visual, concept = (id) => id) {
 	const steps = inner.steps.slice(from, from + MAX_STEPS);
 	return {
 		plan: {
-			title: clip$1(root.title, 200),
-			goal: clip$1(root.target.text, 500),
-			path: crumbs.map((c) => clip$1(c.title, 120)),
+			title: clip$2(root.title, 200),
+			goal: clip$2(root.target.text, 500),
+			path: crumbs.map((c) => clip$2(c.title, 120)),
 			objectives: (root.objectives ?? []).slice(0, 8).map((o) => ({
-				text: clip$1(o.text, 300),
-				criterion: clip$1(o.criterion, 300)
+				text: clip$2(o.text, 300),
+				criterion: clip$2(o.criterion, 300)
 			})),
 			steps: steps.map((s, i) => ({
 				n: from + i + 1,
-				title: clip$1(s.title, 120),
+				title: clip$2(s.title, 120),
 				kind: stepKind(s),
 				state: s.state,
 				...s.id === step.id ? { current: true } : {}
@@ -71371,16 +71371,19 @@ function registerKeyboard(k) {
 }
 /** Whether steps can draw over the code now, or only select in it. */
 var stepsCanDraw = () => !!keyboard?.draws();
-/** Open or close Type Along's focus mode. */
-function focusMode(on) {
-	if (!keyboard || keyboard.focus(on) !== on) throw new Error(on ? "It did not open: there is no code to type at this step. Go to a step with code first." : "It is still open.");
+/** Open Type Along's focus mode. */
+function openFocus() {
+	if (!keyboard?.focus()) throw new Error("It did not open: there is no code to type at this step. Go to a step with code first.");
 	return {
-		focus_mode: on ? "open" : "closed",
-		...on ? {
-			can_draw: keyboard.draws(),
-			...keyboard.draws() ? {} : { to_draw: "Drawing needs Present on: the learner presses it in Type Along's toolbar." }
-		} : {}
+		focus_mode: "open",
+		can_draw: keyboard.draws(),
+		...keyboard.draws() ? {} : { to_draw: "Drawing needs Present on: the learner presses it in Type Along's toolbar." }
 	};
+}
+/** Leave Type Along: its steps end, its focus mode closes and its panel folds away. What is typed stays. */
+function leaveTypeAlong() {
+	stopSteps();
+	if (keyboard && !keyboard.leave()) throw new Error("Type Along is still open.");
 }
 /** A sequence is open, or being made: Type Along's own coach keeps quiet. */
 var codeStepsOpen = () => !!sequence || making;
@@ -77225,10 +77228,14 @@ function setupCodePractice() {
 				reason: out.reason
 			};
 		},
-		focus: (on) => {
-			if (on) focusOnShown();
-			else setFocus(false);
+		focus: () => {
+			focusOnShown();
 			return focused;
+		},
+		leave: () => {
+			setFocus(false);
+			if (root.classList.contains("open")) flipOpen();
+			return !focused;
 		},
 		play: voiceStep,
 		halt: () => stopTurn(),
@@ -79135,6 +79142,11 @@ function trackFocus() {
 		change++;
 	});
 }
+/** The learner was taken back to the scene: that is what they are on now. */
+function focusScene() {
+	last = "viewport";
+	change++;
+}
 function focusKey() {
 	const area = focusTarget();
 	return area === "viewport" ? area : area + ":" + change;
@@ -79170,7 +79182,7 @@ function focusStatus(ctx) {
 		return {
 			focus: "Type Along",
 			fullscreen,
-			your_hands: "You can work in this editor with type_along. Explain with it, showing each thing as you tell it. " + (stepsCanDraw() ? "You can write notes and draw over the code without changing it: explain and give examples that way." : "Drawing over the code is off now (it needs focus mode, which you open with type_along, action open_focus, and Present on), so until then explain by selecting."),
+			your_hands: "You can work in this editor with type_along. Explain with it, showing each thing as you tell it. " + (stepsCanDraw() ? "You can write notes and draw over the code without changing it: explain and give examples that way." : "Drawing over the code is off now (it needs focus mode, which you open with type_along, action open_focus, and Present on), so until then explain by selecting.") + " Action main_screen leaves it for the lesson.",
 			...steps ? { your_steps: steps } : {},
 			task: text(".cp-target-choose > span"),
 			progress: text(".cp-total"),
@@ -79452,10 +79464,10 @@ function boxAround(thing, view) {
 		h: h / H
 	};
 }
-var plain$1 = (s) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+var plain$2 = (s) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** How well a name fits what something is called or says: 2 the same, 1 part of it, 0 not. */
 function fits(name, said) {
-	const n = plain$1(name), s = plain$1(said);
+	const n = plain$2(name), s = plain$2(said);
 	if (!n || !s) return 0;
 	if (n === s) return 2;
 	return n.length > 2 && ` ${s} `.includes(` ${n} `) ? 1 : 0;
@@ -79969,28 +79981,18 @@ function addressedMessage(value, prompt) {
 * (its `get_status` tool). Built from the chat's own context snapshot, cut down: a live session keeps all it reads for
 * its whole length, so everything here has a limit.
 */
-var OUTLINE_MAX = 7e3;
-var LESSON_MAX = 2e4;
+var LESSON_MAX = 4e3;
 var STEP_MAX = 220;
-var clip = (text, max) => text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+var clip$1 = (text, max) => text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 /** `value` itself when small enough, else the start of its JSON. */
 function limited(value, max) {
 	if (value === void 0 || value === null) return void 0;
 	const json = JSON.stringify(value);
-	return json.length <= max ? value : clip(json, max);
+	return json.length <= max ? value : clip$1(json, max);
 }
 var known = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== void 0 && v !== "" && !(Array.isArray(v) && !v.length)));
-/** The lesson's scenes and steps by number. */
-function outline(ctx) {
-	const lines = [];
-	for (const scene of ctx.sceneTree ?? []) {
-		lines.push(`Scene ${scene.sceneNumber}: ${scene.title}`);
-		for (const step of scene.steps ?? []) lines.push(`  Step ${step.stepNumber}: ${step.title}`);
-	}
-	return clip(lines.join("\n"), OUTLINE_MAX);
-}
 /** What a step's elements are called, the unnamed left out. */
-var names$1 = (elements) => (Array.isArray(elements) ? elements : []).map((e) => e.label || e.id).filter((n) => typeof n === "string").slice(0, 10).map((n) => clip(n, 40));
+var names$1 = (elements) => (Array.isArray(elements) ? elements : []).map((e) => e.label || e.id).filter((n) => typeof n === "string").slice(0, 10).map((n) => clip$1(n, 40));
 /** The run the scene plays, if it has one: where its trace slider (the player under the scene) stands, and the state of
 *  things at that moment. */
 function runStatus(ctx) {
@@ -80002,7 +80004,7 @@ function runStatus(ctx) {
 			first: playback.min,
 			last: playback.max
 		},
-		state: simulationState ? clip(simulationState, 3e3) : void 0
+		state: simulationState ? clip$1(simulationState, 3e3) : void 0
 	});
 }
 /** Where the learner is and what is there. Step 0 is the scene before any step. */
@@ -80025,12 +80027,12 @@ function sceneStatus(ctx) {
 		step,
 		of_steps: steps.length,
 		step_title: steps[step - 1]?.title,
-		shows: clip(rt.currentCaption || steps[step - 1]?.description || "", 1200) || void 0,
+		shows: clip$1(rt.currentCaption || steps[step - 1]?.description || "", 1200) || void 0,
 		steps: steps.map((st, i) => known({
 			step: st.stepNumber,
 			title: st.title,
 			...st.stepNumber === step ? { learner_is_here: true } : {},
-			about: clip(st.description, STEP_MAX),
+			about: clip$1(st.description, STEP_MAX),
 			adds: names$1(ctx.currentScene?.steps?.[i]?.add)
 		})),
 		viewport_buttons: typeof document === "undefined" ? void 0 : viewportButtons(),
@@ -80038,8 +80040,8 @@ function sceneStatus(ctx) {
 		"3d_camera_views": views?.map((v) => v.name) ?? rt.cameraViews,
 		angle_lock: typeof document === "undefined" ? void 0 : angleLock(),
 		active_3d_camera: views?.find((v) => v.button.classList.contains("active"))?.name,
-		visible: rt.visibleElements?.slice(0, 30).map((e) => clip(e.label, 60)),
-		values_on_screen: rt.screenValues?.slice(0, 20).map((v) => clip(v, 120)),
+		visible: rt.visibleElements?.slice(0, 30).map((e) => clip$1(e.label, 60)),
+		values_on_screen: rt.screenValues?.slice(0, 20).map((v) => clip$1(v, 120)),
 		...runStatus(ctx),
 		viewing: rt.userViewing
 	});
@@ -80053,18 +80055,18 @@ function screenStatus(ctx, looking = "") {
 	const isIt = (d) => !!looking && (d.title || d.diagram?.title) === looking;
 	return known({
 		attention,
-		document: typeof markdown === "string" ? clip(markdown, 3e3) : void 0,
+		document: typeof markdown === "string" ? clip$1(markdown, 3e3) : void 0,
 		code: code && known({
 			file: code.path,
 			section: code.section?.title,
-			running_now: code.lines.map((l) => `${l.line}: ${clip(l.text, 200)}`),
-			source: `from line ${code.scope.from}:\n${clip(code.scope.source, 2500)}`
+			running_now: code.lines.map((l) => `${l.line}: ${clip$1(l.text, 200)}`),
+			source: `from line ${code.scope.from}:\n${clip$1(code.scope.source, 2500)}`
 		}),
 		diagrams: [...rt.structure?.visible ?? []].sort((a, b) => Number(isIt(b)) - Number(isIt(a))).slice(0, 3).map((d) => limited(d, 2e3)),
 		other_diagrams: rt.structure?.available.slice(0, 5).map((d) => limited(d, 200)),
 		animations: rt.animations?.map((a) => ({
 			title: a.title,
-			now: clip(a.brief, 1200)
+			now: clip$1(a.brief, 1200)
 		})),
 		proof: limited(rt.proof, 2e3),
 		code_derivation: limited(rt.codeDerivations, 1e3),
@@ -80073,33 +80075,196 @@ function screenStatus(ctx, looking = "") {
 		math_graph: rt.graphPanel?.open ? limited(rt.graphPanel, 1500) : void 0
 	});
 }
-/** The lesson as the session starts with it. */
+/** The lesson as the session starts with it: what there is and where the learner is, by name only. The rest it asks for,
+*  with `search_lesson` and `get_status`. The place comes first, as a very long list of scenes is cut. */
 function lessonText(ctx) {
-	if (focusTarget() === "typealong") return clip(JSON.stringify({ attention: focusStatus(ctx) }), LESSON_MAX);
-	const { "3d_camera_views": views, active_3d_camera, angle_lock, viewport_buttons, ...scene } = sceneStatus(ctx);
-	if (!ctx.lessonTitle && !ctx.sceneTree?.length && !views) return "";
-	const { attention, ...screen } = screenStatus(ctx);
-	const cameras = JSON.stringify({
-		attention,
-		"3d_camera_views": views,
-		active_3d_camera,
-		angle_lock,
-		viewport_buttons
-	});
-	return clip(`${ctx.lessonTitle ?? "Untitled lesson"}\n${cameras}\n\n${outline(ctx)}\n\nNow, as the session starts:\n${JSON.stringify({
-		...scene,
-		...screen
-	})}`, LESSON_MAX);
+	const scenes = ctx.sceneTree ?? [], here = scenes.find((s) => s.sceneNumber === ctx.sceneNumber);
+	if (!ctx.lessonTitle && !scenes.length) return "";
+	const steps = here?.steps ?? [], step = ctx.runtime?.stepNumber ?? 0;
+	const place = here && `The learner is at scene ${here.sceneNumber}, ${here.title}, ${step ? `step ${step}` : "before its first step"}, with this in front of them: ${String(focusStatus(ctx).focus)}.`;
+	return clip$1([
+		ctx.lessonTitle ?? "Untitled lesson",
+		place,
+		steps.length ? `The steps of this scene: ${steps.map((s) => `${s.stepNumber} ${s.title}`).join("; ")}` : "",
+		`All scenes: ${scenes.map((s) => `${s.sceneNumber} ${s.title}`).join("; ")}`
+	].filter(Boolean).join("\n"), LESSON_MAX);
 }
 /** The chat's last messages: the newest, what is usually asked about, at more length. `mine`: whether the live voice wrote it. */
 function chatStatus({ messages, working, failure }, mine = () => false) {
 	return {
 		still_working: working,
-		...failure ? { last_request_failed: clip(failure, 500) } : {},
+		...failure ? { last_request_failed: clip$1(failure, 500) } : {},
 		messages: messages.map((m, i) => ({
 			from: m.role !== "user" ? "Presenter (the tutor)" : mine(m.text) ? "you, for the learner" : "learner",
-			text: clip(m.text, i === messages.length - 1 ? 3e3 : 500)
+			text: clip$1(m.text, i === messages.length - 1 ? 3e3 : 500)
 		}))
+	};
+}
+// src/live-voice/lesson-search.ts
+var FOUND_MAX = 8;
+/** The best match at length, as it is usually the answer; of the others only the place of the match. */
+var BEST_MAX = 900;
+var SNIPPET_MAX = 220;
+var DOCUMENT_MAX = 3e3;
+var ABOUT_MAX = 300;
+/** Which comes first of equal matches: what a thing is, then where it is taught. */
+var ORDER = [
+	"term",
+	"concept",
+	"scene",
+	"step",
+	"illustration",
+	"animation",
+	"code"
+];
+var list$1 = (v) => Array.isArray(v) ? v : [];
+var clip = (text, max) => text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+/** Lesson text without its {{glossary:key}} markers. */
+var plain$1 = (v) => typeof v === "string" ? v.replace(/\{\{\w+:([^}|]*)(?:\|([^}]*))?\}\}/g, (_, key, shown) => shown || key).trim() : "";
+/** Lower case, without accents. Character by character, so that a place in it is the same place in the text. */
+var fold = (text) => Array.from(text, (c) => {
+	const f = c.normalize("NFD")[0].toLowerCase();
+	return f.length === c.length ? f : c;
+}).join("").replaceAll("ı", "i");
+function entries(spec, items) {
+	const out = [];
+	list$1(spec.scenes).forEach((s, i) => {
+		const scene = i + 1;
+		out.push({
+			kind: "scene",
+			title: plain$1(s.title),
+			text: `${plain$1(s.description)}\n${plain$1(s.markdown)}`.trim(),
+			at: { scene },
+			scene
+		});
+		list$1(s.steps).forEach((st, j) => {
+			out.push({
+				kind: "step",
+				title: plain$1(st.title),
+				text: plain$1(st.description),
+				at: {
+					scene,
+					scene_title: plain$1(s.title),
+					step: j + 1
+				},
+				scene
+			});
+		});
+	});
+	for (const [key, term] of Object.entries(spec.glossary ?? {})) out.push({
+		kind: "term",
+		title: [key, ...list$1(term.aliases)].join(", "),
+		text: plain$1(term.markdown),
+		at: {}
+	});
+	const concepts = list$1(spec.knowledgeGraph?.concepts), label = new Map(concepts.map((c) => [c.id, String(c.label ?? c.id)]));
+	for (const c of concepts) {
+		const links = list$1(spec.knowledgeGraph?.relations).filter((r) => r.source === c.id || r.target === c.id).map((r) => `${label.get(r.source) ?? String(r.source)} ${String(r.type)} ${label.get(r.target) ?? String(r.target)}`);
+		const taught = list$1(c.refs).slice(0, 8).map((r) => ({
+			scene: Number(r.scene) + 1,
+			...r.step === void 0 ? {} : { step: Number(r.step) + 1 }
+		}));
+		out.push({
+			kind: "concept",
+			title: String(c.label ?? c.id),
+			text: links.join("; "),
+			at: taught.length ? { taught_at: taught } : {}
+		});
+	}
+	for (const i of items) out.push({
+		kind: i.kind,
+		title: i.title,
+		text: i.kind === "code" ? String(i.content.source ?? "") : "",
+		at: {
+			item: i.item,
+			where: i.where
+		},
+		...i.scene ? { scene: i.scene } : {}
+	});
+	return out;
+}
+/** The text around the first word found in it. */
+function snippet(text, words, max) {
+	if (text.length <= max) return text;
+	const folded = fold(text), hits = words.map((w) => folded.indexOf(w)).filter((i) => i >= 0);
+	const from = Math.max(0, Math.min(...hits.length ? hits : [0]) - Math.floor(max / 4));
+	return `${from ? "…" : ""}${clip(text.slice(from), max)}`;
+}
+function find$1(all, query) {
+	const words = [...new Set(fold(query).split(/[^\p{L}\p{N}_]+/u).filter(Boolean))];
+	const texts = all.map((e) => ({
+		title: fold(e.title),
+		text: fold(e.text)
+	}));
+	const weight = words.map((w) => Math.log(1 + all.length / (1 + texts.filter((t) => t.title.includes(w) || t.text.includes(w)).length)));
+	const found = all.map((e, i) => ({
+		e,
+		score: words.reduce((sum, w, k) => sum + weight[k] * (texts[i].title.includes(w) ? 3 : texts[i].text.includes(w) ? 1 : 0), 0)
+	})).filter((f) => f.score > 0).sort((a, b) => b.score - a.score || ORDER.indexOf(a.e.kind) - ORDER.indexOf(b.e.kind));
+	if (!found.length) return {
+		found: [],
+		note: "No match. The lesson is searched in its own language: try one or two other words for it, or leave query out for all the scenes, steps and terms."
+	};
+	return {
+		total: found.length,
+		found: found.slice(0, FOUND_MAX).map(({ e }, i) => ({
+			kind: e.kind,
+			title: e.title,
+			...e.at,
+			...e.kind === "code" || !e.text ? {} : { text: snippet(e.text, words, i ? SNIPPET_MAX : BEST_MAX) }
+		}))
+	};
+}
+function whole$1(value, max, what) {
+	if (value === void 0 || value === null || value === "") return void 0;
+	const n = Number(value);
+	if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`There is no ${what} ${String(value)}: ${max ? `they go from 1 to ${max}` : "there are none"}.`);
+	return n;
+}
+function searchLesson(lesson, items, ask) {
+	const spec = lesson ?? {}, scenes = list$1(spec.scenes);
+	if (!scenes.length) throw new Error("No lesson is open.");
+	const query = typeof ask.query === "string" ? ask.query.trim() : "";
+	const n = whole$1(ask.scene, scenes.length, "scene"), scene = n ? scenes[n - 1] : void 0, steps = list$1(scene?.steps);
+	const m = scene ? whole$1(ask.step, steps.length, `step in scene ${n},`) : void 0;
+	if (query) return find$1(entries(spec, items).filter((e) => !n || e.scene === n), query);
+	if (!scene) return {
+		lesson: plain$1(spec.title),
+		terms: Object.keys(spec.glossary ?? {}).slice(0, 150),
+		scenes: scenes.map((s, i) => ({
+			scene: i + 1,
+			title: plain$1(s.title),
+			steps: list$1(s.steps).map((st) => plain$1(st.title))
+		}))
+	};
+	const visuals = items.filter((i) => i.scene === n && (!m || i.where === `scene ${n}, step ${m}`)).map((i) => ({
+		item: i.item,
+		kind: i.kind,
+		title: i.title,
+		where: i.where
+	}));
+	const at = {
+		scene: n,
+		scene_title: plain$1(scene.title)
+	}, has = visuals.length ? { visuals } : {};
+	if (m) return {
+		...at,
+		step: m,
+		of_steps: steps.length,
+		title: plain$1(steps[m - 1].title),
+		about: clip(plain$1(steps[m - 1].description), DOCUMENT_MAX),
+		...has
+	};
+	return {
+		...at,
+		about: clip(plain$1(scene.description), DOCUMENT_MAX),
+		document: clip(plain$1(scene.markdown), DOCUMENT_MAX),
+		steps: steps.map((st, i) => ({
+			step: i + 1,
+			title: plain$1(st.title),
+			about: clip(plain$1(st.description), ABOUT_MAX)
+		})),
+		...has
 	};
 }
 // src/live-voice/library.ts
@@ -80463,14 +80628,15 @@ function whole(args, name, from, to, what) {
 var CONFIRM = "Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.";
 function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, told, readback, liveState, times, saidAloud }) {
 	let known = context().lessonTitle;
-	const scene = () => {
+	const newLesson = () => {
 		const ctx = context(), changed = ctx.lessonTitle !== known;
 		known = ctx.lessonTitle;
-		return {
-			...sceneStatus(ctx),
-			...changed ? { new_lesson_outline: outline(ctx) } : {}
-		};
+		return changed ? { new_lesson: `The learner has opened another lesson; what you knew of the one before is not about this one.\n${lessonText(ctx)}` } : {};
 	};
+	const scene = () => ({
+		...newLesson(),
+		...sceneStatus(context())
+	});
 	async function statusSection(args) {
 		if (args.section === "time") return times();
 		if (focusTarget() === "typealong" && (!args.section || args.section === "scene" || args.section === "viewport")) return { attention: focusStatus(context()) };
@@ -80697,15 +80863,25 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 						note: was ? "What is typed so far stays. The keyboard is the learner's." : "There were none open."
 					};
 				}
-				case "open_focus":
-				case "close_focus": {
-					const on = args.action === "open_focus";
-					if (on && ownOpen()) throw new Error("Your presentation is open, and focus mode would cover it. Stop that first if the learner wants to go over to Type Along.");
-					const out = focusMode(on);
-					did(`Type Along: focus mode ${on ? "opened" : "closed"}`);
+				case "open_focus": {
+					if (ownOpen()) throw new Error("Your presentation is open, and focus mode would cover it. Stop that first if the learner wants to go over to Type Along.");
+					const out = openFocus();
+					did("Type Along: focus mode opened");
 					return out;
 				}
-				default: throw new Error("Use action prepare, next, status, stop, open_focus or close_focus.");
+				case "main_screen":
+					leaveTypeAlong();
+					if (document.body.classList.contains("dock-fullscreen")) document.querySelector(".dock-tab[data-dock-tab=\"scenes\"]")?.click();
+					focusScene();
+					await sleep$1(CHECK_MS);
+					did("Back to the main screen");
+					return {
+						on_screen: focusStatus(context()).focus,
+						scene: context().sceneNumber,
+						step: context().runtime?.stepNumber,
+						note: "Type Along is closed; what they typed is kept."
+					};
+				default: throw new Error("Use action prepare, next, status, stop, open_focus or main_screen.");
 			}
 		},
 		async make_illustration(args) {
@@ -80896,6 +81072,14 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 				...await statusSection(args),
 				...soloOn() ? { solo: SOLO_TOLD } : {},
 				currentTime: localTime()
+			};
+		},
+		async search_lesson(args) {
+			did("Checking the lesson");
+			const found = searchLesson(lessonSpec, libraryItems(lessonSpec, await keptVisuals()), args);
+			return {
+				...newLesson(),
+				...found
 			};
 		},
 		get_participants() {

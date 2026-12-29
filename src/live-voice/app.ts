@@ -1,5 +1,5 @@
 import { typeAlongNeedsPicture } from '/live-voice/type-along.js';
-import { focusTarget, focusStatus } from '/live-voice/focus.js';
+import { focusScene, focusTarget, focusStatus } from '/live-voice/focus.js';
 import { pictureTargets, type PictureTarget } from '/live-voice/picture.js';
 import { areaNamed, type Zoom } from '/live-voice/zoom.js';
 import { verifyView, verifyLock } from '/live-voice/verify-view.js';
@@ -16,12 +16,13 @@ import { openChatPanel } from '/labels.js';
 import { localTime } from '/local-time.js';
 import { addressedMessage } from '/live-voice/chat-target.js';
 import { SOLO_TOLD, soloOn, voiceRoster, voiceStatus } from '/participants.js';
-import { chatStatus, outline, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
+import { chatStatus, lessonText, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
-import { focusMode, nextStep, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
+import { leaveTypeAlong, nextStep, openFocus, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
 import { codeForPresenter, codePanelFiles, codePanelView, codeView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
 import { lessonId } from '/lesson-id.js';
+import { searchLesson } from '/live-voice/lesson-search.js';
 import { libraryFind, libraryItems, libraryList, notebookKept, type KeptVisual, type Shown, openCode, visualText, withoutHiddenCode } from '/live-voice/library.js';
 import { animationAgain, animationToTell, runVisuals } from '/visual-tools.js';
 import { resolveVisual } from '/visual-resolver.js';
@@ -178,13 +179,14 @@ function whole(args: ToolArgs, name: string, from: number, to: number, what: str
 const CONFIRM = 'Read the four digits in the newest picture header. Call confirm_picture silently with those digits before describing it. Never guess or use an earlier picture.';
 
 export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking, told, readback, liveState, times, saidAloud }: AppToolHooks): Record<string, ToolHandler> {
-    // The outline the session began with is this lesson's: another one opened since comes with its own.
+    // The session began with this lesson's scenes: another one opened since comes with its own.
     let known = context().lessonTitle;
-    const scene = () => {
+    const newLesson = () => {
         const ctx = context(), changed = ctx.lessonTitle !== known;
         known = ctx.lessonTitle;
-        return { ...sceneStatus(ctx), ...(changed ? { new_lesson_outline: outline(ctx) } : {}) };
+        return changed ? { new_lesson: `The learner has opened another lesson; what you knew of the one before is not about this one.\n${lessonText(ctx)}` } : {};
     };
+    const scene = () => ({ ...newLesson(), ...sceneStatus(context()) });
     async function statusSection(args: ToolArgs) {
         if (args.section === 'time') return times();
         if (focusTarget() === 'typealong' && (!args.section || args.section === 'scene' || args.section === 'viewport')) {
@@ -354,15 +356,22 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                     if (was) did('Type Along: steps stopped');
                     return { stopped: was, note: was ? 'What is typed so far stays. The keyboard is the learner\'s.' : 'There were none open.' };
                 }
-                case 'open_focus':
-                case 'close_focus': {
-                    const on = args.action === 'open_focus';
-                    if (on && ownOpen()) throw new Error('Your presentation is open, and focus mode would cover it. Stop that first if the learner wants to go over to Type Along.');
-                    const out = focusMode(on);
-                    did(`Type Along: focus mode ${on ? 'opened' : 'closed'}`);
+                case 'open_focus': {
+                    if (ownOpen()) throw new Error('Your presentation is open, and focus mode would cover it. Stop that first if the learner wants to go over to Type Along.');
+                    const out = openFocus();
+                    did('Type Along: focus mode opened');
                     return out;
                 }
-                default: throw new Error('Use action prepare, next, status, stop, open_focus or close_focus.');
+                case 'main_screen': {
+                    leaveTypeAlong();
+                    // The code or the notebook over the whole page would still cover the scene.
+                    if (document.body.classList.contains('dock-fullscreen')) document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="scenes"]')?.click();
+                    focusScene();
+                    await sleep(CHECK_MS);
+                    did('Back to the main screen');
+                    return { on_screen: focusStatus(context()).focus, scene: context().sceneNumber, step: context().runtime?.stepNumber, note: 'Type Along is closed; what they typed is kept.' };
+                }
+                default: throw new Error('Use action prepare, next, status, stop, open_focus or main_screen.');
             }
         },
         async make_illustration(args) {
@@ -487,6 +496,12 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
         async get_status(args) {
             did('Checking status');
             return { ...await statusSection(args), ...(soloOn() ? { solo: SOLO_TOLD } : {}), currentTime: localTime() };
+        },
+        async search_lesson(args) {
+            did('Checking the lesson');
+            // Before newLesson, which tells it once: a scene that only the lesson before had is an error.
+            const found = searchLesson(lessonSpec, libraryItems(lessonSpec, await keptVisuals()), args);
+            return { ...newLesson(), ...found };
         },
         get_participants() {
             did('Checking participants');

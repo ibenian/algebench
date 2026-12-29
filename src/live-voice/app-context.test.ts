@@ -24,13 +24,12 @@ test('step 0 is the scene before its steps', () => {
     assert.ok(!('step_title' in s));
 });
 
-test('the lesson describes only the open scene, within the server limit', () => {
-    const text = lessonText(ctx);
-    assert.match(text, /Step 1: Axes/);
-    assert.match(text, /"title":"Height","learner_is_here":true,"about":"amplitude"/);
-    assert.doesNotMatch(text, /elsewhere/);
+test('the session starts with the names of the lesson, and where the learner is', () => {
+    assert.equal(lessonText(ctx), 'Waves\nThe learner is at scene 2, Sine, step 2, with this in front of them: Main viewport.\n'
+        + 'The steps of this scene: 1 Shape; 2 Height\nAll scenes: 1 Start; 2 Sine');
     const huge = { ...ctx, sceneTree: Array.from({ length: 2000 }, (_, i) => ({ sceneNumber: i + 1, title: 'x'.repeat(50) })) };
-    assert.ok(lessonText(huge as unknown as AlgeBenchChatContext).length <= 20_000);
+    const cut = lessonText(huge as unknown as AlgeBenchChatContext);
+    assert.ok(cut.length <= 4_000 && cut.includes('The learner is at scene 2'));
     assert.equal(lessonText({} as AlgeBenchChatContext), '');
 });
 

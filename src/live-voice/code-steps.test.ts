@@ -1,8 +1,8 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeStepsOpen, focusMode, lineChanges, nextStep, prepareSteps, registerKeyboard, stepsBrief, stepsStatus, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
+import { codeStepsOpen, leaveTypeAlong, lineChanges, nextStep, openFocus, prepareSteps, registerKeyboard, stepsBrief, stepsStatus, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
 
-let text = '', place = 'a', barred = '', made: { steps?: VoiceStep[]; reason?: string } = {}, played: VoiceStep[] = [], halted = 0;
+let text = '', place = 'a', barred = '', made: { steps?: VoiceStep[]; reason?: string } = {}, played: VoiceStep[] = [], halted = 0, left = 0;
 /** Ends the step being shown: true when it was shown to its end. */
 let finish: ((done: boolean) => void) | null = null;
 let answer: (() => void) | null = null, slow = false;
@@ -11,7 +11,7 @@ registerKeyboard({
     unavailable: () => barred, place: () => place, text: () => text, draws: () => true,
     ask: () => slow ? new Promise(res => { answer = () => { res(made); }; }) : Promise.resolve(made),
     play: step => { played.push(step); return new Promise(res => { finish = done => { if (done && step.code) text = step.code; res(done); }; }); },
-    halt: () => { halted++; finish?.(false); }, ended: () => {}, focus: on => on && !barred,
+    halt: () => { halted++; finish?.(false); }, ended: () => {}, focus: () => !barred, leave: () => { left++; return true; },
 });
 const step = (title: string, code = '', more: Partial<VoiceStep> = {}): VoiceStep => ({ title, say: `${title}.`, code, ...more });
 const settle = () => new Promise(res => { setTimeout(res, 0); });
@@ -148,8 +148,15 @@ test('the words of a step come only as it begins', async () => {
 });
 
 test('focus mode opens only where there is code', () => {
-    assert.deepEqual(focusMode(true), { focus_mode: 'open', can_draw: true });
-    assert.deepEqual(focusMode(false), { focus_mode: 'closed' });
+    assert.deepEqual(openFocus(), { focus_mode: 'open', can_draw: true });
     barred = 'no code';
-    assert.throws(() => focusMode(true), /no code to type/);
+    assert.throws(openFocus, /no code to type/);
+});
+
+test('leaving ends the steps too', async () => {
+    await prepareSteps('x');
+    await nextStep();
+    leaveTypeAlong();
+    await settle();
+    assert.deepEqual([left, halted, codeStepsOpen()], [1, 1, false]);
 });
