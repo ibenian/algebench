@@ -82088,17 +82088,11 @@ function setupLiveVoice() {
 	let heard = new Heard(), stopListening = () => {};
 	const hush = new Hush();
 	const stuck = new Stuck();
-	/** The learner stopped it with its dot, speaking or not: Google has no event for that, so it is not heard, and goes on
-	*  with no step, until they speak or press the dot again. */
-	let stopped = false;
-	/** What it says now is not for the learner's ears. */
-	const unheardNow = () => hush.silent || stopped;
 	const setLoud = () => {
-		client.setVolume(floor.taken || handedOff || unheardNow() || liveSoundOff() ? 0 : 1);
+		client.setVolume(floor.taken || handedOff || hush.silent || liveSoundOff() ? 0 : 1);
 	};
-	const STOPPED = "The learner stopped you with a click. Nothing you say is heard until they speak: say nothing, and wait for them.";
 	/** From the sound itself: the events don't say when it stops. */
-	const sounding = () => state === "live" && !floor.taken && !handedOff && !unheardNow() && !liveSoundOff() && heard.quietFor(Date.now()) < SOUND_MS;
+	const sounding = () => state === "live" && !floor.taken && !handedOff && !hush.silent && !liveSoundOff() && heard.quietFor(Date.now()) < SOUND_MS;
 	/** Tools that take long, by the action that does. */
 	const SLOW = {
 		type_along: "prepare",
@@ -82122,9 +82116,9 @@ function setupLiveVoice() {
 		}
 	};
 	function pace() {
-		const was = unheardNow();
+		const was = hush.silent;
 		hush.update(heard, Date.now());
-		if (unheardNow() !== was) setLoud();
+		if (hush.silent !== was) setLoud();
 	}
 	let pacing = 0;
 	let ticking = 0, noteTimer = 0;
@@ -82487,14 +82481,13 @@ function setupLiveVoice() {
 			speaking = type.endsWith("start");
 			paint();
 		}
-		if (type.startsWith("output.") && !unheardNow() || type === "function_call") silence.broken(Date.now());
-		const unsaid = unheardNow() && type === "output.transcript.delta" && transcript.isModel(event);
+		if (type.startsWith("output.") && !hush.silent || type === "function_call") silence.broken(Date.now());
+		const unsaid = hush.silent && type === "output.transcript.delta" && transcript.isModel(event);
 		const learner = unsaid ? void 0 : transcript.add(event);
 		if (learner) {
 			heard.learnerAt = Date.now();
 			stuck.learner(Date.now());
 			hush.learner(Date.now());
-			stopped = false;
 			setLoud();
 		}
 		if (type === "output.transcript.delta" && transcript.isModel(event)) {
@@ -82543,7 +82536,6 @@ function setupLiveVoice() {
 		clearInterval(ticking);
 		clearInterval(pacing);
 		hush.end();
-		stopped = false;
 		if (next === "idle") {
 			stopListening();
 			stopListening = () => {};
@@ -82690,7 +82682,7 @@ function setupLiveVoice() {
 			setLoud();
 			client.holdMic(other);
 		}
-		if (speaking && !stopped || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
+		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (codeEntered && focusTarget() !== "typealong") codeEntered = false;
 		else if (codeEntered && !pending && now >= autoAfter && !asleep && !other && !document.hidden) {
 			codeEntered = false;
@@ -82748,11 +82740,7 @@ function setupLiveVoice() {
 			verifyPicture: (code) => receipt.verify(code),
 			appSpeaking: () => floor.taken,
 			voiceSpeaking: () => Date.now() - wordAt < WORD_MS,
-			told: async (since, say, off) => {
-				const was = await untilTold(heard, since, say, () => stopped || off());
-				if (stopped) throw new Error(STOPPED);
-				return was;
-			},
+			told: (since, say, off) => untilTold(heard, since, say, off),
 			readback: (text, answered) => {
 				if (state !== "live") return;
 				const handoff = { answered: false }, over = () => {
@@ -82809,13 +82797,6 @@ function setupLiveVoice() {
 			} : result;
 		};
 		for (const [name, run] of Object.entries(tools)) if (name in SLOW) tools[name] = paced(name, run);
-		for (const name of ["presentation", "type_along"]) {
-			const run = tools[name];
-			if (run) tools[name] = (args) => {
-				if (stopped && args.action === "next") throw new Error(STOPPED);
-				return run(args);
-			};
-		}
 		client.start();
 	}
 	/** It repeats itself and hears nobody: a new connection, given the conversation without the loop, goes on from here. */
@@ -82849,15 +82830,14 @@ function setupLiveVoice() {
 		chip.dataset.asleep = String(asleep || waiting);
 		const talking = sounding();
 		chip.classList.toggle("speaking", talking);
-		chip.classList.toggle("stopped", stopped);
-		dot.title = state !== "live" ? "" : stopped ? "Let it speak again" : talking ? "Stop speaking" : "Stop it: silent until you speak, or press this again";
+		dot.title = on ? end.title : "";
 		dot.setAttribute("role", dot.title ? "button" : "presentation");
 		dot.setAttribute("aria-label", dot.title);
 		chip.classList.toggle("muted", on && liveSoundOff());
 		const busy = changing ? "Changing voice…" : state === "connecting" ? "Connecting…" : "Ending…";
 		const label = !on ? changing ? busy : `${characterName()} · Talk live` : state === "live" ? `${requestedCharacter} · Live ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${waiting ? " · waiting" : ""}` : busy;
 		if (name.textContent !== label) name.textContent = label;
-		const doing = waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : stopped ? "Stopped: speak to go on" : talking ? "Speaking" : liveSoundOff() ? "Listening; its voice is muted" : "Listening";
+		const doing = waiting ? muted ? "Silent while the tutor speaks; microphone muted" : "Silent while the tutor speaks; it hears you, and answers after" : muted ? "Microphone muted" : asleep ? "Asleep: speak to wake it" : talking ? "Speaking" : liveSoundOff() ? "Listening; its voice is muted" : "Listening";
 		if (state === "live" && side.hidden) {
 			side.hidden = false;
 			paintWide();
@@ -82949,12 +82929,9 @@ function setupLiveVoice() {
 		}
 	});
 	dot.addEventListener("click", (e) => {
-		if (state !== "live") return;
+		if (state === "idle") return;
 		e.stopPropagation();
-		stopped = !stopped;
-		setLoud();
-		if (stopped) transcript.did("Stopped by the learner");
-		paint();
+		stop();
 	});
 	mute.addEventListener("click", (e) => {
 		e.stopPropagation();
