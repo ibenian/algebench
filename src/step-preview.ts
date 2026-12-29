@@ -7,7 +7,7 @@
 import { RECIPE_ICON, ILLUSTRATION_ICON } from '/icons.js';
 import { renderStructure } from '/structure/view.js';
 import { focusIllustration } from '/code-panel.js';
-import { previewDiagram, stepCodeFile, stepIllustrations, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
+import { previewDiagram, stepCodeFile, stepFunction, stepIllustrations, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
 
 const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
     { kind: 'recipe', icon: RECIPE_ICON, name: 'Algorithm Recipe' },
@@ -101,6 +101,19 @@ function showPreview(anchor: HTMLElement, name: string, diagram: unknown, go: ()
     const r = (anchor.parentElement ?? anchor).getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight, m = 8;
     const left = Math.min(window.innerWidth - w - m, r.right + m), top = Math.max(m, Math.min(window.innerHeight - h - m, r.top - 24));
     c.style.left = `${Math.max(m, left)}px`;c.style.top = `${top}px`;
+}
+
+/** The name of the function a step is about, as a pill on its row: it goes to the step, and to the function in the Code panel. */
+export function stepFunctionPill(spec: PreviewSpec, sceneIdx: number, stepIdx: number, navigate: () => void): HTMLElement | null {
+    const fn = stepFunction(spec, sceneIdx, stepIdx);
+    if (!fn) return null;
+    const b = document.createElement('button');b.type = 'button';b.className = 'tree-step-fn';
+    b.textContent = fn.name;b.title = `${fn.signature}\nClick to open it in the Code panel`;b.setAttribute('aria-label', `Open ${fn.name} in the Code panel`);
+    b.addEventListener('click', e => {
+        e.stopPropagation();hidePreview();navigate();
+        window.dispatchEvent(new CustomEvent('algebench:opencode', {detail: {fileId: fn.fileId, line: fn.line, select: false}}));
+    });
+    return b;
 }
 
 /**

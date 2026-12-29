@@ -2390,7 +2390,12 @@ body.rotating-axis-z, body.rotating-axis-z * {
 }
 /* A step's row: its title (cut with an ellipsis) and, on the right, its preview icons (step-preview.ts). */
 .tree-step { display: flex; align-items: center; gap: 6px; }
-.tree-step-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tree-step-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The function the step runs: opens it in the Code panel. Short of room, the title and it are both cut, each by its length. */
+.tree-step-fn { flex: 0 1 auto; min-width: 44px; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--accent-color) 35%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--accent-color) 10%, transparent); color: var(--muted-color); font: 10px/15px var(--font-mono, monospace); cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-step-fn:hover, .tree-step-fn:focus-visible { color: var(--accent-color); border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
 .tree-step-previews { flex: none; display: inline-flex; gap: 2px; }
 .tree-step-preview { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px;
     background: transparent; color: var(--muted-color); cursor: pointer; opacity: .75; }

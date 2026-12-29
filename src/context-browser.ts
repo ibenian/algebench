@@ -4,14 +4,14 @@
 
 import { state } from '/state.js';
 import { renderKaTeX } from '/labels.js';
-import { stepPreviewIcons, hidePreview } from '/step-preview.js';
+import { stepFunctionPill, stepPreviewIcons, hidePreview } from '/step-preview.js';
 import { sceneActionsButton, closeSceneActions } from '/scene-actions.js';
 
 /** The lesson shape this module reads — only the fields the tree renders. */
 interface TreeSpec {
     scenes?: { title?: string; codeRef?: { file?: string }; steps?: { title?: string; codeRef?: { file?: string } }[] }[];
     /** For the steps' preview icons (step-preview.ts): each step's code file's recipe and illustration. */
-    codeFiles?: { id: string; path: string; structure?: unknown; recipe?: unknown }[];
+    codeFiles?: { id: string; path: string; source?: string; structure?: unknown; recipe?: unknown }[];
 }
 
 // state.js is still untyped JavaScript, so its fields infer from their
@@ -85,7 +85,7 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
                 stepDiv.className = 'tree-step';
                 stepDiv.dataset.sceneIdx = String(i);
                 stepDiv.dataset.stepIdx = String(j);
-                // The title, then (on the right) an icon per visualization its code file has, to preview on hover.
+                // The title, then (on the right) the function it runs and an icon per visualization its code file has, to preview on hover.
                 // The full-title tooltip sits on the title alone, not the row: over the icons only the preview card
                 // shows, never the tooltip beside it.
                 const label = document.createElement('span');
@@ -93,9 +93,12 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
                 label.title = stepTitle;
                 label.innerHTML = renderKaTeX(stepTitle, false);
                 stepDiv.appendChild(label);
-                const previews = stepPreviewIcons(spec, i, j, () => { if (_navigateFn) _navigateFn(i, j); });
+                const go = () => { if (_navigateFn) _navigateFn(i, j); };
+                const fn = stepFunctionPill(spec, i, j, go);
+                if (fn) stepDiv.appendChild(fn);
+                const previews = stepPreviewIcons(spec, i, j, go);
                 if (previews) stepDiv.appendChild(previews);
-                stepDiv.addEventListener('click', () => { if (_navigateFn) _navigateFn(i, j); });
+                stepDiv.addEventListener('click', go);
                 stepsDiv.appendChild(stepDiv);
             });
 

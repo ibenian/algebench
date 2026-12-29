@@ -3,13 +3,14 @@
 // actions (scene-actions.ts) both read through here.
 
 import { withoutIdentity } from '/visual-identity.js';
+import { definitionAt } from '/code-symbols.js';
 
 export type PreviewKind = 'recipe' | 'structure';
 
 /** The slice of the lesson a preview reads: the step's code file, as the Code panel resolves it. */
 export interface PreviewSpec {
-    codeFiles?: { id: string; path: string; structure?: unknown; recipe?: unknown; illustrations?: unknown; locations?: { scene?: string; step?: string }[] }[];
-    scenes?: { id?: string; codeRef?: { file?: string; fileExpr?: string }; steps?: { id?: string; title?: string; structure?: unknown; illustrations?: unknown; codeRef?: { file?: string; fileExpr?: string; lineExpr?: string } }[] }[];
+    codeFiles?: { id: string; path: string; source?: string; structure?: unknown; recipe?: unknown; illustrations?: unknown; locations?: { scene?: string; step?: string; line?: number }[] }[];
+    scenes?: { id?: string; codeRef?: { file?: string; fileExpr?: string }; steps?: { id?: string; title?: string; structure?: unknown; illustrations?: unknown; codeRef?: { file?: string; fileExpr?: string; line?: number; lineExpr?: string } }[] }[];
 }
 
 /** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). Step -1: the scene's.
@@ -21,6 +22,37 @@ export function stepCodeFile(spec: PreviewSpec, sceneIdx: number, stepIdx: numbe
         return spec.codeFiles?.find(f => f.locations?.some(l => l.scene === scene?.id && l.step === step.id)) ?? null;
     const file = step?.codeRef?.file ?? scene?.codeRef?.file;
     return file ? spec.codeFiles?.find(f => f.id === file) ?? null : null;
+}
+
+/** A definition's header on one line, without its colon: `def solve(n, k=2) -> int`. It ends at the colon outside every bracket. */
+function signature(source: string, line: number): string {
+    const text = source.split('\n').slice(line - 1).map(l => l.replace(/#.*$/, '').trim()).join(' ');
+    let depth = 0, end = 0;
+    for (; end < text.length; end++) {
+        const c = text[end]!;
+        if ('([{'.includes(c)) depth++;
+        else if (')]}'.includes(c)) depth--;
+        else if (c === ':' && !depth) break;
+    }
+    return text.slice(0, end).replace(/([([{]) +/g, '$1').replace(/,? +([)\]}])/g, '$1');
+}
+
+/** The top-level function (or class) a step is about, its signature, and the line it starts on: the one its run begins in, else the one
+ *  holding the line its own codeRef names. Null when there is none (no code, a script, a language without `def`). */
+export function stepFunction(spec: PreviewSpec, sceneIdx: number, stepIdx: number): {fileId: string; name: string; signature: string; line: number} | null {
+    const scene = spec.scenes?.[sceneIdx], step = scene?.steps?.[stepIdx], file = stepCodeFile(spec, sceneIdx, stepIdx);
+    if (!step || !file?.source) return null;
+    const run = step.id && scene?.id ? file.locations?.filter(l => l.scene === scene.id && l.step === step.id) ?? [] : [];
+    for (const {line} of run.length ? run : [{line: step.codeRef?.line}]) {
+        // Up to the nearest line at the margin (a header's own closing bracket and comments aside): the function's
+        // header, or that of the class or function around it; else the line is the script's own.
+        const lines = file.source.split('\n');
+        let at = line ?? 0;
+        while (at > 0 && /^(\s|$|[)#])/.test(lines[at - 1] ?? '')) at--;
+        const def = at > 0 ? definitionAt(file.source, at) : null;
+        if (def) return {fileId: file.id, name: def.name, signature: signature(file.source, at), line: at};
+    }
+    return null;
 }
 
 /** The step whose row carries a code file's pictures: the first step that runs it (its line or file follows the run),

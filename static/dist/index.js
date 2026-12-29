@@ -32808,6 +32808,38 @@ function stepCodeFile(spec, sceneIdx, stepIdx) {
 	const file = step?.codeRef?.file ?? scene?.codeRef?.file;
 	return file ? spec.codeFiles?.find((f) => f.id === file) ?? null : null;
 }
+/** A definition's header on one line, without its colon: `def solve(n, k=2) -> int`. It ends at the colon outside every bracket. */
+function signature(source, line) {
+	const text = source.split("\n").slice(line - 1).map((l) => l.replace(/#.*$/, "").trim()).join(" ");
+	let depth = 0, end = 0;
+	for (; end < text.length; end++) {
+		const c = text[end];
+		if ("([{".includes(c)) depth++;
+		else if (")]}".includes(c)) depth--;
+		else if (c === ":" && !depth) break;
+	}
+	return text.slice(0, end).replace(/([([{]) +/g, "$1").replace(/,? +([)\]}])/g, "$1");
+}
+/** The top-level function (or class) a step is about, its signature, and the line it starts on: the one its run begins in, else the one
+*  holding the line its own codeRef names. Null when there is none (no code, a script, a language without `def`). */
+function stepFunction(spec, sceneIdx, stepIdx) {
+	const scene = spec.scenes?.[sceneIdx], step = scene?.steps?.[stepIdx], file = stepCodeFile(spec, sceneIdx, stepIdx);
+	if (!step || !file?.source) return null;
+	const run = step.id && scene?.id ? file.locations?.filter((l) => l.scene === scene.id && l.step === step.id) ?? [] : [];
+	for (const { line } of run.length ? run : [{ line: step.codeRef?.line }]) {
+		const lines = file.source.split("\n");
+		let at = line ?? 0;
+		while (at > 0 && /^(\s|$|[)#])/.test(lines[at - 1] ?? "")) at--;
+		const def = at > 0 ? definitionAt(file.source, at) : null;
+		if (def) return {
+			fileId: file.id,
+			name: def.name,
+			signature: signature(file.source, at),
+			line: at
+		};
+	}
+	return null;
+}
 /** The step whose row carries a code file's pictures: the first step that runs it (its line or file follows the run),
 *  else the first step that shows it. A step that only points into the file (an insight showing one line of the
 *  solution) does not take them from the step that plays the solution. -1 when no step shows the file. */
@@ -44492,6 +44524,28 @@ function showPreview(anchor, name, diagram, go) {
 	c.style.left = `${Math.max(m, left)}px`;
 	c.style.top = `${top}px`;
 }
+/** The name of the function a step is about, as a pill on its row: it goes to the step, and to the function in the Code panel. */
+function stepFunctionPill(spec, sceneIdx, stepIdx, navigate) {
+	const fn = stepFunction(spec, sceneIdx, stepIdx);
+	if (!fn) return null;
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = "tree-step-fn";
+	b.textContent = fn.name;
+	b.title = `${fn.signature}\nClick to open it in the Code panel`;
+	b.setAttribute("aria-label", `Open ${fn.name} in the Code panel`);
+	b.addEventListener("click", (e) => {
+		e.stopPropagation();
+		hidePreview();
+		navigate();
+		window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
+			fileId: fn.fileId,
+			line: fn.line,
+			select: false
+		} }));
+	});
+	return b;
+}
 /**
 * The icons for a step's row: one per visualization it or its code file has, none without. `navigate` goes to the step
 * (the scene tree's own navigation); then the Code panel shows the visualization.
@@ -44712,13 +44766,14 @@ function buildSceneTree$1(spec) {
 				label.title = stepTitle;
 				label.innerHTML = renderKaTeX$1(stepTitle, false);
 				stepDiv.appendChild(label);
-				const previews = stepPreviewIcons(spec, i, j, () => {
+				const go = () => {
 					if (_navigateFn) _navigateFn(i, j);
-				});
+				};
+				const fn = stepFunctionPill(spec, i, j, go);
+				if (fn) stepDiv.appendChild(fn);
+				const previews = stepPreviewIcons(spec, i, j, go);
 				if (previews) stepDiv.appendChild(previews);
-				stepDiv.addEventListener("click", () => {
-					if (_navigateFn) _navigateFn(i, j);
-				});
+				stepDiv.addEventListener("click", go);
 				stepsDiv.appendChild(stepDiv);
 			});
 			sceneDiv.appendChild(stepsDiv);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { previewDiagram, previewStep, sceneVisuals, stepIllustrations } from '/step-visuals.js';
+import { previewDiagram, previewStep, sceneVisuals, stepFunction, stepIllustrations } from '/step-visuals.js';
 
 const R = (t: string) => ({title: t, items: []});
 const spec = {
@@ -65,4 +65,15 @@ test('one picture under two names still counts once: a name is not part of what 
     named.codeFiles.forEach((f, i) => { if (f.recipe) Object.assign(f.recipe, {id: `illustration-${String(i).padStart(32, '0')}`}); });
     const titles = (of: typeof spec) => of.scenes.map((_, i) => sceneVisuals(of, i, 'recipe').map(v => [v.diagram.title, v.step]));
     assert.deepEqual(titles(named), titles(spec));
+});
+
+test('a step is about the top-level function its run starts in, or its own line is in', () => {
+    const source = 'import x\n\ndef helper():\n    pass\n\n@cache\ndef solve(\n    n: int,  # how many\n    k={1: 2},\n) -> int:\n    def dfs():\n        pass\n    dfs()\n\nsolve(1)\n';
+    const at = (step: string, ...lines: number[]) => lines.map(line => ({scene: 's', step, line}));
+    const spec = {
+        codeFiles: [{id: 'f', path: 'f.py', source, locations: [...at('run', 15, 12, 4), ...at('script', 1)]}, {id: 'q', path: 'q.sql', source: 'SELECT 1'}],
+        scenes: [{id: 's', codeRef: {file: 'f'}, steps: [{id: 'run'}, {id: 'script'}, {id: 'point', codeRef: {file: 'f', line: 4}}, {id: 'plain'}, {id: 'sql', codeRef: {file: 'q', line: 1}}]}],
+    };
+    assert.deepEqual([0, 1, 2, 3, 4].map(k => stepFunction(spec, 0, k)), [
+        {fileId: 'f', name: 'solve', signature: 'def solve(n: int, k={1: 2}) -> int', line: 7}, null, {fileId: 'f', name: 'helper', signature: 'def helper()', line: 3}, null, null]);
 });
