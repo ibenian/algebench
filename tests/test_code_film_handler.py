@@ -8,8 +8,9 @@ from pydantic import ValidationError
 
 from backend.experts.handlers.code_film import handler as h
 from backend.experts.handlers.code_film.models import CodeFilmRequest
+from backend.experts.modules.code_assist.canvas import CanvasMark
 from backend.experts.modules.code_film import intent
-from backend.experts.modules.code_film.signature import REPLY_FIELDS, REVIEW_FIELDS, FilmComment, FilmPoint, FilmStruggle
+from backend.experts.modules.code_film.signature import REPLY_FIELDS, REVIEW_FIELDS, FilmBeat, FilmComment, FilmPoint, FilmStruggle
 
 EXPECTED = "def f(xs):\n    return sum(xs)"
 BASE = dict(language="python", expected=EXPECTED, first_line=10, typed="def f(xs):", timeline="#1 [0:01] Typed 10 characters", moments=4)
@@ -36,17 +37,25 @@ def test_comments_are_in_film_order_one_a_moment_and_on_moments_there_are():
     assert [(c.moment, c.kind) for c in got] == [(1, "praise"), (2, "tip"), (3, "tip")]
 
 
+def test_a_pause_is_told_beside_the_moment_after_it_and_a_walk_is_cleaned():
+    walk = [FilmBeat(say="Take k = 2.", draw=[CanvasMark(kind="circle", line=1, text="k"), CanvasMark(kind="smudge")])] + [FilmBeat(say=" ")] + [FilmBeat(say="Next.")] * 9
+    got = intent.clean_comments([_comment(2, "mistake", walk=walk), _comment(2, "ahead"), _comment(2, "pause"), _comment(2, "tip")], moments=4)
+    assert [(c.moment, c.kind) for c in got] == [(2, "pause"), (2, "ahead"), (2, "mistake")]
+    assert len(got[2].walk) == intent.MAX_BEATS and [m.kind for m in got[2].walk[0].draw] == ["circle"]
+
+
 def test_the_film_stops_for_only_so_many_questions():
     got = intent.clean_comments([_comment(k, "question") for k in range(1, 8)], moments=8)
     assert len(got) == intent.MAX_QUESTIONS
 
 
 def test_a_review_is_cleaned(monkeypatch):
-    out = SimpleNamespace(headline=" Solid. ", summary="You know the sum.", practice=["Type it again.", " "],
+    out = SimpleNamespace(headline=" Solid. ", opening=" Let's watch it. ", summary="You know the sum.", practice=["Type it again.", " "],
                           strengths=[FilmPoint(point="The signature at once", moment=1), FilmPoint(point="Elsewhere", moment=99)],
                           struggles=[FilmStruggle(title="The sum", moment=2, what="Written twice.")] * 9, comments=[_comment(2, select="    sum(xs)\n")])
     monkeypatch.setattr(intent, "_reviewer", lambda solutions=False: (lambda **_: out))
     got = h.code_film(_req())["result"]
+    assert got["opening"] == "Let's watch it."
     assert got["headline"] == "Solid." and got["practice"] == ["Type it again."]
     assert [s["moment"] for s in got["strengths"]] == [1, 0], "a moment that isn't there is no moment"
     assert len(got["struggles"]) == intent.MAX_STRUGGLES

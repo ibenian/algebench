@@ -7866,6 +7866,11 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 /* Kept with reduced motion too: it fades, nothing moves. */
 .mode-badge-end { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; font-size: 12px; line-height: 1; opacity: .7; }
 .mode-badge-end:hover { opacity: 1; }
+button.mode-badge-icon { border: 0; background: none; padding: 0; margin: 0 3px 0 0; font: inherit; line-height: 1; cursor: pointer; }
+.mode-badge-press { cursor: pointer; }
+.mode-badge-info { position: fixed; z-index: 100000; display: grid; gap: 3px; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 8px 11px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--panel-bg); color: var(--text-color); box-shadow: 0 4px 16px rgb(0 0 0 / .4); font-size: 12px; line-height: 1.4; pointer-events: none; }
+.mode-badge-info > :last-child:not(b) { color: var(--muted-color); font-size: 11px; }
+button.mode-badge-icon:hover { transform: scale(1.3); }
 .mode-badge { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; line-height: 16px; font-size: 10.5px; white-space: nowrap; color: var(--accent-color);
     border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent); background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
 #status-bar > .participants-strip { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; gap: 5px; padding: 0 8px; margin: 0;
@@ -8585,7 +8590,11 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .cp-film-peek { position: absolute; bottom: calc(100% + 8px); z-index: 5; display: grid; gap: 2px; width: max-content; max-width: min(280px, 100%); padding: 6px 9px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--panel-bg); box-shadow: 0 4px 14px rgb(0 0 0 / .35); font-size: 12px; line-height: 1.4; pointer-events: none; }
 .cp-film-mark { pointer-events: auto; cursor: pointer; position: absolute; width: 9px; height: 9px; margin-left: -4.5px; transition: transform .12s; border-radius: 50%; background: var(--ai-tone, #a78bfa); }
 .cp-film-mark.praise { background: #4fb39a; } .cp-film-mark.mistake { background: #ff5a4e; } .cp-film-mark.question { background: #e3b04f; }
-.cp-film-time { font-size: 11.5px; color: var(--muted-color); font-variant-numeric: tabular-nums; }
+.cp-film-now { flex: none; height: 16px; margin: -4px 0; font-size: 11.5px; line-height: 16px; color: var(--muted-color); font-variant-numeric: tabular-nums; }
+.cp-film-beat { margin-top: 8px; }
+.cp-film-mark.ahead { background: #c9d1c8; } .cp-msg .cp-film-comment.ahead { border-left-color: #c9d1c8; }
+.cp-film-mark.pause { background: #6fb1e0; } .cp-msg .cp-film-comment.pause { border-left-color: #6fb1e0; }
+.cp-film-time { min-width: 80px; text-align: right; white-space: nowrap; font-size: 11.5px; color: var(--muted-color); font-variant-numeric: tabular-nums; }
 .cp-film-thread { position: relative; flex: 1 1 60px; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .cp-film-thread > * { flex: none; }
 .cp-film-eval { padding: 8px 12px; border: 1px solid var(--border-color); border-left: 3px solid var(--ai-tone, #a78bfa); border-radius: 8px; }
@@ -8598,13 +8607,13 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .cp-film-eval li { overflow: hidden; }
 .cp-film-why { color: var(--muted-color); }
 .cp-film-tip::before { content: '💡'; float: left; margin-right: 5px; }
-.cp-film-wait { color: var(--muted-color); font-style: italic; } .cp-film-wait.failed { color: #f0a35e; font-style: normal; }
+.cp-film-wait { display: flex; align-items: center; gap: 8px; color: var(--muted-color); font-style: italic; } .cp-film-wait.failed { color: #f0a35e; font-style: normal; }
 .cp-film-when { font-size: 11px; font-weight: 600; color: var(--muted-color); }
-.cp-film-event { opacity: .72; } .cp-film-event .msg-body { white-space: normal; } .cp-film-act { font-size: 11.5px; color: var(--muted-color); }
+.cp-film-event { opacity: .72; } .cp-msg.cp-film-event .msg-body { white-space: normal; } .cp-film-act { font-size: 11.5px; color: var(--muted-color); }
 .cp-msg .cp-film-comment { border-left: 3px solid var(--ai-tone, #a78bfa); }
 .cp-msg .cp-film-comment.praise { border-left-color: #4fb39a; } .cp-msg .cp-film-comment.mistake { border-left-color: #ff5a4e; } .cp-msg .cp-film-comment.question { border-left-color: #e3b04f; }
 .cp-film-answer { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
 .cp-film-answer textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; color: var(--text-color); background: var(--page-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 5px 8px; }
-.cp-film-said { margin-top: 6px; color: var(--muted-color); } .cp-film-reply { margin-top: 6px; }
+.cp-film-said { margin-top: 6px; color: var(--muted-color); } .cp-film-reply { margin-top: 6px; } .cp-film .chat-loading { flex: none; padding: 0 !important; }
 .cp-focus .cp-film-thread > * { zoom: calc(var(--cp-zoom, 2) * .75); }
 .code-practice.cp-film-on .cp-sections, .code-practice.cp-film-on .cp-cheer { visibility: hidden; }

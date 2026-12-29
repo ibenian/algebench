@@ -3,6 +3,7 @@
  * selection, button, message to and from the coach and time away, with when it happened, so the session can be
  * played back as it was and read by the film coach (the code_film expert). Nothing here touches the page.
  */
+import type { CodeMark } from '/code-canvas-core.js';
 import { commonLines } from '/code-assist-play.js';
 
 /** One thing that happened, `t` ms into the film (time away from the page is left out, and noted as `away`). */
@@ -21,9 +22,14 @@ export type FilmEvent =
     | {t: number; k: 'score'; exact: number; of: number};
 
 export interface FilmComment { t: number; kind: FilmCommentKind; say: string; select: string;
+    /** Drawn over the code as it is said; then a walk through the code, step by step, the film standing still. */
+    draw?: CodeMark[]; walk?: FilmBeat[];
+    /** Said after a question, as the film goes on. */
+    onward?: string;
     /** A question's answer, once the learner gave one, and what the coach said to it. */
     answer?: string; reply?: string }
-export type FilmCommentKind = 'praise' | 'mistake' | 'thinking' | 'tip' | 'question';
+export interface FilmBeat { say: string; select?: string; draw?: CodeMark[]; keep?: boolean }
+export type FilmCommentKind = 'intro' | 'ahead' | 'praise' | 'mistake' | 'pause' | 'thinking' | 'tip' | 'question';
 /** The film coach's full evaluation, each point tied to its time in the film. */
 export interface FilmReview {
     at: number;
@@ -45,9 +51,9 @@ export interface Film {
     /** The editor when the film began. */
     start: string;
     events: FilmEvent[];
-    /** The code was completed in this film: it is closed. */
+    /** The code was completed in this film. */
     done: boolean;
-    /** Recording was turned off in this film: it isn't gone on with either. */
+    /** False while it can go on; true once the learner stopped recording. Films from before this was kept have none. */
     stopped?: boolean;
     review?: FilmReview;
 }
@@ -133,7 +139,7 @@ export class FilmRecorder {
 }
 
 export const newFilm = (block: string, title: string, start: string, id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`): Film =>
-    ({id, block, title, startedAt: Date.now(), updatedAt: Date.now(), start, events: [], done: false});
+    ({id, block, title, startedAt: Date.now(), updatedAt: Date.now(), start, events: [], done: false, stopped: false});
 
 /** Whether there is anything to watch: more than a slip of the hand. */
 export const worthKeeping = (film: Film): boolean => film.events.filter(e => e.k === 'edit').length >= 5 || film.events.some(e => e.k === 'say' && e.who === 'learner');

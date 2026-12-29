@@ -60,7 +60,7 @@ export function filmReport(n: FilmNow): Record<string, unknown> {
             did_well: r.strengths.map(s => ({ at: clock(s.t), point: s.point })),
             struggled: r.struggles.map(s => ({ at: clock(s.t), title: s.title, what: s.what, why: s.why, tip: s.tip })),
             practice: r.practice,
-            comments: r.comments.map(c => ({ at: clock(c.t), kind: c.kind, say: c.say, ...(c.answer ? { learner_answered: c.answer } : {}), ...(c.reply ? { coach_replied: c.reply } : {}) })),
+            comments: r.comments.map(c => ({ at: clock(c.t), kind: c.kind, say: [c.say, ...(c.walk ?? []).map(b => b.say)].join(' '), ...(c.answer ? { learner_answered: c.answer } : {}), ...(c.reply ? { coach_replied: c.reply } : {}) })),
         },
         more: undefined,   // this is the whole of it
     };

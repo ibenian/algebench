@@ -17,11 +17,12 @@ the start and a list of events, each with its time in ms:
 | `score` | how many of the reference's lines are in place, when that changes |
 | `away` | time on another tab, on another block, or five minutes with nothing happening; not part of the film's time |
 
-The film closes when the code is complete, on Reset, or when recording is turned off. One left unfinished goes on after
-a reload if the code is still as it left it. While recording, the toolbar button has a red dot and the status bar a
-badge, whose × turns recording off. Turned off, the film ends there and
-is shown at once, ready to play or review; turned on again, the next edit starts a new one. The film panel takes the
-coach's place only while it is open with a film in it; turning recording on closes it. What is said to the Live Voice is not recorded.
+The film goes on until the learner stops it, also after the code is complete, a Reset or a reload (then if the code is
+still as they left it). Another block has a film of its own. While recording, the toolbar button has a red dot and the
+status bar a badge: pointing at it tells how the recording stands, a click opens the film panel, and its dot or × stops.
+Stopped, the film is shown at once, ready to play or review; turned on again, the next edit starts a new one. The film
+panel takes the coach's place only while it is open with a film in it; turning recording on closes it. What is said to
+the Live Voice is not recorded.
 
 ## Where it is kept
 
@@ -32,13 +33,20 @@ expert.
 
 ## The review
 
-`POST /api/expert/code_film`, `mode: "review"`, runs by itself when a recorded session completes the code (not in solo
+`POST /api/expert/code_film`, `mode: "review"`, runs by itself when a recording in which the code was completed is stopped (not in solo
 mode, where the coach takes no part), and on *Review with the coach* at any time. It returns:
 
 - the evaluation: a headline, a summary, strengths, struggles (what happened, what it suggests, a tip) and what to do next;
-- `comments`, each just after a numbered moment: `praise`, `mistake`, `thinking`, `tip` or `question`.
+- `comments`, each just after a numbered moment: `praise`, `mistake`, `pause` (said while the
+  wait before that moment lasts), `thinking`, `tip` or `question`. `ahead` opens each part of the code: said just before they
+  begin to write it, it tells what to watch for. There are many: about one each 15 to 30 s of film. A comment can
+  light or draw on the code, and at the moments that matter most goes through it step by step (`walk`), with the marks of the
+  code canvas, while the film stands still.
 
 The client places each moment number at its time in the film and keeps the review with it.
+
+The coach is the host too: it opens the film in a sentence or two (`opening`), and after a question takes the learner back
+into it (`onward`).
 
 `mode: "reply"` answers what the learner said to a `question`.
 

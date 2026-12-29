@@ -64861,10 +64861,19 @@ function paint() {
 		const badge = document.createElement("span");
 		badge.className = "mode-badge";
 		badge.dataset.source = b.source;
-		badge.title = b.title;
-		const icon = document.createElement("span");
+		if (!b.info) badge.title = b.title;
+		const icon = document.createElement(b.dot && b.end ? "button" : "span");
 		icon.className = "mode-badge-icon";
 		icon.textContent = b.icon;
+		if (b.dot && icon instanceof HTMLButtonElement) {
+			icon.type = "button";
+			icon.title = b.dot;
+			icon.setAttribute("aria-label", b.dot);
+			icon.addEventListener("click", (e) => {
+				e.stopPropagation();
+				b.end();
+			});
+		}
 		badge.append(icon, ` ${b.label}`);
 		if (b.end) {
 			const x = document.createElement("button");
@@ -64879,9 +64888,57 @@ function paint() {
 			});
 			badge.append(x);
 		}
+		if (b.info) tellAbove(badge, b.info);
+		if (b.press) {
+			badge.classList.add("mode-badge-press");
+			badge.tabIndex = 0;
+			badge.setAttribute("aria-label", b.title);
+			badge.addEventListener("click", () => b.press());
+			badge.addEventListener("keydown", (e) => {
+				if (e.target === badge && (e.key === "Enter" || e.key === " ")) {
+					e.preventDefault();
+					b.press();
+				}
+			});
+		}
 		return badge;
 	}));
 	box.hidden = !all.length;
+}
+/** A small box right above the badge while it is pointed at (or focused), kept up to date. */
+function tellAbove(badge, info) {
+	let box = null, timer = 0;
+	const write = () => {
+		if (!box || !badge.isConnected) {
+			hide();
+			return;
+		}
+		box.replaceChildren(...info().map((line, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: line })));
+		const at = badge.getBoundingClientRect();
+		box.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - box.offsetWidth / 2, innerWidth - box.offsetWidth - 8))}px`;
+		box.style.bottom = `${innerHeight - at.top + 6}px`;
+	};
+	const show = () => {
+		if (box) return;
+		box = document.createElement("div");
+		box.className = "mode-badge-info";
+		box.setAttribute("role", "tooltip");
+		document.body.append(box);
+		write();
+		timer = window.setInterval(write, 500);
+	};
+	const hide = () => {
+		clearInterval(timer);
+		box?.remove();
+		box = null;
+	};
+	badge.addEventListener("pointerenter", show);
+	badge.addEventListener("pointerleave", hide);
+	badge.addEventListener("focusin", () => {
+		if (badge.matches(":focus-visible")) show();
+	});
+	badge.addEventListener("focusout", hide);
+	badge.addEventListener("click", hide);
 }
 // src/code-practice-core.ts
 /** The most a line seen in the Code panel can score. */
@@ -70843,7 +70900,8 @@ var newFilm = (block, title, start, id = `${Date.now().toString(36)}-${Math.rand
 	updatedAt: Date.now(),
 	start,
 	events: [],
-	done: false
+	done: false,
+	stopped: false
 });
 /** Whether there is anything to watch: more than a slip of the hand. */
 var worthKeeping = (film) => film.events.filter((e) => e.k === "edit").length >= 5 || film.events.some((e) => e.k === "say" && e.who === "learner");
@@ -71092,14 +71150,12 @@ function createFilmStore(factory = globalThis.indexedDB) {
 	};
 }
 // src/practice-film-view.ts
-/**
-* Game Film's panel in Type along (docs/game-film.md): turn recording on, pick a film, play it back in the editor with
-* the film coach's commentary, and read its evaluation. Type along (code-practice.ts) lends it the editor (`FilmHost`):
-* while a film plays the learner's own code is put aside, and it comes back when the film stops or they take over.
-*/
 var KINDS = {
+	intro: ["🎬", "The film begins"],
+	ahead: ["👀", "Watch for this"],
 	praise: ["👏", "Good move"],
 	mistake: ["⚠️", "Look at this"],
+	pause: ["⏳", "A pause"],
 	thinking: ["💭", "What you may have been thinking"],
 	tip: ["💡", "Tip"],
 	question: ["❓", "Your turn"]
@@ -71118,6 +71174,10 @@ var sleep$2 = (ms) => new Promise((res) => window.setTimeout(res, ms));
 /** The expert's review with each point at its time in the film. */
 function placeReview(r, told, upTo) {
 	const at = (n) => told[n - 1]?.t ?? 0;
+	const waited = (n) => {
+		const m = told[n - 1], before = told[n - 2]?.t ?? 0;
+		return m ? Math.max(before, m.from - Math.min(1500, (m.from - before) / 3)) : 0;
+	};
 	return {
 		at: Date.now(),
 		upTo,
@@ -71132,10 +71192,15 @@ function placeReview(r, told, upTo) {
 			...s,
 			t: at(moment)
 		})),
-		comments: r.comments.map(({ moment, ...c }) => ({
+		comments: [...r.opening ? [{
+			t: 0,
+			kind: "intro",
+			say: r.opening,
+			select: ""
+		}] : [], ...r.comments.map(({ moment, ...c }) => ({
 			...c,
-			t: at(moment)
-		}))
+			t: c.kind === "pause" || c.kind === "ahead" ? waited(moment) : at(moment)
+		}))].sort((a, b) => a.t - b.t)
 	};
 }
 function createFilmView(host, store) {
@@ -71143,6 +71208,12 @@ function createFilmView(host, store) {
 		className: cls,
 		textContent: text
 	});
+	/** The chat's own waiting dots. */
+	const dots = () => {
+		const d = make("div", "chat-loading");
+		d.append(make("span", ""), make("span", ""), make("span", ""));
+		return d;
+	};
 	const button = (text, title, cls = "") => {
 		const b = make("button", `cp-film-btn ${cls}`.trim(), text);
 		b.type = "button";
@@ -71182,9 +71253,11 @@ function createFilmView(host, store) {
 	const speed = button("1×", "Playing speed"), skip = button("Skip pauses", "Play long pauses short; off, the film keeps its real timing");
 	skip.setAttribute("aria-pressed", "false");
 	bar.append(restart, play, stop, track, time, speed, skip);
+	const nowLine = make("div", "cp-film-now");
+	nowLine.setAttribute("aria-live", "off");
 	const thread = make("div", "cp-film-thread");
 	thread.setAttribute("aria-live", "polite");
-	el.append(head, note, pickRow, bar, thread);
+	el.append(head, note, pickRow, bar, nowLine, thread);
 	let block = "", films = [], film = null;
 	let run = 0, state = "stopped";
 	let pos = 0, at = null, rate = 1, skipping = false;
@@ -71203,8 +71276,8 @@ function createFilmView(host, store) {
 		record.setAttribute("aria-label", record.title);
 		status.textContent = now ? `Recording · ${clock(filmLength(now))}` : on ? "Recording starts when you type" : "";
 		note.hidden = on && !!films.length;
-		note.textContent = on ? "Type as you always do. When the code is complete the coach goes over the film by itself, or ask for it any time. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed." : "Like a player watching the match with the coach: turn on recording, and your typing, pauses, corrections and chat with the coach are kept, with their timing. When you finish, the coach goes over it with you: what was hard, why, and what to do next. Off until you turn it on. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.";
-		pickRow.hidden = bar.hidden = !film;
+		note.textContent = on ? "Type as you always do, and stop the recording when you are done: the film opens, and if the code is complete the coach goes over it by itself. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed." : "Like a player watching the match with the coach: turn on recording, and your typing, pauses, corrections and chat with the coach are kept, with their timing. When you stop it, the coach goes over it with you: what was hard, why, and what to do next. Off until you turn it on. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.";
+		pickRow.hidden = bar.hidden = nowLine.hidden = !film;
 		el.classList.toggle("cp-film-none", !film);
 		if (!film) return;
 		const length = filmLength(film), busy = reviewing.has(film.id), stale = !!film.review && length > film.review.upTo + 1e3;
@@ -71247,7 +71320,8 @@ function createFilmView(host, store) {
 	function paintTime(pause = 0) {
 		const length = film ? filmLength(film) : 0;
 		seek.value = String(pos);
-		time.textContent = `${clock(pos)} / ${clock(length)}${pause ? ` · paused ${Math.round(pause / 1e3)} s here` : ""}`;
+		time.textContent = `${clock(pos)} / ${clock(length)}`;
+		nowLine.textContent = pause ? `⏳ You paused ${Math.round(pause / 1e3)} s here` : "";
 	}
 	function paintPick() {
 		pick.replaceChildren(...films.map((f) => {
@@ -71286,8 +71360,11 @@ function createFilmView(host, store) {
 		thread.replaceChildren();
 		if (!film) return;
 		const why = failed.get(film.id), r = film.review;
-		if (reviewing.has(film.id)) thread.append(make("div", "cp-film-wait", "The coach is watching your film. It takes a little while."));
-		else if (why) thread.append(make("div", "cp-film-wait failed", why));
+		if (reviewing.has(film.id)) {
+			const wait = make("div", "cp-film-wait");
+			wait.append(dots(), make("span", "", "The coach is watching your film. It takes a little while."));
+			thread.append(wait);
+		} else if (why) thread.append(make("div", "cp-film-wait failed", why));
 		if (!r) return;
 		const jump = (t) => {
 			const b = button(clock(t), "Watch this moment", "cp-film-at");
@@ -71321,11 +71398,11 @@ function createFilmView(host, store) {
 	}
 	async function review(f) {
 		if (reviewing.has(f.id)) return false;
-		const told = toldMoments(f), upTo = filmLength(f), at = film?.id;
+		const told = toldMoments(f), upTo = filmLength(f), open = film?.id;
 		if (!told.length) return false;
 		reviewing.add(f.id);
 		failed.delete(f.id);
-		if (at === f.id) {
+		if (open === f.id) {
 			paint();
 			showReview();
 		}
@@ -71352,6 +71429,7 @@ function createFilmView(host, store) {
 		if (film?.id === f.id) {
 			if (state === "stopped") {
 				pos = 0;
+				at = null;
 				said = /* @__PURE__ */ new Set();
 				showReview();
 			}
@@ -71418,7 +71496,7 @@ function createFilmView(host, store) {
 		state = "playing";
 		if (!at || pos >= filmLength(f)) place(pos >= filmLength(f) ? 0 : pos);
 		paint();
-		const length = filmLength(f), comments = f.review?.comments ?? [];
+		const length = filmLength(f);
 		host.show(at, false);
 		let last = performance.now();
 		while (true) {
@@ -71427,7 +71505,7 @@ function createFilmView(host, store) {
 			const now = performance.now();
 			let dt = (now - last) * rate;
 			last = now;
-			const next = f.events[at.i]?.t ?? length, ahead = comments.find((c) => !said.has(c)), stopAt = Math.min(next, ahead?.t ?? Infinity);
+			const next = f.events[at.i]?.t ?? length, ahead = (film?.id === f.id ? film : f).review?.comments.find((c) => !said.has(c) && c.t >= pos), stopAt = Math.min(next, ahead?.t ?? Infinity);
 			const gap = next - (f.events[at.i - 1]?.t ?? 0);
 			if (skipping && stopAt - pos > PAUSE_LEFT * rate) dt = Math.max(dt, stopAt - pos - PAUSE_LEFT * rate);
 			const due = ahead && ahead.t <= pos + dt ? ahead : null;
@@ -71470,6 +71548,13 @@ function createFilmView(host, store) {
 		thread.append(make("div", "cp-film-event cp-film-act", "End of the film. Your own code is back."));
 		thread.scrollTop = thread.scrollHeight;
 	}
+	/** Said with its words in view as they come. */
+	function speak(text, into, mine) {
+		const follow = window.setInterval(() => {
+			thread.scrollTop = thread.scrollHeight;
+		}, 200);
+		return host.say(text, into, mine).finally(() => clearInterval(follow));
+	}
 	/** The film stops for the coach: what it says, with the code it means lit; a question waits for the learner. */
 	async function comment(c, mine) {
 		const [icon, label] = KINDS[c.kind], body = make("div", `cp-film-comment ${c.kind}`), words = make("div", "");
@@ -71478,14 +71563,31 @@ function createFilmView(host, store) {
 		saying = c;
 		try {
 			host.light(c.select);
-			await host.say(c.say, words, mine);
-			if (c.kind === "question") await answered(c, body, mine);
+			await Promise.all([speak(c.say, words, mine), host.draw(c.draw ?? [])]);
+			for (const b of c.walk ?? []) {
+				if (!host.running(mine)) throw new Error("stopped");
+				const p = make("div", "cp-film-beat");
+				body.append(p);
+				thread.scrollTop = thread.scrollHeight;
+				host.light(b.select ?? "");
+				await Promise.all([speak(b.say, p, mine), host.draw(b.draw ?? [], b.keep)]);
+			}
+			if (c.kind === "question") {
+				await answered(c, body, mine);
+				if (c.onward) {
+					const p = make("div", "cp-film-beat");
+					body.append(p);
+					thread.scrollTop = thread.scrollHeight;
+					await speak(c.onward, p, mine);
+				}
+			}
 		} catch (e) {
 			msg.remove();
 			throw e;
 		} finally {
 			saying = null;
 			waiting = false;
+			host.draw([]);
 		}
 		thread.scrollTop = thread.scrollHeight;
 		await sleep$2(300);
@@ -71527,7 +71629,8 @@ function createFilmView(host, store) {
 		const f = film;
 		c.answer = answer.slice(0, 3e3);
 		body.append(Object.assign(make("div", "cp-film-said"), { textContent: `You: ${answer}` }));
-		const reply = make("div", "cp-film-reply", "…");
+		const reply = make("div", "cp-film-reply");
+		reply.append(dots());
 		body.append(reply);
 		thread.scrollTop = thread.scrollHeight;
 		const told = toldMoments(f).filter((m) => m.t <= c.t + 1);
@@ -71557,7 +71660,7 @@ function createFilmView(host, store) {
 			if (!host.running(mine)) throw new Error("stopped");
 		}
 		reply.textContent = "";
-		await host.say(text, reply, mine);
+		await speak(text, reply, mine);
 	}
 	function pause() {
 		if (state !== "playing") return;
@@ -71591,7 +71694,15 @@ function createFilmView(host, store) {
 		showReview();
 		paint();
 	});
-	seek.addEventListener("input", () => void goTo(Number(seek.value), false));
+	let goesOn = false;
+	seek.addEventListener("input", () => {
+		goesOn ||= state === "playing";
+		goTo(Number(seek.value), false);
+	});
+	seek.addEventListener("change", () => {
+		if (goesOn && state === "paused") playOn();
+		goesOn = false;
+	});
 	speed.addEventListener("click", () => {
 		rate = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length];
 		speed.textContent = `${rate === .5 ? "½" : rate}×`;
@@ -72639,7 +72750,7 @@ function filmReport(n) {
 			comments: r.comments.map((c) => ({
 				at: clock(c.t),
 				kind: c.kind,
-				say: c.say,
+				say: [c.say, ...(c.walk ?? []).map((b) => b.say)].join(" "),
 				...c.answer ? { learner_answered: c.answer } : {},
 				...c.reply ? { coach_replied: c.reply } : {}
 			}))
@@ -75074,6 +75185,21 @@ function setupCodePractice() {
 		sound: () => speakOn()
 	});
 	const canvas = createCodeCanvas({
+		stack,
+		rowAt: (k) => paint.children[k],
+		editor,
+		charWidth: () => {
+			measure();
+			return charWidth;
+		},
+		text: () => input.value,
+		hand: {
+			trace: pointerTrace,
+			moveTo: pointerTo,
+			done: pointerDone
+		}
+	});
+	const filmCanvas = createCodeCanvas({
 		stack,
 		rowAt: (k) => paint.children[k],
 		editor,
@@ -78771,6 +78897,10 @@ function setupCodePractice() {
 			selectedTo = 0;
 			if (snippet) selectText(snippet);
 		},
+		draw(marks, keep = false) {
+			if (!keep) filmCanvas.clear();
+			return filmCanvas.play(marks.filter((m) => (!m.text || input.value.includes(m.text)) && (!m.to_text || input.value.includes(m.to_text))));
+		},
 		say: (text, into, run) => say(text, into, run),
 		about: async () => ({
 			...await whereFor(null),
@@ -78803,13 +78933,17 @@ function setupCodePractice() {
 		closed: () => void openFilmPanel(false)
 	}, filmStore);
 	report.after(film.el);
-	/** Recording turned off: the film ends there and is shown at once. With nothing worth one recorded, back to the coach's panel. */
+	/** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
+	*  With nothing worth a film recorded, back to the coach's panel. */
 	function stopRecording() {
 		const ended = recorder?.film;
 		if (ended) ended.stopped = true;
 		prefs.film = false;
 		savePrefs();
-		closeFilm().then(() => openFilmPanel(!!ended && worthKeeping(ended), ended?.id));
+		const kept = !!ended && worthKeeping(ended);
+		closeFilm().then(() => openFilmPanel(kept, ended?.id)).then(() => {
+			if (kept && ended.done && !soloOn()) film.review(ended);
+		});
 	}
 	function openFilmPanel(on, id) {
 		root.classList.toggle("cp-film-open", on);
@@ -78850,14 +78984,37 @@ function setupCodePractice() {
 		setModes("film", prefs.film && recorder ? [{
 			icon: "🔴",
 			label: "Recording film",
-			title: "Game Film: your Type along session is being recorded, in this browser. × turns recording off",
-			end: stopRecording
+			title: "Game Film: your Type along session is being recorded, in this browser. Press its dot or × to stop",
+			end: stopRecording,
+			dot: "Stop recording and open the film",
+			info: filmInfo,
+			press: () => {
+				if (!shownNow()) focusOnShown();
+				openFilmPanel(true, recorder?.film.id);
+			}
 		}] : []);
+	}
+	/** Told over the badge: the recording as it stands. */
+	function filmInfo() {
+		const f = recorder?.film;
+		if (!f) return ["Recording film"];
+		const mine = f.events.filter((e) => e.k === "edit" && !e.by), n = (k, what) => `${k} ${what}${k === 1 ? "" : "s"}`;
+		const asked = f.events.filter((e) => e.k === "say" && e.who === "learner").length;
+		return [
+			`🔴 Recording · ${clock(filmLength(f))}`,
+			`${f.title}${score ? ` · ${score.lines.filter((l) => l.similarity === 1).length} of ${score.lines.length} lines in place` : ""}${f.done ? " · complete" : ""}`,
+			[
+				`${n(mine.reduce((k, e) => k + e.ins.length, 0), "character")} typed`,
+				`${mine.reduce((k, e) => k + e.del, 0)} erased`,
+				asked ? `${n(asked, "message")} to the coach` : ""
+			].filter(Boolean).join(" · "),
+			"Click for the film panel; the dot stops it and opens the film."
+		];
 	}
 	function filmBlock() {
 		return current && key ? attemptKey(lessonId(), current.file.path, key) : "";
 	}
-	/** Reached a block: the film left unfinished there goes on, if the code is still as it left it. */
+	/** Reached a block: a film left there without being stopped goes on, if the code is still as it left it. */
 	async function openFilm() {
 		filmLast = input.value;
 		filmKey = key;
@@ -78865,13 +79022,13 @@ function setupCodePractice() {
 		filmWords = [];
 		film.setBlock(filmBlock());
 		paintFilm();
-		if (!prefs.film || !input.value.trim()) return;
+		if (!prefs.film) return;
 		const wanted = key, text = input.value;
 		filmOpening = true;
 		const last = (await filmStore.list(filmBlock()))[0];
 		filmOpening = false;
 		if (key !== wanted || recorder || !prefs.film) return;
-		if (last && !last.done && !last.stopped && filmText(last) === text) {
+		if (last?.stopped === false && filmText(last) === text) {
 			recorder = new FilmRecorder(last, () => performance.now());
 			recorder.act("Came back to it");
 			paintFilm();
@@ -78954,7 +79111,7 @@ function setupCodePractice() {
 		const now = recorder?.film;
 		if (now && worthKeeping(now)) await filmStore.put(now);
 	}
-	/** The recording ends here (another block, Reset, turned off): the next edit starts another. */
+	/** The recording ends here (turned off), or waits (another block). */
 	function closeFilm() {
 		const saved = saveFilm();
 		recorder = null;
@@ -78963,41 +79120,34 @@ function setupCodePractice() {
 		paintFilm();
 		return saved;
 	}
-	/** The code is complete: once the coach has had its last word, the film closes and is gone over. */
+	/** The code is complete. The film goes on until the learner stops it: they may still talk it over, or start again. */
 	function finishFilm() {
-		const done = recorder;
-		if (!done) return;
+		const now = recorder;
+		if (!now) return;
+		now.act("The code is complete");
+		now.film.done = true;
+		saveFilmSoon();
+		if (soloOn()) return;
 		window.setTimeout(() => {
-			if (recorder !== done || !worthKeeping(done.film)) return;
-			done.act("The code is complete");
-			done.film.done = true;
-			closeFilm().then(() => filmReady(done.film));
+			if (recorder !== now) return;
+			const body = el("div", "cp-assist cp-assist-close"), go = el("button", "cp-help-btn");
+			body.textContent = "The code is complete, and your game film is still recording. ";
+			go.type = "button";
+			go.textContent = "🎬 Stop and go over it with the coach";
+			go.addEventListener("click", () => {
+				if (recorder === now) stopRecording();
+				else openFilmPanel(true, now.film.id);
+			});
+			body.append(go);
+			message("assistant", body);
 		}, 2500);
-	}
-	async function filmReady(done) {
-		const at = key;
-		if (soloOn()) {
-			film.refresh();
-			return;
-		}
-		if (film.el.hidden) filmTool.classList.add("fresh");
-		film.refresh();
-		const reviewed = await film.review(done);
-		if (key !== at || !reviewed || !film.el.hidden) return;
-		filmTool.classList.add("fresh");
-		const body = el("div", "cp-assist cp-assist-close"), watch = el("button", "cp-help-btn");
-		body.textContent = "Your game film is ready. Shall we go over it together? ";
-		watch.type = "button";
-		watch.textContent = "🎬 Watch it with the coach";
-		watch.addEventListener("click", () => void openFilmPanel(true, done.id));
-		body.append(watch);
-		message("assistant", body);
 	}
 	/** The film is off the editor: the learner's own code is back, as they left it. */
 	function releaseFilm() {
 		if (!filmKept) return;
 		const { text, from, to } = filmKept;
 		filmKept = null;
+		filmCanvas.clear();
 		input.value = text;
 		input.setSelectionRange(from, to);
 		aiTag.textContent = "✦ AI";
@@ -79091,7 +79241,6 @@ function setupCodePractice() {
 			return;
 		}
 		disarmReset();
-		closeFilm();
 		hunt = null;
 		modesChanged();
 		clearTimeout(huntIdle);
@@ -79112,7 +79261,6 @@ function setupCodePractice() {
 		notes = /* @__PURE__ */ new Map();
 		reviewSeq++;
 		score = null;
-		filmLast = "";
 		micro.clear();
 		closeAnimations();
 		pendingCues.clear();

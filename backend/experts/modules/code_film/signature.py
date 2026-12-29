@@ -7,6 +7,8 @@ from __future__ import annotations
 import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.modules.code_assist.canvas import CanvasMark
+
 
 class FilmPoint(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -25,14 +27,34 @@ class FilmStruggle(BaseModel):
     tip: str = Field(default="", description="what to do about it, one or two sentences")
 
 
+DRAW = ("marks drawn over the code as you say it, a few at most, `line` numbered as the editor was at that moment and `text` always given, copied "
+        "from the code there; empty when words are enough")
+
+
+class FilmBeat(BaseModel):
+    """One step of a walk through the code while the film stands still."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    say: str = Field(description="said aloud: one or two short sentences")
+    select: str = Field(default="", description="a piece of the editor to light, copied character for character; empty when `draw` points at it")
+    draw: list[CanvasMark] = Field(default_factory=list, description=DRAW)
+    keep: bool = Field(default=False, description="true to leave the drawings of the step before on the code and add to them")
+
+
 class FilmComment(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     moment: int = Field(description="the number of the moment in `timeline` just after which you pause the film to say it")
-    kind: str = Field(description='"praise", "mistake", "thinking" (what they may have been thinking), "tip" or "question" (you ask the learner)')
+    kind: str = Field(description='"ahead" (what to watch for in the part they are about to write: said just before that moment, its first), "praise", "mistake", '
+                                  '"pause" (on the wait just before that moment: said while the film still waits, before they type), "thinking" (what they may have been thinking), "tip" or "question" (you ask the learner)')
     say: str = Field(description="said aloud over the paused film: one to three short sentences, to the learner as \"you\"")
     select: str = Field(default="", description="a piece of the editor to light while you say it, copied character for character from code that "
-                                                "is there right after that moment; empty for none")
+                                                "is there right after that moment (for a pause or an ahead: right before it); empty for none")
+    draw: list[CanvasMark] = Field(default_factory=list, description=DRAW)
+    walk: list[FilmBeat] = Field(default_factory=list, description="after `say`: two to five steps on the code itself, when a point needs showing and not only telling; else empty")
+    onward: str = Field(default="", description="with a question: one short sentence said once they have answered (or chose not to), as the film starts again: "
+                                                "it says that we go on, and what to watch for next. It must fit whatever they answered")
 
 
 class CodeFilmSig(dspy.Signature):
@@ -59,15 +81,37 @@ class CodeFilmSig(dspy.Signature):
     - `practice`: two to four things to do next, each concrete and small enough to do today (a part to type again from
       memory, a question to answer, a case to trace by hand).
 
-    `comments` are what you say as the film plays, in the order of the moments: it stops, you speak, it goes on. Six
-    to twelve for a normal session, fewer for a short one, spread over it and never two on one moment. Go for the
-    turning points: where they got stuck, the moment before a mistake, where it clicked, what they asked. Be an
-    active critic: say what is going on, what went wrong and what they may have been thinking, and what a stronger
-    move was. Where they talked to the coach, refer to what they asked and make it clearer than the answer they got.
+    `comments` are what you say as the film plays, in the order of the moments: it stops, you speak, it goes on. Comment
+    often, as a coach who has the player beside them does: on every long pause, every mistake (when it is made and,
+    in a few words, when it is put right), every line of the idea got right, every rewrite, every message to the
+    coach and every help taken. As a measure, about one for each fifteen to thirty seconds of film, up to forty, so
+    that no longer stretch goes by without a word; fewer only when little happens. Most are one or two short
+    sentences.
+    First split the session into its parts: each piece of the algorithm as they begin to write it (its setup, each loop or
+    branch with a job of its own, the result) and each return to an earlier piece to change it. Open EVERY part with an
+    "ahead" on its first moment, none left out: usually four to eight in a session. It says which part comes now and what
+    it is for, and what to watch closely in it. When something goes wrong in that part, its "ahead" says that a small
+    slip is coming and roughly where, so that they look for it, without telling what it is: the comment where it happens
+    does that. When it goes well, say what makes it good to watch.
+    An "ahead" and a "pause" are said before the typing of their moment is seen: speak of what is coming as still to come,
+    and in a "pause" only of the wait and the code already there, never of what they type next.
+    Say plainly which it is: right, and why that matters; wrong, what it would do on a small input, and
+    what a stronger move was; slow, what the wait suggests about what wasn't clear yet. Never the same remark twice.
+    Where they talked to the coach, refer to what they asked and make it clearer than the answer they got.
+    Show on the code what you talk about: `select` or `draw` in nearly every comment on code (a cross on what is wrong,
+    a check on what is right, a circle round a name, an arrow from a value to where it is used, a note with the value a
+    line gives). At the two to four moments that matter most for the understanding, stop longer and use `walk`: go
+    through the idea on the code as it stood then, step by step, with a small concrete input and its values in notes, so
+    that it is clear with the sound off. Check every value by running the code in your head.
     At least one of them, and at most three, is a "question": ask what they were thinking there, at a real choice,
     change of mind or pause, where you can't tell and saying it aloud would help them; the film waits for the
     answer. Say it as things
     stood then, and don't repeat the evaluation word for word.
+
+    You are also the host of this viewing. `opening` is the first thing heard, before the film moves: in one or two
+    sentences you greet them and say that you are going to go through their code together, and what is worth watching for.
+    After a question, `onward` takes them back into the film. Lead from one thing to the next in your own words, the way
+    someone presenting live does, never a set phrase.
 
     Speak plainly and warmly, straight to the point: no flattery, no filler. Backticks only briefly. Code can't be run
     here: never suggest running or testing it; they trace it by hand.
@@ -86,6 +130,7 @@ class CodeFilmSig(dspy.Signature):
     strengths: list[FilmPoint] = dspy.OutputField(desc="up to four things done well")
     struggles: list[FilmStruggle] = dspy.OutputField(desc="up to five difficulties, the most important first; may be empty")
     practice: list[str] = dspy.OutputField(desc="two to four things to do next")
+    opening: str = dspy.OutputField(desc="said as the host before the film starts: one or two sentences")
     comments: list[FilmComment] = dspy.OutputField(desc="what you say over the film, in the order of the moments")
 
 
