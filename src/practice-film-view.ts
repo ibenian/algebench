@@ -1,0 +1,328 @@
+/**
+ * Game Film's panel in Type along (docs/game-film.md): turn recording on, pick a film, play it back in the editor with
+ * the film coach's commentary, and read its evaluation. Type along (code-practice.ts) lends it the editor (`FilmHost`):
+ * while a film plays the learner's own code is put aside, and it comes back when the film stops or they take over.
+ */
+import { invokeExpert } from '/expert-client.js';
+import { renderMarkdown } from '/labels.js';
+import { clock, filmLength, filmStats, filmText, stateAt, step, timeline, toldMoments } from '/practice-film.js';
+import type { Film, FilmComment, FilmReview, FilmState, Moment } from '/practice-film.js';
+import type { FilmStore } from '/practice-film-store.js';
+
+export interface FilmHost {
+    /** The keyboard for the film: a run number, good until the learner (or another voice) takes it back; or why it can't have it. */
+    take(): number | string;
+    running(run: number): boolean;
+    /** Stop the coach's voice and hold the film where it is: the editor stays the film's. */
+    hold(): void;
+    /** The editor back to the learner, with their own code. */
+    release(): void;
+    /** The film's editor, painted; `ai`, the AI was typing. */
+    show(s: FilmState, ai: boolean): void;
+    /** Light a piece of the code on show; '' clears it. */
+    light(snippet: string): void;
+    /** Said (aloud when the speaker is on) as its words appear in `into`; throws when the run ends first. */
+    say(text: string, into: HTMLElement, run: number): Promise<void>;
+    /** What the expert is told of the code (language, reference, solutions). */
+    about(): Promise<Record<string, unknown>>;
+    /** Recording on or off, as the learner says. */
+    recordingOn(): boolean;
+    setRecording(on: boolean): void;
+    /** The film being recorded now, if any. */
+    recordingNow(): Film | null;
+    /** Everything recorded so far is saved. */
+    flush(): Promise<void>;
+    /** The film being recorded was deleted. */
+    forget(id: string): void;
+    closed(): void;
+}
+
+interface WireReview { headline: string; summary: string; practice: string[]; strengths: {point: string; moment: number}[];
+    struggles: {title: string; moment: number; what: string; why: string; tip: string}[]; comments: {moment: number; kind: FilmComment['kind']; say: string; select: string}[] }
+
+const KINDS: Record<FilmComment['kind'], [icon: string, label: string]> = {
+    praise: ['👏', 'Good move'], mistake: ['⚠️', 'Look at this'], thinking: ['💭', 'What you may have been thinking'], tip: ['💡', 'Tip'], question: ['❓', 'Your turn'],
+};
+const SPEEDS = [1, 2, 4, 0.5];
+/** With "Skip pauses" on, a pause plays for this long at most. */
+const PAUSE_LEFT = 1200;
+/** A pause longer than this is told on the bar as it goes by. */
+const PAUSE_TOLD = 4000;
+const sleep = (ms: number) => new Promise<void>(res => window.setTimeout(res, ms));
+
+/** The expert's review with each point at its time in the film. */
+export function placeReview(r: WireReview, told: readonly Moment[], upTo: number): FilmReview {
+    const at = (n: number) => told[n - 1]?.t ?? 0;
+    return {at: Date.now(), upTo, headline: r.headline, summary: r.summary, practice: r.practice,
+        strengths: r.strengths.map(s => ({point: s.point, t: at(s.moment)})),
+        struggles: r.struggles.map(({moment, ...s}) => ({...s, t: at(moment)})),
+        comments: r.comments.map(({moment, ...c}) => ({...c, t: at(moment)}))};
+}
+
+export function createFilmView(host: FilmHost, store: FilmStore) {
+    const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => Object.assign(document.createElement(tag), {className: cls, textContent: text});
+    const button = (text: string, title: string, cls = '') => { const b = make('button', `cp-film-btn ${cls}`.trim(), text);b.type = 'button';b.title = title;b.setAttribute('aria-label', title);return b; };
+    const md = (cls: string, text: string) => { const e = make('div', cls);e.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});return e; };
+
+    const el = make('section', 'cp-film');el.hidden = true;el.setAttribute('aria-label', 'Game Film');
+    const head = make('div', 'cp-film-head'), status = make('span', 'cp-film-status');status.setAttribute('role', 'status');
+    const record = button('', '', 'cp-film-record'), close = button('×', 'Close Game Film', 'cp-film-close');
+    head.append(make('span', 'cp-film-title', '🎬 Game Film'), status, record, close);
+    const note = make('div', 'cp-film-note');
+    const pickRow = make('div', 'cp-film-row'), pick = make('select', 'cp-film-pick'), reviewBtn = button('', '', 'cp-film-review'), del = button('Delete', 'Delete this film');
+    pick.setAttribute('aria-label', 'Film to watch');pickRow.append(pick, reviewBtn, del);
+    const bar = make('div', 'cp-film-row cp-film-bar');
+    const restart = button('⏮', 'Back to the start'), play = button('▶', 'Play', 'cp-film-play'), stop = button('⏹', 'Stop: your own code comes back');
+    const track = make('div', 'cp-film-track'), seek = make('input', 'cp-film-seek'), marks = make('div', 'cp-film-marks'), time = make('span', 'cp-film-time');
+    seek.type = 'range';seek.min = '0';seek.step = '100';seek.setAttribute('aria-label', 'Time in the film');track.append(seek, marks);
+    const speed = button('1×', 'Playing speed'), skip = button('Skip pauses', 'Play long pauses short; off, the film keeps its real timing');
+    skip.setAttribute('aria-pressed', 'false');
+    bar.append(restart, play, stop, track, time, speed, skip);
+    const thread = make('div', 'cp-film-thread');thread.setAttribute('aria-live', 'polite');
+    el.append(head, note, pickRow, bar, thread);
+
+    let block = '', films: Film[] = [], film: Film | null = null;
+    let run = 0, state: 'stopped' | 'playing' | 'paused' = 'stopped';
+    let pos = 0, at: FilmState | null = null, rate = 1, skipping = false;
+    /** The comments already said (or gone past) in this playing. */
+    let said = new Set<FilmComment>();
+    const reviewing = new Set<string>();
+    const failed = new Map<string, string>();
+
+    // ── The panel ──
+    function paint(): void {
+        const on = host.recordingOn(), now = host.recordingNow();
+        record.textContent = on ? '● Recording on' : 'Turn on recording';record.setAttribute('aria-pressed', String(on));
+        record.title = on ? 'Stop recording your sessions (films already made are kept)' : 'Record what you type here from now on, to watch it with the coach';
+        record.setAttribute('aria-label', record.title);
+        status.textContent = now ? `Recording · ${clock(filmLength(now))}` : on ? 'Recording starts when you type' : '';
+        note.hidden = on && !!films.length;
+        note.textContent = on ? 'Type as you always do. When the code is complete the coach goes over the film by itself, or ask for it any time. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.'
+            : 'Like a player watching the match with the coach: turn on recording, and your typing, pauses, corrections and chat with the coach are kept, with their timing. '
+                + 'When you finish, the coach goes over it with you: what was hard, why, and what to do next. Off until you turn it on. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.';
+        pickRow.hidden = bar.hidden = !film;el.classList.toggle('cp-film-none', !film);
+        if (!film) return;
+        const length = filmLength(film), busy = reviewing.has(film.id), stale = !!film.review && length > film.review.upTo + 1000;
+        reviewBtn.textContent = busy ? 'The coach is watching…' : film.review ? 'Review again' : '✦ Review with the coach';
+        reviewBtn.title = film.review && !stale ? 'Have the coach go over this film again' : 'The coach goes over the whole film: an evaluation, and commentary as it plays';
+        reviewBtn.disabled = busy;reviewBtn.classList.toggle('primary', !film.review || stale);
+        play.textContent = state === 'playing' ? '⏸' : '▶';play.title = state === 'playing' ? 'Pause' : state === 'paused' ? 'Go on' : 'Play the film in the editor';
+        play.setAttribute('aria-label', play.title);stop.disabled = state === 'stopped';
+        seek.max = String(Math.max(1, length));
+        marks.replaceChildren(...(film.review?.comments ?? []).map(c => {
+            const m = make('span', `cp-film-mark ${c.kind}`);m.style.left = `${100 * c.t / Math.max(1, length)}%`;m.title = KINDS[c.kind][1];return m;
+        }));
+        paintTime();
+    }
+    function paintTime(pause = 0): void {
+        const length = film ? filmLength(film) : 0;
+        seek.value = String(pos);time.textContent = `${clock(pos)} / ${clock(length)}${pause ? ` · paused ${Math.round(pause / 1000)} s here` : ''}`;
+    }
+    function paintPick(): void {
+        pick.replaceChildren(...films.map(f => {
+            const day = new Date(f.startedAt).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+            const o = make('option', '', `${day} · ${clock(filmLength(f))}${f.done ? ' · finished' : ''}${f.review ? ' · reviewed' : ''}`);o.value = f.id;return o;
+        }));
+        if (film) pick.value = film.id;
+    }
+    async function load(want?: string): Promise<void> {
+        const forBlock = block;
+        await host.flush();
+        const found = block ? await store.list(block) : [];
+        if (block !== forBlock) return;
+        // The one being recorded is the live one, not its copy.
+        const now = host.recordingNow();
+        films = found.map(f => now && f.id === now.id ? now : f);
+        const before = film;
+        film = films.find(f => f.id === (want ?? film?.id)) ?? films[0] ?? null;
+        if (film?.id !== before?.id) { pos = 0;at = null;said = new Set(); }
+        paintPick();paint();showReview();
+    }
+    /** The evaluation: what it says, each point with its time in the film, which goes there. */
+    function showReview(): void {
+        thread.replaceChildren();
+        if (!film) return;
+        const why = failed.get(film.id), r = film.review;
+        if (reviewing.has(film.id)) thread.append(make('div', 'cp-film-wait', 'The coach is watching your film. It takes a little while.'));
+        else if (why) thread.append(make('div', 'cp-film-wait failed', why));
+        if (!r) return;
+        const jump = (t: number) => { const b = button(clock(t), 'Watch this moment', 'cp-film-at');b.addEventListener('click', () => void goTo(Math.max(0, t - 6000), true));return b; };
+        const box = make('details', 'cp-film-eval');box.open = true;
+        const title = make('summary', '');title.append(md('cp-film-headline', r.headline || 'The coach\'s review'));
+        box.append(title, md('', r.summary));
+        const list = (name: string, items: HTMLElement[]) => { if (items.length) { const ul = make('ul', '');ul.append(...items);box.append(make('h4', '', name), ul); } };
+        const row = (t: number, ...parts: HTMLElement[]) => { const li = make('li', '');li.append(...(t ? [jump(t)] : []), ...parts);return li; };
+        list('What you did well', r.strengths.map(s => row(s.t, md('', s.point))));
+        list('Where it got hard', r.struggles.map(s => row(s.t, make('strong', '', s.title), md('', s.what), md('cp-film-why', s.why), md('cp-film-tip', s.tip))));
+        list('What to do next', r.practice.map(p => row(0, md('', p))));
+        const watch = button('▶ Watch it with the coach', 'Play the film from the start with the coach\'s commentary', 'primary');
+        watch.addEventListener('click', () => void goTo(0, true));
+        box.append(watch);thread.append(box);
+    }
+
+    // ── The review ──
+    async function review(f: Film): Promise<boolean> {
+        if (reviewing.has(f.id)) return false;
+        const told = toldMoments(f), upTo = filmLength(f), at = film?.id;
+        if (!told.length) return false;
+        reviewing.add(f.id);failed.delete(f.id);
+        if (at === f.id) { paint();showReview(); }
+        try {
+            const out = await invokeExpert('code_film', {...await host.about(), mode: 'review', title: f.title, typed: filmText(f), stats: filmStats(f), timeline: timeline(told), moments: told.length}) as {result?: WireReview; reason?: string};
+            if (out.result) { f.review = placeReview(out.result, told, upTo);await store.put(f); }
+            else failed.set(f.id, out.reason ?? 'The coach had nothing to say. Try again.');
+        } catch (e) { failed.set(f.id, (e as Error).message); }
+        reviewing.delete(f.id);
+        films = films.map(x => x.id === f.id ? f : x);
+        if (film?.id === f.id) film = f;
+        if (film?.id === f.id) { if (state === 'stopped') { pos = 0;said = new Set();showReview(); }paintPick();paint(); }
+        return !!f.review;
+    }
+
+    // ── Playing ──
+    const bubble = (role: 'user' | 'assistant', body: HTMLElement, cls = '') => {
+        const msg = make('div', `chat-msg ${role} cp-msg ${cls}`.trim());body.classList.add('msg-body');msg.append(body);
+        thread.append(msg);thread.scrollTop = thread.scrollHeight;return body;
+    };
+    /** The editor as at `t`, and what was said by then put aside. */
+    function place(t: number): void {
+        if (t < pos) clearPlayed();   // what was said later is still to come
+        pos = Math.max(0, Math.min(t, filmLength(film!)));at = stateAt(film!, pos);
+        // A comment on the very moment gone to is still to come; one at the start is never behind.
+        said = new Set((film!.review?.comments ?? []).filter(c => c.t < pos));
+        host.show(at, false);paintTime();
+    }
+    function begin(): boolean {
+        const got = host.take();
+        if (typeof got === 'string') { thread.append(make('div', 'cp-film-event cp-film-act', got));thread.scrollTop = thread.scrollHeight;return false; }
+        run = got;return true;
+    }
+    async function goTo(t: number, thenPlay: boolean): Promise<void> {
+        if (!film) return;
+        if (state === 'playing') { pause(); }
+        if (state === 'stopped') { await host.flush();if (!film || !begin()) return;clearPlayed(); }
+        state = 'paused';place(t);
+        if (thenPlay) void playOn();else paint();
+    }
+    function clearPlayed(): void { thread.querySelectorAll('.cp-film-played, .cp-film-event').forEach(n => n.remove());const box = thread.querySelector('details');if (box) box.open = false; }
+    async function playOn(): Promise<void> {
+        if (!film) return;
+        if (state === 'stopped') { await host.flush();if (!film || state !== 'stopped') return; }
+        if (!begin()) return;
+        const mine = run, f = film;
+        if (state === 'stopped') clearPlayed();
+        state = 'playing';
+        if (!at || pos >= filmLength(f)) place(pos >= filmLength(f) ? 0 : pos);
+        paint();
+        const length = filmLength(f), comments = f.review?.comments ?? [];
+        host.show(at!, false);
+        let last = performance.now();
+        while (true) {
+            await sleep(40);
+            if (!host.running(mine)) return;
+            const now = performance.now();let dt = (now - last) * rate;last = now;
+            const next = f.events[at!.i]?.t ?? length, ahead = comments.find(c => !said.has(c)), stopAt = Math.min(next, ahead?.t ?? Infinity);
+            const gap = next - (f.events[at!.i - 1]?.t ?? 0);
+            if (skipping && stopAt - pos > PAUSE_LEFT * rate) dt = Math.max(dt, stopAt - pos - PAUSE_LEFT * rate);
+            const due = ahead && ahead.t <= pos + dt ? ahead : null;
+            pos = Math.min(pos + dt, due?.t ?? length, length);
+            let ai = false, drew = false;
+            for (let e = f.events[at!.i]; e && e.t <= pos; e = f.events[at!.i]) {
+                at = step(at!, e);
+                if (e.k === 'edit') { ai = e.by === 'ai';drew = true; }
+                else if (e.k === 'caret') drew = true;
+                else if (e.k === 'say' && e.text.trim()) { const b = make('div', '');b.append(make('div', 'cp-film-when', `${e.who === 'learner' ? 'You' : 'The coach'} said then · ${clock(e.t)}`), md('', e.text));bubble(e.who === 'learner' ? 'user' : 'assistant', b, 'cp-film-event'); }
+                else if (e.k === 'act') { thread.append(make('div', 'cp-film-event cp-film-act', `${clock(e.t)} · ${e.what}`));thread.scrollTop = thread.scrollHeight; }
+                else if (e.k === 'away') thread.append(make('div', 'cp-film-event cp-film-act', `Away for ${clock(e.ms)}`));
+            }
+            if (drew) host.show(at!, ai);
+            paintTime(!skipping && gap > PAUSE_TOLD ? gap : 0);
+            if (due && pos >= due.t) {
+                try { await comment(due, mine); } catch (e) { if (host.running(mine)) throw e;return; }
+                said.add(due);last = performance.now();
+                if (!host.running(mine)) return;
+                host.light('');host.show(at!, false);
+                continue;
+            }
+            if (pos >= length) break;
+        }
+        stopPlaying();
+        thread.append(make('div', 'cp-film-event cp-film-act', 'End of the film. Your own code is back.'));thread.scrollTop = thread.scrollHeight;
+    }
+    /** The film stops for the coach: what it says, with the code it means lit; a question waits for the learner. */
+    async function comment(c: FilmComment, mine: number): Promise<void> {
+        const [icon, label] = KINDS[c.kind], body = make('div', `cp-film-comment ${c.kind}`), words = make('div', '');
+        body.append(make('div', 'cp-film-when', `${icon} ${label} · ${clock(c.t)}`), words);
+        const msg = bubble('assistant', body, 'cp-film-played').parentElement!;
+        try {
+            host.light(c.select);
+            await host.say(c.say, words, mine);
+            if (c.kind === 'question') await answered(c, body, mine);
+        } catch (e) { msg.remove();throw e; }   // paused partway: said again from its start
+        thread.scrollTop = thread.scrollHeight;
+        await sleep(300);
+    }
+    async function answered(c: FilmComment, body: HTMLElement, mine: number): Promise<void> {
+        const box = make('div', 'cp-film-answer'), input = make('textarea', ''), send = button('Send', 'Tell the coach', 'primary'), pass = button('Go on', 'Go on without answering');
+        input.rows = 2;input.placeholder = 'What were you thinking here?';input.setAttribute('aria-label', input.placeholder);input.value = c.answer ?? '';
+        box.append(input, send, pass);body.append(box);thread.scrollTop = thread.scrollHeight;input.focus({preventScroll: true});
+        let go: 'send' | 'pass' | null = null;
+        send.addEventListener('click', () => { if (input.value.trim()) go = 'send'; });pass.addEventListener('click', () => { go = 'pass'; });
+        input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault();if (input.value.trim()) go = 'send'; } });
+        while (!go) { await sleep(120);if (!host.running(mine)) throw new Error('stopped'); }
+        const answer = input.value.trim();box.remove();
+        if (go === 'pass' || !film) return;
+        const f = film;c.answer = answer.slice(0, 3000);
+        body.append(Object.assign(make('div', 'cp-film-said'), {textContent: `You: ${answer}`}));
+        const reply = make('div', 'cp-film-reply', '…');body.append(reply);thread.scrollTop = thread.scrollHeight;
+        const told = toldMoments(f).filter(m => m.t <= c.t + 1);
+        void store.put(f);
+        let text = '';
+        const asked = (async () => {
+            const out = await invokeExpert('code_film', {...await host.about(), mode: 'reply', title: f.title, typed: stateAt(f, c.t).text, timeline: timeline(told.slice(-40), 20_000), moments: Math.min(40, told.length), question: c.say, answer: c.answer}) as {result?: {reply: string}; reason?: string};
+            if (out.result) { c.reply = out.result.reply;void store.put(f); }
+            text = out.result?.reply ?? out.reason ?? 'Let\'s go on.';
+        })();
+        asked.catch((e: Error) => { text = e.message; });
+        // Paused or taken over meanwhile, the film doesn't wait for it; the reply is kept all the same.
+        while (!text) { await sleep(120);if (!host.running(mine)) throw new Error('stopped'); }
+        reply.textContent = '';await host.say(text, reply, mine);
+    }
+    function pause(): void { if (state !== 'playing') return;state = 'paused';host.hold();paint(); }
+    /** The film is off the editor (stopped, ended, or the learner took over): where it stood is kept for Play. */
+    function stopped(): void { if (state === 'stopped') return;state = 'stopped';run = 0;paint(); }
+    function stopPlaying(): void { if (state !== 'stopped') { host.release();stopped(); } }
+
+    play.addEventListener('click', () => { if (state === 'playing') pause();else void playOn(); });
+    restart.addEventListener('click', () => void goTo(0, state === 'playing'));
+    stop.addEventListener('click', () => { stopPlaying();pos = 0;at = null;said = new Set();showReview();paint(); });
+    seek.addEventListener('input', () => void goTo(Number(seek.value), false));
+    speed.addEventListener('click', () => { rate = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length]!;speed.textContent = `${rate === 0.5 ? '½' : rate}×`; });
+    skip.addEventListener('click', () => { skipping = !skipping;skip.setAttribute('aria-pressed', String(skipping)); });
+    pick.addEventListener('change', () => { stopPlaying();film = films.find(f => f.id === pick.value) ?? null;pos = 0;at = null;said = new Set();paint();showReview(); });
+    reviewBtn.addEventListener('click', () => { if (film) { stopPlaying();const f = film;void host.flush().then(() => review(f)); } });
+    record.addEventListener('click', () => { host.setRecording(!host.recordingOn());void load(); });
+    close.addEventListener('click', () => host.closed());
+    let armed = 0;
+    const disarm = () => { clearTimeout(armed);armed = 0;del.textContent = 'Delete'; };
+    del.addEventListener('blur', disarm);
+    del.addEventListener('click', () => {
+        if (!film) return;
+        if (!armed) { del.textContent = 'Sure? Delete';armed = window.setTimeout(disarm, 4000);return; }
+        disarm();stopPlaying();
+        const id = film.id;film = null;host.forget(id);
+        void store.remove(id).then(() => load());
+    });
+    window.setInterval(() => { if (!el.hidden && state === 'stopped' && host.recordingNow()) paint(); }, 1000);
+
+    return {
+        el,
+        /** The block the panel is about; its films are read when it is open. */
+        setBlock(key: string) { if (key === block) return;stopPlaying();block = key;film = null;films = [];pos = 0;at = null;thread.replaceChildren();if (!el.hidden) void load(); },
+        open(id?: string) { el.hidden = false;void load(id); },
+        close() { stopPlaying();el.hidden = true; },
+        /** The keyboard was taken back. */
+        stopped, review, refresh: () => { if (!el.hidden) void load(); },
+        get playing() { return state !== 'stopped'; },
+    };
+}

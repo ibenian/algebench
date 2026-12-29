@@ -27,7 +27,11 @@ import { saidLines } from '/said-lines.js';
 import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace, pointerTo, pointerDone, pointerMark } from '/presenter.js';
 import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
-import { createPracticeStore } from '/practice-store.js';
+import { attemptKey, createPracticeStore } from '/practice-store.js';
+import { FilmRecorder, filmText, newFilm, worthKeeping } from '/practice-film.js';
+import type { Film } from '/practice-film.js';
+import { createFilmStore } from '/practice-film-store.js';
+import { createFilmView } from '/practice-film-view.js';
 import { conceptsTaughtHere } from '/graph-explorer/knowledge-app.js';
 import { recordOutside } from '/notebook/ops.js';
 import { isQuizVerdict, VERDICT_SCORES } from '/notebook/progress.js';
@@ -201,7 +205,7 @@ function paintFold(b: HTMLButtonElement, folded: boolean, title: string) {
 export function setupCodePractice(): void {
     const doc = document.getElementById('tab-doc');
     if (!doc) return;
-    const prefs = loadJson<{allowAlternatives?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
+    const prefs = loadJson<{/** Game Film: the learner turned recording on. */ film?: boolean;allowAlternatives?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
         /** Visual Cue's presentation (never what is revealed): its tab, docked or not and how wide, and how much it shows. */
         visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode; recipeFolded?: boolean; structureFolded?: boolean}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
@@ -470,6 +474,9 @@ export function setupCodePractice(): void {
     /** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
     let deriving: {id: string; key: string; floor?: number} | null = null;   // floor: steps Code it has moved past
     let focused = false, setFocus: (on: boolean) => void = () => {};
+    /** Game Film: the recording of this block going on (null: off, or nothing typed yet), and, while a film plays in the
+     *  editor, the learner's own code, put aside. */
+    let recorder: FilmRecorder | null = null, filmKept: {text: string; from: number; to: number} | null = null;
     let wasHidden = true;   // root.hidden as last told to the Code panel
     // The Question tool put down (another block, Reset): set once it exists.
     let clearQuestion = () => {}, questionAnswered = () => {};
@@ -556,7 +563,7 @@ export function setupCodePractice(): void {
     /** The coach speaks: the speaker on, and only while Type along can be seen. */
     const speakOn = () => speakPressed() && shownNow();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
-    const savePrefs = () => saveJson(VIEW_KEY, {allowAlternatives: prefs.allowAlternatives, coach: coachPressed(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
+    const savePrefs = () => saveJson(VIEW_KEY, {film: prefs.film, allowAlternatives: prefs.allowAlternatives, coach: coachPressed(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
         reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
         visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
@@ -710,6 +717,7 @@ export function setupCodePractice(): void {
         stopAssist();
         if (hunt) { attempt = hunt.saved;hunt = null;modesChanged();clearTimeout(huntIdle);root.classList.remove('cp-hunting'); }
         reviewSeq++;greeting = '';freshOpen = false;
+        recorder?.leave('left this code');void saveFilm();
         if (spoken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         spoken = '';
     }
@@ -807,6 +815,7 @@ export function setupCodePractice(): void {
         if (next === key) return;
         if (key) hushCoach();
         session = '';paintSession();
+        void closeFilm();
         key = next;block = text;quiz = null;askedQuestions = [];coachShowed = false;series = null;pairing = false;modesChanged();pairSaid = '';turns = [];clearTimeout(pairIdle);
         // The block's sections, kept to it: the first may start above it (taking the imports).
         // (Its last line is the last with code: a section running on over the blank line after it still fits.)
@@ -824,6 +833,7 @@ export function setupCodePractice(): void {
             if (key !== wanted) return;
             attempt = found;input.disabled = false;
             input.value = attempt.text;score = null;   // another block: nothing to compare with
+            void openFilm();
             if (untouched) noteSession();   // the page opened (or reloaded) on code they had begun: they are still at it
             paintVisual();
             lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : '';
@@ -878,7 +888,8 @@ export function setupCodePractice(): void {
         });
     }
     function render(celebrate = true) {
-        if (!current) return;
+        if (!current || filmKept) return;   // a film's code is not the attempt's
+        filmTyped();
         paintDerivationProgress();
         // Emptying the editor is starting again, as Reset is: what was seen or written with help before goes too. Only
         // when it held code: lines seen before typing anything still count.
@@ -968,6 +979,7 @@ export function setupCodePractice(): void {
         }));
         chips.hidden = !shown.sections.length || open;
         const exact = shown.lines.filter(l => l.similarity === 1).length;
+        if (!open && !prose) recorder?.score(exact, shown.lines.length);
         // The score is the match from memory: a line seen in the Code panel counts half, so say how many were.
         const seen = shown.lines.filter(l => l.peeked).length, helped = shown.lines.filter(l => l.assisted).length, together = shown.lines.filter(l => l.paired).length;
         const written = input.value.split('\n').filter(l => l.trim()).length;
@@ -1008,7 +1020,7 @@ export function setupCodePractice(): void {
         const fresh = tokenText === input.value;
         paint.replaceChildren(...lines.map((text, j) => {
             const row = el('div', 'cp-line');
-            const t = shownScore?.typed[j];
+            const t = filmKept ? null : shownScore?.typed[j];
             if (t && !t.neutral) row.classList.add(t.exact ? 'exact' : t.reference != null ? 'fuzzy' : text.trim() ? 'miss' : '');
             row.textContent = text || ' ';
             if (fresh && text) paintTokens(row, lineTokens(tokens, j + 1));
@@ -1178,7 +1190,11 @@ export function setupCodePractice(): void {
             if (now - inView.get(line)! < PEEK_MS) continue;
             attempt.peeked.push(line);added = true;
         }
-        if (added) { persist();render(false); }
+        if (added) {
+            persist();render(false);
+            const lines = attempt.peeked.filter(l => !seen.has(l) && !done.has(l)).sort((a, b) => a - b).map(l => reference[l - current!.from]!.trim());
+            if (lines.length) recorder?.act(`Read in the Code panel, before typing it: ${lines.slice(0, 4).join(' ⏎ ')}${lines.length > 4 ? ` and ${lines.length - 4} more lines` : ''}`);
+        }
     }
     window.setInterval(watchPeeks, 500);
 
@@ -1264,6 +1280,7 @@ export function setupCodePractice(): void {
         report.append(msg);
         while (report.children.length > MAX_MESSAGES) report.firstElementChild!.remove();
         report.scrollTop = report.scrollHeight;
+        filmSaid(role, body);
         return msg;
     }
     function showReview(out: {result?: Review; reason?: string}, focus: CodeSection | null, carried = new Set<string>(), cast: readonly Participant[] = participants()) {
@@ -1559,6 +1576,7 @@ export function setupCodePractice(): void {
     function countFinished(review: number | null = null) {
         if (!score || attempt.counted) return;
         attempt.counted = true;persist();
+        finishFilm();
         void recordOutside('code', conceptsTaughtHere(), finishedScore(shownScore ?? score, review));
     }
     const pickTab = (t: 'code' | 'visual') => {
@@ -3847,6 +3865,7 @@ export function setupCodePractice(): void {
     let dropped = false;
     function stopAssist(drop = false) {
         if (!assisting) return;
+        releaseFilm();
         assisting = 0;dropped = drop;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);   // taking the keyboard back ends a quiz, and pairing
         root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
         if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
@@ -3926,7 +3945,8 @@ export function setupCodePractice(): void {
     // review on its way, anything being said), before the button does its own work. Pairing stays on, as when
     // another voice takes over: only the turn is cut.
     tools.addEventListener('click', e => {
-        if ((e.target as HTMLElement).closest('button')) silenceCoach();
+        const b = (e.target as HTMLElement).closest('button');
+        if (b && !(filmKept && b === speak)) silenceCoach();   // the speaker is the film's too: it only mutes it
     }, true);
     function silenceCoach() {
         clearTimeout(idle);reviewSeq++;
@@ -4013,6 +4033,183 @@ export function setupCodePractice(): void {
         pairWait();huntWait();
     });
     input.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) render(false); });
+
+    // ── Game Film (docs/game-film.md): with the learner's leave, the session is recorded, played back in the editor
+    // and gone over by the film coach. What is here lends it the editor; practice-film-view.ts is its panel. ──
+    const filmStore = createFilmStore();
+    let filmLast = '', filmKey = '', filmOpening = false, filmPasted = false, filmSave = 0;
+    /** The coach's latest words: they come as they are said, so the film takes them again as it is saved. */
+    let filmWords: {body: HTMLElement; set: (text: string) => void}[] = [];
+    const filmTool = tool('🎬 Film', 'Game Film: record your typing, then watch it with the coach, who goes over what was hard and why (off until you turn it on)');
+    filmTool.classList.add('cp-film-tool');filmTool.setAttribute('aria-pressed', 'false');
+    tools.insertBefore(filmTool, reset);
+    const film = createFilmView({
+        take() {
+            if (!current || input.disabled) return 'There is no code open to play the film in.';
+            if (!filmKept) {
+                if (hunt) return 'A bug hunt is on: end it first, then watch the film.';
+                if (quiz || series || quizAsking) return 'A question is waiting for your answer: answer it or end it first, then watch the film.';
+                if (comparing) closeCompare();
+                if (alternating) closeAlternatives();
+                if (assisting) stopAssist();
+                if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+                if (root.classList.contains('cp-code-folded')) foldCode(false);
+                if (visualTabBtn.getAttribute('aria-selected') === 'true') pickTab('code');
+                recorder?.leave('watching the film');
+                clearTimeout(idle);clearTimeout(pairIdle);clearTimeout(huntIdle);clearInterval(holdTimer);holdTimer = 0;held = null;reviewSeq++;
+                dropKept();clearSelection();micro.clear();
+                filmKept = {text: input.value, from: input.selectionStart, to: input.selectionEnd};
+                root.classList.add('cp-assisting', 'cp-film-on');canvas.setVisible(false);input.readOnly = true;takeBack.hidden = false;replaying = true;
+            }
+            return assisting = ++assistSeq;
+        },
+        running: run => assisting === run,
+        hold() { assisting = ++assistSeq;if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.(); },
+        release: () => stopAssist(),
+        show(s, ai) {
+            const lines = s.text.split('\n');
+            if (input.value !== s.text || !gutter.querySelector('.cp-film-n')) {
+                input.value = s.text;paintLines(lines);highlight();
+                gutter.replaceChildren(...lines.map((_, j) => { const row = el('div', 'cp-mark cp-film-n'), n = el('span', 'cp-n');n.textContent = String(j + 1);row.append(n);return row; }));
+            }
+            clearSelection();
+            if (s.b > s.a) drawRange(aiSelection, s.a, s.b, 'cp-ai-sel');
+            aiTag.textContent = ai ? '✦ AI' : '● You';
+            placeCaret(s.b);
+        },
+        light(snippet) { clearSelection();selectedTo = 0;if (snippet) selectText(snippet); },
+        say: (text, into, run) => say(text, into, run),
+        about: async () => ({...await whereFor(null), ...liveContext(), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})}),
+        recordingOn: () => !!prefs.film,
+        setRecording(on) {
+            prefs.film = on;savePrefs();
+            if (on) { filmLast = filmKept?.text ?? input.value;filmKey = key; } else void closeFilm();
+            paintFilm();
+        },
+        recordingNow: () => recorder?.film ?? null,
+        flush: () => saveFilm(),
+        forget(id) { if (recorder?.film.id === id) { recorder = null;filmWords = [];filmLast = filmKept?.text ?? input.value;paintFilm(); } },
+        closed: () => openFilmPanel(false),
+    }, filmStore);
+    report.after(film.el);
+    function openFilmPanel(on: boolean, id?: string) {
+        root.classList.toggle('cp-film-open', on);filmTool.setAttribute('aria-pressed', String(on));
+        if (on) { filmTool.classList.remove('fresh');film.setBlock(filmBlock());film.open(id); } else film.close();
+    }
+    filmTool.addEventListener('click', () => openFilmPanel(!!film.el.hidden));
+    /** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
+    function paintFilm() {
+        filmTool.classList.toggle('recording', !!prefs.film);
+        setModes('film', prefs.film && recorder ? [{icon: '🔴', label: 'Recording film', title: 'Game Film: your Type along session is being recorded, in this browser. × turns recording off',
+            end: () => { prefs.film = false;savePrefs();void closeFilm().then(film.refresh); }}] : []);
+    }
+    function filmBlock(): string { return current && key ? attemptKey(lessonId(), current.file.path, key) : ''; }
+    /** Reached a block: the film left unfinished there goes on, if the code is still as it left it. */
+    async function openFilm() {
+        filmLast = input.value;filmKey = key;recorder = null;filmWords = [];
+        film.setBlock(filmBlock());paintFilm();
+        if (!prefs.film || !input.value.trim()) return;
+        const wanted = key, text = input.value;
+        filmOpening = true;
+        const last = (await filmStore.list(filmBlock()))[0];
+        filmOpening = false;
+        if (key !== wanted || recorder || !prefs.film) return;
+        if (last && !last.done && filmText(last) === text) { recorder = new FilmRecorder(last, () => performance.now());recorder.act('Came back to it');paintFilm(); }
+        filmTyped();
+    }
+    /** The recording, started if it is on and there is something to record. */
+    function rolling(): FilmRecorder | null {
+        if (!prefs.film || hunt || filmKept || filmOpening || !current || filmKey !== key) return null;   // a planted bug's code is not theirs
+        if (!recorder) {
+            recorder = new FilmRecorder(newFilm(filmBlock(), blockFunction() || current.file.path.split('/').pop()!, filmLast), () => performance.now());
+            paintFilm();
+        }
+        return recorder;
+    }
+    /** The editor changed (render() is told of every change, whoever made it). */
+    function filmTyped() {
+        if (filmKey !== key || input.value === filmLast) return;
+        const pasted = filmPasted;filmPasted = false;
+        const r = rolling();
+        if (!r) return;
+        r.edit(input.value, assisting ? caretAt : input.selectionEnd, assisting ? 'ai' : pasted ? 'paste' : undefined);
+        filmLast = input.value;saveFilmSoon();
+    }
+    input.addEventListener('beforeinput', e => { filmPasted = e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop'; });
+    document.addEventListener('selectionchange', () => {
+        if (recorder && !filmKept && !assisting && document.activeElement === input && input.value === filmLast) recorder.caret(input.selectionStart, input.selectionEnd);
+    });
+    /** A message in the chat, its words taken again later: most come a word at a time. */
+    function filmSaid(role: 'user' | 'assistant', body: HTMLElement) {
+        if (!prefs.film || filmKept || (!recorder && role !== 'user')) return;
+        const r = rolling();
+        if (!r) return;
+        filmWords = [...filmWords.slice(-5), {body, set: r.say(role === 'user' ? 'learner' : 'coach', saidIn(body))}];
+        saveFilmSoon();
+    }
+    /** What a message says, without its buttons and choices. */
+    function saidIn(body: HTMLElement): string {
+        const copy = body.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll('button, .cp-help, .cp-quiz-controls, .cp-assist-note, .katex-html, textarea').forEach(n => n.remove());
+        copy.querySelectorAll('div, p, li').forEach(n => n.append('\n'));
+        return (copy.textContent ?? '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    }
+    // What is pressed around the code: hints, help, modes, folding, all by the name on the button.
+    root.addEventListener('click', e => {
+        const b = (e.target as HTMLElement).closest<HTMLElement>('button, [role="button"]');
+        if (!recorder || filmKept || !b || film.el.contains(b) || b === filmTool) return;
+        const name = (b.textContent?.trim() || b.getAttribute('aria-label') || b.title).replace(/\s+/g, ' ');
+        const pressed = b.getAttribute('aria-pressed');
+        if (name) { recorder.act(`Pressed “${name.slice(0, 80)}”${pressed ? ` (it was ${pressed === 'true' ? 'on' : 'off'})` : ''}`);saveFilmSoon(); }
+    }, true);
+    window.addEventListener('algebench:codehidden', e => { recorder?.act((e as CustomEvent<{hidden: boolean}>).detail.hidden ? 'Hid the reference code' : 'Showed the reference code'); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { recorder?.leave('another tab or app');void saveFilm(); } else if (!filmKept) recorder?.back(); });
+    window.addEventListener('pagehide', () => { void saveFilm(); });
+    function saveFilmSoon() { if (!filmSave) filmSave = window.setTimeout(() => void saveFilm(), 3000); }
+    async function saveFilm(): Promise<void> {
+        clearTimeout(filmSave);filmSave = 0;
+        for (const w of filmWords) w.set(saidIn(w.body));
+        const now = recorder?.film;
+        if (now && worthKeeping(now)) await filmStore.put(now);
+    }
+    /** The recording ends here (another block, Reset, turned off): the next edit starts another. */
+    function closeFilm(): Promise<void> {
+        const saved = saveFilm();
+        recorder = null;filmWords = [];filmLast = filmKept?.text ?? input.value;paintFilm();
+        return saved;
+    }
+    /** The code is complete: once the coach has had its last word, the film closes and is gone over. */
+    function finishFilm() {
+        const done = recorder;
+        if (!done) return;
+        window.setTimeout(() => {
+            if (recorder !== done || !worthKeeping(done.film)) return;
+            done.act('The code is complete');done.film.done = true;
+            void closeFilm().then(() => filmReady(done.film));
+        }, 2500);
+    }
+    async function filmReady(done: Film) {
+        const at = key;
+        if (soloOn()) { film.refresh();return; }   // only the live voice takes part: the coach is asked when wanted
+        if (film.el.hidden) filmTool.classList.add('fresh');
+        film.refresh();
+        const reviewed = await film.review(done);
+        if (key !== at || !reviewed || !film.el.hidden) return;
+        filmTool.classList.add('fresh');
+        const body = el('div', 'cp-assist cp-assist-close'), watch = el('button', 'cp-help-btn');
+        body.textContent = 'Your game film is ready. Shall we go over it together? ';
+        watch.type = 'button';watch.textContent = '🎬 Watch it with the coach';watch.addEventListener('click', () => openFilmPanel(true, done.id));
+        body.append(watch);message('assistant', body);
+    }
+    /** The film is off the editor: the learner's own code is back, as they left it. */
+    function releaseFilm() {
+        if (!filmKept) return;
+        const {text, from, to} = filmKept;filmKept = null;
+        input.value = text;input.setSelectionRange(from, to);aiTag.textContent = '✦ AI';
+        replaying = false;turnWords = [];root.classList.remove('cp-film-on');canvas.setVisible(canvasOn());
+        render(false);highlight();film.stopped();
+    }
+    paintFilm();
     input.addEventListener('click', () => render(false));
     // Typing, or moving the caret with keys (Enter, arrows, Page Down, Home and End), keeps it in view.
     input.addEventListener('input', followCaret);
@@ -4075,6 +4272,7 @@ export function setupCodePractice(): void {
             return;
         }
         disarmReset();
+        void closeFilm();
         hunt = null;modesChanged();clearTimeout(huntIdle);root.classList.remove('cp-hunting');   // a bug hunt goes with the code it was in
         // Starting afresh ends Help me too: the assistant stops, and its work goes with the rest (a question too).
         stopAssist(true);quiz = null;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);
@@ -4082,7 +4280,7 @@ export function setupCodePractice(): void {
         // Visual Cue starts over too: a review still on its way is dropped (it would reveal its cues on the fresh
         // attempt), and the score goes with the code, so a completed one no longer shows the whole diagram.
         reviewSeq++;score = null;
-        micro.clear();closeAnimations();pendingCues.clear();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();noteSession();render(false);paintVisual();canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
+        filmLast = '';micro.clear();closeAnimations();pendingCues.clear();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();noteSession();render(false);paintVisual();canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
         if (hintsOn()) void review(false);
     });
     // The editor's font size, one for each mode: A− and A+ on its header, the size between them back to the default.

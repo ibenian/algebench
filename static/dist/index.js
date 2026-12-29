@@ -26740,7 +26740,7 @@ var SEQ_FRAGMENTS = [
 	"break",
 	"critical"
 ];
-var KINDS$2 = [
+var KINDS$3 = [
 	"value",
 	"text",
 	"box",
@@ -27347,7 +27347,7 @@ var Builder = class {
 			return null;
 		}
 		const kind = raw.kind;
-		if (!KINDS$2.includes(kind)) {
+		if (!KINDS$3.includes(kind)) {
 			this.problems.push(`${where}: unknown kind ${JSON.stringify(raw.kind)}`);
 			return null;
 		}
@@ -33353,9 +33353,9 @@ var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-
 * Per browser, as the other stores are: a private window or cleared site data starts empty, and a browser that
 * refuses IndexedDB makes every call reject (pinning then does nothing).
 */
-var DB_NAME$8 = "algebench-illustrations";
+var DB_NAME$9 = "algebench-illustrations";
 var DB_VERSION$8 = 1;
-var STORE$7 = "pinned";
+var STORE$8 = "pinned";
 var illustrationWhere = (at) => `${at.lesson}|${at.path}`;
 /** A pin's key from what the diagram draws (FNV-1a over its JSON, without its own id): pinned again, it is the same
 *  pin. The key names the record; the diagram's `id` names the illustration wherever it is kept. */
@@ -33369,13 +33369,13 @@ function illustrationIdOf(diagram) {
 }
 /** Pins changed (saved or deleted): lists refresh. */
 var PINNED_ILLUSTRATIONS_EVENT = "algebench:pinnedillustrations";
-function promised$8(req) {
+function promised$9(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$8(tx) {
+function done$9(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -33396,12 +33396,12 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$8, DB_VERSION$8);
+			const req = factory.open(DB_NAME$9, DB_VERSION$8);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$7)) d.createObjectStore(STORE$7, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$8)) d.createObjectStore(STORE$8, { keyPath: "id" }).createIndex("where", "where");
 			};
-			return promised$8(req);
+			return promised$9(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -33419,24 +33419,24 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).index("where").getAll(illustrationWhere(at)))).filter(usable$3).map(named$2).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).index("where").getAll(illustrationWhere(at)))).filter(usable$3).map(named$2).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async all() {
-			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).getAll())).filter(usable$3).map(named$2);
+			return (await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).getAll())).filter(usable$3).map(named$2);
 		},
 		async get(id) {
-			const r = await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).get(id));
+			const r = await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).get(id));
 			return usable$3(r) ? named$2(r) : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$7, "readwrite");
-			tx.objectStore(STORE$7).put(rec);
-			await done$8(tx);
+			const tx = (await conn()).transaction(STORE$8, "readwrite");
+			tx.objectStore(STORE$8).put(rec);
+			await done$9(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$7, "readwrite");
-			tx.objectStore(STORE$7).delete(id);
-			await done$8(tx);
+			const tx = (await conn()).transaction(STORE$8, "readwrite");
+			tx.objectStore(STORE$8).delete(id);
+			await done$9(tx);
 		}
 	};
 }
@@ -33633,9 +33633,9 @@ function pinnedIllustrationsButton(at, open) {
 	};
 }
 // src/structure/animation-store.ts
-var DB_NAME$7 = "algebench-animations";
+var DB_NAME$8 = "algebench-animations";
 var DB_VERSION$7 = 2;
-var STORE$6 = "pinned";
+var STORE$7 = "pinned";
 var SUGGESTIONS = "suggestions";
 var whereOf = (at) => `${at.lesson}|${at.place}`;
 /** A pin's key from the animation itself (FNV-1a over its JSON, without its own id): the same animation, pinned again from wherever it is
@@ -33648,13 +33648,13 @@ function pinIdOf(animation) {
 	}
 	return `anim-c${h.toString(36)}`;
 }
-function promised$7(req) {
+function promised$8(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$7(tx) {
+function done$8(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -33675,13 +33675,13 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$7, DB_VERSION$7);
+			const req = factory.open(DB_NAME$8, DB_VERSION$7);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$6)) d.createObjectStore(STORE$6, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$7)) d.createObjectStore(STORE$7, { keyPath: "id" }).createIndex("where", "where");
 				if (!d.objectStoreNames.contains(SUGGESTIONS)) d.createObjectStore(SUGGESTIONS, { keyPath: "key" });
 			};
-			return promised$7(req);
+			return promised$8(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -33699,36 +33699,36 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).index("where").getAll(whereOf(at)))).filter(usable$2).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).index("where").getAll(whereOf(at)))).filter(usable$2).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async all() {
-			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).getAll())).filter(usable$2).map(named$1);
+			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).getAll())).filter(usable$2).map(named$1);
 		},
 		async listLesson(lesson) {
-			return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).getAll())).filter(usable$2).filter((r) => r.lesson === lesson).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).getAll())).filter(usable$2).filter((r) => r.lesson === lesson).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async get(id) {
-			const r = await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).get(id));
+			const r = await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).get(id));
 			return usable$2(r) ? named$1(r) : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$6, "readwrite");
-			tx.objectStore(STORE$6).put(rec);
-			await done$7(tx);
+			const tx = (await conn()).transaction(STORE$7, "readwrite");
+			tx.objectStore(STORE$7).put(rec);
+			await done$8(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$6, "readwrite");
-			tx.objectStore(STORE$6).delete(id);
-			await done$7(tx);
+			const tx = (await conn()).transaction(STORE$7, "readwrite");
+			tx.objectStore(STORE$7).delete(id);
+			await done$8(tx);
 		},
 		async suggestions(key) {
-			const r = await promised$7((await conn()).transaction(SUGGESTIONS, "readonly").objectStore(SUGGESTIONS).get(key));
+			const r = await promised$8((await conn()).transaction(SUGGESTIONS, "readonly").objectStore(SUGGESTIONS).get(key));
 			return r && r.key === key && Array.isArray(r.suggestions) && r.suggestions.length ? r : null;
 		},
 		async saveSuggestions(rec) {
 			const tx = (await conn()).transaction(SUGGESTIONS, "readwrite");
 			tx.objectStore(SUGGESTIONS).put(rec);
-			await done$7(tx);
+			await done$8(tx);
 		}
 	};
 }
@@ -35305,7 +35305,7 @@ function keyPositions(plan) {
 var ID = /^[A-Za-z_][\w-]{0,39}$/;
 /** Every kind of the diagram language can be drawn in an animation; those without operations of their own (a box, a
 *  group) change by set_values and are pointed at by the attention actions (highlight, compare, note, show, hide). */
-var KINDS$1 = new Set(KINDS$2);
+var KINDS$2 = new Set(KINDS$3);
 /** A model's text as drawn: shapes show plain text (and `$…$` TeX), so Markdown escapes it writes out of habit
 *  (`sol\\_duvar`, `a \\* b`) lose their backslash. Inside `$…$` they stay: `\\_` is TeX there. */
 function plainText(s) {
@@ -35361,7 +35361,7 @@ function animationFromExpert(out, source, code) {
 		const base = sh.reuse ? sourceShape(source, sh.reuse) : spec;
 		if (sh.reuse && !base) problems.push(`${where}: no shape "${sh.reuse}" in the lesson's diagram to reuse`);
 		const kind = base ? String(base.kind) : sh.kind;
-		if (!KINDS$1.has(kind)) {
+		if (!KINDS$2.has(kind)) {
 			problems.push(`${where}: unknown kind "${sh.kind}"`);
 			continue;
 		}
@@ -39620,22 +39620,22 @@ function truthOf(value) {
 	return null;
 }
 // src/watch-store.ts
-var DB_NAME$6 = "algebench-watches";
+var DB_NAME$7 = "algebench-watches";
 var DB_VERSION$6 = 1;
-var STORE$5 = "watches";
+var STORE$6 = "watches";
 var watchKey = (w) => [
 	w.lesson,
 	w.file,
 	w.line,
 	w.expr
 ].join("\0");
-function promised$6(req) {
+function promised$7(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$6(tx) {
+function done$7(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -39643,12 +39643,12 @@ function done$6(tx) {
 	});
 }
 function openDb$3(factory) {
-	const req = factory.open(DB_NAME$6, DB_VERSION$6);
+	const req = factory.open(DB_NAME$7, DB_VERSION$6);
 	req.onupgradeneeded = () => {
 		const db = req.result;
-		if (!db.objectStoreNames.contains(STORE$5)) db.createObjectStore(STORE$5, { keyPath: "key" }).createIndex("lesson", "lesson");
+		if (!db.objectStoreNames.contains(STORE$6)) db.createObjectStore(STORE$6, { keyPath: "key" }).createIndex("lesson", "lesson");
 	};
-	return promised$6(req);
+	return promised$7(req);
 }
 var valid = (w) => !!w && typeof w.lesson === "string" && typeof w.file === "string" && Number.isInteger(w.line) && typeof w.expr === "string";
 /** In memory, for a browser without IndexedDB: the watches last the session. */
@@ -39689,7 +39689,7 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	return {
 		async list(lesson) {
 			try {
-				return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
+				return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
 					lesson,
 					file,
 					line,
@@ -39701,22 +39701,22 @@ function createWatchStore(factory = globalThis.indexedDB) {
 		},
 		async add(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$5, "readwrite");
-				tx.objectStore(STORE$5).put({
+				const tx = (await conn()).transaction(STORE$6, "readwrite");
+				tx.objectStore(STORE$6).put({
 					...w,
 					key: watchKey(w),
 					addedAt: Date.now()
 				});
-				await done$6(tx);
+				await done$7(tx);
 			} catch {
 				await fallback.add(w);
 			}
 		},
 		async remove(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$5, "readwrite");
-				tx.objectStore(STORE$5).delete(watchKey(w));
-				await done$6(tx);
+				const tx = (await conn()).transaction(STORE$6, "readwrite");
+				tx.objectStore(STORE$6).delete(watchKey(w));
+				await done$7(tx);
 			} catch {
 				await fallback.remove(w);
 			}
@@ -39724,9 +39724,9 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	};
 }
 // src/pseudocode-store.ts
-var DB_NAME$5 = "algebench-pseudocode";
+var DB_NAME$6 = "algebench-pseudocode";
 var DB_VERSION$5 = 1;
-var STORE$4 = "pinned";
+var STORE$5 = "pinned";
 var pseudocodeWhere = (at) => `${at.lesson}|${at.path}`;
 /** A source's identity (FNV-1a over its text, and its length). */
 function sourceKeyOf(source) {
@@ -39737,13 +39737,13 @@ function sourceKeyOf(source) {
 	}
 	return `${source.length}-${h.toString(36)}`;
 }
-function promised$5(req) {
+function promised$6(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$5(tx) {
+function done$6(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -39759,12 +39759,12 @@ function createPseudocodeStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$5, DB_VERSION$5);
+			const req = factory.open(DB_NAME$6, DB_VERSION$5);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$4)) d.createObjectStore(STORE$4, { keyPath: "where" });
+				if (!d.objectStoreNames.contains(STORE$5)) d.createObjectStore(STORE$5, { keyPath: "where" });
 			};
-			return promised$5(req);
+			return promised$6(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -39782,18 +39782,18 @@ function createPseudocodeStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async get(at) {
-			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(pseudocodeWhere(at)));
+			const r = await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).get(pseudocodeWhere(at)));
 			return usable$1(r) ? r : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			tx.objectStore(STORE$4).put(rec);
-			await done$5(tx);
+			const tx = (await conn()).transaction(STORE$5, "readwrite");
+			tx.objectStore(STORE$5).put(rec);
+			await done$6(tx);
 		},
 		async delete(at) {
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			tx.objectStore(STORE$4).delete(pseudocodeWhere(at));
-			await done$5(tx);
+			const tx = (await conn()).transaction(STORE$5, "readwrite");
+			tx.objectStore(STORE$5).delete(pseudocodeWhere(at));
+			await done$6(tx);
 		}
 	};
 }
@@ -44393,7 +44393,7 @@ function setupCodePanel() {
 	refresh();
 }
 // src/step-preview.ts
-var KINDS = [{
+var KINDS$1 = [{
 	kind: "recipe",
 	icon: RECIPE_ICON,
 	name: "Algorithm Recipe"
@@ -44408,7 +44408,7 @@ var KINDS = [{
 * the same code would repeat the pictures.
 */
 function stepPreviews(spec, sceneIdx, stepIdx) {
-	return KINDS.filter((k) => previewDiagram(spec, sceneIdx, stepIdx, k.kind)).map((k) => k.kind);
+	return KINDS$1.filter((k) => previewDiagram(spec, sceneIdx, stepIdx, k.kind)).map((k) => k.kind);
 }
 var card = null;
 var hideTimer = 0;
@@ -44568,7 +44568,7 @@ function stepPreviewIcons(spec, sceneIdx, stepIdx, navigate) {
 	if (!kinds.length) return null;
 	const wrap = document.createElement("span");
 	wrap.className = "tree-step-previews";
-	for (const k of KINDS.filter((x) => kinds.includes(x.kind))) {
+	for (const k of KINDS$1.filter((x) => kinds.includes(x.kind))) {
 		const b = document.createElement("button");
 		b.type = "button";
 		b.className = `tree-step-preview tree-step-preview-${k.kind}`;
@@ -49220,7 +49220,7 @@ function visibleRect(el) {
 			y1 = Math.min(y1, top + a.clientHeight);
 		}
 	}
-	return uncovered(cut(r, x0, y0, x1, y1), el);
+	return uncovered(cut$1(r, x0, y0, x1, y1), el);
 }
 /** The presenter's own layers (its notes, its drawings): what it puts over a thing doesn't hide that thing. */
 var OWN_LAYERS = "#ai-scratchpad, .ai-drawing";
@@ -49257,7 +49257,7 @@ function containsFixed(cs) {
 }
 /** What is left of `r` cut to x0..x1, y0..y1: none if nothing is, but a flat line (no width, or no height) keeps none of
 *  that size and still counts while it is inside. */
-function cut(r, x0, y0, x1, y1) {
+function cut$1(r, x0, y0, x1, y1) {
 	const across = r.width ? x1 > x0 : x1 >= x0, down = r.height ? y1 > y0 : y1 >= y0;
 	return across && down ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
 }
@@ -49268,7 +49268,7 @@ function seenWithin(rect, container) {
 	if (!rect) return null;
 	const box = visibleRect(container);
 	if (!box) return null;
-	return uncovered(cut(rect, Math.max(rect.left, box.left), Math.max(rect.top, box.top), Math.min(rect.right, box.right), Math.min(rect.bottom, box.bottom)), container);
+	return uncovered(cut$1(rect, Math.max(rect.left, box.left), Math.max(rect.top, box.top), Math.min(rect.right, box.right), Math.min(rect.bottom, box.bottom)), container);
 }
 /**
 * Scrolls the boxes round `from` (innermost first) so `rect` shows whole, with a margin, or as much of it as fits,
@@ -50316,7 +50316,7 @@ function paintPointer() {
 }
 /** The live voice's own presentation (below) catches up: strokes, typing and pauses take no time. */
 var hurry = false;
-var sleep$2 = (ms) => hurry ? Promise.resolve() : new Promise((res) => window.setTimeout(res, ms));
+var sleep$3 = (ms) => hurry ? Promise.resolve() : new Promise((res) => window.setTimeout(res, ms));
 var Stopped = class extends Error {};
 var run$2 = 0;
 var stopFetch = null;
@@ -50886,7 +50886,7 @@ async function dragSliderTo(f, r) {
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	await glide(from.x, from.y, r);
 	ensurePointer().classList.add("pressed");
-	await sleep$2(180);
+	await sleep$3(180);
 	const steps = Math.abs(f - s.value), dir = Math.sign(f - s.value);
 	for (let k = 1; k <= steps; k++) {
 		alive(r);
@@ -50894,9 +50894,9 @@ async function dragSliderTo(f, r) {
 		await glide(p.x, p.y, r, Math.max(40, Math.min(160, 900 / steps)));
 		setSliderValue(s.id, v);
 	}
-	await sleep$2(160);
+	await sleep$3(160);
 	ensurePointer().classList.remove("pressed");
-	await sleep$2(350);
+	await sleep$3(350);
 }
 var notes = [];
 /**
@@ -51198,7 +51198,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 			const ch = text[k - 1];
 			if (ch === "$" || ch === "`") continue;
 			alive(r);
-			await sleep$2(keyDelay(prev, ch));
+			await sleep$3(keyDelay(prev, ch));
 			ink.innerHTML = inkHtml(text.slice(0, k));
 			prev = ch;
 		}
@@ -51212,7 +51212,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 		}
 		throw stop;
 	}
-	await sleep$2(250);
+	await sleep$3(250);
 	note.classList.add("set");
 	return note;
 }
@@ -51414,7 +51414,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 		svg.classList.add("drawn");
 		if (kind !== "line") {
 			svg.classList.add("headed");
-			await sleep$2(220);
+			await sleep$3(220);
 		}
 	} finally {
 		drawingArrow = false;
@@ -51904,7 +51904,7 @@ async function typeLabel(el, text, r) {
 	let prev = "\n", shown = "";
 	for (const ch of text) {
 		alive(r);
-		await sleep$2(keyDelay(prev, ch) * .45);
+		await sleep$3(keyDelay(prev, ch) * .45);
 		shown += ch;
 		el.innerHTML = inkHtml(shown);
 		prev = ch;
@@ -52351,7 +52351,7 @@ async function dragParamTo(id, value, r) {
 	const start = at(from);
 	await glide(start.x, start.y, r);
 	ensurePointer().classList.add("pressed");
-	await sleep$2(180);
+	await sleep$3(180);
 	const dur = Math.min(1800, 500 + Math.abs(to - from) / (s.max - s.min) * 1600), t0 = performance.now();
 	for (;;) {
 		alive(r);
@@ -52367,9 +52367,9 @@ async function dragParamTo(id, value, r) {
 		await new Promise((res) => requestAnimationFrame(res));
 	}
 	setSliderValue(id, to);
-	await sleep$2(160);
+	await sleep$3(160);
 	ensurePointer().classList.remove("pressed");
-	await sleep$2(300);
+	await sleep$3(300);
 }
 function speak$2(text, into, r, voice = null) {
 	return new Promise((res) => {
@@ -52740,7 +52740,7 @@ async function playBeats(steps, body, r, onBeat, cast = [], unsaid = false) {
 			sayInto = document.createElement("span");
 			line.append(speakerTag(speaker), sayInto);
 		}
-		const words = (!!beat.write || !!beat.board?.length ? sleep$2(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run$2 && !unsaid ? speak$2(beat.say, sayInto, r, voiceOf(speaker)) : void 0);
+		const words = (!!beat.write || !!beat.board?.length ? sleep$3(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run$2 && !unsaid ? speak$2(beat.say, sayInto, r, voiceOf(speaker)) : void 0);
 		if (steps[at + 1]?.say && !unsaid) window.algebenchPrepareSpeech?.(steps[at + 1].say, voiceOf(who(steps[at + 1])));
 		for (const t of beat.board ?? []) {
 			const n = noteByText.get(noteKey(t));
@@ -52789,7 +52789,7 @@ async function playBeats(steps, body, r, onBeat, cast = [], unsaid = false) {
 		if (beat.animate?.trim() && !unsaid) await animateBeat(beat, body, r, speaker);
 		said.push(attributed(beat.say, speaker) + shownBy(beat));
 		onBeat?.([...said]);
-		await sleep$2(250);
+		await sleep$3(250);
 	}
 	return said;
 }
@@ -52887,7 +52887,7 @@ var makes = 0;
 /** What a beat marks stays pointed at this long before the pointer goes (the mark stays until the next beat). */
 var LINGER_MS$1 = 2200;
 async function lingerShown() {
-	for (let t = 0; !hurry && t < LINGER_MS$1; t += 100) await sleep$2(100);
+	for (let t = 0; !hurry && t < LINGER_MS$1; t += 100) await sleep$3(100);
 }
 /** Have a presentation of `question` made, and show its first step. Throws what went wrong, in words. */
 async function ownPresentation(question, context = "", code = "off", structure = "off") {
@@ -53104,7 +53104,7 @@ function followAnimationCode() {
 				await draw(new DOMRect(x0, y0, x1 - x0, y1 - y0), "circle");
 			} else {
 				await pointerTo(rows[0].left + Math.min(rows[0].width, 160) / 2, rows[0].top + rows[0].height / 2);
-				await sleep$2(500);
+				await sleep$3(500);
 			}
 			if (live()) pointerDone();
 		}).finally(() => d.done());
@@ -53201,7 +53201,7 @@ async function animateBeat(beat, body, r, speaker, unsaid = false) {
 	animations.push(overlay);
 	await playAnimation(overlay, async (text, _who, next) => {
 		if (unsaid) {
-			await sleep$2(Math.max(1500, text.split(/\s+/).length * 260));
+			await sleep$3(Math.max(1500, text.split(/\s+/).length * 260));
 			return;
 		}
 		const line = document.createElement("p");
@@ -59154,7 +59154,7 @@ function createMasteryOverlay(deps) {
 	};
 }
 // src/notebook/store.ts
-var DB_NAME$4 = "algebench-notebook";
+var DB_NAME$5 = "algebench-notebook";
 var DB_VERSION$4 = 1;
 var NOTEBOOKS = "notebooks";
 var PROGRESS = "progress";
@@ -59172,13 +59172,13 @@ function onProgressSaved(fn) {
 		savedListeners.delete(fn);
 	};
 }
-function promised$4(req) {
+function promised$5(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$4(tx) {
+function done$5(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -59203,13 +59203,13 @@ function createNotebookStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$4, DB_VERSION$4);
+			const req = factory.open(DB_NAME$5, DB_VERSION$4);
 			req.onupgradeneeded = () => {
 				const d = req.result;
 				if (!d.objectStoreNames.contains(NOTEBOOKS)) d.createObjectStore(NOTEBOOKS, { keyPath: "id" }).createIndex("updatedAt", "updatedAt");
 				if (!d.objectStoreNames.contains(PROGRESS)) d.createObjectStore(PROGRESS, { keyPath: "concept" });
 			};
-			return promised$4(req).then((d) => {
+			return promised$5(req).then((d) => {
 				d.onversionchange = () => {
 					d.close();
 					db = null;
@@ -59226,12 +59226,12 @@ function createNotebookStore(factory = globalThis.indexedDB) {
 		return db;
 	};
 	const read = async (store, f) => {
-		return promised$4(f((await conn()).transaction(store, "readonly").objectStore(store)));
+		return promised$5(f((await conn()).transaction(store, "readonly").objectStore(store)));
 	};
 	const write = async (store, f) => {
 		const tx = (await conn()).transaction(store, "readwrite");
 		f(tx.objectStore(store));
-		return done$4(tx);
+		return done$5(tx);
 	};
 	return {
 		async list() {
@@ -62405,16 +62405,16 @@ function animationFocus(said) {
 	return `The walk-through the student just watched said: ${said.trim().slice(0, 6e3)}`;
 }
 // src/visual-store.ts
-var DB_NAME$3 = "algebench-visuals";
+var DB_NAME$4 = "algebench-visuals";
 var DB_VERSION$3 = 1;
-var STORE$3 = "visuals";
-function promised$3(req) {
+var STORE$4 = "visuals";
+function promised$4(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$3(tx) {
+function done$4(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -62430,11 +62430,11 @@ function createVisualStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$3, DB_VERSION$3);
+			const req = factory.open(DB_NAME$4, DB_VERSION$3);
 			req.onupgradeneeded = () => {
-				if (!req.result.objectStoreNames.contains(STORE$3)) req.result.createObjectStore(STORE$3, { keyPath: "id" });
+				if (!req.result.objectStoreNames.contains(STORE$4)) req.result.createObjectStore(STORE$4, { keyPath: "id" });
 			};
-			return promised$3(req);
+			return promised$4(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -62452,19 +62452,19 @@ function createVisualStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async get(id) {
-			const r = await promised$3((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(id));
+			const r = await promised$4((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
 			return usable(r) ? r : null;
 		},
 		async save(visual) {
-			const tx = (await conn()).transaction(STORE$3, "readwrite");
-			tx.objectStore(STORE$3).put(visual);
-			await done$3(tx);
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).put(visual);
+			await done$4(tx);
 		},
 		async delete(ids) {
 			if (!ids.length) return;
-			const tx = (await conn()).transaction(STORE$3, "readwrite");
-			for (const id of ids) tx.objectStore(STORE$3).delete(id);
-			await done$3(tx);
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			for (const id of ids) tx.objectStore(STORE$4).delete(id);
+			await done$4(tx);
 		}
 	};
 }
@@ -70597,21 +70597,21 @@ window.sendWelcomeMessage = sendWelcomeMessage;
 window.renderMemoryPopup = renderMemoryPopup;
 window.updateMemoryStatus = updateMemoryStatus;
 // src/practice-store.ts
-var DB_NAME$2 = "algebench-practice";
+var DB_NAME$3 = "algebench-practice";
 var DB_VERSION$2 = 1;
-var STORE$2 = "attempts";
+var STORE$3 = "attempts";
 var attemptKey = (lesson, file, block) => [
 	lesson,
 	file,
 	block
 ].join("\0");
-function promised$2(req) {
+function promised$3(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$2(tx) {
+function done$3(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -70619,12 +70619,12 @@ function done$2(tx) {
 	});
 }
 function openDb$2(factory) {
-	const req = factory.open(DB_NAME$2, DB_VERSION$2);
+	const req = factory.open(DB_NAME$3, DB_VERSION$2);
 	req.onupgradeneeded = () => {
 		const db = req.result;
-		if (!db.objectStoreNames.contains(STORE$2)) db.createObjectStore(STORE$2, { keyPath: "key" }).createIndex("lesson", "lesson");
+		if (!db.objectStoreNames.contains(STORE$3)) db.createObjectStore(STORE$3, { keyPath: "key" }).createIndex("lesson", "lesson");
 	};
-	return promised$2(req);
+	return promised$3(req);
 }
 /** In memory, for a browser without IndexedDB: attempts last the session. */
 function memoryStore() {
@@ -70666,15 +70666,15 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 	return {
 		async get(lesson, file, block) {
 			try {
-				return (await promised$2((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).get(attemptKey(lesson, file, block))))?.attempt ?? await fallback.get(lesson, file, block);
+				return (await promised$3((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(attemptKey(lesson, file, block))))?.attempt ?? await fallback.get(lesson, file, block);
 			} catch {
 				return fallback.get(lesson, file, block);
 			}
 		},
 		async put(lesson, file, block, attempt) {
 			try {
-				const tx = (await conn()).transaction(STORE$2, "readwrite");
-				tx.objectStore(STORE$2).put({
+				const tx = (await conn()).transaction(STORE$3, "readwrite");
+				tx.objectStore(STORE$3).put({
 					key: attemptKey(lesson, file, block),
 					lesson,
 					file,
@@ -70682,22 +70682,966 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 					attempt,
 					updatedAt: Date.now()
 				});
-				await done$2(tx);
+				await done$3(tx);
 			} catch {
 				await fallback.put(lesson, file, block, attempt);
 			}
 		},
 		async take(key) {
 			try {
-				const tx = (await conn()).transaction(STORE$2, "readwrite");
-				const store = tx.objectStore(STORE$2);
-				const row = await promised$2(store.get(key));
+				const tx = (await conn()).transaction(STORE$3, "readwrite");
+				const store = tx.objectStore(STORE$3);
+				const row = await promised$3(store.get(key));
 				if (row) store.delete(key);
-				await done$2(tx);
+				await done$3(tx);
 				return row?.attempt;
 			} catch {
 				return fallback.take(key);
 			}
+		}
+	};
+}
+/** A film stops growing here: hours of typing, or a page left with something changing on its own. */
+var MAX_EVENTS = 4e4;
+var MAX_SAID = 2e3;
+var filmLength = (film) => film.events.at(-1)?.t ?? 0;
+/** The single edit that takes `from` to `to`; `caret`, where it ended, tells a repeated letter's place apart. */
+function editOf(from, to, caret = to.length) {
+	if (from === to) return null;
+	const tailMax = Math.min(from.length, to.length, Math.max(0, to.length - caret));
+	let tail = 0;
+	while (tail < tailMax && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++;
+	let head = 0;
+	while (head < from.length - tail && head < to.length - tail && from[head] === to[head]) head++;
+	while (tail < from.length - head && tail < to.length - head && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++;
+	return {
+		at: head,
+		del: from.length - head - tail,
+		ins: to.slice(head, to.length - tail)
+	};
+}
+/** Records a film. `now` is a clock in ms (performance.now). */
+var FilmRecorder = class {
+	constructor(film, now) {
+		this.away = null;
+		this.exact = -1;
+		this.film = film;
+		this.now = now;
+		this.text = filmText(film);
+		this.clock = filmLength(film);
+		this.last = now();
+		for (const e of film.events) if (e.k === "score") this.exact = e.exact;
+	}
+	get full() {
+		return this.film.events.length >= MAX_EVENTS;
+	}
+	/** The film's time now, moving its clock on; away time is noted and left out. */
+	tick() {
+		const now = this.now(), gap = now - this.last;
+		this.last = now;
+		if (this.away) {
+			const ms = now - this.away.since, why = this.away.why;
+			this.away = null;
+			if (ms > 1e3) this.add({
+				t: this.clock,
+				k: "away",
+				ms: Math.round(ms),
+				why
+			});
+		} else if (gap > 3e5) this.add({
+			t: this.clock,
+			k: "away",
+			ms: Math.round(gap),
+			why: "nothing happened"
+		});
+		else this.clock += Math.max(0, gap);
+		return Math.round(this.clock);
+	}
+	add(e) {
+		if (this.full) return;
+		e.t = Math.round(e.t);
+		this.film.events.push(e);
+		this.film.updatedAt = Date.now();
+	}
+	/** The page is hidden, or the learner went elsewhere in the lesson: the clock stops until something happens again. */
+	leave(why) {
+		if (!this.away) {
+			this.tick();
+			this.away = {
+				since: this.last,
+				why
+			};
+		}
+	}
+	back() {
+		if (this.away) this.tick();
+	}
+	edit(text, caret, by) {
+		const e = editOf(this.text, text, caret);
+		if (!e || this.full) return;
+		this.text = text;
+		this.add({
+			t: this.tick(),
+			k: "edit",
+			...e,
+			...by ? { by } : {}
+		});
+	}
+	caret(a, b) {
+		const before = this.film.events.at(-1);
+		if (before?.k === "edit" && a === b && a === before.at + before.ins.length) return;
+		if (before?.k === "caret" && before.a === a && before.b === b) return;
+		const t = this.tick(), at = this.film.events.at(-1);
+		if (at?.k === "caret" && t - at.t < 80) {
+			at.a = a;
+			at.b = b;
+			return;
+		}
+		this.add({
+			t,
+			k: "caret",
+			a,
+			b
+		});
+	}
+	act(what) {
+		this.add({
+			t: this.tick(),
+			k: "act",
+			what: what.slice(0, 200)
+		});
+	}
+	/** A message; what it returns sets its words as they come (they are said, not there at once). */
+	say(who, text) {
+		const e = {
+			t: this.tick(),
+			k: "say",
+			who,
+			text: text.slice(0, MAX_SAID)
+		};
+		this.add(e);
+		return (now) => {
+			e.text = now.slice(0, MAX_SAID);
+		};
+	}
+	score(exact, of) {
+		if (exact === this.exact) return;
+		this.exact = exact;
+		this.add({
+			t: this.tick(),
+			k: "score",
+			exact,
+			of
+		});
+	}
+};
+var newFilm = (block, title, start, id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`) => ({
+	id,
+	block,
+	title,
+	startedAt: Date.now(),
+	updatedAt: Date.now(),
+	start,
+	events: [],
+	done: false
+});
+/** Whether there is anything to watch: more than a slip of the hand. */
+var worthKeeping = (film) => film.events.filter((e) => e.k === "edit").length >= 5 || film.events.some((e) => e.k === "say" && e.who === "learner");
+var startOf = (film) => ({
+	text: film.start,
+	a: film.start.length,
+	b: film.start.length,
+	i: 0
+});
+/** One event further. */
+function step(s, e) {
+	if (e.k === "edit") {
+		const at = e.at + e.ins.length;
+		return {
+			text: s.text.slice(0, e.at) + e.ins + s.text.slice(e.at + e.del),
+			a: at,
+			b: at,
+			i: s.i + 1
+		};
+	}
+	if (e.k === "caret") return {
+		...s,
+		a: Math.min(e.a, s.text.length),
+		b: Math.min(e.b, s.text.length),
+		i: s.i + 1
+	};
+	return {
+		...s,
+		i: s.i + 1
+	};
+}
+/** The editor `t` ms into the film. */
+function stateAt(film, t) {
+	let s = startOf(film);
+	for (const e of film.events) {
+		if (e.t > t) break;
+		s = step(s, e);
+	}
+	return s;
+}
+var filmText = (film) => stateAt(film, Infinity).text;
+/** A pause this long ends a stretch of typing. */
+var BURST_GAP = 2500;
+/** Pauses this long are told: long enough to be thinking, or stuck. */
+var TELL_PAUSE = 4e3;
+var clock = (ms) => {
+	const s = Math.max(0, Math.round(ms / 1e3));
+	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+var cut = (text, n) => text.length > n ? `${text.slice(0, n - 1)}…` : text;
+var flat = (text) => text.replace(/\s*\n\s*/g, " ⏎ ").trim();
+var lineAt = (text, at) => {
+	let n = 0;
+	for (let k = text.indexOf("\n"); k >= 0 && k < at; k = text.indexOf("\n", k + 1)) n++;
+	return n;
+};
+/** The lines changed between two editors, as a small diff numbered as each has them. */
+function changes(from, to) {
+	const a = from.split("\n"), b = to.split("\n"), out = [];
+	let i = 0, j = 0;
+	for (const [ki, kj] of [...commonLines(a, b), [a.length, b.length]]) {
+		for (; i < ki; i++) if (a[i].trim()) out.push(`- ${i + 1}: ${cut(a[i], 160)}`);
+		for (; j < kj; j++) if (b[j].trim()) out.push(`+ ${j + 1}: ${cut(b[j], 160)}`);
+		i = ki + 1;
+		j = kj + 1;
+	}
+	return out.length > 14 ? [...out.slice(0, 13), `(and ${out.length - 13} more lines)`] : out;
+}
+/**
+* The film as moments: each a stretch of typing on a line (what changed, what was typed and then erased), a message,
+* a button, time away; with the pause before it when it was long.
+*/
+function moments(film, perLine = true, gap = BURST_GAP) {
+	const out = [];
+	let s = startOf(film), burst = null, ended = 0;
+	const put = (from, t, text) => {
+		const pause = from - ended;
+		out.push({
+			from,
+			t,
+			text: `${pause >= TELL_PAUSE ? `(after a ${Math.round(pause / 1e3)} s pause) ` : ""}${text}`
+		});
+		ended = Math.max(ended, t);
+	};
+	const close = () => {
+		const b = burst;
+		burst = null;
+		if (!b) return;
+		const diff = changes(b.before, b.after), erased = b.erased.map((x) => flat(x.text)).filter((x) => x.length > 1).slice(0, 4).map((x) => `"${cut(x, 70)}"`);
+		const who = b.by === "ai" ? "The AI typed" : b.by === "paste" ? "Pasted" : "Typed";
+		const how = [`${b.typed} characters${b.t > b.from ? ` in ${Math.max(1, Math.round((b.t - b.from) / 1e3))} s` : ""}`, erased.length ? `erased ${erased.join(", ")}` : ""].filter(Boolean).join("; ");
+		put(b.from, b.t, `${who} ${how}${diff.length ? `\n${diff.map((l) => `    ${l}`).join("\n")}` : erased.length ? "\n    (nothing left of it)" : ""}${b.score ?? ""}`);
+	};
+	for (const e of film.events) {
+		const before = s;
+		s = step(s, e);
+		if (e.k === "caret") continue;
+		if (e.k !== "edit") {
+			if (e.k === "score") {
+				if (burst) burst.score = `\n    [${e.exact} of ${e.of} reference lines now in place]`;
+				continue;
+			}
+			close();
+			if (e.k === "say") {
+				if (e.text.trim()) put(e.t, e.t, `${e.who === "learner" ? "Learner to the coach" : "Coach"}: ${cut(flat(e.text), 400)}`);
+			} else if (e.k === "act") put(e.t, e.t, e.what);
+			else put(e.t, e.t, `Away for ${clock(e.ms)} (${e.why})`);
+			continue;
+		}
+		const by = e.by ?? "learner", line = lineAt(before.text, e.at);
+		if (burst && (e.t - burst.t > gap || burst.by !== by || perLine && by === "learner" && line !== burst.line)) close();
+		burst ??= {
+			from: e.t,
+			t: e.t,
+			before: before.text,
+			after: "",
+			line,
+			typed: 0,
+			by,
+			erased: []
+		};
+		burst.t = e.t;
+		burst.after = s.text;
+		burst.typed += e.ins.length;
+		if (e.del) {
+			const gone = before.text.slice(e.at, e.at + e.del), run = burst.erased.at(-1);
+			if (run && e.at + e.del === run.at) {
+				run.at = e.at;
+				run.text = gone + run.text;
+			} else if (run && e.at === run.at) run.text += gone;
+			else burst.erased.push({
+				at: e.at,
+				text: gone
+			});
+		}
+	}
+	close();
+	return out;
+}
+/** The moments as sent to the coach, never more than MAX_MOMENTS: a long film is told in longer stretches. */
+function toldMoments(film) {
+	let all = moments(film);
+	for (const [perLine, gap] of [
+		[true, 6e3],
+		[false, 1e4],
+		[false, 3e4]
+	]) {
+		if (all.length <= 240) return all;
+		all = moments(film, perLine, gap);
+	}
+	return all.length <= 240 ? all : [...all.slice(0, 120), ...all.slice(-120)];
+}
+/** The moments, numbered, as the text the coach reads. */
+function timeline(told, max = 6e4) {
+	const lines = told.map((m, k) => `#${k + 1} [${clock(m.from)}] ${m.text}`);
+	const text = lines.join("\n");
+	return text.length <= max ? text : lines.map((l) => cut(l, Math.max(40, Math.floor(max / lines.length) - 1))).join("\n");
+}
+/** The session in numbers, a line each. */
+function filmStats(film) {
+	const edits = film.events.filter((e) => e.k === "edit"), mine = edits.filter((e) => !e.by);
+	const typed = mine.reduce((n, e) => n + e.ins.length, 0), erased = mine.reduce((n, e) => n + e.del, 0);
+	const pauses = [];
+	let last = 0;
+	for (const e of film.events) {
+		if (e.t - last >= 5e3) pauses.push(e.t - last);
+		last = e.t;
+	}
+	const count = (k) => film.events.filter(k).length;
+	const away = film.events.reduce((n, e) => n + (e.k === "away" ? e.ms : 0), 0);
+	return [
+		`Length: ${clock(filmLength(film))}${away ? ` (and ${clock(away)} away)` : ""}; the code was ${film.done ? "finished" : "not finished"}`,
+		`Typed ${typed} characters, erased ${erased}${typed ? ` (${Math.round(100 * erased / typed)}%)` : ""}`,
+		`Pauses of 5 s or more: ${pauses.length}${pauses.length ? `, ${clock(pauses.reduce((a, b) => a + b, 0))} in all, the longest ${clock(Math.max(...pauses))}` : ""}`,
+		`Messages to the coach: ${count((e) => e.k === "say" && e.who === "learner")}`,
+		`Characters typed by the AI: ${edits.reduce((n, e) => n + (e.by === "ai" ? e.ins.length : 0), 0)}; pasted: ${edits.reduce((n, e) => n + (e.by === "paste" ? e.ins.length : 0), 0)}`
+	].join("\n");
+}
+// src/practice-film-store.ts
+var DB_NAME$2 = "algebench-film";
+var STORE$2 = "films";
+/** The films to let go: all but the latest FILMS_KEPT. */
+var outdated = (films) => [...films].sort((a, b) => b.startedAt - a.startedAt).slice(5);
+var promised$2 = (req) => new Promise((res, rej) => {
+	req.onsuccess = () => res(req.result);
+	req.onerror = () => rej(req.error);
+});
+var done$2 = (tx) => new Promise((res, rej) => {
+	tx.oncomplete = () => res();
+	tx.onerror = tx.onabort = () => rej(tx.error);
+});
+function createFilmStore(factory = globalThis.indexedDB) {
+	const memory = /* @__PURE__ */ new Map();
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("no IndexedDB"));
+		if (db) return db;
+		const req = factory.open(DB_NAME$2, 1);
+		req.onupgradeneeded = () => {
+			req.result.createObjectStore(STORE$2, { keyPath: "id" }).createIndex("block", "block");
+		};
+		return db = promised$2(req).then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+	};
+	const latest = (films) => films.sort((a, b) => b.startedAt - a.startedAt);
+	return {
+		async list(block) {
+			const here = [...memory.values()].filter((f) => f.block === block);
+			try {
+				const kept = await promised$2((await conn()).transaction(STORE$2, "readonly").objectStore(STORE$2).index("block").getAll(block));
+				return latest([...here, ...kept.filter((f) => !memory.has(f.id))]);
+			} catch {
+				return latest(here);
+			}
+		},
+		async put(film) {
+			try {
+				const tx = (await conn()).transaction(STORE$2, "readwrite"), store = tx.objectStore(STORE$2);
+				store.put(film);
+				for (const old of outdated(await promised$2(store.index("block").getAll(film.block)))) store.delete(old.id);
+				await done$2(tx);
+				memory.delete(film.id);
+			} catch {
+				memory.set(film.id, film);
+			}
+		},
+		async remove(id) {
+			memory.delete(id);
+			try {
+				const tx = (await conn()).transaction(STORE$2, "readwrite");
+				tx.objectStore(STORE$2).delete(id);
+				await done$2(tx);
+			} catch {}
+		}
+	};
+}
+// src/practice-film-view.ts
+/**
+* Game Film's panel in Type along (docs/game-film.md): turn recording on, pick a film, play it back in the editor with
+* the film coach's commentary, and read its evaluation. Type along (code-practice.ts) lends it the editor (`FilmHost`):
+* while a film plays the learner's own code is put aside, and it comes back when the film stops or they take over.
+*/
+var KINDS = {
+	praise: ["👏", "Good move"],
+	mistake: ["⚠️", "Look at this"],
+	thinking: ["💭", "What you may have been thinking"],
+	tip: ["💡", "Tip"],
+	question: ["❓", "Your turn"]
+};
+var SPEEDS = [
+	1,
+	2,
+	4,
+	.5
+];
+/** With "Skip pauses" on, a pause plays for this long at most. */
+var PAUSE_LEFT = 1200;
+/** A pause longer than this is told on the bar as it goes by. */
+var PAUSE_TOLD = 4e3;
+var sleep$2 = (ms) => new Promise((res) => window.setTimeout(res, ms));
+/** The expert's review with each point at its time in the film. */
+function placeReview(r, told, upTo) {
+	const at = (n) => told[n - 1]?.t ?? 0;
+	return {
+		at: Date.now(),
+		upTo,
+		headline: r.headline,
+		summary: r.summary,
+		practice: r.practice,
+		strengths: r.strengths.map((s) => ({
+			point: s.point,
+			t: at(s.moment)
+		})),
+		struggles: r.struggles.map(({ moment, ...s }) => ({
+			...s,
+			t: at(moment)
+		})),
+		comments: r.comments.map(({ moment, ...c }) => ({
+			...c,
+			t: at(moment)
+		}))
+	};
+}
+function createFilmView(host, store) {
+	const make = (tag, cls, text = "") => Object.assign(document.createElement(tag), {
+		className: cls,
+		textContent: text
+	});
+	const button = (text, title, cls = "") => {
+		const b = make("button", `cp-film-btn ${cls}`.trim(), text);
+		b.type = "button";
+		b.title = title;
+		b.setAttribute("aria-label", title);
+		return b;
+	};
+	const md = (cls, text) => {
+		const e = make("div", cls);
+		e.innerHTML = renderMarkdown$1(text, {
+			untrusted: true,
+			glossary: false
+		});
+		return e;
+	};
+	const el = make("section", "cp-film");
+	el.hidden = true;
+	el.setAttribute("aria-label", "Game Film");
+	const head = make("div", "cp-film-head"), status = make("span", "cp-film-status");
+	status.setAttribute("role", "status");
+	const record = button("", "", "cp-film-record"), close = button("×", "Close Game Film", "cp-film-close");
+	head.append(make("span", "cp-film-title", "🎬 Game Film"), status, record, close);
+	const note = make("div", "cp-film-note");
+	const pickRow = make("div", "cp-film-row"), pick = make("select", "cp-film-pick"), reviewBtn = button("", "", "cp-film-review"), del = button("Delete", "Delete this film");
+	pick.setAttribute("aria-label", "Film to watch");
+	pickRow.append(pick, reviewBtn, del);
+	const bar = make("div", "cp-film-row cp-film-bar");
+	const restart = button("⏮", "Back to the start"), play = button("▶", "Play", "cp-film-play"), stop = button("⏹", "Stop: your own code comes back");
+	const track = make("div", "cp-film-track"), seek = make("input", "cp-film-seek"), marks = make("div", "cp-film-marks"), time = make("span", "cp-film-time");
+	seek.type = "range";
+	seek.min = "0";
+	seek.step = "100";
+	seek.setAttribute("aria-label", "Time in the film");
+	track.append(seek, marks);
+	const speed = button("1×", "Playing speed"), skip = button("Skip pauses", "Play long pauses short; off, the film keeps its real timing");
+	skip.setAttribute("aria-pressed", "false");
+	bar.append(restart, play, stop, track, time, speed, skip);
+	const thread = make("div", "cp-film-thread");
+	thread.setAttribute("aria-live", "polite");
+	el.append(head, note, pickRow, bar, thread);
+	let block = "", films = [], film = null;
+	let run = 0, state = "stopped";
+	let pos = 0, at = null, rate = 1, skipping = false;
+	/** The comments already said (or gone past) in this playing. */
+	let said = /* @__PURE__ */ new Set();
+	const reviewing = /* @__PURE__ */ new Set();
+	const failed = /* @__PURE__ */ new Map();
+	function paint() {
+		const on = host.recordingOn(), now = host.recordingNow();
+		record.textContent = on ? "● Recording on" : "Turn on recording";
+		record.setAttribute("aria-pressed", String(on));
+		record.title = on ? "Stop recording your sessions (films already made are kept)" : "Record what you type here from now on, to watch it with the coach";
+		record.setAttribute("aria-label", record.title);
+		status.textContent = now ? `Recording · ${clock(filmLength(now))}` : on ? "Recording starts when you type" : "";
+		note.hidden = on && !!films.length;
+		note.textContent = on ? "Type as you always do. When the code is complete the coach goes over the film by itself, or ask for it any time. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed." : "Like a player watching the match with the coach: turn on recording, and your typing, pauses, corrections and chat with the coach are kept, with their timing. When you finish, the coach goes over it with you: what was hard, why, and what to do next. Off until you turn it on. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.";
+		pickRow.hidden = bar.hidden = !film;
+		el.classList.toggle("cp-film-none", !film);
+		if (!film) return;
+		const length = filmLength(film), busy = reviewing.has(film.id), stale = !!film.review && length > film.review.upTo + 1e3;
+		reviewBtn.textContent = busy ? "The coach is watching…" : film.review ? "Review again" : "✦ Review with the coach";
+		reviewBtn.title = film.review && !stale ? "Have the coach go over this film again" : "The coach goes over the whole film: an evaluation, and commentary as it plays";
+		reviewBtn.disabled = busy;
+		reviewBtn.classList.toggle("primary", !film.review || stale);
+		play.textContent = state === "playing" ? "⏸" : "▶";
+		play.title = state === "playing" ? "Pause" : state === "paused" ? "Go on" : "Play the film in the editor";
+		play.setAttribute("aria-label", play.title);
+		stop.disabled = state === "stopped";
+		seek.max = String(Math.max(1, length));
+		marks.replaceChildren(...(film.review?.comments ?? []).map((c) => {
+			const m = make("span", `cp-film-mark ${c.kind}`);
+			m.style.left = `${100 * c.t / Math.max(1, length)}%`;
+			m.title = KINDS[c.kind][1];
+			return m;
+		}));
+		paintTime();
+	}
+	function paintTime(pause = 0) {
+		const length = film ? filmLength(film) : 0;
+		seek.value = String(pos);
+		time.textContent = `${clock(pos)} / ${clock(length)}${pause ? ` · paused ${Math.round(pause / 1e3)} s here` : ""}`;
+	}
+	function paintPick() {
+		pick.replaceChildren(...films.map((f) => {
+			const day = new Date(f.startedAt).toLocaleString([], {
+				month: "short",
+				day: "numeric",
+				hour: "2-digit",
+				minute: "2-digit"
+			});
+			const o = make("option", "", `${day} · ${clock(filmLength(f))}${f.done ? " · finished" : ""}${f.review ? " · reviewed" : ""}`);
+			o.value = f.id;
+			return o;
+		}));
+		if (film) pick.value = film.id;
+	}
+	async function load(want) {
+		const forBlock = block;
+		await host.flush();
+		const found = block ? await store.list(block) : [];
+		if (block !== forBlock) return;
+		const now = host.recordingNow();
+		films = found.map((f) => now && f.id === now.id ? now : f);
+		const before = film;
+		film = films.find((f) => f.id === (want ?? film?.id)) ?? films[0] ?? null;
+		if (film?.id !== before?.id) {
+			pos = 0;
+			at = null;
+			said = /* @__PURE__ */ new Set();
+		}
+		paintPick();
+		paint();
+		showReview();
+	}
+	/** The evaluation: what it says, each point with its time in the film, which goes there. */
+	function showReview() {
+		thread.replaceChildren();
+		if (!film) return;
+		const why = failed.get(film.id), r = film.review;
+		if (reviewing.has(film.id)) thread.append(make("div", "cp-film-wait", "The coach is watching your film. It takes a little while."));
+		else if (why) thread.append(make("div", "cp-film-wait failed", why));
+		if (!r) return;
+		const jump = (t) => {
+			const b = button(clock(t), "Watch this moment", "cp-film-at");
+			b.addEventListener("click", () => void goTo(Math.max(0, t - 6e3), true));
+			return b;
+		};
+		const box = make("details", "cp-film-eval");
+		box.open = true;
+		const title = make("summary", "");
+		title.append(md("cp-film-headline", r.headline || "The coach's review"));
+		box.append(title, md("", r.summary));
+		const list = (name, items) => {
+			if (items.length) {
+				const ul = make("ul", "");
+				ul.append(...items);
+				box.append(make("h4", "", name), ul);
+			}
+		};
+		const row = (t, ...parts) => {
+			const li = make("li", "");
+			li.append(...t ? [jump(t)] : [], ...parts);
+			return li;
+		};
+		list("What you did well", r.strengths.map((s) => row(s.t, md("", s.point))));
+		list("Where it got hard", r.struggles.map((s) => row(s.t, make("strong", "", s.title), md("", s.what), md("cp-film-why", s.why), md("cp-film-tip", s.tip))));
+		list("What to do next", r.practice.map((p) => row(0, md("", p))));
+		const watch = button("▶ Watch it with the coach", "Play the film from the start with the coach's commentary", "primary");
+		watch.addEventListener("click", () => void goTo(0, true));
+		box.append(watch);
+		thread.append(box);
+	}
+	async function review(f) {
+		if (reviewing.has(f.id)) return false;
+		const told = toldMoments(f), upTo = filmLength(f), at = film?.id;
+		if (!told.length) return false;
+		reviewing.add(f.id);
+		failed.delete(f.id);
+		if (at === f.id) {
+			paint();
+			showReview();
+		}
+		try {
+			const out = await invokeExpert("code_film", {
+				...await host.about(),
+				mode: "review",
+				title: f.title,
+				typed: filmText(f),
+				stats: filmStats(f),
+				timeline: timeline(told),
+				moments: told.length
+			});
+			if (out.result) {
+				f.review = placeReview(out.result, told, upTo);
+				await store.put(f);
+			} else failed.set(f.id, out.reason ?? "The coach had nothing to say. Try again.");
+		} catch (e) {
+			failed.set(f.id, e.message);
+		}
+		reviewing.delete(f.id);
+		films = films.map((x) => x.id === f.id ? f : x);
+		if (film?.id === f.id) film = f;
+		if (film?.id === f.id) {
+			if (state === "stopped") {
+				pos = 0;
+				said = /* @__PURE__ */ new Set();
+				showReview();
+			}
+			paintPick();
+			paint();
+		}
+		return !!f.review;
+	}
+	const bubble = (role, body, cls = "") => {
+		const msg = make("div", `chat-msg ${role} cp-msg ${cls}`.trim());
+		body.classList.add("msg-body");
+		msg.append(body);
+		thread.append(msg);
+		thread.scrollTop = thread.scrollHeight;
+		return body;
+	};
+	/** The editor as at `t`, and what was said by then put aside. */
+	function place(t) {
+		if (t < pos) clearPlayed();
+		pos = Math.max(0, Math.min(t, filmLength(film)));
+		at = stateAt(film, pos);
+		said = new Set((film.review?.comments ?? []).filter((c) => c.t < pos));
+		host.show(at, false);
+		paintTime();
+	}
+	function begin() {
+		const got = host.take();
+		if (typeof got === "string") {
+			thread.append(make("div", "cp-film-event cp-film-act", got));
+			thread.scrollTop = thread.scrollHeight;
+			return false;
+		}
+		run = got;
+		return true;
+	}
+	async function goTo(t, thenPlay) {
+		if (!film) return;
+		if (state === "playing") pause();
+		if (state === "stopped") {
+			await host.flush();
+			if (!film || !begin()) return;
+			clearPlayed();
+		}
+		state = "paused";
+		place(t);
+		if (thenPlay) playOn();
+		else paint();
+	}
+	function clearPlayed() {
+		thread.querySelectorAll(".cp-film-played, .cp-film-event").forEach((n) => n.remove());
+		const box = thread.querySelector("details");
+		if (box) box.open = false;
+	}
+	async function playOn() {
+		if (!film) return;
+		if (state === "stopped") {
+			await host.flush();
+			if (!film || state !== "stopped") return;
+		}
+		if (!begin()) return;
+		const mine = run, f = film;
+		if (state === "stopped") clearPlayed();
+		state = "playing";
+		if (!at || pos >= filmLength(f)) place(pos >= filmLength(f) ? 0 : pos);
+		paint();
+		const length = filmLength(f), comments = f.review?.comments ?? [];
+		host.show(at, false);
+		let last = performance.now();
+		while (true) {
+			await sleep$2(40);
+			if (!host.running(mine)) return;
+			const now = performance.now();
+			let dt = (now - last) * rate;
+			last = now;
+			const next = f.events[at.i]?.t ?? length, ahead = comments.find((c) => !said.has(c)), stopAt = Math.min(next, ahead?.t ?? Infinity);
+			const gap = next - (f.events[at.i - 1]?.t ?? 0);
+			if (skipping && stopAt - pos > PAUSE_LEFT * rate) dt = Math.max(dt, stopAt - pos - PAUSE_LEFT * rate);
+			const due = ahead && ahead.t <= pos + dt ? ahead : null;
+			pos = Math.min(pos + dt, due?.t ?? length, length);
+			let ai = false, drew = false;
+			for (let e = f.events[at.i]; e && e.t <= pos; e = f.events[at.i]) {
+				at = step(at, e);
+				if (e.k === "edit") {
+					ai = e.by === "ai";
+					drew = true;
+				} else if (e.k === "caret") drew = true;
+				else if (e.k === "say" && e.text.trim()) {
+					const b = make("div", "");
+					b.append(make("div", "cp-film-when", `${e.who === "learner" ? "You" : "The coach"} said then · ${clock(e.t)}`), md("", e.text));
+					bubble(e.who === "learner" ? "user" : "assistant", b, "cp-film-event");
+				} else if (e.k === "act") {
+					thread.append(make("div", "cp-film-event cp-film-act", `${clock(e.t)} · ${e.what}`));
+					thread.scrollTop = thread.scrollHeight;
+				} else if (e.k === "away") thread.append(make("div", "cp-film-event cp-film-act", `Away for ${clock(e.ms)}`));
+			}
+			if (drew) host.show(at, ai);
+			paintTime(!skipping && gap > PAUSE_TOLD ? gap : 0);
+			if (due && pos >= due.t) {
+				try {
+					await comment(due, mine);
+				} catch (e) {
+					if (host.running(mine)) throw e;
+					return;
+				}
+				said.add(due);
+				last = performance.now();
+				if (!host.running(mine)) return;
+				host.light("");
+				host.show(at, false);
+				continue;
+			}
+			if (pos >= length) break;
+		}
+		stopPlaying();
+		thread.append(make("div", "cp-film-event cp-film-act", "End of the film. Your own code is back."));
+		thread.scrollTop = thread.scrollHeight;
+	}
+	/** The film stops for the coach: what it says, with the code it means lit; a question waits for the learner. */
+	async function comment(c, mine) {
+		const [icon, label] = KINDS[c.kind], body = make("div", `cp-film-comment ${c.kind}`), words = make("div", "");
+		body.append(make("div", "cp-film-when", `${icon} ${label} · ${clock(c.t)}`), words);
+		const msg = bubble("assistant", body, "cp-film-played").parentElement;
+		try {
+			host.light(c.select);
+			await host.say(c.say, words, mine);
+			if (c.kind === "question") await answered(c, body, mine);
+		} catch (e) {
+			msg.remove();
+			throw e;
+		}
+		thread.scrollTop = thread.scrollHeight;
+		await sleep$2(300);
+	}
+	async function answered(c, body, mine) {
+		const box = make("div", "cp-film-answer"), input = make("textarea", ""), send = button("Send", "Tell the coach", "primary"), pass = button("Go on", "Go on without answering");
+		input.rows = 2;
+		input.placeholder = "What were you thinking here?";
+		input.setAttribute("aria-label", input.placeholder);
+		input.value = c.answer ?? "";
+		box.append(input, send, pass);
+		body.append(box);
+		thread.scrollTop = thread.scrollHeight;
+		input.focus({ preventScroll: true });
+		let go = null;
+		send.addEventListener("click", () => {
+			if (input.value.trim()) go = "send";
+		});
+		pass.addEventListener("click", () => {
+			go = "pass";
+		});
+		input.addEventListener("keydown", (e) => {
+			if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+				e.preventDefault();
+				if (input.value.trim()) go = "send";
+			}
+		});
+		while (!go) {
+			await sleep$2(120);
+			if (!host.running(mine)) throw new Error("stopped");
+		}
+		const answer = input.value.trim();
+		box.remove();
+		if (go === "pass" || !film) return;
+		const f = film;
+		c.answer = answer.slice(0, 3e3);
+		body.append(Object.assign(make("div", "cp-film-said"), { textContent: `You: ${answer}` }));
+		const reply = make("div", "cp-film-reply", "…");
+		body.append(reply);
+		thread.scrollTop = thread.scrollHeight;
+		const told = toldMoments(f).filter((m) => m.t <= c.t + 1);
+		store.put(f);
+		let text = "";
+		(async () => {
+			const out = await invokeExpert("code_film", {
+				...await host.about(),
+				mode: "reply",
+				title: f.title,
+				typed: stateAt(f, c.t).text,
+				timeline: timeline(told.slice(-40), 2e4),
+				moments: Math.min(40, told.length),
+				question: c.say,
+				answer: c.answer
+			});
+			if (out.result) {
+				c.reply = out.result.reply;
+				store.put(f);
+			}
+			text = out.result?.reply ?? out.reason ?? "Let's go on.";
+		})().catch((e) => {
+			text = e.message;
+		});
+		while (!text) {
+			await sleep$2(120);
+			if (!host.running(mine)) throw new Error("stopped");
+		}
+		reply.textContent = "";
+		await host.say(text, reply, mine);
+	}
+	function pause() {
+		if (state !== "playing") return;
+		state = "paused";
+		host.hold();
+		paint();
+	}
+	/** The film is off the editor (stopped, ended, or the learner took over): where it stood is kept for Play. */
+	function stopped() {
+		if (state === "stopped") return;
+		state = "stopped";
+		run = 0;
+		paint();
+	}
+	function stopPlaying() {
+		if (state !== "stopped") {
+			host.release();
+			stopped();
+		}
+	}
+	play.addEventListener("click", () => {
+		if (state === "playing") pause();
+		else playOn();
+	});
+	restart.addEventListener("click", () => void goTo(0, state === "playing"));
+	stop.addEventListener("click", () => {
+		stopPlaying();
+		pos = 0;
+		at = null;
+		said = /* @__PURE__ */ new Set();
+		showReview();
+		paint();
+	});
+	seek.addEventListener("input", () => void goTo(Number(seek.value), false));
+	speed.addEventListener("click", () => {
+		rate = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length];
+		speed.textContent = `${rate === .5 ? "½" : rate}×`;
+	});
+	skip.addEventListener("click", () => {
+		skipping = !skipping;
+		skip.setAttribute("aria-pressed", String(skipping));
+	});
+	pick.addEventListener("change", () => {
+		stopPlaying();
+		film = films.find((f) => f.id === pick.value) ?? null;
+		pos = 0;
+		at = null;
+		said = /* @__PURE__ */ new Set();
+		paint();
+		showReview();
+	});
+	reviewBtn.addEventListener("click", () => {
+		if (film) {
+			stopPlaying();
+			const f = film;
+			host.flush().then(() => review(f));
+		}
+	});
+	record.addEventListener("click", () => {
+		host.setRecording(!host.recordingOn());
+		load();
+	});
+	close.addEventListener("click", () => host.closed());
+	let armed = 0;
+	const disarm = () => {
+		clearTimeout(armed);
+		armed = 0;
+		del.textContent = "Delete";
+	};
+	del.addEventListener("blur", disarm);
+	del.addEventListener("click", () => {
+		if (!film) return;
+		if (!armed) {
+			del.textContent = "Sure? Delete";
+			armed = window.setTimeout(disarm, 4e3);
+			return;
+		}
+		disarm();
+		stopPlaying();
+		const id = film.id;
+		film = null;
+		host.forget(id);
+		store.remove(id).then(() => load());
+	});
+	window.setInterval(() => {
+		if (!el.hidden && state === "stopped" && host.recordingNow()) paint();
+	}, 1e3);
+	return {
+		el,
+		/** The block the panel is about; its films are read when it is open. */
+		setBlock(key) {
+			if (key === block) return;
+			stopPlaying();
+			block = key;
+			film = null;
+			films = [];
+			pos = 0;
+			at = null;
+			thread.replaceChildren();
+			if (!el.hidden) load();
+		},
+		open(id) {
+			el.hidden = false;
+			load(id);
+		},
+		close() {
+			stopPlaying();
+			el.hidden = true;
+		},
+		/** The keyboard was taken back. */
+		stopped,
+		review,
+		refresh: () => {
+			if (!el.hidden) load();
+		},
+		get playing() {
+			return state !== "stopped";
 		}
 	};
 }
@@ -72394,6 +73338,9 @@ function setupCodePractice() {
 	/** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
 	let deriving = null;
 	let focused = false, setFocus = () => {};
+	/** Game Film: the recording of this block going on (null: off, or nothing typed yet), and, while a film plays in the
+	*  editor, the learner's own code, put aside. */
+	let recorder = null, filmKept = null;
 	let wasHidden = true;
 	let clearQuestion = () => {}, questionAnswered = () => {};
 	const focusReportDefault = () => Math.round(window.innerHeight * .34);
@@ -72483,6 +73430,7 @@ function setupCodePractice() {
 	const speakOn = () => speakPressed() && shownNow();
 	const hintsOn = () => hint.getAttribute("aria-pressed") === "true";
 	const savePrefs = () => saveJson(VIEW_KEY, {
+		film: prefs.film,
 		allowAlternatives: prefs.allowAlternatives,
 		coach: coachPressed(),
 		hints: hintsOn(),
@@ -72711,6 +73659,8 @@ function setupCodePractice() {
 		reviewSeq++;
 		greeting = "";
 		freshOpen = false;
+		recorder?.leave("left this code");
+		saveFilm();
 		if (spoken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		spoken = "";
 	}
@@ -72837,6 +73787,7 @@ function setupCodePractice() {
 		if (key) hushCoach();
 		session = "";
 		paintSession();
+		closeFilm();
 		key = next;
 		block = text;
 		quiz = null;
@@ -72884,6 +73835,7 @@ function setupCodePractice() {
 			input.disabled = false;
 			input.value = attempt.text;
 			score = null;
+			openFilm();
 			if (untouched) noteSession();
 			paintVisual();
 			lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : "";
@@ -72940,7 +73892,8 @@ function setupCodePractice() {
 		});
 	}
 	function render(celebrate = true) {
-		if (!current) return;
+		if (!current || filmKept) return;
+		filmTyped();
 		paintDerivationProgress();
 		const empty = !input.value.trim();
 		if (empty && hadText && (attempt.peeked.length || attempt.assisted?.length || Object.keys(attempt.paired ?? {}).length)) {
@@ -73050,6 +74003,7 @@ function setupCodePractice() {
 		}));
 		chips.hidden = !shown.sections.length || open;
 		const exact = shown.lines.filter((l) => l.similarity === 1).length;
+		if (!open && !prose) recorder?.score(exact, shown.lines.length);
 		const seen = shown.lines.filter((l) => l.peeked).length, helped = shown.lines.filter((l) => l.assisted).length, together = shown.lines.filter((l) => l.paired).length;
 		const written = input.value.split("\n").filter((l) => l.trim()).length;
 		codeSummary.textContent = open ? `${written} line${written === 1 ? "" : "s"} · ${unready() ? "solution recognised, scored once its pseudocode is written" : "solution not recognised yet"}` : prose ? `${written} line${written === 1 ? "" : "s"} · judged by meaning, not wording` : `${exact} of ${shown.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ""}${together ? ` · ${together} AI + you` : ""}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ""}`;
@@ -73094,7 +74048,7 @@ function setupCodePractice() {
 		const fresh = tokenText === input.value;
 		paint.replaceChildren(...lines.map((text, j) => {
 			const row = el("div", "cp-line");
-			const t = shownScore?.typed[j];
+			const t = filmKept ? null : shownScore?.typed[j];
 			if (t && !t.neutral) row.classList.add(t.exact ? "exact" : t.reference != null ? "fuzzy" : text.trim() ? "miss" : "");
 			row.textContent = text || " ";
 			if (fresh && text) paintTokens(row, lineTokens(tokens, j + 1));
@@ -73327,6 +74281,8 @@ function setupCodePractice() {
 		if (added) {
 			persist();
 			render(false);
+			const lines = attempt.peeked.filter((l) => !seen.has(l) && !done.has(l)).sort((a, b) => a - b).map((l) => reference[l - current.from].trim());
+			if (lines.length) recorder?.act(`Read in the Code panel, before typing it: ${lines.slice(0, 4).join(" ⏎ ")}${lines.length > 4 ? ` and ${lines.length - 4} more lines` : ""}`);
 		}
 	}
 	window.setInterval(watchPeeks, 500);
@@ -73440,6 +74396,7 @@ function setupCodePractice() {
 		report.append(msg);
 		while (report.children.length > MAX_MESSAGES) report.firstElementChild.remove();
 		report.scrollTop = report.scrollHeight;
+		filmSaid(role, body);
 		return msg;
 	}
 	function showReview(out, focus, carried = /* @__PURE__ */ new Set(), cast = participants()) {
@@ -73820,6 +74777,7 @@ function setupCodePractice() {
 		if (!score || attempt.counted) return;
 		attempt.counted = true;
 		persist();
+		finishFilm();
 		recordOutside("code", conceptsTaughtHere(), finishedScore(shownScore ?? score, review));
 	}
 	const pickTab = (t) => {
@@ -77327,6 +78285,7 @@ function setupCodePractice() {
 	let dropped = false;
 	function stopAssist(drop = false) {
 		if (!assisting) return;
+		releaseFilm();
 		assisting = 0;
 		dropped = drop;
 		series = null;
@@ -77461,7 +78420,8 @@ function setupCodePractice() {
 		}
 	});
 	tools.addEventListener("click", (e) => {
-		if (e.target.closest("button")) silenceCoach();
+		const b = e.target.closest("button");
+		if (b && !(filmKept && b === speak)) silenceCoach();
 	}, true);
 	function silenceCoach() {
 		clearTimeout(idle);
@@ -77575,6 +78535,288 @@ function setupCodePractice() {
 	input.addEventListener("keyup", (e) => {
 		if (e.key.startsWith("Arrow")) render(false);
 	});
+	const filmStore = createFilmStore();
+	let filmLast = "", filmKey = "", filmOpening = false, filmPasted = false, filmSave = 0;
+	/** The coach's latest words: they come as they are said, so the film takes them again as it is saved. */
+	let filmWords = [];
+	const filmTool = tool("🎬 Film", "Game Film: record your typing, then watch it with the coach, who goes over what was hard and why (off until you turn it on)");
+	filmTool.classList.add("cp-film-tool");
+	filmTool.setAttribute("aria-pressed", "false");
+	tools.insertBefore(filmTool, reset);
+	const film = createFilmView({
+		take() {
+			if (!current || input.disabled) return "There is no code open to play the film in.";
+			if (!filmKept) {
+				if (hunt) return "A bug hunt is on: end it first, then watch the film.";
+				if (quiz || series || quizAsking) return "A question is waiting for your answer: answer it or end it first, then watch the film.";
+				if (comparing) closeCompare();
+				if (alternating) closeAlternatives();
+				if (assisting) stopAssist();
+				if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+				if (root.classList.contains("cp-code-folded")) foldCode(false);
+				if (visualTabBtn.getAttribute("aria-selected") === "true") pickTab("code");
+				recorder?.leave("watching the film");
+				clearTimeout(idle);
+				clearTimeout(pairIdle);
+				clearTimeout(huntIdle);
+				clearInterval(holdTimer);
+				holdTimer = 0;
+				held = null;
+				reviewSeq++;
+				dropKept();
+				clearSelection();
+				micro.clear();
+				filmKept = {
+					text: input.value,
+					from: input.selectionStart,
+					to: input.selectionEnd
+				};
+				root.classList.add("cp-assisting", "cp-film-on");
+				canvas.setVisible(false);
+				input.readOnly = true;
+				takeBack.hidden = false;
+				replaying = true;
+			}
+			return assisting = ++assistSeq;
+		},
+		running: (run) => assisting === run,
+		hold() {
+			assisting = ++assistSeq;
+			if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+		},
+		release: () => stopAssist(),
+		show(s, ai) {
+			const lines = s.text.split("\n");
+			if (input.value !== s.text || !gutter.querySelector(".cp-film-n")) {
+				input.value = s.text;
+				paintLines(lines);
+				highlight();
+				gutter.replaceChildren(...lines.map((_, j) => {
+					const row = el("div", "cp-mark cp-film-n"), n = el("span", "cp-n");
+					n.textContent = String(j + 1);
+					row.append(n);
+					return row;
+				}));
+			}
+			clearSelection();
+			if (s.b > s.a) drawRange(aiSelection, s.a, s.b, "cp-ai-sel");
+			aiTag.textContent = ai ? "✦ AI" : "● You";
+			placeCaret(s.b);
+		},
+		light(snippet) {
+			clearSelection();
+			selectedTo = 0;
+			if (snippet) selectText(snippet);
+		},
+		say: (text, into, run) => say(text, into, run),
+		about: async () => ({
+			...await whereFor(null),
+			...liveContext(),
+			...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
+		}),
+		recordingOn: () => !!prefs.film,
+		setRecording(on) {
+			prefs.film = on;
+			savePrefs();
+			if (on) {
+				filmLast = filmKept?.text ?? input.value;
+				filmKey = key;
+			} else closeFilm();
+			paintFilm();
+		},
+		recordingNow: () => recorder?.film ?? null,
+		flush: () => saveFilm(),
+		forget(id) {
+			if (recorder?.film.id === id) {
+				recorder = null;
+				filmWords = [];
+				filmLast = filmKept?.text ?? input.value;
+				paintFilm();
+			}
+		},
+		closed: () => openFilmPanel(false)
+	}, filmStore);
+	report.after(film.el);
+	function openFilmPanel(on, id) {
+		root.classList.toggle("cp-film-open", on);
+		filmTool.setAttribute("aria-pressed", String(on));
+		if (on) {
+			filmTool.classList.remove("fresh");
+			film.setBlock(filmBlock());
+			film.open(id);
+		} else film.close();
+	}
+	filmTool.addEventListener("click", () => openFilmPanel(!!film.el.hidden));
+	/** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
+	function paintFilm() {
+		filmTool.classList.toggle("recording", !!prefs.film);
+		setModes("film", prefs.film && recorder ? [{
+			icon: "🔴",
+			label: "Recording film",
+			title: "Game Film: your Type along session is being recorded, in this browser. × turns recording off",
+			end: () => {
+				prefs.film = false;
+				savePrefs();
+				closeFilm().then(film.refresh);
+			}
+		}] : []);
+	}
+	function filmBlock() {
+		return current && key ? attemptKey(lessonId(), current.file.path, key) : "";
+	}
+	/** Reached a block: the film left unfinished there goes on, if the code is still as it left it. */
+	async function openFilm() {
+		filmLast = input.value;
+		filmKey = key;
+		recorder = null;
+		filmWords = [];
+		film.setBlock(filmBlock());
+		paintFilm();
+		if (!prefs.film || !input.value.trim()) return;
+		const wanted = key, text = input.value;
+		filmOpening = true;
+		const last = (await filmStore.list(filmBlock()))[0];
+		filmOpening = false;
+		if (key !== wanted || recorder || !prefs.film) return;
+		if (last && !last.done && filmText(last) === text) {
+			recorder = new FilmRecorder(last, () => performance.now());
+			recorder.act("Came back to it");
+			paintFilm();
+		}
+		filmTyped();
+	}
+	/** The recording, started if it is on and there is something to record. */
+	function rolling() {
+		if (!prefs.film || hunt || filmKept || filmOpening || !current || filmKey !== key) return null;
+		if (!recorder) {
+			recorder = new FilmRecorder(newFilm(filmBlock(), blockFunction() || current.file.path.split("/").pop(), filmLast), () => performance.now());
+			paintFilm();
+		}
+		return recorder;
+	}
+	/** The editor changed (render() is told of every change, whoever made it). */
+	function filmTyped() {
+		if (filmKey !== key || input.value === filmLast) return;
+		const pasted = filmPasted;
+		filmPasted = false;
+		const r = rolling();
+		if (!r) return;
+		r.edit(input.value, assisting ? caretAt : input.selectionEnd, assisting ? "ai" : pasted ? "paste" : void 0);
+		filmLast = input.value;
+		saveFilmSoon();
+	}
+	input.addEventListener("beforeinput", (e) => {
+		filmPasted = e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop";
+	});
+	document.addEventListener("selectionchange", () => {
+		if (recorder && !filmKept && !assisting && document.activeElement === input && input.value === filmLast) recorder.caret(input.selectionStart, input.selectionEnd);
+	});
+	/** A message in the chat, its words taken again later: most come a word at a time. */
+	function filmSaid(role, body) {
+		if (!prefs.film || filmKept || !recorder && role !== "user") return;
+		const r = rolling();
+		if (!r) return;
+		filmWords = [...filmWords.slice(-5), {
+			body,
+			set: r.say(role === "user" ? "learner" : "coach", saidIn(body))
+		}];
+		saveFilmSoon();
+	}
+	/** What a message says, without its buttons and choices. */
+	function saidIn(body) {
+		const copy = body.cloneNode(true);
+		copy.querySelectorAll("button, .cp-help, .cp-quiz-controls, .cp-assist-note, .katex-html, textarea").forEach((n) => n.remove());
+		copy.querySelectorAll("div, p, li").forEach((n) => n.append("\n"));
+		return (copy.textContent ?? "").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+	}
+	root.addEventListener("click", (e) => {
+		const b = e.target.closest("button, [role=\"button\"]");
+		if (!recorder || filmKept || !b || film.el.contains(b) || b === filmTool) return;
+		const name = (b.textContent?.trim() || b.getAttribute("aria-label") || b.title).replace(/\s+/g, " ");
+		const pressed = b.getAttribute("aria-pressed");
+		if (name) {
+			recorder.act(`Pressed “${name.slice(0, 80)}”${pressed ? ` (it was ${pressed === "true" ? "on" : "off"})` : ""}`);
+			saveFilmSoon();
+		}
+	}, true);
+	window.addEventListener("algebench:codehidden", (e) => {
+		recorder?.act(e.detail.hidden ? "Hid the reference code" : "Showed the reference code");
+	});
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) {
+			recorder?.leave("another tab or app");
+			saveFilm();
+		} else if (!filmKept) recorder?.back();
+	});
+	window.addEventListener("pagehide", () => {
+		saveFilm();
+	});
+	function saveFilmSoon() {
+		if (!filmSave) filmSave = window.setTimeout(() => void saveFilm(), 3e3);
+	}
+	async function saveFilm() {
+		clearTimeout(filmSave);
+		filmSave = 0;
+		for (const w of filmWords) w.set(saidIn(w.body));
+		const now = recorder?.film;
+		if (now && worthKeeping(now)) await filmStore.put(now);
+	}
+	/** The recording ends here (another block, Reset, turned off): the next edit starts another. */
+	function closeFilm() {
+		const saved = saveFilm();
+		recorder = null;
+		filmWords = [];
+		filmLast = filmKept?.text ?? input.value;
+		paintFilm();
+		return saved;
+	}
+	/** The code is complete: once the coach has had its last word, the film closes and is gone over. */
+	function finishFilm() {
+		const done = recorder;
+		if (!done) return;
+		window.setTimeout(() => {
+			if (recorder !== done || !worthKeeping(done.film)) return;
+			done.act("The code is complete");
+			done.film.done = true;
+			closeFilm().then(() => filmReady(done.film));
+		}, 2500);
+	}
+	async function filmReady(done) {
+		const at = key;
+		if (soloOn()) {
+			film.refresh();
+			return;
+		}
+		if (film.el.hidden) filmTool.classList.add("fresh");
+		film.refresh();
+		const reviewed = await film.review(done);
+		if (key !== at || !reviewed || !film.el.hidden) return;
+		filmTool.classList.add("fresh");
+		const body = el("div", "cp-assist cp-assist-close"), watch = el("button", "cp-help-btn");
+		body.textContent = "Your game film is ready. Shall we go over it together? ";
+		watch.type = "button";
+		watch.textContent = "🎬 Watch it with the coach";
+		watch.addEventListener("click", () => openFilmPanel(true, done.id));
+		body.append(watch);
+		message("assistant", body);
+	}
+	/** The film is off the editor: the learner's own code is back, as they left it. */
+	function releaseFilm() {
+		if (!filmKept) return;
+		const { text, from, to } = filmKept;
+		filmKept = null;
+		input.value = text;
+		input.setSelectionRange(from, to);
+		aiTag.textContent = "✦ AI";
+		replaying = false;
+		turnWords = [];
+		root.classList.remove("cp-film-on");
+		canvas.setVisible(canvasOn());
+		render(false);
+		highlight();
+		film.stopped();
+	}
+	paintFilm();
 	input.addEventListener("click", () => render(false));
 	input.addEventListener("input", followCaret);
 	input.addEventListener("keydown", (e) => {
@@ -77656,6 +78898,7 @@ function setupCodePractice() {
 			return;
 		}
 		disarmReset();
+		closeFilm();
 		hunt = null;
 		modesChanged();
 		clearTimeout(huntIdle);
@@ -77676,6 +78919,7 @@ function setupCodePractice() {
 		notes = /* @__PURE__ */ new Map();
 		reviewSeq++;
 		score = null;
+		filmLast = "";
 		micro.clear();
 		closeAnimations();
 		pendingCues.clear();

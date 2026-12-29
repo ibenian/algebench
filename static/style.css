@@ -8555,3 +8555,52 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 #viewport #mathbox-wrapper > canvas[hidden] { display: none; }
 .live-told-none { font-size: 0.72em; opacity: .7; padding: 4px 0; }
 .live-told-none[hidden] { display: none; }
+/* ---- Game Film (practice-film-view.ts): a Type along session recorded, played back and gone over with the coach ---- */
+.cp-film-tool { position: relative; }
+.cp-film-tool.recording::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #ff5a4e; }
+.cp-film-tool.fresh { border-color: #e3b04f; box-shadow: 0 0 8px color-mix(in srgb, #e3b04f 60%, transparent); }
+.cp-film { display: flex; flex-direction: column; gap: 8px; flex: 0 0 46%; min-height: 200px; margin: 0 -14px -10px; padding: 8px 14px 10px; border-top: 1px solid var(--border-color); background: var(--panel-bg); font: 12.5px/1.5 system-ui, sans-serif; color: var(--text-color); }
+.cp-film.cp-film-none { flex: 0 0 auto; min-height: 0; }
+.cp-film[hidden], .cp-film [hidden] { display: none !important; }
+/* It takes the review's place while it is open. */
+.code-practice.cp-film-open > .cp-body > :is(.cp-report, .cp-report-grip) { display: none !important; }
+.cp-film-head, .cp-film-row { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.cp-film-title { font-weight: 700; }
+.cp-film-status { flex: 1 1 auto; font-size: 11.5px; color: var(--muted-color); font-variant-numeric: tabular-nums; }
+.cp-film-btn { min-height: 26px; padding: 2px 10px; font: 600 11.5px/18px system-ui, sans-serif; color: var(--text-color); background: var(--btn-bg, transparent); border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.cp-film-btn:hover:not(:disabled) { border-color: var(--accent-color); }
+.cp-film-btn:disabled { opacity: .45; cursor: default; }
+.cp-film-btn.primary, .cp-film-btn[aria-pressed="true"] { color: var(--page-bg); background: var(--accent-color); border-color: var(--accent-color); }
+.cp-film-btn.cp-film-record[aria-pressed="true"] { color: #ff5a4e; background: color-mix(in srgb, #ff5a4e 14%, transparent); border-color: color-mix(in srgb, #ff5a4e 55%, transparent); }
+.cp-film-close { padding: 2px 8px; }
+.cp-film-note { flex: none; max-width: 80ch; color: var(--muted-color); }
+.cp-film-pick { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 26px; font: inherit; font-size: 11.5px; color: var(--text-color); background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 2px 6px; }
+.cp-film-track { position: relative; flex: 1 1 140px; min-width: 100px; display: flex; align-items: center; height: 26px; }
+.cp-film-seek { width: 100%; margin: 0; accent-color: var(--accent-color); cursor: pointer; }
+/* Where the coach speaks, over the track; the thumb's half width is left out at both ends. */
+.cp-film-marks { position: absolute; left: 8px; right: 8px; top: 2px; height: 5px; pointer-events: none; }
+.cp-film-mark { position: absolute; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ai-tone, #a78bfa); }
+.cp-film-mark.praise { background: #4fb39a; } .cp-film-mark.mistake { background: #ff5a4e; } .cp-film-mark.question { background: #e3b04f; }
+.cp-film-time { font-size: 11.5px; color: var(--muted-color); font-variant-numeric: tabular-nums; }
+.cp-film-thread { position: relative; flex: 1 1 60px; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.cp-film-thread > * { flex: none; }
+.cp-film-eval { padding: 8px 12px; border: 1px solid var(--border-color); border-left: 3px solid var(--ai-tone, #a78bfa); border-radius: 8px; }
+.cp-film-eval > summary { cursor: pointer; font-weight: 700; } .cp-film-headline { display: inline; }
+.cp-film-headline p { display: inline; }
+.cp-film-eval h4 { margin: 10px 0 4px; font-size: 12px; }
+.cp-film-eval ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.cp-film-eval p { margin: 2px 0; }
+.cp-film-at { min-height: 20px; padding: 0 7px; margin-right: 6px; line-height: 16px; font-variant-numeric: tabular-nums; float: left; }
+.cp-film-eval li { overflow: hidden; }
+.cp-film-why { color: var(--muted-color); }
+.cp-film-tip::before { content: '💡'; float: left; margin-right: 5px; }
+.cp-film-wait { color: var(--muted-color); font-style: italic; } .cp-film-wait.failed { color: #f0a35e; font-style: normal; }
+.cp-film-when { font-size: 11px; font-weight: 600; color: var(--muted-color); }
+.cp-film-event { opacity: .72; } .cp-film-event .msg-body { white-space: normal; } .cp-film-act { font-size: 11.5px; color: var(--muted-color); }
+.cp-msg .cp-film-comment { border-left: 3px solid var(--ai-tone, #a78bfa); }
+.cp-msg .cp-film-comment.praise { border-left-color: #4fb39a; } .cp-msg .cp-film-comment.mistake { border-left-color: #ff5a4e; } .cp-msg .cp-film-comment.question { border-left-color: #e3b04f; }
+.cp-film-answer { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+.cp-film-answer textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; color: var(--text-color); background: var(--page-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 5px 8px; }
+.cp-film-said { margin-top: 6px; color: var(--muted-color); } .cp-film-reply { margin-top: 6px; }
+.cp-focus .cp-film-thread > * { zoom: calc(var(--cp-zoom, 2) * .75); }
+.code-practice.cp-film-on .cp-sections, .code-practice.cp-film-on .cp-cheer { visibility: hidden; }
