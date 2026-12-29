@@ -190,6 +190,7 @@ QUESTIONS = [
          'The same moves with a for and an inner while: counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).',
          step('longest', 'The longest window: no repeats', 'The same loop turned round: shrink while a letter repeats, and record once the window is valid.'),
          step('fixed-window', 'Follow-up: a fixed-size window', 'Anagrams: slide a window of len(p), adding one count and removing one.'),
+         step('matched-window', 'The same window, counting what matches', 'have counts up to a fixed target: an anagram where every letter in the window matches.'),
          step('k-distinct', 'Follow-up: at most k distinct letters', 'Shrink while the dict of counts has more than k keys.'),
          after_insight=[step('single-loop', 'One loop, one move a turn', 'Something missing: take a letter on the right. Nothing missing: record, and drop one on the left. O(n + m).')])},
     {'id': 'intervals', 'short': 'Merge Intervals', 'title': 'Merge Intervals (and meeting rooms)', 'tier': 'core',

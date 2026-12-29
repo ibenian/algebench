@@ -4,7 +4,7 @@ code they run, and the recorded runs.
 - "ADOBECODEBANC" with t = "ABC": the brute force and the optimal window run on it. The brute force leaves one bar per
   start, the first window from there that covers t; the insight is read off those bars: their right ends never step back.
 - "tmmzuxt": the longest window with no repeat (the same loop, keeping the longest valid window).
-- "cbaebabacd" with p = "abc": a window of fixed size (every anagram).
+- "cbaebabacd" with p = "abc": a window of fixed size (every anagram), counting what is missing, then what is matched.
 - "ecebbaab" with k = 2: at most k distinct letters.
 
         A D O B E C O D E B A N C        s, a letter a cell; left and right mark the ends of the window
@@ -129,7 +129,7 @@ def find_anagrams(s, p):
     return found
 """
 
-#: The same window counted forwards: what it has, not what it lacks. An alternative (alternatives.py), with no step of its own.
+#: The same window counted forwards: what it has, not what it lacks.
 MATCHED_SOURCE = """from collections import Counter
 
 
@@ -380,6 +380,37 @@ def fixed_trace():
     return frames
 
 
+def matched_trace():
+    """find_anagrams_matched: the same moves as fixed_trace, counted up. want: what target asks for of each letter of have."""
+    L = lambda text: line_of(MATCHED_SOURCE, text)
+    s, target, have, matched, found, frames, m = ANAGRAMS, Counter(P), Counter(), 0, [], [], len(P)
+
+    def emit(line, message, left, right, gone=-1, out=None):
+        frames.append(frame(line, message, left, right, -1, -1, have, gone, int(matched == m and right - left + 1 == m), ch=s[right] if right >= 0 else None,
+                            out=out, matched=matched, want=[target[k] for k in have], found=list(found)))
+
+    emit(L('found = []'), f'The same question, counted up. target says what "{P}" asks for and never changes; have starts empty.', 0, -1)
+    for right, ch in enumerate(s):
+        have[ch] += 1
+        counts = have[ch] <= target[ch]
+        matched += counts
+        emit(L('matched += 1' if counts else 'if have[ch] <= target[ch]'),
+             f'Take {ch}: ' + (f'p has room for it, {matched} matched.' if counts else 'one more than p asks for.' if ch in P else 'not in p.'), max(0, right - m), right)
+        if right >= m:
+            out = s[right - m]
+            lost = have[out] <= target[out]
+            matched -= lost
+            have[out] -= 1
+            emit(L('have[out] -= 1'), f'{m + 1} letters are one too many: drop the oldest, {out}. ' + (f'It was a match: {matched} left.' if lost else f'It was not a match: still {matched}.'),
+                 right - m + 1, right, right - m, out)
+        if matched == m:
+            found.append(right - m + 1)
+            emit(L('found.append('), f'All {m} letters match: "{s[right - m + 1:right + 1]}" is an anagram, at {right - m + 1}.', right - m + 1, right)
+    emit(L('return found'), f'Anagrams start at {" and ".join(map(str, found))}, as before. matched was {m} wherever missing was 0.', len(s) - m, len(s) - 1)
+    assert found == function(MATCHED_SOURCE, 'find_anagrams_matched')(s, P)
+    return frames
+
+
 def distinct_trace():
     """longest_k_distinct: one frame a letter, and more where a letter too many makes the window shrink."""
     L = lambda text: line_of(DISTINCT_SOURCE, text)
@@ -410,7 +441,7 @@ def distinct_trace():
     return frames
 
 
-BRUTE, SINGLE, WINDOW, LONGEST, FIXED, KDIST = 'mw_brute', 'mw_single', 'mw_window', 'mw_longest', 'mw_fixed', 'mw_distinct'
+BRUTE, SINGLE, WINDOW, LONGEST, FIXED, MATCHED, KDIST = 'mw_brute', 'mw_single', 'mw_window', 'mw_longest', 'mw_fixed', 'mw_matched', 'mw_distinct'
 
 
 # ── What the steps draw ──
@@ -490,12 +521,31 @@ def longest_elements(table, text, counts, extra):
     return [*window_elements(table, text, 'mw_key_valid', counts), label('mw-longest', f"concat({extra(c)}'best: ', string({c('best')}))", [1.8, -2.5, 0])]
 
 
+def found_row(table):
+    c = lambda name: col(table, name)
+    return row('mw-found', 'found', f"arrayCount({c('found')})", f"arrayAt({c('found')}, idx)", 1.8, 2, size=1.0, codeSymbol='found', colorExpr=f"'{TEAL}'") | {'itemType': 'number'}
+
+
 def fixed_elements():
     c = lambda name: col(FIXED, name)
-    found = row('mw-found', 'found', f"arrayCount({c('found')})", f"arrayAt({c('found')}, idx)", 1.8, 2, size=1.0, codeSymbol='found', colorExpr=f"'{TEAL}'") | {'itemType': 'number'}
-    return [wanted_row(P, 7.0, 'p'), *window_elements(FIXED, ANAGRAMS, 'mw_key_fixed', NEED, answer=False), found,
+    return [wanted_row(P, 7.0, 'p'), *window_elements(FIXED, ANAGRAMS, 'mw_key_fixed', NEED, answer=False), found_row(FIXED),
             label('mw-missing', f"concat('missing: ', string({c('missing')}))", [1.8, -2.5, 0]),
             note('mw-need-note', 'need: above 0 still missing, below 0 to spare', [1.8, -3.7, 0], SOFT, 12)]
+
+
+def matched_elements():
+    """As fixed_elements, with target, which never changes, under have."""
+    c = lambda name: col(MATCHED, name)
+    want = f"arrayAt({c('want')}, idx)"
+    have = ('have', lambda v: f"{want} == 0 or {v} > {want} ? '{SOFT}' : ({v} == {want} ? '{TEAL}' : '{PINK}')")
+    window = window_elements(MATCHED, ANAGRAMS, 'mw_key_fixed', have, answer=False)
+    counts = next(e for e in window if e['id'] == 'mw-counts')
+    counts['origin'] = [counts['origin'][0], 0.0, 0]
+    d = lambda name: f"dataTable('mw_target', idx, '{name}')"
+    target = counts | {'id': 'mw-target', 'label': 'target', 'codeSymbol': 'target', 'origin': [counts['origin'][0], -1.8, 0], 'lengthExpr': str(len(set(P))),
+                       'keyExpr': d('k'), 'valueExpr': d('v'), 'colorExpr': f"'{GOLD}'"}
+    return [wanted_row(P, 7.0, 'p'), *window, target, found_row(MATCHED),
+            label('mw-matched', f"concat('matched: ', string({c('matched')}), ' of {len(P)}')", [1.8, -3.1, 0])]
 
 
 # ── The Code panel: sections, hovers, illustrations ──
@@ -806,11 +856,12 @@ def recipe_distinct():
 
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows."""
-    brute, single, window, longest, fixed, distinct = brute_trace(), single_trace(), window_trace(), longest_trace(), fixed_trace(), distinct_trace()
+    brute, single, window, longest, fixed, matched, distinct = brute_trace(), single_trace(), window_trace(), longest_trace(), fixed_trace(), matched_trace(), distinct_trace()
     tried, moves = brute[-1]['tried'], window[-1]['moves']
     clear = [{'id': '*'}, {'type': 'slider'}]
     slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
-    data = {BRUTE: brute, SINGLE: single, WINDOW: window, LONGEST: longest, FIXED: fixed, KDIST: distinct,
+    data = {BRUTE: brute, SINGLE: single, WINDOW: window, LONGEST: longest, FIXED: fixed, MATCHED: matched, KDIST: distinct,
+            'mw_target': [{'k': k, 'v': v} for k, v in Counter(P).items()],
             **{f'mw_s_{text}': [{'t': ch} for ch in text] for text in (S, T, UNIQUE, ANAGRAMS, P, DISTINCT)},
             **{f'mw_bars{n}': [b for b in BARS if b['n'] == n] for n in LENGTHS},
             'mw_bar_tone': [{'c': c} for c in (NODE, NODE_NOW, NODE_DONE)],
@@ -825,13 +876,13 @@ def steps(card_ids, keep):
         file('mw-brute', 'min_window_brute', BRUTE_SOURCE, sections_brute(), annotations_brute(), structure_brute(), recipe_brute(), locations=at(brute, 'brute-force', 'Brute force')),
         file('mw-longest', 'longest_unique', LONGEST_SOURCE, sections_longest(), annotations_longest(), structure_longest(), recipe_longest(), locations=at(longest, 'longest', 'Longest')),
         file('mw-fixed', 'find_anagrams', FIXED_SOURCE, sections_fixed(), annotations_fixed(), structure_fixed(), recipe_fixed(), locations=at(fixed, 'fixed-window', 'Anagrams')),
-        file('mw-matched', 'find_anagrams_matched', MATCHED_SOURCE, sections_matched(), annotations_matched(), structure_matched(), recipe_matched()),
+        file('mw-matched', 'find_anagrams_matched', MATCHED_SOURCE, sections_matched(), annotations_matched(), structure_matched(), recipe_matched(), locations=at(matched, 'matched-window', 'Anagrams, matched')),
         file('mw-distinct', 'longest_k_distinct', DISTINCT_SOURCE, sections_distinct(), annotations_distinct(), structure_distinct(), recipe_distinct(), locations=at(distinct, 'k-distinct', 'k distinct')),
     ]
     side = lambda prefix, items, y, gap=0.8: [note(f'{prefix}-{i}', t, [1.8, round(y - gap * i, 3), 0], c, 12) for i, (t, c) in enumerate(items)]
     # The code's inputs and its dict of counts, which a run records under names of its own.
     names = {BRUTE: {'s': repr(S), 't': repr(T)}, SINGLE: {'s': repr(S), 't': repr(T), 'need': col(SINGLE, 'tally')}, WINDOW: {'s': repr(S), 't': repr(T), 'need': col(WINDOW, 'tally')}, LONGEST: {'s': repr(UNIQUE), 'count': col(LONGEST, 'tally')},
-             FIXED: {'s': repr(ANAGRAMS), 'p': repr(P), 'need': col(FIXED, 'tally')}, KDIST: {'s': repr(DISTINCT), 'k': str(K), 'count': col(KDIST, 'tally')}}
+             FIXED: {'s': repr(ANAGRAMS), 'p': repr(P), 'need': col(FIXED, 'tally')}, MATCHED: {'s': repr(ANAGRAMS), 'p': repr(P), 'have': col(MATCHED, 'tally')}, KDIST: {'s': repr(DISTINCT), 'k': str(K), 'count': col(KDIST, 'tally')}}
     follow = lambda name, file_id: {'file': file_id, 'lineExpr': col(name, 'line'), 'codeNames': names[name]}
     final = len(BARS) - 1
     steps = [
@@ -875,6 +926,11 @@ def steps(card_ids, keep):
          'descriptionExpr': col(FIXED, 'message'),
          'prompt': 'Step through. Ask why the window never needs another size, and which letter goes out as each comes in. When nothing is missing, ask why the window cannot hold any extra letter. Compare with min_window: the while became an if, and left is worked out from right.',
          'sliders': slider(fixed), 'codeRef': follow(FIXED, 'mw-fixed'), 'remove': clear, 'add': [*keep, *fixed_elements()]},
+        {'id': 'matched-window', 'title': 'The same window, counting what matches',
+         'description': 'The same moves, counted the other way: target holds what p asks for and never changes, have holds what is in the window, and matched counts up to len(p) where missing counted down to 0.',
+         'descriptionExpr': col(MATCHED, 'message'),
+         'prompt': 'Step through and compare with the step before: the window makes the same moves and finds the same places. Before each letter comes in, ask whether matched goes up. When a letter comes in that p already has enough of, ask why it does not count. Before the oldest goes out, ask whether matched goes down, and why have[out] is tested before it is lowered while have[ch] is tested after it is raised. At the end ask what need and missing are in terms of target, have and matched (need = target - have, missing = len(p) - matched).',
+         'sliders': slider(matched), 'codeRef': follow(MATCHED, 'mw-matched'), 'remove': clear, 'add': [*keep, *matched_elements()]},
         {'id': 'k-distinct', 'title': 'Follow-up: at most k distinct letters',
          'description': f'The longest piece with at most k different letters (LC 340), here k = {K}. The loop of the longest window, with one test changed: too many keys in the dict.',
          'descriptionExpr': col(KDIST, 'message'),

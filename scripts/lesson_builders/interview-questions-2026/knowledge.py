@@ -341,6 +341,7 @@ STEP_CONCEPTS = [
     ('sliding-window', 'optimal', ['dsa.minimum-window-substring', 'dsa.sliding-window', 'dsa.frequency-count', 'cs.amortized-analysis']),
     ('sliding-window', 'longest', ['dsa.longest-substring-without-repeats', 'dsa.sliding-window']),
     ('sliding-window', 'fixed-window', ['dsa.find-anagrams', 'dsa.frequency-count']),
+    ('sliding-window', 'matched-window', ['dsa.find-anagrams', 'dsa.frequency-count']),
     ('sliding-window', 'k-distinct', ['dsa.longest-k-distinct', 'dsa.hash-map']),
     ('intervals', 'meeting-rooms', ['dsa.meeting-rooms', 'dsa.sweep-line']),
     ('merge-k-lists', 'divide-conquer', ['dsa.divide-and-conquer']),

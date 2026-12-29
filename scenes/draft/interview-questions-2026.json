@@ -471,7 +471,7 @@
           {"scene": 11, "label": "Subarray Sum Equals K"},
           {"scene": 15, "label": "In-memory File System"},
           {"scene": 1, "step": 2, "label": "LRU Cache: The insight"},
-          {"scene": 8, "step": 7, "label": "Sliding window: Follow-up: at most k distinct letters"}
+          {"scene": 8, "step": 8, "label": "Sliding window: Follow-up: at most k distinct letters"}
         ]
       },
       {
@@ -1293,7 +1293,8 @@
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
           {"scene": 8, "step": 1, "label": "Sliding window: Brute force first"},
           {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"},
-          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window"}
+          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window"},
+          {"scene": 8, "step": 7, "label": "Sliding window: The same window, counting what matches"}
         ]
       },
       {
@@ -1303,7 +1304,8 @@
         "glossary": "anagram",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window"}
+          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window"},
+          {"scene": 8, "step": 7, "label": "Sliding window: The same window, counting what matches"}
         ]
       },
       {
@@ -1312,7 +1314,7 @@
         "category": "problem",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 7, "label": "Sliding window: Follow-up: at most k distinct letters"}
+          {"scene": 8, "step": 8, "label": "Sliding window: Follow-up: at most k distinct letters"}
         ]
       },
       {
@@ -8049,7 +8051,30 @@
           {"from": "s1", "to": "s2"}
         ],
         "caption": "m = len(p). In: count, then test. Out: test, then count."
-      }
+      },
+      "locations": [
+        {"line": 8, "scene": "sliding-window", "step": "matched-window", "snapshot": 0, "label": "Anagrams, matched · The same question, counted up. target says what \"abc\" asks for and never changes; have starts empty."},
+        {"line": 12, "scene": "sliding-window", "step": "matched-window", "snapshot": 1, "label": "Anagrams, matched · Take c: p has room for it, 1 matched."},
+        {"line": 12, "scene": "sliding-window", "step": "matched-window", "snapshot": 2, "label": "Anagrams, matched · Take b: p has room for it, 2 matched."},
+        {"line": 12, "scene": "sliding-window", "step": "matched-window", "snapshot": 3, "label": "Anagrams, matched · Take a: p has room for it, 3 matched."},
+        {"line": 19, "scene": "sliding-window", "step": "matched-window", "snapshot": 4, "label": "Anagrams, matched · All 3 letters match: \"cba\" is an anagram, at 0."},
+        {"line": 11, "scene": "sliding-window", "step": "matched-window", "snapshot": 5, "label": "Anagrams, matched · Take e: not in p."},
+        {"line": 17, "scene": "sliding-window", "step": "matched-window", "snapshot": 6, "label": "Anagrams, matched · 4 letters are one too many: drop the oldest, c. It was a match: 2 left."},
+        {"line": 11, "scene": "sliding-window", "step": "matched-window", "snapshot": 7, "label": "Anagrams, matched · Take b: one more than p asks for."},
+        {"line": 17, "scene": "sliding-window", "step": "matched-window", "snapshot": 8, "label": "Anagrams, matched · 4 letters are one too many: drop the oldest, b. It was not a match: still 2."},
+        {"line": 11, "scene": "sliding-window", "step": "matched-window", "snapshot": 9, "label": "Anagrams, matched · Take a: one more than p asks for."},
+        {"line": 17, "scene": "sliding-window", "step": "matched-window", "snapshot": 10, "label": "Anagrams, matched · 4 letters are one too many: drop the oldest, a. It was not a match: still 2."},
+        {"line": 11, "scene": "sliding-window", "step": "matched-window", "snapshot": 11, "label": "Anagrams, matched · Take b: one more than p asks for."},
+        {"line": 17, "scene": "sliding-window", "step": "matched-window", "snapshot": 12, "label": "Anagrams, matched · 4 letters are one too many: drop the oldest, e. It was not a match: still 2."},
+        {"line": 11, "scene": "sliding-window", "step": "matched-window", "snapshot": 13, "label": "Anagrams, matched · Take a: one more than p asks for."},
+        {"line": 17, "scene": "sliding-window", "step": "matched-window", "snapshot": 14, "label": "Anagrams, matched · 4 letters are one too many: drop the oldest, b. It was not a match: still 2."},
+        {"line": 12, "scene": "sliding-window", "step": "matched-window", "snapshot": 15, "label": "Anagrams, matched · Take c: p has room for it, 3 matched."},
+        {"line": 17, "scene": "sliding-window", "step": "matched-window", "snapshot": 16, "label": "Anagrams, matched · 4 letters are one too many: drop the oldest, a. It was not a match: still 3."},
+        {"line": 19, "scene": "sliding-window", "step": "matched-window", "snapshot": 17, "label": "Anagrams, matched · All 3 letters match: \"bac\" is an anagram, at 6."},
+        {"line": 11, "scene": "sliding-window", "step": "matched-window", "snapshot": 18, "label": "Anagrams, matched · Take d: not in p."},
+        {"line": 17, "scene": "sliding-window", "step": "matched-window", "snapshot": 19, "label": "Anagrams, matched · 4 letters are one too many: drop the oldest, b. It was a match: 2 left."},
+        {"line": 20, "scene": "sliding-window", "step": "matched-window", "snapshot": 20, "label": "Anagrams, matched · Anagrams start at 0 and 6, as before. matched was 3 wherever missing was 0."}
+      ]
     },
     {
       "id": "mw-distinct",
@@ -39686,6 +39711,369 @@
             "found": [0, 6]
           }
         ],
+        "mw_matched": [
+          {"line": 8, "message": "The same question, counted up. target says what \"abc\" asks for and never changes; have starts empty.", "left": 0, "right": -1, "lo": -1, "hi": -1, "keys": [], "counts": [], "tally": {}, "gone": -1, "ok": 0, "ch": null, "out": null, "matched": 0, "want": [], "found": []},
+          {
+            "line": 12,
+            "message": "Take c: p has room for it, 1 matched.",
+            "left": 0,
+            "right": 0,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c"],
+            "counts": [1],
+            "tally": {"c": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "c",
+            "out": null,
+            "matched": 1,
+            "want": [1],
+            "found": []
+          },
+          {
+            "line": 12,
+            "message": "Take b: p has room for it, 2 matched.",
+            "left": 0,
+            "right": 1,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b"],
+            "counts": [1, 1],
+            "tally": {"c": 1, "b": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "b",
+            "out": null,
+            "matched": 2,
+            "want": [1, 1],
+            "found": []
+          },
+          {
+            "line": 12,
+            "message": "Take a: p has room for it, 3 matched.",
+            "left": 0,
+            "right": 2,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a"],
+            "counts": [1, 1, 1],
+            "tally": {"c": 1, "b": 1, "a": 1},
+            "gone": -1,
+            "ok": 1,
+            "ch": "a",
+            "out": null,
+            "matched": 3,
+            "want": [1, 1, 1],
+            "found": []
+          },
+          {
+            "line": 19,
+            "message": "All 3 letters match: \"cba\" is an anagram, at 0.",
+            "left": 0,
+            "right": 2,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a"],
+            "counts": [1, 1, 1],
+            "tally": {"c": 1, "b": 1, "a": 1},
+            "gone": -1,
+            "ok": 1,
+            "ch": "a",
+            "out": null,
+            "matched": 3,
+            "want": [1, 1, 1],
+            "found": [0]
+          },
+          {
+            "line": 11,
+            "message": "Take e: not in p.",
+            "left": 0,
+            "right": 3,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [1, 1, 1, 1],
+            "tally": {"c": 1, "b": 1, "a": 1, "e": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "e",
+            "out": null,
+            "matched": 3,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 17,
+            "message": "4 letters are one too many: drop the oldest, c. It was a match: 2 left.",
+            "left": 1,
+            "right": 3,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 1, 1, 1],
+            "tally": {"c": 0, "b": 1, "a": 1, "e": 1},
+            "gone": 0,
+            "ok": 0,
+            "ch": "e",
+            "out": "c",
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 11,
+            "message": "Take b: one more than p asks for.",
+            "left": 1,
+            "right": 4,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 2, 1, 1],
+            "tally": {"c": 0, "b": 2, "a": 1, "e": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "b",
+            "out": null,
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 17,
+            "message": "4 letters are one too many: drop the oldest, b. It was not a match: still 2.",
+            "left": 2,
+            "right": 4,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 1, 1, 1],
+            "tally": {"c": 0, "b": 1, "a": 1, "e": 1},
+            "gone": 1,
+            "ok": 0,
+            "ch": "b",
+            "out": "b",
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 11,
+            "message": "Take a: one more than p asks for.",
+            "left": 2,
+            "right": 5,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 1, 2, 1],
+            "tally": {"c": 0, "b": 1, "a": 2, "e": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "a",
+            "out": null,
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 17,
+            "message": "4 letters are one too many: drop the oldest, a. It was not a match: still 2.",
+            "left": 3,
+            "right": 5,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 1, 1, 1],
+            "tally": {"c": 0, "b": 1, "a": 1, "e": 1},
+            "gone": 2,
+            "ok": 0,
+            "ch": "a",
+            "out": "a",
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 11,
+            "message": "Take b: one more than p asks for.",
+            "left": 3,
+            "right": 6,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 2, 1, 1],
+            "tally": {"c": 0, "b": 2, "a": 1, "e": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "b",
+            "out": null,
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 17,
+            "message": "4 letters are one too many: drop the oldest, e. It was not a match: still 2.",
+            "left": 4,
+            "right": 6,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 2, 1, 0],
+            "tally": {"c": 0, "b": 2, "a": 1, "e": 0},
+            "gone": 3,
+            "ok": 0,
+            "ch": "b",
+            "out": "e",
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 11,
+            "message": "Take a: one more than p asks for.",
+            "left": 4,
+            "right": 7,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 2, 2, 0],
+            "tally": {"c": 0, "b": 2, "a": 2, "e": 0},
+            "gone": -1,
+            "ok": 0,
+            "ch": "a",
+            "out": null,
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 17,
+            "message": "4 letters are one too many: drop the oldest, b. It was not a match: still 2.",
+            "left": 5,
+            "right": 7,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [0, 1, 2, 0],
+            "tally": {"c": 0, "b": 1, "a": 2, "e": 0},
+            "gone": 4,
+            "ok": 0,
+            "ch": "a",
+            "out": "b",
+            "matched": 2,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 12,
+            "message": "Take c: p has room for it, 3 matched.",
+            "left": 5,
+            "right": 8,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [1, 1, 2, 0],
+            "tally": {"c": 1, "b": 1, "a": 2, "e": 0},
+            "gone": -1,
+            "ok": 0,
+            "ch": "c",
+            "out": null,
+            "matched": 3,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 17,
+            "message": "4 letters are one too many: drop the oldest, a. It was not a match: still 3.",
+            "left": 6,
+            "right": 8,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [1, 1, 1, 0],
+            "tally": {"c": 1, "b": 1, "a": 1, "e": 0},
+            "gone": 5,
+            "ok": 1,
+            "ch": "c",
+            "out": "a",
+            "matched": 3,
+            "want": [1, 1, 1, 0],
+            "found": [0]
+          },
+          {
+            "line": 19,
+            "message": "All 3 letters match: \"bac\" is an anagram, at 6.",
+            "left": 6,
+            "right": 8,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e"],
+            "counts": [1, 1, 1, 0],
+            "tally": {"c": 1, "b": 1, "a": 1, "e": 0},
+            "gone": -1,
+            "ok": 1,
+            "ch": "c",
+            "out": null,
+            "matched": 3,
+            "want": [1, 1, 1, 0],
+            "found": [0, 6]
+          },
+          {
+            "line": 11,
+            "message": "Take d: not in p.",
+            "left": 6,
+            "right": 9,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e", "d"],
+            "counts": [1, 1, 1, 0, 1],
+            "tally": {"c": 1, "b": 1, "a": 1, "e": 0, "d": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "d",
+            "out": null,
+            "matched": 3,
+            "want": [1, 1, 1, 0, 0],
+            "found": [0, 6]
+          },
+          {
+            "line": 17,
+            "message": "4 letters are one too many: drop the oldest, b. It was a match: 2 left.",
+            "left": 7,
+            "right": 9,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e", "d"],
+            "counts": [1, 0, 1, 0, 1],
+            "tally": {"c": 1, "b": 0, "a": 1, "e": 0, "d": 1},
+            "gone": 6,
+            "ok": 0,
+            "ch": "d",
+            "out": "b",
+            "matched": 2,
+            "want": [1, 1, 1, 0, 0],
+            "found": [0, 6]
+          },
+          {
+            "line": 20,
+            "message": "Anagrams start at 0 and 6, as before. matched was 3 wherever missing was 0.",
+            "left": 7,
+            "right": 9,
+            "lo": -1,
+            "hi": -1,
+            "keys": ["c", "b", "a", "e", "d"],
+            "counts": [1, 0, 1, 0, 1],
+            "tally": {"c": 1, "b": 0, "a": 1, "e": 0, "d": 1},
+            "gone": -1,
+            "ok": 0,
+            "ch": "d",
+            "out": null,
+            "matched": 2,
+            "want": [1, 1, 1, 0, 0],
+            "found": [0, 6]
+          }
+        ],
         "mw_distinct": [
           {"line": 3, "message": "The longest piece of \"ecebbaab\" with at most 2 different letters. The number of keys in count says how many there are.", "left": 0, "right": -1, "lo": 0, "hi": -1, "keys": [], "counts": [], "tally": {}, "gone": -1, "ok": 1, "ch": null, "best": 0},
           {
@@ -39899,6 +40287,11 @@
             "best": 5
           }
         ],
+        "mw_target": [
+          {"k": "a", "v": 1},
+          {"k": "b", "v": 1},
+          {"k": "c", "v": 1}
+        ],
         "mw_s_ADOBECODEBANC": [
           {"t": "A"},
           {"t": "D"},
@@ -40008,7 +40401,7 @@
           {"text": "just dropped", "color": "#a83f38"}
         ]
       },
-      "markdown": "# 7. Minimum Window / Longest Substring (sliding window)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (76 is Hard) · **Pattern:** Sliding window with counts\n\n**Why it is here.** Meta, Google and Amazon. Learn the variable window once (grow on the right, shrink on the left, never go back) and all of these questions fall to it.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Longest Substring (3), Minimum Window (76), Find All Anagrams (438) | ~E3–E5 (76: E4+) | Onsite coding | 2026 | Frequency list |\n| Google | Longest Substring Without Repeating Characters | L4 | Phone / onsite | 2024–2026 | Frequency list |\n| Amazon | Minimum Window Substring | SDE II | Onsite coding | Jan 2026 | Prep-site sample |\n\n## Problems\n\n- LeetCode 3: Longest Substring Without Repeating Characters\n- LeetCode 76: Minimum Window Substring\n- LeetCode 438: Find All Anagrams in a String\n- LeetCode 340: Longest Substring with At Most K Distinct Characters\n\n## Follow-ups interviewers ask\n\n- Fixed-size window (anagrams, LC 438)\n- At most k distinct characters (LC 340)\n\n## Already in AlgeBench\n\n- Optimization: Longest Substring\n- Patterns: sliding window\n\n## The steps of this scene\n\n1. **The problem**: The shortest piece of s that contains every letter of t, copies included; later, the longest piece with no repeat.\n2. **Brute force first**: From every start, try every end until the window covers t: O(n²) windows, O(n³) with the counting.\n3. **The insight**: When the start moves on, the first end that covers t never moves back: both ends only go forward.\n4. **One loop, one move a turn**: Something missing: take a letter on the right. Nothing missing: record, and drop one on the left. O(n + m).\n5. **The optimal solution**: The same moves with a for and an inner while: counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).\n6. **The longest window: no repeats**: The same loop turned round: shrink while a letter repeats, and record once the window is valid.\n7. **Follow-up: a fixed-size window**: Anagrams: slide a window of len(p), adding one count and removing one.\n8. **Follow-up: at most k distinct letters**: Shrink while the dict of counts has more than k keys.\n9. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 8. Merge Intervals (and meeting rooms).",
+      "markdown": "# 7. Minimum Window / Longest Substring (sliding window)\n\n**Learn first** (asked at several companies; each anchors a pattern that comes back) · **Difficulty:** Medium (76 is Hard) · **Pattern:** Sliding window with counts\n\n**Why it is here.** Meta, Google and Amazon. Learn the variable window once (grow on the right, shrink on the left, never go back) and all of these questions fall to it.\n\n## Asked at\n\n| Company | As asked | Level | Round | Reported | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Meta | Longest Substring (3), Minimum Window (76), Find All Anagrams (438) | ~E3–E5 (76: E4+) | Onsite coding | 2026 | Frequency list |\n| Google | Longest Substring Without Repeating Characters | L4 | Phone / onsite | 2024–2026 | Frequency list |\n| Amazon | Minimum Window Substring | SDE II | Onsite coding | Jan 2026 | Prep-site sample |\n\n## Problems\n\n- LeetCode 3: Longest Substring Without Repeating Characters\n- LeetCode 76: Minimum Window Substring\n- LeetCode 438: Find All Anagrams in a String\n- LeetCode 340: Longest Substring with At Most K Distinct Characters\n\n## Follow-ups interviewers ask\n\n- Fixed-size window (anagrams, LC 438)\n- At most k distinct characters (LC 340)\n\n## Already in AlgeBench\n\n- Optimization: Longest Substring\n- Patterns: sliding window\n\n## The steps of this scene\n\n1. **The problem**: The shortest piece of s that contains every letter of t, copies included; later, the longest piece with no repeat.\n2. **Brute force first**: From every start, try every end until the window covers t: O(n²) windows, O(n³) with the counting.\n3. **The insight**: When the start moves on, the first end that covers t never moves back: both ends only go forward.\n4. **One loop, one move a turn**: Something missing: take a letter on the right. Nothing missing: record, and drop one on the left. O(n + m).\n5. **The optimal solution**: The same moves with a for and an inner while: counts of what the window needs and how many are still missing; grow on the right, shrink on the left while nothing is missing: O(n + m).\n6. **The longest window: no repeats**: The same loop turned round: shrink while a letter repeats, and record once the window is valid.\n7. **Follow-up: a fixed-size window**: Anagrams: slide a window of len(p), adding one count and removing one.\n8. **The same window, counting what matches**: have counts up to a fixed target: an anagram where every letter in the window matches.\n9. **Follow-up: at most k distinct letters**: Shrink while the dict of counts has more than k keys.\n10. **Practice next**: Related problems that use the same pattern, easiest first.\n\n*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*\n\n**Next:** 8. Merge Intervals (and meeting rooms).",
       "prompt": "Interview question 7 of the study list: Minimum Window / Longest Substring (sliding window). Pattern: Sliding window with counts. Asked at Meta, Google, Amazon. Meta, Google and Amazon. Learn the variable window once (grow on the right, shrink on the left, never go back) and all of these questions fall to it. Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups (Fixed-size window (anagrams, LC 438); At most k distinct characters (LC 340)).",
       "elements": [
         {
@@ -41235,6 +41628,155 @@
               "position": [1.8, -3.7, 0],
               "color": "#8296ad",
               "fontSize": 12
+            }
+          ]
+        },
+        {
+          "camera": {
+            "position": [1.8, 0.4, 13.5],
+            "target": [1.8, 0.4, 0]
+          },
+          "id": "matched-window",
+          "title": "The same window, counting what matches",
+          "description": "The same moves, counted the other way: target holds what p asks for and never changes, have holds what is in the window, and matched counts up to len(p) where missing counted down to 0.",
+          "descriptionExpr": "dataTable('mw_matched', frame, 'message')",
+          "prompt": "Step through and compare with the step before: the window makes the same moves and finds the same places. Before each letter comes in, ask whether matched goes up. When a letter comes in that p already has enough of, ask why it does not count. Before the oldest goes out, ask whether matched goes down, and why have[out] is tested before it is lowered while have[ch] is tested after it is raised. At the end ask what need and missing are in terms of target, have and matched (need = target - have, missing = len(p) - matched).",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 20, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {
+            "file": "mw-matched",
+            "lineExpr": "dataTable('mw_matched', frame, 'line')",
+            "codeNames": {"s": "'cbaebabacd'", "p": "'abc'", "have": "dataTable('mw_matched', frame, 'tally')"}
+          },
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "add": [
+            {
+              "id": "grid",
+              "type": "grid",
+              "plane": "xy",
+              "range": [
+                [-7, 10],
+                [-5, 5]
+              ],
+              "divisions": [17, 10],
+              "opacity": 0.09
+            },
+            {
+              "id": "mw-t",
+              "type": "array",
+              "itemType": "text",
+              "label": "p",
+              "origin": [1.0, 7.0, 0],
+              "cellSize": 0.8,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "3",
+              "valueExpr": "dataTable('mw_s_abc', idx, 't')",
+              "showIndices": false,
+              "codeSymbol": "p",
+              "colorExpr": "'#e67db0'",
+              "labelSide": "left",
+              "focus": "always"
+            },
+            {
+              "id": "mw-s",
+              "type": "array",
+              "itemType": "text",
+              "label": "s",
+              "origin": [-2.7, 4.4, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "10",
+              "valueExpr": "dataTable('mw_s_cbaebabacd', idx, 't')",
+              "showIndices": true,
+              "codeSymbol": "s",
+              "colorExpr": "idx == dataTable('mw_matched', frame, 'gone') ? '#e0645c' : (idx < dataTable('mw_matched', frame, 'left') or idx > dataTable('mw_matched', frame, 'right') ? '#8296ad' : (dataTable('mw_matched', frame, 'ok') == 1 ? '#58c9a3' : (idx == dataTable('mw_matched', frame, 'right') ? '#f1c65b' : '#e67db0')))",
+              "focus": "always",
+              "markers": [
+                {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('mw_matched', frame, 'left')", "visibleExpr": "dataTable('mw_matched', frame, 'right') >= 0 and dataTable('mw_matched', frame, 'left') < 10", "color": "#e67db0"},
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('mw_matched', frame, 'right')", "visibleExpr": "dataTable('mw_matched', frame, 'right') >= 0 and dataTable('mw_matched', frame, 'right') < 10", "color": "#f1c65b"}
+              ],
+              "labelSide": "left"
+            },
+            {
+              "id": "mw-counts",
+              "type": "dict",
+              "itemType": "number",
+              "label": "have",
+              "codeSymbol": "have",
+              "origin": [-0.6, 0.0, 0],
+              "cellSize": 1.2,
+              "fontSize": 16,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "labelSide": "left",
+              "lengthExpr": "arrayCount(dataTable('mw_matched', frame, 'keys'))",
+              "keyExpr": "arrayAt(dataTable('mw_matched', frame, 'keys'), idx)",
+              "valueExpr": "arrayAt(dataTable('mw_matched', frame, 'counts'), idx)",
+              "colorExpr": "arrayAt(dataTable('mw_matched', frame, 'want'), idx) == 0 or arrayAt(dataTable('mw_matched', frame, 'counts'), idx) > arrayAt(dataTable('mw_matched', frame, 'want'), idx) ? '#8296ad' : (arrayAt(dataTable('mw_matched', frame, 'counts'), idx) == arrayAt(dataTable('mw_matched', frame, 'want'), idx) ? '#58c9a3' : '#e67db0')"
+            },
+            {
+              "id": "mw-legend",
+              "type": "graph",
+              "label": "",
+              "lengthExpr": "4",
+              "valueExpr": "dataTable('mw_key_fixed', idx, 'text')",
+              "itemType": "string",
+              "positionExpr": ["-2.1 + idx * 2.6", "-4.9", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.4,
+              "nodeHeight": 0.5,
+              "nodeCornerRadius": 0.15,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "dataTable('mw_key_fixed', idx, 'color')"
+            },
+            {
+              "id": "mw-target",
+              "type": "dict",
+              "itemType": "number",
+              "label": "target",
+              "codeSymbol": "target",
+              "origin": [-0.6, -1.8, 0],
+              "cellSize": 1.2,
+              "fontSize": 16,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "labelSide": "left",
+              "lengthExpr": "3",
+              "keyExpr": "dataTable('mw_target', idx, 'k')",
+              "valueExpr": "dataTable('mw_target', idx, 'v')",
+              "colorExpr": "'#f1c65b'"
+            },
+            {
+              "id": "mw-found",
+              "type": "array",
+              "itemType": "number",
+              "label": "found",
+              "origin": [1.3, 1.8, 0],
+              "cellSize": 1.0,
+              "fontSize": 14,
+              "axisLabels": "plane",
+              "labelSize": 0.42,
+              "lengthExpr": "arrayCount(dataTable('mw_matched', frame, 'found'))",
+              "valueExpr": "arrayAt(dataTable('mw_matched', frame, 'found'), idx)",
+              "showIndices": false,
+              "codeSymbol": "found",
+              "colorExpr": "'#58c9a3'"
+            },
+            {
+              "id": "mw-matched",
+              "type": "expression_label",
+              "position": [1.8, -3.1, 0],
+              "textExpr": "concat('matched: ', string(dataTable('mw_matched', frame, 'matched')), ' of 3')"
             }
           ]
         },
