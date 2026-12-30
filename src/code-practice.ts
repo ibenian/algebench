@@ -1319,6 +1319,8 @@ export function setupCodePractice(): void {
         // stays under 100: once the whole block is, it is a success too.
         const ok = meaningOk.get(key) ?? new Set<string>();meaningOk.set(key, ok);
         if (perfect) ok.add(focus?.id ?? '*');else ok.delete(focus?.id ?? '*');
+        // Judged complete while on one section (a bug put right in an earlier one, say): the whole block works.
+        if (focus) { if (r.complete) ok.add('*');else ok.delete('*'); }
         if (!attempt.celebrated.includes('block') && (ok.has('*') || (sections.length > 0 && sections.every(sec => ok.has(sec.id)))))
             { showCheer('meaning', '🏆 Correct: the whole block works, written your own way. Well done!', true);if (onThisSolution(r)) completeVisual();countFinished(r.score);offerNextBlock(); }
         // The whole block judged correct (not one section), whatever the score's points for style: the code is complete,

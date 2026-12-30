@@ -129,6 +129,19 @@ def test_a_block_judged_complete_drops_the_issues_carried_from_before(monkeypatc
     assert [n["line"] for n in out["line_notes"]] == [4, 5] and out["complete"] is False
 
 
+def test_a_bug_an_earlier_review_missed_holds_the_verdict_back(monkeypatch):
+    previous = "def f(xs):\n    for a, b in xs:\n        last = b"
+    typed = previous + "\n    return last"
+    found = [LineNote(line=3, note="[1, 10] then [2, 5] takes it back"), LineNote(line=9, note="no such line")]
+    monkeypatch.setattr(h, "review_code", lambda **kw: CodeReview(score=100, verdict="correct", commentary="c", complete=True, overlooked=found))
+    out = h.code_practice(_req(typed=typed, previous=previous))["result"]
+    assert out["line_notes"] == [{"line": 3, "note": "[1, 10] then [2, 5] takes it back"}]
+    assert (out["verdict"], out["score"], out["complete"]) == ("close", 90, False) and "overlooked" not in out
+    # Said before and still there: the open issue is kept as it was worded, and the verdict stays back.
+    out = h.code_practice(_req(typed=typed, previous=previous, open_notes=[{"line": 3, "note": "said before"}]))["result"]
+    assert out["line_notes"] == [{"line": 3, "note": "said before"}] and out["verdict"] == "close"
+
+
 def test_a_rename_not_carried_through_is_found_on_the_old_line(monkeypatch):
     from backend.experts.handlers.code_practice.names import undefined_names
     expected = "def f(n, adj):\n    for v in adj[n]:\n        print(v)"

@@ -243,16 +243,19 @@ def code_practice(req: CodePracticeRequest) -> dict:
         fresh = [n for n in review.line_notes if n.line in focus or n.line in broken]
         still = [n for n in carried_notes(req.previous, req.typed, req.open_notes) if n.line not in focus and n.line not in broken
                  and n.line not in review.settled]
+        # A bug the earlier reviews missed counts wherever it is, once per line.
+        noted, last = {n.line for n in fresh + still}, len(req.typed.split("\n"))
+        fresh += [n for n in {n.line: n for n in review.overlooked}.values() if n.line not in noted and 1 <= n.line <= last]
         # The whole block judged written and correct, with nothing new to say: the issues carried from before were
         # seen (they are in `open_issues`) and are resolved, though their own lines didn't change (a fix on the line
         # above settles a note on the line below). Kept, they would hold the code back from complete.
-        if review.complete and not fresh:
+        if review.complete and not fresh and not review.overlooked:
             still = []
         review.line_notes = sorted(fresh + still, key=lambda n: n.line)
     if not inputs["open_issues"]:
         review.reminder = ""
-    if missing_lines(req) and req.match:
-        # A line still to write: not correct, nor 100, however right the rest is.
+    if review.line_notes or (missing_lines(req) and req.match):
+        # A line still to write, or one with a bug, in this section or another: not correct, nor 100, however right the rest is.
         review.score = min(review.score, 90)
         if review.verdict == "correct":
             review.verdict = "close"
@@ -281,4 +284,4 @@ def code_practice(req: CodePracticeRequest) -> dict:
     for r in review.remarks:
         log.info("%s   💬 %s: %s", LOG_TAG, r.speaker, r.say)
     review.reference = chosen(review.reference, req.alternatives)[0]
-    return {"result": review.model_dump(exclude={"error", "compare", "settled"} | (set() if req.alternatives else {"reference"}))}
+    return {"result": review.model_dump(exclude={"error", "compare", "settled", "overlooked"} | (set() if req.alternatives else {"reference"}))}

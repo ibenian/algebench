@@ -69,6 +69,21 @@ class CodePracticeSig(dspy.Signature):
     still rates the whole section. When `changes` says nothing changed, the
     learner asked again: review the section as a whole.
 
+    One thing reaches past the changed lines and past `section`: a real bug.
+    Before you judge, trace the typed code as it now stands, all of it, on an
+    ordinary input and on the awkward ones the reference takes care of. A
+    finished line that makes the code wrong for some input, and that
+    `open_issues` doesn't list, is one you overlooked: put it in `overlooked`,
+    even though it did not change and is in another section. Only what gives
+    a wrong result belongs there, never style, nor code still to be written.
+    Open `commentary` with it, before any praise: that it slipped past you
+    earlier, the line, and an input it goes wrong on, so the learner can
+    find the fix (not the fix itself). Never mention a mistake in
+    `commentary` that is in neither `line_notes`, `overlooked` nor
+    `open_issues`, and while any of them has an entry the verdict isn't
+    "correct" nor the score 100: the learner corrects it first, and
+    `direction` (with hints on) sends them there.
+
     `name_issues` are found by reading the code, not guessed: a name read on
     that line that nothing in the typed code defines, though the reference
     does (usually a rename not carried through, like a parameter renamed
@@ -161,6 +176,10 @@ class CodePracticeSig(dspy.Signature):
         desc="the learner's new comments, by line (after the first review only those on changed lines): "
              "explanations or questions to you; may be empty")
 
+    overlooked: list[LineNote] = dspy.OutputField(
+        desc="real bugs on finished typed lines, changed or not, in any section, that `open_issues` doesn't list and an "
+             "earlier review missed: the line, and an input that comes out wrong because of it (not the fix), as a JSON "
+             "list; [] when there are none, and on a first review (`line_notes` has them)")
     score: int = dspy.OutputField(
         desc="0 to 100: how correct and complete the typed code is for the section, by meaning")
     verdict: str = dspy.OutputField(

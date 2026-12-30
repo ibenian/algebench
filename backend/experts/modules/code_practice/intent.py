@@ -46,6 +46,8 @@ class CodeReview(BaseModel):
     #: The whole block is written and correct (not just the focused section): the client's complete signal.
     complete: bool = False
     line_notes: list[LineNote] = Field(default_factory=list)
+    #: Bugs on lines reviewed before that the earlier review missed (the handler adds them to ``line_notes``).
+    overlooked: list[LineNote] = Field(default_factory=list)
     #: Microfeedback: conceptual achievements to celebrate on the learner's code (checked by the handler).
     achievements: list[Achievement] = Field(default_factory=list)
     #: What invited participants say after the review, in their roles (checked by the handler).
@@ -108,6 +110,7 @@ def review_code(**inputs) -> CodeReview:
         reference=_clean(getattr(out, "reference", "")),
         settled=[n for n in (getattr(out, "settled", None) or []) if isinstance(n, int)],
         line_notes=[n for n in (out.line_notes or []) if isinstance(n, LineNote)][:MAX_NOTES],
+        overlooked=[n for n in (getattr(out, "overlooked", None) or []) if isinstance(n, LineNote)][:MAX_NOTES],
         achievements=[a for a in (getattr(out, "achievements", None) or []) if isinstance(a, Achievement)],
         remarks=[r for r in (getattr(out, "remarks", None) or []) if isinstance(r, Remark)],
     )

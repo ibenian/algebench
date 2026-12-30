@@ -74767,6 +74767,10 @@ function setupCodePractice() {
 		meaningOk.set(key, ok);
 		if (perfect) ok.add(focus?.id ?? "*");
 		else ok.delete(focus?.id ?? "*");
+		if (focus) {
+			if (r.complete) ok.add("*");
+			else ok.delete("*");
+		}
 		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) {
 			showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
 			if (onThisSolution(r)) completeVisual();
