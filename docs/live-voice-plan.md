@@ -75,6 +75,7 @@ the live client call, with no change in behaviour.
 | `set_3d_camera` | Move the viewport's camera (never a plain "camera": the model takes that for the learner's own, and says it cannot see) |
 | `presentation` (new) | The live voice's own presentation, a step at a time (below) |
 | `type_along` (new) | Steps in the learner's Type Along editor, one at a time (below) |
+| `game_film` (new) | The recording of the learner's typing: its review, and playing it ([game-film.md](game-film.md)) |
 | `send_to_chat` (new) | Post to the chat: a visible prompt and an optional hidden one |
 | `get_status` (new) | Read one focused part of the app's state |
 

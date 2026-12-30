@@ -18,7 +18,7 @@ import { addressedMessage } from '/live-voice/chat-target.js';
 import { SOLO_TOLD, soloOn, voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, lessonText, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
-import { filmStatus, moveFilm, type FilmMove } from '/live-voice/film.js';
+import { FILM_MOVES, filmStatus, moveFilm } from '/live-voice/film.js';
 import { leaveTypeAlong, nextStep, openFocus, prepareSteps, stepsStatus, stopSteps } from '/live-voice/code-steps.js';
 import { checkPlace, checkSliders, checkZoom, type Check } from '/live-voice/check.js';
 import { codeForPresenter, codePanelFiles, codePanelView, codeView, illustrationsForPresenter, shownCodePath, structureForPresenter } from '/code-panel.js';
@@ -352,14 +352,6 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                         ? 'It is the last step; the keyboard is the learner\'s after it.' : 'Then wait for the learner if it asked something of them or they may want to speak; else call next: it waits by itself until you have finished speaking, and the next step\'s words come with it.'}` };
                 }
                 case 'status': return stepsStatus();
-                case 'film_status': return filmStatus();
-                case 'film_play': case 'film_pause': case 'film_stop': case 'film_goto': case 'film_review': {
-                    if (ownOpen()) throw new Error('Your presentation is open. Stop that first.');
-                    const what = args.action.slice(5) as FilmMove, out = await moveFilm(what, args.time);
-                    did(`Game Film: ${what}`);
-                    return { ...out, note: what === 'review' ? 'The coach is making it: about half a minute. film_status has it once it is there.'
-                        : what === 'play' || what === 'goto' ? 'It plays. Where it stops, the coach comments itself, aloud unless its speaker is off. Keep quiet while it plays, unless they speak to you.' : undefined };
-                }
                 case 'stop': {
                     const was = stopSteps();
                     if (was) did('Type Along: steps stopped');
@@ -380,8 +372,20 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
                     did('Back to the main screen');
                     return { on_screen: focusStatus(context()).focus, scene: context().sceneNumber, step: context().runtime?.stepNumber, note: 'Type Along is closed; what they typed is kept.' };
                 }
-                default: throw new Error('Use action prepare, next, status, stop, open_focus, main_screen, film_status, film_play, film_pause, film_stop, film_goto or film_review.');
+                default: throw new Error('Use action prepare, next, status, stop, open_focus or main_screen.');
             }
+        },
+        async game_film(args) {
+            if (args.action === 'status') return filmStatus();
+            const what = FILM_MOVES.find(m => m === args.action);
+            if (!what) throw new Error(`Use action status, ${FILM_MOVES.join(', ')}.`);
+            // Holding or ending it is never refused.
+            if (ownOpen() && what !== 'pause' && what !== 'stop') throw new Error('Your presentation is open. Stop that first.');
+            const out = await moveFilm(what, args.time);
+            did(`Game Film: ${what}`);
+            return { ...out, note: what === 'review' ? 'The coach is making it: about half a minute. Action status has it once it is there.'
+                : what === 'play' || what === 'goto' ? 'It plays. Where it stops, the coach comments itself, aloud unless its speaker is off. Say nothing while it plays. When the learner speaks to you, call pause, then answer.'
+                : what === 'pause' ? 'It is held, and you are heard again. Talk about this moment from here and review: what the coach found, in your own words, with the code as it was then. Action play goes on from here.' : 'It is over; their own code is back in the editor. Talk about how it went from review, a point at a time.' };
         },
         async make_illustration(args) {
             const topic = String(args.topic ?? '').trim();

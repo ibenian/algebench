@@ -5557,7 +5557,7 @@ body.tslider-scrubbing, body.tslider-scrubbing * { cursor: ew-resize !important;
 }
 .side-section-head > svg { flex: none; color: var(--accent-color); }
 .side-section-title { flex: 1; min-width: 0; }
-.cp-head .side-section-title, .cp-report-grip .side-section-title, .cp-code-head .side-section-title { flex: none; }
+.cp-head .side-section-title, .cp-report-grip .side-section-title, .cp-code-head .side-section-title, .cp-film-title { flex: none; }
 /* Proof and Chat fold like the docked plan (src/side-sections.ts). */
 .side-section-foldable { cursor: pointer; user-select: none; }
 .side-section-foldable:hover { background: color-mix(in srgb, var(--text-color) 7%, transparent); }
@@ -7111,11 +7111,11 @@ body:has(.push-array) #legend { display: none; }
 .cp-msg.assistant .msg-body { padding: 8px 12px; }
 .cp-report-grip, .cp-code-head { margin: 0 -14px; }
 /* The review's header is its resize grip: it says so with the cursor and a grip mark, and lights when pointed at. */
-.cp-report-grip:not(.folded) { cursor: row-resize; }
-.cp-report-grip:not(.folded)::before { content: ''; position: absolute; left: 50%; top: 3px; width: 28px; height: 3px; margin-left: -14px; border-radius: 2px;
+:is(.cp-report-grip, .cp-film-head):not(.folded) { cursor: row-resize; }
+:is(.cp-report-grip, .cp-film-head):not(.folded)::before { content: ''; position: absolute; left: 50%; top: 3px; width: 28px; height: 3px; margin-left: -14px; border-radius: 2px;
     background: color-mix(in srgb, var(--text-color) 22%, transparent); }
 .cp-report-grip { position: relative; }
-.cp-report-grip:not(.folded):hover::before, .cp-report-grip.dragging::before { background: var(--accent-color); }
+:is(.cp-report-grip, .cp-film-head):is(:not(.folded):hover, .dragging)::before { background: var(--accent-color); }
 /* Folding the code: the review takes the room. */
 .code-practice.cp-code-folded :is(.cp-sections, .cp-editor, .cp-cheer) { display: none !important; }
 .code-practice.cp-code-folded .cp-report { flex: 1 1 auto; height: auto; }
@@ -7418,19 +7418,21 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 #tab-doc.active.doc-folded:not(:has(
     #lesson-kg-section:not(.hidden) > #lesson-kg-slot:not(.hidden),
     .code-practice.open:not([hidden]):not(.cp-code-folded),
-    .code-practice.open:not([hidden]):is(:not(.coach-off), .cp-alt-comparing) > .cp-body > .cp-report:not([hidden])
+    .code-practice.open:not([hidden], .cp-film-open):is(:not(.coach-off), .cp-alt-comparing) > .cp-body > .cp-report:not([hidden]),
+    .code-practice.open.cp-film-open:not([hidden], .cp-film-folded)
 )):has(~ .plan-docked:not(.plan-dock-collapsed)) { flex: 0 0 auto; }
 #tab-doc.active.doc-folded:not(:has(
     #lesson-kg-section:not(.hidden) > #lesson-kg-slot:not(.hidden),
     .code-practice.open:not([hidden]):not(.cp-code-folded),
-    .code-practice.open:not([hidden]):is(:not(.coach-off), .cp-alt-comparing) > .cp-body > .cp-report:not([hidden])
+    .code-practice.open:not([hidden], .cp-film-open):is(:not(.coach-off), .cp-alt-comparing) > .cp-body > .cp-report:not([hidden]),
+    .code-practice.open.cp-film-open:not([hidden], .cp-film-folded)
 )) ~ .plan-docked.plan-panel:not(.plan-dock-collapsed) { flex: 1 1 auto; height: auto !important; max-height: none; }
 /* Type along with its code and its review both folded is folded too: down to its headers, with no edge to drag. */
-#explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden])) { flex: 0 0 auto !important; max-height: none !important; min-height: 0 !important; }
-#explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden])) .cp-resize { display: none !important; }
+#explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.cp-film-open.cp-film-folded, :not(.cp-film-open):is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden]))) { flex: 0 0 auto !important; max-height: none !important; min-height: 0 !important; }
+#explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.cp-film-open.cp-film-folded, :not(.cp-film-open):is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden]))) .cp-resize { display: none !important; }
 #tab-doc.doc-folded:has(#lesson-kg-section:not(.hidden) #lesson-kg-slot:not(.hidden)) .code-practice.open { flex: var(--cp-h, 0 0 50%) !important; }
 #tab-doc.doc-folded:has(#lesson-kg-section:not(.hidden) #lesson-kg-slot:not(.hidden)) .code-practice.open .cp-resize { display: block; }
-.cp-report-grip.dragging { background: color-mix(in srgb, var(--accent-color) 22%, transparent); cursor: row-resize; }
+:is(.cp-report-grip, .cp-film-head).dragging { background: color-mix(in srgb, var(--accent-color) 22%, transparent); cursor: row-resize; }
 .cp-report-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .cp-verdict { font-weight: 700; font-size: .78rem; padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--text-color) 12%, transparent); }
 .cp-verdict-correct { background: color-mix(in srgb, #4fb39a 30%, transparent); }
@@ -8564,14 +8566,18 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .cp-film-tool { position: relative; }
 .cp-film-tool.recording::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #ff5a4e; }
 .cp-film-tool.fresh { border-color: #e3b04f; box-shadow: 0 0 8px color-mix(in srgb, #e3b04f 60%, transparent); }
-.cp-film { display: flex; flex-direction: column; gap: 8px; flex: 0 0 46%; min-height: 200px; margin: 0 -14px -10px; padding: 8px 14px 10px; border-top: 1px solid var(--border-color); background: var(--panel-bg); font: 12.5px/1.5 system-ui, sans-serif; color: var(--text-color); }
+.cp-film { display: flex; flex-direction: column; gap: 8px; flex: 0 0 var(--film-h, 46%); box-sizing: border-box; min-height: 120px; max-height: calc(100% - 60px); margin: 0 -14px -10px; padding: 0 14px 10px; background: var(--panel-bg); font: 12.5px/1.5 system-ui, sans-serif; color: var(--text-color); }
 .cp-film.cp-film-none { flex: 0 0 auto; min-height: 0; }
 .cp-film[hidden], .cp-film [hidden] { display: none !important; }
-/* It takes the review's place while it is open with a film in it. */
-.code-practice.cp-film-open > .cp-body:has(> .cp-film:not(.cp-film-none)) > :is(.cp-report, .cp-report-grip) { display: none !important; }
-.cp-film-head, .cp-film-row { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
-.cp-film-title { font-weight: 700; }
-.cp-film-status { flex: 1 1 auto; font-size: 11.5px; color: var(--muted-color); font-variant-numeric: tabular-nums; }
+/* Folded down to its header, as the review; with the code folded it takes the room. */
+.cp-film-folded .cp-film { flex: 0 0 auto; min-height: 0; padding-bottom: 0; }
+.cp-film-folded .cp-film > :not(.cp-film-head) { display: none !important; }
+.cp-code-folded:not(.cp-film-folded) .cp-film { flex: 1 1 auto; max-height: none; }
+/* It takes the review's place while it is open. */
+.code-practice.cp-film-open > .cp-body > :is(.cp-report, .cp-report-grip) { display: none !important; }
+.cp-film-row { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.cp-film-head { position: relative; flex: none; margin: 0 -14px; }
+.cp-film-status { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11.5px; color: var(--muted-color); font-variant-numeric: tabular-nums; }
 .cp-film-btn { min-height: 26px; padding: 2px 10px; font: 600 11.5px/18px system-ui, sans-serif; color: var(--text-color); background: var(--btn-bg, transparent); border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; white-space: nowrap; }
 .cp-film-btn:hover:not(:disabled) { border-color: var(--accent-color); }
 .cp-film-btn:disabled { opacity: .45; cursor: default; }

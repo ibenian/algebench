@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filmBrief, filmReport, filmTime } from './film.js';
+import { filmBrief, filmHere, filmReport, filmTime } from './film.js';
 import type { FilmNow } from './film.js';
 import { newFilm } from '../practice-film.js';
 
@@ -29,4 +29,10 @@ test('the whole review is there to talk about, with its times and what was answe
     for (const part of ['Solid.', 'count them', '"at":"0:12"', 'A guess', 'Again.']) assert.ok(text.includes(part), part);
     assert.match(String(filmReport(now({})).review), /none yet/);
     assert.match(String(filmReport(now({ film: null })).note), /turn it on themselves/);
+});
+
+test('held at a moment, it has what the coach said of it and the code as it was', () => {
+    const { here } = filmHere(now({ film: reviewed, state: 'paused', pos: 65_000 })) as { here: { at: string; code_then: string; coach_just_said: unknown[] } };
+    assert.equal(here.at, '1:05');assert.equal(here.code_then, 'a');
+    assert.ok(here.coach_just_said.length > 0);
 });

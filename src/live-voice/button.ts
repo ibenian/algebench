@@ -8,6 +8,7 @@ import { trackFocus, focusKey, focusTarget } from '/live-voice/focus.js';
 import { Calls } from '/live-voice/calls.js';
 import { errorOf, failure, SILENCE_END, signOff } from '/live-voice/farewell.js';
 import { stopSteps } from '/live-voice/code-steps.js';
+import { filmPlaying } from '/live-voice/film.js';
 import { endOwn, OWN_EVENT, ownKept, ownOpen, ownStep, presenting } from '/presenter.js';
 import { playChime, prepareChimes } from '/chime.js';
 import { setLiveVoiceName, setSolo, soloOn, voiceRoster, liveSoundOff, setLiveSoundOff } from '/participants.js';
@@ -724,11 +725,13 @@ export function setupLiveVoice(): void {
         const other = floor.update(tts || !!handedOff || animationPlaying(), presenting() || cardPointing(), now - wordAt < WORD_MS, now);
         if (other !== before) {
             setLoud();
-            client.holdMic(other);
         }
+        // A film is the learner's to interrupt, its coach's comments too: they are heard at once, not when it has finished.
+        const film = filmPlaying();
+        client.holdMic(other && !film);
         // The model speaking, the chat answering or reading its answer aloud: the learner is waiting, not gone.
         // Speech the learner paused and left is silence.
-        if (speaking || (other && !window.algebenchIsTTSPaused()) || window.algebenchChatStatus?.(1).working) silence.broken(now);
+        if (speaking || film || (other && !window.algebenchIsTTSPaused()) || window.algebenchChatStatus?.(1).working) silence.broken(now);
         // Type Along is otherwise never sent by itself: its text is in get_status.
         if (codeEntered && focusTarget() !== 'typealong') codeEntered = false;
         else if (codeEntered && !pending && now >= autoAfter && !asleep && !other && !document.hidden) {

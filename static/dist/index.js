@@ -71232,10 +71232,10 @@ function createFilmView(host, store) {
 	const el = make("section", "cp-film");
 	el.hidden = true;
 	el.setAttribute("aria-label", "Game Film");
-	const head = make("div", "cp-film-head"), status = make("span", "cp-film-status");
+	const head = make("div", "cp-film-head side-section-head side-section-foldable"), status = make("span", "cp-film-status");
 	status.setAttribute("role", "status");
 	const record = button("", "", "cp-film-record"), close = button("×", "Close Game Film", "cp-film-close");
-	head.append(make("span", "cp-film-title", "🎬 Game Film"), status, record, close);
+	head.append(make("span", "cp-film-title side-section-title", "🎬 Game Film"), status, record, close);
 	const note = make("div", "cp-film-note");
 	const pickRow = make("div", "cp-film-row"), pick = make("select", "cp-film-pick"), reviewBtn = button("", "", "cp-film-review"), del = button("Delete", "Delete this film");
 	pick.setAttribute("aria-label", "Film to watch");
@@ -71257,6 +71257,7 @@ function createFilmView(host, store) {
 	nowLine.setAttribute("aria-live", "off");
 	const thread = make("div", "cp-film-thread");
 	thread.setAttribute("aria-live", "polite");
+	head.title = "Click to fold · drag to resize · double-click to reset";
 	el.append(head, note, pickRow, bar, nowLine, thread);
 	let block = "", films = [], film = null;
 	let run = 0, state = "stopped";
@@ -71615,6 +71616,7 @@ function createFilmView(host, store) {
 				if (input.value.trim()) go = "send";
 			}
 		});
+		host.unfold();
 		waiting = true;
 		passed = false;
 		while (!go) {
@@ -71757,6 +71759,7 @@ function createFilmView(host, store) {
 	}, 1e3);
 	return {
 		el,
+		head,
 		/** The block the panel is about; its films are read when it is open. */
 		setBlock(key) {
 			if (key === block) return;
@@ -72677,9 +72680,20 @@ function createDerivationView(hooks) {
 * The live voice and Game Film (docs/game-film.md): what it is told of the learner's recorded session and the film
 * coach's review of it, and how it plays the film. Type Along (code-practice.ts) registers the film here.
 */
+var FILM_MOVES = [
+	"play",
+	"pause",
+	"stop",
+	"goto",
+	"review"
+];
 var remote = null;
 function registerFilm(r) {
 	remote = r;
+}
+/** It plays, its coach's comments included. */
+function filmPlaying() {
+	return remote?.now().state === "playing";
 }
 /** "1:05" or seconds, as ms; NaN for anything else. */
 function filmTime(v) {
@@ -72703,11 +72717,11 @@ function filmBrief(n = remote?.now() ?? null) {
 				kind: n.comment.kind,
 				say: n.comment.say
 			},
-			...n.waiting ? { waiting: "The film waits for the learner to answer that. They type it to the coach, or tell you: then talk it over, and film_play goes on." } : {}
+			...n.waiting ? { waiting: "The film waits for the learner to answer that. They type it to the coach, or tell you: then talk it over, and game_film, action play, goes on." } : {}
 		} : {},
 		...n.reviewing ? { review: "being made" } : f?.review ? {
 			review: f.review.headline,
-			more: "The whole review: type_along, action film_status."
+			more: "The whole review: game_film, action status."
 		} : {}
 	};
 }
@@ -72732,7 +72746,7 @@ function filmReport(n) {
 		recorded: new Date(f.startedAt).toLocaleString(),
 		code_finished: f.done,
 		...n.failed ? { review_failed: n.failed } : {},
-		review: n.reviewing ? "being made: about half a minute" : !r ? "none yet: film_review has the coach make it" : {
+		review: n.reviewing ? "being made: about half a minute" : !r ? "none yet: action review has the coach make it" : {
 			headline: r.headline,
 			summary: r.summary,
 			did_well: r.strengths.map((s) => ({
@@ -72762,13 +72776,32 @@ function filmReport(n) {
 async function moveFilm(what, time) {
 	if (!remote) throw new Error("Type Along is not on this page.");
 	const t = filmTime(time);
-	if (what === "goto" && Number.isNaN(t)) throw new Error("Give the time to go to, as film_status has it: 1:05.");
+	if (what === "goto" && Number.isNaN(t)) throw new Error("Give the time to go to, as status has it: 1:05.");
 	const no = await remote.move(what, Number.isNaN(t) ? void 0 : t);
 	if (no) throw new Error(no);
+	const n = remote.now();
 	return {
-		done: true,
-		...filmBrief(remote.now())
+		...filmReport(n),
+		...what === "stop" || what === "review" ? {} : filmHere(n),
+		done: true
 	};
+}
+/** What the coach has to say about the latest of the film up to now, and the code as it was. */
+function filmHere(n) {
+	const f = n.film, cs = f?.review?.comments ?? [];
+	if (!f) return {};
+	const say = (c) => ({
+		at: clock(c.t),
+		kind: c.kind,
+		say: [c.say, ...(c.walk ?? []).map((b) => b.say)].join(" ")
+	});
+	const next = cs.find((c) => c.t > n.pos);
+	return { here: {
+		at: clock(n.pos),
+		code_then: stateAt(f, n.pos).text.slice(-3e3),
+		coach_just_said: cs.filter((c) => c.t <= n.pos).slice(-3).map(say),
+		...next ? { coach_says_next: say(next) } : {}
+	} };
 }
 // src/live-voice/code-steps.ts
 /**
@@ -73517,37 +73550,49 @@ function setupCodePractice() {
 		report.style.setProperty("--report-h", `${Math.round(Math.max(48, Math.min(px, max)))}px`);
 	};
 	setReportHeight(prefs.reportHeight ?? REPORT_HEIGHT);
-	let dragged = false;
-	reportGrip.addEventListener("pointerdown", (e) => {
-		dragged = false;
-		if (e.target.closest("button") || reportGrip.classList.contains("folded")) return;
-		e.preventDefault();
-		reportGrip.setPointerCapture(e.pointerId);
-		const startY = e.clientY, startH = report.offsetHeight;
-		const move = (ev) => {
-			if (!dragged && Math.abs(ev.clientY - startY) < 4) return;
-			if (!dragged) {
-				dragged = true;
-				reportGrip.classList.add("dragging");
-				document.body.style.cursor = "row-resize";
-				document.body.style.userSelect = "none";
+	/** A pane's header is its grip too: a drag resizes the pane under it, a click (no drag) folds it, a double click resets it. */
+	function paneGrip(head, pane, does) {
+		let dragged = false;
+		const onButton = (e) => !!e.target.closest("button");
+		head.addEventListener("pointerdown", (e) => {
+			dragged = false;
+			if (onButton(e) || head.classList.contains("folded")) return;
+			e.preventDefault();
+			head.setPointerCapture(e.pointerId);
+			const startY = e.clientY, startH = pane.offsetHeight;
+			const move = (ev) => {
+				if (!dragged && Math.abs(ev.clientY - startY) < 4) return;
+				if (!dragged) {
+					dragged = true;
+					head.classList.add("dragging");
+					document.body.style.cursor = "row-resize";
+					document.body.style.userSelect = "none";
+				}
+				does.set(startH + startY - ev.clientY);
+			};
+			const up = () => {
+				head.removeEventListener("pointermove", move);
+				if (!dragged) return;
+				head.classList.remove("dragging");
+				document.body.style.cursor = "";
+				document.body.style.userSelect = "";
+				does.done();
+				savePrefs();
+			};
+			head.addEventListener("pointermove", move);
+			head.addEventListener("pointerup", up, { once: true });
+			head.addEventListener("pointercancel", up, { once: true });
+		});
+		head.addEventListener("click", (e) => {
+			if (!dragged && !onButton(e)) does.flip();
+		});
+		head.addEventListener("dblclick", (e) => {
+			if (!onButton(e)) {
+				does.reset();
+				savePrefs();
 			}
-			setReportHeight(startH + startY - ev.clientY);
-		};
-		const up = () => {
-			reportGrip.removeEventListener("pointermove", move);
-			if (!dragged) return;
-			reportGrip.classList.remove("dragging");
-			document.body.style.cursor = "";
-			document.body.style.userSelect = "";
-			if (focused) prefs.focusReportHeight = report.offsetHeight;
-			else prefs.reportHeight = report.offsetHeight;
-			savePrefs();
-		};
-		reportGrip.addEventListener("pointermove", move);
-		reportGrip.addEventListener("pointerup", up, { once: true });
-		reportGrip.addEventListener("pointercancel", up, { once: true });
-	});
+		});
+	}
 	function foldReport(folded) {
 		report.hidden = folded;
 		reportGrip.classList.toggle("folded", folded);
@@ -73565,8 +73610,22 @@ function setupCodePractice() {
 		e.stopPropagation();
 		flipReport();
 	});
-	reportGrip.addEventListener("click", (e) => {
-		if (!dragged && !e.target.closest("button")) flipReport();
+	paneGrip(reportGrip, report, {
+		set: setReportHeight,
+		flip: flipReport,
+		done: () => {
+			if (focused) prefs.focusReportHeight = report.offsetHeight;
+			else prefs.reportHeight = report.offsetHeight;
+		},
+		reset: () => {
+			if (focused) {
+				prefs.focusReportHeight = void 0;
+				setReportHeight(focusReportDefault());
+			} else {
+				prefs.reportHeight = void 0;
+				setReportHeight(REPORT_HEIGHT);
+			}
+		}
 	});
 	const docHead = el("div", "side-section-head doc-head");
 	const docTitle = el("span", "side-section-title");
@@ -73596,17 +73655,6 @@ function setupCodePractice() {
 	});
 	docHead.addEventListener("click", (e) => {
 		if (!e.target.closest("button")) flipDoc();
-	});
-	reportGrip.addEventListener("dblclick", (e) => {
-		if (e.target.closest("button")) return;
-		if (focused) {
-			prefs.focusReportHeight = void 0;
-			setReportHeight(focusReportDefault());
-		} else {
-			prefs.reportHeight = void 0;
-			setReportHeight(REPORT_HEIGHT);
-		}
-		savePrefs();
 	});
 	let current = null, key = "", block = "", sections = [];
 	/** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
@@ -73715,6 +73763,8 @@ function setupCodePractice() {
 		codeFolded: prefs.codeFolded,
 		docFolded: prefs.docFolded,
 		focusReportHeight: prefs.focusReportHeight,
+		filmHeight: prefs.filmHeight,
+		focusFilmHeight: prefs.focusFilmHeight,
 		font: prefs.font,
 		focusFont: prefs.focusFont,
 		hintLevel: prefs.hintLevel,
@@ -78615,7 +78665,7 @@ function setupCodePractice() {
 	/** Why it can't have the keyboard now, in words for it; '' when it can. */
 	function voiceBarred() {
 		if (!current || !score || input.disabled || !shownNow()) return "Type Along is not open on any code. Open it with type_along, action open_focus, then prepare.";
-		const busy = filmKept ? "The learner's game film is on in the editor (film_stop ends it)" : comparing ? "The comparison with the original is open" : alternating ? "The alternatives are open" : hunt ? "A bug hunt is on" : quiz || series || quizAsking ? "The coach's quiz is on" : candidate || thinking || debugging ? "The coach is working through the problem in the editor" : replaying ? "A replay is on" : assisting || turnsOpen ? "The coach is at the keyboard" : "";
+		const busy = filmKept ? "The learner's game film is on in the editor (game_film, action stop, ends it)" : comparing ? "The comparison with the original is open" : alternating ? "The alternatives are open" : hunt ? "A bug hunt is on" : quiz || series || quizAsking ? "The coach's quiz is on" : candidate || thinking || debugging ? "The coach is working through the problem in the editor" : replaying ? "A replay is on" : assisting || turnsOpen ? "The coach is at the keyboard" : "";
 		if (busy) return `${busy}, so the keyboard is not free. It is once that is over, or the learner ends it.`;
 		return chatTalking() ? "The app is speaking. Try again once it is over." : "";
 	}
@@ -78930,9 +78980,42 @@ function setupCodePractice() {
 				paintFilm();
 			}
 		},
-		closed: () => void openFilmPanel(false)
+		closed: () => void openFilmPanel(false),
+		unfold: () => foldFilm(false)
 	}, filmStore);
 	report.after(film.el);
+	const filmFold = foldButton();
+	film.head.append(filmFold);
+	const setFilmHeight = (px) => {
+		if (px == null) film.el.style.removeProperty("--film-h");
+		else film.el.style.setProperty("--film-h", `${Math.round(Math.max(120, Math.min(px, Math.max(120, bodyEl.clientHeight - 120))))}px`);
+	};
+	const keptFilmHeight = () => setFilmHeight(focused ? prefs.focusFilmHeight : prefs.filmHeight);
+	function foldFilm(folded) {
+		root.classList.toggle("cp-film-folded", folded);
+		film.head.classList.toggle("folded", folded);
+		film.head.classList.toggle("side-section-folded", folded);
+		paintFold(filmFold, folded, folded ? "Show Game Film" : "Fold Game Film down to its header");
+	}
+	foldFilm(false);
+	const flipFilm = () => foldFilm(!root.classList.contains("cp-film-folded"));
+	filmFold.addEventListener("click", (e) => {
+		e.stopPropagation();
+		flipFilm();
+	});
+	const keepFilmHeight = (px) => {
+		if (focused) prefs.focusFilmHeight = px;
+		else prefs.filmHeight = px;
+	};
+	paneGrip(film.head, film.el, {
+		set: setFilmHeight,
+		flip: flipFilm,
+		done: () => keepFilmHeight(film.el.offsetHeight),
+		reset: () => {
+			keepFilmHeight();
+			setFilmHeight();
+		}
+	});
 	/** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
 	*  With nothing worth a film recorded, back to the coach's panel. */
 	function stopRecording() {
@@ -78950,6 +79033,8 @@ function setupCodePractice() {
 		filmTool.setAttribute("aria-pressed", String(on));
 		if (on) {
 			filmTool.classList.remove("fresh");
+			foldFilm(false);
+			keptFilmHeight();
 			film.setBlock(filmBlock());
 			return film.open(id);
 		}
@@ -79336,6 +79421,7 @@ function setupCodePractice() {
 		canvas.setVisible(canvasOn());
 		paintVisual();
 		setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
+		keptFilmHeight();
 		if (!root.hidden) input.focus();
 		retarget();
 		try {
@@ -80986,7 +81072,7 @@ function focusStatus(ctx) {
 			fullscreen,
 			your_hands: "You can work in this editor with type_along. Explain with it, showing each thing as you tell it. " + (stepsCanDraw() ? "You can write notes and draw over the code without changing it: explain and give examples that way." : "Drawing over the code is off now (it needs focus mode, which you open with type_along, action open_focus, and Present on), so until then explain by selecting.") + " Action main_screen leaves it for the lesson.",
 			...steps ? { your_steps: steps } : {},
-			...film ? { game_film: film } : {},
+			game_film: film ?? "Not on now. Whether there is a recording of their typing here, and its review: game_film, action status.",
 			task: text(".cp-target-choose > span"),
 			progress: text(".cp-total"),
 			summary: text(".cp-code-summary"),
@@ -82658,20 +82744,6 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 					};
 				}
 				case "status": return stepsStatus();
-				case "film_status": return filmStatus();
-				case "film_play":
-				case "film_pause":
-				case "film_stop":
-				case "film_goto":
-				case "film_review": {
-					if (ownOpen()) throw new Error("Your presentation is open. Stop that first.");
-					const what = args.action.slice(5), out = await moveFilm(what, args.time);
-					did(`Game Film: ${what}`);
-					return {
-						...out,
-						note: what === "review" ? "The coach is making it: about half a minute. film_status has it once it is there." : what === "play" || what === "goto" ? "It plays. Where it stops, the coach comments itself, aloud unless its speaker is off. Keep quiet while it plays, unless they speak to you." : void 0
-					};
-				}
 				case "stop": {
 					const was = stopSteps();
 					if (was) did("Type Along: steps stopped");
@@ -82698,8 +82770,20 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 						step: context().runtime?.stepNumber,
 						note: "Type Along is closed; what they typed is kept."
 					};
-				default: throw new Error("Use action prepare, next, status, stop, open_focus, main_screen, film_status, film_play, film_pause, film_stop, film_goto or film_review.");
+				default: throw new Error("Use action prepare, next, status, stop, open_focus or main_screen.");
 			}
+		},
+		async game_film(args) {
+			if (args.action === "status") return filmStatus();
+			const what = FILM_MOVES.find((m) => m === args.action);
+			if (!what) throw new Error(`Use action status, ${FILM_MOVES.join(", ")}.`);
+			if (ownOpen() && what !== "pause" && what !== "stop") throw new Error("Your presentation is open. Stop that first.");
+			const out = await moveFilm(what, args.time);
+			did(`Game Film: ${what}`);
+			return {
+				...out,
+				note: what === "review" ? "The coach is making it: about half a minute. Action status has it once it is there." : what === "play" || what === "goto" ? "It plays. Where it stops, the coach comments itself, aloud unless its speaker is off. Say nothing while it plays. When the learner speaks to you, call pause, then answer." : what === "pause" ? "It is held, and you are heard again. Talk about this moment from here and review: what the coach found, in your own words, with the code as it was then. Action play goes on from here." : "It is over; their own code is back in the editor. Talk about how it went from review, a point at a time."
+			};
 		},
 		async make_illustration(args) {
 			const topic = String(args.topic ?? "").trim();
@@ -84495,11 +84579,10 @@ function setupLiveVoice() {
 		const tts = !!window.algebenchTTSActive?.() && left !== 0;
 		if (handedOff?.answered && !tts && !presenting() && !window.algebenchChatStatus?.(1).working) handedOff = null;
 		const other = floor.update(tts || !!handedOff || animationPlaying(), presenting() || cardPointing(), now - wordAt < WORD_MS, now);
-		if (other !== before) {
-			setLoud();
-			client.holdMic(other);
-		}
-		if (speaking || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
+		if (other !== before) setLoud();
+		const film = filmPlaying();
+		client.holdMic(other && !film);
+		if (speaking || film || other && !window.algebenchIsTTSPaused() || window.algebenchChatStatus?.(1).working) silence.broken(now);
 		if (codeEntered && focusTarget() !== "typealong") codeEntered = false;
 		else if (codeEntered && !pending && now >= autoAfter && !asleep && !other && !document.hidden) {
 			codeEntered = false;

@@ -53,11 +53,15 @@ into it (`onward`).
 ## The Live Voice
 
 The Live Voice knows of the film (`src/live-voice/film.ts`). `get_status` says that recording is on, that a film plays
-and that the editor then shows the past, not the learner's code of now. With `type_along` it reads the whole review
-(`film_status`) to talk it over, and plays, pauses, stops, moves in and has the coach review the film (`film_play`, `film_pause`,
-`film_stop`, `film_goto`, `film_review`). It can't turn recording on: that is the learner's choice.
+and that the editor then shows the past, not the learner's code of now. With its tool `game_film` it reads the whole review
+(`status`) to talk it over, and plays, pauses, stops, moves in and has the coach review the film (`play`, `pause`,
+`stop`, `goto`, `review`). Elsewhere the microphone is held while the app speaks; while a film plays it is not, so that the
+learner can have the film held in the middle of a comment. The voice itself stays silent until then. It can't turn recording on: that is the learner's choice.
 
 ## Playing it
+
+While its panel is open the coach's review is out of sight. The panel's header folds and resizes it, as the other panes' do;
+a question of the film coach unfolds it.
 
 The film plays in the editor (`src/practice-film-view.ts`), read-only, at its real timing: 1×, 2×, 4× or ½×, and with
 *Skip pauses* long pauses play short. It can be paused, stopped, started over and moved to any moment. The chat of the

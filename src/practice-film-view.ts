@@ -38,6 +38,8 @@ export interface FilmHost {
     /** The film being recorded was deleted. */
     forget(id: string): void;
     closed(): void;
+    /** The panel shown in full, should it be folded. */
+    unfold(): void;
 }
 
 interface WireReview { headline: string; summary: string; opening?: string; practice: string[]; strengths: {point: string; moment: number}[];
@@ -72,9 +74,9 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     const md = (cls: string, text: string) => { const e = make('div', cls);e.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});return e; };
 
     const el = make('section', 'cp-film');el.hidden = true;el.setAttribute('aria-label', 'Game Film');
-    const head = make('div', 'cp-film-head'), status = make('span', 'cp-film-status');status.setAttribute('role', 'status');
+    const head = make('div', 'cp-film-head side-section-head side-section-foldable'), status = make('span', 'cp-film-status');status.setAttribute('role', 'status');
     const record = button('', '', 'cp-film-record'), close = button('×', 'Close Game Film', 'cp-film-close');
-    head.append(make('span', 'cp-film-title', '🎬 Game Film'), status, record, close);
+    head.append(make('span', 'cp-film-title side-section-title', '🎬 Game Film'), status, record, close);
     const note = make('div', 'cp-film-note');
     const pickRow = make('div', 'cp-film-row'), pick = make('select', 'cp-film-pick'), reviewBtn = button('', '', 'cp-film-review'), del = button('Delete', 'Delete this film');
     pick.setAttribute('aria-label', 'Film to watch');pickRow.append(pick, reviewBtn, del);
@@ -88,6 +90,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     bar.append(restart, play, stop, track, time, speed, skip);
     const nowLine = make('div', 'cp-film-now');nowLine.setAttribute('aria-live', 'off');   // what goes on, under the bar: nothing in the bar moves
     const thread = make('div', 'cp-film-thread');thread.setAttribute('aria-live', 'polite');
+    head.title = 'Click to fold · drag to resize · double-click to reset';
     el.append(head, note, pickRow, bar, nowLine, thread);
 
     let block = '', films: Film[] = [], film: Film | null = null;
@@ -313,6 +316,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         let go: 'send' | 'pass' | null = null;
         send.addEventListener('click', () => { if (input.value.trim()) go = 'send'; });pass.addEventListener('click', () => { go = 'pass'; });
         input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault();if (input.value.trim()) go = 'send'; } });
+        host.unfold();   // it is for the learner to answer
         waiting = true;passed = false;
         while (!go) { await sleep(120);if (passed) go = 'pass';if (!host.running(mine)) throw new Error('stopped'); }
         waiting = false;
@@ -365,7 +369,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     window.setInterval(() => { if (!el.hidden && state === 'stopped' && host.recordingNow()) paint(); }, 1000);
 
     return {
-        el,
+        el, head,
         /** The block the panel is about; its films are read when it is open. */
         setBlock(key: string) { if (key === block) return;stopPlaying();block = key;film = null;films = [];pos = 0;at = null;thread.replaceChildren();if (!el.hidden) void load(); },
         open(id?: string): Promise<void> { el.hidden = false;if (id && id !== film?.id) stopPlaying();return load(id); },

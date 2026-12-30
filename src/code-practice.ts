@@ -206,7 +206,7 @@ function paintFold(b: HTMLButtonElement, folded: boolean, title: string) {
 export function setupCodePractice(): void {
     const doc = document.getElementById('tab-doc');
     if (!doc) return;
-    const prefs = loadJson<{/** Game Film: the learner turned recording on. */ film?: boolean;allowAlternatives?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
+    const prefs = loadJson<{/** Game Film: the learner turned recording on. */ film?: boolean;allowAlternatives?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; /** Game Film's height, in the panel and in focus mode. */ filmHeight?: number; focusFilmHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
         /** Visual Cue's presentation (never what is revealed): its tab, docked or not and how wide, and how much it shows. */
         visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode; recipeFolded?: boolean; structureFolded?: boolean}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
@@ -416,30 +416,34 @@ export function setupCodePractice(): void {
         report.style.setProperty('--report-h', `${Math.round(Math.max(48, Math.min(px, max)))}px`);
     };
     setReportHeight(prefs.reportHeight ?? REPORT_HEIGHT);
-    // The review's header is its grip too: a drag resizes the review, a click (no drag) folds it.
-    let dragged = false;
-    reportGrip.addEventListener('pointerdown', e => {
-        dragged = false;
-        if ((e.target as HTMLElement).closest('button') || reportGrip.classList.contains('folded')) return;
-        e.preventDefault();reportGrip.setPointerCapture(e.pointerId);
-        const startY = e.clientY, startH = report.offsetHeight;
-        const move = (ev: PointerEvent) => {
-            if (!dragged && Math.abs(ev.clientY - startY) < 4) return;
-            if (!dragged) { dragged = true;reportGrip.classList.add('dragging');document.body.style.cursor = 'row-resize';document.body.style.userSelect = 'none'; }
-            setReportHeight(startH + startY - ev.clientY);
-        };
-        const up = () => {
-            reportGrip.removeEventListener('pointermove', move);
-            if (!dragged) return;
-            reportGrip.classList.remove('dragging');
-            document.body.style.cursor = '';document.body.style.userSelect = '';
-            if (focused) prefs.focusReportHeight = report.offsetHeight;else prefs.reportHeight = report.offsetHeight;
-            savePrefs();
-        };
-        reportGrip.addEventListener('pointermove', move);
-        reportGrip.addEventListener('pointerup', up, {once: true});
-        reportGrip.addEventListener('pointercancel', up, {once: true});
-    });
+    /** A pane's header is its grip too: a drag resizes the pane under it, a click (no drag) folds it, a double click resets it. */
+    function paneGrip(head: HTMLElement, pane: HTMLElement, does: {set: (px: number) => void; done: () => void; flip: () => void; reset: () => void}) {
+        let dragged = false;
+        const onButton = (e: Event) => !!(e.target as HTMLElement).closest('button');
+        head.addEventListener('pointerdown', e => {
+            dragged = false;
+            if (onButton(e) || head.classList.contains('folded')) return;
+            e.preventDefault();head.setPointerCapture(e.pointerId);
+            const startY = e.clientY, startH = pane.offsetHeight;
+            const move = (ev: PointerEvent) => {
+                if (!dragged && Math.abs(ev.clientY - startY) < 4) return;
+                if (!dragged) { dragged = true;head.classList.add('dragging');document.body.style.cursor = 'row-resize';document.body.style.userSelect = 'none'; }
+                does.set(startH + startY - ev.clientY);
+            };
+            const up = () => {
+                head.removeEventListener('pointermove', move);
+                if (!dragged) return;
+                head.classList.remove('dragging');
+                document.body.style.cursor = '';document.body.style.userSelect = '';
+                does.done();savePrefs();
+            };
+            head.addEventListener('pointermove', move);
+            head.addEventListener('pointerup', up, {once: true});
+            head.addEventListener('pointercancel', up, {once: true});
+        });
+        head.addEventListener('click', e => { if (!dragged && !onButton(e)) does.flip(); });
+        head.addEventListener('dblclick', e => { if (!onButton(e)) { does.reset();savePrefs(); } });
+    }
     function foldReport(folded: boolean) {
         report.hidden = folded;reportGrip.classList.toggle('folded', folded);reportGrip.classList.toggle('side-section-folded', folded);
         paintFold(reportToggle, folded, folded ? 'Show the coach\'s review' : 'Fold the coach\'s review down to its header');
@@ -447,7 +451,12 @@ export function setupCodePractice(): void {
     foldReport(!!prefs.reportFolded);
     const flipReport = () => { prefs.reportFolded = !report.hidden;foldReport(prefs.reportFolded);savePrefs();if (!report.hidden) reportGrip.classList.remove('fresh'); };
     reportToggle.addEventListener('click', e => { e.stopPropagation();flipReport(); });
-    reportGrip.addEventListener('click', e => { if (!dragged && !(e.target as HTMLElement).closest('button')) flipReport(); });
+    paneGrip(reportGrip, report, {set: setReportHeight, flip: flipReport,
+        done: () => { if (focused) prefs.focusReportHeight = report.offsetHeight;else prefs.reportHeight = report.offsetHeight; },
+        reset: () => {
+            if (focused) { prefs.focusReportHeight = undefined;setReportHeight(focusReportDefault()); }
+            else { prefs.reportHeight = undefined;setReportHeight(REPORT_HEIGHT); }
+        }});
     // Fold the Doc away to give Type along the whole tab; the Doc's own toolbar gets the switch.
     // The Doc gets the same header: its fold chevron shows only when Type along is there to take the room.
     const docHead = el('div', 'side-section-head doc-head');
@@ -464,12 +473,6 @@ export function setupCodePractice(): void {
     const flipDoc = () => { if (docToggle.hidden) return;prefs.docFolded = !doc!.classList.contains('doc-folded');foldDoc(prefs.docFolded);savePrefs(); };
     docToggle.addEventListener('click', e => { e.stopPropagation();flipDoc(); });
     docHead.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('button')) flipDoc(); });
-    reportGrip.addEventListener('dblclick', e => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        if (focused) { prefs.focusReportHeight = undefined;setReportHeight(focusReportDefault()); }
-        else { prefs.reportHeight = undefined;setReportHeight(REPORT_HEIGHT); }
-        savePrefs();
-    });
 
     let current: CodeView | null = null, key = '', block = '', sections: CodeSection[] = [];
     /** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
@@ -565,7 +568,7 @@ export function setupCodePractice(): void {
     const speakOn = () => speakPressed() && shownNow();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
     const savePrefs = () => saveJson(VIEW_KEY, {film: prefs.film, allowAlternatives: prefs.allowAlternatives, coach: coachPressed(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
-        reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
+        reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, filmHeight: prefs.filmHeight, focusFilmHeight: prefs.focusFilmHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
         visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
         speak.setAttribute('aria-pressed', String(on));
@@ -3896,7 +3899,7 @@ export function setupCodePractice(): void {
     /** Why it can't have the keyboard now, in words for it; '' when it can. */
     function voiceBarred(): string {
         if (!current || !score || input.disabled || !shownNow()) return 'Type Along is not open on any code. Open it with type_along, action open_focus, then prepare.';
-        const busy = filmKept ? 'The learner\'s game film is on in the editor (film_stop ends it)' : comparing ? 'The comparison with the original is open' : alternating ? 'The alternatives are open' : hunt ? 'A bug hunt is on'
+        const busy = filmKept ? 'The learner\'s game film is on in the editor (game_film, action stop, ends it)' : comparing ? 'The comparison with the original is open' : alternating ? 'The alternatives are open' : hunt ? 'A bug hunt is on'
             : quiz || series || quizAsking ? 'The coach\'s quiz is on' : candidate || thinking || debugging ? 'The coach is working through the problem in the editor' : replaying ? 'A replay is on'
             : assisting || turnsOpen ? 'The coach is at the keyboard' : '';
         if (busy) return `${busy}, so the keyboard is not free. It is once that is over, or the learner ends it.`;
@@ -4100,8 +4103,25 @@ export function setupCodePractice(): void {
         flush: () => saveFilm(),
         forget(id) { if (recorder?.film.id === id) { recorder = null;filmWords = [];filmLast = filmKept?.text ?? input.value;paintFilm(); } },
         closed: () => void openFilmPanel(false),
+        unfold: () => foldFilm(false),
     }, filmStore);
     report.after(film.el);
+    // Its header folds and resizes it, as the coach's review's does; opened, it is always unfolded.
+    const filmFold = foldButton();film.head.append(filmFold);
+    const setFilmHeight = (px?: number) => {
+        if (px == null) film.el.style.removeProperty('--film-h');
+        else film.el.style.setProperty('--film-h', `${Math.round(Math.max(120, Math.min(px, Math.max(120, bodyEl.clientHeight - 120))))}px`);
+    };
+    const keptFilmHeight = () => setFilmHeight(focused ? prefs.focusFilmHeight : prefs.filmHeight);
+    function foldFilm(folded: boolean) {
+        root.classList.toggle('cp-film-folded', folded);film.head.classList.toggle('folded', folded);film.head.classList.toggle('side-section-folded', folded);
+        paintFold(filmFold, folded, folded ? 'Show Game Film' : 'Fold Game Film down to its header');
+    }
+    foldFilm(false);
+    const flipFilm = () => foldFilm(!root.classList.contains('cp-film-folded'));
+    filmFold.addEventListener('click', e => { e.stopPropagation();flipFilm(); });
+    const keepFilmHeight = (px?: number) => { if (focused) prefs.focusFilmHeight = px;else prefs.filmHeight = px; };
+    paneGrip(film.head, film.el, {set: setFilmHeight, flip: flipFilm, done: () => keepFilmHeight(film.el.offsetHeight), reset: () => { keepFilmHeight();setFilmHeight(); }});
     /** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
      *  With nothing worth a film recorded, back to the coach's panel. */
     function stopRecording() {
@@ -4113,7 +4133,7 @@ export function setupCodePractice(): void {
     }
     function openFilmPanel(on: boolean, id?: string) {
         root.classList.toggle('cp-film-open', on);filmTool.setAttribute('aria-pressed', String(on));
-        if (on) { filmTool.classList.remove('fresh');film.setBlock(filmBlock());return film.open(id); }
+        if (on) { filmTool.classList.remove('fresh');foldFilm(false);keptFilmHeight();film.setBlock(filmBlock());return film.open(id); }
         film.close();return Promise.resolve();
     }
     filmTool.addEventListener('click', () => void openFilmPanel(!!film.el.hidden));
@@ -4362,7 +4382,7 @@ export function setupCodePractice(): void {
         // It doesn't fold here, so its header has the room: the toolbar moves up onto it.
         if (on) head.insertBefore(tools, focusBtn);else bodyEl.prepend(tools);
         paintFocus();paintFont();canvas.setVisible(canvasOn());paintVisual();
-        setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
+        setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);keptFilmHeight();
         if (!root.hidden) input.focus();
         retarget();
         // The browser's Back leaves focus mode, as Esc does: entering adds a history entry for Back to take.

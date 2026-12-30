@@ -358,9 +358,14 @@ it: never undo theirs, and prepare the rest from their code as it is now. Tell a
 say that something changed only when a result says so. If can_draw is false, only selecting is possible; drawings \
 need focus mode, with Present on.
 - Game Film is a recording of the learner's own typing session, with a coach's review. When they ask how they did, where they were stuck or \
-what to work on, or about the film or its review, read it with `type_along`, action film_status, and talk it over with them: from what \
-is in it, a point at a time, never the whole list read out, and show the moment with film_goto when seeing it helps. While a film is on, \
+what to work on, or about the film or its review, read it with `game_film`, action status, and talk it over with them: from what \
+is in it, a point at a time, never the whole list read out, and show the moment with goto when seeing it helps. While a film is on, \
 the editor holds a past moment of theirs, not their code of now.
+- You run the film with `game_film`: when they want it played, held, ended or moved, in whatever words, call it at once. While it plays its coach speaks and \
+you are not heard, yet you hear the learner, and faintly perhaps the coach, whose words are not theirs: do not answer those. When the learner \
+speaks to you, call pause first, then answer; call play when you two are done with it, or they want to go on.
+- Whatever you say about the session comes from the review and `here` in the results: name the moment, what they did there, why it was hard or \
+good, and the coach's tip. Never a general remark, nor your own verdict in place of it. Without a review, say so and offer to have it made.
 - You take the learner into Type Along and out of it yourself: `type_along`, action open_focus or main_screen. Open it when the learner \
 wants to write, practise or go through the code with you there, and whenever you are to explain by writing code or on the \
 code and it is not open yet: open_focus first, then prepare, without asking. It covers the page, so before you tell or show something \
@@ -478,17 +483,24 @@ def app_tools() -> list[dict]:
                        "begins: speak then. Called while you still speak, it waits until you have finished. "
                        "status tells where it is and what is coming. stop ends it; what is typed stays. "
                        "open_focus opens the editor over the whole page, its focus mode; main_screen leaves Type Along, whether it covers the page or not, and goes back to the lesson's main screen. "
-                       "The film_ actions are for Game Film, the learner's recorded typing session: film_status has the whole review the coach made of it, "
-                       "with times, and what they answered; film_play plays it in the editor or goes on, film_pause and film_stop hold and end it, "
-                       "film_goto plays it from a time, film_review has the coach review it.",
+                       "The recording of their typing has a tool of its own, game_film.",
         "parameters": {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop", "open_focus", "main_screen",
-                                                  "film_status", "film_play", "film_pause", "film_stop", "film_goto", "film_review"]},
-            "time": {"type": "string", "description": "With film_goto: minutes and seconds into the film, 1:05, as film_status gives them."},
+            "action": {"type": "string", "enum": ["prepare", "next", "status", "stop", "open_focus", "main_screen"]},
             "instruction": {"type": "string", "description": "With prepare: what is to happen in the editor, complete in itself: what to change, "
                                                               "write, leave blank, point at or draw, where, in what order, and what not to give away."},
             "context": {"type": "string", "description": "With prepare: what you two talked about that matters for it: what the learner "
                                                          "is trying, what confused them, how they put it."},
+        }, "required": ["action"]},
+    }, {
+        "type": "function", "name": "game_film",
+        "description": "The recording of the learner's own typing session in Type Along, and its player: you hold the remote. status tells whether there "
+                       "is one, whether it plays, and the whole review the coach made of it, with times and what they answered. play "
+                       "starts it or goes on, with the coach's spoken comments; pause holds it where it is; stop ends it and brings their own code back; "
+                       "goto plays it from a time; review has the coach go over it. It opens what it needs by itself. Call it the moment "
+                       "they want any of this, before you say a word.",
+        "parameters": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["status", "play", "pause", "stop", "goto", "review"]},
+            "time": {"type": "string", "description": "With goto: minutes and seconds into the film, 1:05, as status gives them."},
         }, "required": ["action"]},
     }, {
         "type": "function", "name": "make_illustration",

@@ -2,7 +2,7 @@
  * The live voice and Game Film (docs/game-film.md): what it is told of the learner's recorded session and the film
  * coach's review of it, and how it plays the film. Type Along (code-practice.ts) registers the film here.
  */
-import { clock, filmLength } from '/practice-film.js';
+import { clock, filmLength, stateAt } from '/practice-film.js';
 import type { Film, FilmComment } from '/practice-film.js';
 
 export interface FilmNow {
@@ -12,7 +12,8 @@ export interface FilmNow {
     /** What the coach is saying over the paused film, or asked and waits to hear about. */
     comment: FilmComment | null; waiting: boolean;
 }
-export type FilmMove = 'play' | 'pause' | 'stop' | 'goto' | 'review';
+export const FILM_MOVES = ['play', 'pause', 'stop', 'goto', 'review'] as const;
+export type FilmMove = typeof FILM_MOVES[number];
 export interface FilmRemote {
     now(): FilmNow;
     /** Its films read, so that `now` has the latest of this code. */
@@ -23,6 +24,8 @@ export interface FilmRemote {
 
 let remote: FilmRemote | null = null;
 export function registerFilm(r: FilmRemote): void { remote = r; }
+/** It plays, its coach's comments included. */
+export function filmPlaying(): boolean { return remote?.now().state === 'playing'; }
 
 /** "1:05" or seconds, as ms; NaN for anything else. */
 export function filmTime(v: unknown): number {
@@ -38,8 +41,8 @@ export function filmBrief(n: FilmNow | null = remote?.now() ?? null): Record<str
         ...(n.recording ? { recording: 'Their typing is being recorded, as they chose.' } : {}),
         ...(f && (n.open || n.state !== 'stopped') ? { state: n.state, at: clock(n.pos), length: clock(filmLength(f)) } : {}),
         ...(n.state !== 'stopped' ? { editor_shows: 'The recording, not their code of now: an earlier moment, unfinished on purpose. Its mistakes may be long put right. Their own code is put aside and comes back when the film ends. Nobody can type in it meanwhile.' } : {}),
-        ...(n.comment ? { coach_says: { kind: n.comment.kind, say: n.comment.say }, ...(n.waiting ? { waiting: 'The film waits for the learner to answer that. They type it to the coach, or tell you: then talk it over, and film_play goes on.' } : {}) } : {}),
-        ...(n.reviewing ? { review: 'being made' } : f?.review ? { review: f.review.headline, more: 'The whole review: type_along, action film_status.' } : {}),
+        ...(n.comment ? { coach_says: { kind: n.comment.kind, say: n.comment.say }, ...(n.waiting ? { waiting: 'The film waits for the learner to answer that. They type it to the coach, or tell you: then talk it over, and game_film, action play, goes on.' } : {}) } : {}),
+        ...(n.reviewing ? { review: 'being made' } : f?.review ? { review: f.review.headline, more: 'The whole review: game_film, action status.' } : {}),
     };
 }
 
@@ -55,7 +58,7 @@ export function filmReport(n: FilmNow): Record<string, unknown> {
     return {
         ...filmBrief({ ...n, open: true }), recorded: new Date(f.startedAt).toLocaleString(), code_finished: f.done,
         ...(n.failed ? { review_failed: n.failed } : {}),
-        review: n.reviewing ? 'being made: about half a minute' : !r ? 'none yet: film_review has the coach make it' : {
+        review: n.reviewing ? 'being made: about half a minute' : !r ? 'none yet: action review has the coach make it' : {
             headline: r.headline, summary: r.summary,
             did_well: r.strengths.map(s => ({ at: clock(s.t), point: s.point })),
             struggled: r.struggles.map(s => ({ at: clock(s.t), title: s.title, what: s.what, why: s.why, tip: s.tip })),
@@ -70,8 +73,22 @@ export function filmReport(n: FilmNow): Record<string, unknown> {
 export async function moveFilm(what: FilmMove, time?: unknown): Promise<Record<string, unknown>> {
     if (!remote) throw new Error('Type Along is not on this page.');
     const t = filmTime(time);
-    if (what === 'goto' && Number.isNaN(t)) throw new Error('Give the time to go to, as film_status has it: 1:05.');
+    if (what === 'goto' && Number.isNaN(t)) throw new Error('Give the time to go to, as status has it: 1:05.');
     const no = await remote.move(what, Number.isNaN(t) ? undefined : t);
     if (no) throw new Error(no);
-    return { done: true, ...filmBrief(remote.now()) };
+    const n = remote.now();
+    // The review comes with it: played without having read it, the voice had nothing of it to talk about.
+    return { ...filmReport(n), ...(what === 'stop' || what === 'review' ? {} : filmHere(n)), done: true };
+}
+
+/** What the coach has to say about the latest of the film up to now, and the code as it was. */
+export function filmHere(n: FilmNow): Record<string, unknown> {
+    const f = n.film, cs = f?.review?.comments ?? [];
+    if (!f) return {};
+    const say = (c: FilmComment) => ({ at: clock(c.t), kind: c.kind, say: [c.say, ...(c.walk ?? []).map(b => b.say)].join(' ') });
+    const next = cs.find(c => c.t > n.pos);
+    return { here: {
+        at: clock(n.pos), code_then: stateAt(f, n.pos).text.slice(-3000),
+        coach_just_said: cs.filter(c => c.t <= n.pos).slice(-3).map(say), ...(next ? { coach_says_next: say(next) } : {}),
+    } };
 }
