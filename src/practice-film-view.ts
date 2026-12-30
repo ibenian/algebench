@@ -111,10 +111,11 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         record.title = on ? 'Stop recording your sessions (films already made are kept)' : 'Record what you type here from now on, to watch it with the coach';
         record.setAttribute('aria-label', record.title);
         status.textContent = now ? `Recording · ${clock(filmLength(now))}` : on ? 'Recording starts when you type' : '';
-        note.hidden = on && !!films.length;
+        note.hidden = !!films.length;   // what this is, until there is a film
         note.textContent = on ? 'Type as you always do, and stop the recording when you are done: the film opens, and if the code is complete the coach goes over it by itself. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.'
-            : 'Like a player watching the match with the coach: turn on recording, and your typing, pauses, corrections and chat with the coach are kept, with their timing. '
-                + 'When you stop it, the coach goes over it with you: what was hard, why, and what to do next. Off until you turn it on. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.';
+            : 'Watch your own coding session with the coach, as a team goes over its match. Turn on recording and write as you always do: every keystroke, pause, correction and question is kept with its timing. '
+                + 'When you stop, the session plays back in the editor, and the coach stops at the moments that mattered: it shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. '
+                + 'Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.';
         pickRow.hidden = bar.hidden = nowLine.hidden = !film;el.classList.toggle('cp-film-none', !film);
         if (!film) return;
         const length = filmLength(film), busy = reviewing.has(film.id), stale = !!film.review && length > film.review.upTo + 1000;
@@ -216,7 +217,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     /** The editor as at `t`, and what was said by then put aside. */
     function place(t: number): void {
         if (t < pos) clearPlayed();   // what was said later is still to come
-        pos = Math.max(0, Math.min(t, filmLength(film!)));at = stateAt(film!, pos);
+        pos = Math.max(0, Math.min(t, filmLength(film!)));at = stateAt(film!, pos || -1);   // at the start nothing is typed yet: a film's first key is at 0
         // A comment on the very moment gone to is still to come; one at the start is never behind.
         said = new Set((film!.review?.comments ?? []).filter(c => c.t < pos));
         host.show(at, false);paintTime();
@@ -258,7 +259,8 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
             const due = ahead && ahead.t <= pos + dt ? ahead : null;
             pos = Math.min(pos + dt, due?.t ?? length, length);
             let ai = false, drew = false;
-            for (let e = f.events[at!.i]; e && e.t <= pos; e = f.events[at!.i]) {
+            // What is said at the start comes before the first key.
+            for (let e = f.events[at!.i]; e && e.t <= pos && due?.t !== 0; e = f.events[at!.i]) {
                 at = step(at!, e);
                 if (e.k === 'edit') { ai = e.by === 'ai';drew = true; }
                 else if (e.k === 'caret') drew = true;

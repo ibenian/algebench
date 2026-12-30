@@ -71276,8 +71276,8 @@ function createFilmView(host, store) {
 		record.title = on ? "Stop recording your sessions (films already made are kept)" : "Record what you type here from now on, to watch it with the coach";
 		record.setAttribute("aria-label", record.title);
 		status.textContent = now ? `Recording · ${clock(filmLength(now))}` : on ? "Recording starts when you type" : "";
-		note.hidden = on && !!films.length;
-		note.textContent = on ? "Type as you always do, and stop the recording when you are done: the film opens, and if the code is complete the coach goes over it by itself. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed." : "Like a player watching the match with the coach: turn on recording, and your typing, pauses, corrections and chat with the coach are kept, with their timing. When you stop it, the coach goes over it with you: what was hard, why, and what to do next. Off until you turn it on. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.";
+		note.hidden = !!films.length;
+		note.textContent = on ? "Type as you always do, and stop the recording when you are done: the film opens, and if the code is complete the coach goes over it by itself. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed." : "Watch your own coding session with the coach, as a team goes over its match. Turn on recording and write as you always do: every keystroke, pause, correction and question is kept with its timing. When you stop, the session plays back in the editor, and the coach stops at the moments that mattered: it shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.";
 		pickRow.hidden = bar.hidden = nowLine.hidden = !film;
 		el.classList.toggle("cp-film-none", !film);
 		if (!film) return;
@@ -71451,7 +71451,7 @@ function createFilmView(host, store) {
 	function place(t) {
 		if (t < pos) clearPlayed();
 		pos = Math.max(0, Math.min(t, filmLength(film)));
-		at = stateAt(film, pos);
+		at = stateAt(film, pos || -1);
 		said = new Set((film.review?.comments ?? []).filter((c) => c.t < pos));
 		host.show(at, false);
 		paintTime();
@@ -71512,7 +71512,7 @@ function createFilmView(host, store) {
 			const due = ahead && ahead.t <= pos + dt ? ahead : null;
 			pos = Math.min(pos + dt, due?.t ?? length, length);
 			let ai = false, drew = false;
-			for (let e = f.events[at.i]; e && e.t <= pos; e = f.events[at.i]) {
+			for (let e = f.events[at.i]; e && e.t <= pos && due?.t !== 0; e = f.events[at.i]) {
 				at = step(at, e);
 				if (e.k === "edit") {
 					ai = e.by === "ai";
@@ -78878,7 +78878,7 @@ function setupCodePractice() {
 	let filmLast = "", filmKey = "", filmOpening = false, filmPasted = false, filmSave = 0;
 	/** The coach's latest words: they come as they are said, so the film takes them again as it is saved. */
 	let filmWords = [];
-	const filmTool = tool("🎬 Film", "Game Film: record your typing, then watch it with the coach, who goes over what was hard and why (off until you turn it on)");
+	const filmTool = tool("🎬 Film", "Game Film: records how you write this code, every keystroke, pause, correction and question, then plays it back in the editor. The coach watches with you: it stops at the moments that mattered, shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Records only when you turn it on.");
 	filmTool.classList.add("cp-film-tool");
 	filmTool.setAttribute("aria-pressed", "false");
 	tools.insertBefore(filmTool, reset);

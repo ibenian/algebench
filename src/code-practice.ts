@@ -4047,7 +4047,7 @@ export function setupCodePractice(): void {
     let filmLast = '', filmKey = '', filmOpening = false, filmPasted = false, filmSave = 0;
     /** The coach's latest words: they come as they are said, so the film takes them again as it is saved. */
     let filmWords: {body: HTMLElement; set: (text: string) => void}[] = [];
-    const filmTool = tool('🎬 Film', 'Game Film: record your typing, then watch it with the coach, who goes over what was hard and why (off until you turn it on)');
+    const filmTool = tool('🎬 Film', 'Game Film: records how you write this code, every keystroke, pause, correction and question, then plays it back in the editor. The coach watches with you: it stops at the moments that mattered, shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Records only when you turn it on.');
     filmTool.classList.add('cp-film-tool');filmTool.setAttribute('aria-pressed', 'false');
     tools.insertBefore(filmTool, reset);
     const film = createFilmView({
