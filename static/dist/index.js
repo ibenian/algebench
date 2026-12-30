@@ -74122,9 +74122,7 @@ function setupCodePractice() {
 	let greeting = "";
 	function welcome() {
 		if (!current || !coachOn() || input.value.trim()) return;
-		const msg = message("assistant", el("div", "cp-report-text"));
-		msg.querySelector(".msg-body").textContent = WELCOME;
-		offerHelp(msg);
+		offerHelp(message("assistant", Object.assign(el("div", "cp-report-text"), { textContent: WELCOME }), WELCOME));
 		greeting = WELCOME;
 	}
 	/**
@@ -74141,7 +74139,7 @@ function setupCodePractice() {
 		aiLine("the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.", "Your code is as you left it. Carry on, or ask me for a hand.").then((text) => {
 			if (key !== at || assisting || report.querySelector(".chat-msg")) return;
 			claimFloor();
-			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
+			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), text));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
 	}
@@ -74776,7 +74774,7 @@ function setupCodePractice() {
 			};
 			row.append(b(`Yes, go to ${next.name}`, go), b("Not now", () => {}));
 			body.append(row);
-			message("assistant", body);
+			message("assistant", body, text);
 			report.scrollTop = report.scrollHeight;
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
@@ -74954,8 +74952,9 @@ function setupCodePractice() {
 		const old = new Set(said(before));
 		return said(typed).filter((c) => !old.has(c));
 	}
-	/** One message in the review thread, styled as the chat's; the thread keeps the last MAX_MESSAGES. */
-	function message(role, body) {
+	/** One message in the review thread, styled as the chat's; the thread keeps the last MAX_MESSAGES. `aloud`: what is
+	*  read of it (by `who`), so it can be heard again. */
+	function message(role, body, aloud = "", who = null) {
 		const msg = el("div", `chat-msg ${role} cp-msg`);
 		const avatar = el("div", "msg-avatar");
 		const icon = role === "user" ? window.algebenchIcons?.user : window.algebenchIcons?.ai;
@@ -74968,6 +74967,7 @@ function setupCodePractice() {
 		while (report.children.length > MAX_MESSAGES) report.firstElementChild.remove();
 		report.scrollTop = report.scrollHeight;
 		filmSaid(role, body);
+		if (aloud) hearAgain(body, aloud, who);
 		return msg;
 	}
 	function showReview(out, focus, carried = /* @__PURE__ */ new Set(), cast = participants()) {
@@ -75047,7 +75047,15 @@ function setupCodePractice() {
 			body.append(list);
 		}
 		const show = showInChat(r.show ?? "", body);
-		const msg = message("assistant", body);
+		const aloud = [
+			r.reply,
+			r.approach,
+			r.commentary,
+			r.reminder,
+			...fresh.map((n) => `Line ${n.line}: ${n.note}`),
+			r.direction && `Next: ${r.direction}`
+		].filter(Boolean).join(" ");
+		const msg = message("assistant", body, aloud);
 		msg.classList.toggle("cp-msg-perfect", perfect);
 		offerHelp(msg);
 		render(false);
@@ -75055,14 +75063,7 @@ function setupCodePractice() {
 			say: x.say,
 			who: speakerOf(x.speaker, cast)
 		})).filter((x) => !!x.who && !!x.say);
-		speakReview([
-			r.reply,
-			r.approach,
-			r.commentary,
-			r.reminder,
-			...fresh.map((n) => `Line ${n.line}: ${n.note}`),
-			r.direction && `Next: ${r.direction}`
-		].filter(Boolean).join(" ").replace(/[`*]/g, ""), remarks.length ? () => sayRemarks(remarks, show ?? void 0) : show ?? void 0);
+		speakReview(aloud.replace(/[`*]/g, ""), remarks.length ? () => sayRemarks(remarks, show ?? void 0) : show ?? void 0);
 	}
 	/** What the participants said on each block's reviews (`speaker: line`, the last few): told back, so no idea is said twice. */
 	const heardOn = /* @__PURE__ */ new Map();
@@ -75457,7 +75458,7 @@ function setupCodePractice() {
 				glossary: false
 			});
 			body.append(speakerHead(item.who), words);
-			message("assistant", body);
+			message("assistant", body, item.say, item.who);
 			const voice = voiceOf(item.who);
 			if (speakOn() && window.algebenchSpeakText && voice?.mode !== "silent") window.algebenchSpeakText(item.say.replace(/[`*_]/g, ""), next, "coach", voice);
 			else next();
@@ -75880,7 +75881,7 @@ function setupCodePractice() {
 	async function letMeCode(d, replace = false) {
 		const ends = await startDerivation(d, replace, () => void letMeCode(d, true), void 0, () => {
 			const text = `Your turn: carry on from the code that is there, toward ${derivationEndNames(lessonCode()?.codeFiles ?? [], d)[1]}. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-			if (!soloOn()) offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
+			if (!soloOn()) offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), text));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 			derivation.fold(true);
 			input.focus();
@@ -75889,7 +75890,7 @@ function setupCodePractice() {
 		const { from, to } = ends, leaps = d.steps.filter((s) => s.leap).length;
 		message("user", Object.assign(el("div", ""), { textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.` }));
 		const text = `Your turn: edit ${from.name} into ${to.name}, step by step. There are ${d.steps.length} steps` + (leaps ? `, ${leaps} of them leaps` : "") + `; the first is “${d.steps[0].title}”. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-		if (!soloOn()) offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
+		if (!soloOn()) offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), text));
 		if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		derivation.fold(true);
 		input.focus();
@@ -76442,7 +76443,7 @@ function setupCodePractice() {
 		if (assisting) stopAssist();
 		const say = (situation, fallback) => void aiLine(`${situation} Close it in your own words.`, fallback).then((text) => {
 			if (assisting) return;
-			offerHelp(message("assistant", voiced(Object.assign(el("div", ""), { textContent: text }))));
+			offerHelp(message("assistant", voiced(Object.assign(el("div", ""), { textContent: text })), text));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
 		if (kind === "candidate") {
@@ -76591,7 +76592,7 @@ function setupCodePractice() {
 			hints: h.hints
 		}).then((text) => {
 			if (hunt !== h || h.found || assisting) return;
-			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
+			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), text));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 			huntWait();
 		});
@@ -76670,7 +76671,7 @@ function setupCodePractice() {
 			takeBack.hidden = true;
 			if (key === blockKey) {
 				const text = hunt ? ownLine("huntStart") : failed || "OK, no bug hunt.";
-				offerHelp(message("assistant", voiced(Object.assign(el("div", hunt ? "cp-assist cp-assist-close" : "cp-report-reason"), { textContent: text }))));
+				offerHelp(message("assistant", voiced(Object.assign(el("div", hunt ? "cp-assist cp-assist-close" : "cp-report-reason"), { textContent: text })), hunt ? text : ""));
 				if (hunt) {
 					if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 					if (!focusAnswer()) input.focus();
@@ -76787,7 +76788,7 @@ function setupCodePractice() {
 		pairNudged = line;
 		aiLine(`the learner has paused a while on line ${line + 1} while we pair. Offer a hand with it (a hint, or finishing the line), without pressing.`, "pairNudge").then((text) => {
 			if (!pairing || assisting || codeStepsOpen() || caretLine() !== line) return;
-			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }))));
+			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), text));
 			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
 	}
@@ -77179,6 +77180,60 @@ function setupCodePractice() {
 		recording = null;
 		recordAct = null;
 	}
+	function replayButton(title) {
+		const btn = el("button", "ai-present-replay cp-replay");
+		btn.type = "button";
+		btn.title = title;
+		btn.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg><span>Replay</span>";
+		return btn;
+	}
+	/** What is being heard again, and how to end it. */
+	const again = /* @__PURE__ */ new WeakMap();
+	let hearing = null;
+	/**
+	* Replay on words that were only read aloud (a review, a remark, a line of the coach's own): they are read again, in
+	* the voice of who said them. Asked for, so with the speaker off too. Pressed again while it reads, it stops.
+	*/
+	function hearAgain(into, text, who = null) {
+		const plain = text.replace(/[`*_]/g, "").trim(), body = into.closest(".msg-body") ?? into, before = again.get(body);
+		if (!plain) return;
+		if (before?.btn.isConnected && before.who === who) {
+			before.text += ` ${plain}`;
+			body.append(before.btn);
+			return;
+		}
+		const btn = replayButton("Hear this again"), mine = {
+			btn,
+			text: plain,
+			who
+		};
+		again.set(body, mine);
+		btn.addEventListener("click", () => {
+			const on = hearing?.btn === btn;
+			if (assisting || !window.algebenchSpeakText) return;
+			hearing?.end();
+			clearInterval(holdTimer);
+			holdTimer = 0;
+			held = null;
+			window.algebenchStopTTS?.();
+			if (on) return;
+			const now = {
+				btn,
+				end: () => {
+					if (hearing === now) {
+						hearing = null;
+						coachTalking = false;
+					}
+					body.classList.remove("speaking");
+				}
+			};
+			hearing = now;
+			coachTalking = true;
+			body.classList.add("speaking");
+			window.algebenchSpeakText(mine.text, now.end, "coach", voiceOf(who));
+		});
+		body.append(btn);
+	}
 	/**
 	* The turn's Replay button, on its first message as soon as its first words are there: stopped partway, the turn
 	* still has it, and it plays the turn from the start (as far as it got).
@@ -77186,10 +77241,7 @@ function setupCodePractice() {
 	function addReplayButton(turn, into) {
 		const body = into.closest(".chat-msg")?.querySelector(".msg-body");
 		if (!body) return;
-		const btn = el("button", "ai-present-replay cp-replay");
-		btn.type = "button";
-		btn.title = "Play this again from the start: what was said, and what was pointed at and drawn";
-		btn.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg><span>Replay</span>";
+		const btn = replayButton("Play this again from the start: what was said, and what was pointed at and drawn");
 		btn.addEventListener("click", () => void (turn.steps.some((r) => r.after !== null && r.after !== r.before) ? replayFrom(turn, 0) : replayTurn(turn.said, turn.prepare)));
 		body.append(btn);
 		turn.replay = btn;
@@ -77419,6 +77471,7 @@ function setupCodePractice() {
 			glossary: false
 		});
 		if (turn && turn.said.length === 1 && turn.said[0].into === into) addReplayButton(turn, into);
+		if (!turn && !replaying) hearAgain(into, text, who);
 		await speech;
 		into.classList.remove("speaking");
 		if (assisting !== run) throw new Stopped();
@@ -78732,6 +78785,7 @@ function setupCodePractice() {
 				glossary: false
 			});
 			key.append(label, body);
+			hearAgain(key, quiz.answerKey);
 			at.append(key);
 			quizTurnDone("shown");
 			quiz = null;
