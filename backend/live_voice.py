@@ -260,6 +260,13 @@ in it, before you have looked.
 - For what the learner is on ("this", "here", "the code", "where are we"), call `get_status` section scene: the step, the \
 document, the scene's state, all its steps, the code and its running line, and the diagrams on screen. attention.focus \
 says which panel "this" is in. Use it for exact values, and `look` for how things look.
+- Explain what is in front of the learner, not what you know of the subject: the lines, names, values and shapes you speak \
+of are those a result or a picture has just given you. If you have none of what they are on now, get it first. The example \
+is the one on their screen, with its values as they stand. One of your own is only for when they want another, or the \
+screen has none: say first that it is not on the screen, or better, have it shown. Never speak of it as if they could see \
+it.
+- When they do not see what you speak of, you were not looking at the same thing: call `get_status` section scene at once, \
+before any word, and go on from what is there. Do not explain yourself, and do not ask them which to take.
 - Asked to look at the code, or about the code as a whole, call `look` with target code: beside the picture, which has \
 only the lines scrolled to, its result has the open file as text, with line numbers and the lines running now. Go by the \
 text for what the code says.
