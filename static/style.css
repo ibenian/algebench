@@ -2408,6 +2408,11 @@ body.rotating-axis-z, body.rotating-axis-z * {
     background: color-mix(in srgb, var(--accent-color) 10%, transparent); color: var(--muted-color); font: 10px/15px var(--font-mono, monospace); cursor: pointer;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-step-fn:hover, .tree-step-fn:focus-visible { color: var(--accent-color); border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
+/* How far the learner is with it in Type along (practice-progress.ts): begun, the pill filled from the left by the score, as the
+   editor's section chips are (its whole length is 100%); completed. */
+.tree-step-fn.begun { background: linear-gradient(90deg, color-mix(in srgb, var(--accent-color) 34%, transparent) calc(100% * var(--done, 0)), transparent 0); }
+.tree-step-fn.done { color: #4fb39a; border-color: color-mix(in srgb, #4fb39a 65%, transparent); background: color-mix(in srgb, #4fb39a 14%, transparent); }
+.tree-step-fn.done::before { content: '✓ '; font-weight: 700; }
 .tree-step-previews { flex: none; display: inline-flex; gap: 2px; }
 .tree-step-preview { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px;
     background: transparent; color: var(--muted-color); cursor: pointer; opacity: .75; }

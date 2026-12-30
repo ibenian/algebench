@@ -7,6 +7,8 @@
 import { RECIPE_ICON, ILLUSTRATION_ICON } from '/icons.js';
 import { renderStructure } from '/structure/view.js';
 import { focusIllustration } from '/code-panel.js';
+import { lessonId } from '/lesson-id.js';
+import { practiceState } from '/practice-progress.js';
 import { previewDiagram, stepCodeFile, stepFunction, stepIllustrations, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
 
 const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
@@ -103,12 +105,30 @@ function showPreview(anchor: HTMLElement, name: string, diagram: unknown, go: ()
     c.style.left = `${Math.max(m, left)}px`;c.style.top = `${top}px`;
 }
 
+/** The code each pill stands for, to paint how far the learner is with it (practice-progress.ts). */
+const pills = new WeakMap<HTMLElement, {file: {id: string; path: string; source: string}; line: number; signature: string}>();
+function paintPill(b: HTMLElement): void {
+    const of = pills.get(b);
+    if (!of) return;
+    const p = practiceState(lessonId(), of.file, of.line);
+    b.classList.toggle('begun', p.state === 'begun');b.classList.toggle('done', p.state === 'done');
+    const said = p.state === 'done' ? `✓ Completed in Type along${p.at ? ` on ${new Date(p.at).toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'})}` : ''}`
+        : p.helped ? 'Completed with a lot of help: write it yourself for the ✓' : p.state === 'begun' ? 'Begun in Type along' : '';
+    b.style.setProperty('--done', String((p.percent ?? 0) / 100));
+    b.title = [of.signature, p.state === 'begun' && p.percent != null ? `${said} · ${p.percent}% so far` : said, 'Click to open it in the Code panel'].filter(Boolean).join('\n');
+    b.setAttribute('aria-label', `Open ${b.textContent} in the Code panel${said ? `. ${said}` : ''}`);
+}
+const repaintPills = () => document.querySelectorAll<HTMLElement>('.tree-step-fn').forEach(paintPill);
+
 /** The name of the function a step is about, as a pill on its row: it goes to the step, and to the function in the Code panel. */
 export function stepFunctionPill(spec: PreviewSpec, sceneIdx: number, stepIdx: number, navigate: () => void): HTMLElement | null {
     const fn = stepFunction(spec, sceneIdx, stepIdx);
     if (!fn) return null;
     const b = document.createElement('button');b.type = 'button';b.className = 'tree-step-fn';
-    b.textContent = fn.name;b.title = `${fn.signature}\nClick to open it in the Code panel`;b.setAttribute('aria-label', `Open ${fn.name} in the Code panel`);
+    b.textContent = fn.name;
+    window.addEventListener('algebench:practiceprogress', repaintPills);   // the same listener: added once
+    const file = stepCodeFile(spec, sceneIdx, stepIdx)!;
+    pills.set(b, {file: {id: file.id, path: file.path, source: file.source ?? ''}, line: fn.line, signature: fn.signature});paintPill(b);
     b.addEventListener('click', e => {
         e.stopPropagation();hidePreview();navigate();
         window.dispatchEvent(new CustomEvent('algebench:opencode', {detail: {fileId: fn.fileId, line: fn.line, select: false}}));

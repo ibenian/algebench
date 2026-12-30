@@ -17,6 +17,8 @@ export const attemptKey = (lesson: string, file: string, block: string): string 
 export interface PracticeStore<T> {
     get(lesson: string, file: string, block: string): Promise<T | undefined>;
     put(lesson: string, file: string, block: string, attempt: T): Promise<void>;
+    /** Every attempt of a lesson. */
+    list(lesson: string): Promise<{file: string; block: string; attempt: T}[]>;
     /** The attempt stored under a raw key (an older key format), removed as it is read: for moving it. */
     take(key: string): Promise<T | undefined>;
 }
@@ -51,6 +53,7 @@ function memoryStore<T>(): PracticeStore<T> {
     return {
         async get(lesson, file, block) { return all.get(attemptKey(lesson, file, block)); },
         async put(lesson, file, block, attempt) { all.set(attemptKey(lesson, file, block), attempt); },
+        async list(lesson) { return [...all].flatMap(([key, attempt]) => { const [of, file = '', block = ''] = key.split('\u0000');return of === lesson ? [{file, block, attempt}] : []; }); },
         async take(key) { const t = all.get(key);all.delete(key);return t; },
     };
 }
@@ -82,6 +85,13 @@ export function createPracticeStore<T>(factory: IDBFactory | undefined = globalT
                 tx.objectStore(STORE).put({key: attemptKey(lesson, file, block), lesson, file, block, attempt, updatedAt: Date.now()} satisfies AttemptRecord<T>);
                 await done(tx);
             } catch { await fallback.put(lesson, file, block, attempt); }
+        },
+        async list(lesson) {
+            const here = await fallback.list(lesson);
+            try {
+                const rows = await promised((await conn()).transaction(STORE, 'readonly').objectStore(STORE).index('lesson').getAll(lesson) as IDBRequest<AttemptRecord<T>[]>);
+                return [...rows.map(({file, block, attempt}) => ({file, block, attempt})), ...here];
+            } catch { return here; }
         },
         async take(key) {
             try {

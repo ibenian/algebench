@@ -33353,9 +33353,9 @@ var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-
 * Per browser, as the other stores are: a private window or cleared site data starts empty, and a browser that
 * refuses IndexedDB makes every call reject (pinning then does nothing).
 */
-var DB_NAME$9 = "algebench-illustrations";
+var DB_NAME$10 = "algebench-illustrations";
 var DB_VERSION$8 = 1;
-var STORE$8 = "pinned";
+var STORE$9 = "pinned";
 var illustrationWhere = (at) => `${at.lesson}|${at.path}`;
 /** A pin's key from what the diagram draws (FNV-1a over its JSON, without its own id): pinned again, it is the same
 *  pin. The key names the record; the diagram's `id` names the illustration wherever it is kept. */
@@ -33369,7 +33369,7 @@ function illustrationIdOf(diagram) {
 }
 /** Pins changed (saved or deleted): lists refresh. */
 var PINNED_ILLUSTRATIONS_EVENT = "algebench:pinnedillustrations";
-function promised$9(req) {
+function promised$10(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
@@ -33396,12 +33396,12 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$9, DB_VERSION$8);
+			const req = factory.open(DB_NAME$10, DB_VERSION$8);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$8)) d.createObjectStore(STORE$8, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$9)) d.createObjectStore(STORE$9, { keyPath: "id" }).createIndex("where", "where");
 			};
-			return promised$9(req);
+			return promised$10(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -33419,23 +33419,23 @@ function createIllustrationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).index("where").getAll(illustrationWhere(at)))).filter(usable$3).map(named$2).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$10((await conn()).transaction(STORE$9, "readonly").objectStore(STORE$9).index("where").getAll(illustrationWhere(at)))).filter(usable$3).map(named$2).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async all() {
-			return (await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).getAll())).filter(usable$3).map(named$2);
+			return (await promised$10((await conn()).transaction(STORE$9, "readonly").objectStore(STORE$9).getAll())).filter(usable$3).map(named$2);
 		},
 		async get(id) {
-			const r = await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).get(id));
+			const r = await promised$10((await conn()).transaction(STORE$9, "readonly").objectStore(STORE$9).get(id));
 			return usable$3(r) ? named$2(r) : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$8, "readwrite");
-			tx.objectStore(STORE$8).put(rec);
+			const tx = (await conn()).transaction(STORE$9, "readwrite");
+			tx.objectStore(STORE$9).put(rec);
 			await done$9(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$8, "readwrite");
-			tx.objectStore(STORE$8).delete(id);
+			const tx = (await conn()).transaction(STORE$9, "readwrite");
+			tx.objectStore(STORE$9).delete(id);
 			await done$9(tx);
 		}
 	};
@@ -33633,9 +33633,9 @@ function pinnedIllustrationsButton(at, open) {
 	};
 }
 // src/structure/animation-store.ts
-var DB_NAME$8 = "algebench-animations";
+var DB_NAME$9 = "algebench-animations";
 var DB_VERSION$7 = 2;
-var STORE$7 = "pinned";
+var STORE$8 = "pinned";
 var SUGGESTIONS = "suggestions";
 var whereOf = (at) => `${at.lesson}|${at.place}`;
 /** A pin's key from the animation itself (FNV-1a over its JSON, without its own id): the same animation, pinned again from wherever it is
@@ -33648,7 +33648,7 @@ function pinIdOf(animation) {
 	}
 	return `anim-c${h.toString(36)}`;
 }
-function promised$8(req) {
+function promised$9(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
@@ -33675,13 +33675,13 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$8, DB_VERSION$7);
+			const req = factory.open(DB_NAME$9, DB_VERSION$7);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$7)) d.createObjectStore(STORE$7, { keyPath: "id" }).createIndex("where", "where");
+				if (!d.objectStoreNames.contains(STORE$8)) d.createObjectStore(STORE$8, { keyPath: "id" }).createIndex("where", "where");
 				if (!d.objectStoreNames.contains(SUGGESTIONS)) d.createObjectStore(SUGGESTIONS, { keyPath: "key" });
 			};
-			return promised$8(req);
+			return promised$9(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -33699,30 +33699,30 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async list(at) {
-			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).index("where").getAll(whereOf(at)))).filter(usable$2).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).index("where").getAll(whereOf(at)))).filter(usable$2).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async all() {
-			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).getAll())).filter(usable$2).map(named$1);
+			return (await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).getAll())).filter(usable$2).map(named$1);
 		},
 		async listLesson(lesson) {
-			return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).getAll())).filter(usable$2).filter((r) => r.lesson === lesson).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
+			return (await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).getAll())).filter(usable$2).filter((r) => r.lesson === lesson).map(named$1).sort((a, b) => b.savedAt - a.savedAt);
 		},
 		async get(id) {
-			const r = await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).get(id));
+			const r = await promised$9((await conn()).transaction(STORE$8, "readonly").objectStore(STORE$8).get(id));
 			return usable$2(r) ? named$1(r) : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$7, "readwrite");
-			tx.objectStore(STORE$7).put(rec);
+			const tx = (await conn()).transaction(STORE$8, "readwrite");
+			tx.objectStore(STORE$8).put(rec);
 			await done$8(tx);
 		},
 		async delete(id) {
-			const tx = (await conn()).transaction(STORE$7, "readwrite");
-			tx.objectStore(STORE$7).delete(id);
+			const tx = (await conn()).transaction(STORE$8, "readwrite");
+			tx.objectStore(STORE$8).delete(id);
 			await done$8(tx);
 		},
 		async suggestions(key) {
-			const r = await promised$8((await conn()).transaction(SUGGESTIONS, "readonly").objectStore(SUGGESTIONS).get(key));
+			const r = await promised$9((await conn()).transaction(SUGGESTIONS, "readonly").objectStore(SUGGESTIONS).get(key));
 			return r && r.key === key && Array.isArray(r.suggestions) && r.suggestions.length ? r : null;
 		},
 		async saveSuggestions(rec) {
@@ -39620,16 +39620,16 @@ function truthOf(value) {
 	return null;
 }
 // src/watch-store.ts
-var DB_NAME$7 = "algebench-watches";
+var DB_NAME$8 = "algebench-watches";
 var DB_VERSION$6 = 1;
-var STORE$6 = "watches";
+var STORE$7 = "watches";
 var watchKey = (w) => [
 	w.lesson,
 	w.file,
 	w.line,
 	w.expr
 ].join("\0");
-function promised$7(req) {
+function promised$8(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
@@ -39643,12 +39643,12 @@ function done$7(tx) {
 	});
 }
 function openDb$3(factory) {
-	const req = factory.open(DB_NAME$7, DB_VERSION$6);
+	const req = factory.open(DB_NAME$8, DB_VERSION$6);
 	req.onupgradeneeded = () => {
 		const db = req.result;
-		if (!db.objectStoreNames.contains(STORE$6)) db.createObjectStore(STORE$6, { keyPath: "key" }).createIndex("lesson", "lesson");
+		if (!db.objectStoreNames.contains(STORE$7)) db.createObjectStore(STORE$7, { keyPath: "key" }).createIndex("lesson", "lesson");
 	};
-	return promised$7(req);
+	return promised$8(req);
 }
 var valid = (w) => !!w && typeof w.lesson === "string" && typeof w.file === "string" && Number.isInteger(w.line) && typeof w.expr === "string";
 /** In memory, for a browser without IndexedDB: the watches last the session. */
@@ -39689,7 +39689,7 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	return {
 		async list(lesson) {
 			try {
-				return (await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
+				return (await promised$8((await conn()).transaction(STORE$7, "readonly").objectStore(STORE$7).index("lesson").getAll(lesson))).filter(valid).sort((a, b) => a.addedAt - b.addedAt).map(({ lesson, file, line, expr }) => ({
 					lesson,
 					file,
 					line,
@@ -39701,8 +39701,8 @@ function createWatchStore(factory = globalThis.indexedDB) {
 		},
 		async add(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$6, "readwrite");
-				tx.objectStore(STORE$6).put({
+				const tx = (await conn()).transaction(STORE$7, "readwrite");
+				tx.objectStore(STORE$7).put({
 					...w,
 					key: watchKey(w),
 					addedAt: Date.now()
@@ -39714,8 +39714,8 @@ function createWatchStore(factory = globalThis.indexedDB) {
 		},
 		async remove(w) {
 			try {
-				const tx = (await conn()).transaction(STORE$6, "readwrite");
-				tx.objectStore(STORE$6).delete(watchKey(w));
+				const tx = (await conn()).transaction(STORE$7, "readwrite");
+				tx.objectStore(STORE$7).delete(watchKey(w));
 				await done$7(tx);
 			} catch {
 				await fallback.remove(w);
@@ -39724,9 +39724,9 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	};
 }
 // src/pseudocode-store.ts
-var DB_NAME$6 = "algebench-pseudocode";
+var DB_NAME$7 = "algebench-pseudocode";
 var DB_VERSION$5 = 1;
-var STORE$5 = "pinned";
+var STORE$6 = "pinned";
 var pseudocodeWhere = (at) => `${at.lesson}|${at.path}`;
 /** A source's identity (FNV-1a over its text, and its length). */
 function sourceKeyOf(source) {
@@ -39737,7 +39737,7 @@ function sourceKeyOf(source) {
 	}
 	return `${source.length}-${h.toString(36)}`;
 }
-function promised$6(req) {
+function promised$7(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
@@ -39759,12 +39759,12 @@ function createPseudocodeStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$6, DB_VERSION$5);
+			const req = factory.open(DB_NAME$7, DB_VERSION$5);
 			req.onupgradeneeded = () => {
 				const d = req.result;
-				if (!d.objectStoreNames.contains(STORE$5)) d.createObjectStore(STORE$5, { keyPath: "where" });
+				if (!d.objectStoreNames.contains(STORE$6)) d.createObjectStore(STORE$6, { keyPath: "where" });
 			};
-			return promised$6(req);
+			return promised$7(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -39782,17 +39782,17 @@ function createPseudocodeStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async get(at) {
-			const r = await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).get(pseudocodeWhere(at)));
+			const r = await promised$7((await conn()).transaction(STORE$6, "readonly").objectStore(STORE$6).get(pseudocodeWhere(at)));
 			return usable$1(r) ? r : null;
 		},
 		async save(rec) {
-			const tx = (await conn()).transaction(STORE$5, "readwrite");
-			tx.objectStore(STORE$5).put(rec);
+			const tx = (await conn()).transaction(STORE$6, "readwrite");
+			tx.objectStore(STORE$6).put(rec);
 			await done$6(tx);
 		},
 		async delete(at) {
-			const tx = (await conn()).transaction(STORE$5, "readwrite");
-			tx.objectStore(STORE$5).delete(pseudocodeWhere(at));
+			const tx = (await conn()).transaction(STORE$6, "readwrite");
+			tx.objectStore(STORE$6).delete(pseudocodeWhere(at));
 			await done$6(tx);
 		}
 	};
@@ -44392,6 +44392,726 @@ function setupCodePanel() {
 	paintBlur();
 	refresh();
 }
+// src/code-practice-core.ts
+/** The most a line seen in the Code panel can score. */
+var PEEK_FACTOR = .5;
+/** The most a line the AI assistant typed can score. */
+var ASSIST_FACTOR = .1;
+/** Blank and comment-only lines carry no score: nobody has to type them. */
+function isNeutral(text) {
+	const t = text.trim();
+	return !t || t.startsWith("#") || t.startsWith("//") || /^--(\s|$)/.test(t);
+}
+/** A line without its trailing comment: nobody types those from memory. */
+var codeOf = (s) => s.replace(/\s+(#|\/\/|--\s).*$/, "").trimEnd();
+var squeeze = (s) => s.replace(/\s+/g, "");
+/** Levenshtein distance, two rows at a time. */
+function distance$1(a, b) {
+	let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+	for (let i = 1; i <= a.length; i++) {
+		const row = [i];
+		for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+		prev = row;
+	}
+	return prev[b.length];
+}
+/**
+* How alike a typed line is to a reference line, 0 to 1. Whitespace is ignored, as are trailing comments: 1 means
+* the same code. Nesting is judged by alignLines, by depth rather than spaces.
+*/
+function similarity(typed, reference) {
+	const a = squeeze(codeOf(typed)), b = squeeze(codeOf(reference));
+	if (!a || !b) return 0;
+	if (a === b) return 1;
+	return Math.min(.95, 1 - distance$1(a, b) / Math.max(a.length, b.length));
+}
+/** A line typed right but at another nesting depth (`return False` inside the `if`, not after the loop) is not exact. */
+var OTHER_DEPTH = .9;
+var indentOf = (s) => s.replace(/\t/g, "    ").search(/\S/);
+/**
+* Each line's nesting depth, read the way Python reads blocks: a line indented past the one above opens a level,
+* a line indented less closes levels until it fits. Depth so counts levels, not spaces, so the learner may indent
+* by another width (2 spaces against 4), or one line a space off, and still nest the same way. Neutral lines
+* (blank, comment) neither open nor close a level.
+*/
+function depths(lines) {
+	const open = [0];
+	return lines.map((l) => {
+		if (isNeutral(l)) return open.length - 1;
+		const indent = Math.max(0, indentOf(l));
+		while (indent < open[open.length - 1]) open.pop();
+		if (indent > open[open.length - 1]) open.push(indent);
+		return open.length - 1;
+	});
+}
+/**
+* The best in-order pairing of typed lines with reference lines (indices into each list), skipping neutral
+* lines on both sides: the most total similarity, each pair at least MIN_MATCH alike. A pair at different
+* nesting depths counts OTHER_DEPTH of its similarity, so it is never exact and a pairing that nests alike wins.
+*/
+function alignLines(reference, typed) {
+	const rd = depths(reference), td = depths(typed);
+	const r = reference.map((t, i) => [t, i]).filter(([t]) => !isNeutral(t));
+	const u = typed.map((t, i) => [t, i]).filter(([t]) => !isNeutral(t));
+	const best = Array.from({ length: r.length + 1 }, () => new Array(u.length + 1).fill(0));
+	const sim = r.map(([a, i]) => u.map(([b, j]) => similarity(b, a) * (rd[i] === td[j] ? 1 : OTHER_DEPTH)));
+	for (let i = 1; i <= r.length; i++) for (let j = 1; j <= u.length; j++) {
+		const s = sim[i - 1][j - 1];
+		best[i][j] = Math.max(best[i - 1][j], best[i][j - 1], s >= .4 ? best[i - 1][j - 1] + s : -1);
+	}
+	const pairs = [];
+	for (let i = r.length, j = u.length; i > 0 && j > 0;) {
+		const s = sim[i - 1][j - 1];
+		if (s >= .4 && best[i][j] === best[i - 1][j - 1] + s) {
+			pairs.push({
+				typed: u[j - 1][1],
+				reference: r[i - 1][1],
+				similarity: s
+			});
+			i--;
+			j--;
+		} else if (best[i][j] === best[i - 1][j]) i--;
+		else j--;
+	}
+	return pairs.reverse();
+}
+var mean$1 = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
+/**
+* Score what was typed against the block of reference code starting at file line `first`. `peeked` holds the
+* file lines that were on screen, `assisted` those the AI assistant typed, `paired` those written in pair
+* programming, each with the share of it the learner typed; `sections` are the file's, and those inside the block
+* are scored too. An AI-typed line scores ASSIST_FACTOR; a paired one its share (or, seen too, the lower of the two).
+* `typedAll` says every line was typed exactly, seen or not.
+*/
+function scorePractice(reference, first, typedText, peeked, sections = [], assisted = /* @__PURE__ */ new Set(), paired = /* @__PURE__ */ new Map()) {
+	const own = ownNames(reference, typedText);
+	const ref = reference.split("\n"), typed = own.text.split("\n");
+	const pairs = alignLines(ref, typed);
+	const byRef = new Map(pairs.map((p) => [p.reference, p]));
+	const lines = [];
+	ref.forEach((text, i) => {
+		if (isNeutral(text)) return;
+		const pair = byRef.get(i), line = first + i, helped = assisted.has(line), together = !helped && paired.has(line);
+		const share = together ? Math.max(0, Math.min(1, paired.get(line))) : 1;
+		const seen = !helped && !together && peeked.has(line);
+		const s = pair?.similarity ?? 0;
+		const factor = helped ? ASSIST_FACTOR : together ? Math.min(share, peeked.has(line) ? PEEK_FACTOR : 1) : seen ? PEEK_FACTOR : 1;
+		lines.push({
+			line,
+			typed: pair ? pair.typed : null,
+			similarity: s,
+			peeked: seen,
+			assisted: helped,
+			paired: together,
+			share,
+			score: Math.round(100 * s * factor)
+		});
+	});
+	const byTyped = new Map(pairs.map((p) => [p.typed, p]));
+	const typedLines = typed.map((text, j) => {
+		const pair = byTyped.get(j);
+		return {
+			reference: pair ? first + pair.reference : null,
+			similarity: pair?.similarity ?? 0,
+			exact: pair?.similarity === 1,
+			neutral: isNeutral(text)
+		};
+	});
+	const last = first + ref.length - 1;
+	return {
+		lines,
+		typed: typedLines,
+		sections: sections.filter((s) => s.from >= first && s.to <= last).map((s) => {
+			const inside = lines.filter((l) => l.line >= s.from && l.line <= s.to);
+			return {
+				id: s.id,
+				title: s.title,
+				from: s.from,
+				to: s.to,
+				score: mean$1(inside.map((l) => l.score)),
+				lines: inside.length
+			};
+		}).filter((s) => s.lines > 0),
+		total: mean$1(lines.map((l) => l.score)),
+		typedAll: lines.length > 0 && lines.every((l) => l.similarity === 1),
+		renamed: own.renamed
+	};
+}
+/**
+* The same typing scored against another solution (Allow alternatives, once theirs is recognised): `reference`'s lines
+* count from 1, and `marks` holds those that were on screen, and those the assistant typed, or typed part of, once theirs
+* was known. What it typed before that is known by `own`, the score against the block's own code: a line it had a hand
+* in there keeps that here.
+*/
+function rescorePractice(reference, typedText, marks, own) {
+	const seen = new Set(marks.peeked), assisted = new Set(marks.assisted), paired = pairedOf(marks);
+	const plain = scorePractice(reference, 1, typedText, seen, [], assisted, paired);
+	const helped = new Map(own.lines.flatMap((l) => l.typed != null && (l.assisted || l.paired) ? [[l.typed, l]] : []));
+	const by = plain.lines.flatMap((l) => {
+		const h = l.typed != null && !l.assisted && !l.paired ? helped.get(l.typed) : void 0;
+		return h ? [{
+			line: l.line,
+			h
+		}] : [];
+	});
+	if (!by.length) return plain;
+	for (const { line, h } of by) if (h.assisted) assisted.add(line);
+	else paired.set(line, h.share);
+	return scorePractice(reference, 1, typedText, seen, [], assisted, paired);
+}
+var pairedOf = (marks) => new Map(Object.entries(marks.paired ?? {}).map(([line, share]) => [Number(line), share]));
+/**
+* The marks carried to another text of the same reference (its pseudocode regenerated): a mark follows the learner's
+* line it is on to the line of the new text that one pairs with. A mark on a line they have not typed goes: the new
+* text's line was never on screen.
+*/
+function carryMarks(marks, typedText, was, now) {
+	const none = /* @__PURE__ */ new Set(), before = scorePractice(was.text, was.first, typedText, none), after = scorePractice(now.text, now.first, typedText, none);
+	const typedAt = new Map(before.lines.flatMap((l) => l.typed != null ? [[l.line, l.typed]] : []));
+	const lineAt = new Map(after.lines.flatMap((l) => l.typed != null ? [[l.typed, l.line]] : []));
+	const to = (line) => lineAt.get(typedAt.get(line) ?? -1);
+	const all = (lines) => lines.flatMap((l) => to(l) ?? []);
+	return {
+		peeked: all(marks.peeked),
+		...marks.assisted?.length ? { assisted: all(marks.assisted) } : {},
+		...marks.paired ? { paired: Object.fromEntries([...pairedOf(marks)].flatMap(([line, share]) => {
+			const l = to(line);
+			return l == null ? [] : [[l, share]];
+		})) } : {}
+	};
+}
+/** The marks without those on lines the learner took apart: exact in `before`, with no typed line in `after`. Null when none is. */
+function withoutUndone(marks, before, after) {
+	const was = new Set(before.lines.filter((l) => l.similarity === 1).map((l) => l.line));
+	const undone = new Set(after.lines.filter((l) => l.typed == null && was.has(l.line)).map((l) => l.line));
+	if (![
+		...marks.peeked,
+		...marks.assisted ?? [],
+		...pairedOf(marks).keys()
+	].some((line) => undone.has(line))) return null;
+	return {
+		peeked: marks.peeked.filter((l) => !undone.has(l)),
+		assisted: (marks.assisted ?? []).filter((l) => !undone.has(l)),
+		paired: Object.fromEntries([...pairedOf(marks)].filter(([line]) => !undone.has(line)))
+	};
+}
+/**
+* What finished code says about the learner, 0 to 1, or null when too little of it was theirs to judge. Typed as the
+* reference has it: the practice score. Right in their own way: the coach's score, less the share seen or helped with.
+*/
+function finishedScore(score, review = null) {
+	const credit = mean$1(score.lines.map((l) => 100 * (l.assisted ? ASSIST_FACTOR : Math.min(l.share, l.peeked ? PEEK_FACTOR : 1)))) / 100;
+	const s = score.typedAll || review === null ? score.total / 100 : Math.max(0, Math.min(1, review / 100)) * credit;
+	return s >= .4 ? s : null;
+}
+/**
+* The section the learner is on: the one holding the reference line paired with the cursor's line, else the
+* one after the last paired line above the cursor (where they will go next), else the first.
+*/
+function focusSection(score, cursor, sections) {
+	const within = (line) => sections.find((s) => line >= s.from && line <= s.to) ?? null;
+	const here = score.typed[cursor]?.reference;
+	if (here != null) return within(here);
+	let above = null;
+	for (let j = Math.min(cursor, score.typed.length - 1); j >= 0 && above == null; j--) above = score.typed[j]?.reference ?? null;
+	const next = score.lines.find((l) => (above == null || l.line > above) && within(l.line));
+	return next ? within(next.line) : null;
+}
+/**
+* Finish this line, with the cursor on typed line `j` of `typedText`: the text with that line as the reference
+* (`reference`, from file line `first`) has it, indentation and all; null when there is no line to finish. On a
+* blank or unrecognised line, the line to finish is the first one not yet right; when the learner already has an
+* attempt at it on another line, that attempt is what gets finished, and the blank line the cursor sat on goes, so
+* the fix lands on their line instead of beside it.
+*/
+function finishLine(reference, first, typedText, j, score) {
+	const ref = reference.split("\n"), lines = typedText.split("\n"), paired = score.typed[j]?.reference;
+	if (paired != null) {
+		const want = ref[paired - first];
+		if (want == null) return null;
+		lines[j] = want;
+		return lines.join("\n");
+	}
+	const next = score.lines.find((l) => l.similarity < 1), want = next ? ref[next.line - first] : void 0;
+	if (!next || want == null) return null;
+	if (next.typed != null && next.typed !== j) {
+		lines[next.typed] = want;
+		if (!lines[j]?.trim()) lines.splice(j, 1);
+	} else lines[j] = want;
+	return lines.join("\n");
+}
+var RESERVED$1 = new Set("and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield None True False self cls print len range enumerate zip map filter sorted reversed sum min max abs any all int float str bool list dict set tuple type isinstance iter next round divmod pow ord chr hex bin repr hash object super open input heapq collections deque defaultdict Counter math inf function let const var new this typeof instanceof case switch default do of null undefined true false console Math Array Object Map Set String Number JSON Infinity NaN".split(" "));
+var TOKEN = /[A-Za-z_]\w*|\d+(?:\.\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S/g;
+var NAME = /^[A-Za-z_]\w*$/;
+function tokens(code) {
+	const out = [];
+	code.split("\n").forEach((raw, line) => {
+		if (isNeutral(raw)) return;
+		const text = codeOf(raw);
+		for (const m of text.matchAll(TOKEN)) out.push({
+			text: m[0],
+			at: m.index,
+			line,
+			renamable: false
+		});
+	});
+	const defined = /* @__PURE__ */ new Set();
+	out.forEach((t, k) => {
+		if (NAME.test(t.text) && [
+			"def",
+			"class",
+			"function"
+		].includes(out[k - 1]?.text ?? "")) defined.add(t.text);
+	});
+	out.forEach((t, k) => {
+		t.renamable = NAME.test(t.text) && !RESERVED$1.has(t.text) && out[k - 1]?.text !== "." && (out[k + 1]?.text !== "(" || defined.has(t.text) || [
+			"def",
+			"class",
+			"function"
+		].includes(out[k - 1]?.text ?? ""));
+	});
+	return out;
+}
+/**
+* The learner's code read with the code's own names: names they chose themselves (`num` for `x`, `singleNumber` for
+* `single_number`), one for one and consistently, are put back so the lines score as the code. The names are read off
+* the lines that are the code so far, token for token, up to the first that isn't: a later line being wrong takes
+* nothing from the lines before it. A code name they renamed and then used anyway isn't the code's: it won't match.
+*/
+function ownNames(reference, typed) {
+	const want = tokens(reference), have = tokens(typed);
+	if (!have.length) return {
+		text: typed,
+		renamed: false
+	};
+	let to = /* @__PURE__ */ new Map(), from = /* @__PURE__ */ new Map();
+	let whole = /* @__PURE__ */ new Map(), line = have[0].line;
+	for (let k = 0; k < have.length; k++) {
+		const a = have[k], b = want[k];
+		if (a.line !== line) {
+			whole = new Map(to);
+			line = a.line;
+		}
+		if (b && a.text === b.text && !b.renamable) continue;
+		if (!(!!b && b.renamable && NAME.test(a.text) && !RESERVED$1.has(a.text) && (to.get(a.text) ?? b.text) === b.text && (from.get(b.text) ?? a.text) === a.text)) {
+			if (k !== have.length - 1) to = whole;
+			break;
+		}
+		to.set(a.text, b.text);
+		from.set(b.text, a.text);
+	}
+	if ([...to].every(([a, b]) => a === b)) return {
+		text: typed,
+		renamed: false
+	};
+	const away = new Set([...to].filter(([a, b]) => a !== b).map(([, b]) => b));
+	const lines = typed.split("\n");
+	for (const t of [...have].reverse()) {
+		const name = to.get(t.text) ?? (t.renamable && away.has(t.text) ? `${t.text}\u2032` : void 0);
+		if (name === void 0 || name === t.text || !NAME.test(t.text)) continue;
+		const l = lines[t.line];
+		lines[t.line] = l.slice(0, t.at) + name + l.slice(t.at + t.text.length);
+	}
+	return {
+		text: lines.join("\n"),
+		renamed: true
+	};
+}
+/**
+* The empty lines at the end of the code, tidied while pairing: only the one the cursor is on stays, with its
+* indentation, for the line being written; with the cursor higher up, none do. Returns the range to replace, what
+* goes there and where the cursor lands, or null when there is nothing to tidy.
+*/
+function trimTrailingBlanks(text, caret) {
+	const lines = text.split("\n");
+	let first = lines.length;
+	while (first > 0 && !lines[first - 1].trim()) first--;
+	const run = lines.length - first;
+	if (!run) return null;
+	const at = text.slice(0, caret).split("\n").length - 1;
+	const from = lines.slice(0, first).join("\n").length, to = text.length;
+	if (at < first) return {
+		from,
+		to,
+		insert: "",
+		caret
+	};
+	const column = caret - (text.lastIndexOf("\n", caret - 1) + 1);
+	const insert = (first ? "\n" : "") + lines[at];
+	if (run === 1) return null;
+	return {
+		from,
+		to,
+		insert,
+		caret: from + (first ? 1 : 0) + column
+	};
+}
+/**
+* The system's "double space adds a period" (macOS) in code: `before` (caret at `caret`, just after a space) became
+* `after` with that space turned into ". ". Returns where the period is, to be put back as the space typed; null
+* when the change was anything else.
+*/
+function doubleSpacePeriod(before, caret, after) {
+	if (caret < 1 || before[caret - 1] !== " ") return null;
+	return after === before.slice(0, caret - 1) + ". " + before.slice(caret) ? caret - 1 : null;
+}
+/**
+* Tab and Shift+Tab as in a code editor (indent unit `unit` spaces). Shift+Tab takes every line the selection touches
+* back to the previous tab stop; Tab does the same forward when the selection spans lines, and otherwise fills to the
+* next tab stop at the cursor. A selection ending at the very start of a line leaves that line alone. Returns the
+* range to replace, what goes there and the selection after, or null when nothing changes.
+*/
+function indentEdit(text, start, end, out, unit = 4) {
+	const from = text.lastIndexOf("\n", start - 1) + 1;
+	const spans = end > start && text.slice(start, end).includes("\n");
+	if (!out && !spans) {
+		const fill = " ".repeat(unit - (start - from) % unit);
+		return {
+			from: start,
+			to: end,
+			insert: fill,
+			start: start + fill.length,
+			end: start + fill.length
+		};
+	}
+	const last = end > start && text[end - 1] === "\n" ? end - 1 : end;
+	const lineEnd = text.indexOf("\n", last);
+	const to = lineEnd < 0 ? text.length : lineEnd;
+	const lines = text.slice(from, to).split("\n");
+	const changes = lines.map((line) => {
+		if (out) {
+			if (line.startsWith("	")) return -1;
+			const lead = /^ */.exec(line)[0].length;
+			return -Math.min(lead, lead % unit || unit);
+		}
+		if (!line.trim()) return 0;
+		return unit - /^ */.exec(line)[0].length % unit;
+	});
+	if (changes.every((c) => !c)) return null;
+	const insert = lines.map((line, k) => changes[k] < 0 ? line.slice(-changes[k]) : " ".repeat(changes[k]) + line).join("\n");
+	const move = (pos) => {
+		let at = from, shift = 0;
+		for (let k = 0; k < lines.length; k++) {
+			const c = changes[k], lineTo = at + lines[k].length;
+			if (pos <= lineTo) return pos + shift + (c < 0 ? -Math.min(-c, pos - at) : pos > at ? c : 0);
+			shift += c;
+			at = lineTo + 1;
+		}
+		return pos + shift;
+	};
+	return {
+		from,
+		to,
+		insert,
+		start: move(start),
+		end: move(end)
+	};
+}
+// src/practice-store.ts
+var DB_NAME$6 = "algebench-practice";
+var DB_VERSION$4 = 1;
+var STORE$5 = "attempts";
+var attemptKey = (lesson, file, block) => [
+	lesson,
+	file,
+	block
+].join("\0");
+function promised$6(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$5(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+function openDb$2(factory) {
+	const req = factory.open(DB_NAME$6, DB_VERSION$4);
+	req.onupgradeneeded = () => {
+		const db = req.result;
+		if (!db.objectStoreNames.contains(STORE$5)) db.createObjectStore(STORE$5, { keyPath: "key" }).createIndex("lesson", "lesson");
+	};
+	return promised$6(req);
+}
+/** In memory, for a browser without IndexedDB: attempts last the session. */
+function memoryStore() {
+	const all = /* @__PURE__ */ new Map();
+	return {
+		async get(lesson, file, block) {
+			return all.get(attemptKey(lesson, file, block));
+		},
+		async put(lesson, file, block, attempt) {
+			all.set(attemptKey(lesson, file, block), attempt);
+		},
+		async list(lesson) {
+			return [...all].flatMap(([key, attempt]) => {
+				const [of, file = "", block = ""] = key.split("\0");
+				return of === lesson ? [{
+					file,
+					block,
+					attempt
+				}] : [];
+			});
+		},
+		async take(key) {
+			const t = all.get(key);
+			all.delete(key);
+			return t;
+		}
+	};
+}
+function createPracticeStore(factory = globalThis.indexedDB) {
+	if (!factory) return memoryStore();
+	let db = null;
+	const conn = () => {
+		db ??= openDb$2(factory).then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	const fallback = memoryStore();
+	return {
+		async get(lesson, file, block) {
+			try {
+				return (await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).get(attemptKey(lesson, file, block))))?.attempt ?? await fallback.get(lesson, file, block);
+			} catch {
+				return fallback.get(lesson, file, block);
+			}
+		},
+		async put(lesson, file, block, attempt) {
+			try {
+				const tx = (await conn()).transaction(STORE$5, "readwrite");
+				tx.objectStore(STORE$5).put({
+					key: attemptKey(lesson, file, block),
+					lesson,
+					file,
+					block,
+					attempt,
+					updatedAt: Date.now()
+				});
+				await done$5(tx);
+			} catch {
+				await fallback.put(lesson, file, block, attempt);
+			}
+		},
+		async list(lesson) {
+			const here = await fallback.list(lesson);
+			try {
+				return [...(await promised$6((await conn()).transaction(STORE$5, "readonly").objectStore(STORE$5).index("lesson").getAll(lesson))).map(({ file, block, attempt }) => ({
+					file,
+					block,
+					attempt
+				})), ...here];
+			} catch {
+				return here;
+			}
+		},
+		async take(key) {
+			try {
+				const tx = (await conn()).transaction(STORE$5, "readwrite");
+				const store = tx.objectStore(STORE$5);
+				const row = await promised$6(store.get(key));
+				if (row) store.delete(key);
+				await done$5(tx);
+				return row?.attempt;
+			} catch {
+				return fallback.take(key);
+			}
+		}
+	};
+}
+// src/practice-progress.ts
+/**
+* Which code of a lesson the learner has begun and completed in Type Along, for the function pills of the scene tree.
+*
+* Begun is read from the attempts (practice-store.ts). Completed is kept apart, in a database of its own: an attempt
+* forgets it when it starts over (Reset), and having written the code once stays true. Both are of one version of the
+* code: a block's key ends in the hash of its text, so code changed in the lesson is code to write again.
+*/
+var DB_NAME$5 = "algebench-practice-done";
+var STORE$4 = "completions";
+/** A short stable hash, so a saved attempt belongs to the code it was typed against. */
+function blockHash(text) {
+	let h = 5381;
+	for (let i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0;
+	return h.toString(36);
+}
+var blockText = (lines, from, to) => lines.slice(from - 1, to).join("\n").replace(/\s+$/, "");
+/** The code from line `from` to `to` of a file, and the key its attempt is stored under. */
+function practiceBlock(file, from, to) {
+	const text = blockText(file.source.split("\n"), from, to);
+	return {
+		text,
+		key: `${file.id}:${from}:${blockHash(text)}`
+	};
+}
+/** A stored block that is of this file as it is now and holds `line`: where it starts, and its code. Else null. */
+function blockAt(key, file, line) {
+	const m = /^(.*):(\d+):([^:]+)$/.exec(key), lines = file.source.split("\n");
+	if (!m || m[1] !== file.id) return null;
+	const from = Number(m[2]);
+	if (from > line) return null;
+	for (let to = line; to <= lines.length; to++) {
+		const text = blockText(lines, from, to);
+		if (blockHash(text) === m[3]) return {
+			from,
+			text
+		};
+	}
+	return null;
+}
+/** The score of an attempt that did not keep it, as opening it would show it. */
+function scored(a, at) {
+	const paired = Array.isArray(a.paired) ? a.paired.map((l) => [l, .5]) : Object.entries(a.paired ?? {}).map(([l, share]) => [Number(l), share]);
+	return scorePractice(at.text, at.from, a.text ?? "", /* @__PURE__ */ new Set(), [], new Set(a.assisted), new Map(paired)).total;
+}
+/** What the stored blocks say of the function at `line` of a file: completed by the learner, else begun. */
+function stateAt$1(entries, file, line) {
+	let best = { state: "none" };
+	for (const e of entries) {
+		const at = e.file === file.path && (e.begun || e.done) ? blockAt(e.block, file, line) : null;
+		if (!at) continue;
+		if (e.done && !e.done.helped) {
+			if (best.state !== "done" || (e.done.at ?? 0) > (best.at ?? 0)) best = {
+				state: "done",
+				...e.done.at ? { at: e.done.at } : {}
+			};
+		} else if (best.state !== "done") {
+			if (e.percent === void 0 && e.kept?.text) e.percent = scored(e.kept, at);
+			const percent = Math.max(e.begun ? e.percent ?? -1 : -1, best.percent ?? -1);
+			best = {
+				state: "begun",
+				...percent >= 0 ? { percent } : {},
+				...e.done?.helped || best.helped ? { helped: true } : {}
+			};
+		}
+	}
+	return best;
+}
+var promised$5 = (req) => new Promise((res, rej) => {
+	req.onsuccess = () => res(req.result);
+	req.onerror = () => rej(req.error);
+});
+var db = null;
+function conn() {
+	if (!globalThis.indexedDB) return Promise.reject(/* @__PURE__ */ new Error("no IndexedDB"));
+	if (db) return db;
+	const req = globalThis.indexedDB.open(DB_NAME$5, 1);
+	req.onupgradeneeded = () => {
+		req.result.createObjectStore(STORE$4, { keyPath: "key" }).createIndex("lesson", "lesson");
+	};
+	return db = promised$5(req).then((d) => {
+		d.onversionchange = () => {
+			d.close();
+			db = null;
+		};
+		d.onclose = () => {
+			db = null;
+		};
+		return d;
+	}, (e) => {
+		db = null;
+		throw e;
+	});
+}
+async function completions(lesson) {
+	try {
+		return await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("lesson").getAll(lesson));
+	} catch {
+		return [];
+	}
+}
+var attempts = createPracticeStore();
+/** Every lesson read this session, by block. */
+var known$1 = /* @__PURE__ */ new Map();
+var reading$1 = /* @__PURE__ */ new Set();
+var of = (lesson) => {
+	let m = known$1.get(lesson);
+	if (!m) known$1.set(lesson, m = /* @__PURE__ */ new Map());
+	return m;
+};
+function entry(lesson, file, block) {
+	const all = of(lesson), key = attemptKey(lesson, file, block);
+	let e = all.get(key);
+	if (!e) all.set(key, e = {
+		file,
+		block,
+		begun: false
+	});
+	return e;
+}
+var changed$1 = () => window.dispatchEvent(new CustomEvent("algebench:practiceprogress"));
+/** The function's state as far as it is read; the first ask of a lesson reads it, and `algebench:practiceprogress` tells when. */
+function practiceState(lesson, file, line) {
+	if (!reading$1.has(lesson)) {
+		reading$1.add(lesson);
+		Promise.all([attempts.list(lesson), completions(lesson)]).then(([begun, done]) => {
+			const fresh = new Set(of(lesson).keys());
+			for (const { file: path, block, attempt } of begun) {
+				if (fresh.has(attemptKey(lesson, path, block))) continue;
+				const e = entry(lesson, path, block);
+				e.begun = !!attempt.text?.trim();
+				e.percent = attempt.percent;
+				e.kept = attempt;
+				if (attempt.counted) e.done = {};
+			}
+			for (const c of done) {
+				const e = entry(lesson, c.file, c.block);
+				if (!fresh.has(c.key) || !e.done) e.done = {
+					...c.at ? { at: c.at } : {},
+					...c.helped ? { helped: true } : {}
+				};
+			}
+			changed$1();
+		});
+	}
+	return stateAt$1(of(lesson).values(), file, line);
+}
+/** The learner's code on a block changed: whether there is some, and its score (null: none shown). */
+function noteBegun(lesson, file, block, begun, percent) {
+	const e = entry(lesson, file, block);
+	if (e.begun === begun && e.percent === percent) return;
+	e.begun = begun;
+	e.percent = percent;
+	changed$1();
+}
+/** The code of a block is complete. `helped` never takes back one they wrote themselves. */
+async function noteCompleted(lesson, file, block, helped) {
+	const e = entry(lesson, file, block), key = attemptKey(lesson, file, block);
+	try {
+		const store = (await conn()).transaction(STORE$4, "readwrite").objectStore(STORE$4), before = await promised$5(store.get(key));
+		if (helped && (before && !before.helped || e.done && !e.done.helped)) return;
+		await promised$5(store.put({
+			key,
+			lesson,
+			file,
+			block,
+			at: Date.now(),
+			...helped ? { helped } : {}
+		}));
+	} catch {
+		if (helped && e.done && !e.done.helped) return;
+	}
+	e.done = {
+		at: Date.now(),
+		...helped ? { helped } : {}
+	};
+	changed$1();
+}
 // src/step-preview.ts
 var KINDS$1 = [{
 	kind: "recipe",
@@ -44537,6 +45257,28 @@ function showPreview(anchor, name, diagram, go) {
 	c.style.left = `${Math.max(m, left)}px`;
 	c.style.top = `${top}px`;
 }
+/** The code each pill stands for, to paint how far the learner is with it (practice-progress.ts). */
+var pills = /* @__PURE__ */ new WeakMap();
+function paintPill(b) {
+	const of = pills.get(b);
+	if (!of) return;
+	const p = practiceState(lessonId(), of.file, of.line);
+	b.classList.toggle("begun", p.state === "begun");
+	b.classList.toggle("done", p.state === "done");
+	const said = p.state === "done" ? `✓ Completed in Type along${p.at ? ` on ${new Date(p.at).toLocaleDateString([], {
+		month: "short",
+		day: "numeric",
+		year: "numeric"
+	})}` : ""}` : p.helped ? "Completed with a lot of help: write it yourself for the ✓" : p.state === "begun" ? "Begun in Type along" : "";
+	b.style.setProperty("--done", String((p.percent ?? 0) / 100));
+	b.title = [
+		of.signature,
+		p.state === "begun" && p.percent != null ? `${said} · ${p.percent}% so far` : said,
+		"Click to open it in the Code panel"
+	].filter(Boolean).join("\n");
+	b.setAttribute("aria-label", `Open ${b.textContent} in the Code panel${said ? `. ${said}` : ""}`);
+}
+var repaintPills = () => document.querySelectorAll(".tree-step-fn").forEach(paintPill);
 /** The name of the function a step is about, as a pill on its row: it goes to the step, and to the function in the Code panel. */
 function stepFunctionPill(spec, sceneIdx, stepIdx, navigate) {
 	const fn = stepFunction(spec, sceneIdx, stepIdx);
@@ -44545,8 +45287,18 @@ function stepFunctionPill(spec, sceneIdx, stepIdx, navigate) {
 	b.type = "button";
 	b.className = "tree-step-fn";
 	b.textContent = fn.name;
-	b.title = `${fn.signature}\nClick to open it in the Code panel`;
-	b.setAttribute("aria-label", `Open ${fn.name} in the Code panel`);
+	window.addEventListener("algebench:practiceprogress", repaintPills);
+	const file = stepCodeFile(spec, sceneIdx, stepIdx);
+	pills.set(b, {
+		file: {
+			id: file.id,
+			path: file.path,
+			source: file.source ?? ""
+		},
+		line: fn.line,
+		signature: fn.signature
+	});
+	paintPill(b);
 	b.addEventListener("click", (e) => {
 		e.stopPropagation();
 		hidePreview();
@@ -49506,7 +50258,7 @@ function nameTaken(name, roles = [], except = "") {
 	].some((n) => key(n) === k);
 }
 /** Names that are the presenter's, never a participant's id. */
-var RESERVED$1 = /* @__PURE__ */ new Set([
+var RESERVED = /* @__PURE__ */ new Set([
 	"presenter",
 	"main",
 	"ai",
@@ -49517,7 +50269,7 @@ var RESERVED$1 = /* @__PURE__ */ new Set([
 /** A participant's id from a custom name: lower case words joined by _ ("Devil's Advocate" → devils_advocate). */
 function idFromName(name) {
 	const id = name.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 20).replace(/_+$/, "");
-	return id && !RESERVED$1.has(id) ? id : "custom";
+	return id && !RESERVED.has(id) ? id : "custom";
 }
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
 var isDefault = (role, cfg) => (cfg.name || role.label) === role.label && cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode && (cfg.style ?? "").trim() === (role.style ?? "");
@@ -59154,8 +59906,8 @@ function createMasteryOverlay(deps) {
 	};
 }
 // src/notebook/store.ts
-var DB_NAME$5 = "algebench-notebook";
-var DB_VERSION$4 = 1;
+var DB_NAME$4 = "algebench-notebook";
+var DB_VERSION$3 = 1;
 var NOTEBOOKS = "notebooks";
 var PROGRESS = "progress";
 var savedListeners = /* @__PURE__ */ new Set();
@@ -59172,13 +59924,13 @@ function onProgressSaved(fn) {
 		savedListeners.delete(fn);
 	};
 }
-function promised$5(req) {
+function promised$4(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$5(tx) {
+function done$4(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -59203,13 +59955,13 @@ function createNotebookStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$5, DB_VERSION$4);
+			const req = factory.open(DB_NAME$4, DB_VERSION$3);
 			req.onupgradeneeded = () => {
 				const d = req.result;
 				if (!d.objectStoreNames.contains(NOTEBOOKS)) d.createObjectStore(NOTEBOOKS, { keyPath: "id" }).createIndex("updatedAt", "updatedAt");
 				if (!d.objectStoreNames.contains(PROGRESS)) d.createObjectStore(PROGRESS, { keyPath: "concept" });
 			};
-			return promised$5(req).then((d) => {
+			return promised$4(req).then((d) => {
 				d.onversionchange = () => {
 					d.close();
 					db = null;
@@ -59226,12 +59978,12 @@ function createNotebookStore(factory = globalThis.indexedDB) {
 		return db;
 	};
 	const read = async (store, f) => {
-		return promised$5(f((await conn()).transaction(store, "readonly").objectStore(store)));
+		return promised$4(f((await conn()).transaction(store, "readonly").objectStore(store)));
 	};
 	const write = async (store, f) => {
 		const tx = (await conn()).transaction(store, "readwrite");
 		f(tx.objectStore(store));
-		return done$5(tx);
+		return done$4(tx);
 	};
 	return {
 		async list() {
@@ -62144,7 +62896,7 @@ function questionRows(rows, repaint) {
 var PASS_FROM = .7;
 var PARTIAL_FROM = .4;
 var clone = (v) => JSON.parse(JSON.stringify(v));
-var mean$1 = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+var mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
 /** Tolerant of rounding: 0.7 made of 0.6 + 0.8 is 0.7. */
 var atLeast = (x, from) => x >= from - 1e-9;
 /** `record` (a saved plan) with the plan `planId` in it edited, or null when it isn't in there or `edit` refuses (false). */
@@ -62190,12 +62942,12 @@ function aheadOutside(record, planId) {
 }
 /** How the answers went: their mean, except that a concept got mostly wrong is never passed over by the others. */
 function judge(answers) {
-	const score = mean$1(answers.map((a) => a.score));
+	const score = mean(answers.map((a) => a.score));
 	const by = /* @__PURE__ */ new Map();
 	for (const a of answers) for (const c of a.concepts) by.set(c.id, [...by.get(c.id) ?? [], c.score]);
 	const standing = [...by].map(([id, xs]) => ({
 		id,
-		score: mean$1(xs)
+		score: mean(xs)
 	})).sort((a, b) => a.score - b.score);
 	const weak = standing.filter((c) => !atLeast(c.score, PASS_FROM)).map((c) => c.id);
 	const gap = standing.some((c) => !atLeast(c.score, PARTIAL_FROM));
@@ -62405,16 +63157,16 @@ function animationFocus(said) {
 	return `The walk-through the student just watched said: ${said.trim().slice(0, 6e3)}`;
 }
 // src/visual-store.ts
-var DB_NAME$4 = "algebench-visuals";
-var DB_VERSION$3 = 1;
-var STORE$4 = "visuals";
-function promised$4(req) {
+var DB_NAME$3 = "algebench-visuals";
+var DB_VERSION$2 = 1;
+var STORE$3 = "visuals";
+function promised$3(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
 	});
 }
-function done$4(tx) {
+function done$3(tx) {
 	return new Promise((resolve, reject) => {
 		tx.oncomplete = () => resolve();
 		tx.onerror = () => reject(tx.error);
@@ -62430,11 +63182,11 @@ function createVisualStore(factory = globalThis.indexedDB) {
 	const conn = () => {
 		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
 		db ??= (() => {
-			const req = factory.open(DB_NAME$4, DB_VERSION$3);
+			const req = factory.open(DB_NAME$3, DB_VERSION$2);
 			req.onupgradeneeded = () => {
-				if (!req.result.objectStoreNames.contains(STORE$4)) req.result.createObjectStore(STORE$4, { keyPath: "id" });
+				if (!req.result.objectStoreNames.contains(STORE$3)) req.result.createObjectStore(STORE$3, { keyPath: "id" });
 			};
-			return promised$4(req);
+			return promised$3(req);
 		})().then((d) => {
 			d.onversionchange = () => {
 				d.close();
@@ -62452,19 +63204,19 @@ function createVisualStore(factory = globalThis.indexedDB) {
 	};
 	return {
 		async get(id) {
-			const r = await promised$4((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
+			const r = await promised$3((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(id));
 			return usable(r) ? r : null;
 		},
 		async save(visual) {
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			tx.objectStore(STORE$4).put(visual);
-			await done$4(tx);
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			tx.objectStore(STORE$3).put(visual);
+			await done$3(tx);
 		},
 		async delete(ids) {
 			if (!ids.length) return;
-			const tx = (await conn()).transaction(STORE$4, "readwrite");
-			for (const id of ids) tx.objectStore(STORE$4).delete(id);
-			await done$4(tx);
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			for (const id of ids) tx.objectStore(STORE$3).delete(id);
+			await done$3(tx);
 		}
 	};
 }
@@ -64939,421 +65691,6 @@ function tellAbove(badge, info) {
 	});
 	badge.addEventListener("focusout", hide);
 	badge.addEventListener("click", hide);
-}
-// src/code-practice-core.ts
-/** The most a line seen in the Code panel can score. */
-var PEEK_FACTOR = .5;
-/** The most a line the AI assistant typed can score. */
-var ASSIST_FACTOR = .1;
-/** Blank and comment-only lines carry no score: nobody has to type them. */
-function isNeutral(text) {
-	const t = text.trim();
-	return !t || t.startsWith("#") || t.startsWith("//") || /^--(\s|$)/.test(t);
-}
-/** A line without its trailing comment: nobody types those from memory. */
-var codeOf = (s) => s.replace(/\s+(#|\/\/|--\s).*$/, "").trimEnd();
-var squeeze = (s) => s.replace(/\s+/g, "");
-/** Levenshtein distance, two rows at a time. */
-function distance$1(a, b) {
-	let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-	for (let i = 1; i <= a.length; i++) {
-		const row = [i];
-		for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-		prev = row;
-	}
-	return prev[b.length];
-}
-/**
-* How alike a typed line is to a reference line, 0 to 1. Whitespace is ignored, as are trailing comments: 1 means
-* the same code. Nesting is judged by alignLines, by depth rather than spaces.
-*/
-function similarity(typed, reference) {
-	const a = squeeze(codeOf(typed)), b = squeeze(codeOf(reference));
-	if (!a || !b) return 0;
-	if (a === b) return 1;
-	return Math.min(.95, 1 - distance$1(a, b) / Math.max(a.length, b.length));
-}
-/** A line typed right but at another nesting depth (`return False` inside the `if`, not after the loop) is not exact. */
-var OTHER_DEPTH = .9;
-var indentOf = (s) => s.replace(/\t/g, "    ").search(/\S/);
-/**
-* Each line's nesting depth, read the way Python reads blocks: a line indented past the one above opens a level,
-* a line indented less closes levels until it fits. Depth so counts levels, not spaces, so the learner may indent
-* by another width (2 spaces against 4), or one line a space off, and still nest the same way. Neutral lines
-* (blank, comment) neither open nor close a level.
-*/
-function depths(lines) {
-	const open = [0];
-	return lines.map((l) => {
-		if (isNeutral(l)) return open.length - 1;
-		const indent = Math.max(0, indentOf(l));
-		while (indent < open[open.length - 1]) open.pop();
-		if (indent > open[open.length - 1]) open.push(indent);
-		return open.length - 1;
-	});
-}
-/**
-* The best in-order pairing of typed lines with reference lines (indices into each list), skipping neutral
-* lines on both sides: the most total similarity, each pair at least MIN_MATCH alike. A pair at different
-* nesting depths counts OTHER_DEPTH of its similarity, so it is never exact and a pairing that nests alike wins.
-*/
-function alignLines(reference, typed) {
-	const rd = depths(reference), td = depths(typed);
-	const r = reference.map((t, i) => [t, i]).filter(([t]) => !isNeutral(t));
-	const u = typed.map((t, i) => [t, i]).filter(([t]) => !isNeutral(t));
-	const best = Array.from({ length: r.length + 1 }, () => new Array(u.length + 1).fill(0));
-	const sim = r.map(([a, i]) => u.map(([b, j]) => similarity(b, a) * (rd[i] === td[j] ? 1 : OTHER_DEPTH)));
-	for (let i = 1; i <= r.length; i++) for (let j = 1; j <= u.length; j++) {
-		const s = sim[i - 1][j - 1];
-		best[i][j] = Math.max(best[i - 1][j], best[i][j - 1], s >= .4 ? best[i - 1][j - 1] + s : -1);
-	}
-	const pairs = [];
-	for (let i = r.length, j = u.length; i > 0 && j > 0;) {
-		const s = sim[i - 1][j - 1];
-		if (s >= .4 && best[i][j] === best[i - 1][j - 1] + s) {
-			pairs.push({
-				typed: u[j - 1][1],
-				reference: r[i - 1][1],
-				similarity: s
-			});
-			i--;
-			j--;
-		} else if (best[i][j] === best[i - 1][j]) i--;
-		else j--;
-	}
-	return pairs.reverse();
-}
-var mean = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
-/**
-* Score what was typed against the block of reference code starting at file line `first`. `peeked` holds the
-* file lines that were on screen, `assisted` those the AI assistant typed, `paired` those written in pair
-* programming, each with the share of it the learner typed; `sections` are the file's, and those inside the block
-* are scored too. An AI-typed line scores ASSIST_FACTOR; a paired one its share (or, seen too, the lower of the two).
-* `typedAll` says every line was typed exactly, seen or not.
-*/
-function scorePractice(reference, first, typedText, peeked, sections = [], assisted = /* @__PURE__ */ new Set(), paired = /* @__PURE__ */ new Map()) {
-	const own = ownNames(reference, typedText);
-	const ref = reference.split("\n"), typed = own.text.split("\n");
-	const pairs = alignLines(ref, typed);
-	const byRef = new Map(pairs.map((p) => [p.reference, p]));
-	const lines = [];
-	ref.forEach((text, i) => {
-		if (isNeutral(text)) return;
-		const pair = byRef.get(i), line = first + i, helped = assisted.has(line), together = !helped && paired.has(line);
-		const share = together ? Math.max(0, Math.min(1, paired.get(line))) : 1;
-		const seen = !helped && !together && peeked.has(line);
-		const s = pair?.similarity ?? 0;
-		const factor = helped ? ASSIST_FACTOR : together ? Math.min(share, peeked.has(line) ? PEEK_FACTOR : 1) : seen ? PEEK_FACTOR : 1;
-		lines.push({
-			line,
-			typed: pair ? pair.typed : null,
-			similarity: s,
-			peeked: seen,
-			assisted: helped,
-			paired: together,
-			share,
-			score: Math.round(100 * s * factor)
-		});
-	});
-	const byTyped = new Map(pairs.map((p) => [p.typed, p]));
-	const typedLines = typed.map((text, j) => {
-		const pair = byTyped.get(j);
-		return {
-			reference: pair ? first + pair.reference : null,
-			similarity: pair?.similarity ?? 0,
-			exact: pair?.similarity === 1,
-			neutral: isNeutral(text)
-		};
-	});
-	const last = first + ref.length - 1;
-	return {
-		lines,
-		typed: typedLines,
-		sections: sections.filter((s) => s.from >= first && s.to <= last).map((s) => {
-			const inside = lines.filter((l) => l.line >= s.from && l.line <= s.to);
-			return {
-				id: s.id,
-				title: s.title,
-				from: s.from,
-				to: s.to,
-				score: mean(inside.map((l) => l.score)),
-				lines: inside.length
-			};
-		}).filter((s) => s.lines > 0),
-		total: mean(lines.map((l) => l.score)),
-		typedAll: lines.length > 0 && lines.every((l) => l.similarity === 1),
-		renamed: own.renamed
-	};
-}
-/**
-* The same typing scored against another solution (Allow alternatives, once theirs is recognised): `reference`'s lines
-* count from 1, and `marks` holds those that were on screen, and those the assistant typed, or typed part of, once theirs
-* was known. What it typed before that is known by `own`, the score against the block's own code: a line it had a hand
-* in there keeps that here.
-*/
-function rescorePractice(reference, typedText, marks, own) {
-	const seen = new Set(marks.peeked), assisted = new Set(marks.assisted), paired = pairedOf(marks);
-	const plain = scorePractice(reference, 1, typedText, seen, [], assisted, paired);
-	const helped = new Map(own.lines.flatMap((l) => l.typed != null && (l.assisted || l.paired) ? [[l.typed, l]] : []));
-	const by = plain.lines.flatMap((l) => {
-		const h = l.typed != null && !l.assisted && !l.paired ? helped.get(l.typed) : void 0;
-		return h ? [{
-			line: l.line,
-			h
-		}] : [];
-	});
-	if (!by.length) return plain;
-	for (const { line, h } of by) if (h.assisted) assisted.add(line);
-	else paired.set(line, h.share);
-	return scorePractice(reference, 1, typedText, seen, [], assisted, paired);
-}
-var pairedOf = (marks) => new Map(Object.entries(marks.paired ?? {}).map(([line, share]) => [Number(line), share]));
-/**
-* The marks carried to another text of the same reference (its pseudocode regenerated): a mark follows the learner's
-* line it is on to the line of the new text that one pairs with. A mark on a line they have not typed goes: the new
-* text's line was never on screen.
-*/
-function carryMarks(marks, typedText, was, now) {
-	const none = /* @__PURE__ */ new Set(), before = scorePractice(was.text, was.first, typedText, none), after = scorePractice(now.text, now.first, typedText, none);
-	const typedAt = new Map(before.lines.flatMap((l) => l.typed != null ? [[l.line, l.typed]] : []));
-	const lineAt = new Map(after.lines.flatMap((l) => l.typed != null ? [[l.typed, l.line]] : []));
-	const to = (line) => lineAt.get(typedAt.get(line) ?? -1);
-	const all = (lines) => lines.flatMap((l) => to(l) ?? []);
-	return {
-		peeked: all(marks.peeked),
-		...marks.assisted?.length ? { assisted: all(marks.assisted) } : {},
-		...marks.paired ? { paired: Object.fromEntries([...pairedOf(marks)].flatMap(([line, share]) => {
-			const l = to(line);
-			return l == null ? [] : [[l, share]];
-		})) } : {}
-	};
-}
-/** The marks without those on lines the learner took apart: exact in `before`, with no typed line in `after`. Null when none is. */
-function withoutUndone(marks, before, after) {
-	const was = new Set(before.lines.filter((l) => l.similarity === 1).map((l) => l.line));
-	const undone = new Set(after.lines.filter((l) => l.typed == null && was.has(l.line)).map((l) => l.line));
-	if (![
-		...marks.peeked,
-		...marks.assisted ?? [],
-		...pairedOf(marks).keys()
-	].some((line) => undone.has(line))) return null;
-	return {
-		peeked: marks.peeked.filter((l) => !undone.has(l)),
-		assisted: (marks.assisted ?? []).filter((l) => !undone.has(l)),
-		paired: Object.fromEntries([...pairedOf(marks)].filter(([line]) => !undone.has(line)))
-	};
-}
-/**
-* What finished code says about the learner, 0 to 1, or null when too little of it was theirs to judge. Typed as the
-* reference has it: the practice score. Right in their own way: the coach's score, less the share seen or helped with.
-*/
-function finishedScore(score, review = null) {
-	const credit = mean(score.lines.map((l) => 100 * (l.assisted ? ASSIST_FACTOR : Math.min(l.share, l.peeked ? PEEK_FACTOR : 1)))) / 100;
-	const s = score.typedAll || review === null ? score.total / 100 : Math.max(0, Math.min(1, review / 100)) * credit;
-	return s >= .4 ? s : null;
-}
-/**
-* The section the learner is on: the one holding the reference line paired with the cursor's line, else the
-* one after the last paired line above the cursor (where they will go next), else the first.
-*/
-function focusSection(score, cursor, sections) {
-	const within = (line) => sections.find((s) => line >= s.from && line <= s.to) ?? null;
-	const here = score.typed[cursor]?.reference;
-	if (here != null) return within(here);
-	let above = null;
-	for (let j = Math.min(cursor, score.typed.length - 1); j >= 0 && above == null; j--) above = score.typed[j]?.reference ?? null;
-	const next = score.lines.find((l) => (above == null || l.line > above) && within(l.line));
-	return next ? within(next.line) : null;
-}
-/**
-* Finish this line, with the cursor on typed line `j` of `typedText`: the text with that line as the reference
-* (`reference`, from file line `first`) has it, indentation and all; null when there is no line to finish. On a
-* blank or unrecognised line, the line to finish is the first one not yet right; when the learner already has an
-* attempt at it on another line, that attempt is what gets finished, and the blank line the cursor sat on goes, so
-* the fix lands on their line instead of beside it.
-*/
-function finishLine(reference, first, typedText, j, score) {
-	const ref = reference.split("\n"), lines = typedText.split("\n"), paired = score.typed[j]?.reference;
-	if (paired != null) {
-		const want = ref[paired - first];
-		if (want == null) return null;
-		lines[j] = want;
-		return lines.join("\n");
-	}
-	const next = score.lines.find((l) => l.similarity < 1), want = next ? ref[next.line - first] : void 0;
-	if (!next || want == null) return null;
-	if (next.typed != null && next.typed !== j) {
-		lines[next.typed] = want;
-		if (!lines[j]?.trim()) lines.splice(j, 1);
-	} else lines[j] = want;
-	return lines.join("\n");
-}
-var RESERVED = new Set("and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield None True False self cls print len range enumerate zip map filter sorted reversed sum min max abs any all int float str bool list dict set tuple type isinstance iter next round divmod pow ord chr hex bin repr hash object super open input heapq collections deque defaultdict Counter math inf function let const var new this typeof instanceof case switch default do of null undefined true false console Math Array Object Map Set String Number JSON Infinity NaN".split(" "));
-var TOKEN = /[A-Za-z_]\w*|\d+(?:\.\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S/g;
-var NAME = /^[A-Za-z_]\w*$/;
-function tokens(code) {
-	const out = [];
-	code.split("\n").forEach((raw, line) => {
-		if (isNeutral(raw)) return;
-		const text = codeOf(raw);
-		for (const m of text.matchAll(TOKEN)) out.push({
-			text: m[0],
-			at: m.index,
-			line,
-			renamable: false
-		});
-	});
-	const defined = /* @__PURE__ */ new Set();
-	out.forEach((t, k) => {
-		if (NAME.test(t.text) && [
-			"def",
-			"class",
-			"function"
-		].includes(out[k - 1]?.text ?? "")) defined.add(t.text);
-	});
-	out.forEach((t, k) => {
-		t.renamable = NAME.test(t.text) && !RESERVED.has(t.text) && out[k - 1]?.text !== "." && (out[k + 1]?.text !== "(" || defined.has(t.text) || [
-			"def",
-			"class",
-			"function"
-		].includes(out[k - 1]?.text ?? ""));
-	});
-	return out;
-}
-/**
-* The learner's code read with the code's own names: names they chose themselves (`num` for `x`, `singleNumber` for
-* `single_number`), one for one and consistently, are put back so the lines score as the code. The names are read off
-* the lines that are the code so far, token for token, up to the first that isn't: a later line being wrong takes
-* nothing from the lines before it. A code name they renamed and then used anyway isn't the code's: it won't match.
-*/
-function ownNames(reference, typed) {
-	const want = tokens(reference), have = tokens(typed);
-	if (!have.length) return {
-		text: typed,
-		renamed: false
-	};
-	let to = /* @__PURE__ */ new Map(), from = /* @__PURE__ */ new Map();
-	let whole = /* @__PURE__ */ new Map(), line = have[0].line;
-	for (let k = 0; k < have.length; k++) {
-		const a = have[k], b = want[k];
-		if (a.line !== line) {
-			whole = new Map(to);
-			line = a.line;
-		}
-		if (b && a.text === b.text && !b.renamable) continue;
-		if (!(!!b && b.renamable && NAME.test(a.text) && !RESERVED.has(a.text) && (to.get(a.text) ?? b.text) === b.text && (from.get(b.text) ?? a.text) === a.text)) {
-			if (k !== have.length - 1) to = whole;
-			break;
-		}
-		to.set(a.text, b.text);
-		from.set(b.text, a.text);
-	}
-	if ([...to].every(([a, b]) => a === b)) return {
-		text: typed,
-		renamed: false
-	};
-	const away = new Set([...to].filter(([a, b]) => a !== b).map(([, b]) => b));
-	const lines = typed.split("\n");
-	for (const t of [...have].reverse()) {
-		const name = to.get(t.text) ?? (t.renamable && away.has(t.text) ? `${t.text}\u2032` : void 0);
-		if (name === void 0 || name === t.text || !NAME.test(t.text)) continue;
-		const l = lines[t.line];
-		lines[t.line] = l.slice(0, t.at) + name + l.slice(t.at + t.text.length);
-	}
-	return {
-		text: lines.join("\n"),
-		renamed: true
-	};
-}
-/**
-* The empty lines at the end of the code, tidied while pairing: only the one the cursor is on stays, with its
-* indentation, for the line being written; with the cursor higher up, none do. Returns the range to replace, what
-* goes there and where the cursor lands, or null when there is nothing to tidy.
-*/
-function trimTrailingBlanks(text, caret) {
-	const lines = text.split("\n");
-	let first = lines.length;
-	while (first > 0 && !lines[first - 1].trim()) first--;
-	const run = lines.length - first;
-	if (!run) return null;
-	const at = text.slice(0, caret).split("\n").length - 1;
-	const from = lines.slice(0, first).join("\n").length, to = text.length;
-	if (at < first) return {
-		from,
-		to,
-		insert: "",
-		caret
-	};
-	const column = caret - (text.lastIndexOf("\n", caret - 1) + 1);
-	const insert = (first ? "\n" : "") + lines[at];
-	if (run === 1) return null;
-	return {
-		from,
-		to,
-		insert,
-		caret: from + (first ? 1 : 0) + column
-	};
-}
-/**
-* The system's "double space adds a period" (macOS) in code: `before` (caret at `caret`, just after a space) became
-* `after` with that space turned into ". ". Returns where the period is, to be put back as the space typed; null
-* when the change was anything else.
-*/
-function doubleSpacePeriod(before, caret, after) {
-	if (caret < 1 || before[caret - 1] !== " ") return null;
-	return after === before.slice(0, caret - 1) + ". " + before.slice(caret) ? caret - 1 : null;
-}
-/**
-* Tab and Shift+Tab as in a code editor (indent unit `unit` spaces). Shift+Tab takes every line the selection touches
-* back to the previous tab stop; Tab does the same forward when the selection spans lines, and otherwise fills to the
-* next tab stop at the cursor. A selection ending at the very start of a line leaves that line alone. Returns the
-* range to replace, what goes there and the selection after, or null when nothing changes.
-*/
-function indentEdit(text, start, end, out, unit = 4) {
-	const from = text.lastIndexOf("\n", start - 1) + 1;
-	const spans = end > start && text.slice(start, end).includes("\n");
-	if (!out && !spans) {
-		const fill = " ".repeat(unit - (start - from) % unit);
-		return {
-			from: start,
-			to: end,
-			insert: fill,
-			start: start + fill.length,
-			end: start + fill.length
-		};
-	}
-	const last = end > start && text[end - 1] === "\n" ? end - 1 : end;
-	const lineEnd = text.indexOf("\n", last);
-	const to = lineEnd < 0 ? text.length : lineEnd;
-	const lines = text.slice(from, to).split("\n");
-	const changes = lines.map((line) => {
-		if (out) {
-			if (line.startsWith("	")) return -1;
-			const lead = /^ */.exec(line)[0].length;
-			return -Math.min(lead, lead % unit || unit);
-		}
-		if (!line.trim()) return 0;
-		return unit - /^ */.exec(line)[0].length % unit;
-	});
-	if (changes.every((c) => !c)) return null;
-	const insert = lines.map((line, k) => changes[k] < 0 ? line.slice(-changes[k]) : " ".repeat(changes[k]) + line).join("\n");
-	const move = (pos) => {
-		let at = from, shift = 0;
-		for (let k = 0; k < lines.length; k++) {
-			const c = changes[k], lineTo = at + lines[k].length;
-			if (pos <= lineTo) return pos + shift + (c < 0 ? -Math.min(-c, pos - at) : pos > at ? c : 0);
-			shift += c;
-			at = lineTo + 1;
-		}
-		return pos + shift;
-	};
-	return {
-		from,
-		to,
-		insert,
-		start: move(start),
-		end: move(end)
-	};
 }
 // src/speech-text.ts
 /**
@@ -70653,111 +70990,6 @@ window.startContextPolling = startContextPolling;
 window.sendWelcomeMessage = sendWelcomeMessage;
 window.renderMemoryPopup = renderMemoryPopup;
 window.updateMemoryStatus = updateMemoryStatus;
-// src/practice-store.ts
-var DB_NAME$3 = "algebench-practice";
-var DB_VERSION$2 = 1;
-var STORE$3 = "attempts";
-var attemptKey = (lesson, file, block) => [
-	lesson,
-	file,
-	block
-].join("\0");
-function promised$3(req) {
-	return new Promise((resolve, reject) => {
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
-	});
-}
-function done$3(tx) {
-	return new Promise((resolve, reject) => {
-		tx.oncomplete = () => resolve();
-		tx.onerror = () => reject(tx.error);
-		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
-	});
-}
-function openDb$2(factory) {
-	const req = factory.open(DB_NAME$3, DB_VERSION$2);
-	req.onupgradeneeded = () => {
-		const db = req.result;
-		if (!db.objectStoreNames.contains(STORE$3)) db.createObjectStore(STORE$3, { keyPath: "key" }).createIndex("lesson", "lesson");
-	};
-	return promised$3(req);
-}
-/** In memory, for a browser without IndexedDB: attempts last the session. */
-function memoryStore() {
-	const all = /* @__PURE__ */ new Map();
-	return {
-		async get(lesson, file, block) {
-			return all.get(attemptKey(lesson, file, block));
-		},
-		async put(lesson, file, block, attempt) {
-			all.set(attemptKey(lesson, file, block), attempt);
-		},
-		async take(key) {
-			const t = all.get(key);
-			all.delete(key);
-			return t;
-		}
-	};
-}
-function createPracticeStore(factory = globalThis.indexedDB) {
-	if (!factory) return memoryStore();
-	let db = null;
-	const conn = () => {
-		db ??= openDb$2(factory).then((d) => {
-			d.onversionchange = () => {
-				d.close();
-				db = null;
-			};
-			d.onclose = () => {
-				db = null;
-			};
-			return d;
-		}, (e) => {
-			db = null;
-			throw e;
-		});
-		return db;
-	};
-	const fallback = memoryStore();
-	return {
-		async get(lesson, file, block) {
-			try {
-				return (await promised$3((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(attemptKey(lesson, file, block))))?.attempt ?? await fallback.get(lesson, file, block);
-			} catch {
-				return fallback.get(lesson, file, block);
-			}
-		},
-		async put(lesson, file, block, attempt) {
-			try {
-				const tx = (await conn()).transaction(STORE$3, "readwrite");
-				tx.objectStore(STORE$3).put({
-					key: attemptKey(lesson, file, block),
-					lesson,
-					file,
-					block,
-					attempt,
-					updatedAt: Date.now()
-				});
-				await done$3(tx);
-			} catch {
-				await fallback.put(lesson, file, block, attempt);
-			}
-		},
-		async take(key) {
-			try {
-				const tx = (await conn()).transaction(STORE$3, "readwrite");
-				const store = tx.objectStore(STORE$3);
-				const row = await promised$3(store.get(key));
-				if (row) store.delete(key);
-				await done$3(tx);
-				return row?.attempt;
-			} catch {
-				return fallback.take(key);
-			}
-		}
-	};
-}
 /** A film stops growing here: hours of typing, or a page left with something changing on its own. */
 var MAX_EVENTS = 4e4;
 var MAX_SAID = 2e3;
@@ -73191,12 +73423,6 @@ function saveJson(key, value) {
 		localStorage.setItem(key, JSON.stringify(value));
 	} catch {}
 }
-/** A short stable hash, so a saved attempt belongs to the code it was typed against. */
-function hash(text) {
-	let h = 5381;
-	for (let i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0;
-	return h.toString(36);
-}
 var svg$1 = (d, size = 13, width = 2) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 /** The side sections' fold chevrons (side-sections.ts), and the two headers' icons: a keyboard, the coach's spark. */
 var ICON_FOLD = svg$1("<path d=\"M6 9l6 6 6-6\"/>", 12, 2.2);
@@ -73975,6 +74201,7 @@ function setupCodePractice() {
 			file,
 			block
 		].join("\0"), now);
+		noteBegun(lesson, file, block, !!now.text.trim(), now.percent ?? null);
 		clearTimeout(saveTimer);
 		pendingSave = () => {
 			pendingSave = null;
@@ -74070,11 +74297,7 @@ function setupCodePractice() {
 	let opened = null;
 	/** A block's text, and the key its attempt is kept under: another text is another attempt. */
 	function blockOf(file, at) {
-		const text = file.source.split("\n").slice(at.from - 1, at.to).join("\n").replace(/\s+$/, "");
-		return {
-			text,
-			key: `${file.id}:${at.from}:${hash(text)}`
-		};
+		return practiceBlock(file, at.from, at.to);
 	}
 	/** Follow the Code panel to the block running now; each block keeps its own attempt. */
 	function retarget() {
@@ -74281,6 +74504,11 @@ function setupCodePractice() {
 		}
 		shownScore = open ? null : shown;
 		shownOn = theirs?.code ?? "";
+		const percent = shownScore?.total ?? null;
+		if (!empty && !hunt && attempt.percent !== percent) {
+			attempt.percent = percent;
+			persist();
+		}
 		showTarget(current);
 		const scoreOfTyped = new Map(shown.lines.filter((l) => l.typed != null).map((l) => [l.typed, l]));
 		const typedLines = input.value.split("\n");
@@ -75125,7 +75353,9 @@ function setupCodePractice() {
 		attempt.counted = true;
 		persist();
 		finishFilm();
-		recordOutside("code", conceptsTaughtHere(), finishedScore(shownScore ?? score, review));
+		const theirs = finishedScore(shownScore ?? score, review);
+		recordOutside("code", conceptsTaughtHere(), theirs);
+		if (key) noteCompleted(lessonId(), current?.file.path ?? "", key, theirs === null);
 	}
 	const pickTab = (t) => {
 		if (comparing || alternating) {

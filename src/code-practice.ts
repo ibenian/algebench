@@ -28,6 +28,7 @@ import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace,
 import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
 import { attemptKey, createPracticeStore } from '/practice-store.js';
+import { noteBegun, noteCompleted, practiceBlock } from '/practice-progress.js';
 import { clock, FilmRecorder, filmLength, filmText, newFilm, worthKeeping } from '/practice-film.js';
 import type { Film } from '/practice-film.js';
 import { createFilmStore } from '/practice-film-store.js';
@@ -102,6 +103,8 @@ interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?
     visualDone?: boolean;
     /** This attempt's finished code already counted toward the concepts' mastery (Reset starts afresh). */
     counted?: boolean;
+    /** The score its ring last showed, null while it showed none: the scene tree tells it (practice-progress.ts). */
+    percent?: number | null;
     /** Allow alternatives: the solution the coach or Compare recognised theirs as (an alternative's id, or "expected" for
      *  this block's own), which it is scored against; absent until then. */
     solution?: string;
@@ -162,13 +165,6 @@ function loadJson<T>(key: string, fallback: T): T {
 function saveJson(key: string, value: unknown) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: the practice lasts the session */ }
 }
-/** A short stable hash, so a saved attempt belongs to the code it was typed against. */
-function hash(text: string): string {
-    let h = 5381;
-    for (let i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0;
-    return h.toString(36);
-}
-
 const svg = (d: string, size = 13, width = 2): string =>
     `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" ` +
     `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -718,6 +714,7 @@ export function setupCodePractice(): void {
         // Kept now in memory; written a moment after the typing stops, so each keystroke isn't a write.
         const lesson = lessonId(), file = current?.file.path ?? '', block = key, now = attempt;
         cache.set([lesson, file, block].join('\u0000'), now);
+        noteBegun(lesson, file, block, !!now.text.trim(), now.percent ?? null);
         clearTimeout(saveTimer);
         pendingSave = () => { pendingSave = null;void store.put(lesson, file, block, now); };
         saveTimer = window.setTimeout(() => pendingSave?.(), 400);
@@ -785,8 +782,7 @@ export function setupCodePractice(): void {
     let opened: {file: string; place: string} | null = null;
     /** A block's text, and the key its attempt is kept under: another text is another attempt. */
     function blockOf(file: CodeFile, at: {from: number; to: number}): {text: string; key: string} {
-        const text = file.source.split('\n').slice(at.from - 1, at.to).join('\n').replace(/\s+$/, '');
-        return {text, key: `${file.id}:${at.from}:${hash(text)}`};
+        return practiceBlock(file, at.from, at.to);
     }
     /** Follow the Code panel to the block running now; each block keeps its own attempt. */
     function retarget() {
@@ -945,6 +941,8 @@ export function setupCodePractice(): void {
         const kept = theirs && shownScore && shownOn === theirs.code ? withoutUndone(marksOn(theirs), shownScore, shown) : null;
         if (theirs && kept) { setMarks(theirs, kept);persist();shown = rescorePractice(theirs.code, input.value, kept, score); }
         shownScore = open ? null : shown;shownOn = theirs?.code ?? '';
+        const percent = shownScore?.total ?? null;
+        if (!empty && !hunt && attempt.percent !== percent) { attempt.percent = percent;persist(); }
         showTarget(current);
         const scoreOfTyped = new Map(shown.lines.filter(l => l.typed != null).map(l => [l.typed!, l]));
         const typedLines = input.value.split('\n');
@@ -1594,7 +1592,9 @@ export function setupCodePractice(): void {
         if (!score || attempt.counted) return;
         attempt.counted = true;persist();
         finishFilm();
-        void recordOutside('code', conceptsTaughtHere(), finishedScore(shownScore ?? score, review));
+        const theirs = finishedScore(shownScore ?? score, review);
+        void recordOutside('code', conceptsTaughtHere(), theirs);
+        if (key) void noteCompleted(lessonId(), current?.file.path ?? '', key, theirs === null);
     }
     const pickTab = (t: 'code' | 'visual') => {
         if (comparing || alternating) { compareTab = t;paintVisual();return; }
