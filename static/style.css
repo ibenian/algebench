@@ -7148,7 +7148,7 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 /* Its controls never shrink below their focus-mode size (twice the panel's): text can get small, a button to press can't. */
 .cp-focus .cp-report :is(.cp-help-btn, .cp-help-label, .cp-hint-pick, .cp-help-row .cp-help-btn) { font-size: max(11px, calc(22px / var(--cp-zoom, 2))); }
 .cp-focus .cp-report :is(.cp-help-input, .cp-help-send, .cp-quiz-input, select) { font-size: max(12px, calc(24px / var(--cp-zoom, 2))); }
-.cp-focus .cp-help, .cp-focus .cp-quiz-controls { zoom: .5; }   /* a message's buttons: back to their own size */
+.cp-focus :is(.cp-help, .cp-quiz-controls, .cp-help-row, .cp-code-it-ask, .cp-assist-close > .cp-help-btn) { zoom: .5; }   /* a message's buttons: back to their own size */
 /* The code canvas (code-canvas.ts): the agent's marks over the code, in focus mode. It scrolls with the code and takes
    no clicks, so the editor under it stays the learner's. */
 /* Compare (src/code-compare.ts): the original beside the learner's code, its logical parts joined across the middle. */
@@ -8621,4 +8621,4 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 /* The size of the coach's own thread. */
 .cp-focus :is(.cp-film-thread > *, .cp-film-note) { zoom: var(--cp-zoom, 2); }
 .cp-focus .cp-film-answer .cp-film-btn { zoom: calc(1.3 / var(--cp-zoom, 2)); }
-.code-practice.cp-film-on .cp-sections, .code-practice.cp-film-on .cp-cheer { visibility: hidden; }
+.code-practice.cp-film-on .cp-sections, .code-practice.cp-film-on .cp-cheer { display: none; }
