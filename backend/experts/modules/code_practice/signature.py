@@ -22,6 +22,15 @@ class LineNote(BaseModel):
     note: str = Field(description="one short sentence on what is wrong or missing on that line")
 
 
+class LineHints(BaseModel):
+    """Hints for one line the learner is still to put right or to write."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    line: int = Field(description="the line number in the learner's code, from 1")
+    hints: list[str] = Field(description="three hints for that line, each saying more than the one before")
+
+
 class Remark(BaseModel):
     """A short line an invited participant says after the coach's review, in its own role."""
 
@@ -59,6 +68,34 @@ class CodePracticeSig(dspy.Signature):
     section still needs; say only what is right or wrong in what is there. When it is "on" and nothing is
     typed yet, `commentary` sets the learner off: what the code must achieve
     first, and how to begin, still without the code itself.
+
+    `line_hints` are for later: the learner hears them one at a time, some
+    seconds apart, only if they stay stuck on that line. Give them only when
+    `cursor` says where the learner is (whatever `hints` says), one entry for
+    - each typed line that is wrong or unfinished, changed or not, those in
+      `open_issues` included;
+    - the line where the next step goes, whenever something is still to write,
+      also when other lines are wrong:
+      the empty line the cursor is on, else the line after the last one
+      written. By the code above it and its indentation: the first thing
+      still missing there, for that line only.
+    A line that is right as it stands, in their names and their way, gets none.
+    Each entry has three hints, going from one to the next:
+    1. A question that brings back what the line is FOR: what must be known,
+       kept or decided there. Neither what to make nor what to call it.
+    2. The idea made concrete: what kind of thing to write, what it holds or
+       compares, or a tiny case that shows it.
+    3. Nearly there: the pieces it is made of (which names, which operation,
+       which starting values) and how they go together, told in words. Never
+       code to copy: they put the line together.
+    Each is one short spoken sentence, two at most, about that line and
+    nothing further on; never say that it is a hint, and never mention a
+    reference. Don't repeat what `cursor` says they heard already: start from
+    what they know by now. `commentary` gives none of this away.
+    The line `cursor` is on may still be being written: that it breaks off
+    (a bare name, half a condition) is no mistake. It gets hints, not a
+    `line_notes` entry, and `commentary` doesn't say what it lacks. Only what
+    is already wrong in the written part of it is a mistake.
 
     `changes` is what the learner typed since your last review. On the first
     review, review everything typed. After that, review ONLY the changed lines,
@@ -160,6 +197,8 @@ class CodePracticeSig(dspy.Signature):
     attempts: str = dspy.InputField(desc="how many times this section has been reviewed before")
     hints: str = dspy.InputField(desc="on: guide the next step; off: comment only on what is typed")
     presenter: str = dspy.InputField(desc="on: the AI chat can show a concept on the view and its scratchpad; off: it can't")
+    cursor: str = dspy.InputField(
+        desc="the line of `typed` the learner is on, and the hints they heard on it already; empty: no `line_hints`")
     changes: str = dspy.InputField(
         desc="what changed in the typed code since your last review, as + added and - removed lines; "
              "'first review' when there was none. After the first review, comment ONLY on these lines")
@@ -213,6 +252,9 @@ class CodePracticeSig(dspy.Signature):
     show: str = dspy.OutputField(
         desc="with the presenter on, and only for a real conceptual gap: a request in English to the AI chat "
              "to explain a concept by showing it on the scene or the scratchpad; empty almost always")
+    line_hints: list[LineHints] = dspy.OutputField(
+        desc="three hints for each line that is wrong or unfinished, and also for the line the next step goes on, as a JSON "
+             "list; [] when `cursor` is empty, or nothing is left to write or to fix")
 
 
 #: The participants' remarks follow what every shared session does (the remarks they made are in `participants`).

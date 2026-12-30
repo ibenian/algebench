@@ -156,7 +156,9 @@ const STALL_MS = 30000;
 const QUIZ_VERDICTS: Record<string, string> = {correct: 'Correct', partly: 'Partly right', incorrect: 'Not quite', question: 'Your question'};
 interface Review { complete?: boolean; /** Allow alternatives: the solution it was judged by; empty while the text fits several. */ reference?: string; /** Added here, not by the expert: that their approach was just recognised, or changed. */ approach?: string; score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[]; achievements?: Achievement[];
     /** What invited participants say after the review, in their roles. */
-    remarks?: {speaker: string; say: string}[] }
+    remarks?: {speaker: string; say: string}[];
+    /** Timed hints for the lines still to put right or to write. */
+    line_hints?: {line: number; hints: string[]}[] }
 
 const VERDICTS: Record<string, string> = {correct: 'Correct', close: 'Close', partial: 'Partly there', off_track: 'Off track', empty: 'Nothing yet'};
 
@@ -1219,8 +1221,9 @@ export function setupCodePractice(): void {
     /** Only a change to the code itself calls for a review: not Enter's new indented line, nor a move of the cursor. */
     const reviewKey = (text: string) => `${hintsOn()}${allowing() ? '+alternatives' : ''}\n${text.split('\n').map(l => l.trimEnd()).join('\n').trimEnd()}`;
     /** `next`: with Hint on, it also says what to write next. Not in a review that comes by itself while they are on a line
-     *  that isn't done: the timed hints lead them there, a little at a time, and this would give it away. */
-    async function review(force: boolean, next = force) {
+     *  that isn't done: the timed hints it brings lead them there, a little at a time, and this would give it away.
+     *  `paused`: they only stopped typing. In the middle of a line with hints, it is then shown, not read: the hint is next. */
+    async function review(force: boolean, next = force, paused = false) {
         // With hints, an empty editor is a beginning: the coach says how to start.
         // While a question waits for its answer, the coach holds its tongue: the answer is the learner's own.
         if (codeStepsOpen()) return;   // the live voice is teaching: it sees what they type itself
@@ -1253,6 +1256,7 @@ export function setupCodePractice(): void {
                 match: score.typed.map((t, j) => ({typed: j + 1, score: Math.round(100 * t.similarity), ...(t.reference != null ? {reference: t.reference} : {})}))
                     .filter((_, j) => !score!.typed[j]!.neutral).slice(0, 400),
                 attempts: attempt.reviews[id] ?? 0, hints: withNext, present: presenterOn(),
+                ...(hintsOn() ? {cursor: cursor + 1, given: hintsGiven.slice(-9)} : {}),
                 ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
                 ...(attempt.achieved?.length ? {achieved: attempt.achieved.slice(-MAX_ACHIEVED)} : {}),
                 ...(visualContext() ? {visual: visualContext()} : {}),
@@ -1265,7 +1269,7 @@ export function setupCodePractice(): void {
             attempt.reviews[id] = (attempt.reviews[id] ?? 0) + 1;
             // What was open before, so a carried issue is hinted at rather than spelled out again.
             const before = new Set((attempt.issues ?? []).map(n => n.note));
-            if (out.result) { attempt.reviewed = sent;attempt.issues = out.result.line_notes; }
+            if (out.result) { attempt.reviewed = sent;attempt.issues = out.result.line_notes;takeHints(out.result.line_hints ?? [], sent); }
             if (alternatives.length && out.result) out.result.approach = recognise(out.result.reference);
             persist();
             // Microfeedback first: each new achievement on the code, one at a time, then the review as always.
@@ -1275,7 +1279,7 @@ export function setupCodePractice(): void {
             // The coach found the whole block written and correct: the code is complete (Visual Cue shows it all).
             if (out.result?.complete && key === playedOn) { if (onThisSolution(out.result)) completeVisual();countFinished(out.result.score); }
             if (key !== playedOn) return;   // another block was opened meanwhile: this review was about the last one
-            showReview(out, focus, before, cast);
+            showReview(out, focus, before, cast, paused && !!input.value.split('\n')[caretLine()]?.trim() && !!hintSpot() && !!hintsHere().length);
         } catch (e) {
             waiting.remove();
             if (seq !== reviewSeq) return;
@@ -1305,7 +1309,7 @@ export function setupCodePractice(): void {
         if (aloud) hearAgain(body, aloud, who);
         return msg;
     }
-    function showReview(out: {result?: Review; reason?: string}, focus: CodeSection | null, carried = new Set<string>(), cast: readonly Participant[] = participants()) {
+    function showReview(out: {result?: Review; reason?: string}, focus: CodeSection | null, carried = new Set<string>(), cast: readonly Participant[] = participants(), unread = false) {
         const r = out.result;
         if (!r) {
             spoken = '';reportSummary.textContent = '';reportGrip.classList.remove('perfect');notes = new Map();
@@ -1365,6 +1369,8 @@ export function setupCodePractice(): void {
         render(false);
         // The participants' remarks follow the coach's words, each in its own voice; a concept handed to the chat after them.
         const remarks = (r.remarks ?? []).map(x => ({say: x.say, who: speakerOf(x.speaker, cast)})).filter((x): x is {say: string; who: Participant} => !!x.who && !!x.say);
+        // Only that a line isn't finished yet, and a hint is about to say more: not read. Anything found wrong or asked is.
+        if (unread && !r.reply && !r.approach && !fresh.length && !remarks.length && !show) return;
         speakReview(aloud.replace(/[`*]/g, ''), remarks.length ? () => sayRemarks(remarks, show ?? undefined) : show ?? undefined);
     }
     /** What the participants said on each block's reviews (`speaker: line`, the last few): told back, so no idea is said twice. */
@@ -1683,28 +1689,26 @@ export function setupCodePractice(): void {
     stack.append(keptSelection, aiSelection, aiCaret);
 
     // ── Timed hints: with Hint on, a pause on a line that isn't done yet brings a hint for that line, then one that
-    // says more, then one that says nearly all (practice-hints.ts has the timing, the code_hint expert the words). Each
+    // says more, then one that says nearly all (practice-hints.ts has the timing, the coach's review brings the words). Each
     // is read aloud and goes in the review; a bulb after the line pulses while they are about it. ──
     const HINT_TICK_MS = 500, hintClock = new HintClock();
     const bulb = el('button', 'cp-line-hint');bulb.type = 'button';bulb.hidden = true;bulb.innerHTML = ICON_HINT;
     stack.append(bulb);
-    /** The hints for the line as it stands, the last one shown, and all those given on this line since they came to it. */
-    let lineHints: string[] = [], hintShown: HTMLElement | null = null, hintsGiven: string[] = [];
+    /** The last review's hints by line (from 1), for a block and code of that many lines; the last one shown, and all those given on
+     *  this line since they came to it. */
+    let lineHints = new Map<number, string[]>(), hintedOn = '', hintedRows = 0, hintShown: HTMLElement | null = null, hintsGiven: string[] = [];
     // The keyboard stays in the code.
     bulb.addEventListener('mousedown', e => e.preventDefault());
     bulb.addEventListener('click', () => {
         reviewInView();hintShown?.scrollIntoView({block: 'nearest'});
         hintShown?.querySelector<HTMLElement>('.cp-replay')?.click();
     });
-    /** Where a hint is wanted: the line the learner is on, unless it is right, or the coach has found a mistake elsewhere
-     *  (that comes first). Null too while something else goes on in the editor. */
+    /** Where a hint is wanted: the line the learner is on, unless it is right. Null too while something else goes on in the editor. */
     function hintSpot(): HintSpot | null {
         if (!current || !score || !hintsOn() || !coachOn() || !shownNow() || assisting || quiz || series || pairing || hunt || filmKept
             || comparing || alternating || codeStepsOpen()) return null;
         const line = caretLine(), judged = shownScore ?? score;
         if (judged.typedAll || judged.typed[line]?.exact) return null;
-        const issues = openIssues();
-        if (issues.length && !issues.some(n => n.line === line + 1)) return null;
         return {line, code: input.value};
     }
     function placeBulb() {
@@ -1714,44 +1718,34 @@ export function setupCodePractice(): void {
         bulb.style.left = `${row.offsetLeft + ((input.value.split('\n')[caretLine()] ?? '').length + 1.5) * charWidth}px`;
         bulb.style.top = `${row.offsetTop}px`;bulb.style.height = `${row.offsetHeight}px`;
     }
-    /** They paused in the middle of a line that isn't done: the hints have the word, not a review. */
-    const hintsLead = () => document.activeElement === input && !!hintSpot() && !!input.value.split('\n')[caretLine()]?.trim();
-    async function askHints(spot: HintSpot) {
-        try {
-            const focus = isPseudocode(current!.file.language) || allowing() ? null : focusSection(score!, spot.line, sections);
-            const out = await invokeExpert('code_hint', {...await whereFor(focus), typed: spot.code, cursor: spot.line + 1,
-                issues: openIssues().filter(n => n.line === spot.line + 1), given: hintsGiven.slice(-9), ...liveContext(),
-                ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
-                ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})}) as {result?: {hints: string[]}};
-            const hints = out.result?.hints ?? [];
-            if (!hintClock.came(spot, hints.length)) return;
-            lineHints = hints;prepareHint(0);
-            // Nothing to hint at (or no answer came): then the coach has its look, which had waited for this.
-            if (!hints.length) void review(false);
-        } catch { if (hintClock.came(spot, 0)) void review(false); }
+    /** The hints there are for the line they are on. Typing on it leaves them be; with lines added or taken out they no
+     *  longer fit, and the next review brings new ones. */
+    const hintsHere = () => key === hintedOn && input.value.split('\n').length === hintedRows ? lineHints.get(caretLine() + 1) ?? [] : [];
+    function takeHints(found: {line: number; hints: string[]}[], code: string) {
+        lineHints = new Map(found.map(h => [h.line, h.hints]));hintedOn = key;hintedRows = code.split('\n').length;
+        hintClock.renew();
+        if (!hintsHere().length) bulb.hidden = true;
     }
     const plainHint = (text: string) => text.replace(/[`*_]/g, '').trim();
-    /** Its voice is fetched ahead, so it is heard as it appears. */
-    function prepareHint(k: number) { if (speakOn() && lineHints[k]) window.algebenchPrepareSpeech?.(plainHint(lineHints[k]!)); }
     function showHint() {
-        const k = hintClock.level - 1, text = lineHints[k]!;
+        const all = hintsHere(), text = all[hintClock.level - 1]!;
         const body = el('div', 'cp-assist'), head = el('div', 'cp-assist-head'), words = el('div', '');
-        head.textContent = `Hint ${hintClock.level} of ${lineHints.length} · line ${caretLine() + 1}`;
+        head.textContent = `Hint ${hintClock.level} of ${all.length} · line ${caretLine() + 1}`;
         words.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});body.append(head, words);
         hintShown = message('assistant', voiced(body), text);hintsGiven.push(text);
         bulb.hidden = false;bulb.title = `${plainHint(text)}\n\nClick to hear it again`;bulb.setAttribute('aria-label', `Hint: ${plainHint(text)}`);
         placeBulb();
         bulb.classList.remove('flash');void bulb.offsetWidth;bulb.classList.add('flash');
-        speakReview(plainHint(text));prepareHint(k + 1);
+        speakReview(plainHint(text));
     }
     window.setInterval(() => {
         const spot = hintSpot();
         // Only while they are at the code, and nobody speaks or is about to.
-        const quiet = document.activeElement === input && !document.hidden && !reviewing && !held && !coachTalking && !micro.playing
+        const quiet = document.activeElement === input && !document.hidden && !held && !coachTalking && !micro.playing
             && !chatTalking() && !window.algebenchTTSActive?.();
-        const due = hintClock.tick(HINT_TICK_MS, spot, quiet);
+        const due = hintClock.tick(HINT_TICK_MS, spot, spot ? hintsHere().length : 0, quiet, reviewing > 0);
         if (due === 'clear') { bulb.hidden = true;hintsGiven = [];hintShown = null; }
-        else if (due === 'ask') void askHints(spot!);
+        else if (due === 'ready') { if (speakOn()) window.algebenchPrepareSpeech?.(plainHint(hintsHere()[hintClock.level]!)); }
         else if (due === 'show') showHint();
         placeBulb();
     }, HINT_TICK_MS);
@@ -4164,7 +4158,7 @@ export function setupCodePractice(): void {
         attempt.text = input.value;persist();noteSession();
         render();highlight();markPaired();canvas.edited();
         clearTimeout(idle);
-        if (coachOn()) idle = window.setTimeout(() => { if (!hintsLead()) void review(false); }, IDLE_REVIEW_MS);
+        if (coachOn()) idle = window.setTimeout(() => { void review(false, false, true); }, IDLE_REVIEW_MS);
         pairWait();huntWait();
     });
     input.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) render(false); });
@@ -4459,7 +4453,7 @@ export function setupCodePractice(): void {
         // Visual Cue starts over too: a review still on its way is dropped (it would reveal its cues on the fresh
         // attempt), and the score goes with the code, so a completed one no longer shows the whole diagram.
         reviewSeq++;score = null;
-        micro.clear();closeAnimations();pendingCues.clear();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();noteSession();render(false);paintVisual();canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
+        micro.clear();closeAnimations();pendingCues.clear();meaningOk.delete(key);heardOn.delete(key);lineHints.clear();clearReport();cheer.hidden = true;lastReviewed = '';persist();noteSession();render(false);paintVisual();canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
         if (hintsOn()) void review(false);
     });
     // The editor's font size, one for each mode: A− and A+ on its header, the size between them back to the default.

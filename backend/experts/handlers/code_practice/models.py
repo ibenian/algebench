@@ -69,6 +69,9 @@ class CodePracticeRequest(SessionContext):
     attempts: int = Field(default=0, ge=0, le=1000)
     #: Guide the next step (and how to begin, before anything is typed); off, only review what is typed.
     hints: bool = False
+    #: Timed hints: the typed line the learner is on, and the hints already given on it. None: none are wanted.
+    cursor: Optional[int] = Field(default=None, ge=1)
+    given: list[str] = Field(default_factory=list, max_length=12)
     #: The AI presenter is on: the coach may hand a concept to the chat, to be shown on the view or the scratchpad.
     present: bool = False
     #: Let me code: the authored derivation the learner is working through (src/code-derivations.ts

@@ -16,7 +16,7 @@ from backend.experts.modules.code_practice.intent import review_code
 from backend.experts.registry import register_handler
 
 from backend.experts.microfeedback import achieved_input, select_achievements, visual_input
-from backend.experts.modules.code_practice.signature import LineNote, Remark
+from backend.experts.modules.code_practice.signature import LineHints, LineNote, Remark
 from backend.experts.participants import brief, chip_in_cue, known, speaker
 
 from .models import CodePracticeRequest
@@ -142,9 +142,16 @@ def missing_lines(req: CodePracticeRequest) -> list[tuple[int, str]]:
             and not lines[n - req.first_line].lstrip().startswith(("#", "//"))]
 
 
+#: Only a name, or names assigned to one another: `left`, `left = best`.
+_BARE_NAME = re.compile(r"\s*\w+(\s*=\s*\w+)*\s*$")
+
+
 def name_issues(req: CodePracticeRequest) -> list[tuple[int, str]]:
     """Names the typed code reads but never defines, which no accepted solution leaves undefined either."""
-    return undefined_names(req.typed, req.expected, req.language, [a.code for a in req.alternatives])
+    found = undefined_names(req.typed, req.expected, req.language, [a.code for a in req.alternatives])
+    if req.cursor is None or req.cursor > len(lines := req.typed.split("\n")) or not _BARE_NAME.match(lines[req.cursor - 1]):
+        return found
+    return [(line, msg) for line, msg in found if line != req.cursor]   # the start of an assignment, still being typed
 
 
 #: At most this many participants' remarks after a review, each this long.
@@ -173,6 +180,40 @@ def select_remarks(found: list[Remark], req: CodePracticeRequest) -> list[Remark
         spoke.add(who)
         kept.append(Remark(speaker=who, say=say[:MAX_REMARK_CHARS]))
     return kept[:MAX_REMARKS]
+
+
+#: Timed hints: at most this many for a line, each this long, on at most this many lines.
+HINT_LEVELS = 3
+MAX_HINT_CHARS = 600
+MAX_HINTED_LINES = 6
+
+
+def cursor_input(req: CodePracticeRequest) -> str:
+    """Where the learner is, and what they were hinted at there; empty when no hints are wanted."""
+    if req.cursor is None:
+        return ""
+    lines = req.typed.split("\n")
+    text = lines[req.cursor - 1] if req.cursor <= len(lines) else ""
+    return "\n".join([f"line {req.cursor}" + (f": {text}" if text.strip() else ", still empty"),
+                      *(f"heard already: {' '.join(g.split())}" for g in req.given if g.strip())])
+
+
+def select_hints(found: list[LineHints], req: CodePracticeRequest) -> list[LineHints]:
+    """The hints kept, once a line. Those for the next step belong to the empty line the learner is on, whichever
+    empty line (or the one after the last) the model put them on."""
+    if req.cursor is None:
+        return []
+    lines = req.typed.split("\n")
+
+    def empty(n: int) -> bool:
+        return n > len(lines) or not lines[n - 1].strip()
+    kept: dict[int, LineHints] = {}
+    for h in found:
+        hints = [text[:MAX_HINT_CHARS] for text in (" ".join(t.split()) for t in h.hints) if text][:HINT_LEVELS]
+        line = req.cursor if empty(h.line) and empty(req.cursor) else h.line
+        if hints and 1 <= line <= len(lines) + 1:
+            kept.setdefault(line, LineHints(line=line, hints=hints))
+    return list(kept.values())[:MAX_HINTED_LINES]
 
 
 def render_inputs(req: CodePracticeRequest) -> dict:
@@ -206,6 +247,7 @@ def render_inputs(req: CodePracticeRequest) -> dict:
                            else ANY_SOLUTION if req.alternatives else "not measured"),
         "attempts": str(req.attempts),
         "hints": "on" if req.hints else "off",
+        "cursor": cursor_input(req),
         "presenter": "on" if req.present else "off",
         "notes": learner_notes(req.typed, changed_lines(req.previous, req.typed)),
         "changes": changes_since(req.previous, req.typed),
@@ -260,6 +302,7 @@ def code_practice(req: CodePracticeRequest) -> dict:
         if review.verdict == "correct":
             review.verdict = "close"
     review.remarks = select_remarks(review.remarks, req)
+    review.line_hints = select_hints(review.line_hints, req)
     # Complete means nothing is wrong anywhere: a review with a note open on any line isn't.
     review.complete = review.complete and not review.line_notes
     # A line the review has a note on is still wrong; a follow-up celebrates only what changed. The verdict is not a
@@ -272,8 +315,9 @@ def code_practice(req: CodePracticeRequest) -> dict:
     if not req.hints:
         # Asked for no guidance: what to write next is never shown, whatever the model said.
         review.direction = ""
-    log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s)%s", LOG_TAG, req.section.title if req.section else "whole block",
+    log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s), hints on lines %s%s", LOG_TAG, req.section.title if req.section else "whole block",
              review.score, review.verdict, len(review.line_notes), len(review.achievements), len(review.remarks),
+             [h.line for h in review.line_hints],
              ", complete" if review.complete else "")
     for a in review.achievements:
         if a.visual_cue or a.next_cue:
@@ -284,4 +328,5 @@ def code_practice(req: CodePracticeRequest) -> dict:
     for r in review.remarks:
         log.info("%s   💬 %s: %s", LOG_TAG, r.speaker, r.say)
     review.reference = chosen(review.reference, req.alternatives)[0]
-    return {"result": review.model_dump(exclude={"error", "compare", "settled", "overlooked"} | (set() if req.alternatives else {"reference"}))}
+    return {"result": review.model_dump(exclude={"error", "compare", "settled", "overlooked"} | (set() if req.alternatives else {"reference"})
+                                        | (set() if req.cursor is not None else {"line_hints"}))}

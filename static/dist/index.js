@@ -73038,43 +73038,49 @@ function filmHere(n) {
 var HintClock = class {
 	constructor() {
 		this.spot = null;
-		this.quiet = 0;
-		this.asked = false;
-		this.count = -1;
+		this.waited = 0;
+		this.readied = false;
 		this.level = 0;
 	}
 	/**
-	* `ms` have gone by with the learner at `spot` (null: nothing to hint at). Returns "ask" when the hints are to be
-	* fetched, "show" when the next is due, and "clear" when what was shown no longer belongs to where they are.
+	* `ms` have gone by with the learner at `spot` (null: nothing to hint at), for which `count` hints are there.
+	* `quiet`: they are at the code and nobody speaks. `reviewing`: newer hints may be on their way; the wait goes on,
+	* but no hint comes. Returns "ready" when the next is about to be due, "show" when it is, and "clear" when what
+	* was shown no longer belongs to where they are.
 	*/
-	tick(ms, spot, quiet) {
+	tick(ms, spot, count, quiet, reviewing = false) {
 		const was = this.spot;
-		if (!spot || !was || spot.line !== was.line || spot.code !== was.code) {
-			this.spot = spot;
-			this.quiet = 0;
-			this.asked = false;
-			this.count = -1;
+		this.spot = spot;
+		if (!spot || spot.line !== was?.line) {
+			this.waited = 0;
+			this.readied = false;
 			this.level = 0;
-			return was && was.line !== spot?.line ? "clear" : null;
+			return was ? "clear" : null;
+		}
+		if (spot.code !== was.code) {
+			this.waited = 0;
+			this.readied = false;
+			return null;
 		}
 		if (!quiet) return null;
-		this.quiet += ms;
-		if (!this.asked && this.quiet >= 6e3) {
-			this.asked = true;
-			return "ask";
-		}
-		if (this.level < this.count && this.quiet >= 1e4) {
+		this.waited += ms;
+		if (reviewing || this.level >= count) return null;
+		if (this.waited >= 1e4) {
 			this.level++;
-			this.quiet = 0;
+			this.waited = 0;
+			this.readied = false;
 			return "show";
+		}
+		if (!this.readied && this.waited >= 6e3) {
+			this.readied = true;
+			return "ready";
 		}
 		return null;
 	}
-	/** The hints asked for `spot` came: how many. False when the learner has moved or typed on since. */
-	came(spot, count) {
-		if (this.spot?.line !== spot.line || this.spot.code !== spot.code) return false;
-		this.count = count;
-		return true;
+	/** New hints came for the line: from the first again. The wait goes on. */
+	renew() {
+		this.level = 0;
+		this.readied = false;
 	}
 };
 // src/live-voice/code-steps.ts
@@ -74904,8 +74910,9 @@ function setupCodePractice() {
 	/** Only a change to the code itself calls for a review: not Enter's new indented line, nor a move of the cursor. */
 	const reviewKey = (text) => `${hintsOn()}${allowing() ? "+alternatives" : ""}\n${text.split("\n").map((l) => l.trimEnd()).join("\n").trimEnd()}`;
 	/** `next`: with Hint on, it also says what to write next. Not in a review that comes by itself while they are on a line
-	*  that isn't done: the timed hints lead them there, a little at a time, and this would give it away. */
-	async function review(force, next = force) {
+	*  that isn't done: the timed hints it brings lead them there, a little at a time, and this would give it away.
+	*  `paused`: they only stopped typing. In the middle of a line with hints, it is then shown, not read: the hint is next. */
+	async function review(force, next = force, paused = false) {
 		if (codeStepsOpen()) return;
 		if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || !input.value.trim() && !hintsOn()) return;
 		const cursor = input.value.slice(0, input.selectionStart).split("\n").length - 1;
@@ -74954,6 +74961,10 @@ function setupCodePractice() {
 				attempts: attempt.reviews[id] ?? 0,
 				hints: withNext,
 				present: presenterOn(),
+				...hintsOn() ? {
+					cursor: cursor + 1,
+					given: hintsGiven.slice(-9)
+				} : {},
 				...derivingBrief() ? { derivation: derivingBrief() } : {},
 				...attempt.achieved?.length ? { achieved: attempt.achieved.slice(-60) } : {},
 				...visualContext() ? { visual: visualContext() } : {},
@@ -74977,6 +74988,7 @@ function setupCodePractice() {
 			if (out.result) {
 				attempt.reviewed = sent;
 				attempt.issues = out.result.line_notes;
+				takeHints(out.result.line_hints ?? [], sent);
 			}
 			if (alternatives.length && out.result) out.result.approach = recognise(out.result.reference);
 			persist();
@@ -74988,7 +75000,7 @@ function setupCodePractice() {
 				countFinished(out.result.score);
 			}
 			if (key !== playedOn) return;
-			showReview(out, focus, before, cast);
+			showReview(out, focus, before, cast, paused && !!input.value.split("\n")[caretLine()]?.trim() && !!hintSpot() && !!hintsHere().length);
 		} catch (e) {
 			waiting.remove();
 			if (seq !== reviewSeq) return;
@@ -75021,7 +75033,7 @@ function setupCodePractice() {
 		if (aloud) hearAgain(body, aloud, who);
 		return msg;
 	}
-	function showReview(out, focus, carried = /* @__PURE__ */ new Set(), cast = participants()) {
+	function showReview(out, focus, carried = /* @__PURE__ */ new Set(), cast = participants(), unread = false) {
 		const r = out.result;
 		if (!r) {
 			spoken = "";
@@ -75114,6 +75126,7 @@ function setupCodePractice() {
 			say: x.say,
 			who: speakerOf(x.speaker, cast)
 		})).filter((x) => !!x.who && !!x.say);
+		if (unread && !r.reply && !r.approach && !fresh.length && !remarks.length && !show) return;
 		speakReview(aloud.replace(/[`*]/g, ""), remarks.length ? () => sayRemarks(remarks, show ?? void 0) : show ?? void 0);
 	}
 	/** What the participants said on each block's reviews (`speaker: line`, the last few): told back, so no idea is said twice. */
@@ -75534,22 +75547,20 @@ function setupCodePractice() {
 	bulb.hidden = true;
 	bulb.innerHTML = ICON_HINT;
 	stack.append(bulb);
-	/** The hints for the line as it stands, the last one shown, and all those given on this line since they came to it. */
-	let lineHints = [], hintShown = null, hintsGiven = [];
+	/** The last review's hints by line (from 1), for a block and code of that many lines; the last one shown, and all those given on
+	*  this line since they came to it. */
+	let lineHints = /* @__PURE__ */ new Map(), hintedOn = "", hintedRows = 0, hintShown = null, hintsGiven = [];
 	bulb.addEventListener("mousedown", (e) => e.preventDefault());
 	bulb.addEventListener("click", () => {
 		reviewInView();
 		hintShown?.scrollIntoView({ block: "nearest" });
 		hintShown?.querySelector(".cp-replay")?.click();
 	});
-	/** Where a hint is wanted: the line the learner is on, unless it is right, or the coach has found a mistake elsewhere
-	*  (that comes first). Null too while something else goes on in the editor. */
+	/** Where a hint is wanted: the line the learner is on, unless it is right. Null too while something else goes on in the editor. */
 	function hintSpot() {
 		if (!current || !score || !hintsOn() || !coachOn() || !shownNow() || assisting || quiz || series || pairing || hunt || filmKept || comparing || alternating || codeStepsOpen()) return null;
 		const line = caretLine(), judged = shownScore ?? score;
 		if (judged.typedAll || judged.typed[line]?.exact) return null;
-		const issues = openIssues();
-		if (issues.length && !issues.some((n) => n.line === line + 1)) return null;
 		return {
 			line,
 			code: input.value
@@ -75563,38 +75574,21 @@ function setupCodePractice() {
 		bulb.style.top = `${row.offsetTop}px`;
 		bulb.style.height = `${row.offsetHeight}px`;
 	}
-	/** They paused in the middle of a line that isn't done: the hints have the word, not a review. */
-	const hintsLead = () => document.activeElement === input && !!hintSpot() && !!input.value.split("\n")[caretLine()]?.trim();
-	async function askHints(spot) {
-		try {
-			const focus = isPseudocode(current.file.language) || allowing() ? null : focusSection(score, spot.line, sections);
-			const hints = (await invokeExpert("code_hint", {
-				...await whereFor(focus),
-				typed: spot.code,
-				cursor: spot.line + 1,
-				issues: openIssues().filter((n) => n.line === spot.line + 1),
-				given: hintsGiven.slice(-9),
-				...liveContext(),
-				...derivingBrief() ? { derivation: derivingBrief() } : {},
-				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
-			})).result?.hints ?? [];
-			if (!hintClock.came(spot, hints.length)) return;
-			lineHints = hints;
-			prepareHint(0);
-			if (!hints.length) review(false);
-		} catch {
-			if (hintClock.came(spot, 0)) review(false);
-		}
+	/** The hints there are for the line they are on. Typing on it leaves them be; with lines added or taken out they no
+	*  longer fit, and the next review brings new ones. */
+	const hintsHere = () => key === hintedOn && input.value.split("\n").length === hintedRows ? lineHints.get(caretLine() + 1) ?? [] : [];
+	function takeHints(found, code) {
+		lineHints = new Map(found.map((h) => [h.line, h.hints]));
+		hintedOn = key;
+		hintedRows = code.split("\n").length;
+		hintClock.renew();
+		if (!hintsHere().length) bulb.hidden = true;
 	}
 	const plainHint = (text) => text.replace(/[`*_]/g, "").trim();
-	/** Its voice is fetched ahead, so it is heard as it appears. */
-	function prepareHint(k) {
-		if (speakOn() && lineHints[k]) window.algebenchPrepareSpeech?.(plainHint(lineHints[k]));
-	}
 	function showHint() {
-		const k = hintClock.level - 1, text = lineHints[k];
+		const all = hintsHere(), text = all[hintClock.level - 1];
 		const body = el("div", "cp-assist"), head = el("div", "cp-assist-head"), words = el("div", "");
-		head.textContent = `Hint ${hintClock.level} of ${lineHints.length} · line ${caretLine() + 1}`;
+		head.textContent = `Hint ${hintClock.level} of ${all.length} · line ${caretLine() + 1}`;
 		words.innerHTML = renderMarkdown$1(text, {
 			untrusted: true,
 			glossary: false
@@ -75610,18 +75604,18 @@ function setupCodePractice() {
 		bulb.offsetWidth;
 		bulb.classList.add("flash");
 		speakReview(plainHint(text));
-		prepareHint(k + 1);
 	}
 	window.setInterval(() => {
 		const spot = hintSpot();
-		const quiet = document.activeElement === input && !document.hidden && !reviewing && !held && !coachTalking && !micro.playing && !chatTalking() && !window.algebenchTTSActive?.();
-		const due = hintClock.tick(HINT_TICK_MS, spot, quiet);
+		const quiet = document.activeElement === input && !document.hidden && !held && !coachTalking && !micro.playing && !chatTalking() && !window.algebenchTTSActive?.();
+		const due = hintClock.tick(HINT_TICK_MS, spot, spot ? hintsHere().length : 0, quiet, reviewing > 0);
 		if (due === "clear") {
 			bulb.hidden = true;
 			hintsGiven = [];
 			hintShown = null;
-		} else if (due === "ask") askHints(spot);
-		else if (due === "show") showHint();
+		} else if (due === "ready") {
+			if (speakOn()) window.algebenchPrepareSpeech?.(plainHint(hintsHere()[hintClock.level]));
+		} else if (due === "show") showHint();
 		placeBulb();
 	}, HINT_TICK_MS);
 	input.addEventListener("input", placeBulb);
@@ -79324,7 +79318,7 @@ function setupCodePractice() {
 		canvas.edited();
 		clearTimeout(idle);
 		if (coachOn()) idle = window.setTimeout(() => {
-			if (!hintsLead()) review(false);
+			review(false, false, true);
 		}, IDLE_REVIEW_MS);
 		pairWait();
 		huntWait();
@@ -79793,6 +79787,7 @@ function setupCodePractice() {
 		pendingCues.clear();
 		meaningOk.delete(key);
 		heardOn.delete(key);
+		lineHints.clear();
 		clearReport();
 		cheer.hidden = true;
 		lastReviewed = "";

@@ -16,7 +16,7 @@ from backend.util.model_errors import model_error_message
 
 from backend.experts.microfeedback import Achievement
 
-from .signature import CodePracticeAltSig, CodePracticeSig, LineNote, Remark
+from .signature import CodePracticeAltSig, CodePracticeSig, LineHints, LineNote, Remark
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +52,8 @@ class CodeReview(BaseModel):
     achievements: list[Achievement] = Field(default_factory=list)
     #: What invited participants say after the review, in their roles (checked by the handler).
     remarks: list[Remark] = Field(default_factory=list)
+    #: Hints for the lines still to put right or to write, for the client to give in time (checked by the handler).
+    line_hints: list[LineHints] = Field(default_factory=list)
     #: Allow alternatives: the solution it was judged by, as the model names it (empty while it fits several), and the lines
     #: of open issues that are no mistake in that one.
     reference: str = ""
@@ -113,4 +115,5 @@ def review_code(**inputs) -> CodeReview:
         overlooked=[n for n in (getattr(out, "overlooked", None) or []) if isinstance(n, LineNote)][:MAX_NOTES],
         achievements=[a for a in (getattr(out, "achievements", None) or []) if isinstance(a, Achievement)],
         remarks=[r for r in (getattr(out, "remarks", None) or []) if isinstance(r, Remark)],
+        line_hints=[n for n in (getattr(out, "line_hints", None) or []) if isinstance(n, LineHints)],
     )
