@@ -65,6 +65,7 @@ import type { CodeFile, LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
 import { registerFilm } from '/live-voice/film.js';
+import { HintClock, type HintSpot } from '/practice-hints.js';
 import { codeStepsOpen, registerKeyboard, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
 import { forExpert, lead, liveContext, participants, presenterStyleNow, soloNote, soloOn, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
@@ -242,12 +243,14 @@ export function setupCodePractice(): void {
     const hide = tool('Hide code', 'Hide the code in the Code panel: lines typed without seeing them score in full');
     hide.insertAdjacentHTML('afterbegin', HIDE_CODE_ICON);
     const coach = tool('✦ Coach', 'The coach reviews your code on each new line and after a 5 s pause');
-    const hint = tool('Hint', 'Hints: the coach also says how to begin and what to write next. Off, it only comments on what you typed');
+    const hint = tool('Hint', 'Hints: the coach also says how to begin and what to write next, and when you pause on a line that isn\'t done, gives up to three hints for it, each saying more. Off, it only comments on what you typed');
     const allowAlt = tool('', '');allowAlt.classList.add('cp-allow-alt');allowAlt.hidden = true;
     const reset = tool('Reset', 'Start this block again');
     // Speaker, as on the state player: the coach's commentary is read aloud while it is on.
     const speak = tool('', '');speak.classList.add('cp-speak');
     speak.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
+    // The bulb its hints show on the line.
+    hint.classList.add('cp-hint-tool');hint.innerHTML = `${ICON_HINT}<span>Hint</span>`;
     tools.append(hide, coach, hint, allowAlt, speak, reset);
     head.insertAdjacentHTML('beforeend', ICON_TYPE);
     head.append(title, target, toggle);
@@ -1211,9 +1214,13 @@ export function setupCodePractice(): void {
     }
     window.setInterval(watchPeeks, 500);
 
+    /** Reviews on their way. */
+    let reviewing = 0;
     /** Only a change to the code itself calls for a review: not Enter's new indented line, nor a move of the cursor. */
     const reviewKey = (text: string) => `${hintsOn()}${allowing() ? '+alternatives' : ''}\n${text.split('\n').map(l => l.trimEnd()).join('\n').trimEnd()}`;
-    async function review(force: boolean) {
+    /** `next`: with Hint on, it also says what to write next. Not in a review that comes by itself while they are on a line
+     *  that isn't done: the timed hints lead them there, a little at a time, and this would give it away. */
+    async function review(force: boolean, next = force) {
         // With hints, an empty editor is a beginning: the coach says how to start.
         // While a question waits for its answer, the coach holds its tongue: the answer is the learner's own.
         if (codeStepsOpen()) return;   // the live voice is teaching: it sees what they type itself
@@ -1224,8 +1231,8 @@ export function setupCodePractice(): void {
         const focus = isPseudocode(current.file.language) || allowing() ? null : focusSection(score, cursor, sections);
         const signature = reviewKey(input.value);
         if (!force && signature === lastReviewed) return;
-        lastReviewed = signature;
-        const id = focus?.id ?? '*', seq = ++reviewSeq, sent = input.value;
+        lastReviewed = signature;reviewing++;
+        const id = focus?.id ?? '*', seq = ++reviewSeq, sent = input.value, withNext = hintsOn() && (next || !sent.trim() || !hintSpot());
         // Who is in the session as it is asked: their remarks are said by them, even if one leaves meanwhile.
         const cast = participants(), invited = forExpert();
         // As in the chat: the learner's new comments are their message, the coach's review the reply.
@@ -1245,7 +1252,7 @@ export function setupCodePractice(): void {
                 typed: sent, ...(alternatives.length ? {alternatives, solution: attempt.solution ?? ''} : {}), ...(attempt.reviewed != null ? {previous: attempt.reviewed, open_notes: (attempt.issues ?? []).slice(0, 40)} : {}),
                 match: score.typed.map((t, j) => ({typed: j + 1, score: Math.round(100 * t.similarity), ...(t.reference != null ? {reference: t.reference} : {})}))
                     .filter((_, j) => !score!.typed[j]!.neutral).slice(0, 400),
-                attempts: attempt.reviews[id] ?? 0, hints: hintsOn(), present: presenterOn(),
+                attempts: attempt.reviews[id] ?? 0, hints: withNext, present: presenterOn(),
                 ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
                 ...(attempt.achieved?.length ? {achieved: attempt.achieved.slice(-MAX_ACHIEVED)} : {}),
                 ...(visualContext() ? {visual: visualContext()} : {}),
@@ -1273,7 +1280,7 @@ export function setupCodePractice(): void {
             waiting.remove();
             if (seq !== reviewSeq) return;
             showReview({reason: (e as Error).message}, focus);
-        }
+        } finally { reviewing--; }
     }
     /** Comments in `typed` that weren't in `before`: what the learner just said to the coach. */
     function newComments(before: string, typed: string): string[] {
@@ -1674,6 +1681,81 @@ export function setupCodePractice(): void {
     // click Walk me through it, and still see what they asked about until the assistant takes over.
     const keptSelection = el('div', 'cp-ai-selection cp-kept-selection');
     stack.append(keptSelection, aiSelection, aiCaret);
+
+    // ── Timed hints: with Hint on, a pause on a line that isn't done yet brings a hint for that line, then one that
+    // says more, then one that says nearly all (practice-hints.ts has the timing, the code_hint expert the words). Each
+    // is read aloud and goes in the review; a bulb after the line pulses while they are about it. ──
+    const HINT_TICK_MS = 500, hintClock = new HintClock();
+    const bulb = el('button', 'cp-line-hint');bulb.type = 'button';bulb.hidden = true;bulb.innerHTML = ICON_HINT;
+    stack.append(bulb);
+    /** The hints for the line as it stands, the last one shown, and all those given on this line since they came to it. */
+    let lineHints: string[] = [], hintShown: HTMLElement | null = null, hintsGiven: string[] = [];
+    // The keyboard stays in the code.
+    bulb.addEventListener('mousedown', e => e.preventDefault());
+    bulb.addEventListener('click', () => {
+        reviewInView();hintShown?.scrollIntoView({block: 'nearest'});
+        hintShown?.querySelector<HTMLElement>('.cp-replay')?.click();
+    });
+    /** Where a hint is wanted: the line the learner is on, unless it is right, or the coach has found a mistake elsewhere
+     *  (that comes first). Null too while something else goes on in the editor. */
+    function hintSpot(): HintSpot | null {
+        if (!current || !score || !hintsOn() || !coachOn() || !shownNow() || assisting || quiz || series || pairing || hunt || filmKept
+            || comparing || alternating || codeStepsOpen()) return null;
+        const line = caretLine(), judged = shownScore ?? score;
+        if (judged.typedAll || judged.typed[line]?.exact) return null;
+        const issues = openIssues();
+        if (issues.length && !issues.some(n => n.line === line + 1)) return null;
+        return {line, code: input.value};
+    }
+    function placeBulb() {
+        const row = bulb.hidden ? null : paint.children[caretLine()] as HTMLElement | undefined;
+        if (!row) return;
+        measure();
+        bulb.style.left = `${row.offsetLeft + ((input.value.split('\n')[caretLine()] ?? '').length + 1.5) * charWidth}px`;
+        bulb.style.top = `${row.offsetTop}px`;bulb.style.height = `${row.offsetHeight}px`;
+    }
+    /** They paused in the middle of a line that isn't done: the hints have the word, not a review. */
+    const hintsLead = () => document.activeElement === input && !!hintSpot() && !!input.value.split('\n')[caretLine()]?.trim();
+    async function askHints(spot: HintSpot) {
+        try {
+            const focus = isPseudocode(current!.file.language) || allowing() ? null : focusSection(score!, spot.line, sections);
+            const out = await invokeExpert('code_hint', {...await whereFor(focus), typed: spot.code, cursor: spot.line + 1,
+                issues: openIssues().filter(n => n.line === spot.line + 1), given: hintsGiven.slice(-9), ...liveContext(),
+                ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
+                ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})}) as {result?: {hints: string[]}};
+            const hints = out.result?.hints ?? [];
+            if (!hintClock.came(spot, hints.length)) return;
+            lineHints = hints;prepareHint(0);
+            // Nothing to hint at (or no answer came): then the coach has its look, which had waited for this.
+            if (!hints.length) void review(false);
+        } catch { if (hintClock.came(spot, 0)) void review(false); }
+    }
+    const plainHint = (text: string) => text.replace(/[`*_]/g, '').trim();
+    /** Its voice is fetched ahead, so it is heard as it appears. */
+    function prepareHint(k: number) { if (speakOn() && lineHints[k]) window.algebenchPrepareSpeech?.(plainHint(lineHints[k]!)); }
+    function showHint() {
+        const k = hintClock.level - 1, text = lineHints[k]!;
+        const body = el('div', 'cp-assist'), head = el('div', 'cp-assist-head'), words = el('div', '');
+        head.textContent = `Hint ${hintClock.level} of ${lineHints.length} · line ${caretLine() + 1}`;
+        words.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});body.append(head, words);
+        hintShown = message('assistant', voiced(body), text);hintsGiven.push(text);
+        bulb.hidden = false;bulb.title = `${plainHint(text)}\n\nClick to hear it again`;bulb.setAttribute('aria-label', `Hint: ${plainHint(text)}`);
+        placeBulb();
+        bulb.classList.remove('flash');void bulb.offsetWidth;bulb.classList.add('flash');
+        speakReview(plainHint(text));prepareHint(k + 1);
+    }
+    window.setInterval(() => {
+        const spot = hintSpot();
+        // Only while they are at the code, and nobody speaks or is about to.
+        const quiet = document.activeElement === input && !document.hidden && !reviewing && !held && !coachTalking && !micro.playing
+            && !chatTalking() && !window.algebenchTTSActive?.();
+        const due = hintClock.tick(HINT_TICK_MS, spot, quiet);
+        if (due === 'clear') { bulb.hidden = true;hintsGiven = [];hintShown = null; }
+        else if (due === 'ask') void askHints(spot!);
+        else if (due === 'show') showHint();
+        placeBulb();
+    }, HINT_TICK_MS);
+    input.addEventListener('input', placeBulb);
     // The agent's whiteboard over the code: in focus mode with the presenter on, on its turn (code-canvas.ts).
     const micro = createMicrofeedback({stack, editor, rowAt: k => paint.children[k] as HTMLElement | undefined, charWidth: () => { measure();return charWidth; },
         text: () => input.value, sound: () => speakOn()});
@@ -4082,7 +4164,7 @@ export function setupCodePractice(): void {
         attempt.text = input.value;persist();noteSession();
         render();highlight();markPaired();canvas.edited();
         clearTimeout(idle);
-        if (coachOn()) idle = window.setTimeout(() => void review(false), IDLE_REVIEW_MS);
+        if (coachOn()) idle = window.setTimeout(() => { if (!hintsLead()) void review(false); }, IDLE_REVIEW_MS);
         pairWait();huntWait();
     });
     input.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) render(false); });
@@ -4350,7 +4432,7 @@ export function setupCodePractice(): void {
     hint.addEventListener('click', () => {
         hint.setAttribute('aria-pressed', String(!hintsOn()));savePrefs();
         // On: a hint for where the learner is now, a start if nothing is typed yet.
-        if (hintsOn()) void review(false);
+        if (hintsOn()) void review(false, true);
     });
     speak.addEventListener('click', () => {
         paintSpeak(!speakPressed());savePrefs();

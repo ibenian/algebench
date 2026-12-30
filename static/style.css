@@ -7388,6 +7388,19 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
   background: var(--ai-tone); border-radius: 4px 4px 4px 0; }
 .cp-ai-caret.below .cp-ai-tag { bottom: auto; top: 100%; border-radius: 0 4px 4px 4px; }
 @keyframes cp-ai-blink { 50% { opacity: .35; } }
+/* A hint for the line the learner is on: a bulb after it that slowly pulses, and flashes as each hint comes. */
+.cp-line-hint { position: absolute; z-index: 4; display: inline-flex; align-items: center; padding: 0 3px; border: 0; border-radius: 6px; background: none;
+  color: var(--accent-color); cursor: pointer; animation: cp-hint-pulse 2.8s ease-in-out infinite; }
+.cp-line-hint[hidden] { display: none; }
+.cp-hint-tool { display: inline-flex; align-items: center; gap: 4px; }
+.cp-hint-tool svg { width: 1.15em; height: 1.15em; }
+.cp-line-hint svg { width: 1.15em; height: 1.15em; }
+.cp-line-hint:hover { animation: none; opacity: 1; background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
+.cp-line-hint.flash { animation: cp-hint-flash .9s ease-out, cp-hint-pulse 2.8s ease-in-out .9s infinite; }
+@keyframes cp-hint-pulse { 0%, 100% { opacity: .9; } 50% { opacity: .3; } }
+@keyframes cp-hint-flash { 0% { opacity: 1; transform: scale(1.7); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-color) 70%, transparent); }
+  100% { opacity: .9; transform: none; box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { .cp-line-hint, .cp-line-hint.flash { animation: none; } }
 .cp-assist { border-left: 2px solid var(--ai-tone); padding-left: 8px; }
 .cp-assist-head { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ai-tone); margin-bottom: 2px; }
 .cp-assist-step.typing .cp-assist-head::after { content: ' · typing…'; font-weight: 500; text-transform: none; letter-spacing: 0; }
