@@ -37,7 +37,6 @@ export interface FilmHost {
     flush(): Promise<void>;
     /** The film being recorded was deleted. */
     forget(id: string): void;
-    closed(): void;
     /** The panel shown in full, should it be folded. */
     unfold(): void;
 }
@@ -74,9 +73,10 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     const md = (cls: string, text: string) => { const e = make('div', cls);e.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});return e; };
 
     const el = make('section', 'cp-film');el.hidden = true;el.setAttribute('aria-label', 'Game Film');
-    const head = make('div', 'cp-film-head side-section-head side-section-foldable'), status = make('span', 'cp-film-status');status.setAttribute('role', 'status');
-    const record = button('', '', 'cp-film-record'), close = button('×', 'Close Game Film', 'cp-film-close');
-    head.append(make('span', 'cp-film-title side-section-title', '🎬 Game Film'), status, record, close);
+    /** On the pane's header while the film's tab is in front. */
+    const tools = make('div', 'cp-film-tools'), status = make('span', 'cp-film-status');status.setAttribute('role', 'status');
+    const record = button('', '', 'cp-film-record');
+    tools.hidden = true;tools.append(status, record);
     const note = make('div', 'cp-film-note');
     const pickRow = make('div', 'cp-film-row'), pick = make('select', 'cp-film-pick'), reviewBtn = button('', '', 'cp-film-review'), del = button('Delete', 'Delete this film');
     pick.setAttribute('aria-label', 'Film to watch');pickRow.append(pick, reviewBtn, del);
@@ -90,8 +90,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     bar.append(restart, play, stop, track, time, speed, skip);
     const nowLine = make('div', 'cp-film-now');nowLine.setAttribute('aria-live', 'off');   // what goes on, under the bar: nothing in the bar moves
     const thread = make('div', 'cp-film-thread');thread.setAttribute('aria-live', 'polite');
-    head.title = 'Click to fold · drag to resize · double-click to reset';
-    el.append(head, note, pickRow, bar, nowLine, thread);
+    el.append(note, pickRow, bar, nowLine, thread);
 
     let block = '', films: Film[] = [], film: Film | null = null;
     let run = 0, state: 'stopped' | 'playing' | 'paused' = 'stopped';
@@ -107,16 +106,16 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     // ── The panel ──
     function paint(): void {
         const on = host.recordingOn(), now = host.recordingNow();
-        record.textContent = on ? '● Recording on' : 'Turn on recording';record.setAttribute('aria-pressed', String(on));
+        record.textContent = on ? '■ Stop' : '● Record';record.setAttribute('aria-pressed', String(on));
         record.title = on ? 'Stop recording your sessions (films already made are kept)' : 'Record what you type here from now on, to watch it with the coach';
         record.setAttribute('aria-label', record.title);
         status.textContent = now ? `Recording · ${clock(filmLength(now))}` : on ? 'Recording starts when you type' : '';
         note.hidden = !!films.length;   // what this is, until there is a film
         note.textContent = on ? 'Type as you always do, and stop the recording when you are done: the film opens, and if the code is complete the coach goes over it by itself. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.'
-            : 'Watch your own coding session with the coach, as a team goes over its match. Turn on recording and write as you always do: every keystroke, pause, correction and question is kept with its timing. '
+            : 'Watch your own coding session with the coach, as a team goes over its match. Press Record and write as you always do: every keystroke, pause, correction and question is kept with its timing. '
                 + 'When you stop, the session plays back in the editor, and the coach stops at the moments that mattered: it shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. '
                 + 'Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.';
-        pickRow.hidden = bar.hidden = nowLine.hidden = !film;el.classList.toggle('cp-film-none', !film);
+        pickRow.hidden = bar.hidden = nowLine.hidden = !film;
         if (!film) return;
         const length = filmLength(film), busy = reviewing.has(film.id), stale = !!film.review && length > film.review.upTo + 1000;
         reviewBtn.textContent = busy ? 'The coach is watching…' : film.review ? 'Review again' : '✦ Review with the coach';
@@ -356,8 +355,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     skip.addEventListener('click', () => { skipping = !skipping;skip.setAttribute('aria-pressed', String(skipping)); });
     pick.addEventListener('change', () => { stopPlaying();film = films.find(f => f.id === pick.value) ?? null;pos = 0;at = null;said = new Set();paint();showReview(); });
     reviewBtn.addEventListener('click', () => { if (film) { stopPlaying();const f = film;void host.flush().then(() => review(f)); } });
-    record.addEventListener('click', () => { host.setRecording(!host.recordingOn()); });
-    close.addEventListener('click', () => host.closed());
+    record.addEventListener('click', () => { host.setRecording(!host.recordingOn());paint(); });
     let armed = 0;
     const disarm = () => { clearTimeout(armed);armed = 0;del.textContent = 'Delete'; };
     del.addEventListener('blur', disarm);
@@ -371,7 +369,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     window.setInterval(() => { if (!el.hidden && state === 'stopped' && host.recordingNow()) paint(); }, 1000);
 
     return {
-        el, head,
+        el, tools,
         /** The block the panel is about; its films are read when it is open. */
         setBlock(key: string) { if (key === block) return;stopPlaying();block = key;film = null;films = [];pos = 0;at = null;thread.replaceChildren();if (!el.hidden) void load(); },
         open(id?: string): Promise<void> { el.hidden = false;if (id && id !== film?.id) stopPlaying();return load(id); },

@@ -1,7 +1,7 @@
 # Game Film
 
 Game Film records a learner's **Type along** session and goes over it with them, the way a coach goes over a match
-with a player. It is off until the learner turns it on (🎬 Film in Type along's toolbar, then *Turn on recording*).
+with a player. It is off until the learner turns it on (the *Game Film* tab beside *Coach review*, then *Record*; with the coach off it is the pane's only tab).
 
 ## What is recorded
 
@@ -18,10 +18,9 @@ the start and a list of events, each with its time in ms:
 | `away` | time on another tab, on another block, or five minutes with nothing happening; not part of the film's time |
 
 The film goes on until the learner stops it, also after the code is complete, a Reset or a reload (then if the code is
-still as they left it). Another block has a film of its own. While recording, the toolbar button has a red dot and the
+still as they left it). Going to other code stops the recording, and a playing film: what was recorded so far is kept with the code it is of. While recording, the tab has a red dot and the
 status bar a badge: pointing at it tells how the recording stands, a click opens the film panel, and its dot or × stops.
-Stopped, the film is shown at once, ready to play or review; turned on again, the next edit starts a new one. The film
-panel takes the coach's place only while it is open with a film in it; turning recording on closes it. What is said to
+Stopped, the film is shown at once, ready to play or review; turned on again, the next edit starts a new one. What is said to
 the Live Voice is not recorded.
 
 ## Where it is kept
@@ -60,8 +59,10 @@ learner can have the film held in the middle of a comment. The voice itself stay
 
 ## Playing it
 
-While its panel is open the coach's review is out of sight. The panel's header folds and resizes it, as the other panes' do;
-a question of the film coach unfolds it.
+Game Film and the coach's review are two tabs of one pane, which folds and resizes by its header. Turning recording on leaves the
+film's tab in front; the review's comes in front once the coach first has something to say of what is typed, and has a dot
+when it says something out of sight. Going over to it takes a playing film off the editor. A question of the film coach
+unfolds the pane.
 
 The film plays in the editor (`src/practice-film-view.ts`), read-only, at its real timing: 1×, 2×, 4× or ½×, and with
 *Skip pauses* long pauses play short. It can be paused, stopped, started over and moved to any moment. The chat of the

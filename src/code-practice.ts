@@ -206,7 +206,7 @@ function paintFold(b: HTMLButtonElement, folded: boolean, title: string) {
 export function setupCodePractice(): void {
     const doc = document.getElementById('tab-doc');
     if (!doc) return;
-    const prefs = loadJson<{/** Game Film: the learner turned recording on. */ film?: boolean;allowAlternatives?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; /** Game Film's height, in the panel and in focus mode. */ filmHeight?: number; focusFilmHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
+    const prefs = loadJson<{/** Game Film: the learner turned recording on. */ film?: boolean;allowAlternatives?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
         /** Visual Cue's presentation (never what is revealed): its tab, docked or not and how wide, and how much it shows. */
         visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode; recipeFolded?: boolean; structureFolded?: boolean}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
@@ -296,14 +296,19 @@ export function setupCodePractice(): void {
     const cheer = el('div', 'cp-cheer');cheer.hidden = true;cheer.setAttribute('role', 'status');
     // The review keeps one height, the learner's to drag (its top edge), so a new review never moves the editor.
     const reportGrip = el('div', 'cp-report-grip');reportGrip.setAttribute('role', 'separator');reportGrip.setAttribute('aria-orientation', 'horizontal');
-    reportGrip.setAttribute('aria-label', 'Resize the coach\'s review');reportGrip.title = 'Drag to resize the review · double-click to reset';
+    reportGrip.setAttribute('aria-label', 'Resize the coach\'s review and Game Film');reportGrip.title = 'Click to fold · drag to resize · double-click to reset';
     // The review's bar: its title folds the review away (its verdict stays on the bar), the rest of it is the grip.
     reportGrip.classList.add('side-section-head', 'side-section-foldable');
-    const reportTitle = el('span', 'side-section-title');reportTitle.textContent = 'Coach review';
+    // Two tabs share the pane: the coach's review, and Game Film.
+    const lowerTabs = el('span', 'cp-tabs');lowerTabs.setAttribute('role', 'tablist');
+    const [reviewTab, filmTab] = ['Coach review', 'Game Film'].map((text, j) => {
+        const b = el('button', 'cp-tab');b.type = 'button';b.setAttribute('role', 'tab');b.textContent = text;b.setAttribute('aria-selected', String(!j));lowerTabs.append(b);return b;
+    }) as [HTMLButtonElement, HTMLButtonElement];
+    reviewTab.classList.add('cp-review-tab');
     const reportToggle = foldButton();
     const reportSummary = el('span', 'cp-report-summary');
     reportGrip.insertAdjacentHTML('beforeend', ICON_COACH);
-    reportGrip.append(reportTitle, reportSummary, reportToggle);
+    reportGrip.append(lowerTabs, reportSummary, reportToggle);
     const report = el('div', 'cp-report');report.setAttribute('aria-live', 'polite');
     const MAX_MESSAGES = 30;
     const WELCOME = 'OK, let\'s start coding. I\'ll guide you along the way. You can talk to me in comments: explain your thinking or ask me anything about the code.';
@@ -413,18 +418,18 @@ export function setupCodePractice(): void {
     const setReportHeight = (px: number) => {
         // Leave the editor room when the panel is showing (a collapsed panel has no height to measure).
         const max = bodyEl.clientHeight > 0 ? Math.max(48, bodyEl.clientHeight - 120) : px;
-        report.style.setProperty('--report-h', `${Math.round(Math.max(48, Math.min(px, max)))}px`);
+        bodyEl.style.setProperty('--report-h', `${Math.round(Math.max(48, Math.min(px, max)))}px`);
     };
     setReportHeight(prefs.reportHeight ?? REPORT_HEIGHT);
     /** A pane's header is its grip too: a drag resizes the pane under it, a click (no drag) folds it, a double click resets it. */
-    function paneGrip(head: HTMLElement, pane: HTMLElement, does: {set: (px: number) => void; done: () => void; flip: () => void; reset: () => void}) {
+    function paneGrip(head: HTMLElement, height: () => number, does: {set: (px: number) => void; done: () => void; flip: () => void; reset: () => void}) {
         let dragged = false;
         const onButton = (e: Event) => !!(e.target as HTMLElement).closest('button');
         head.addEventListener('pointerdown', e => {
             dragged = false;
             if (onButton(e) || head.classList.contains('folded')) return;
             e.preventDefault();head.setPointerCapture(e.pointerId);
-            const startY = e.clientY, startH = pane.offsetHeight;
+            const startY = e.clientY, startH = height();
             const move = (ev: PointerEvent) => {
                 if (!dragged && Math.abs(ev.clientY - startY) < 4) return;
                 if (!dragged) { dragged = true;head.classList.add('dragging');document.body.style.cursor = 'row-resize';document.body.style.userSelect = 'none'; }
@@ -446,13 +451,18 @@ export function setupCodePractice(): void {
     }
     function foldReport(folded: boolean) {
         report.hidden = folded;reportGrip.classList.toggle('folded', folded);reportGrip.classList.toggle('side-section-folded', folded);
-        paintFold(reportToggle, folded, folded ? 'Show the coach\'s review' : 'Fold the coach\'s review down to its header');
+        paintFold(reportToggle, folded, folded ? 'Show the pane' : 'Fold the pane down to its header');
     }
     foldReport(!!prefs.reportFolded);
-    const flipReport = () => { prefs.reportFolded = !report.hidden;foldReport(prefs.reportFolded);savePrefs();if (!report.hidden) reportGrip.classList.remove('fresh'); };
+    /** The coach's review in view: unfolded, its tab in front. */
+    const reviewInView = () => { if (report.hidden) foldReport(false);if (root.classList.contains('cp-film-open')) void openFilmPanel(false); };
+    const flipReport = () => {
+        if (!coachPressed() && !root.classList.contains('cp-film-open') && !root.classList.contains('cp-alt-comparing')) { void openFilmPanel(true);return; }   // without the coach the film is all there is
+        prefs.reportFolded = !report.hidden;foldReport(prefs.reportFolded);savePrefs();if (!report.hidden) reportGrip.classList.remove('fresh'); };
     reportToggle.addEventListener('click', e => { e.stopPropagation();flipReport(); });
-    paneGrip(reportGrip, report, {set: setReportHeight, flip: flipReport,
-        done: () => { if (focused) prefs.focusReportHeight = report.offsetHeight;else prefs.reportHeight = report.offsetHeight; },
+    const lowerHeight = () => root.classList.contains('cp-film-open') ? film.el.offsetHeight : report.offsetHeight;
+    paneGrip(reportGrip, lowerHeight, {set: setReportHeight, flip: flipReport,
+        done: () => { if (focused) prefs.focusReportHeight = lowerHeight();else prefs.reportHeight = lowerHeight(); },
         reset: () => {
             if (focused) { prefs.focusReportHeight = undefined;setReportHeight(focusReportDefault()); }
             else { prefs.reportHeight = undefined;setReportHeight(REPORT_HEIGHT); }
@@ -568,7 +578,7 @@ export function setupCodePractice(): void {
     const speakOn = () => speakPressed() && shownNow();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
     const savePrefs = () => saveJson(VIEW_KEY, {film: prefs.film, allowAlternatives: prefs.allowAlternatives, coach: coachPressed(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
-        reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, filmHeight: prefs.filmHeight, focusFilmHeight: prefs.focusFilmHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
+        reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
         visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
         speak.setAttribute('aria-pressed', String(on));
@@ -819,6 +829,7 @@ export function setupCodePractice(): void {
         if (next === key) return;
         if (key) hushCoach();
         session = '';paintSession();
+        if (key) filmingOff();   // a film is of one code: it is kept up to here, and recording is off
         void closeFilm();
         key = next;block = text;quiz = null;askedQuestions = [];coachShowed = false;series = null;pairing = false;modesChanged();pairSaid = '';turns = [];clearTimeout(pairIdle);
         // The block's sections, kept to it: the first may start above it (taking the imports).
@@ -2114,7 +2125,7 @@ export function setupCodePractice(): void {
     paintAltTool();
     function closeAlternatives(goOn = true) {
         if (!alternating) return;
-        alternating = false;altShown = null;altShownResult = null;altAbout = null;altTurns = [];altOverride = null;codeHead.before(derivation.root);altFold.hidden = true;head.classList.remove('cp-alt-foldable');altQuestion.stop();root.classList.remove('cp-alt-comparing');title.textContent = 'Type along';codeTitle.textContent = 'Your code';reportTitle.textContent = 'Coach review';alt.clear();paintAltTool();paintVisual();
+        alternating = false;altShown = null;altShownResult = null;altAbout = null;altTurns = [];altOverride = null;codeHead.before(derivation.root);altFold.hidden = true;head.classList.remove('cp-alt-foldable');altQuestion.stop();root.classList.remove('cp-alt-comparing');title.textContent = 'Type along';codeTitle.textContent = 'Your code';reviewTab.textContent = 'Coach review';alt.clear();paintAltTool();paintVisual();
         if (goOn && pairAfterCompare) { pairing = true;modesChanged();pairWait(); }
         pairAfterCompare = false;
         if (assisting) stopAssist();
@@ -3133,7 +3144,7 @@ export function setupCodePractice(): void {
         clearTimeout(idle);reviewSeq++;
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
-        if (report.hidden) foldReport(false);
+        reviewInView();
         // Asked for in their own words, it is already there.
         if (asked) message('user', Object.assign(el('div', ''), {textContent: asked}));
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
@@ -3257,7 +3268,7 @@ export function setupCodePractice(): void {
         clearTimeout(idle);reviewSeq++;
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
-        if (report.hidden) foldReport(false);
+        reviewInView();
         if (asked) message('user', Object.assign(el('div', ''), {textContent: asked}));
         root.classList.add('cp-assisting');takeBack.hidden = false;
         reportSummary.textContent = 'comparing…';
@@ -3312,7 +3323,7 @@ export function setupCodePractice(): void {
             closeCompare();stopQuestion();setFocus(true);
             // The fold chevron goes last on the bar, after the focus switch: the far right.
             head.append(altFold);
-            alternating = true;altTurns = [];altFold.hidden = false;paintAltFold();head.classList.add('cp-alt-foldable');root.classList.add('cp-alt-comparing');title.textContent = 'Compare alternatives';codeTitle.textContent = 'Code';reportTitle.textContent = 'Discussion';paintAltTool();paintVisual();
+            alternating = true;altTurns = [];altFold.hidden = false;paintAltFold();head.classList.add('cp-alt-foldable');reviewInView();root.classList.add('cp-alt-comparing');title.textContent = 'Compare alternatives';codeTitle.textContent = 'Code';reviewTab.textContent = 'Discussion';paintAltTool();paintVisual();
         }
         alt.clear();
         // The derivation card goes in with the approaches, so the title bar folds it away with them.
@@ -3447,7 +3458,7 @@ export function setupCodePractice(): void {
         clearTimeout(idle);reviewSeq++;   // a review on its way is not shown over the takeover
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
-        if (report.hidden) foldReport(false);
+        reviewInView();
         const focus = focusNow();
         // Walking through: the learner's selection in the editor, if they made one (it outlasts the click), else all of it.
         const a = input.selectionStart, b = input.selectionEnd, picked = scope === 'narrate' && b > a && input.value.slice(a, b).trim();
@@ -4044,12 +4055,12 @@ export function setupCodePractice(): void {
     // ── Game Film (docs/game-film.md): with the learner's leave, the session is recorded, played back in the editor
     // and gone over by the film coach. What is here lends it the editor; practice-film-view.ts is its panel. ──
     const filmStore = createFilmStore();
+    /** Recording was just turned on: the review's tab comes in front, once, when the coach has something to say. */
+    let filmYields = false;
     let filmLast = '', filmKey = '', filmOpening = false, filmPasted = false, filmSave = 0;
     /** The coach's latest words: they come as they are said, so the film takes them again as it is saved. */
     let filmWords: {body: HTMLElement; set: (text: string) => void}[] = [];
-    const filmTool = tool('🎬 Film', 'Game Film: records how you write this code, every keystroke, pause, correction and question, then plays it back in the editor. The coach watches with you: it stops at the moments that mattered, shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Records only when you turn it on.');
-    filmTool.classList.add('cp-film-tool');filmTool.setAttribute('aria-pressed', 'false');
-    tools.insertBefore(filmTool, reset);
+    filmTab.title = 'Game Film: records how you write this code, every keystroke, pause, correction and question, then plays it back in the editor. The coach watches with you: it stops at the moments that mattered, shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Records only when you turn it on.';
     const film = createFilmView({
         take() {
             if (!current || input.disabled) return 'There is no code open to play the film in.';
@@ -4097,46 +4108,39 @@ export function setupCodePractice(): void {
             if (!on) { stopRecording();return; }
             prefs.film = true;savePrefs();
             filmLast = filmKept?.text ?? input.value;filmKey = key;paintFilm();
-            void openFilmPanel(false);   // back to typing, with the coach's panel in its place again
+            filmYields = true;
         },
         recordingNow: () => recorder?.film ?? null,
         flush: () => saveFilm(),
         forget(id) { if (recorder?.film.id === id) { recorder = null;filmWords = [];filmLast = filmKept?.text ?? input.value;paintFilm(); } },
-        closed: () => void openFilmPanel(false),
-        unfold: () => foldFilm(false),
+        unfold: () => foldReport(false),
     }, filmStore);
     report.after(film.el);
-    // Its header folds and resizes it, as the coach's review's does; opened, it is always unfolded.
-    const filmFold = foldButton();film.head.append(filmFold);
-    const setFilmHeight = (px?: number) => {
-        if (px == null) film.el.style.removeProperty('--film-h');
-        else film.el.style.setProperty('--film-h', `${Math.round(Math.max(120, Math.min(px, Math.max(120, bodyEl.clientHeight - 120))))}px`);
-    };
-    const keptFilmHeight = () => setFilmHeight(focused ? prefs.focusFilmHeight : prefs.filmHeight);
-    function foldFilm(folded: boolean) {
-        root.classList.toggle('cp-film-folded', folded);film.head.classList.toggle('folded', folded);film.head.classList.toggle('side-section-folded', folded);
-        paintFold(filmFold, folded, folded ? 'Show Game Film' : 'Fold Game Film down to its header');
-    }
-    foldFilm(false);
-    const flipFilm = () => foldFilm(!root.classList.contains('cp-film-folded'));
-    filmFold.addEventListener('click', e => { e.stopPropagation();flipFilm(); });
-    const keepFilmHeight = (px?: number) => { if (focused) prefs.focusFilmHeight = px;else prefs.filmHeight = px; };
-    paneGrip(film.head, film.el, {set: setFilmHeight, flip: flipFilm, done: () => keepFilmHeight(film.el.offsetHeight), reset: () => { keepFilmHeight();setFilmHeight(); }});
-    /** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
-     *  With nothing worth a film recorded, back to the coach's panel. */
-    function stopRecording() {
+    // It shares the review's pane: one header, height and fold, two tabs. Its own controls stand on that header.
+    reportToggle.before(film.tools);
+    /** Recording off, its film marked as ended; `closeFilm` saves it. */
+    function filmingOff() {
         const ended = recorder?.film;
         if (ended) ended.stopped = true;
-        prefs.film = false;savePrefs();
+        if (prefs.film) { prefs.film = false;savePrefs(); }
+        return ended;
+    }
+    /** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
+     *  With nothing worth a film recorded, the panel stays as it was. */
+    function stopRecording() {
+        const ended = filmingOff();
         const kept = !!ended && worthKeeping(ended);
-        void closeFilm().then(() => openFilmPanel(kept, ended?.id)).then(() => { if (kept && ended.done && !soloOn()) void film.review(ended); });
+        void closeFilm().then(() => openFilmPanel(kept || !film.el.hidden, ended?.id)).then(() => { if (kept && ended.done && !soloOn()) void film.review(ended); });
     }
     function openFilmPanel(on: boolean, id?: string) {
-        root.classList.toggle('cp-film-open', on);filmTool.setAttribute('aria-pressed', String(on));
-        if (on) { filmTool.classList.remove('fresh');foldFilm(false);keptFilmHeight();film.setBlock(filmBlock());return film.open(id); }
+        root.classList.toggle('cp-film-open', on);
+        reviewTab.setAttribute('aria-selected', String(!on));filmTab.setAttribute('aria-selected', String(on));film.tools.hidden = !on;
+        if (!on) reviewTab.classList.remove('fresh');
+        if (on) { foldReport(false);film.setBlock(filmBlock());return film.open(id); }
         film.close();return Promise.resolve();
     }
-    filmTool.addEventListener('click', () => void openFilmPanel(!!film.el.hidden));
+    reviewTab.addEventListener('click', () => { reviewInView(); });
+    filmTab.addEventListener('click', () => void openFilmPanel(true));
     registerFilm({
         now: () => ({...film.now(), recording: !!prefs.film, open: !film.el.hidden && shownNow()}),
         async load() { film.setBlock(filmBlock());await film.load(); },
@@ -4150,7 +4154,7 @@ export function setupCodePractice(): void {
     });
     /** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
     function paintFilm() {
-        filmTool.classList.toggle('recording', !!prefs.film);
+        filmTab.classList.toggle('recording', !!prefs.film);
         setModes('film', prefs.film && recorder ? [{icon: '🔴', label: 'Recording film', title: 'Game Film: your Type along session is being recorded, in this browser. Press its dot or × to stop',
             end: stopRecording, dot: 'Stop recording and open the film', info: filmInfo,
             press: () => { if (!shownNow()) focusOnShown();void openFilmPanel(true, recorder?.film.id); }}] : []);
@@ -4203,7 +4207,13 @@ export function setupCodePractice(): void {
     });
     /** A message in the chat, its words taken again later: most come a word at a time. */
     function filmSaid(role: 'user' | 'assistant', body: HTMLElement) {
-        if (!prefs.film || filmKept || (!recorder && role !== 'user')) return;
+        if (root.classList.contains('cp-film-open')) {
+            if (filmYields && prefs.film && !filmKept && coachPressed()) void openFilmPanel(false);
+            else reviewTab.classList.add('fresh');
+        }
+        if (!prefs.film || filmKept) return;
+        filmYields = false;
+        if (!recorder && role !== 'user') return;
         const r = rolling();
         if (!r) return;
         filmWords = [...filmWords.slice(-5), {body, set: r.say(role === 'user' ? 'learner' : 'coach', saidIn(body))}];
@@ -4219,7 +4229,7 @@ export function setupCodePractice(): void {
     // What is pressed around the code: hints, help, modes, folding, all by the name on the button.
     root.addEventListener('click', e => {
         const b = (e.target as HTMLElement).closest<HTMLElement>('button, [role="button"]');
-        if (!recorder || filmKept || !b || film.el.contains(b) || b === filmTool) return;
+        if (!recorder || filmKept || !b || film.el.contains(b) || reportGrip.contains(b)) return;
         const name = (b.textContent?.trim() || b.getAttribute('aria-label') || b.title).replace(/\s+/g, ' ');
         const pressed = b.getAttribute('aria-pressed');
         if (name) { recorder.act(`Pressed “${name.slice(0, 80)}”${pressed ? ` (it was ${pressed === 'true' ? 'on' : 'off'})` : ''}`);saveFilmSoon(); }
@@ -4234,7 +4244,7 @@ export function setupCodePractice(): void {
         const now = recorder?.film;
         if (now && worthKeeping(now)) await filmStore.put(now);
     }
-    /** The recording ends here (turned off), or waits (another block). */
+    /** The recording ends here (turned off, or another block). */
     function closeFilm(): Promise<void> {
         const saved = saveFilm();
         recorder = null;filmWords = [];filmLast = filmKept?.text ?? input.value;paintFilm();
@@ -4382,7 +4392,7 @@ export function setupCodePractice(): void {
         // It doesn't fold here, so its header has the room: the toolbar moves up onto it.
         if (on) head.insertBefore(tools, focusBtn);else bodyEl.prepend(tools);
         paintFocus();paintFont();canvas.setVisible(canvasOn());paintVisual();
-        setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);keptFilmHeight();
+        setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
         if (!root.hidden) input.focus();
         retarget();
         // The browser's Back leaves focus mode, as Esc does: entering adds a history entry for Back to take.

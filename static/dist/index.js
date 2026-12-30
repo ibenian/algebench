@@ -71232,10 +71232,12 @@ function createFilmView(host, store) {
 	const el = make("section", "cp-film");
 	el.hidden = true;
 	el.setAttribute("aria-label", "Game Film");
-	const head = make("div", "cp-film-head side-section-head side-section-foldable"), status = make("span", "cp-film-status");
+	/** On the pane's header while the film's tab is in front. */
+	const tools = make("div", "cp-film-tools"), status = make("span", "cp-film-status");
 	status.setAttribute("role", "status");
-	const record = button("", "", "cp-film-record"), close = button("×", "Close Game Film", "cp-film-close");
-	head.append(make("span", "cp-film-title side-section-title", "🎬 Game Film"), status, record, close);
+	const record = button("", "", "cp-film-record");
+	tools.hidden = true;
+	tools.append(status, record);
 	const note = make("div", "cp-film-note");
 	const pickRow = make("div", "cp-film-row"), pick = make("select", "cp-film-pick"), reviewBtn = button("", "", "cp-film-review"), del = button("Delete", "Delete this film");
 	pick.setAttribute("aria-label", "Film to watch");
@@ -71257,8 +71259,7 @@ function createFilmView(host, store) {
 	nowLine.setAttribute("aria-live", "off");
 	const thread = make("div", "cp-film-thread");
 	thread.setAttribute("aria-live", "polite");
-	head.title = "Click to fold · drag to resize · double-click to reset";
-	el.append(head, note, pickRow, bar, nowLine, thread);
+	el.append(note, pickRow, bar, nowLine, thread);
 	let block = "", films = [], film = null;
 	let run = 0, state = "stopped";
 	let pos = 0, at = null, rate = 1, skipping = false;
@@ -71271,15 +71272,14 @@ function createFilmView(host, store) {
 	let saying = null, waiting = false, passed = false, refused = "";
 	function paint() {
 		const on = host.recordingOn(), now = host.recordingNow();
-		record.textContent = on ? "● Recording on" : "Turn on recording";
+		record.textContent = on ? "■ Stop" : "● Record";
 		record.setAttribute("aria-pressed", String(on));
 		record.title = on ? "Stop recording your sessions (films already made are kept)" : "Record what you type here from now on, to watch it with the coach";
 		record.setAttribute("aria-label", record.title);
 		status.textContent = now ? `Recording · ${clock(filmLength(now))}` : on ? "Recording starts when you type" : "";
 		note.hidden = !!films.length;
-		note.textContent = on ? "Type as you always do, and stop the recording when you are done: the film opens, and if the code is complete the coach goes over it by itself. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed." : "Watch your own coding session with the coach, as a team goes over its match. Turn on recording and write as you always do: every keystroke, pause, correction and question is kept with its timing. When you stop, the session plays back in the editor, and the coach stops at the moments that mattered: it shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.";
+		note.textContent = on ? "Type as you always do, and stop the recording when you are done: the film opens, and if the code is complete the coach goes over it by itself. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed." : "Watch your own coding session with the coach, as a team goes over its match. Press Record and write as you always do: every keystroke, pause, correction and question is kept with its timing. When you stop, the session plays back in the editor, and the coach stops at the moments that mattered: it shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Films stay in this browser; only a written timeline of one goes to the AI coach, when it is reviewed.";
 		pickRow.hidden = bar.hidden = nowLine.hidden = !film;
-		el.classList.toggle("cp-film-none", !film);
 		if (!film) return;
 		const length = filmLength(film), busy = reviewing.has(film.id), stale = !!film.review && length > film.review.upTo + 1e3;
 		reviewBtn.textContent = busy ? "The coach is watching…" : film.review ? "Review again" : "✦ Review with the coach";
@@ -71731,8 +71731,8 @@ function createFilmView(host, store) {
 	});
 	record.addEventListener("click", () => {
 		host.setRecording(!host.recordingOn());
+		paint();
 	});
-	close.addEventListener("click", () => host.closed());
 	let armed = 0;
 	const disarm = () => {
 		clearTimeout(armed);
@@ -71759,7 +71759,7 @@ function createFilmView(host, store) {
 	}, 1e3);
 	return {
 		el,
-		head,
+		tools,
 		/** The block the panel is about; its films are read when it is open. */
 		setBlock(key) {
 			if (key === block) return;
@@ -72736,7 +72736,7 @@ function filmReport(n) {
 	if (!f) return {
 		film: "none",
 		recording: n.recording,
-		note: n.recording ? "Recording is on: a film begins as they type." : "No session of theirs with this code is recorded. Recording is off until they turn it on themselves: Film in Type Along's toolbar, then Turn on recording. You cannot do that for them."
+		note: n.recording ? "Recording is on: a film begins as they type." : "No session of theirs with this code is recorded. Recording is off until they turn it on themselves: the Game Film tab beside Coach review in Type Along, then Record. You cannot do that for them."
 	};
 	return {
 		...filmBrief({
@@ -73357,15 +73357,25 @@ function setupCodePractice() {
 	const reportGrip = el("div", "cp-report-grip");
 	reportGrip.setAttribute("role", "separator");
 	reportGrip.setAttribute("aria-orientation", "horizontal");
-	reportGrip.setAttribute("aria-label", "Resize the coach's review");
-	reportGrip.title = "Drag to resize the review · double-click to reset";
+	reportGrip.setAttribute("aria-label", "Resize the coach's review and Game Film");
+	reportGrip.title = "Click to fold · drag to resize · double-click to reset";
 	reportGrip.classList.add("side-section-head", "side-section-foldable");
-	const reportTitle = el("span", "side-section-title");
-	reportTitle.textContent = "Coach review";
+	const lowerTabs = el("span", "cp-tabs");
+	lowerTabs.setAttribute("role", "tablist");
+	const [reviewTab, filmTab] = ["Coach review", "Game Film"].map((text, j) => {
+		const b = el("button", "cp-tab");
+		b.type = "button";
+		b.setAttribute("role", "tab");
+		b.textContent = text;
+		b.setAttribute("aria-selected", String(!j));
+		lowerTabs.append(b);
+		return b;
+	});
+	reviewTab.classList.add("cp-review-tab");
 	const reportToggle = foldButton();
 	const reportSummary = el("span", "cp-report-summary");
 	reportGrip.insertAdjacentHTML("beforeend", ICON_COACH);
-	reportGrip.append(reportTitle, reportSummary, reportToggle);
+	reportGrip.append(lowerTabs, reportSummary, reportToggle);
 	const report = el("div", "cp-report");
 	report.setAttribute("aria-live", "polite");
 	const MAX_MESSAGES = 30;
@@ -73547,11 +73557,11 @@ function setupCodePractice() {
 	const REPORT_HEIGHT = 140;
 	const setReportHeight = (px) => {
 		const max = bodyEl.clientHeight > 0 ? Math.max(48, bodyEl.clientHeight - 120) : px;
-		report.style.setProperty("--report-h", `${Math.round(Math.max(48, Math.min(px, max)))}px`);
+		bodyEl.style.setProperty("--report-h", `${Math.round(Math.max(48, Math.min(px, max)))}px`);
 	};
 	setReportHeight(prefs.reportHeight ?? REPORT_HEIGHT);
 	/** A pane's header is its grip too: a drag resizes the pane under it, a click (no drag) folds it, a double click resets it. */
-	function paneGrip(head, pane, does) {
+	function paneGrip(head, height, does) {
 		let dragged = false;
 		const onButton = (e) => !!e.target.closest("button");
 		head.addEventListener("pointerdown", (e) => {
@@ -73559,7 +73569,7 @@ function setupCodePractice() {
 			if (onButton(e) || head.classList.contains("folded")) return;
 			e.preventDefault();
 			head.setPointerCapture(e.pointerId);
-			const startY = e.clientY, startH = pane.offsetHeight;
+			const startY = e.clientY, startH = height();
 			const move = (ev) => {
 				if (!dragged && Math.abs(ev.clientY - startY) < 4) return;
 				if (!dragged) {
@@ -73597,10 +73607,19 @@ function setupCodePractice() {
 		report.hidden = folded;
 		reportGrip.classList.toggle("folded", folded);
 		reportGrip.classList.toggle("side-section-folded", folded);
-		paintFold(reportToggle, folded, folded ? "Show the coach's review" : "Fold the coach's review down to its header");
+		paintFold(reportToggle, folded, folded ? "Show the pane" : "Fold the pane down to its header");
 	}
 	foldReport(!!prefs.reportFolded);
+	/** The coach's review in view: unfolded, its tab in front. */
+	const reviewInView = () => {
+		if (report.hidden) foldReport(false);
+		if (root.classList.contains("cp-film-open")) openFilmPanel(false);
+	};
 	const flipReport = () => {
+		if (!coachPressed() && !root.classList.contains("cp-film-open") && !root.classList.contains("cp-alt-comparing")) {
+			openFilmPanel(true);
+			return;
+		}
 		prefs.reportFolded = !report.hidden;
 		foldReport(prefs.reportFolded);
 		savePrefs();
@@ -73610,12 +73629,13 @@ function setupCodePractice() {
 		e.stopPropagation();
 		flipReport();
 	});
-	paneGrip(reportGrip, report, {
+	const lowerHeight = () => root.classList.contains("cp-film-open") ? film.el.offsetHeight : report.offsetHeight;
+	paneGrip(reportGrip, lowerHeight, {
 		set: setReportHeight,
 		flip: flipReport,
 		done: () => {
-			if (focused) prefs.focusReportHeight = report.offsetHeight;
-			else prefs.reportHeight = report.offsetHeight;
+			if (focused) prefs.focusReportHeight = lowerHeight();
+			else prefs.reportHeight = lowerHeight();
 		},
 		reset: () => {
 			if (focused) {
@@ -73763,8 +73783,6 @@ function setupCodePractice() {
 		codeFolded: prefs.codeFolded,
 		docFolded: prefs.docFolded,
 		focusReportHeight: prefs.focusReportHeight,
-		filmHeight: prefs.filmHeight,
-		focusFilmHeight: prefs.focusFilmHeight,
 		font: prefs.font,
 		focusFont: prefs.focusFont,
 		hintLevel: prefs.hintLevel,
@@ -74111,6 +74129,7 @@ function setupCodePractice() {
 		if (key) hushCoach();
 		session = "";
 		paintSession();
+		if (key) filmingOff();
 		closeFilm();
 		key = next;
 		block = text;
@@ -75944,7 +75963,7 @@ function setupCodePractice() {
 		root.classList.remove("cp-alt-comparing");
 		title.textContent = "Type along";
 		codeTitle.textContent = "Your code";
-		reportTitle.textContent = "Coach review";
+		reviewTab.textContent = "Coach review";
 		alt.clear();
 		paintAltTool();
 		paintVisual();
@@ -77487,7 +77506,7 @@ function setupCodePractice() {
 		reviewSeq++;
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		report.querySelectorAll(".cp-help").forEach((h) => h.remove());
-		if (report.hidden) foldReport(false);
+		reviewInView();
 		if (asked) message("user", Object.assign(el("div", ""), { textContent: asked }));
 		root.classList.add("cp-assisting");
 		input.readOnly = true;
@@ -77681,7 +77700,7 @@ function setupCodePractice() {
 		reviewSeq++;
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		report.querySelectorAll(".cp-help").forEach((h) => h.remove());
-		if (report.hidden) foldReport(false);
+		reviewInView();
 		if (asked) message("user", Object.assign(el("div", ""), { textContent: asked }));
 		root.classList.add("cp-assisting");
 		takeBack.hidden = false;
@@ -77761,10 +77780,11 @@ function setupCodePractice() {
 			altFold.hidden = false;
 			paintAltFold();
 			head.classList.add("cp-alt-foldable");
+			reviewInView();
 			root.classList.add("cp-alt-comparing");
 			title.textContent = "Compare alternatives";
 			codeTitle.textContent = "Code";
-			reportTitle.textContent = "Discussion";
+			reviewTab.textContent = "Discussion";
 			paintAltTool();
 			paintVisual();
 		}
@@ -77983,7 +78003,7 @@ function setupCodePractice() {
 		reviewSeq++;
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		report.querySelectorAll(".cp-help").forEach((h) => h.remove());
-		if (report.hidden) foldReport(false);
+		reviewInView();
 		const focus = focusNow();
 		const a = input.selectionStart, b = input.selectionEnd, picked = scope === "narrate" && b > a && input.value.slice(a, b).trim();
 		let span = "";
@@ -78875,13 +78895,12 @@ function setupCodePractice() {
 		if (e.key.startsWith("Arrow")) render(false);
 	});
 	const filmStore = createFilmStore();
+	/** Recording was just turned on: the review's tab comes in front, once, when the coach has something to say. */
+	let filmYields = false;
 	let filmLast = "", filmKey = "", filmOpening = false, filmPasted = false, filmSave = 0;
 	/** The coach's latest words: they come as they are said, so the film takes them again as it is saved. */
 	let filmWords = [];
-	const filmTool = tool("🎬 Film", "Game Film: records how you write this code, every keystroke, pause, correction and question, then plays it back in the editor. The coach watches with you: it stops at the moments that mattered, shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Records only when you turn it on.");
-	filmTool.classList.add("cp-film-tool");
-	filmTool.setAttribute("aria-pressed", "false");
-	tools.insertBefore(filmTool, reset);
+	filmTab.title = "Game Film: records how you write this code, every keystroke, pause, correction and question, then plays it back in the editor. The coach watches with you: it stops at the moments that mattered, shows on your code what went right or wrong, asks what you were thinking, and says what to practise next. Records only when you turn it on.";
 	const film = createFilmView({
 		take() {
 			if (!current || input.disabled) return "There is no code open to play the film in.";
@@ -78968,7 +78987,7 @@ function setupCodePractice() {
 			filmLast = filmKept?.text ?? input.value;
 			filmKey = key;
 			paintFilm();
-			openFilmPanel(false);
+			filmYields = true;
 		},
 		recordingNow: () => recorder?.film ?? null,
 		flush: () => saveFilm(),
@@ -78980,68 +78999,47 @@ function setupCodePractice() {
 				paintFilm();
 			}
 		},
-		closed: () => void openFilmPanel(false),
-		unfold: () => foldFilm(false)
+		unfold: () => foldReport(false)
 	}, filmStore);
 	report.after(film.el);
-	const filmFold = foldButton();
-	film.head.append(filmFold);
-	const setFilmHeight = (px) => {
-		if (px == null) film.el.style.removeProperty("--film-h");
-		else film.el.style.setProperty("--film-h", `${Math.round(Math.max(120, Math.min(px, Math.max(120, bodyEl.clientHeight - 120))))}px`);
-	};
-	const keptFilmHeight = () => setFilmHeight(focused ? prefs.focusFilmHeight : prefs.filmHeight);
-	function foldFilm(folded) {
-		root.classList.toggle("cp-film-folded", folded);
-		film.head.classList.toggle("folded", folded);
-		film.head.classList.toggle("side-section-folded", folded);
-		paintFold(filmFold, folded, folded ? "Show Game Film" : "Fold Game Film down to its header");
-	}
-	foldFilm(false);
-	const flipFilm = () => foldFilm(!root.classList.contains("cp-film-folded"));
-	filmFold.addEventListener("click", (e) => {
-		e.stopPropagation();
-		flipFilm();
-	});
-	const keepFilmHeight = (px) => {
-		if (focused) prefs.focusFilmHeight = px;
-		else prefs.filmHeight = px;
-	};
-	paneGrip(film.head, film.el, {
-		set: setFilmHeight,
-		flip: flipFilm,
-		done: () => keepFilmHeight(film.el.offsetHeight),
-		reset: () => {
-			keepFilmHeight();
-			setFilmHeight();
-		}
-	});
-	/** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
-	*  With nothing worth a film recorded, back to the coach's panel. */
-	function stopRecording() {
+	reportToggle.before(film.tools);
+	/** Recording off, its film marked as ended; `closeFilm` saves it. */
+	function filmingOff() {
 		const ended = recorder?.film;
 		if (ended) ended.stopped = true;
-		prefs.film = false;
-		savePrefs();
+		if (prefs.film) {
+			prefs.film = false;
+			savePrefs();
+		}
+		return ended;
+	}
+	/** Recording turned off: the film ends there and is shown at once, and the coach goes over it if the code was completed.
+	*  With nothing worth a film recorded, the panel stays as it was. */
+	function stopRecording() {
+		const ended = filmingOff();
 		const kept = !!ended && worthKeeping(ended);
-		closeFilm().then(() => openFilmPanel(kept, ended?.id)).then(() => {
+		closeFilm().then(() => openFilmPanel(kept || !film.el.hidden, ended?.id)).then(() => {
 			if (kept && ended.done && !soloOn()) film.review(ended);
 		});
 	}
 	function openFilmPanel(on, id) {
 		root.classList.toggle("cp-film-open", on);
-		filmTool.setAttribute("aria-pressed", String(on));
+		reviewTab.setAttribute("aria-selected", String(!on));
+		filmTab.setAttribute("aria-selected", String(on));
+		film.tools.hidden = !on;
+		if (!on) reviewTab.classList.remove("fresh");
 		if (on) {
-			filmTool.classList.remove("fresh");
-			foldFilm(false);
-			keptFilmHeight();
+			foldReport(false);
 			film.setBlock(filmBlock());
 			return film.open(id);
 		}
 		film.close();
 		return Promise.resolve();
 	}
-	filmTool.addEventListener("click", () => void openFilmPanel(!!film.el.hidden));
+	reviewTab.addEventListener("click", () => {
+		reviewInView();
+	});
+	filmTab.addEventListener("click", () => void openFilmPanel(true));
 	registerFilm({
 		now: () => ({
 			...film.now(),
@@ -79065,7 +79063,7 @@ function setupCodePractice() {
 	});
 	/** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
 	function paintFilm() {
-		filmTool.classList.toggle("recording", !!prefs.film);
+		filmTab.classList.toggle("recording", !!prefs.film);
 		setModes("film", prefs.film && recorder ? [{
 			icon: "🔴",
 			label: "Recording film",
@@ -79148,7 +79146,13 @@ function setupCodePractice() {
 	});
 	/** A message in the chat, its words taken again later: most come a word at a time. */
 	function filmSaid(role, body) {
-		if (!prefs.film || filmKept || !recorder && role !== "user") return;
+		if (root.classList.contains("cp-film-open")) {
+			if (filmYields && prefs.film && !filmKept && coachPressed()) openFilmPanel(false);
+			else reviewTab.classList.add("fresh");
+		}
+		if (!prefs.film || filmKept) return;
+		filmYields = false;
+		if (!recorder && role !== "user") return;
 		const r = rolling();
 		if (!r) return;
 		filmWords = [...filmWords.slice(-5), {
@@ -79166,7 +79170,7 @@ function setupCodePractice() {
 	}
 	root.addEventListener("click", (e) => {
 		const b = e.target.closest("button, [role=\"button\"]");
-		if (!recorder || filmKept || !b || film.el.contains(b) || b === filmTool) return;
+		if (!recorder || filmKept || !b || film.el.contains(b) || reportGrip.contains(b)) return;
 		const name = (b.textContent?.trim() || b.getAttribute("aria-label") || b.title).replace(/\s+/g, " ");
 		const pressed = b.getAttribute("aria-pressed");
 		if (name) {
@@ -79196,7 +79200,7 @@ function setupCodePractice() {
 		const now = recorder?.film;
 		if (now && worthKeeping(now)) await filmStore.put(now);
 	}
-	/** The recording ends here (turned off), or waits (another block). */
+	/** The recording ends here (turned off, or another block). */
 	function closeFilm() {
 		const saved = saveFilm();
 		recorder = null;
@@ -79421,7 +79425,6 @@ function setupCodePractice() {
 		canvas.setVisible(canvasOn());
 		paintVisual();
 		setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
-		keptFilmHeight();
 		if (!root.hidden) input.focus();
 		retarget();
 		try {

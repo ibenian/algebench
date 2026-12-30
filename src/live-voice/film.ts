@@ -54,7 +54,7 @@ export async function filmStatus(): Promise<Record<string, unknown>> {
 }
 export function filmReport(n: FilmNow): Record<string, unknown> {
     const f = n.film, r = f?.review;
-    if (!f) return { film: 'none', recording: n.recording, note: n.recording ? 'Recording is on: a film begins as they type.' : 'No session of theirs with this code is recorded. Recording is off until they turn it on themselves: Film in Type Along\'s toolbar, then Turn on recording. You cannot do that for them.' };
+    if (!f) return { film: 'none', recording: n.recording, note: n.recording ? 'Recording is on: a film begins as they type.' : 'No session of theirs with this code is recorded. Recording is off until they turn it on themselves: the Game Film tab beside Coach review in Type Along, then Record. You cannot do that for them.' };
     return {
         ...filmBrief({ ...n, open: true }), recorded: new Date(f.startedAt).toLocaleString(), code_finished: f.done,
         ...(n.failed ? { review_failed: n.failed } : {}),
