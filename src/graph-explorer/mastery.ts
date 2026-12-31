@@ -9,7 +9,7 @@
 // ============================================================
 
 import type { NodeOverlay } from '/graph-explorer/graph-type.js';
-import type { ConceptProgress } from '/notebook/progress.js';
+import { evidenceOf, reachOf, type ConceptProgress } from '/notebook/progress.js';
 
 export type MasteryBand = 'high' | 'mid' | 'low' | 'met' | 'none';
 
@@ -31,6 +31,8 @@ export const MASTERY_BANDS: readonly [MasteryBand, string, string][] = [
 export function masteryBand(p: ConceptProgress | undefined): MasteryBand {
     if (!p) return 'none';
     if (p.mastery === null) return p.exposures > 0 ? 'met' : 'none';
+    // Less than one answer's worth of evidence can't have come far: judged by how far it could have.
+    if (p.mastery < MID_FROM && evidenceOf(p) < 1) return p.mastery / reachOf(evidenceOf(p)) >= MID_FROM - 1e-9 ? 'mid' : 'low';
     // Tolerant of rounding: 0.6·0 + 0.4·1 is the threshold itself.
     return p.mastery >= HIGH_FROM - 1e-9 ? 'high' : p.mastery >= MID_FROM - 1e-9 ? 'mid' : 'low';
 }
@@ -105,7 +107,7 @@ export function createMasteryOverlay(deps: MasteryDeps): NodeOverlay {
             if (!asked) void refresh();   // tells when read, and the panel is drawn again
             return masteryDetailsHtml(index.get(id), (deps.now ?? Date.now)());
         },
-        about: 'Scored from answers in the Notebook, in chat quizzes and in Type along, and from code you finish there. Kept in this browser.',
+        about: 'Scored from answers in the Notebook, in chat quizzes and in Type along, and from each part of the code you finish there. Kept in this browser.',
         subscribe(fn) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     };
 }

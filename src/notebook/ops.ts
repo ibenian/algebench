@@ -343,6 +343,11 @@ export async function recordOutside(source: OutsideSource, concepts: string[], s
     const ev = {id: newId('o'), source, score, at: Date.now()};
     await updateProgress([...new Set(concepts)], p => applyOutside(p, ev));
 }
+/** The same for work that shows each concept to its own extent: `weights`, by concept, up to 1 (a whole answer). */
+export async function recordOutsideWeighted(source: OutsideSource, weights: ReadonlyMap<string, number>, score: number): Promise<void> {
+    const ev = {id: newId('o'), source, score, at: Date.now()};
+    await updateProgress([...weights.keys()], p => applyOutside(p, {...ev, weight: weights.get(p.concept) ?? 0}));
+}
 
 /** An answer was judged, here or in a chat quiz, and its concepts' progress is saved: for whoever asked the question to
  *  learn something (a Learning Plan's assessment). `detail` is a `JudgedAnswer`. */

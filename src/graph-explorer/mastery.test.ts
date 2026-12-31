@@ -19,6 +19,12 @@ test('bands: right answers climb, a wrong one is low, untested is not low', () =
     assert.equal(masteryBand(answered(1, 1, 1, 0)), 'mid', 'then a wrong one');
 });
 
+test('a part of an answer: right is developing already, wrong is low', () => {
+    const part = (score: number) => applyEvaluation(emptyProgress('a'), 'e1', score, 1, undefined, .2);
+    assert.equal(masteryBand(part(1)), 'mid');
+    assert.equal(masteryBand(part(0)), 'low');
+});
+
 test('details: the score and the evidence, or what to do when there is none', () => {
     assert.match(masteryDetailsHtml(answered(1, 1, 1), 5), /Strong.*78%.*Tested 3 times, last today/s);
     const met = masteryDetailsHtml(applyExposure(emptyProgress('a'), 'c1'), 5);

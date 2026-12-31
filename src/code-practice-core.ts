@@ -204,6 +204,12 @@ export function finishedScore(score: PracticeScore, review: number | null = null
     return s >= JUDGED_FROM ? s : null;
 }
 
+/** Those lines of a score that are in one of `parts`, as a score of their own. */
+export function partsOf(score: PracticeScore, parts: readonly {from: number; to: number}[]): PracticeScore {
+    const lines = score.lines.filter(l => parts.some(p => l.line >= p.from && l.line <= p.to));
+    return {...score, lines, total: mean(lines.map(l => l.score)), typedAll: lines.length > 0 && lines.every(l => l.similarity === 1)};
+}
+
 /**
  * The section the learner is on: the one holding the reference line paired with the cursor's line, else the
  * one after the last paired line above the cursor (where they will go next), else the first.

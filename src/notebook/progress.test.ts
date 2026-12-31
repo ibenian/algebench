@@ -2,7 +2,7 @@
 // scores, and a rebuild from notebook evidence that agrees with the incremental updates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEvaluation, applyExposure, applyOutside, conceptScores, emptyProgress, progressLines, rebuildProgress, MASTERY_ALPHA } from '/notebook/progress.js';
+import {applyEvaluation, applyExposure, applyOutside, conceptScores, emptyProgress, progressLines, rebuildProgress, MASTERY_ALPHA} from '/notebook/progress.js';
 import { appendCell, newNotebook, updateCell } from '/notebook/model.js';
 
 test('consecutive correct answers from nothing give 0.4, 0.64, 0.784, 0.870', () => {
@@ -72,4 +72,15 @@ test('evidence from outside the notebooks: scored or only met, once each, and a 
     p = applyOutside(p, {id: 'o3', source: 'chat-quiz', score: 0.5, at: 3});
     assert.ok(Math.abs(p.mastery! - 0.44) < 1e-9);
     assert.deepEqual(rebuildProgress([], MASTERY_ALPHA, [p]).get('a'), p);
+});
+
+test('parts of an answer: they move mastery by their share, and add up to exactly one whole answer', () => {
+    const part = (id: string, at: number, weight: number) => ({id, source: 'code' as const, score: 1, at, weight});
+    let p = applyOutside(emptyProgress('a'), part('o1', 1, .25));
+    assert.ok(p.mastery! > 0 && p.mastery! < .15);
+    assert.match(progressLines(['a'], new Map([['a', p]]))[0]!, /of at most 0\.12 so far/);
+    p = applyOutside(applyOutside(p, part('o2', 2, .5)), part('o3', 3, .25));
+    assert.ok(Math.abs(p.mastery! - applyEvaluation(emptyProgress('a'), 'e', 1, 1).mastery!) < 1e-9);
+    assert.equal(p.evidence, 1);
+    assert.deepEqual(rebuildProgress([], undefined, [p]).get('a'), p, 'a rebuild has the weights');
 });

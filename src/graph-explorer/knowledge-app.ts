@@ -299,6 +299,17 @@ export function conceptsTaughtHere(): string[] {
     return lesson ? conceptsTaughtAt(knowledgeStore.allNodes(), lesson, state.currentSceneIndex, state.currentStepIndex) : [];
 }
 
+/** How far around what is taught here a piece of work may count, and the most concepts looked at. */
+const NEAR_HOPS = 2, NEAR_MAX = 60;
+/** The concepts taught here and those a few links around them, nearest first: what work done here may be evidence of. */
+export function conceptsNearHere(): { id: string; label: string; category: string; hops: number }[] {
+    const near = knowledgeStore.neighborhood(conceptsTaughtHere(), NEAR_HOPS, { limit: NEAR_MAX }).nodes;
+    return [...near].flatMap(([id, hops]) => {
+        const data = knowledgeStore.getNode(id)?.data;
+        return data ? [{ id, label: data.label, category: data.category ?? '', hops }] : [];
+    });
+}
+
 async function openLesson(lessonId: string, scene: number, step: number): Promise<void> {
     if (lessonId !== currentLessonId()) {
         if (lessonId.startsWith('local:')) return;  // a dropped file can't be re-opened by id

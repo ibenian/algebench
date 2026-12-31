@@ -44604,6 +44604,16 @@ function finishedScore(score, review = null) {
 	const s = score.typedAll || review === null ? score.total / 100 : Math.max(0, Math.min(1, review / 100)) * credit;
 	return s >= .4 ? s : null;
 }
+/** Those lines of a score that are in one of `parts`, as a score of their own. */
+function partsOf(score, parts) {
+	const lines = score.lines.filter((l) => parts.some((p) => l.line >= p.from && l.line <= p.to));
+	return {
+		...score,
+		lines,
+		total: mean$1(lines.map((l) => l.score)),
+		typedAll: lines.length > 0 && lines.every((l) => l.similarity === 1)
+	};
+}
 /**
 * The section the learner is on: the one holding the reference line paired with the cursor's line, else the
 * one after the last paired line above the cursor (where they will go next), else the first.
@@ -59791,6 +59801,78 @@ function lessonTitleOf(kg, edge, lessonId) {
 	return lessonId;
 }
 Object.keys(RELATION_TYPES);
+// src/notebook/progress.ts
+var MASTERY_ALPHA = .4;
+/** Quiz verdicts as scores. */
+var VERDICT_SCORES = {
+	correct: 1,
+	partly: .5,
+	incorrect: 0
+};
+var isQuizVerdict = (v) => typeof v === "string" && Object.hasOwn(VERDICT_SCORES, v);
+var emptyProgress = (concept) => ({
+	concept,
+	exposures: 0,
+	evaluated: 0,
+	mastery: null,
+	lastEvaluatedAt: null,
+	applied: []
+});
+var ema = (previous, score, alpha = MASTERY_ALPHA) => (1 - alpha) * (previous ?? 0) + alpha * clamp01(score);
+var clamp01 = (x) => Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0;
+/** How far a mastery built on `evidence` whole answers can have come: right answers only get this far. */
+var reachOf = (evidence, alpha = MASTERY_ALPHA) => 1 - (1 - alpha) ** evidence;
+/** The whole answers' worth of evidence behind a concept's mastery. */
+var evidenceOf = (p) => p.evidence ?? p.evaluated;
+var remember$1 = (p, key) => [...p.applied, key].slice(-500);
+/** The concept was presented by cell `cellId`. */
+function applyExposure(p, cellId) {
+	const key = `x:${cellId}`;
+	if (p.applied.includes(key)) return p;
+	return {
+		...p,
+		exposures: p.exposures + 1,
+		applied: remember$1(p, key)
+	};
+}
+/** An evaluation scored the concept `score` (0..1) at `at`; `weight` (0..1) is how much of a whole answer it is. */
+function applyEvaluation(p, evaluationId, score, at, alpha = MASTERY_ALPHA, weight = 1) {
+	const key = `e:${evaluationId}`;
+	if (p.applied.includes(key)) return p;
+	return {
+		...p,
+		evaluated: p.evaluated + 1,
+		mastery: ema(p.mastery, score, reachOf(weight, alpha)),
+		lastEvaluatedAt: at,
+		...weight < 1 || p.evidence !== void 0 ? { evidence: evidenceOf(p) + weight } : {},
+		applied: remember$1(p, key)
+	};
+}
+/** Evidence from outside the notebooks: the concept was met, and, when it was judged, scored. */
+function applyOutside(p, ev, alpha = MASTERY_ALPHA) {
+	if (p.applied.includes(`x:${ev.id}`)) return p;
+	const met = applyExposure(p, ev.id);
+	return {
+		...ev.score === null ? met : applyEvaluation(met, ev.id, ev.score, ev.at, alpha, ev.weight ?? 1),
+		outside: [...p.outside ?? [], ev].slice(-200)
+	};
+}
+/** What one evaluation means per concept: each assessed concept's own score, else the overall score. */
+function conceptScores(concepts, perConcept, overall) {
+	const own = new Map(perConcept.map((c) => [c.id, clamp01(c.score)]));
+	return [.../* @__PURE__ */ new Set([...concepts, ...perConcept.map((c) => c.id)])].map((id) => ({
+		id,
+		score: own.get(id) ?? clamp01(overall)
+	}));
+}
+/** The records an expert is given for a scope: one compact line each (unseen concepts in the scope said so). */
+function progressLines(scope, index) {
+	return scope.map((id) => {
+		const p = index.get(id);
+		if (!p || !p.exposures && !p.evaluated) return `${id}: not explored yet`;
+		return `${id}: seen ${p.exposures}×, evaluated ${p.evaluated}×, mastery ${p.mastery === null ? "unknown (never evaluated)" : p.mastery.toFixed(2)}` + (p.mastery !== null && evidenceOf(p) < 1 ? ` of at most ${reachOf(evidenceOf(p)).toFixed(2)} so far (only part of an answer's worth of evidence)` : "");
+	});
+}
 // src/graph-explorer/mastery.ts
 /** Mastery from here on is "developing": one fully right answer (0.4) gets there. */
 var MID_FROM = .4;
@@ -59828,6 +59910,7 @@ var MASTERY_BANDS = [
 function masteryBand(p) {
 	if (!p) return "none";
 	if (p.mastery === null) return p.exposures > 0 ? "met" : "none";
+	if (p.mastery < .4 && evidenceOf(p) < 1) return p.mastery / reachOf(evidenceOf(p)) >= .399999999 ? "mid" : "low";
 	return p.mastery >= .699999999 ? "high" : p.mastery >= .399999999 ? "mid" : "low";
 }
 var times = (n) => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
@@ -59896,7 +59979,7 @@ function createMasteryOverlay(deps) {
 			if (!asked) refresh();
 			return masteryDetailsHtml(index.get(id), (deps.now ?? Date.now)());
 		},
-		about: "Scored from answers in the Notebook, in chat quizzes and in Type along, and from code you finish there. Kept in this browser.",
+		about: "Scored from answers in the Notebook, in chat quizzes and in Type along, and from each part of the code you finish there. Kept in this browser.",
 		subscribe(fn) {
 			listeners.add(fn);
 			return () => {
@@ -60251,6 +60334,21 @@ function currentLessonId() {
 function conceptsTaughtHere() {
 	const lesson = currentLessonId();
 	return lesson ? conceptsTaughtAt(knowledgeStore.allNodes(), lesson, state.currentSceneIndex, state.currentStepIndex) : [];
+}
+/** How far around what is taught here a piece of work may count, and the most concepts looked at. */
+var NEAR_HOPS = 2;
+var NEAR_MAX = 60;
+/** The concepts taught here and those a few links around them, nearest first: what work done here may be evidence of. */
+function conceptsNearHere() {
+	return [...knowledgeStore.neighborhood(conceptsTaughtHere(), NEAR_HOPS, { limit: NEAR_MAX }).nodes].flatMap(([id, hops]) => {
+		const data = knowledgeStore.getNode(id)?.data;
+		return data ? [{
+			id,
+			label: data.label,
+			category: data.category ?? "",
+			hops
+		}] : [];
+	});
 }
 async function openLesson(lessonId, scene, step) {
 	if (lessonId !== currentLessonId()) {
@@ -61756,73 +61854,6 @@ function analyzeOptionsAsk(q, chose = []) {
 		display
 	};
 }
-// src/notebook/progress.ts
-var MASTERY_ALPHA = .4;
-/** Quiz verdicts as scores. */
-var VERDICT_SCORES = {
-	correct: 1,
-	partly: .5,
-	incorrect: 0
-};
-var isQuizVerdict = (v) => typeof v === "string" && Object.hasOwn(VERDICT_SCORES, v);
-var emptyProgress = (concept) => ({
-	concept,
-	exposures: 0,
-	evaluated: 0,
-	mastery: null,
-	lastEvaluatedAt: null,
-	applied: []
-});
-var ema = (previous, score, alpha = MASTERY_ALPHA) => (1 - alpha) * (previous ?? 0) + alpha * clamp01(score);
-var clamp01 = (x) => Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0;
-var remember$1 = (p, key) => [...p.applied, key].slice(-500);
-/** The concept was presented by cell `cellId`. */
-function applyExposure(p, cellId) {
-	const key = `x:${cellId}`;
-	if (p.applied.includes(key)) return p;
-	return {
-		...p,
-		exposures: p.exposures + 1,
-		applied: remember$1(p, key)
-	};
-}
-/** An evaluation scored the concept `score` (0..1) at `at`. */
-function applyEvaluation(p, evaluationId, score, at, alpha = MASTERY_ALPHA) {
-	const key = `e:${evaluationId}`;
-	if (p.applied.includes(key)) return p;
-	return {
-		...p,
-		evaluated: p.evaluated + 1,
-		mastery: ema(p.mastery, score, alpha),
-		lastEvaluatedAt: at,
-		applied: remember$1(p, key)
-	};
-}
-/** Evidence from outside the notebooks: the concept was met, and, when it was judged, scored. */
-function applyOutside(p, ev, alpha = MASTERY_ALPHA) {
-	if (p.applied.includes(`x:${ev.id}`)) return p;
-	const met = applyExposure(p, ev.id);
-	return {
-		...ev.score === null ? met : applyEvaluation(met, ev.id, ev.score, ev.at, alpha),
-		outside: [...p.outside ?? [], ev].slice(-200)
-	};
-}
-/** What one evaluation means per concept: each assessed concept's own score, else the overall score. */
-function conceptScores(concepts, perConcept, overall) {
-	const own = new Map(perConcept.map((c) => [c.id, clamp01(c.score)]));
-	return [.../* @__PURE__ */ new Set([...concepts, ...perConcept.map((c) => c.id)])].map((id) => ({
-		id,
-		score: own.get(id) ?? clamp01(overall)
-	}));
-}
-/** The records an expert is given for a scope: one compact line each (unseen concepts in the scope said so). */
-function progressLines(scope, index) {
-	return scope.map((id) => {
-		const p = index.get(id);
-		if (!p || !p.exposures && !p.evaluated) return `${id}: not explored yet`;
-		return `${id}: seen ${p.exposures}×, evaluated ${p.evaluated}×, mastery ${p.mastery === null ? "unknown (never evaluated)" : p.mastery.toFixed(2)}`;
-	});
-}
 // src/notebook/ops.ts
 /**
 * The Notebook's operations (docs/notebook.md §2): the one implementation both the Notebook tab's buttons and the
@@ -62204,6 +62235,19 @@ async function recordOutside(source, concepts, score) {
 		at: Date.now()
 	};
 	await updateProgress([...new Set(concepts)], (p) => applyOutside(p, ev));
+}
+/** The same for work that shows each concept to its own extent: `weights`, by concept, up to 1 (a whole answer). */
+async function recordOutsideWeighted(source, weights, score) {
+	const ev = {
+		id: newId$1("o"),
+		source,
+		score,
+		at: Date.now()
+	};
+	await updateProgress([...weights.keys()], (p) => applyOutside(p, {
+		...ev,
+		weight: weights.get(p.concept) ?? 0
+	}));
 }
 /** An answer was judged, here or in a chat quiz, and its concepts' progress is saved: for whoever asked the question to
 *  learn something (a Learning Plan's assessment). `detail` is a `JudgedAnswer`. */
@@ -74516,8 +74560,9 @@ function setupCodePractice() {
 			delete attempt.paired;
 			persist();
 		}
-		if (empty && hadText && attempt.counted) {
+		if (empty && hadText && (attempt.counted || attempt.progressed)) {
 			delete attempt.counted;
+			delete attempt.progressed;
 			persist();
 		}
 		if (empty && attempt.solution) {
@@ -74859,6 +74904,8 @@ function setupCodePractice() {
 		else if (lines) playChime("line");
 		const say = showCheer;
 		for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
+		const typedNow = sections.filter((s) => partsOf(after, [s]).typedAll && !partsOf(before, [s]).typedAll);
+		if (typedNow.length) countParts(typedNow, finishedScore(partsOf(after, typedNow)));
 		const names = after.renamed ? ", with names of your own" : "";
 		if (after.total === 100 && before.total !== 100) {
 			say("block", `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);
@@ -75412,14 +75459,55 @@ function setupCodePractice() {
 		pendingCues.clear();
 		paintVisual();
 	}
-	/** The code is finished: its score counts once an attempt toward the mastery of the concepts taught here. */
+	/**
+	* Parts of the code are finished (sections, or the block itself when it has none): each counts once an attempt toward
+	* the mastery of the concepts it shows. Those are looked for around what the step teaches in the Knowledge Graph;
+	* which of them, and how much each moves, the code_progress expert judges. Without its answer, what is taught here
+	* moves by the parts' share of the block. `theirs` null: too little of it was the learner's to judge.
+	*/
+	function countParts(parts, theirs) {
+		if (!current || theirs === null || attempt.counted) return;
+		const left = parts.filter((p) => !attempt.progressed?.includes(p.id));
+		if (!left.length) return;
+		attempt.progressed = [...attempt.progressed ?? [], ...left.map((p) => p.id)];
+		persist();
+		const taught = conceptsTaughtHere(), concepts = conceptsNearHere(), of = Math.max(blockSections().length, left.length);
+		if (!concepts.length) return;
+		const share = () => new Map(taught.map((id) => [id, left.length / of]));
+		invokeExpert("code_progress", {
+			language: current.file.language ?? "",
+			expected: block,
+			first_line: current.from,
+			typed: input.value,
+			parts: left.map((p) => ({
+				title: p.title,
+				from_line: p.from,
+				to_line: p.to
+			})),
+			of,
+			concepts
+		}).then((out) => {
+			const moves = out.result?.moves;
+			return moves ? new Map(moves.map((m) => [m.concept, m.amount])) : share();
+		}, share).then((weights) => recordOutsideWeighted("code", weights, theirs));
+	}
+	/** The sections inside the block being typed. */
+	const blockSections = () => current ? sections.filter((s) => s.from >= current.from && s.to <= current.to) : [];
+	/** The code is finished: what of it hadn't counted yet toward the concepts' mastery does now, once an attempt. */
 	function countFinished(review = null) {
 		if (!score || attempt.counted) return;
-		attempt.counted = true;
-		persist();
 		finishFilm();
 		const theirs = finishedScore(shownScore ?? score, review);
-		recordOutside("code", conceptsTaughtHere(), theirs);
+		const own = blockSections();
+		countParts(own.length ? own : current ? [{
+			id: "*",
+			title: "The whole code",
+			from: current.from,
+			to: current.to
+		}] : [], theirs);
+		if (theirs === null && !attempt.progressed) recordOutside("code", conceptsTaughtHere(), null);
+		attempt.counted = true;
+		persist();
 		if (key) noteCompleted(lessonId(), current?.file.path ?? "", key, theirs === null);
 	}
 	const pickTab = (t) => {
@@ -75486,7 +75574,13 @@ function setupCodePractice() {
 	*  "✓ Correct: …" beside them), once per attempt: what the learner wrote there works, whether or not it held an
 	*  achievement of its own. */
 	async function markDone(r, focus) {
-		if (!focus || r.verdict !== "correct" || r.score !== 100 || !score) return;
+		if (!focus || r.verdict !== "correct" || !score) return;
+		const theirs = shownScore ?? partsOf(score, [focus]);
+		countParts([focus], finishedScore({
+			...theirs,
+			typedAll: false
+		}, r.score));
+		if (r.score !== 100) return;
 		const id = `done:${focus.id}`;
 		if (attempt.celebrated.includes(id)) return;
 		const lines = score.typed.flatMap((t, j) => t.reference != null && t.reference >= focus.from && t.reference <= focus.to ? [j + 1] : []);

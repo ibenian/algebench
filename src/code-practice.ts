@@ -17,7 +17,7 @@ import { WINDOW_EXIT_FULLSCREEN_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
 import { codeSections } from '/code-sections.js';
 import type { CodeSection } from '/code-sections.js';
-import { scorePractice, rescorePractice, carryMarks, withoutUndone, finishedScore, focusSection, finishLine, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR, OTHER_DEPTH } from '/code-practice-core.js';
+import { scorePractice, rescorePractice, carryMarks, withoutUndone, finishedScore, partsOf, focusSection, finishLine, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR, OTHER_DEPTH } from '/code-practice-core.js';
 import type { LineMarks, PracticeScore } from '/code-practice-core.js';
 import { lineTokens, paintTokens } from '/code-highlight.js';
 import type { CodeToken } from '/code-highlight.js';
@@ -33,8 +33,8 @@ import { clock, FilmRecorder, filmLength, filmText, newFilm, worthKeeping } from
 import type { Film } from '/practice-film.js';
 import { createFilmStore } from '/practice-film-store.js';
 import { createFilmView } from '/practice-film-view.js';
-import { conceptsTaughtHere } from '/graph-explorer/knowledge-app.js';
-import { recordOutside } from '/notebook/ops.js';
+import { conceptsNearHere, conceptsTaughtHere } from '/graph-explorer/knowledge-app.js';
+import { recordOutside, recordOutsideWeighted } from '/notebook/ops.js';
 import { isQuizVerdict, VERDICT_SCORES } from '/notebook/progress.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { renderMarkdown, sendAiPrompt } from '/labels.js';
@@ -104,6 +104,8 @@ interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?
     visualDone?: boolean;
     /** This attempt's finished code already counted toward the concepts' mastery (Reset starts afresh). */
     counted?: boolean;
+    /** The sections of this attempt that counted toward the concepts' mastery already, by id (Reset starts afresh). */
+    progressed?: string[];
     /** The score its ring last showed, null while it showed none: the scene tree tells it (practice-progress.ts). */
     percent?: number | null;
     /** Allow alternatives: the solution the coach or Compare recognised theirs as (an alternative's id, or "expected" for
@@ -913,7 +915,7 @@ export function setupCodePractice(): void {
         if (empty && hadText && (attempt.peeked.length || attempt.assisted?.length || Object.keys(attempt.paired ?? {}).length)) {
             attempt.peeked = [];delete attempt.assisted;delete attempt.paired;persist();
         }
-        if (empty && hadText && attempt.counted) { delete attempt.counted;persist(); }
+        if (empty && hadText && (attempt.counted || attempt.progressed)) { delete attempt.counted;delete attempt.progressed;persist(); }
         if (empty && attempt.solution) { delete attempt.solution;delete attempt.solutionMarks;persist(); }
         hadText = !empty;
         const before = score;
@@ -1179,6 +1181,8 @@ export function setupCodePractice(): void {
         else if (lines) playChime('line');
         const say = showCheer;
         for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
+        const typedNow = sections.filter(s => partsOf(after, [s]).typedAll && !partsOf(before, [s]).typedAll);
+        if (typedNow.length) countParts(typedNow, finishedScore(partsOf(after, typedNow)));
         const names = after.renamed ? ', with names of your own' : '';
         if (after.total === 100 && before.total !== 100) { say('block', `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);completeVisual();countFinished();offerNextBlock(); }
         else if (after.typedAll && !before.typedAll && after.total < 100) {
@@ -1602,13 +1606,40 @@ export function setupCodePractice(): void {
         if (!attempt.visualDone) { attempt.visualDone = true;attempt.hint = undefined;persist(); }
         pendingCues.clear();paintVisual();
     }
-    /** The code is finished: its score counts once an attempt toward the mastery of the concepts taught here. */
+    /**
+     * Parts of the code are finished (sections, or the block itself when it has none): each counts once an attempt toward
+     * the mastery of the concepts it shows. Those are looked for around what the step teaches in the Knowledge Graph;
+     * which of them, and how much each moves, the code_progress expert judges. Without its answer, what is taught here
+     * moves by the parts' share of the block. `theirs` null: too little of it was the learner's to judge.
+     */
+    function countParts(parts: readonly {id: string; title: string; from: number; to: number}[], theirs: number | null) {
+        if (!current || theirs === null || attempt.counted) return;
+        const left = parts.filter(p => !attempt.progressed?.includes(p.id));
+        if (!left.length) return;
+        attempt.progressed = [...(attempt.progressed ?? []), ...left.map(p => p.id)];persist();
+        const taught = conceptsTaughtHere(), concepts = conceptsNearHere(), of = Math.max(blockSections().length, left.length);
+        if (!concepts.length) return;
+        const share = () => new Map(taught.map(id => [id, left.length / of]));
+        void invokeExpert('code_progress', {language: current.file.language ?? '', expected: block, first_line: current.from, typed: input.value,
+            parts: left.map(p => ({title: p.title, from_line: p.from, to_line: p.to})), of, concepts})
+            .then(out => {
+                const moves = (out as {result?: {moves: {concept: string; amount: number}[]}}).result?.moves;
+                return moves ? new Map(moves.map(m => [m.concept, m.amount])) : share();
+            }, share)
+            .then(weights => recordOutsideWeighted('code', weights, theirs));
+    }
+    /** The sections inside the block being typed. */
+    const blockSections = () => current ? sections.filter(s => s.from >= current!.from && s.to <= current!.to) : [];
+    /** The code is finished: what of it hadn't counted yet toward the concepts' mastery does now, once an attempt. */
     function countFinished(review: number | null = null) {
         if (!score || attempt.counted) return;
-        attempt.counted = true;persist();
         finishFilm();
         const theirs = finishedScore(shownScore ?? score, review);
-        void recordOutside('code', conceptsTaughtHere(), theirs);
+        const own = blockSections();
+        countParts(own.length ? own : current ? [{id: '*', title: 'The whole code', from: current.from, to: current.to}] : [], theirs);
+        // Mostly the AI's: the concepts were met, no more, unless a part of it was the learner's.
+        if (theirs === null && !attempt.progressed) void recordOutside('code', conceptsTaughtHere(), null);
+        attempt.counted = true;persist();
         if (key) void noteCompleted(lessonId(), current?.file.path ?? '', key, theirs === null);
     }
     const pickTab = (t: 'code' | 'visual') => {
@@ -1644,7 +1675,11 @@ export function setupCodePractice(): void {
      *  "✓ Correct: …" beside them), once per attempt: what the learner wrote there works, whether or not it held an
      *  achievement of its own. */
     async function markDone(r: Review, focus: CodeSection | null) {
-        if (!focus || r.verdict !== 'correct' || r.score !== 100 || !score) return;
+        if (!focus || r.verdict !== 'correct' || !score) return;
+        // Another solution's lines are numbered in it, not in this section: the help taken over all of it stands for them.
+        const theirs = shownScore ?? partsOf(score, [focus]);
+        countParts([focus], finishedScore({...theirs, typedAll: false}, r.score));
+        if (r.score !== 100) return;
         const id = `done:${focus.id}`;
         if (attempt.celebrated.includes(id)) return;
         const lines = score.typed.flatMap((t, j) => t.reference != null && t.reference >= focus.from && t.reference <= focus.to ? [j + 1] : []);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { similarity, alignLines, scorePractice, rescorePractice, finishedScore, focusSection, finishLine, carryMarks, withoutUndone, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
+import { similarity, alignLines, scorePractice, rescorePractice, finishedScore, partsOf, focusSection, finishLine, carryMarks, withoutUndone, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
 
 const REF = ['def f(n):', '    # sum it', '    total = 0', '    for i in range(n):', '        total += i', '', '    return total'].join('\n');
 const sections = [{id: 'init', title: 'Start at zero', from: 11, to: 12}, {id: 'loop', title: 'Add each', from: 13, to: 14}, {id: 'ret', title: 'Answer', from: 16, to: 16}];
@@ -225,4 +225,13 @@ test('a mark goes with the line the learner deletes, and only then', () => {
     const marks = {peeked: [], assisted: [2, 3]};
     assert.equal(withoutUndone(marks, at(ref), at(ref.slice(0, -1))), null, 'edited, not deleted');
     assert.deepEqual(withoutUndone(marks, at(ref), at(`${lines[0]}\n${lines[2]}`)), {peeked: [], assisted: [3], paired: {}});
+});
+
+test('a part of the code is scored by its own lines', () => {
+    const score = scorePractice('a = 1\nb = 2\nc = 3', 10, 'a = 1\nb = 2', new Set([11]));
+    const first = partsOf(score, [{from: 10, to: 10}]), both = partsOf(score, [{from: 10, to: 10}, {from: 11, to: 11}]);
+    assert.deepEqual([first.total, first.typedAll], [100, true]);
+    assert.deepEqual([both.lines.length, both.typedAll, finishedScore(both)], [2, true, .75]);
+    assert.equal(partsOf(score, [{from: 12, to: 12}]).typedAll, false);
+    assert.equal(partsOf(score, [{from: 40, to: 41}]).typedAll, false, 'no lines, nothing finished');
 });

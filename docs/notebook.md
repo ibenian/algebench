@@ -267,10 +267,18 @@ ConceptProgress { concept, exposures, evaluated, mastery: number | null, lastEva
   correct answer gives 0.4, then 0.64, 0.784, 0.870.
 - **Per-concept scores.** The evaluator scores each assessed concept separately (`concepts: [{id, score}]`); a
   concept it did not score falls back to the overall score.
+- **Weight.** Evidence of only part of a concept moves mastery by less: `α_w = 1 − (1 − α)^w`, so weights adding up to
+  1 move it exactly as one whole answer. `evidence` adds the weights up; under 1, a colour band judges mastery against
+  how far it could have come.
 - **Idempotent.** Each update is keyed (`e:<evaluationId>`) and recorded in `applied`; applying the same key again
   changes nothing.
 - **From outside the notebooks** (`recordOutside` in `ops.ts`), each an exposure and, when judged, a score:
-  - *Code finished in Type along* (`code`), once per attempt (Reset or emptying the editor starts another): the
+  - *Code finished in Type along* (`code`), section by section, each once per attempt (Reset or emptying the editor
+    starts another); finishing the block counts what is left of it, and a block without sections counts as one. The
+    candidates are the concepts taught there and those within two links of them in the Knowledge Graph
+    (`conceptsNearHere`); the `code_progress` expert chooses which of them the part is evidence of and how much
+    (`weight`, up to 1, a whole answer). If it fails, the concepts taught there get the part's share of the block. The
+    score is the learner's own: the
     practice score when it matches the lesson's code, else the coach's score less the help taken
     (`finishedScore`). Under 0.4, most of it was the AI's, so it is an exposure only.
   - *A question answered in Type along* (`code-quiz`) and *a quiz answer the tutor judged in chat* (`chat-quiz`, its
