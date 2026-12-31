@@ -94,7 +94,8 @@ export function codeLanguage(file: {path: string; language?: string}): string | 
     const language = file.language?.toLowerCase();
     if (language === 'python' || (!language && /\.py$/i.test(file.path))) return 'python';
     // Structured pseudocode has its own analyzer: the names its text assigns, compares or takes as parameters.
-    return language === 'pseudocode' || language === 'pseudo' || (!language && /\.pseudo(code)?$/i.test(file.path)) ? 'pseudocode' : null;
+    // So has a proof text, which is written the same way (proof-text.ts).
+    return language === 'pseudocode' || language === 'pseudo' || language === 'proof' || (!language && /\.pseudo(code)?$/i.test(file.path)) ? 'pseudocode' : null;
 }
 
 /** The file's analysis, fetched once per distinct source; null when unavailable (no analyzer, offline, error). */

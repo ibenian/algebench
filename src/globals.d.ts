@@ -302,6 +302,9 @@ interface AlgeBenchActiveCode {
   /** Set when the Code panel shows this pseudocode for the code being run (paired by section ids): `lines` is then
    *  empty (pseudocode has no trace), `section` the one the running code maps to, and this the code line it stands for. */
   pseudocodeOf?: { path: string; line: number; text: string };
+  /** Set when the Code panel shows this proof's text (proof-text.ts) instead of the code being run: `lines` is empty, the
+   *  scope the whole text, `section` the step the Proof panel is at. */
+  proofText?: { title: string };
 }
 
 interface AlgeBenchChatRuntimeContext {

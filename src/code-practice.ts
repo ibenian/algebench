@@ -144,8 +144,10 @@ const HINT_LEVELS: {level: HintLevel; label: string; title: string; start: strin
 ];
 /** The modes that run stage after stage with a director's note: the assistant keeps the editor between turns. */
 const STAGED = new Set<string>(['candidate', 'think', 'debug']);
-/** Structured English pseudocode (docs/pseudocode-language.md): wording is the learner's own, so text is not matched. */
-const isPseudocode = (language?: string): boolean => /^pseudo(code)?$/i.test(language?.trim() ?? '');
+const TYPE_HERE = 'Type the code here, from memory if you can. Ask or explain anything in a # comment: the coach answers.';
+const PROVE_HERE = 'Write the proof here, in your own words, a line for each thing you claim and why. Ask anything in a # comment: the coach answers.';
+/** Structured English pseudocode (docs/pseudocode-language.md), a proof text too: wording is the learner's own, so text is not matched. */
+const isPseudocode = (language?: string): boolean => /^(pseudo(code)?|proof)$/i.test(language?.trim() ?? '');
 type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'mnemonic' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug' | 'hunt';
 /** One question of a quiz (Quiz me), and how it went: sent with the next ask, so the questions build on each other. */
 interface QuizTurn { question: string; kind: 'type' | 'answer'; outcome: 'correct' | 'partly' | 'incorrect' | 'shown' | 'skipped'; answer: string }
@@ -294,7 +296,7 @@ export function setupCodePractice(): void {
         }
         noteTyped();
     });
-    input.setAttribute('aria-label', 'Type the code');input.placeholder = 'Type the code here, from memory if you can. Ask or explain anything in a # comment: the coach answers.';
+    input.setAttribute('aria-label', 'Type the code');input.placeholder = TYPE_HERE;
     stack.append(paint, input);editor.append(gutter, stack);
     const cheer = el('div', 'cp-cheer');cheer.hidden = true;cheer.setAttribute('role', 'status');
     // The review keeps one height, the learner's to drag (its top edge), so a new review never moves the editor.
@@ -758,7 +760,8 @@ export function setupCodePractice(): void {
         const theirs = recognised(), theirFile = theirs ? solutionFile(theirs) : '';
         const last = lastLine(v.file.source), whole = v.from === 1 && v.to >= last;
         // The function being typed, named first: a file name and line numbers say nothing of what the code is.
-        const fn = whole ? 'entire file' : (blocks.length ? blocks : v.blocks()).find(b => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
+        input.placeholder = v.file.proof ? PROVE_HERE : TYPE_HERE;
+        const fn = whole ? v.file.proof ? 'proof' : 'entire file' : (blocks.length ? blocks : v.blocks()).find(b => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
         const fnEl = el('span', 'cp-target-fn');fnEl.textContent = theirs?.name ?? fn ?? '';
         targetText.classList.toggle('cp-target-recognised', !!theirs);
         targetText.title = theirs ? `Your code is recognised as ${theirs.name} (${theirs.label}), so it is scored against that one, not ${fn ?? name}` : '';

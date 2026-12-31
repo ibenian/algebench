@@ -1,4 +1,4 @@
-import { R as USER_ICON, a as wireThemeToggle, c as AI_ICON, d as CODE_ICON, n as applyTheme, o as validateProofData, r as initialTheme, s as ProofAnimator, u as BRACES_ICON } from "./theme.js";
+import { a as wireThemeToggle, c as AI_ICON, d as CODE_ICON, n as applyTheme, o as validateProofData, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, z as USER_ICON } from "./theme.js";
 import { n as ExpertError, r as invokeExpert, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
 // src/proof-edit-tool.ts
 var UNDO_WORD = /^\s*(undo|revert)\s*$/i;

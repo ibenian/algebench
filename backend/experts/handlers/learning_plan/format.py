@@ -23,8 +23,8 @@ from .models import AssessmentResult, Clarification, LearningPlanRequest, Object
 
 MAX_TITLE = 120
 MAX_DETAIL = 120
-#: Entries shown per lesson. The busiest lesson (interview questions) has about 330.
-MAX_ENTRIES = 360
+#: Entries shown per lesson. The busiest lesson (interview questions) has about 630, its proofs' steps included.
+MAX_ENTRIES = 700
 MAX_KNOWN = 30
 
 _KIND_LABEL = {"scene": "scene", "step": "step", "proof": "proof",

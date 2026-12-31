@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as PLAY_ICON, B as VOICE_OFF_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_SVG, G as WINDOW_POPUP_ICON, H as WINDOW_DOCK_ICON, I as TRASH_ICON, L as UNDOCK_ICON, M as RECIPE_ICON, N as SHARE_VIEW_ICON, O as PIN_ICON, P as SPEAKER_ICON, R as USER_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_EXIT_FULLSCREEN_ICON, V as WINDOW_CLOSE_ICON, W as WINDOW_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as VOICE_ICON } from "./theme.js";
+import { A as PLAY_ICON, B as VOICE_ICON, C as KG_ICON, D as PAUSE_ICON, E as NEXT_ICON, F as SPEAKER_ICON, G as WINDOW_FULLSCREEN_ICON, H as WINDOW_CLOSE_ICON, I as SPEAKER_SVG, K as WINDOW_POPUP_ICON, L as TRASH_ICON, M as PROOF_TEXT_ICON, N as RECIPE_ICON, O as PIN_ICON, P as SHARE_VIEW_ICON, R as UNDOCK_ICON, S as INVITE_ICON, T as MORE_ICON, U as WINDOW_DOCK_ICON, V as VOICE_OFF_ICON, W as WINDOW_EXIT_FULLSCREEN_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as PREV_ICON, k as PLAN_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as LAST_ICON, x as ILLUSTRATION_ICON, y as GEAR_ICON, z as USER_ICON } from "./theme.js";
 import { a as setRecordMic, i as recordsMic, n as isToolCall, o as startRecordingAudio, r as parseArgs, t as LiveClient } from "./live-client.js";
 // \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
@@ -1522,7 +1522,7 @@ var analyses = /* @__PURE__ */ new Map();
 function codeLanguage(file) {
 	const language = file.language?.toLowerCase();
 	if (language === "python" || !language && /\.py$/i.test(file.path)) return "python";
-	return language === "pseudocode" || language === "pseudo" || !language && /\.pseudo(code)?$/i.test(file.path) ? "pseudocode" : null;
+	return language === "pseudocode" || language === "pseudo" || language === "proof" || !language && /\.pseudo(code)?$/i.test(file.path) ? "pseudocode" : null;
 }
 /** The file's analysis, fetched once per distinct source; null when unavailable (no analyzer, offline, error). */
 function analyzeCode(file) {
@@ -39723,6 +39723,98 @@ function createWatchStore(factory = globalThis.indexedDB) {
 		}
 	};
 }
+// src/proof-text.ts
+/** The section that states the claim: the proof's goal. */
+var GOAL_SECTION = "proof-goal";
+var PROOF_LANGUAGE = "proof";
+var isProofText = (file) => !!file?.proof;
+/** What a proof is known by: its id, or for one with none its title. */
+var proofIdOf = (proof) => proof.id || proof.title || "";
+/** The section id of each of the proof's steps, by its place: the step's own id, or one from its place when it has none of its own. */
+function stepSections(proof) {
+	const seen = /* @__PURE__ */ new Set([GOAL_SECTION]);
+	return (proof.steps ?? []).map((step, i) => {
+		const own = (step.id ?? "").replace(/[\s`]+/g, "-"), id = own && !seen.has(own) ? own : `step-${i + 1}`;
+		seen.add(id);
+		return id;
+	});
+}
+/** The step a section stands for, by its place; -1 for the goal, null for neither. */
+function stepOfSection(proof, section) {
+	if (section === "proof-goal") return -1;
+	const at = section === void 0 ? -1 : stepSections(proof).indexOf(section);
+	return at < 0 ? null : at;
+}
+/** The section holding a line (1-based), if any. */
+var sectionOfLine = (file, line) => file.sections?.find((s) => line >= s.from && line <= s.to)?.id;
+var SYMBOLS = {
+	le: "≤",
+	leq: "≤",
+	ge: "≥",
+	geq: "≥",
+	ne: "≠",
+	neq: "≠",
+	to: "→",
+	in: "∈",
+	cdot: "·",
+	times: "×",
+	sum: "∑",
+	infty: "∞"
+};
+/** A label as a title shown without math: its $…$ in plain characters. */
+var plainLabel = (label) => label.replace(/\$/g, "").replace(/\\([A-Za-z]+)/g, (_, w) => SYMBOLS[w] ?? "").replace(/[{}]|\\/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+var oneLine = (text) => text.replace(/\s*\n\s*/g, " ").trim();
+/** The proof as the source its text is written from: a line for each part, and a section over each step's. `clean` tidies its LaTeX. */
+function proofSource(proof, clean = (t) => t) {
+	const id = proofIdOf(proof), lines = [], sections = [];
+	const add = (section, title, rows) => {
+		const from = lines.length + 1;
+		lines.push(...rows);
+		sections.push({
+			id: section,
+			title,
+			from,
+			to: lines.length
+		});
+	};
+	add(GOAL_SECTION, "The claim", [
+		`Proof: ${oneLine(proof.title || id)}`,
+		...proof.technique ? [`Technique: ${proof.technique}${proof.techniqueHint ? `. ${oneLine(proof.techniqueHint)}` : ""}`] : [],
+		...proof.goal ? [`Goal: ${oneLine(clean(proof.goal))}`] : []
+	]);
+	const ids = stepSections(proof);
+	(proof.steps ?? []).forEach((step, i) => add(ids[i], plainLabel(step.label ?? "") || `Step ${i + 1}`, [
+		`${i + 1}. [${step.type || "step"}] ${oneLine(step.label ?? "")}`,
+		...step.math ? [`   Math: ${oneLine(clean(step.math))}`] : [],
+		...step.justification ? [`   Because: ${oneLine(clean(step.justification))}`] : [],
+		...step.explanation ? [`   Note: ${oneLine(clean(step.explanation))}`] : []
+	]));
+	return {
+		id: `proof:${id}`,
+		path: `proofs/${id.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "proof"}.proof`,
+		language: PROOF_LANGUAGE,
+		source: lines.join("\n"),
+		sections,
+		proof: id
+	};
+}
+/** What each section of a proof text says in the proof itself, in its own notation: a note over the section's lines. */
+function proofNotes(file, proof) {
+	return (file.sections ?? []).flatMap(({ id, from, to }) => {
+		const at = stepOfSection(proof, id);
+		if (at === null) return [];
+		const step = at < 0 ? null : proof.steps?.[at];
+		return [{
+			line: from,
+			endLine: to,
+			text: (step ? [
+				`**${at + 1}. ${step.label ?? ""}**`,
+				step.math ? `$$${step.math}$$` : "",
+				step.justification ?? ""
+			] : [`**${proof.title ?? "The claim"}**`, proof.goal ?? ""]).filter(Boolean).join("\n\n")
+		}];
+	});
+}
 // src/pseudocode-store.ts
 var DB_NAME$7 = "algebench-pseudocode";
 var DB_VERSION$5 = 1;
@@ -39802,11 +39894,18 @@ var pseudocodeStore = createPseudocodeStore();
 // src/generated-pseudocode.ts
 /** The suffix that marks a generated file's id (`<code id>~pseudo`). */
 var GENERATED_SUFFIX = "~pseudo";
+/** `code` may also be a proof standing in for a source file (proof-text.ts proofSource): what is written is then its proof text. */
 function pseudocodeFileFor(code, content) {
 	return {
 		id: code.id + GENERATED_SUFFIX,
-		path: code.path.replace(/\.[^./]*$/, "") + ".pseudo",
-		language: "pseudocode",
+		...code.proof ? {
+			path: code.path,
+			language: PROOF_LANGUAGE,
+			proof: code.proof
+		} : {
+			path: code.path.replace(/\.[^./]*$/, "") + ".pseudo",
+			language: "pseudocode"
+		},
 		source: content.pseudocode,
 		...content.sections.length ? { sections: content.sections } : {},
 		...content.annotations?.length ? { annotations: content.annotations } : {}
@@ -39858,6 +39957,2096 @@ function createGeneratedPseudocode(store, lesson, now = Date.now) {
 			return add(code, rec.content);
 		}
 	};
+}
+// src/side-sections.ts
+var svg$2 = (d) => `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+var ICON_FOLD$2 = svg$2("M6 9l6 6 6-6");
+var ICON_UNFOLD$2 = svg$2("M6 15l6-6 6 6");
+var SECTIONS = [{
+	head: "proof-section-head",
+	host: "proof-panel",
+	cls: "side-folded",
+	key: "algebench.foldProof",
+	name: "proof"
+}, {
+	head: "chat-section-head",
+	host: "tab-chat",
+	cls: "chat-folded",
+	key: "algebench.foldChat",
+	name: "chat"
+}];
+function loadFolded$1(key) {
+	try {
+		return localStorage.getItem(key) === "1";
+	} catch {
+		return false;
+	}
+}
+function saveFolded$1(key, folded) {
+	try {
+		localStorage.setItem(key, folded ? "1" : "0");
+	} catch {}
+}
+var wired = [];
+var isFolded = (w) => w.host.classList.contains(w.sec.cls);
+/** On screen: the proof panel is closed (`hidden`) when there's no proof to show. */
+var isShown = (w) => !w.head.closest(".hidden");
+/** The learning plan docked under the tabs is open (plan-ui.ts): the side panel shows something without these two. */
+var planOpen = () => !!document.querySelector("#explanation-panel > .plan-docked:not(.plan-dock-collapsed)");
+function setFolded(w, folded, remember = true) {
+	w.host.classList.toggle(w.sec.cls, folded);
+	w.head.classList.toggle("side-section-folded", folded);
+	if (!folded) w.head.classList.remove("side-unread");
+	if (remember) saveFolded$1(w.sec.key, folded);
+}
+/**
+* At least one shown section stays open: the tab must show something. Fold
+* one while the other is folded and the other opens; a section on its own
+* (the chat, with the proof closed) can't fold at all. With the learning plan
+* open under the tab, both may fold.
+*/
+function keepOneOpen(changed) {
+	const shown = wired.filter(isShown);
+	if (shown.length && shown.every(isFolded) && !planOpen()) setFolded(shown.find((w) => w !== changed) ?? shown[0], false, !!changed);
+	refreshButtons();
+}
+/** Re-apply the saved folds: the proof, or the docked plan, has just been shown again. */
+function restoreSaved() {
+	for (const w of wired) setFolded(w, loadFolded$1(w.sec.key), false);
+	keepOneOpen();
+}
+function refreshButtons() {
+	const shown = wired.filter(isShown);
+	for (const w of wired) {
+		const folded = isFolded(w);
+		const alone = shown.length === 1 && shown[0] === w && !planOpen();
+		w.btn.innerHTML = folded ? ICON_UNFOLD$2 : ICON_FOLD$2;
+		w.btn.disabled = alone && !folded;
+		w.btn.title = folded ? `Show the ${w.sec.name}` : alone ? `The ${w.sec.name} is the only section open, so it stays open` : `Fold the ${w.sec.name} down to its header`;
+		w.btn.setAttribute("aria-label", w.btn.title);
+		w.btn.setAttribute("aria-expanded", folded ? "false" : "true");
+		w.head.classList.toggle("side-section-foldable", !w.btn.disabled);
+	}
+}
+function wire(sec) {
+	const head = document.getElementById(sec.head);
+	const host = document.getElementById(sec.host);
+	if (!head || !host || head.dataset.foldable) return;
+	head.dataset.foldable = "1";
+	const btn = document.createElement("button");
+	btn.type = "button";
+	btn.className = "side-head-btn side-fold-btn";
+	const firstBtn = head.querySelector("button");
+	if (firstBtn) head.insertBefore(btn, firstBtn);
+	else head.appendChild(btn);
+	const w = {
+		sec,
+		head,
+		host,
+		btn
+	};
+	wired.push(w);
+	const toggle = () => {
+		if (btn.disabled) return;
+		setFolded(w, !isFolded(w));
+		keepOneOpen(w);
+		window.dispatchEvent(new Event("resize"));
+	};
+	btn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		toggle();
+	});
+	head.addEventListener("click", (e) => {
+		if (!e.target.closest("button")) toggle();
+	});
+	setFolded(w, loadFolded$1(sec.key), false);
+}
+/**
+* Unfold the Proof: something navigated to a proof step (a plan step, a link,
+* the AI, a click in the proof), so the step must be on screen. Scene-driven
+* proof syncing doesn't call this — a fold the learner chose survives that.
+*/
+function showProofSection() {
+	const w = wired.find((x) => x.sec.host === "proof-panel");
+	if (!w || !isFolded(w)) return;
+	setFolded(w, false);
+	keepOneOpen(w);
+	window.dispatchEvent(new Event("resize"));
+}
+/**
+* Unfold the Chat: something opened it to be used now (an Ask AI, Cmd-click filling its box), so its messages
+* and input must be on screen. A reply arriving on its own only marks the folded header (watchUnread).
+*/
+function showChatSection() {
+	const w = wired.find((x) => x.sec.host === "tab-chat");
+	if (!w || !isFolded(w)) return;
+	setFolded(w, false);
+	keepOneOpen(w);
+	window.dispatchEvent(new Event("resize"));
+}
+/** A reply that lands while the Chat is folded: mark its header so it isn't missed. */
+function watchUnread() {
+	const messages = document.getElementById("chat-messages");
+	const tab = document.getElementById("tab-chat");
+	const head = document.getElementById("chat-section-head");
+	if (!messages || !tab || !head || typeof MutationObserver !== "function") return;
+	new MutationObserver(() => {
+		if (tab.classList.contains("chat-folded")) head.classList.add("side-unread");
+	}).observe(messages, { childList: true });
+}
+function setupSideSections() {
+	for (const sec of SECTIONS) wire(sec);
+	const proof = document.getElementById("proof-panel");
+	if (proof && typeof MutationObserver === "function") {
+		let shown = !proof.classList.contains("hidden");
+		new MutationObserver(() => {
+			const now = !proof.classList.contains("hidden");
+			if (now === shown) return;
+			shown = now;
+			if (now) restoreSaved();
+			else keepOneOpen();
+		}).observe(proof, {
+			attributes: true,
+			attributeFilter: ["class"]
+		});
+	}
+	let plan = planOpen();
+	window.addEventListener("algebench:plandock", () => {
+		const now = planOpen();
+		if (now === plan) return;
+		plan = now;
+		if (now) restoreSaved();
+		else keepOneOpen();
+	});
+	keepOneOpen();
+	watchUnread();
+	window.addEventListener("algebench:chatopen", showChatSection);
+}
+// src/proof-animation/dock-seq.ts
+var _seq = 0;
+var nextDockSeq = () => ++_seq;
+// src/proof-animation/sg-proof.ts
+var _DERIVE_CACHE = /* @__PURE__ */ new Map();
+var _cacheKey$1 = (p) => JSON.stringify({
+	t: p.target_latex || "",
+	s: p.start_latex || "",
+	d: p.domain || "",
+	g: p.goal || "",
+	gv: p.givens || [],
+	i: p.intent || "",
+	c: p.context || null,
+	ps: p.previous_steps || []
+});
+/** Drop all cached derivations (call on a new lesson — step keys/context change). */
+function clearDeriveCache() {
+	_DERIVE_CACHE.clear();
+}
+var GRID_COLS$1 = 8;
+var GRID_ROWS$1 = 8;
+var GRID_GAP$1 = 8;
+var DEFAULT_COLSPAN = 4;
+var DEFAULT_ROWSPAN = 3;
+var SgProofManager = class {
+	constructor(container, opts = {}) {
+		this.container = container;
+		this.katex = opts.katex || typeof window !== "undefined" && window.katex;
+		this.boxes = /* @__PURE__ */ new Map();
+		this._byKey = /* @__PURE__ */ new Map();
+		this._transform = {
+			x: 0,
+			y: 0,
+			k: 1
+		};
+		this._renderer = null;
+		this._rafId = null;
+		this._resizeObserver = null;
+		this._destroyed = false;
+		this._seq = 0;
+		this._z = 30;
+		this._stepKey = null;
+		this._apprCache = /* @__PURE__ */ new Map();
+		this._apprCacheGraph = null;
+		this._hoverNodeId = null;
+		this._selectedNodeIds = /* @__PURE__ */ new Set();
+		this._selectedTermKeys = /* @__PURE__ */ new Set();
+		this._onBackgroundDeselect = typeof opts.onBackgroundDeselect === "function" ? opts.onBackgroundDeselect : null;
+	}
+	setTransform(t) {
+		this._transform = t || {
+			x: 0,
+			y: 0,
+			k: 1
+		};
+		this._updatePositions();
+	}
+	setRenderer(renderer) {
+		this._renderer = renderer;
+		this._startTransformPolling();
+		this._observeResize();
+	}
+	_card() {
+		return this.container.querySelector(".d3-graph-card") || this.container;
+	}
+	setCurrentStep(stepKey) {
+		this._stepKey = stepKey;
+		this._syncStep();
+	}
+	_syncStep() {
+		if (this._destroyed) return;
+		const card = this._card();
+		if (!card) return;
+		for (const entry of this.boxes.values()) if (entry.stepKey === this._stepKey) {
+			const dest = entry.docked ? this._sharedPinnedPanel() : card;
+			if (entry.box.parentNode !== dest) dest.appendChild(entry.box);
+		} else if (entry.box.parentNode) {
+			entry.box.parentNode.removeChild(entry.box);
+			if (entry.animator && entry.animator.hidePopups) entry.animator.hidePopups();
+		}
+		if (this._resizeObserver) {
+			try {
+				this._resizeObserver.disconnect();
+			} catch (_e) {}
+			this._resizeObserver = null;
+		}
+		this._observeResize();
+		this._updatePositions();
+	}
+	_startTransformPolling() {
+		if (this._rafId) return;
+		const poll = () => {
+			this._rafId = requestAnimationFrame(poll);
+			if (!this._renderer) return;
+			const rt = this._renderer._currentTransform;
+			if (!rt) return;
+			const cur = this._transform;
+			if (rt.x !== cur.x || rt.y !== cur.y || rt.k !== cur.k) {
+				this._transform = {
+					x: rt.x,
+					y: rt.y,
+					k: rt.k
+				};
+				this._updatePositions();
+			}
+		};
+		this._rafId = requestAnimationFrame(poll);
+	}
+	_observeResize() {
+		if (this._resizeObserver) return;
+		this._resizeObserver = new ResizeObserver(() => {
+			for (const entry of this.boxes.values()) this._applyGridSize(entry);
+			this._updatePositions();
+		});
+		this._resizeObserver.observe(this._card());
+	}
+	_getGridSteps() {
+		const rect = this._card().getBoundingClientRect();
+		const availW = rect.width - 16;
+		const availH = rect.height - 16;
+		return {
+			w: Math.floor((availW - 56) / GRID_COLS$1),
+			h: Math.floor((availH - 56) / GRID_ROWS$1)
+		};
+	}
+	_applyGridSize(entry) {
+		const step = this._getGridSteps();
+		const w = entry.colSpan * step.w + (entry.colSpan - 1) * GRID_GAP$1;
+		const h = entry.rowSpan * step.h + (entry.rowSpan - 1) * GRID_GAP$1;
+		entry.box.style.width = `${w}px`;
+		entry.box.style.height = `${h}px`;
+	}
+	_updatePositions() {
+		const rect = this._card().getBoundingClientRect();
+		const { x: tx, y: ty, k } = this._transform;
+		const placed = [];
+		for (const entry of this.boxes.values()) {
+			if (entry.docked || entry.stepKey !== this._stepKey) continue;
+			const w = entry.box.offsetWidth;
+			const h = entry.box.offsetHeight;
+			let left = entry.graphX * k + tx;
+			let top = entry.graphY * k + ty;
+			left = Math.max(4, Math.min(left, rect.width - w - 4));
+			top = Math.max(4, Math.min(top, rect.height - h - 4));
+			for (let attempt = 0; attempt < 4; attempt++) {
+				let collision = false;
+				for (const p of placed) if (left < p.right && left + w > p.left && top < p.bottom && top + h > p.top) {
+					collision = true;
+					top = p.bottom + 4;
+					if (top + h > rect.height - 4) {
+						top = 4;
+						left = p.right + 4;
+					}
+					break;
+				}
+				if (!collision) break;
+				left = Math.max(4, Math.min(left, rect.width - w - 4));
+				top = Math.max(4, Math.min(top, rect.height - h - 4));
+			}
+			placed.push({
+				left,
+				top,
+				right: left + w,
+				bottom: top + h
+			});
+			entry.box.style.left = `${left}px`;
+			entry.box.style.top = `${top}px`;
+		}
+	}
+	openProof(nodeId, anchorEl, payload, prebaked, opts = {}) {
+		if (this._destroyed) return;
+		const dedupKey = `${this._stepKey}|${nodeId}`;
+		const existingId = this._byKey.get(dedupKey);
+		if (existingId && this.boxes.has(existingId)) {
+			const e = this.boxes.get(existingId);
+			e.box.style.zIndex = String(++this._z);
+			if (e.state === "error") {
+				if (prebaked) this._mountPrebaked(e, payload, prebaked);
+				else this._runDerivation(e, payload);
+			}
+			if (opts.dock && !e.docked) this._dock(e);
+			return;
+		}
+		const card = this._card();
+		const box = document.createElement("div");
+		box.className = "sgc-chart-box sgp-proof-box";
+		box.dataset.dockOrder = String(nextDockSeq());
+		const header = document.createElement("div");
+		header.className = "sgc-chart-header";
+		const titleEl = document.createElement("span");
+		titleEl.className = "sgc-chart-title";
+		titleEl.textContent = "Derivation";
+		const controls = document.createElement("div");
+		controls.className = "sgc-chart-controls";
+		const dockBtn = document.createElement("button");
+		dockBtn.className = "sgc-btn sgc-pin-btn";
+		dockBtn.type = "button";
+		dockBtn.title = "Pin to overlay";
+		dockBtn.innerHTML = "&#x1F4CC;";
+		const closeBtn = document.createElement("button");
+		closeBtn.className = "sgc-btn sgc-close-btn";
+		closeBtn.type = "button";
+		closeBtn.title = "Close";
+		closeBtn.textContent = "×";
+		controls.append(dockBtn, closeBtn);
+		header.append(titleEl, controls);
+		const body = document.createElement("div");
+		body.className = "sgp-body";
+		box.append(header, body);
+		card.appendChild(box);
+		const entry = {
+			boxId: `proof_${++this._seq}`,
+			nodeId,
+			stepKey: this._stepKey,
+			box,
+			body,
+			titleEl,
+			header,
+			dockBtn,
+			paWrap: null,
+			colSpan: Math.max(2, Math.min(GRID_COLS$1, opts.colSpan || DEFAULT_COLSPAN)),
+			rowSpan: Math.max(2, Math.min(GRID_ROWS$1, opts.rowSpan || DEFAULT_ROWSPAN)),
+			startStep: Number.isFinite(opts.step) ? opts.step : void 0,
+			graphX: 0,
+			graphY: 0,
+			pinned: false,
+			docked: false,
+			state: "loading",
+			animator: null
+		};
+		this._applyGridSize(entry);
+		const cardRect = card.getBoundingClientRect();
+		let left = 4, top = 4;
+		if (anchorEl) {
+			const r = anchorEl.getBoundingClientRect();
+			left = r.right - cardRect.left + 8;
+			top = r.top - cardRect.top;
+		}
+		const w = box.offsetWidth || 300;
+		const h = box.offsetHeight || 200;
+		left = Math.max(4, Math.min(left, cardRect.width - w - 4));
+		top = Math.max(4, Math.min(top, cardRect.height - h - 4));
+		box.style.position = "absolute";
+		box.style.left = `${left}px`;
+		box.style.top = `${top}px`;
+		box.style.zIndex = String(++this._z);
+		const { x: tx, y: ty, k } = this._transform;
+		entry.graphX = (left - tx) / k;
+		entry.graphY = (top - ty) / k;
+		this.boxes.set(entry.boxId, entry);
+		this._byKey.set(dedupKey, entry.boxId);
+		closeBtn.addEventListener("click", () => this.closeBox(entry.boxId));
+		dockBtn.addEventListener("click", () => this._toggleDock(entry.boxId));
+		this._makeDraggable(entry, header);
+		this._addResizeHandle(entry);
+		if (prebaked) this._mountPrebaked(entry, payload, prebaked);
+		else this._runDerivation(entry, payload);
+		if (opts.dock) this._dock(entry);
+		this._updatePositions();
+	}
+	_mountPrebaked(entry, payload, data) {
+		entry.payload = payload;
+		if (data && data.title) this._renderInlineMath(entry.titleEl, data.title);
+		this._mountAnimator(entry, data);
+		entry.state = "ready";
+	}
+	async _runDerivation(entry, payload) {
+		entry.payload = payload;
+		if (!payload || !payload.target_latex || !String(payload.target_latex).trim()) {
+			entry.state = "error";
+			this._renderError(entry, /* @__PURE__ */ new Error("This node has no expression to derive."));
+			return;
+		}
+		const key = _cacheKey$1(payload);
+		const cached = _DERIVE_CACHE.get(key);
+		if (cached) {
+			if (cached.title) this._renderInlineMath(entry.titleEl, cached.title);
+			this._mountAnimator(entry, cached);
+			entry.state = "ready";
+			return;
+		}
+		entry.state = "loading";
+		this._renderLoading(entry, payload);
+		const pill = this._showPill();
+		try {
+			const data = await invokeExpert("proof_animation", payload, { timeoutMs: DERIVE_TIMEOUT_MS });
+			if (this._destroyed || !this.boxes.has(entry.boxId)) return;
+			_DERIVE_CACHE.set(key, data);
+			if (data && data.title) this._renderInlineMath(entry.titleEl, data.title);
+			this._mountAnimator(entry, data);
+			entry.state = "ready";
+		} catch (err) {
+			if (this._destroyed || !this.boxes.has(entry.boxId)) return;
+			entry.state = "error";
+			this._renderError(entry, err, payload);
+		} finally {
+			this._removePill(pill);
+		}
+	}
+	_mountAnimator(entry, data) {
+		entry.body.innerHTML = "";
+		entry.paWrap = null;
+		entry.data = data;
+		if (!data || !Array.isArray(data.steps) || data.steps.length === 0) {
+			this._renderError(entry, /* @__PURE__ */ new Error("The derivation produced no steps."));
+			return;
+		}
+		const paWrap = document.createElement("div");
+		paWrap.className = "sgp-pa";
+		entry.body.appendChild(paWrap);
+		entry.paWrap = paWrap;
+		try {
+			entry.animator = new ProofAnimator(paWrap, data, {
+				katex: this.katex || void 0,
+				aiAskButton: makeAiAskButton,
+				deriveButton: makeDeriveButton,
+				onDerive: (p, anchorEl) => this._deriveFromAnimator(entry, p, anchorEl),
+				fitHeight: true,
+				startStep: entry.startStep,
+				liveTerms: true,
+				onTermHover: (chain, _el) => this._onTermHover(chain),
+				onTermClick: (chain, _el, ev) => this._onTermClick(chain, ev),
+				enableExplore: true,
+				onExplore: ({ message }) => {
+					try {
+						openChatPanel();
+					} catch (e) {}
+					if (typeof window !== "undefined" && typeof window.sendChatMessage === "function") window.sendChatMessage(message);
+				},
+				enableTermAsk: true,
+				onTermAsk: ({ message }) => {
+					try {
+						openChatPanel();
+					} catch (e) {}
+					if (typeof window !== "undefined" && typeof window.sendChatMessage === "function") window.sendChatMessage(message);
+				},
+				onBuildTermAskMessage: (focus) => this._buildTermAskMessage(entry, focus),
+				onFunctionAnalysis: ({ latex }) => {
+					const g = typeof window !== "undefined" && window.__algebenchGraph;
+					if (g && typeof g.openFunctionAnalysis === "function") g.openFunctionAnalysis({ latex });
+				},
+				onAfterRender: () => this._refreshTermClasses(entry),
+				onTermBackgroundClick: () => this._deselectAll()
+			});
+		} catch (e) {
+			entry.paWrap = null;
+			this._renderError(entry, e);
+			return;
+		}
+		this._updatePositions();
+	}
+	_deriveFromAnimator(parentEntry, payload, anchorEl) {
+		if (this._destroyed || !payload || !payload.target_latex) return;
+		if (!payload.context && parentEntry && parentEntry.payload && parentEntry.payload.context) payload = {
+			...payload,
+			context: parentEntry.payload.context
+		};
+		const key = String(payload.target_latex).replace(/\s+/g, "");
+		const parentId = parentEntry ? parentEntry.nodeId : "anim";
+		this.openProof(`${parentId}::sub::${key}`, anchorEl, payload);
+	}
+	_apprKey(text) {
+		const k = (text || "").replace(/[\s\u200B-\u200F\u2060\uFEFF]/g, "");
+		return !k || /^[\d.,/+\-]+$/.test(k) ? "" : k;
+	}
+	_resolveChain(chain) {
+		const r = this._renderer;
+		if (!r || r._destroyed || typeof r.resolveTermNodeId !== "function") return null;
+		if (this._apprCacheGraph !== r._graph) {
+			this._apprCache = /* @__PURE__ */ new Map();
+			this._apprCacheGraph = r._graph;
+		}
+		const present = (id) => id && typeof r.getNode === "function" && r.getNode(id) ? id : null;
+		for (const c of chain || []) {
+			const k = this._apprKey(c.text);
+			if (k && this._apprCache.has(k)) {
+				const id = present(this._apprCache.get(k));
+				if (id) return id;
+			}
+		}
+		const isOpGlyph = (id) => /__(?:op\d*|exp|one|m\d+)$/.test(id || "");
+		for (const c of chain || []) {
+			const id = r.resolveTermNodeId(c.id, c.text);
+			if (id) {
+				const k = this._apprKey(c.text);
+				if (k && !isOpGlyph(c.id)) this._apprCache.set(k, id);
+				return id;
+			}
+		}
+		return null;
+	}
+	_onTermHover(chain) {
+		const r = this._renderer;
+		const id = r && !r._destroyed ? this._resolveChain(chain) : null;
+		this._setHoverNode(id);
+	}
+	_onTermClick(chain, ev) {
+		const r = this._renderer;
+		const additive = !!(ev && ev.additive);
+		const id = r && !r._destroyed && typeof r.selectNodeById === "function" ? this._resolveChain(chain) : null;
+		if (id) {
+			r.selectNodeById(id, { additive });
+			return;
+		}
+		const key = this._apprKey(chain && chain[0] && chain[0].text || "");
+		if (!key) return;
+		if (additive) {
+			if (this._selectedTermKeys.has(key)) this._selectedTermKeys.delete(key);
+			else this._selectedTermKeys.add(key);
+			this._applyAllBoxes();
+		} else {
+			this._deselectAll();
+			this._selectedTermKeys = /* @__PURE__ */ new Set([key]);
+			this._applyAllBoxes();
+		}
+	}
+	/** The expression element of a box, or null. */
+	_termExpr(entry) {
+		if (!entry || !entry.box) return null;
+		return entry.box.querySelector(".pa-stage .pa-line-current > .pa-expr") || entry.box.querySelector(".pa-stage > .pa-expr");
+	}
+	/** Resolve ONE term element's data-n to a scene-graph node id (cached by
+	*  appearance for stability across steps), or null. */
+	_resolveTermEl(el) {
+		const r = this._renderer;
+		if (!r || r._destroyed || typeof r.resolveTermNodeId !== "function") return null;
+		const text = el.textContent || "";
+		const k = this._apprKey(text);
+		if (k && this._apprCache.has(k)) {
+			const cid = this._apprCache.get(k);
+			if (cid && typeof r.getNode === "function" && r.getNode(cid)) return cid;
+		}
+		const nid = r.resolveTermNodeId(el.getAttribute("data-n"), text);
+		if (nid && k) this._apprCache.set(k, nid);
+		return nid;
+	}
+	/** (Re)build a box's element → {nodeId, key} map — call after each (re)render,
+	*  since a morph replaces the term elements. `key` is the appearance key, used
+	*  to select terms that have NO scene-graph node (off-graph proof symbols). */
+	_buildTermNodeMap(entry) {
+		const r = this._renderer;
+		if (r && this._apprCacheGraph !== r._graph) {
+			this._apprCache = /* @__PURE__ */ new Map();
+			this._apprCacheGraph = r._graph;
+		}
+		const map = /* @__PURE__ */ new Map();
+		const expr = this._termExpr(entry);
+		if (expr) for (const el of expr.querySelectorAll("[data-n]")) {
+			const nid = this._resolveTermEl(el);
+			const key = this._apprKey(el.textContent || "");
+			if (nid || key) map.set(el, {
+				nid,
+				key
+			});
+		}
+		entry._termNodes = map;
+		return map;
+	}
+	/** Apply the shared hover/selection state as term classes for one box. */
+	_applyTermClasses(entry) {
+		const map = entry._termNodes || this._buildTermNodeMap(entry);
+		for (const [el, info] of map) {
+			const { nid, key } = info;
+			const selected = nid && this._selectedNodeIds.has(nid) || key && this._selectedTermKeys.has(key);
+			el.classList.toggle("pa-term-selected", !!selected);
+			el.classList.toggle("pa-term-linked", !selected && !!nid && nid === this._hoverNodeId);
+		}
+	}
+	/** After a (re)render: rebuild the map, then re-apply (the morph wiped classes). */
+	_refreshTermClasses(entry) {
+		this._buildTermNodeMap(entry);
+		this._applyTermClasses(entry);
+	}
+	_applyAllBoxes() {
+		for (const entry of this.boxes.values()) this._applyTermClasses(entry);
+	}
+	_buildTermAskMessage(entry, focus) {
+		const r = this._renderer;
+		const graph = r && r._graph;
+		const getNode = (id) => r && typeof r.getNode === "function" ? r.getNode(id) : graph && Array.isArray(graph.nodes) ? graph.nodes.find((n) => n.id === id) : null;
+		const title = entry && entry.data && entry.data.title ? ` "${entry.data.title}"` : "";
+		const focusNid = focus && focus.chain ? this._resolveChain(focus.chain) : null;
+		const focusNode = focusNid ? getNode(focusNid) : null;
+		const focusLabel = focusNode ? focusNode.label || focusNode.id : focus && focus.text || "";
+		const focusKey = focus ? this._apprKey(focus.text || "") : "";
+		const ctxNodeIds = [...this._selectedNodeIds].filter((id) => id !== focusNid);
+		const ctxTermKeys = [...this._selectedTermKeys].filter((k) => k !== focusKey);
+		const ctx = [];
+		for (const id of ctxNodeIds) {
+			const n = getNode(id);
+			if (n) {
+				let line = `- ${n.label || n.id}`;
+				if (n.type) line += ` (${n.type})`;
+				if (n.description) line += ` — ${n.description}`;
+				ctx.push(line);
+			} else ctx.push(`- ${id}`);
+		}
+		for (const key of ctxTermKeys) ctx.push(`- "${key}"`);
+		if (!focusLabel && !ctx.length) return "";
+		let head = `In the derivation${title}, explain the term "${focusLabel}"`;
+		if (focusNode && focusNode.description) head += ` (${focusNode.description})`;
+		if (!ctx.length) return head + " — what it represents and its role here.";
+		return head + " and how it relates to:\n" + ctx.join("\n");
+	}
+	/** Shared hover node (set by a term hover OR a graph-node hover). Lights the
+	*  node on the graph and the matching term(s) in every box. */
+	_setHoverNode(nodeId) {
+		this._hoverNodeId = nodeId || null;
+		const r = this._renderer;
+		if (r && !r._destroyed && typeof r.highlightNodeById === "function") r.highlightNodeById(this._hoverNodeId);
+		this._applyAllBoxes();
+	}
+	/** Graph node hovered (graph-view → here). */
+	highlightTermsForNode(nodeId) {
+		this._setHoverNode(nodeId);
+	}
+	/** The graph's selection changed (graph-view → here, after any node/term click).
+	*  Mirror it onto the terms so selected terms are gold everywhere. */
+	syncSelectionFromGraph(selectedIds, additive) {
+		this._selectedNodeIds = new Set(selectedIds || []);
+		if (!additive || this._selectedNodeIds.size === 0) this._selectedTermKeys.clear();
+		this._applyAllBoxes();
+	}
+	/** A click on empty space in a proof box — deselect everything: the local
+	*  off-graph term selection AND (via the host) the graph selection + info panel
+	*  (which calls back through syncSelectionFromGraph([]) to re-apply). */
+	_deselectAll() {
+		this._selectedTermKeys.clear();
+		if (this._onBackgroundDeselect) this._onBackgroundDeselect();
+		else this._applyAllBoxes();
+	}
+	_renderLoading(entry, payload) {
+		entry.paWrap = null;
+		entry.body.innerHTML = "";
+		const wrap = document.createElement("div");
+		wrap.className = "sgp-status";
+		wrap.innerHTML = "<span class=\"sgp-dots\"><span></span><span></span><span></span></span>";
+		const label = document.createElement("span");
+		label.className = "sgp-status-label";
+		const target = payload && payload.target_latex;
+		if (target && String(target).trim()) {
+			label.appendChild(document.createTextNode("Deriving "));
+			const m = document.createElement("span");
+			try {
+				this.katex.render(String(target), m, {
+					throwOnError: false,
+					displayMode: false
+				});
+			} catch (_e) {
+				m.textContent = String(target);
+			}
+			label.appendChild(m);
+			label.appendChild(document.createTextNode("…"));
+		} else label.textContent = "Deriving proof…";
+		wrap.appendChild(label);
+		entry.body.appendChild(wrap);
+	}
+	_renderError(entry, err, payload) {
+		entry.paWrap = null;
+		const msg = (err ? err.message : void 0) || "Derivation failed.";
+		entry.body.innerHTML = "";
+		const wrap = document.createElement("div");
+		wrap.className = "sgp-error";
+		const m = document.createElement("div");
+		m.className = "sgp-error-msg";
+		this._renderInlineMath(m, msg);
+		wrap.appendChild(m);
+		if (payload) {
+			const retry = document.createElement("button");
+			retry.className = "sgp-retry";
+			retry.type = "button";
+			retry.textContent = "Retry";
+			retry.addEventListener("click", () => this._runDerivation(entry, payload));
+			wrap.appendChild(retry);
+		}
+		entry.body.appendChild(wrap);
+	}
+	closeBox(boxId) {
+		const entry = this.boxes.get(boxId);
+		if (!entry) return;
+		try {
+			entry.animator && entry.animator.destroy && entry.animator.destroy();
+		} catch (_e) {}
+		if (entry.box.parentNode) entry.box.parentNode.removeChild(entry.box);
+		this.boxes.delete(boxId);
+		const k = `${entry.stepKey}|${entry.nodeId}`;
+		if (this._byKey.get(k) === boxId) this._byKey.delete(k);
+	}
+	_makeDraggable(entry, handle) {
+		let startX = 0, startY = 0, baseLeft = 0, baseTop = 0;
+		const onMove = (ev) => {
+			const card = this._card().getBoundingClientRect();
+			let left = baseLeft + (ev.clientX - startX);
+			let top = baseTop + (ev.clientY - startY);
+			left = Math.max(4, Math.min(left, card.width - entry.box.offsetWidth - 4));
+			top = Math.max(4, Math.min(top, card.height - entry.box.offsetHeight - 4));
+			entry.box.style.left = `${left}px`;
+			entry.box.style.top = `${top}px`;
+		};
+		const onUp = () => {
+			const { x: tx, y: ty, k } = this._transform;
+			entry.graphX = (parseFloat(entry.box.style.left) - tx) / k;
+			entry.graphY = (parseFloat(entry.box.style.top) - ty) / k;
+			window.removeEventListener("pointermove", onMove);
+			window.removeEventListener("pointerup", onUp);
+		};
+		handle.addEventListener("pointerdown", (ev) => {
+			if (entry.docked) return;
+			if (ev.target.closest("button")) return;
+			ev.preventDefault();
+			entry.box.style.zIndex = String(++this._z);
+			startX = ev.clientX;
+			startY = ev.clientY;
+			baseLeft = parseFloat(entry.box.style.left) || 0;
+			baseTop = parseFloat(entry.box.style.top) || 0;
+			window.addEventListener("pointermove", onMove);
+			window.addEventListener("pointerup", onUp);
+		});
+	}
+	_addResizeHandle(entry) {
+		const handle = document.createElement("div");
+		handle.className = "sgc-resize-handle";
+		handle.title = "Resize";
+		entry.box.appendChild(handle);
+		let startX = 0, startY = 0, startCol = 0, startRow = 0;
+		const onMove = (ev) => {
+			const step = this._getGridSteps();
+			const unitW = step.w + GRID_GAP$1;
+			const unitH = step.h + GRID_GAP$1;
+			const col = Math.max(2, Math.min(GRID_COLS$1, startCol + Math.round((ev.clientX - startX) / unitW)));
+			const row = Math.max(2, Math.min(GRID_ROWS$1, startRow + Math.round((ev.clientY - startY) / unitH)));
+			if (col !== entry.colSpan || row !== entry.rowSpan) {
+				entry.colSpan = col;
+				entry.rowSpan = row;
+				this._applyGridSize(entry);
+				if (!entry.docked) this._updatePositions();
+			}
+		};
+		const onUp = () => {
+			window.removeEventListener("pointermove", onMove);
+			window.removeEventListener("pointerup", onUp);
+		};
+		handle.addEventListener("pointerdown", (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			entry.box.style.zIndex = String(++this._z);
+			startX = ev.clientX;
+			startY = ev.clientY;
+			startCol = entry.colSpan;
+			startRow = entry.rowSpan;
+			window.addEventListener("pointermove", onMove);
+			window.addEventListener("pointerup", onUp);
+		});
+	}
+	_sharedPinnedPanel() {
+		const card = this._card();
+		let panel = card.querySelector(".sgc-pinned-panel");
+		if (!panel) {
+			panel = document.createElement("div");
+			panel.className = "sgc-pinned-panel";
+			card.appendChild(panel);
+		}
+		return panel;
+	}
+	_toggleDock(boxId) {
+		const entry = this.boxes.get(boxId);
+		if (!entry) return;
+		entry.docked ? this._undock(entry) : this._dock(entry);
+	}
+	_dock(entry) {
+		entry.docked = true;
+		entry.box.classList.add("sgc-pinned");
+		entry.box.style.position = "";
+		entry.box.style.left = "";
+		entry.box.style.top = "";
+		entry.box.style.zIndex = "";
+		this._sharedPinnedPanel().appendChild(entry.box);
+		this._applyGridSize(entry);
+		if (entry.dockBtn) {
+			entry.dockBtn.classList.add("sgc-pin-active");
+			entry.dockBtn.title = "Unpin from overlay";
+		}
+	}
+	_undock(entry) {
+		entry.docked = false;
+		entry.box.classList.remove("sgc-pinned");
+		this._card().appendChild(entry.box);
+		entry.box.style.position = "absolute";
+		entry.box.style.zIndex = String(++this._z);
+		this._applyGridSize(entry);
+		if (entry.dockBtn) {
+			entry.dockBtn.classList.remove("sgc-pin-active");
+			entry.dockBtn.title = "Pin to overlay";
+		}
+		this._updatePositions();
+	}
+	_renderInlineMath(el, text) {
+		el.innerHTML = "";
+		if (!text) {
+			el.textContent = "Derivation";
+			return;
+		}
+		for (const part of String(text).split(/(\$[^$]+\$)/g)) if (part.length > 1 && part.startsWith("$") && part.endsWith("$") && this.katex) {
+			const span = document.createElement("span");
+			try {
+				this.katex.render(part.slice(1, -1), span, {
+					throwOnError: false,
+					displayMode: false
+				});
+			} catch (_e) {
+				span.textContent = part;
+			}
+			el.appendChild(span);
+		} else if (part) el.appendChild(document.createTextNode(part));
+	}
+	_showPill() {
+		const vp = document.getElementById("graph-viewport");
+		if (!vp) return null;
+		let stack = vp.querySelector(".graph-enrich-indicator-stack");
+		if (!stack) {
+			stack = document.createElement("div");
+			stack.className = "graph-enrich-indicator-stack";
+			vp.appendChild(stack);
+		}
+		const el = document.createElement("div");
+		el.className = "sgp-derive-indicator";
+		el.setAttribute("role", "status");
+		el.innerHTML = "<span class=\"gei-dots\"><span></span><span></span><span></span></span><span class=\"gei-text\">Deriving proof…</span>";
+		stack.appendChild(el);
+		document.dispatchEvent(new CustomEvent("sgc:legend-change"));
+		return el;
+	}
+	_removePill(pill) {
+		if (pill && pill.parentNode) {
+			pill.parentNode.removeChild(pill);
+			document.dispatchEvent(new CustomEvent("sgc:legend-change"));
+		}
+	}
+	destroy() {
+		this._destroyed = true;
+		if (this._rafId) {
+			cancelAnimationFrame(this._rafId);
+			this._rafId = null;
+		}
+		if (this._resizeObserver) {
+			try {
+				this._resizeObserver.disconnect();
+			} catch (_e) {}
+			this._resizeObserver = null;
+		}
+		for (const boxId of Array.from(this.boxes.keys())) this.closeBox(boxId);
+	}
+};
+// src/proof-animation/derive-payload.ts
+var derivePayloadState = state;
+function buildEnrichContext(step) {
+	const lesson = derivePayloadState.lessonSpec || null;
+	const entry = derivePayloadState.proofSpec && derivePayloadState.proofSpec[derivePayloadState.proofActiveIndex];
+	if (!lesson && !entry) return null;
+	const scene = lesson && lesson.scenes && entry ? lesson.scenes[entry.sceneIndex] : null;
+	const proof = entry && entry.proof || null;
+	const ctx = {};
+	if (lesson) {
+		if (lesson.title) ctx.lessonTitle = lesson.title;
+		if (lesson.description) ctx.lessonDescription = lesson.description;
+	}
+	if (scene) {
+		if (scene.title) ctx.sceneTitle = scene.title;
+		if (scene.description) ctx.sceneDescription = scene.description;
+	}
+	if (proof) {
+		if (proof.title) ctx.proofTitle = proof.title;
+		if (proof.goal) ctx.proofGoal = proof.goal;
+		if (proof.technique) ctx.proofTechnique = proof.technique;
+	}
+	if (step) {
+		if (step.label) ctx.stepLabel = step.label;
+		if (step.math) ctx.stepMath = step.math;
+		if (step.justification) ctx.stepJustification = step.justification;
+		if (step.explanation) ctx.stepExplanation = step.explanation;
+	}
+	return Object.keys(ctx).length ? ctx : null;
+}
+/** Givens for a proof — its `type: 'given'` steps as `{math, label}`. */
+function _proofGivens(proof) {
+	return (proof.steps || []).filter((s) => s && s.type === "given" && s.math).map((s) => ({
+		math: stripHtmlMacros(s.math),
+		label: s.label || null
+	})).filter((g) => g.math);
+}
+/**
+* Choose the START expression for deriving proof step `index`, preferring the
+* previous step whenever possible (issue #382):
+*   1. the previous step's `math` (index-1) — the common case,
+*   2. else a proof given that isn't equal to the target,
+*   3. else the proof goal (if usable),
+* always avoiding a start equal to the target. Returns the START LaTeX, or
+* null to let the expert infer one.
+*/
+function _chooseStartLatex(proof, index, target, givens) {
+	const steps = proof.steps || [];
+	const tnorm = normLatex(target);
+	const usable = (m) => {
+		const s = stripHtmlMacros(m);
+		return s && s.trim() && normLatex(s) !== tnorm ? s : null;
+	};
+	if (index > 0 && steps[index - 1]) {
+		const prev = usable(steps[index - 1].math);
+		if (prev) return prev;
+	}
+	const given = givens.find((g) => normLatex(g.math) !== tnorm);
+	if (given) return given.math;
+	if (proof.goal) {
+		const goal = usable(proof.goal);
+		if (goal) return goal;
+	}
+	return null;
+}
+/**
+* Describe WHERE deriving proof step `index` starts from — `'previous step'`,
+* `'givens'`, `'goal'`, or `'inferred'` (no usable start; the expert infers one).
+* Returns null when the step has no derivable expression. Used to word the
+* proof-card Derive button's tooltip so the learner knows what it will do.
+*/
+function describeDeriveStart(proof, index) {
+	if (!proof || !Array.isArray(proof.steps)) return null;
+	const step = proof.steps[index];
+	if (!step) return null;
+	const target = stripHtmlMacros(step.math || "").trim();
+	if (!target) return null;
+	const givens = _proofGivens(proof);
+	const start = _chooseStartLatex(proof, index, target, givens);
+	if (!start) return "inferred";
+	const sn = normLatex(start);
+	if (index > 0 && proof.steps[index - 1] && normLatex(stripHtmlMacros(proof.steps[index - 1].math || "")) === sn) return "previous step";
+	if (givens.some((g) => normLatex(g.math) === sn)) return "givens";
+	if (proof.goal && normLatex(stripHtmlMacros(proof.goal)) === sn) return "goal";
+	return "previous step";
+}
+/**
+* Build the full `proof_animation` derive payload for proof step `index`.
+* Mirrors the graph-node payload but anchors on a proof step: target = the
+* step's `math`, start preferring the previous step, plus givens, goal, title,
+* domain, ALL previous steps, lesson/scene/proof context, and an intent hint.
+* Returns null when the step has no derivable expression.
+*/
+function buildProofStepDerivePayload(proof, index, opts = {}) {
+	if (!proof || !Array.isArray(proof.steps)) return null;
+	const step = proof.steps[index];
+	if (!step) return null;
+	const target = stripHtmlMacros(step.math || "").trim();
+	if (!target) return null;
+	const payload = { target_latex: target };
+	const domain = opts.domain || proof.domain || proof.meta && proof.meta.domain;
+	if (domain) payload.domain = domain;
+	if (proof.title) payload.title = stripHtmlMacros(proof.title);
+	if (proof.goal) payload.goal = stripHtmlMacros(proof.goal);
+	const givens = _proofGivens(proof);
+	if (givens.length) payload.givens = givens;
+	const start = _chooseStartLatex(proof, index, target, givens);
+	if (start) payload.start_latex = start;
+	const prior = proof.steps.slice(0, index).map((s, i) => ({
+		step: i + 1,
+		label: s.label || null,
+		math: stripHtmlMacros(s.math || "")
+	})).filter((s) => s.math && s.math.trim());
+	if (prior.length) payload.previous_steps = prior;
+	const ctx = buildEnrichContext(step);
+	if (ctx) payload.context = ctx;
+	const intent = (step.label || step.justification || "").trim();
+	if (intent) payload.intent = intent;
+	return payload;
+}
+// src/proof-sync.ts
+function matchesSceneStep(entry, target, sceneIndex, stepIndex) {
+	if (target == null) return false;
+	if (typeof target === "string" && target.includes(":")) {
+		const [sceneToken, stepToken] = target.split(":");
+		const targetScene = Number(sceneToken);
+		const targetStep = Number(stepToken);
+		return !Number.isNaN(targetScene) && !Number.isNaN(targetStep) && targetScene === sceneIndex && targetStep === stepIndex;
+	}
+	const targetStep = Number(target);
+	return !Number.isNaN(targetStep) && entry.sceneIndex != null && entry.sceneIndex === sceneIndex && targetStep === stepIndex;
+}
+/**
+* Can the learner see this proof at this position? The same question
+* `_isProofInContext` asks in proof.ts, asked here because the sync matcher
+* gets the WHOLE spec: without it a proof declared on a later step could be
+* matched and switched to before the learner has reached it.
+*
+* An entry with no `level` is not judged -- the field is optional on this
+* interface, and a caller that does not supply it (a test fixture, an expert's
+* proof arriving unvalidated) should keep the old behaviour rather than have
+* every one of its proofs silently filtered out.
+*/
+function isEntryVisible(entry, sceneIndex, stepIndex) {
+	if (entry.level == null) return true;
+	if (entry.level === "file") return true;
+	if (entry.level === "scene") return entry.sceneIndex === sceneIndex;
+	if (entry.level === "step") return entry.sceneIndex === sceneIndex && (entry.stepIndex ?? 0) <= stepIndex;
+	return false;
+}
+/** Find the proof position linked to a scene step, preferring the active proof. */
+function findProofSceneStepMatch(entries, activeProofIndex, sceneIndex, stepIndex) {
+	const orderedIndexes = entries.map((_, index) => index).filter((index) => isEntryVisible(entries[index], sceneIndex, stepIndex));
+	const activePos = orderedIndexes.indexOf(activeProofIndex);
+	if (activePos > 0) {
+		orderedIndexes.splice(activePos, 1);
+		orderedIndexes.unshift(activeProofIndex);
+	}
+	for (const proofIndex of orderedIndexes) {
+		const matchedStep = (entries[proofIndex].proof.steps || []).findIndex((step) => matchesSceneStep(entries[proofIndex], step.sceneStep, sceneIndex, stepIndex));
+		if (matchedStep >= 0) return {
+			proofIndex,
+			stepIndex: matchedStep
+		};
+	}
+	for (const proofIndex of orderedIndexes) if (matchesSceneStep(entries[proofIndex], entries[proofIndex].proof.sceneStep, sceneIndex, stepIndex)) return {
+		proofIndex,
+		stepIndex: -1
+	};
+	return null;
+}
+// src/proof.ts
+var proofState = state;
+var proofTechniques = {
+	direct: "Direct Proof",
+	contradiction: "Proof by Contradiction",
+	contrapositive: "Proof by Contrapositive",
+	cases: "Proof by Cases",
+	induction: "Mathematical Induction",
+	strongInduction: "Strong Induction",
+	wellOrdering: "Well-Ordering Principle",
+	construction: "Proof by Construction",
+	nonConstructive: "Non-constructive Proof",
+	counterexample: "Counterexample (Disproof)",
+	exhaustion: "Proof by Exhaustion",
+	equivalence: "Proof by Equivalence (↔)",
+	invariant: "Proof by Invariant",
+	probabilistic: "Probabilistic Method",
+	existence: "Existence Proof",
+	uniqueness: "Uniqueness Proof"
+};
+/** Sanitize a string for use as a CSS class name token. */
+function sanitizeClassName(s) {
+	if (typeof s !== "string") return "";
+	return s.replace(/[^a-zA-Z0-9_-]/g, "");
+}
+/** Return an HTML badge string for a proof technique, or '' if none. */
+function techniqueBadgeHTML(proof) {
+	const t = proof && proof.technique;
+	if (typeof t !== "string" || !t || t === "derivation") return "";
+	const safeClass = sanitizeClassName(t);
+	const label = proofTechniques[t] || escapeHtml$2(t.charAt(0).toUpperCase() + t.slice(1));
+	const hint = proof.techniqueHint;
+	return `<span class="proof-technique-badge technique-${safeClass}"${hint ? ` title="${escapeHtml$2(hint)}"` : ""}>${label}</span>`;
+}
+/** Normalize a proof field (single object or array) into an array. */
+function normalizeProofs(proofField) {
+	if (proofField == null) return [];
+	return Array.isArray(proofField) ? proofField : [proofField];
+}
+function collectAllProofs(lessonSpec) {
+	const all = [];
+	if (!lessonSpec) return all;
+	for (const p of normalizeProofs(lessonSpec.proof)) all.push({
+		level: "file",
+		proof: p
+	});
+	const hasScenes = Array.isArray(lessonSpec.scenes) && lessonSpec.scenes.length > 0;
+	const scenes = hasScenes ? lessonSpec.scenes : [lessonSpec];
+	const bareFallback = !hasScenes;
+	scenes.forEach((scene, si) => {
+		const sceneIndex = bareFallback ? -1 : si;
+		if (!bareFallback) for (const p of normalizeProofs(scene.proof)) all.push({
+			level: "scene",
+			sceneIndex,
+			proof: p
+		});
+		if (scene.steps) scene.steps.forEach((step, sti) => {
+			for (const p of normalizeProofs(step.proof)) all.push({
+				level: "step",
+				sceneIndex,
+				stepIndex: sti,
+				proof: p
+			});
+		});
+	});
+	return all;
+}
+/** Check if a proof entry is visible in the current context. */
+function _isProofInContext(entry, sceneIndex, stepIndex) {
+	if (entry.level === "file") return true;
+	if (entry.level === "scene") return entry.sceneIndex === sceneIndex;
+	if (entry.level === "step") return entry.sceneIndex === sceneIndex && entry.stepIndex <= stepIndex;
+	return false;
+}
+/** Pre-render all steps for a proof, returning an array of DOM nodes. */
+function preRenderProofSteps(proof) {
+	if (!proof || !proof.steps) return [];
+	return proof.steps.map((step, i) => {
+		const div = document.createElement("div");
+		div.className = "proof-step";
+		div.dataset.proofStepIndex = String(i);
+		const type = step.type || "step";
+		const typeClass = `type-${sanitizeClassName(type)}`;
+		let contentHtml = `<div class="proof-step-header">
+            <span class="proof-step-number">${i + 1}</span>
+            <span class="proof-step-type ${typeClass}">${escapeHtml$2(type)}</span>
+            <span class="proof-step-label">${renderKaTeX$1(step.label, false)}</span>
+            <span class="proof-step-status"></span>
+        </div>`;
+		if (step.math) contentHtml += `<div class="proof-step-math-row">
+                <div class="proof-step-math">${renderKaTeX$1("$$" + step.math + "$$", true)}</div>
+                <div class="proof-step-actions"></div>
+            </div>`;
+		if (step.justification) contentHtml += `<div class="proof-step-justification">
+                <span class="proof-justification-text">${renderKaTeX$1(step.justification, false)}</span>
+            </div>`;
+		if (step.explanation) contentHtml += `<div class="proof-step-explanation">${renderMarkdown$1(step.explanation)}</div>`;
+		if (step.tags && step.tags.length) contentHtml += `<div class="proof-step-tags">${step.tags.map((t) => `<span class="proof-tag">${escapeHtml$2(t)}</span>`).join("")}</div>`;
+		div.innerHTML = contentHtml;
+		_injectProofAskButtons(div, step, proof);
+		div.addEventListener("click", () => navigateProof$1(i));
+		return div;
+	});
+}
+/** Inject AI ask + Derive buttons into the actions strip of a proof step. */
+function _injectProofAskButtons(stepEl, step, proof) {
+	const actionsEl = stepEl.querySelector(".proof-step-actions");
+	if (!actionsEl) return;
+	const btn = makeAiAskButton("proof-ask-btn", "Explain this step", () => {
+		let msg = `Explain this proof step: "${step.label}"`;
+		if (step.justification) msg += `. Justification: "${step.justification}"`;
+		return _askOnText(proof, stepSections(proof)[Number(stepEl.dataset.proofStepIndex)], msg);
+	});
+	actionsEl.appendChild(btn);
+	if (step.math && step.type !== "given") {
+		const idx = Number(stepEl.dataset.proofStepIndex);
+		const deriveBtn = makeDeriveButton("proof-ask-btn proof-step-derive-btn", _deriveTooltip(proof, idx), () => _onDeriveStep(idx));
+		actionsEl.appendChild(deriveBtn);
+	}
+	actionsEl.appendChild(_proofTextButton(proof, stepSections(proof)[Number(stepEl.dataset.proofStepIndex)]));
+}
+/**
+* A question about the proof is answered on its text: the Code panel opens it at `section`, so that is what a walk-through
+* points at, not the lesson's code. Where the text has to be written first, the panel asks the question when it is there
+* (`handled`), and nothing is asked now.
+*/
+function _askOnText(proof, section, ask) {
+	const event = window.event;
+	if (event?.metaKey || event?.ctrlKey) return ask;
+	const detail = {
+		proof: proofIdOf(proof),
+		section,
+		ask,
+		handled: false
+	};
+	window.dispatchEvent(new CustomEvent("algebench:proofask", { detail }));
+	return detail.handled ? null : ask;
+}
+/** Opens the proof's text (proof-text.ts) in the Code panel, at the lines of one step, or of the goal. */
+function _proofTextButton(proof, section) {
+	const btn = document.createElement("button"), goal = section === GOAL_SECTION;
+	btn.type = "button";
+	btn.className = goal ? "proof-text-btn" : "proof-ask-btn";
+	btn.innerHTML = PROOF_TEXT_ICON + (goal ? "<span>Proof text</span>" : "");
+	btn.title = goal ? "Proof text: this proof in plain words, to read and type along" : "Show this step in the proof text";
+	btn.setAttribute("aria-label", btn.title);
+	btn.addEventListener("click", (event) => {
+		if (goal) event.stopPropagation();
+		const at = btn.getBoundingClientRect();
+		window.dispatchEvent(new CustomEvent("algebench:prooftext", { detail: {
+			proof: proofIdOf(proof),
+			section,
+			from: {
+				x: at.x + at.width / 2,
+				y: at.y + at.height / 2
+			}
+		} }));
+	});
+	return btn;
+}
+var _proofDeriveManager = null;
+/** Stable key for the active proof + step, scoping derivation boxes per step. */
+function _proofStepKey() {
+	if (!proofState.proofSpec || proofState.proofActiveIndex < 0) return null;
+	const entry = proofState.proofSpec[proofState.proofActiveIndex];
+	return `${_proofKey(entry, proofState.proofActiveIndex)}#${proofState.proofStepIndex}`;
+}
+/** Get (or lazily create) the proof-panel derivation manager + its host. */
+function _ensureProofDeriveManager() {
+	if (_proofDeriveManager && !_proofDeriveManager._destroyed) return _proofDeriveManager;
+	const panel = document.getElementById("proof-panel");
+	if (!panel) return null;
+	let host = panel.querySelector("#proof-derive-host");
+	if (!host) {
+		host = document.createElement("div");
+		host.id = "proof-derive-host";
+		panel.appendChild(host);
+	}
+	_proofDeriveManager = new SgProofManager(host);
+	_proofDeriveManager.setCurrentStep(_proofStepKey());
+	return _proofDeriveManager;
+}
+/** Tear down the derivation manager (called on scene change — boxes are scene-scoped). */
+function _destroyProofDeriveManager() {
+	if (_proofDeriveManager) {
+		try {
+			_proofDeriveManager.destroy();
+		} catch (_e) {}
+		_proofDeriveManager = null;
+	}
+	const host = document.getElementById("proof-derive-host");
+	if (host && host.parentNode) host.parentNode.removeChild(host);
+}
+/** Keep the manager's visible boxes in sync with the active proof step. */
+function _syncProofDeriveStep() {
+	if (_proofDeriveManager && !_proofDeriveManager._destroyed) _proofDeriveManager.setCurrentStep(_proofStepKey());
+}
+/** Word the Derive button's tooltip by where the derivation starts, so the
+*  learner knows it fills the gap from the previous line (the common case). */
+function _deriveTooltip(proof, index) {
+	switch (describeDeriveStart(proof, index)) {
+		case "previous step": return "Derive: fill in the steps from the previous line to here";
+		case "givens": return "Derive: fill in the steps from the givens to here";
+		case "goal": return "Derive: fill in the steps from the goal to here";
+		default: return "Derive: fill in the intermediate steps to here";
+	}
+}
+/** Launch a derivation for proof step `index`: animate the micro-steps from a
+*  sensible start (preferring step index-1) to this step's expression.
+*
+*  Docks in the roomy semantic-graph canvas (switching to the Math view) when
+*  the step has a graph; falls back to an in-panel box for the rare graph-less
+*  step so the button always does something. */
+async function _onDeriveStep(index) {
+	const proof = _activeProof$1();
+	if (!proof) return;
+	if (proofState.proofStepIndex !== index) navigateProof$1(index);
+	const payload = buildProofStepDerivePayload(proof, index);
+	if (!payload) return;
+	if (typeof window.algebenchDeriveProofPayload === "function") try {
+		if (await window.algebenchDeriveProofPayload(payload)) return;
+	} catch (e) {
+		console.warn("proof derive → graph view failed:", e);
+	}
+	const mgr = _ensureProofDeriveManager();
+	if (!mgr) return;
+	mgr.setCurrentStep(_proofStepKey());
+	const container = _activeContainer();
+	const anchor = container && container.querySelector(".proof-step.active .proof-step-derive-btn") || null;
+	mgr.openProof(`step:${index}`, anchor, payload);
+}
+/** Render the goal block for a proof. */
+function renderGoalHTML(proof) {
+	if (!proof || !proof.goal) return "";
+	return `<div class="proof-goal">
+        <div class="proof-goal-label">Goal</div>
+        <div class="proof-goal-row">
+            <div class="proof-goal-math">${renderKaTeX$1(proof.goal, false)}</div>
+            <div class="proof-goal-actions"></div>
+        </div>
+    </div>`;
+}
+/** Inject AI ask button into the goal block. */
+function _injectGoalAskButton(container, proof) {
+	if (!proof || !proof.goal) return;
+	const actionsEl = container.querySelector(".proof-goal-actions");
+	if (!actionsEl) return;
+	const btn = makeAiAskButton("proof-ask-btn", "Explain this proof goal", () => _askOnText(proof, GOAL_SECTION, `Explain the goal of this proof: "${proof.title || ""}". Goal: ${proof.goal}`));
+	actionsEl.appendChild(btn);
+	actionsEl.appendChild(_proofTextButton(proof, GOAL_SECTION));
+}
+/** Simple HTML escaper. */
+function escapeHtml$2(s) {
+	if (!s) return "";
+	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+/** Activate highlights for a proof step, deactivate all others. */
+function activateHighlights(stepEl, step) {
+	const panel = document.getElementById("proof-panel");
+	if (panel) panel.querySelectorAll(".hl-active").forEach((el) => el.classList.remove("hl-active"));
+	if (!stepEl || !step || !step.highlights) return;
+	stepEl.querySelectorAll(".proof-hl-annotation").forEach((el) => el.remove());
+	const highlights = step.highlights;
+	for (const [name, spec] of Object.entries(highlights)) stepEl.querySelectorAll(`.hl-${name}`).forEach((el) => {
+		const colorName = spec.color || "cyan";
+		const [r, g, b] = _highlightColorRGB(colorName);
+		el.style.backgroundColor = _hlRGBA(colorName, .22);
+		el.style.setProperty("--hl-r", String(r));
+		el.style.setProperty("--hl-g", String(g));
+		el.style.setProperty("--hl-b", String(b));
+		if (spec.label) el.title = spec.label;
+		if (spec.label) {
+			el.style.cursor = "pointer";
+			el.addEventListener("click", (e) => {
+				e.stopPropagation();
+				_toggleHighlightAnnotation(stepEl, name, spec);
+			});
+		}
+		el.classList.add("hl-active");
+	});
+}
+/** Toggle a highlight annotation label below the math block. */
+function _toggleHighlightAnnotation(stepEl, name, spec) {
+	const existing = stepEl.querySelector(`.proof-hl-annotation[data-hl="${name}"]`);
+	if (existing) {
+		existing.remove();
+		return;
+	}
+	const annotation = document.createElement("div");
+	annotation.className = "proof-hl-annotation";
+	annotation.dataset.hl = name;
+	const colorName = spec.color || "cyan";
+	annotation.style.borderLeftColor = _hlRGBA(colorName, .6);
+	annotation.style.color = _hlRGBA(colorName, .9);
+	const labelHtml = renderKaTeX$1(spec.label);
+	annotation.innerHTML = `<span class="proof-hl-annotation-dot" style="background:${_hlRGBA(colorName, .7)}"></span>${labelHtml}`;
+	annotation.addEventListener("click", (e) => {
+		e.stopPropagation();
+		annotation.remove();
+	});
+	const mathRow = stepEl.querySelector(".proof-step-math-row");
+	if (mathRow && mathRow.nextSibling) mathRow.parentNode.insertBefore(annotation, mathRow.nextSibling);
+	else if (mathRow) mathRow.parentNode.appendChild(annotation);
+	else stepEl.appendChild(annotation);
+}
+function _highlightColorRGB(color) {
+	const colors = {
+		cyan: [
+			0,
+			200,
+			255
+		],
+		yellow: [
+			255,
+			220,
+			50
+		],
+		green: [
+			80,
+			220,
+			120
+		],
+		orange: [
+			255,
+			160,
+			50
+		],
+		magenta: [
+			220,
+			80,
+			255
+		],
+		red: [
+			255,
+			80,
+			80
+		],
+		blue: [
+			80,
+			120,
+			255
+		],
+		pink: [
+			255,
+			120,
+			180
+		],
+		white: [
+			255,
+			255,
+			255
+		],
+		gray: [
+			160,
+			170,
+			185
+		],
+		gold: [
+			255,
+			200,
+			50
+		],
+		silver: [
+			200,
+			210,
+			220
+		],
+		purple: [
+			170,
+			100,
+			220
+		],
+		teal: [
+			60,
+			200,
+			200
+		],
+		lime: [
+			180,
+			230,
+			80
+		]
+	};
+	return colors[color] || colors.cyan;
+}
+/** Build rgba string from color name at a given opacity. */
+function _hlRGBA(color, opacity) {
+	const [r, g, b] = _highlightColorRGB(color);
+	return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+}
+/** Navigate to a specific proof step. -1 = goal overview. */
+function navigateProof$1(index) {
+	const proof = _activeProof$1();
+	if (!proof) return;
+	const steps = proof.steps || [];
+	index = Math.max(-1, Math.min(index, steps.length - 1));
+	proofState.proofStepIndex = index;
+	if (!proofState.proofExpanded) _toggleProofPanel(true);
+	if (!proofState._proofSyncInProgress) showProofSection();
+	const activeSection = document.querySelector(`.proof-section[data-proof-idx="${proofState.proofActiveIndex}"]`);
+	if (activeSection && activeSection.classList.contains("collapsed")) activeSection.classList.remove("collapsed");
+	_saveProofStepToMemory();
+	if (proofState.proofViewMode === "list") _renderList();
+	else _renderSlide();
+	_updateCounter();
+	_updateNavButtons();
+	if (index >= 0 && proofState._proofPreRendered && proofState._proofPreRendered[index]) activateHighlights(proofState._proofPreRendered[index], steps[index]);
+	_syncProofDeriveStep();
+	try {
+		window.dispatchEvent(new CustomEvent("algebench:stepchange", { detail: {
+			proof,
+			proofActiveIndex: proofState.proofActiveIndex,
+			stepIndex: index,
+			sceneIndex: proofState.currentSceneIndex
+		} }));
+	} catch (_) {}
+	try {
+		window.dispatchEvent(new CustomEvent("algebench:proofchange"));
+	} catch (_) {}
+	if (proofState.proofSyncEnabled && !proofState._proofSyncInProgress) {
+		const sceneStep = index >= 0 ? steps[index] && steps[index].sceneStep : proof.sceneStep;
+		if (sceneStep != null) {
+			proofState._proofSyncInProgress = true;
+			try {
+				if (typeof sceneStep === "string" && sceneStep.includes(":")) {
+					const [si, sti] = sceneStep.split(":").map(Number);
+					if (typeof window.navigateTo === "function") window.navigateTo(si, sti);
+				} else if (typeof window.navigateTo === "function") window.navigateTo(proofState.currentSceneIndex, Number(sceneStep));
+			} finally {
+				proofState._proofSyncInProgress = false;
+			}
+		}
+	}
+}
+/** Reverse sync: scene step changed, update proof to match. */
+function syncProofFromSceneStep(stepIdx) {
+	if (!proofState.proofSyncEnabled || proofState._proofSyncInProgress) return;
+	const match = findProofSceneStepMatch(proofState.proofSpec || [], proofState.proofActiveIndex, proofState.currentSceneIndex, stepIdx);
+	if (!match) return;
+	if (match.proofIndex === proofState.proofActiveIndex && match.stepIndex === proofState.proofStepIndex) return;
+	proofState._proofSyncInProgress = true;
+	try {
+		if (match.proofIndex !== proofState.proofActiveIndex) switchActiveProof(match.proofIndex);
+		if (match.stepIndex !== proofState.proofStepIndex) navigateProof$1(match.stepIndex);
+	} finally {
+		proofState._proofSyncInProgress = false;
+	}
+}
+/**
+* Scroll the active proof step into full visibility within its scrollable
+* ancestor (.proof-tab-content).  Priority: show the entire step; if the
+* step is taller than the viewport, show its top edge instead.
+*/
+function _scrollActiveIntoView(container) {
+	const activeEl = container && container.querySelector(".proof-step.active");
+	if (!activeEl) return;
+	let scrollParent = activeEl.parentElement;
+	while (scrollParent && !scrollParent.classList.contains("proof-tab-content")) scrollParent = scrollParent.parentElement;
+	if (!scrollParent) return;
+	const sRect = scrollParent.getBoundingClientRect();
+	const eRect = activeEl.getBoundingClientRect();
+	if (eRect.height > sRect.height) scrollParent.scrollTop += eRect.top - sRect.top;
+	else if (eRect.bottom > sRect.bottom) scrollParent.scrollTop += eRect.bottom - sRect.bottom;
+	else if (eRect.top < sRect.top) scrollParent.scrollTop += eRect.top - sRect.top;
+}
+function _renderSlide() {
+	const container = _activeContainer();
+	if (!container) return;
+	const proof = _activeProof$1();
+	if (!proof) return;
+	const nodes = proofState._proofPreRendered || [];
+	const idx = proofState.proofStepIndex;
+	container.innerHTML = "";
+	nodes.forEach((node, i) => {
+		const clone = node.cloneNode(true);
+		clone.addEventListener("click", () => navigateProof$1(i));
+		clone.querySelectorAll(".proof-ask-btn").forEach((b) => b.remove());
+		_injectProofAskButtons(clone, proof.steps[i], proof);
+		if (i < idx) {
+			clone.classList.add("collapsed", "visited");
+			clone.classList.remove("active", "dimmed");
+		} else if (i === idx) {
+			clone.classList.add("active");
+			clone.classList.remove("collapsed", "dimmed");
+		} else {
+			clone.classList.add("dimmed");
+			clone.classList.remove("collapsed", "active");
+			clone.style.display = "none";
+		}
+		container.appendChild(clone);
+	});
+	if (idx >= 0) {
+		const activeEl = container.querySelector(".proof-step.active");
+		if (activeEl) activateHighlights(activeEl, proof.steps[idx]);
+	}
+	_scrollActiveIntoView(container);
+}
+function _renderList() {
+	const container = _activeContainer();
+	if (!container) return;
+	const proof = _activeProof$1();
+	if (!proof) return;
+	const nodes = proofState._proofPreRendered || [];
+	const idx = proofState.proofStepIndex;
+	container.innerHTML = "";
+	nodes.forEach((node, i) => {
+		const clone = node.cloneNode(true);
+		clone.addEventListener("click", () => navigateProof$1(i));
+		clone.querySelectorAll(".proof-ask-btn").forEach((b) => b.remove());
+		_injectProofAskButtons(clone, proof.steps[i], proof);
+		clone.classList.remove("collapsed");
+		if (i <= idx) {
+			clone.classList.add("visited");
+			clone.classList.remove("dimmed");
+		}
+		if (i === idx) clone.classList.add("active");
+		else clone.classList.remove("active");
+		if (i > idx) {
+			clone.classList.add("dimmed");
+			clone.classList.remove("visited");
+		}
+		container.appendChild(clone);
+	});
+	const activeEl = container.querySelector(".proof-step.active");
+	if (activeEl) activateHighlights(activeEl, proof.steps[idx]);
+	_scrollActiveIntoView(container);
+}
+function _updateCounter() {
+	const counter = document.getElementById("proof-counter");
+	if (!counter) return;
+	const proof = _activeProof$1();
+	if (!proof || !proof.steps) {
+		counter.textContent = "";
+		return;
+	}
+	const idx = proofState.proofStepIndex;
+	if (idx < 0) counter.textContent = `Goal · ${proof.steps.length} steps`;
+	else counter.textContent = `Step ${idx + 1} of ${proof.steps.length}`;
+}
+function _updateNavButtons() {
+	const proof = _activeProof$1();
+	const idx = proofState.proofStepIndex;
+	const maxIdx = proof && proof.steps ? proof.steps.length - 1 : -1;
+	const hasProof = !!proof;
+	const firstBtn = document.getElementById("proof-first");
+	const prevBtn = document.getElementById("proof-prev");
+	const nextBtn = document.getElementById("proof-next");
+	const lastBtn = document.getElementById("proof-last");
+	if (firstBtn) firstBtn.disabled = !hasProof || idx <= -1;
+	if (prevBtn) prevBtn.disabled = !hasProof || idx <= -1;
+	if (nextBtn) nextBtn.disabled = !hasProof || idx >= maxIdx;
+	if (lastBtn) lastBtn.disabled = !hasProof || idx >= maxIdx;
+}
+function _activeProof$1() {
+	if (!proofState.proofSpec || proofState.proofSpec.length === 0) return null;
+	if (proofState.proofActiveIndex < 0) return null;
+	const idx = Math.min(proofState.proofActiveIndex, proofState.proofSpec.length - 1);
+	return proofState.proofSpec[idx]?.proof || null;
+}
+function _activeContainer() {
+	const stepsContainer = document.getElementById("proof-steps-container");
+	if (stepsContainer) return stepsContainer;
+	return document.getElementById("proof-context-content");
+}
+/** Get a stable key for a proof entry (uses proof.id or falls back to index). */
+function _proofKey(entry, index) {
+	return entry?.proof?.id || `_idx_${index}`;
+}
+/** Save current proof step index to memory before switching away. */
+function _saveProofStepToMemory() {
+	if (_activeProof$1()) {
+		const key = _proofKey(proofState.proofSpec[proofState.proofActiveIndex], proofState.proofActiveIndex);
+		proofState.proofStepMemory[key] = proofState.proofStepIndex;
+	}
+}
+/** Restore proof step index from memory when switching to a proof. */
+function _restoreProofStepFromMemory(entry, index) {
+	const key = _proofKey(entry, index);
+	return proofState.proofStepMemory[key] != null ? proofState.proofStepMemory[key] : -1;
+}
+/** Switch the active proof, preserving step state for both old and new. */
+function switchActiveProof(newIndex) {
+	if (newIndex === proofState.proofActiveIndex) return;
+	_saveProofStepToMemory();
+	const oldIndex = proofState.proofActiveIndex;
+	proofState.proofActiveIndex = newIndex;
+	const entry = proofState.proofSpec[newIndex];
+	proofState.proofStepIndex = _restoreProofStepFromMemory(entry, newIndex);
+	const proof = _activeProof$1();
+	proofState._proofPreRendered = proof ? _getOrPreRender(entry, newIndex) : [];
+	const container = document.getElementById("proof-context-content");
+	if (container) container.querySelectorAll(".proof-section[data-proof-idx]").forEach((section) => {
+		const idx = parseInt(section.dataset.proofIdx);
+		const header = section.querySelector(".proof-section-header");
+		if (idx === oldIndex) {
+			section.classList.add("collapsed");
+			if (header) header.classList.remove("active");
+			const oldSteps = section.querySelector("#proof-steps-container");
+			if (oldSteps) oldSteps.remove();
+			const hintEl = section.querySelector(".proof-section-step-hint");
+			if (hintEl) {
+				const oldEntry = proofState.proofSpec[oldIndex];
+				const memStep = _restoreProofStepFromMemory(oldEntry, oldIndex);
+				const oldProof = oldEntry?.proof;
+				hintEl.textContent = memStep >= 0 && oldProof?.steps ? `(step ${memStep + 1}/${oldProof.steps.length})` : "";
+			}
+		}
+		if (idx === newIndex) {
+			section.classList.remove("collapsed");
+			if (header) header.classList.add("active");
+			const body = section.querySelector(".proof-section-body");
+			if (body && !body.querySelector("#proof-steps-container")) {
+				const stepsContainer = document.createElement("div");
+				stepsContainer.id = "proof-steps-container";
+				body.appendChild(stepsContainer);
+			}
+			const hintEl = section.querySelector(".proof-section-step-hint");
+			if (hintEl) hintEl.textContent = "";
+		}
+	});
+	_updateCounter();
+	_updateNavButtons();
+	if (proof) navigateProof$1(proofState.proofStepIndex);
+}
+/**
+* Public: activate a proof by index (deeplink / AI jump). Clamps to range and
+* reuses switchActiveProof so step memory + DOM stay consistent. No-op if the
+* proof is already active.
+*/
+function setActiveProof(index) {
+	if (!proofState.proofSpec || !proofState.proofSpec.length) return;
+	switchActiveProof(Math.max(0, Math.min(index | 0, proofState.proofSpec.length - 1)));
+}
+/**
+* Public: show one proof of the lesson, by its id (proof-text.ts proofIdOf), at a step (-1 the goal; null leaves it where
+* it was). A proof that isn't in reach here is gone to: its scene, and the step it belongs to. False when there is none.
+*/
+function openProofStep(id, step) {
+	const all = collectAllProofs(state.lessonSpec), at = all.findIndex((e) => proofIdOf(e.proof) === id), entry = all[at];
+	if (!entry) return false;
+	if (!_isProofInContext(entry, state.currentSceneIndex, state.currentStepIndex)) {
+		const linked = Number(entry.proof.sceneStep);
+		window.navigateTo?.(entry.sceneIndex ?? state.currentSceneIndex, entry.stepIndex ?? (Number.isInteger(linked) ? linked : -1));
+	}
+	window.switchPanelTab?.("chat");
+	setProofPanelOpen(true);
+	setActiveProof(at);
+	navigateProof$1(step ?? proofState.proofStepIndex);
+	return true;
+}
+/** Get cached pre-rendered steps or create them. */
+function _getOrPreRender(entry, index) {
+	const key = _proofKey(entry, index);
+	if (!proofState._proofPreRenderedAll[key]) {
+		const proof = entry?.proof;
+		proofState._proofPreRenderedAll[key] = proof ? preRenderProofSteps(proof) : [];
+	}
+	return proofState._proofPreRenderedAll[key];
+}
+/** Load proofs for the current context. Called on scene/step change. */
+function loadProof(lessonSpec, sceneIndex, stepIndex) {
+	const allProofs = collectAllProofs(lessonSpec);
+	if (proofState._proofLastScene !== sceneIndex || !proofState.proofAllSpecs || proofState.proofAllSpecs.length !== allProofs.length) {
+		_saveProofStepToMemory();
+		_destroyProofDeriveManager();
+		const prevProofId = proofState.proofSpec?.[proofState.proofActiveIndex]?.proof?.id;
+		proofState.proofAllSpecs = allProofs;
+		proofState.proofSpec = allProofs;
+		proofState._proofLastScene = sceneIndex;
+		proofState._proofLastStep = stepIndex;
+		proofState._proofPreRenderedAll = {};
+		allProofs.forEach((entry, i) => _getOrPreRender(entry, i));
+		let newActiveIndex = -1;
+		if (prevProofId) {
+			const match = allProofs.findIndex((e) => e.proof?.id === prevProofId && _isProofInContext(e, sceneIndex, stepIndex));
+			if (match >= 0) newActiveIndex = match;
+		}
+		if (newActiveIndex < 0 && proofState.proofSyncEnabled) newActiveIndex = findProofSceneStepMatch(allProofs, -1, sceneIndex, stepIndex)?.proofIndex ?? -1;
+		if (newActiveIndex < 0) newActiveIndex = allProofs.findIndex((e) => _isProofInContext(e, sceneIndex, stepIndex));
+		proofState.proofActiveIndex = newActiveIndex;
+		const activeEntry = allProofs[newActiveIndex];
+		proofState.proofStepIndex = activeEntry ? _restoreProofStepFromMemory(activeEntry, newActiveIndex) : -1;
+		proofState._proofPreRendered = activeEntry ? _getOrPreRender(activeEntry, newActiveIndex) : [];
+		_buildContextTab(allProofs);
+	}
+	proofState._proofLastStep = stepIndex;
+	_updateContextVisibility(sceneIndex, stepIndex);
+	const hasVisible = allProofs.some((e) => _isProofInContext(e, sceneIndex, stepIndex));
+	const toggleBtn = document.getElementById("proof-toggle-btn");
+	if (toggleBtn) toggleBtn.style.display = hasVisible ? "" : "none";
+	_updateCounter();
+	_updateNavButtons();
+	if (_activeProof$1() && !proofState._proofSyncInProgress) {
+		proofState._proofSyncInProgress = true;
+		try {
+			navigateProof$1(proofState.proofStepIndex);
+		} finally {
+			proofState._proofSyncInProgress = false;
+		}
+	}
+	if (!hasVisible && proofState.proofExpanded) _toggleProofPanel(false);
+	const savedExpanded = localStorage.getItem("algebench-proof-expanded");
+	if (hasVisible && savedExpanded === "true" && !proofState.proofExpanded) _toggleProofPanel(true);
+	try {
+		window.dispatchEvent(new CustomEvent("algebench:proofload", { detail: {
+			sceneIndex,
+			stepIndex,
+			proofCount: allProofs.length
+		} }));
+	} catch (_) {}
+}
+/** Build the "In Context" tab DOM once with all proofs. Visibility is toggled by _updateContextVisibility. */
+function _buildContextTab(allProofs) {
+	const container = document.getElementById("proof-context-content");
+	if (!container) return;
+	container.innerHTML = "";
+	if (allProofs.length === 0) {
+		container.innerHTML = "<p style=\"color: rgba(150,150,200,0.5); font-style: italic; font-size: 0.8em; padding: 8px;\">No proofs in this lesson.</p>";
+		return;
+	}
+	allProofs.forEach((entry, i) => {
+		const section = document.createElement("div");
+		const isActive = i === proofState.proofActiveIndex;
+		section.className = "proof-section" + (isActive ? "" : " collapsed");
+		section.dataset.proofIdx = String(i);
+		section.dataset.proofLevel = entry.level;
+		if (entry.sceneIndex != null) section.dataset.proofScene = String(entry.sceneIndex);
+		if (entry.stepIndex != null) section.dataset.proofStep = String(entry.stepIndex);
+		const proof = entry.proof;
+		const title = proof.title || proof.goal || "Untitled proof";
+		const badge = techniqueBadgeHTML(proof);
+		section.innerHTML = `<div class="proof-section-header${isActive ? " active" : ""}" data-proof-index="${i}">
+            <span class="proof-section-arrow">&#9660;</span>
+            <span class="proof-section-title">Proof: ${renderKaTeX$1(title)}</span>
+            ${badge}
+            <span class="proof-section-step-hint"></span>
+        </div>`;
+		const body = document.createElement("div");
+		body.className = "proof-section-body";
+		body.innerHTML = renderGoalHTML(proof);
+		_injectGoalAskButton(body, proof);
+		if (isActive) {
+			const stepsContainer = document.createElement("div");
+			stepsContainer.id = "proof-steps-container";
+			body.appendChild(stepsContainer);
+		}
+		section.appendChild(body);
+		section.querySelector(".proof-section-header").addEventListener("click", () => {
+			if (i !== proofState.proofActiveIndex) switchActiveProof(i);
+			else section.classList.toggle("collapsed");
+		});
+		container.appendChild(section);
+	});
+}
+/** Update visibility of context proof sections based on current scene/step. No DOM rebuild. */
+function _updateContextVisibility(sceneIndex, stepIndex) {
+	const container = document.getElementById("proof-context-content");
+	if (!container) return;
+	const showAll = proofState._proofTabMode === "all";
+	container.querySelectorAll(".proof-section[data-proof-idx]").forEach((section) => {
+		const idx = parseInt(section.dataset.proofIdx);
+		const entry = proofState.proofSpec[idx];
+		if (!entry) {
+			section.style.display = "none";
+			return;
+		}
+		const isActive = idx === proofState.proofActiveIndex;
+		const inContext = _isProofInContext(entry, sceneIndex, stepIndex);
+		const visible = showAll || inContext;
+		section.style.display = visible ? "" : "none";
+		const hintEl = section.querySelector(".proof-section-step-hint");
+		if (hintEl) {
+			if (!isActive) {
+				const memStep = _restoreProofStepFromMemory(entry, idx);
+				const proof = entry.proof;
+				if (memStep >= 0 && proof && proof.steps) hintEl.textContent = `(step ${memStep + 1}/${proof.steps.length})`;
+				else hintEl.textContent = "";
+			} else hintEl.textContent = "";
+		}
+	});
+}
+function _toggleProofPanel(show) {
+	const panel = document.getElementById("proof-panel");
+	const handle = document.getElementById("proof-resize-handle");
+	const btn = document.getElementById("proof-toggle-btn");
+	if (!panel) return;
+	proofState.proofExpanded = show;
+	if (show) {
+		panel.classList.remove("hidden");
+		if (handle) handle.classList.remove("hidden");
+		if (btn) btn.classList.add("active");
+		const saved = parseInt(localStorage.getItem("algebench-proof-split") ?? "", 10);
+		panel.style.height = _clampProofHeight(panel, Number.isFinite(saved) ? saved : PROOF_DEFAULT_PX) + "px";
+	} else {
+		panel.classList.add("hidden");
+		if (handle) handle.classList.add("hidden");
+		if (btn) btn.classList.remove("active");
+	}
+	localStorage.setItem("algebench-proof-expanded", show ? "true" : "false");
+	try {
+		window.dispatchEvent(new CustomEvent("algebench:panelchange"));
+	} catch (_) {}
+}
+/**
+* Public: open/close the proof panel (deeplink / AI jump). Opening is a no-op
+* when there's no active proof in context (nothing to show).
+*/
+function setProofPanelOpen(show) {
+	if (show && !_activeProof$1()) return;
+	if (!!show === !!proofState.proofExpanded) return;
+	_toggleProofPanel(!!show);
+}
+/** The proof's height bounds; it leaves the chat some room below it. */
+var PROOF_MIN_PX = 100;
+var PROOF_DEFAULT_PX = 250;
+var PROOF_STEP_PX = 24;
+/** The chat's header and input, kept in view under a proof dragged tall. */
+var PROOF_CHAT_ROOM_PX = 120;
+/**
+* A proof height within bounds: at least PROOF_MIN_PX, and short enough to
+* leave the chat's header and input in view below it in the Chat tab. Used
+* by the divider, the arrow keys, restoring a saved height and window resizes.
+*/
+function _clampProofHeight(panel, h) {
+	const tab = panel.parentElement;
+	let max = 600;
+	if (tab && tab.clientHeight > 0) {
+		const top = panel.getBoundingClientRect().top - tab.getBoundingClientRect().top;
+		max = Math.max(PROOF_MIN_PX, tab.clientHeight - top - PROOF_CHAT_ROOM_PX);
+	}
+	return Math.round(Math.max(PROOF_MIN_PX, Math.min(max, h)));
+}
+/**
+* The divider between the proof and the chat, like the docked learning plan's
+* (plan-ui.ts): drag it, or focus it and use the arrow keys; double-click
+* goes back to the default height. The height is remembered.
+*/
+function _setupProofResize() {
+	const handle = document.getElementById("proof-resize-handle");
+	const panel = document.getElementById("proof-panel");
+	if (!handle || !panel) return;
+	handle.setAttribute("role", "separator");
+	handle.setAttribute("aria-orientation", "horizontal");
+	handle.setAttribute("aria-label", "Resize the proof and the chat");
+	handle.title = "Drag to resize · double-click to reset";
+	handle.tabIndex = 0;
+	const setH = (h, save = true) => {
+		const clamped = _clampProofHeight(panel, h);
+		panel.style.height = clamped + "px";
+		if (save) localStorage.setItem("algebench-proof-split", String(clamped));
+	};
+	window.addEventListener("resize", () => {
+		if (panel.classList.contains("hidden") || panel.classList.contains("side-folded")) return;
+		const h = panel.offsetHeight;
+		const fit = _clampProofHeight(panel, h);
+		if (fit < h) panel.style.height = fit + "px";
+	});
+	handle.addEventListener("mousedown", (e) => {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		const startY = e.clientY;
+		const startHeight = panel.offsetHeight;
+		handle.classList.add("dragging");
+		document.body.classList.add("side-split-resizing");
+		const onMove = (e2) => setH(startHeight + (e2.clientY - startY), false);
+		const onUp = () => {
+			handle.classList.remove("dragging");
+			document.body.classList.remove("side-split-resizing");
+			document.removeEventListener("mousemove", onMove);
+			document.removeEventListener("mouseup", onUp);
+			localStorage.setItem("algebench-proof-split", panel.offsetHeight.toString());
+			window.dispatchEvent(new Event("resize"));
+		};
+		document.addEventListener("mousemove", onMove);
+		document.addEventListener("mouseup", onUp);
+	});
+	handle.addEventListener("keydown", (e) => {
+		if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+		e.preventDefault();
+		setH(panel.offsetHeight + (e.key === "ArrowDown" ? PROOF_STEP_PX : -24));
+	});
+	handle.addEventListener("dblclick", () => setH(PROOF_DEFAULT_PX));
+}
+function _setupProofTabs() {
+	document.querySelectorAll(".proof-tab").forEach((tab) => {
+		tab.addEventListener("click", () => {
+			document.querySelectorAll(".proof-tab").forEach((t) => t.classList.toggle("active", t === tab));
+			proofState._proofTabMode = tab.dataset.proofTab || "context";
+			_updateContextVisibility(proofState._proofLastScene ?? 0, proofState._proofLastStep ?? 0);
+		});
+	});
+}
+function refreshProofPanel$1() {
+	if (!_activeProof$1() || !proofState.proofExpanded) return;
+	if (proofState.proofViewMode === "list") _renderList();
+	else _renderSlide();
+	_updateCounter();
+	_updateNavButtons();
+}
+function setupProofPanel() {
+	const toggleBtn = document.getElementById("proof-toggle-btn");
+	if (toggleBtn) toggleBtn.addEventListener("click", () => {
+		_toggleProofPanel(!proofState.proofExpanded);
+	});
+	const closeBtn = document.getElementById("proof-close-btn");
+	if (closeBtn) closeBtn.addEventListener("click", () => _toggleProofPanel(false));
+	const firstBtn = document.getElementById("proof-first");
+	const prevBtn = document.getElementById("proof-prev");
+	const nextBtn = document.getElementById("proof-next");
+	const lastBtn = document.getElementById("proof-last");
+	if (firstBtn) {
+		firstBtn.innerHTML = FIRST_ICON;
+		firstBtn.addEventListener("click", () => navigateProof$1(-1));
+	}
+	if (prevBtn) {
+		prevBtn.innerHTML = PREV_ICON;
+		prevBtn.addEventListener("click", () => navigateProof$1(proofState.proofStepIndex - 1));
+	}
+	if (nextBtn) {
+		nextBtn.innerHTML = NEXT_ICON;
+		nextBtn.addEventListener("click", () => navigateProof$1(proofState.proofStepIndex + 1));
+	}
+	if (lastBtn) {
+		lastBtn.innerHTML = LAST_ICON;
+		lastBtn.addEventListener("click", () => {
+			const proof = _activeProof$1();
+			if (proof && proof.steps) navigateProof$1(proof.steps.length - 1);
+		});
+	}
+	const savedViewMode = localStorage.getItem("algebench-proof-view-mode");
+	if (savedViewMode === "list" || savedViewMode === "slide") proofState.proofViewMode = savedViewMode;
+	const modeBtn = document.getElementById("proof-mode-toggle");
+	if (modeBtn) {
+		modeBtn.textContent = proofState.proofViewMode === "slide" ? "Progressive" : "Verbose";
+		modeBtn.addEventListener("click", () => {
+			proofState.proofViewMode = proofState.proofViewMode === "slide" ? "list" : "slide";
+			modeBtn.textContent = proofState.proofViewMode === "slide" ? "Progressive" : "Verbose";
+			localStorage.setItem("algebench-proof-view-mode", proofState.proofViewMode);
+			navigateProof$1(proofState.proofStepIndex);
+		});
+	}
+	const syncBtn = document.getElementById("proof-sync-btn");
+	if (syncBtn) syncBtn.addEventListener("click", () => {
+		proofState.proofSyncEnabled = !proofState.proofSyncEnabled;
+		syncBtn.classList.toggle("active", proofState.proofSyncEnabled);
+		if (proofState.proofSyncEnabled) navigateProof$1(proofState.proofStepIndex);
+	});
+	document.addEventListener("keydown", (e) => {
+		if (!proofState.proofExpanded || !_activeProof$1()) return;
+		const target = e.target;
+		if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
+		if (e.key === "ArrowLeft") {
+			e.preventDefault();
+			navigateProof$1(proofState.proofStepIndex - 1);
+		} else if (e.key === "ArrowRight") {
+			e.preventDefault();
+			navigateProof$1(proofState.proofStepIndex + 1);
+		}
+	});
+	_setupProofTabs();
+	_setupProofResize();
+}
+/** Get proof context for the chat system prompt. */
+function getProofContext$1() {
+	const proof = _activeProof$1();
+	if (!proof) return null;
+	const stripHlClass = (m) => m ? stripHtmlMacros(m) : null;
+	const steps = proof.steps || [];
+	const idx = proofState.proofStepIndex;
+	const ctx = {
+		title: proof.title || null,
+		technique: proof.technique || null,
+		techniqueHint: proof.techniqueHint || null,
+		goal: proof.goal || null,
+		stepCount: steps.length,
+		currentStepIndex: idx,
+		proofPrompt: proof.prompt || null,
+		expanded: proofState.proofExpanded
+	};
+	if (idx > 0) ctx.previousSteps = steps.slice(0, idx).map((s, i) => ({
+		step: i + 1,
+		label: s.label,
+		math: stripHlClass(s.math)
+	}));
+	if (idx >= 0 && steps[idx]) {
+		const step = steps[idx];
+		ctx.currentStep = {
+			step: idx + 1,
+			id: step.id,
+			label: step.label,
+			math: stripHlClass(step.math),
+			justification: step.justification || null,
+			explanation: step.explanation || null,
+			stepPrompt: step.prompt || null
+		};
+	}
+	if (idx + 1 < steps.length) ctx.upcomingSteps = steps.slice(idx + 1).map((s, i) => ({
+		step: idx + 2 + i,
+		label: s.label
+	}));
+	return ctx;
 }
 // src/code-jump.ts
 /**
@@ -41191,6 +43380,13 @@ function setupCodePanel() {
 			to: selected.source.split("\n").length
 		};
 		const text = first ? excerpt : selected.source.split("\n").slice(scope.from - 1, scope.to).join("\n");
+		if (selected.proof) {
+			const title = proofs.get(selected.proof)?.proof.title ?? selected.path, at = first === last ? `line ${first}` : `lines ${first}–${last}`;
+			return {
+				display: first ? `Explain this part of the proof · ${at}` : "Explain this proof",
+				text: first ? `Explain ${at} of the proof text in the context (“${title}”): what is claimed there, why it holds, and what the proof needs it for.\nSelected text:\n${text}` : `Explain the proof in the context (“${title}”), following its text from the claim to the conclusion.`
+			};
+		}
 		const ctx = contextScope();
 		const display = codePromptQuestion({
 			label: "Explain this code",
@@ -41255,6 +43451,10 @@ function setupCodePanel() {
 	pseudoBtn.setAttribute("aria-pressed", "false");
 	pseudoBtn.addEventListener("click", () => {
 		if (!selected) return;
+		if (selected.proof) {
+			leaveProof(true);
+			return;
+		}
 		if (emptyFor === selected) {
 			pseudoOn = false;
 			open(selected);
@@ -41273,6 +43473,32 @@ function setupCodePanel() {
 		if (picked === selected) picked = other;
 		open(other);
 	});
+	const proofBtn = document.createElement("button");
+	proofBtn.type = "button";
+	proofBtn.className = "code-pseudo-btn code-proof-btn";
+	proofBtn.textContent = "Proof";
+	proofBtn.hidden = true;
+	proofBtn.setAttribute("aria-pressed", "false");
+	proofBtn.addEventListener("click", () => {
+		if (selected?.proof) {
+			leaveProof();
+			return;
+		}
+		const id = proofHere(), at = lesson;
+		if (id) restored.then(() => {
+			if (lesson === at && proofHere() === id) showProofText(id, proofStep?.id === id ? proofStep.section : GOAL_SECTION);
+		});
+	});
+	const proofLink = document.createElement("button");
+	proofLink.type = "button";
+	proofLink.className = "code-pseudo-btn code-proof-link";
+	proofLink.textContent = "↗";
+	proofLink.hidden = true;
+	proofLink.title = "Show in the Proof panel, at the step of the line you picked";
+	proofLink.setAttribute("aria-label", proofLink.title);
+	proofLink.addEventListener("click", () => {
+		if (selected?.proof) toProof(selected.proof, first ? sectionOfLine(selected, first) : void 0);
+	});
 	const regenGen = document.createElement("button");
 	regenGen.type = "button";
 	regenGen.className = "code-copy-btn code-pseudo-regen-btn";
@@ -41289,7 +43515,7 @@ function setupCodePanel() {
 	dropGen.title = "Remove this generated pseudocode";
 	dropGen.setAttribute("aria-label", dropGen.title);
 	/** The code whose generated pseudocode is shown, or null when what is shown isn't generated pseudocode. */
-	const generatedCode = () => selected && generated.isGenerated(selected) ? pseudoPair(selected, files, cameFrom) ?? null : null;
+	const generatedCode = () => !selected || !generated.isGenerated(selected) ? null : selected.proof ? proofs.get(selected.proof)?.source ?? null : pseudoPair(selected, files, cameFrom) ?? null;
 	dropGen.addEventListener("click", () => {
 		const code = generatedCode();
 		if (!code || !selected || generating.has(genKey(code))) return;
@@ -41300,8 +43526,9 @@ function setupCodePanel() {
 		files = files.filter((f) => f.id !== id);
 		tree.replaceChildren();
 		build(fileTree(files), tree);
+		if (code.proof) picked = code;
+		else pseudoOn = true;
 		open(code);
-		pseudoOn = true;
 		showPseudoEmpty(code);
 		pseudocodeChanged();
 	});
@@ -41349,7 +43576,7 @@ function setupCodePanel() {
 		regenClose.hidden = busy;
 		regenStatus.classList.toggle("failed", !!error && !busy);
 		if (busy) busyStatus(regenStatus, "Writing it again. The one below stays until the new one is ready.");
-		else regenStatus.textContent = error ?? "The algorithm stays the same.";
+		else regenStatus.textContent = error ?? `The ${code?.proof ? "proof" : "algorithm"} stays the same.`;
 	}
 	const closeRegen = () => {
 		const code = generatedCode();
@@ -41386,10 +43613,30 @@ function setupCodePanel() {
 	});
 	function paintPseudo() {
 		paintRegen();
+		pillsAt = here();
+		const proof = proofHere(), told = !!selected?.proof, under = told ? codeUnderProof() : void 0;
+		proofBtn.hidden = !proof;
+		proofBtn.setAttribute("aria-pressed", String(told));
+		proofLink.hidden = !told;
+		if (proof) {
+			const { proof: its, source } = proofs.get(proof), name = its.title ?? proof;
+			proofBtn.title = told ? under ? `Back to ${under.path}` : "Close the proof text" : writtenOf(source, files) ? `Proof: “${name}”, told in plain lines` : `Proof: “${name}” has no text yet; you can generate it`;
+		}
 		const other = selected ? pseudoPair(selected, files, cameFrom) : null, empty = !!selected && emptyFor === selected, on = empty || !!selected && isPseudoPath(selected.path);
 		pseudoBtn.hidden = !selected || isPseudoFile(selected) && !other;
 		pseudoBtn.setAttribute("aria-pressed", String(on));
 		pseudoBtn.title = empty ? "Back to the code" : on ? `Back to the code (${other?.path})` : other ? `Pseudocode: the same algorithm in plain steps (${other.path})` : "Pseudocode: none for this file yet; you can generate it";
+		if (told) {
+			const code = under && codeOf(under);
+			pseudoBtn.hidden = !code;
+			pseudoBtn.setAttribute("aria-pressed", "false");
+			if (code) pseudoBtn.title = pseudoPair(code, files) ? `Pseudocode of ${code.path}` : `Pseudocode: none for ${code.path} yet; you can generate it`;
+		}
+		const what = selected?.proof ? "proof text" : "pseudocode";
+		regenGen.title = `Regenerate this ${what}: the same ${selected?.proof ? "proof" : "algorithm"}, written again, with your own request if you like`;
+		regenGen.setAttribute("aria-label", `Regenerate this ${what}`);
+		dropGen.title = `Remove this generated ${what}`;
+		dropGen.setAttribute("aria-label", dropGen.title);
 	}
 	/** Pseudocode by language or name: never offered pseudocode of its own. */
 	const isPseudoFile = (file) => isPseudoPath(file.path) || codeLanguage(file) === "pseudocode";
@@ -41404,21 +43651,187 @@ function setupCodePanel() {
 	const unsaved = /* @__PURE__ */ new Set();
 	let restored = Promise.resolve();
 	const genKey = (code) => `${lessonId()}|${code.path}|${code.source.length}|${code.source}`;
-	const generatedFor = (list) => list.flatMap((f) => {
+	/**
+	* The lesson's proofs, by id, each with the source its proof text is written from (proof-text.ts). A proof text is
+	* a file of the panel like pseudocode, and comes about the same way, but its other side is the proof, not code.
+	*/
+	let proofs = /* @__PURE__ */ new Map();
+	function readProofs() {
+		proofs = /* @__PURE__ */ new Map();
+		for (const { proof } of collectAllProofs(state.lessonSpec)) {
+			const id = proofIdOf(proof);
+			if (id && !proofs.has(id)) proofs.set(id, {
+				proof,
+				source: proofSource(proof, stripHtmlMacros)
+			});
+		}
+	}
+	const proofSources = () => [...proofs.values()].map((p) => p.source);
+	/** What is written for a source, among `list`: a code file's pseudocode, a proof's text. */
+	const writtenOf = (source, list) => source.proof ? list.find((f) => f.proof === source.proof) ?? null : pseudoPair(source, list);
+	/** Where the lesson stands, and where it stood when a proof text was opened: it stays open until the learner moves on. */
+	const here = () => `${state.currentSceneIndex}:${state.currentStepIndex}`;
+	let proofAt = "", toProofNow = false;
+	const holdsProof = () => {
+		if (!selected?.proof || selected !== picked) return false;
+		if (state._proofSyncInProgress) proofAt = here();
+		return toProofNow || proofAt === here();
+	};
+	/** The lesson's place the pills were painted for: another place may have another proof. */
+	let pillsAt = "";
+	/** The proof the Proof pill stands for: the one whose text is shown, the one the Proof panel is at, else the nearest one in reach here. */
+	function proofHere() {
+		if (selected?.proof) return selected.proof;
+		const near = collectAllProofs(state.lessonSpec).filter((e) => _isProofInContext(e, state.currentSceneIndex, state.currentStepIndex)).map((e) => proofIdOf(e.proof)).filter((id) => proofs.has(id));
+		return near.find((id) => id === proofStep?.id) ?? near[near.length - 1];
+	}
+	/** What a proof text was opened over, where, and whether the learner had picked it: the way back. */
+	let beside = null;
+	/** The file under the proof text: the one it was opened over, or, where the proof has moved the lesson since, this step's own. */
+	function codeUnderProof() {
+		const file = beside ? files.find((f) => f.id === beside.file.id) : void 0;
+		return beside?.at === here() ? file ?? followed : followed ?? file;
+	}
+	/** The code of a file: itself, or what a pseudocode is for. */
+	const codeOf = (file) => isPseudoFile(file) ? pseudoPair(file, files) ?? void 0 : file;
+	/** From the proof text back to the code as it was left, or to its pseudocode (or the way to make one). */
+	function leaveProof(pseudo = false) {
+		const under = codeUnderProof(), code = under && codeOf(under);
+		if (!under || pseudo && !code) {
+			closeFile();
+			return;
+		}
+		const to = pseudo ? pseudoPair(code, files) ?? code : under;
+		picked = beside?.picked && beside.file.id === under.id ? to : void 0;
+		pseudoOn = pseudo || isPseudoPath(to.path);
+		if (code && code !== to) cameFrom = code;
+		open(to);
+		if (pseudo && to === code) showPseudoEmpty(code);
+	}
+	/** The proof itself, at the step a section stands for. Showing it may move the lesson along; the text stays open. */
+	function toProof(id, section) {
+		const proof = proofs.get(id)?.proof;
+		if (!proof) return;
+		toProofNow = true;
+		try {
+			openProofStep(id, stepOfSection(proof, section));
+		} finally {
+			toProofNow = false;
+			proofAt = here();
+		}
+	}
+	/** The step the Proof panel is at, lit on the lines of its text. */
+	let proofStep = null;
+	function paintProofStep() {
+		const section = selected?.proof && proofStep?.id === selected.proof && emptyFor !== selected ? selected.sections?.find((s) => s.id === proofStep.section) : void 0;
+		body.querySelectorAll(".code-line").forEach((row) => {
+			const n = Number(row.dataset.line);
+			row.classList.toggle("code-proof-step", !!section && n >= section.from && n <= section.to);
+		});
+	}
+	/** A section of the open proof text, selected whole and brought into view: its middle in the middle, or a tall one from its top. */
+	function pickSection(id) {
+		const section = selected?.proof && emptyFor !== selected ? selected.sections?.find((s) => s.id === id) : void 0;
+		if (!section) return;
+		choose(section.from, section.to, selected.source.split("\n").slice(section.from - 1, section.to).join("\n"));
+		const [a, b] = [section.from, section.to].map((n) => body.querySelector(`.code-line[data-line="${n}"]`));
+		if (!a?.offsetHeight || !b) return;
+		const top = a.getBoundingClientRect().top, span = b.getBoundingClientRect().bottom - top, box = body.getBoundingClientRect();
+		body.scrollTo({
+			top: body.scrollTop + top - box.top - Math.max(24, (box.height - span) / 2),
+			behavior: "smooth"
+		});
+	}
+	window.addEventListener("algebench:stepchange", (event) => {
+		const { proof, stepIndex } = event.detail;
+		if (!proof) return;
+		proofStep = {
+			id: proofIdOf(proof),
+			section: stepIndex < 0 ? GOAL_SECTION : stepSections(proof)[stepIndex] ?? ""
+		};
+		paintProofStep();
+		if (selected?.proof === proofStep.id && !toProofNow && !state._proofSyncInProgress) pickSection(proofStep.section);
+	});
+	/** The proof's text open at a section, selected; where there is none yet, its empty state. True when there is a text. */
+	function showProofText(id, section, from) {
+		const source = proofs.get(id)?.source;
+		if (!source) return false;
+		const panel = document.getElementById("scene-dock-panel");
+		if (panel && !panel.classList.contains("open")) document.getElementById("scene-dock-toggle")?.click();
+		const text = writtenOf(source, files);
+		if (!selected?.proof) beside = selected ? {
+			file: selected,
+			picked: selected === picked,
+			at: here()
+		} : null;
+		proofAt = here();
+		picked = text ?? source;
+		pseudoOn = false;
+		if (text) {
+			window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
+				fileId: text.id,
+				line: text.sections?.find((s) => s.id === section)?.from ?? 1,
+				select: false,
+				from
+			} }));
+			pickSection(section);
+			return true;
+		}
+		document.querySelector(".dock-tab[data-dock-tab=\"code\"]")?.click();
+		open(source);
+		showPseudoEmpty(source);
+		return false;
+	}
+	window.addEventListener("algebench:prooftext", (event) => {
+		const { proof: id, section, from } = event.detail;
+		refresh();
+		const at = lesson;
+		restored.then(() => {
+			if (lesson === at) showProofText(id, section, from);
+		});
+	});
+	const presenterIsOn = () => document.getElementById("presenter-toggle-btn")?.getAttribute("aria-pressed") === "true";
+	let asking = 0;
+	window.addEventListener("algebench:proofask", (event) => {
+		const detail = event.detail, { proof: id, section, ask } = detail;
+		refresh();
+		const source = proofs.get(id)?.source, mine = ++asking;
+		if (!source || settings.presentCode === "off") return;
+		if (writtenOf(source, files)) {
+			showProofText(id, section);
+			return;
+		}
+		if (!presenterIsOn()) return;
+		detail.handled = true;
+		const at = lesson;
+		(async () => {
+			await restored;
+			if (lesson !== at) return;
+			if (!showProofText(id, section)) {
+				await generatePseudo([source]);
+				if (selected?.proof === id) pickSection(section);
+			}
+			if (lesson === at && asking === mine && selected?.proof === id) sendAiPrompt(ask, new MouseEvent("click"));
+		})();
+	});
+	/** The text of a proof the learner is looking at: what the tutor and its walk-throughs then speak of, not the code being run. */
+	const proofTextNow = () => selected?.proof && emptyFor !== selected && shownPath() ? selected : null;
+	const generatedFor = (own) => [...own, ...proofSources()].flatMap((f) => {
 		const g = generated.get(f);
-		return g && !pseudoPair(f, list) ? [g] : [];
+		return g && !writtenOf(f, own) ? [g] : [];
 	});
 	/** The pseudocode kept with the lesson comes back as it loads, each for its code's current source. */
 	async function restoreGenerated(own) {
 		const at = lesson;
-		const fresh = (await Promise.all(own.filter((f) => !isPseudoFile(f) && !pseudoPair(f, own)).map((f) => generated.restore(f).catch(() => void 0)))).filter((f) => !!f).filter((f) => !files.some((x) => x.id === f.id));
+		const fresh = (await Promise.all([...own.filter((f) => !isPseudoFile(f)), ...proofSources()].filter((f) => !writtenOf(f, own)).map((f) => generated.restore(f).catch(() => void 0)))).filter((f) => !!f).filter((f) => !files.some((x) => x.id === f.id));
 		if (lesson !== at || !fresh.length) return;
 		files = withPairedVisuals([...files, ...fresh]);
 		tree.replaceChildren();
 		build(fileTree(files), tree);
 		const waiting = emptyFor && selected === emptyFor ? files.find((f) => f.id === generated.get(emptyFor)?.id) : void 0;
 		if (waiting) {
-			cameFrom = selected;
+			if (waiting.proof) picked = waiting;
+			else cameFrom = selected;
 			open(waiting);
 		}
 		paintPseudo();
@@ -41432,27 +43845,28 @@ function setupCodePanel() {
 		ranges = [];
 		actions.hidden = targets.hidden = true;
 		const stem = code.path.replace(/\.[^./]*$/, "");
-		titleText.textContent = `${stem}.pseudo · not generated`;
+		titleText.textContent = code.proof ? `${code.path} · not generated` : `${stem}.pseudo · not generated`;
+		const make = code.proof ? "Generate Proof Text" : "Generate Pseudocode";
 		const box = document.createElement("div");
 		box.className = "code-pseudo-empty";
 		const head = document.createElement("div");
 		head.className = "code-pseudo-empty-title";
-		head.textContent = `No pseudocode for ${code.path.split("/").pop()} yet`;
+		head.textContent = code.proof ? `No proof text for “${proofs.get(code.proof)?.proof.title ?? code.proof}” yet` : `No pseudocode for ${code.path.split("/").pop()} yet`;
 		const what = document.createElement("p");
-		what.textContent = `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}, and notes on hover. It is kept with this lesson in your browser, so you generate it once.`;
+		what.textContent = code.proof ? "Generate it from this proof: the same argument in plain lines, step for step, with notes on hover. Each line leads to its step in the proof, and you can type it along. It is kept with this lesson in your browser, so you generate it once." : `Generate it from this code: the algorithm in plain steps${code.sections?.length ? ", with the same sections" : ""}, and notes on hover. It is kept with this lesson in your browser, so you generate it once.`;
 		const go = document.createElement("button");
 		go.type = "button";
 		go.className = "code-pseudo-generate";
-		go.textContent = "Generate Pseudocode";
+		go.textContent = make;
 		const status = document.createElement("div");
 		status.className = "code-pseudo-empty-status";
 		status.setAttribute("role", "status");
 		const paint = () => {
 			const busy = generating.has(genKey(code)), error = generateErrors.get(genKey(code));
 			go.disabled = busy;
-			go.textContent = busy ? "Generating…" : error ? "Try again" : "Generate Pseudocode";
+			go.textContent = busy ? "Generating…" : error ? "Try again" : make;
 			status.replaceChildren();
-			if (busy) busyStatus(status, "Writing the pseudocode and its notes, and checking its sections…");
+			if (busy) busyStatus(status, `Writing the ${code.proof ? "proof text" : "pseudocode"} and its notes, and checking its ${code.proof ? "steps" : "sections"}…`);
 			else if (error) status.textContent = error;
 		};
 		go.addEventListener("click", () => {
@@ -41516,7 +43930,8 @@ function setupCodePanel() {
 		if (picked && ids.has(picked.id)) picked = files.find((f) => f.id === picked.id);
 		const code = emptyFor && selected === emptyFor ? emptyFor : void 0, at = code ? generated.get(code)?.id : selected?.id, shown = at && ids.has(at) ? files.find((f) => f.id === at) : void 0;
 		if (shown) {
-			if (code) cameFrom = code;
+			if (code && !code.proof) cameFrom = code;
+			if (code && picked === code) picked = shown;
 			lastViewKey = "";
 			open(shown);
 		} else tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.file === selected?.id)));
@@ -41527,7 +43942,7 @@ function setupCodePanel() {
 		await restored;
 		if (lesson !== at) return;
 		const waiting = codes.flatMap((c) => generating.get(genKey(c)) ?? []);
-		const todo = codes.filter((c, k) => codes.indexOf(c) === k && !isPseudoFile(c) && !pseudoPair(c, files) && !generating.has(genKey(c)));
+		const todo = codes.filter((c, k) => codes.indexOf(c) === k && (!!c.proof || !isPseudoFile(c)) && !writtenOf(c, files) && !generating.has(genKey(c)));
 		const keys = new Map(todo.map((c) => [c, genKey(c)]));
 		for (const k of keys.values()) generateErrors.delete(k);
 		const failed = (code, why) => {
@@ -41614,7 +44029,7 @@ function setupCodePanel() {
 	/** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
 	*  veil this put up comes down. Standalone pseudocode is left as it is. */
 	function syncVeil() {
-		const paired = !!selected && isPseudoPath(selected.path) && !!pseudoPair(selected, files);
+		const paired = !!selected && (isProofText(selected) ? files.includes(selected) : isPseudoPath(selected.path) && !!pseudoPair(selected, files));
 		if (paired && practising() && !veiled) {
 			autoHid = true;
 			setHidden(true);
@@ -41675,7 +44090,7 @@ function setupCodePanel() {
 	viewTools.append(fontTools(), viewSettingsMenu());
 	const pseudoTools = document.createElement("span");
 	pseudoTools.className = "code-pseudo-tools";
-	pseudoTools.append(pseudoBtn, regenGen, dropGen);
+	pseudoTools.append(pseudoBtn, proofBtn, proofLink, regenGen, dropGen);
 	const secondRow = document.createElement("div");
 	secondRow.className = "code-file-row2";
 	secondRow.append(pseudoTools, viewTools);
@@ -42388,6 +44803,7 @@ function setupCodePanel() {
 		return changed;
 	}
 	function refreshBinding(entering = false) {
+		if (pillsAt !== here()) paintPseudo();
 		if (refreshLineTexts() && selected) {
 			const top = body.scrollTop;
 			open(selected);
@@ -42407,13 +44823,13 @@ function setupCodePanel() {
 			const target = resolveCodeRef(files, ref, evaluate);
 			const named = target ? null : files.find((f) => f.id === refFile(ref));
 			if (named) {
-				if ((entering || named !== followed) && shownFor(named) !== selected) {
+				if ((entering || named !== followed) && shownFor(named) !== selected && !holdsProof()) {
 					follow(named);
 					return;
 				}
 				followed = named;
 			}
-			if (target && (entering || target.file !== followed) && shownFor(target.file) !== selected) {
+			if (target && (entering || target.file !== followed) && shownFor(target.file) !== selected && !holdsProof()) {
 				follow(target.file);
 				return;
 			}
@@ -42465,7 +44881,7 @@ function setupCodePanel() {
 			lastScopeKey = scopeKey;
 			renderStructure$1(lines);
 		}
-		execution.textContent = !bound ? "" : mirror ? mirror.executing.size ? `Active section: ${codeSections(selected).filter((s) => mirror.executing.has(s.id)).map((s) => s.title).join(", ")}` : mirror.scope ? `Active lines: ${mirror.scope.from}–${mirror.scope.to}` : "No matching pseudocode at this position" : signature ? "Active lines: " + signature : "No active lines at this position";
+		execution.textContent = !bound || selected?.proof ? "" : mirror ? mirror.executing.size ? `Active section: ${codeSections(selected).filter((s) => mirror.executing.has(s.id)).map((s) => s.title).join(", ")}` : mirror.scope ? `Active lines: ${mirror.scope.from}–${mirror.scope.to}` : "No matching pseudocode at this position" : signature ? "Active lines: " + signature : "No active lines at this position";
 		let firstActive;
 		body.querySelectorAll(".code-line").forEach((row) => {
 			const current = lines.has(Number(row.dataset.line));
@@ -43579,6 +45995,7 @@ function setupCodePanel() {
 		renderStructure$1();
 		refreshBinding();
 		syncVeil();
+		paintProofStep();
 		analyzeCode(file).then((analysis) => {
 			if (analysis && selected === file) {
 				markSymbols(analysis.references);
@@ -43598,6 +46015,15 @@ function setupCodePanel() {
 	function annotationsOf(file) {
 		if (!file) return [];
 		const own = file.annotations ?? [];
+		if (file.proof) {
+			const proof = proofs.get(file.proof)?.proof;
+			let all = withTech.get(file);
+			if (!all && proof) {
+				all = [...own, ...proofNotes(file, proof)];
+				withTech.set(file, all);
+			}
+			return all ?? own;
+		}
 		if (codeLanguage(file) !== "pseudocode") return own;
 		let all = withTech.get(file);
 		if (!all) {
@@ -43836,12 +46262,30 @@ function setupCodePanel() {
 			});
 			return btn;
 		}) : null;
+		const told = file.proof ? proofs.get(file.proof)?.proof : void 0, section = told && sectionOfLine(file, from), at = told ? stepOfSection(told, section) : null;
+		const proofButton = told && at !== null ? (() => {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "code-doc-goto code-doc-proof";
+			btn.title = "Open the original proof here";
+			btn.innerHTML = GOTO_ICON;
+			const label = document.createElement("span"), where = document.createElement("i");
+			label.textContent = at < 0 ? "Go to the proof’s goal" : `Go to step ${at + 1} of the proof`;
+			btn.append(label, where);
+			btn.addEventListener("click", (event) => {
+				event.stopPropagation();
+				hideCodeTooltip();
+				toProof(file.proof, section);
+			});
+			return btn;
+		}) : null;
 		const buttons = [
 			goButton,
 			seeButton,
+			proofButton,
 			conceptsButton
 		].filter((b) => !!b);
-		const key = `${file.id}:${from}-${to}:${subject}${goKey}${seeButton ? `:see:${see.file}:${see.line ?? 1}` : ""}${conceptsButton ? `:kg:${concepts.main}:${related.join(",")}` : ""}`;
+		const key = `${file.id}:${from}-${to}:${subject}${goKey}${seeButton ? `:see:${see.file}:${see.line ?? 1}` : ""}${proofButton ? `:proof:${section}` : ""}${conceptsButton ? `:kg:${concepts.main}:${related.join(",")}` : ""}`;
 		if (!buttons.length) return {
 			key,
 			make: askButton
@@ -44188,6 +46632,7 @@ function setupCodePanel() {
 		if (lesson !== state.lessonSpec) {
 			lesson = state.lessonSpec;
 			const own = lesson?.codeFiles ?? [];
+			readProofs();
 			files = withPairedVisuals([...own, ...generatedFor(own)]);
 			emptyFor = void 0;
 			restored = restoreGenerated(own);
@@ -44266,6 +46711,12 @@ function setupCodePanel() {
 		} : null;
 	}
 	presenterCode = () => {
+		const told = proofTextNow();
+		if (told) return {
+			path: told.path,
+			lines: told.source.split("\n"),
+			running: []
+		};
 		const now = executing();
 		if (now && mirror && selected && now.file === mirror.code) return {
 			path: selected.path,
@@ -44334,6 +46785,25 @@ function setupCodePanel() {
 		return true;
 	};
 	window.algebenchGetActiveCode = () => {
+		const told = proofTextNow();
+		if (told) {
+			const at = proofStep?.id === told.proof ? codeSections(told).find((s) => s.id === proofStep.section) : void 0;
+			return {
+				path: told.path,
+				lines: [],
+				...at ? { section: {
+					title: at.title,
+					from: at.from,
+					to: at.to
+				} } : {},
+				scope: {
+					from: 1,
+					to: told.source.split("\n").length,
+					source: told.source
+				},
+				proofText: { title: proofs.get(told.proof)?.proof.title ?? told.proof }
+			};
+		}
 		const now = executing();
 		if (!now) return null;
 		if (mirror?.scope && selected && now.file === mirror.code) {
@@ -45871,2038 +48341,6 @@ function openPick(anchor, label, items, onPick) {
 		anchor,
 		close
 	};
-}
-// src/side-sections.ts
-var svg$2 = (d) => `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-var ICON_FOLD$2 = svg$2("M6 9l6 6 6-6");
-var ICON_UNFOLD$2 = svg$2("M6 15l6-6 6 6");
-var SECTIONS = [{
-	head: "proof-section-head",
-	host: "proof-panel",
-	cls: "side-folded",
-	key: "algebench.foldProof",
-	name: "proof"
-}, {
-	head: "chat-section-head",
-	host: "tab-chat",
-	cls: "chat-folded",
-	key: "algebench.foldChat",
-	name: "chat"
-}];
-function loadFolded$1(key) {
-	try {
-		return localStorage.getItem(key) === "1";
-	} catch {
-		return false;
-	}
-}
-function saveFolded$1(key, folded) {
-	try {
-		localStorage.setItem(key, folded ? "1" : "0");
-	} catch {}
-}
-var wired = [];
-var isFolded = (w) => w.host.classList.contains(w.sec.cls);
-/** On screen: the proof panel is closed (`hidden`) when there's no proof to show. */
-var isShown = (w) => !w.head.closest(".hidden");
-/** The learning plan docked under the tabs is open (plan-ui.ts): the side panel shows something without these two. */
-var planOpen = () => !!document.querySelector("#explanation-panel > .plan-docked:not(.plan-dock-collapsed)");
-function setFolded(w, folded, remember = true) {
-	w.host.classList.toggle(w.sec.cls, folded);
-	w.head.classList.toggle("side-section-folded", folded);
-	if (!folded) w.head.classList.remove("side-unread");
-	if (remember) saveFolded$1(w.sec.key, folded);
-}
-/**
-* At least one shown section stays open: the tab must show something. Fold
-* one while the other is folded and the other opens; a section on its own
-* (the chat, with the proof closed) can't fold at all. With the learning plan
-* open under the tab, both may fold.
-*/
-function keepOneOpen(changed) {
-	const shown = wired.filter(isShown);
-	if (shown.length && shown.every(isFolded) && !planOpen()) setFolded(shown.find((w) => w !== changed) ?? shown[0], false, !!changed);
-	refreshButtons();
-}
-/** Re-apply the saved folds: the proof, or the docked plan, has just been shown again. */
-function restoreSaved() {
-	for (const w of wired) setFolded(w, loadFolded$1(w.sec.key), false);
-	keepOneOpen();
-}
-function refreshButtons() {
-	const shown = wired.filter(isShown);
-	for (const w of wired) {
-		const folded = isFolded(w);
-		const alone = shown.length === 1 && shown[0] === w && !planOpen();
-		w.btn.innerHTML = folded ? ICON_UNFOLD$2 : ICON_FOLD$2;
-		w.btn.disabled = alone && !folded;
-		w.btn.title = folded ? `Show the ${w.sec.name}` : alone ? `The ${w.sec.name} is the only section open, so it stays open` : `Fold the ${w.sec.name} down to its header`;
-		w.btn.setAttribute("aria-label", w.btn.title);
-		w.btn.setAttribute("aria-expanded", folded ? "false" : "true");
-		w.head.classList.toggle("side-section-foldable", !w.btn.disabled);
-	}
-}
-function wire(sec) {
-	const head = document.getElementById(sec.head);
-	const host = document.getElementById(sec.host);
-	if (!head || !host || head.dataset.foldable) return;
-	head.dataset.foldable = "1";
-	const btn = document.createElement("button");
-	btn.type = "button";
-	btn.className = "side-head-btn side-fold-btn";
-	const firstBtn = head.querySelector("button");
-	if (firstBtn) head.insertBefore(btn, firstBtn);
-	else head.appendChild(btn);
-	const w = {
-		sec,
-		head,
-		host,
-		btn
-	};
-	wired.push(w);
-	const toggle = () => {
-		if (btn.disabled) return;
-		setFolded(w, !isFolded(w));
-		keepOneOpen(w);
-		window.dispatchEvent(new Event("resize"));
-	};
-	btn.addEventListener("click", (e) => {
-		e.stopPropagation();
-		toggle();
-	});
-	head.addEventListener("click", (e) => {
-		if (!e.target.closest("button")) toggle();
-	});
-	setFolded(w, loadFolded$1(sec.key), false);
-}
-/**
-* Unfold the Proof: something navigated to a proof step (a plan step, a link,
-* the AI, a click in the proof), so the step must be on screen. Scene-driven
-* proof syncing doesn't call this — a fold the learner chose survives that.
-*/
-function showProofSection() {
-	const w = wired.find((x) => x.sec.host === "proof-panel");
-	if (!w || !isFolded(w)) return;
-	setFolded(w, false);
-	keepOneOpen(w);
-	window.dispatchEvent(new Event("resize"));
-}
-/**
-* Unfold the Chat: something opened it to be used now (an Ask AI, Cmd-click filling its box), so its messages
-* and input must be on screen. A reply arriving on its own only marks the folded header (watchUnread).
-*/
-function showChatSection() {
-	const w = wired.find((x) => x.sec.host === "tab-chat");
-	if (!w || !isFolded(w)) return;
-	setFolded(w, false);
-	keepOneOpen(w);
-	window.dispatchEvent(new Event("resize"));
-}
-/** A reply that lands while the Chat is folded: mark its header so it isn't missed. */
-function watchUnread() {
-	const messages = document.getElementById("chat-messages");
-	const tab = document.getElementById("tab-chat");
-	const head = document.getElementById("chat-section-head");
-	if (!messages || !tab || !head || typeof MutationObserver !== "function") return;
-	new MutationObserver(() => {
-		if (tab.classList.contains("chat-folded")) head.classList.add("side-unread");
-	}).observe(messages, { childList: true });
-}
-function setupSideSections() {
-	for (const sec of SECTIONS) wire(sec);
-	const proof = document.getElementById("proof-panel");
-	if (proof && typeof MutationObserver === "function") {
-		let shown = !proof.classList.contains("hidden");
-		new MutationObserver(() => {
-			const now = !proof.classList.contains("hidden");
-			if (now === shown) return;
-			shown = now;
-			if (now) restoreSaved();
-			else keepOneOpen();
-		}).observe(proof, {
-			attributes: true,
-			attributeFilter: ["class"]
-		});
-	}
-	let plan = planOpen();
-	window.addEventListener("algebench:plandock", () => {
-		const now = planOpen();
-		if (now === plan) return;
-		plan = now;
-		if (now) restoreSaved();
-		else keepOneOpen();
-	});
-	keepOneOpen();
-	watchUnread();
-	window.addEventListener("algebench:chatopen", showChatSection);
-}
-// src/proof-animation/dock-seq.ts
-var _seq = 0;
-var nextDockSeq = () => ++_seq;
-// src/proof-animation/sg-proof.ts
-var _DERIVE_CACHE = /* @__PURE__ */ new Map();
-var _cacheKey$1 = (p) => JSON.stringify({
-	t: p.target_latex || "",
-	s: p.start_latex || "",
-	d: p.domain || "",
-	g: p.goal || "",
-	gv: p.givens || [],
-	i: p.intent || "",
-	c: p.context || null,
-	ps: p.previous_steps || []
-});
-/** Drop all cached derivations (call on a new lesson — step keys/context change). */
-function clearDeriveCache() {
-	_DERIVE_CACHE.clear();
-}
-var GRID_COLS$1 = 8;
-var GRID_ROWS$1 = 8;
-var GRID_GAP$1 = 8;
-var DEFAULT_COLSPAN = 4;
-var DEFAULT_ROWSPAN = 3;
-var SgProofManager = class {
-	constructor(container, opts = {}) {
-		this.container = container;
-		this.katex = opts.katex || typeof window !== "undefined" && window.katex;
-		this.boxes = /* @__PURE__ */ new Map();
-		this._byKey = /* @__PURE__ */ new Map();
-		this._transform = {
-			x: 0,
-			y: 0,
-			k: 1
-		};
-		this._renderer = null;
-		this._rafId = null;
-		this._resizeObserver = null;
-		this._destroyed = false;
-		this._seq = 0;
-		this._z = 30;
-		this._stepKey = null;
-		this._apprCache = /* @__PURE__ */ new Map();
-		this._apprCacheGraph = null;
-		this._hoverNodeId = null;
-		this._selectedNodeIds = /* @__PURE__ */ new Set();
-		this._selectedTermKeys = /* @__PURE__ */ new Set();
-		this._onBackgroundDeselect = typeof opts.onBackgroundDeselect === "function" ? opts.onBackgroundDeselect : null;
-	}
-	setTransform(t) {
-		this._transform = t || {
-			x: 0,
-			y: 0,
-			k: 1
-		};
-		this._updatePositions();
-	}
-	setRenderer(renderer) {
-		this._renderer = renderer;
-		this._startTransformPolling();
-		this._observeResize();
-	}
-	_card() {
-		return this.container.querySelector(".d3-graph-card") || this.container;
-	}
-	setCurrentStep(stepKey) {
-		this._stepKey = stepKey;
-		this._syncStep();
-	}
-	_syncStep() {
-		if (this._destroyed) return;
-		const card = this._card();
-		if (!card) return;
-		for (const entry of this.boxes.values()) if (entry.stepKey === this._stepKey) {
-			const dest = entry.docked ? this._sharedPinnedPanel() : card;
-			if (entry.box.parentNode !== dest) dest.appendChild(entry.box);
-		} else if (entry.box.parentNode) {
-			entry.box.parentNode.removeChild(entry.box);
-			if (entry.animator && entry.animator.hidePopups) entry.animator.hidePopups();
-		}
-		if (this._resizeObserver) {
-			try {
-				this._resizeObserver.disconnect();
-			} catch (_e) {}
-			this._resizeObserver = null;
-		}
-		this._observeResize();
-		this._updatePositions();
-	}
-	_startTransformPolling() {
-		if (this._rafId) return;
-		const poll = () => {
-			this._rafId = requestAnimationFrame(poll);
-			if (!this._renderer) return;
-			const rt = this._renderer._currentTransform;
-			if (!rt) return;
-			const cur = this._transform;
-			if (rt.x !== cur.x || rt.y !== cur.y || rt.k !== cur.k) {
-				this._transform = {
-					x: rt.x,
-					y: rt.y,
-					k: rt.k
-				};
-				this._updatePositions();
-			}
-		};
-		this._rafId = requestAnimationFrame(poll);
-	}
-	_observeResize() {
-		if (this._resizeObserver) return;
-		this._resizeObserver = new ResizeObserver(() => {
-			for (const entry of this.boxes.values()) this._applyGridSize(entry);
-			this._updatePositions();
-		});
-		this._resizeObserver.observe(this._card());
-	}
-	_getGridSteps() {
-		const rect = this._card().getBoundingClientRect();
-		const availW = rect.width - 16;
-		const availH = rect.height - 16;
-		return {
-			w: Math.floor((availW - 56) / GRID_COLS$1),
-			h: Math.floor((availH - 56) / GRID_ROWS$1)
-		};
-	}
-	_applyGridSize(entry) {
-		const step = this._getGridSteps();
-		const w = entry.colSpan * step.w + (entry.colSpan - 1) * GRID_GAP$1;
-		const h = entry.rowSpan * step.h + (entry.rowSpan - 1) * GRID_GAP$1;
-		entry.box.style.width = `${w}px`;
-		entry.box.style.height = `${h}px`;
-	}
-	_updatePositions() {
-		const rect = this._card().getBoundingClientRect();
-		const { x: tx, y: ty, k } = this._transform;
-		const placed = [];
-		for (const entry of this.boxes.values()) {
-			if (entry.docked || entry.stepKey !== this._stepKey) continue;
-			const w = entry.box.offsetWidth;
-			const h = entry.box.offsetHeight;
-			let left = entry.graphX * k + tx;
-			let top = entry.graphY * k + ty;
-			left = Math.max(4, Math.min(left, rect.width - w - 4));
-			top = Math.max(4, Math.min(top, rect.height - h - 4));
-			for (let attempt = 0; attempt < 4; attempt++) {
-				let collision = false;
-				for (const p of placed) if (left < p.right && left + w > p.left && top < p.bottom && top + h > p.top) {
-					collision = true;
-					top = p.bottom + 4;
-					if (top + h > rect.height - 4) {
-						top = 4;
-						left = p.right + 4;
-					}
-					break;
-				}
-				if (!collision) break;
-				left = Math.max(4, Math.min(left, rect.width - w - 4));
-				top = Math.max(4, Math.min(top, rect.height - h - 4));
-			}
-			placed.push({
-				left,
-				top,
-				right: left + w,
-				bottom: top + h
-			});
-			entry.box.style.left = `${left}px`;
-			entry.box.style.top = `${top}px`;
-		}
-	}
-	openProof(nodeId, anchorEl, payload, prebaked, opts = {}) {
-		if (this._destroyed) return;
-		const dedupKey = `${this._stepKey}|${nodeId}`;
-		const existingId = this._byKey.get(dedupKey);
-		if (existingId && this.boxes.has(existingId)) {
-			const e = this.boxes.get(existingId);
-			e.box.style.zIndex = String(++this._z);
-			if (e.state === "error") {
-				if (prebaked) this._mountPrebaked(e, payload, prebaked);
-				else this._runDerivation(e, payload);
-			}
-			if (opts.dock && !e.docked) this._dock(e);
-			return;
-		}
-		const card = this._card();
-		const box = document.createElement("div");
-		box.className = "sgc-chart-box sgp-proof-box";
-		box.dataset.dockOrder = String(nextDockSeq());
-		const header = document.createElement("div");
-		header.className = "sgc-chart-header";
-		const titleEl = document.createElement("span");
-		titleEl.className = "sgc-chart-title";
-		titleEl.textContent = "Derivation";
-		const controls = document.createElement("div");
-		controls.className = "sgc-chart-controls";
-		const dockBtn = document.createElement("button");
-		dockBtn.className = "sgc-btn sgc-pin-btn";
-		dockBtn.type = "button";
-		dockBtn.title = "Pin to overlay";
-		dockBtn.innerHTML = "&#x1F4CC;";
-		const closeBtn = document.createElement("button");
-		closeBtn.className = "sgc-btn sgc-close-btn";
-		closeBtn.type = "button";
-		closeBtn.title = "Close";
-		closeBtn.textContent = "×";
-		controls.append(dockBtn, closeBtn);
-		header.append(titleEl, controls);
-		const body = document.createElement("div");
-		body.className = "sgp-body";
-		box.append(header, body);
-		card.appendChild(box);
-		const entry = {
-			boxId: `proof_${++this._seq}`,
-			nodeId,
-			stepKey: this._stepKey,
-			box,
-			body,
-			titleEl,
-			header,
-			dockBtn,
-			paWrap: null,
-			colSpan: Math.max(2, Math.min(GRID_COLS$1, opts.colSpan || DEFAULT_COLSPAN)),
-			rowSpan: Math.max(2, Math.min(GRID_ROWS$1, opts.rowSpan || DEFAULT_ROWSPAN)),
-			startStep: Number.isFinite(opts.step) ? opts.step : void 0,
-			graphX: 0,
-			graphY: 0,
-			pinned: false,
-			docked: false,
-			state: "loading",
-			animator: null
-		};
-		this._applyGridSize(entry);
-		const cardRect = card.getBoundingClientRect();
-		let left = 4, top = 4;
-		if (anchorEl) {
-			const r = anchorEl.getBoundingClientRect();
-			left = r.right - cardRect.left + 8;
-			top = r.top - cardRect.top;
-		}
-		const w = box.offsetWidth || 300;
-		const h = box.offsetHeight || 200;
-		left = Math.max(4, Math.min(left, cardRect.width - w - 4));
-		top = Math.max(4, Math.min(top, cardRect.height - h - 4));
-		box.style.position = "absolute";
-		box.style.left = `${left}px`;
-		box.style.top = `${top}px`;
-		box.style.zIndex = String(++this._z);
-		const { x: tx, y: ty, k } = this._transform;
-		entry.graphX = (left - tx) / k;
-		entry.graphY = (top - ty) / k;
-		this.boxes.set(entry.boxId, entry);
-		this._byKey.set(dedupKey, entry.boxId);
-		closeBtn.addEventListener("click", () => this.closeBox(entry.boxId));
-		dockBtn.addEventListener("click", () => this._toggleDock(entry.boxId));
-		this._makeDraggable(entry, header);
-		this._addResizeHandle(entry);
-		if (prebaked) this._mountPrebaked(entry, payload, prebaked);
-		else this._runDerivation(entry, payload);
-		if (opts.dock) this._dock(entry);
-		this._updatePositions();
-	}
-	_mountPrebaked(entry, payload, data) {
-		entry.payload = payload;
-		if (data && data.title) this._renderInlineMath(entry.titleEl, data.title);
-		this._mountAnimator(entry, data);
-		entry.state = "ready";
-	}
-	async _runDerivation(entry, payload) {
-		entry.payload = payload;
-		if (!payload || !payload.target_latex || !String(payload.target_latex).trim()) {
-			entry.state = "error";
-			this._renderError(entry, /* @__PURE__ */ new Error("This node has no expression to derive."));
-			return;
-		}
-		const key = _cacheKey$1(payload);
-		const cached = _DERIVE_CACHE.get(key);
-		if (cached) {
-			if (cached.title) this._renderInlineMath(entry.titleEl, cached.title);
-			this._mountAnimator(entry, cached);
-			entry.state = "ready";
-			return;
-		}
-		entry.state = "loading";
-		this._renderLoading(entry, payload);
-		const pill = this._showPill();
-		try {
-			const data = await invokeExpert("proof_animation", payload, { timeoutMs: DERIVE_TIMEOUT_MS });
-			if (this._destroyed || !this.boxes.has(entry.boxId)) return;
-			_DERIVE_CACHE.set(key, data);
-			if (data && data.title) this._renderInlineMath(entry.titleEl, data.title);
-			this._mountAnimator(entry, data);
-			entry.state = "ready";
-		} catch (err) {
-			if (this._destroyed || !this.boxes.has(entry.boxId)) return;
-			entry.state = "error";
-			this._renderError(entry, err, payload);
-		} finally {
-			this._removePill(pill);
-		}
-	}
-	_mountAnimator(entry, data) {
-		entry.body.innerHTML = "";
-		entry.paWrap = null;
-		entry.data = data;
-		if (!data || !Array.isArray(data.steps) || data.steps.length === 0) {
-			this._renderError(entry, /* @__PURE__ */ new Error("The derivation produced no steps."));
-			return;
-		}
-		const paWrap = document.createElement("div");
-		paWrap.className = "sgp-pa";
-		entry.body.appendChild(paWrap);
-		entry.paWrap = paWrap;
-		try {
-			entry.animator = new ProofAnimator(paWrap, data, {
-				katex: this.katex || void 0,
-				aiAskButton: makeAiAskButton,
-				deriveButton: makeDeriveButton,
-				onDerive: (p, anchorEl) => this._deriveFromAnimator(entry, p, anchorEl),
-				fitHeight: true,
-				startStep: entry.startStep,
-				liveTerms: true,
-				onTermHover: (chain, _el) => this._onTermHover(chain),
-				onTermClick: (chain, _el, ev) => this._onTermClick(chain, ev),
-				enableExplore: true,
-				onExplore: ({ message }) => {
-					try {
-						openChatPanel();
-					} catch (e) {}
-					if (typeof window !== "undefined" && typeof window.sendChatMessage === "function") window.sendChatMessage(message);
-				},
-				enableTermAsk: true,
-				onTermAsk: ({ message }) => {
-					try {
-						openChatPanel();
-					} catch (e) {}
-					if (typeof window !== "undefined" && typeof window.sendChatMessage === "function") window.sendChatMessage(message);
-				},
-				onBuildTermAskMessage: (focus) => this._buildTermAskMessage(entry, focus),
-				onFunctionAnalysis: ({ latex }) => {
-					const g = typeof window !== "undefined" && window.__algebenchGraph;
-					if (g && typeof g.openFunctionAnalysis === "function") g.openFunctionAnalysis({ latex });
-				},
-				onAfterRender: () => this._refreshTermClasses(entry),
-				onTermBackgroundClick: () => this._deselectAll()
-			});
-		} catch (e) {
-			entry.paWrap = null;
-			this._renderError(entry, e);
-			return;
-		}
-		this._updatePositions();
-	}
-	_deriveFromAnimator(parentEntry, payload, anchorEl) {
-		if (this._destroyed || !payload || !payload.target_latex) return;
-		if (!payload.context && parentEntry && parentEntry.payload && parentEntry.payload.context) payload = {
-			...payload,
-			context: parentEntry.payload.context
-		};
-		const key = String(payload.target_latex).replace(/\s+/g, "");
-		const parentId = parentEntry ? parentEntry.nodeId : "anim";
-		this.openProof(`${parentId}::sub::${key}`, anchorEl, payload);
-	}
-	_apprKey(text) {
-		const k = (text || "").replace(/[\s\u200B-\u200F\u2060\uFEFF]/g, "");
-		return !k || /^[\d.,/+\-]+$/.test(k) ? "" : k;
-	}
-	_resolveChain(chain) {
-		const r = this._renderer;
-		if (!r || r._destroyed || typeof r.resolveTermNodeId !== "function") return null;
-		if (this._apprCacheGraph !== r._graph) {
-			this._apprCache = /* @__PURE__ */ new Map();
-			this._apprCacheGraph = r._graph;
-		}
-		const present = (id) => id && typeof r.getNode === "function" && r.getNode(id) ? id : null;
-		for (const c of chain || []) {
-			const k = this._apprKey(c.text);
-			if (k && this._apprCache.has(k)) {
-				const id = present(this._apprCache.get(k));
-				if (id) return id;
-			}
-		}
-		const isOpGlyph = (id) => /__(?:op\d*|exp|one|m\d+)$/.test(id || "");
-		for (const c of chain || []) {
-			const id = r.resolveTermNodeId(c.id, c.text);
-			if (id) {
-				const k = this._apprKey(c.text);
-				if (k && !isOpGlyph(c.id)) this._apprCache.set(k, id);
-				return id;
-			}
-		}
-		return null;
-	}
-	_onTermHover(chain) {
-		const r = this._renderer;
-		const id = r && !r._destroyed ? this._resolveChain(chain) : null;
-		this._setHoverNode(id);
-	}
-	_onTermClick(chain, ev) {
-		const r = this._renderer;
-		const additive = !!(ev && ev.additive);
-		const id = r && !r._destroyed && typeof r.selectNodeById === "function" ? this._resolveChain(chain) : null;
-		if (id) {
-			r.selectNodeById(id, { additive });
-			return;
-		}
-		const key = this._apprKey(chain && chain[0] && chain[0].text || "");
-		if (!key) return;
-		if (additive) {
-			if (this._selectedTermKeys.has(key)) this._selectedTermKeys.delete(key);
-			else this._selectedTermKeys.add(key);
-			this._applyAllBoxes();
-		} else {
-			this._deselectAll();
-			this._selectedTermKeys = /* @__PURE__ */ new Set([key]);
-			this._applyAllBoxes();
-		}
-	}
-	/** The expression element of a box, or null. */
-	_termExpr(entry) {
-		if (!entry || !entry.box) return null;
-		return entry.box.querySelector(".pa-stage .pa-line-current > .pa-expr") || entry.box.querySelector(".pa-stage > .pa-expr");
-	}
-	/** Resolve ONE term element's data-n to a scene-graph node id (cached by
-	*  appearance for stability across steps), or null. */
-	_resolveTermEl(el) {
-		const r = this._renderer;
-		if (!r || r._destroyed || typeof r.resolveTermNodeId !== "function") return null;
-		const text = el.textContent || "";
-		const k = this._apprKey(text);
-		if (k && this._apprCache.has(k)) {
-			const cid = this._apprCache.get(k);
-			if (cid && typeof r.getNode === "function" && r.getNode(cid)) return cid;
-		}
-		const nid = r.resolveTermNodeId(el.getAttribute("data-n"), text);
-		if (nid && k) this._apprCache.set(k, nid);
-		return nid;
-	}
-	/** (Re)build a box's element → {nodeId, key} map — call after each (re)render,
-	*  since a morph replaces the term elements. `key` is the appearance key, used
-	*  to select terms that have NO scene-graph node (off-graph proof symbols). */
-	_buildTermNodeMap(entry) {
-		const r = this._renderer;
-		if (r && this._apprCacheGraph !== r._graph) {
-			this._apprCache = /* @__PURE__ */ new Map();
-			this._apprCacheGraph = r._graph;
-		}
-		const map = /* @__PURE__ */ new Map();
-		const expr = this._termExpr(entry);
-		if (expr) for (const el of expr.querySelectorAll("[data-n]")) {
-			const nid = this._resolveTermEl(el);
-			const key = this._apprKey(el.textContent || "");
-			if (nid || key) map.set(el, {
-				nid,
-				key
-			});
-		}
-		entry._termNodes = map;
-		return map;
-	}
-	/** Apply the shared hover/selection state as term classes for one box. */
-	_applyTermClasses(entry) {
-		const map = entry._termNodes || this._buildTermNodeMap(entry);
-		for (const [el, info] of map) {
-			const { nid, key } = info;
-			const selected = nid && this._selectedNodeIds.has(nid) || key && this._selectedTermKeys.has(key);
-			el.classList.toggle("pa-term-selected", !!selected);
-			el.classList.toggle("pa-term-linked", !selected && !!nid && nid === this._hoverNodeId);
-		}
-	}
-	/** After a (re)render: rebuild the map, then re-apply (the morph wiped classes). */
-	_refreshTermClasses(entry) {
-		this._buildTermNodeMap(entry);
-		this._applyTermClasses(entry);
-	}
-	_applyAllBoxes() {
-		for (const entry of this.boxes.values()) this._applyTermClasses(entry);
-	}
-	_buildTermAskMessage(entry, focus) {
-		const r = this._renderer;
-		const graph = r && r._graph;
-		const getNode = (id) => r && typeof r.getNode === "function" ? r.getNode(id) : graph && Array.isArray(graph.nodes) ? graph.nodes.find((n) => n.id === id) : null;
-		const title = entry && entry.data && entry.data.title ? ` "${entry.data.title}"` : "";
-		const focusNid = focus && focus.chain ? this._resolveChain(focus.chain) : null;
-		const focusNode = focusNid ? getNode(focusNid) : null;
-		const focusLabel = focusNode ? focusNode.label || focusNode.id : focus && focus.text || "";
-		const focusKey = focus ? this._apprKey(focus.text || "") : "";
-		const ctxNodeIds = [...this._selectedNodeIds].filter((id) => id !== focusNid);
-		const ctxTermKeys = [...this._selectedTermKeys].filter((k) => k !== focusKey);
-		const ctx = [];
-		for (const id of ctxNodeIds) {
-			const n = getNode(id);
-			if (n) {
-				let line = `- ${n.label || n.id}`;
-				if (n.type) line += ` (${n.type})`;
-				if (n.description) line += ` — ${n.description}`;
-				ctx.push(line);
-			} else ctx.push(`- ${id}`);
-		}
-		for (const key of ctxTermKeys) ctx.push(`- "${key}"`);
-		if (!focusLabel && !ctx.length) return "";
-		let head = `In the derivation${title}, explain the term "${focusLabel}"`;
-		if (focusNode && focusNode.description) head += ` (${focusNode.description})`;
-		if (!ctx.length) return head + " — what it represents and its role here.";
-		return head + " and how it relates to:\n" + ctx.join("\n");
-	}
-	/** Shared hover node (set by a term hover OR a graph-node hover). Lights the
-	*  node on the graph and the matching term(s) in every box. */
-	_setHoverNode(nodeId) {
-		this._hoverNodeId = nodeId || null;
-		const r = this._renderer;
-		if (r && !r._destroyed && typeof r.highlightNodeById === "function") r.highlightNodeById(this._hoverNodeId);
-		this._applyAllBoxes();
-	}
-	/** Graph node hovered (graph-view → here). */
-	highlightTermsForNode(nodeId) {
-		this._setHoverNode(nodeId);
-	}
-	/** The graph's selection changed (graph-view → here, after any node/term click).
-	*  Mirror it onto the terms so selected terms are gold everywhere. */
-	syncSelectionFromGraph(selectedIds, additive) {
-		this._selectedNodeIds = new Set(selectedIds || []);
-		if (!additive || this._selectedNodeIds.size === 0) this._selectedTermKeys.clear();
-		this._applyAllBoxes();
-	}
-	/** A click on empty space in a proof box — deselect everything: the local
-	*  off-graph term selection AND (via the host) the graph selection + info panel
-	*  (which calls back through syncSelectionFromGraph([]) to re-apply). */
-	_deselectAll() {
-		this._selectedTermKeys.clear();
-		if (this._onBackgroundDeselect) this._onBackgroundDeselect();
-		else this._applyAllBoxes();
-	}
-	_renderLoading(entry, payload) {
-		entry.paWrap = null;
-		entry.body.innerHTML = "";
-		const wrap = document.createElement("div");
-		wrap.className = "sgp-status";
-		wrap.innerHTML = "<span class=\"sgp-dots\"><span></span><span></span><span></span></span>";
-		const label = document.createElement("span");
-		label.className = "sgp-status-label";
-		const target = payload && payload.target_latex;
-		if (target && String(target).trim()) {
-			label.appendChild(document.createTextNode("Deriving "));
-			const m = document.createElement("span");
-			try {
-				this.katex.render(String(target), m, {
-					throwOnError: false,
-					displayMode: false
-				});
-			} catch (_e) {
-				m.textContent = String(target);
-			}
-			label.appendChild(m);
-			label.appendChild(document.createTextNode("…"));
-		} else label.textContent = "Deriving proof…";
-		wrap.appendChild(label);
-		entry.body.appendChild(wrap);
-	}
-	_renderError(entry, err, payload) {
-		entry.paWrap = null;
-		const msg = (err ? err.message : void 0) || "Derivation failed.";
-		entry.body.innerHTML = "";
-		const wrap = document.createElement("div");
-		wrap.className = "sgp-error";
-		const m = document.createElement("div");
-		m.className = "sgp-error-msg";
-		this._renderInlineMath(m, msg);
-		wrap.appendChild(m);
-		if (payload) {
-			const retry = document.createElement("button");
-			retry.className = "sgp-retry";
-			retry.type = "button";
-			retry.textContent = "Retry";
-			retry.addEventListener("click", () => this._runDerivation(entry, payload));
-			wrap.appendChild(retry);
-		}
-		entry.body.appendChild(wrap);
-	}
-	closeBox(boxId) {
-		const entry = this.boxes.get(boxId);
-		if (!entry) return;
-		try {
-			entry.animator && entry.animator.destroy && entry.animator.destroy();
-		} catch (_e) {}
-		if (entry.box.parentNode) entry.box.parentNode.removeChild(entry.box);
-		this.boxes.delete(boxId);
-		const k = `${entry.stepKey}|${entry.nodeId}`;
-		if (this._byKey.get(k) === boxId) this._byKey.delete(k);
-	}
-	_makeDraggable(entry, handle) {
-		let startX = 0, startY = 0, baseLeft = 0, baseTop = 0;
-		const onMove = (ev) => {
-			const card = this._card().getBoundingClientRect();
-			let left = baseLeft + (ev.clientX - startX);
-			let top = baseTop + (ev.clientY - startY);
-			left = Math.max(4, Math.min(left, card.width - entry.box.offsetWidth - 4));
-			top = Math.max(4, Math.min(top, card.height - entry.box.offsetHeight - 4));
-			entry.box.style.left = `${left}px`;
-			entry.box.style.top = `${top}px`;
-		};
-		const onUp = () => {
-			const { x: tx, y: ty, k } = this._transform;
-			entry.graphX = (parseFloat(entry.box.style.left) - tx) / k;
-			entry.graphY = (parseFloat(entry.box.style.top) - ty) / k;
-			window.removeEventListener("pointermove", onMove);
-			window.removeEventListener("pointerup", onUp);
-		};
-		handle.addEventListener("pointerdown", (ev) => {
-			if (entry.docked) return;
-			if (ev.target.closest("button")) return;
-			ev.preventDefault();
-			entry.box.style.zIndex = String(++this._z);
-			startX = ev.clientX;
-			startY = ev.clientY;
-			baseLeft = parseFloat(entry.box.style.left) || 0;
-			baseTop = parseFloat(entry.box.style.top) || 0;
-			window.addEventListener("pointermove", onMove);
-			window.addEventListener("pointerup", onUp);
-		});
-	}
-	_addResizeHandle(entry) {
-		const handle = document.createElement("div");
-		handle.className = "sgc-resize-handle";
-		handle.title = "Resize";
-		entry.box.appendChild(handle);
-		let startX = 0, startY = 0, startCol = 0, startRow = 0;
-		const onMove = (ev) => {
-			const step = this._getGridSteps();
-			const unitW = step.w + GRID_GAP$1;
-			const unitH = step.h + GRID_GAP$1;
-			const col = Math.max(2, Math.min(GRID_COLS$1, startCol + Math.round((ev.clientX - startX) / unitW)));
-			const row = Math.max(2, Math.min(GRID_ROWS$1, startRow + Math.round((ev.clientY - startY) / unitH)));
-			if (col !== entry.colSpan || row !== entry.rowSpan) {
-				entry.colSpan = col;
-				entry.rowSpan = row;
-				this._applyGridSize(entry);
-				if (!entry.docked) this._updatePositions();
-			}
-		};
-		const onUp = () => {
-			window.removeEventListener("pointermove", onMove);
-			window.removeEventListener("pointerup", onUp);
-		};
-		handle.addEventListener("pointerdown", (ev) => {
-			ev.preventDefault();
-			ev.stopPropagation();
-			entry.box.style.zIndex = String(++this._z);
-			startX = ev.clientX;
-			startY = ev.clientY;
-			startCol = entry.colSpan;
-			startRow = entry.rowSpan;
-			window.addEventListener("pointermove", onMove);
-			window.addEventListener("pointerup", onUp);
-		});
-	}
-	_sharedPinnedPanel() {
-		const card = this._card();
-		let panel = card.querySelector(".sgc-pinned-panel");
-		if (!panel) {
-			panel = document.createElement("div");
-			panel.className = "sgc-pinned-panel";
-			card.appendChild(panel);
-		}
-		return panel;
-	}
-	_toggleDock(boxId) {
-		const entry = this.boxes.get(boxId);
-		if (!entry) return;
-		entry.docked ? this._undock(entry) : this._dock(entry);
-	}
-	_dock(entry) {
-		entry.docked = true;
-		entry.box.classList.add("sgc-pinned");
-		entry.box.style.position = "";
-		entry.box.style.left = "";
-		entry.box.style.top = "";
-		entry.box.style.zIndex = "";
-		this._sharedPinnedPanel().appendChild(entry.box);
-		this._applyGridSize(entry);
-		if (entry.dockBtn) {
-			entry.dockBtn.classList.add("sgc-pin-active");
-			entry.dockBtn.title = "Unpin from overlay";
-		}
-	}
-	_undock(entry) {
-		entry.docked = false;
-		entry.box.classList.remove("sgc-pinned");
-		this._card().appendChild(entry.box);
-		entry.box.style.position = "absolute";
-		entry.box.style.zIndex = String(++this._z);
-		this._applyGridSize(entry);
-		if (entry.dockBtn) {
-			entry.dockBtn.classList.remove("sgc-pin-active");
-			entry.dockBtn.title = "Pin to overlay";
-		}
-		this._updatePositions();
-	}
-	_renderInlineMath(el, text) {
-		el.innerHTML = "";
-		if (!text) {
-			el.textContent = "Derivation";
-			return;
-		}
-		for (const part of String(text).split(/(\$[^$]+\$)/g)) if (part.length > 1 && part.startsWith("$") && part.endsWith("$") && this.katex) {
-			const span = document.createElement("span");
-			try {
-				this.katex.render(part.slice(1, -1), span, {
-					throwOnError: false,
-					displayMode: false
-				});
-			} catch (_e) {
-				span.textContent = part;
-			}
-			el.appendChild(span);
-		} else if (part) el.appendChild(document.createTextNode(part));
-	}
-	_showPill() {
-		const vp = document.getElementById("graph-viewport");
-		if (!vp) return null;
-		let stack = vp.querySelector(".graph-enrich-indicator-stack");
-		if (!stack) {
-			stack = document.createElement("div");
-			stack.className = "graph-enrich-indicator-stack";
-			vp.appendChild(stack);
-		}
-		const el = document.createElement("div");
-		el.className = "sgp-derive-indicator";
-		el.setAttribute("role", "status");
-		el.innerHTML = "<span class=\"gei-dots\"><span></span><span></span><span></span></span><span class=\"gei-text\">Deriving proof…</span>";
-		stack.appendChild(el);
-		document.dispatchEvent(new CustomEvent("sgc:legend-change"));
-		return el;
-	}
-	_removePill(pill) {
-		if (pill && pill.parentNode) {
-			pill.parentNode.removeChild(pill);
-			document.dispatchEvent(new CustomEvent("sgc:legend-change"));
-		}
-	}
-	destroy() {
-		this._destroyed = true;
-		if (this._rafId) {
-			cancelAnimationFrame(this._rafId);
-			this._rafId = null;
-		}
-		if (this._resizeObserver) {
-			try {
-				this._resizeObserver.disconnect();
-			} catch (_e) {}
-			this._resizeObserver = null;
-		}
-		for (const boxId of Array.from(this.boxes.keys())) this.closeBox(boxId);
-	}
-};
-// src/proof-animation/derive-payload.ts
-var derivePayloadState = state;
-function buildEnrichContext(step) {
-	const lesson = derivePayloadState.lessonSpec || null;
-	const entry = derivePayloadState.proofSpec && derivePayloadState.proofSpec[derivePayloadState.proofActiveIndex];
-	if (!lesson && !entry) return null;
-	const scene = lesson && lesson.scenes && entry ? lesson.scenes[entry.sceneIndex] : null;
-	const proof = entry && entry.proof || null;
-	const ctx = {};
-	if (lesson) {
-		if (lesson.title) ctx.lessonTitle = lesson.title;
-		if (lesson.description) ctx.lessonDescription = lesson.description;
-	}
-	if (scene) {
-		if (scene.title) ctx.sceneTitle = scene.title;
-		if (scene.description) ctx.sceneDescription = scene.description;
-	}
-	if (proof) {
-		if (proof.title) ctx.proofTitle = proof.title;
-		if (proof.goal) ctx.proofGoal = proof.goal;
-		if (proof.technique) ctx.proofTechnique = proof.technique;
-	}
-	if (step) {
-		if (step.label) ctx.stepLabel = step.label;
-		if (step.math) ctx.stepMath = step.math;
-		if (step.justification) ctx.stepJustification = step.justification;
-		if (step.explanation) ctx.stepExplanation = step.explanation;
-	}
-	return Object.keys(ctx).length ? ctx : null;
-}
-/** Givens for a proof — its `type: 'given'` steps as `{math, label}`. */
-function _proofGivens(proof) {
-	return (proof.steps || []).filter((s) => s && s.type === "given" && s.math).map((s) => ({
-		math: stripHtmlMacros(s.math),
-		label: s.label || null
-	})).filter((g) => g.math);
-}
-/**
-* Choose the START expression for deriving proof step `index`, preferring the
-* previous step whenever possible (issue #382):
-*   1. the previous step's `math` (index-1) — the common case,
-*   2. else a proof given that isn't equal to the target,
-*   3. else the proof goal (if usable),
-* always avoiding a start equal to the target. Returns the START LaTeX, or
-* null to let the expert infer one.
-*/
-function _chooseStartLatex(proof, index, target, givens) {
-	const steps = proof.steps || [];
-	const tnorm = normLatex(target);
-	const usable = (m) => {
-		const s = stripHtmlMacros(m);
-		return s && s.trim() && normLatex(s) !== tnorm ? s : null;
-	};
-	if (index > 0 && steps[index - 1]) {
-		const prev = usable(steps[index - 1].math);
-		if (prev) return prev;
-	}
-	const given = givens.find((g) => normLatex(g.math) !== tnorm);
-	if (given) return given.math;
-	if (proof.goal) {
-		const goal = usable(proof.goal);
-		if (goal) return goal;
-	}
-	return null;
-}
-/**
-* Describe WHERE deriving proof step `index` starts from — `'previous step'`,
-* `'givens'`, `'goal'`, or `'inferred'` (no usable start; the expert infers one).
-* Returns null when the step has no derivable expression. Used to word the
-* proof-card Derive button's tooltip so the learner knows what it will do.
-*/
-function describeDeriveStart(proof, index) {
-	if (!proof || !Array.isArray(proof.steps)) return null;
-	const step = proof.steps[index];
-	if (!step) return null;
-	const target = stripHtmlMacros(step.math || "").trim();
-	if (!target) return null;
-	const givens = _proofGivens(proof);
-	const start = _chooseStartLatex(proof, index, target, givens);
-	if (!start) return "inferred";
-	const sn = normLatex(start);
-	if (index > 0 && proof.steps[index - 1] && normLatex(stripHtmlMacros(proof.steps[index - 1].math || "")) === sn) return "previous step";
-	if (givens.some((g) => normLatex(g.math) === sn)) return "givens";
-	if (proof.goal && normLatex(stripHtmlMacros(proof.goal)) === sn) return "goal";
-	return "previous step";
-}
-/**
-* Build the full `proof_animation` derive payload for proof step `index`.
-* Mirrors the graph-node payload but anchors on a proof step: target = the
-* step's `math`, start preferring the previous step, plus givens, goal, title,
-* domain, ALL previous steps, lesson/scene/proof context, and an intent hint.
-* Returns null when the step has no derivable expression.
-*/
-function buildProofStepDerivePayload(proof, index, opts = {}) {
-	if (!proof || !Array.isArray(proof.steps)) return null;
-	const step = proof.steps[index];
-	if (!step) return null;
-	const target = stripHtmlMacros(step.math || "").trim();
-	if (!target) return null;
-	const payload = { target_latex: target };
-	const domain = opts.domain || proof.domain || proof.meta && proof.meta.domain;
-	if (domain) payload.domain = domain;
-	if (proof.title) payload.title = stripHtmlMacros(proof.title);
-	if (proof.goal) payload.goal = stripHtmlMacros(proof.goal);
-	const givens = _proofGivens(proof);
-	if (givens.length) payload.givens = givens;
-	const start = _chooseStartLatex(proof, index, target, givens);
-	if (start) payload.start_latex = start;
-	const prior = proof.steps.slice(0, index).map((s, i) => ({
-		step: i + 1,
-		label: s.label || null,
-		math: stripHtmlMacros(s.math || "")
-	})).filter((s) => s.math && s.math.trim());
-	if (prior.length) payload.previous_steps = prior;
-	const ctx = buildEnrichContext(step);
-	if (ctx) payload.context = ctx;
-	const intent = (step.label || step.justification || "").trim();
-	if (intent) payload.intent = intent;
-	return payload;
-}
-// src/proof-sync.ts
-function matchesSceneStep(entry, target, sceneIndex, stepIndex) {
-	if (target == null) return false;
-	if (typeof target === "string" && target.includes(":")) {
-		const [sceneToken, stepToken] = target.split(":");
-		const targetScene = Number(sceneToken);
-		const targetStep = Number(stepToken);
-		return !Number.isNaN(targetScene) && !Number.isNaN(targetStep) && targetScene === sceneIndex && targetStep === stepIndex;
-	}
-	const targetStep = Number(target);
-	return !Number.isNaN(targetStep) && entry.sceneIndex != null && entry.sceneIndex === sceneIndex && targetStep === stepIndex;
-}
-/**
-* Can the learner see this proof at this position? The same question
-* `_isProofInContext` asks in proof.ts, asked here because the sync matcher
-* gets the WHOLE spec: without it a proof declared on a later step could be
-* matched and switched to before the learner has reached it.
-*
-* An entry with no `level` is not judged -- the field is optional on this
-* interface, and a caller that does not supply it (a test fixture, an expert's
-* proof arriving unvalidated) should keep the old behaviour rather than have
-* every one of its proofs silently filtered out.
-*/
-function isEntryVisible(entry, sceneIndex, stepIndex) {
-	if (entry.level == null) return true;
-	if (entry.level === "file") return true;
-	if (entry.level === "scene") return entry.sceneIndex === sceneIndex;
-	if (entry.level === "step") return entry.sceneIndex === sceneIndex && (entry.stepIndex ?? 0) <= stepIndex;
-	return false;
-}
-/** Find the proof position linked to a scene step, preferring the active proof. */
-function findProofSceneStepMatch(entries, activeProofIndex, sceneIndex, stepIndex) {
-	const orderedIndexes = entries.map((_, index) => index).filter((index) => isEntryVisible(entries[index], sceneIndex, stepIndex));
-	const activePos = orderedIndexes.indexOf(activeProofIndex);
-	if (activePos > 0) {
-		orderedIndexes.splice(activePos, 1);
-		orderedIndexes.unshift(activeProofIndex);
-	}
-	for (const proofIndex of orderedIndexes) {
-		const matchedStep = (entries[proofIndex].proof.steps || []).findIndex((step) => matchesSceneStep(entries[proofIndex], step.sceneStep, sceneIndex, stepIndex));
-		if (matchedStep >= 0) return {
-			proofIndex,
-			stepIndex: matchedStep
-		};
-	}
-	for (const proofIndex of orderedIndexes) if (matchesSceneStep(entries[proofIndex], entries[proofIndex].proof.sceneStep, sceneIndex, stepIndex)) return {
-		proofIndex,
-		stepIndex: -1
-	};
-	return null;
-}
-// src/proof.ts
-var proofState = state;
-var proofTechniques = {
-	direct: "Direct Proof",
-	contradiction: "Proof by Contradiction",
-	contrapositive: "Proof by Contrapositive",
-	cases: "Proof by Cases",
-	induction: "Mathematical Induction",
-	strongInduction: "Strong Induction",
-	wellOrdering: "Well-Ordering Principle",
-	construction: "Proof by Construction",
-	nonConstructive: "Non-constructive Proof",
-	counterexample: "Counterexample (Disproof)",
-	exhaustion: "Proof by Exhaustion",
-	equivalence: "Proof by Equivalence (↔)",
-	invariant: "Proof by Invariant",
-	probabilistic: "Probabilistic Method",
-	existence: "Existence Proof",
-	uniqueness: "Uniqueness Proof"
-};
-/** Sanitize a string for use as a CSS class name token. */
-function sanitizeClassName(s) {
-	if (typeof s !== "string") return "";
-	return s.replace(/[^a-zA-Z0-9_-]/g, "");
-}
-/** Return an HTML badge string for a proof technique, or '' if none. */
-function techniqueBadgeHTML(proof) {
-	const t = proof && proof.technique;
-	if (typeof t !== "string" || !t || t === "derivation") return "";
-	const safeClass = sanitizeClassName(t);
-	const label = proofTechniques[t] || escapeHtml$2(t.charAt(0).toUpperCase() + t.slice(1));
-	const hint = proof.techniqueHint;
-	return `<span class="proof-technique-badge technique-${safeClass}"${hint ? ` title="${escapeHtml$2(hint)}"` : ""}>${label}</span>`;
-}
-/** Normalize a proof field (single object or array) into an array. */
-function normalizeProofs(proofField) {
-	if (proofField == null) return [];
-	return Array.isArray(proofField) ? proofField : [proofField];
-}
-function collectAllProofs(lessonSpec) {
-	const all = [];
-	if (!lessonSpec) return all;
-	for (const p of normalizeProofs(lessonSpec.proof)) all.push({
-		level: "file",
-		proof: p
-	});
-	const hasScenes = Array.isArray(lessonSpec.scenes) && lessonSpec.scenes.length > 0;
-	const scenes = hasScenes ? lessonSpec.scenes : [lessonSpec];
-	const bareFallback = !hasScenes;
-	scenes.forEach((scene, si) => {
-		const sceneIndex = bareFallback ? -1 : si;
-		if (!bareFallback) for (const p of normalizeProofs(scene.proof)) all.push({
-			level: "scene",
-			sceneIndex,
-			proof: p
-		});
-		if (scene.steps) scene.steps.forEach((step, sti) => {
-			for (const p of normalizeProofs(step.proof)) all.push({
-				level: "step",
-				sceneIndex,
-				stepIndex: sti,
-				proof: p
-			});
-		});
-	});
-	return all;
-}
-/** Check if a proof entry is visible in the current context. */
-function _isProofInContext(entry, sceneIndex, stepIndex) {
-	if (entry.level === "file") return true;
-	if (entry.level === "scene") return entry.sceneIndex === sceneIndex;
-	if (entry.level === "step") return entry.sceneIndex === sceneIndex && entry.stepIndex <= stepIndex;
-	return false;
-}
-/** Pre-render all steps for a proof, returning an array of DOM nodes. */
-function preRenderProofSteps(proof) {
-	if (!proof || !proof.steps) return [];
-	return proof.steps.map((step, i) => {
-		const div = document.createElement("div");
-		div.className = "proof-step";
-		div.dataset.proofStepIndex = String(i);
-		const type = step.type || "step";
-		const typeClass = `type-${sanitizeClassName(type)}`;
-		let contentHtml = `<div class="proof-step-header">
-            <span class="proof-step-number">${i + 1}</span>
-            <span class="proof-step-type ${typeClass}">${escapeHtml$2(type)}</span>
-            <span class="proof-step-label">${renderKaTeX$1(step.label, false)}</span>
-            <span class="proof-step-status"></span>
-        </div>`;
-		if (step.math) contentHtml += `<div class="proof-step-math-row">
-                <div class="proof-step-math">${renderKaTeX$1("$$" + step.math + "$$", true)}</div>
-                <div class="proof-step-actions"></div>
-            </div>`;
-		if (step.justification) contentHtml += `<div class="proof-step-justification">
-                <span class="proof-justification-text">${renderKaTeX$1(step.justification, false)}</span>
-            </div>`;
-		if (step.explanation) contentHtml += `<div class="proof-step-explanation">${renderMarkdown$1(step.explanation)}</div>`;
-		if (step.tags && step.tags.length) contentHtml += `<div class="proof-step-tags">${step.tags.map((t) => `<span class="proof-tag">${escapeHtml$2(t)}</span>`).join("")}</div>`;
-		div.innerHTML = contentHtml;
-		_injectProofAskButtons(div, step, proof);
-		div.addEventListener("click", () => navigateProof$1(i));
-		return div;
-	});
-}
-/** Inject AI ask + Derive buttons into the actions strip of a proof step. */
-function _injectProofAskButtons(stepEl, step, proof) {
-	const actionsEl = stepEl.querySelector(".proof-step-actions");
-	if (!actionsEl) return;
-	const btn = makeAiAskButton("proof-ask-btn", "Explain this step", () => {
-		let msg = `Explain this proof step: "${step.label}"`;
-		if (step.justification) msg += `. Justification: "${step.justification}"`;
-		return msg;
-	});
-	actionsEl.appendChild(btn);
-	if (step.math && step.type !== "given") {
-		const idx = Number(stepEl.dataset.proofStepIndex);
-		const deriveBtn = makeDeriveButton("proof-ask-btn proof-step-derive-btn", _deriveTooltip(proof, idx), () => _onDeriveStep(idx));
-		actionsEl.appendChild(deriveBtn);
-	}
-}
-var _proofDeriveManager = null;
-/** Stable key for the active proof + step, scoping derivation boxes per step. */
-function _proofStepKey() {
-	if (!proofState.proofSpec || proofState.proofActiveIndex < 0) return null;
-	const entry = proofState.proofSpec[proofState.proofActiveIndex];
-	return `${_proofKey(entry, proofState.proofActiveIndex)}#${proofState.proofStepIndex}`;
-}
-/** Get (or lazily create) the proof-panel derivation manager + its host. */
-function _ensureProofDeriveManager() {
-	if (_proofDeriveManager && !_proofDeriveManager._destroyed) return _proofDeriveManager;
-	const panel = document.getElementById("proof-panel");
-	if (!panel) return null;
-	let host = panel.querySelector("#proof-derive-host");
-	if (!host) {
-		host = document.createElement("div");
-		host.id = "proof-derive-host";
-		panel.appendChild(host);
-	}
-	_proofDeriveManager = new SgProofManager(host);
-	_proofDeriveManager.setCurrentStep(_proofStepKey());
-	return _proofDeriveManager;
-}
-/** Tear down the derivation manager (called on scene change — boxes are scene-scoped). */
-function _destroyProofDeriveManager() {
-	if (_proofDeriveManager) {
-		try {
-			_proofDeriveManager.destroy();
-		} catch (_e) {}
-		_proofDeriveManager = null;
-	}
-	const host = document.getElementById("proof-derive-host");
-	if (host && host.parentNode) host.parentNode.removeChild(host);
-}
-/** Keep the manager's visible boxes in sync with the active proof step. */
-function _syncProofDeriveStep() {
-	if (_proofDeriveManager && !_proofDeriveManager._destroyed) _proofDeriveManager.setCurrentStep(_proofStepKey());
-}
-/** Word the Derive button's tooltip by where the derivation starts, so the
-*  learner knows it fills the gap from the previous line (the common case). */
-function _deriveTooltip(proof, index) {
-	switch (describeDeriveStart(proof, index)) {
-		case "previous step": return "Derive: fill in the steps from the previous line to here";
-		case "givens": return "Derive: fill in the steps from the givens to here";
-		case "goal": return "Derive: fill in the steps from the goal to here";
-		default: return "Derive: fill in the intermediate steps to here";
-	}
-}
-/** Launch a derivation for proof step `index`: animate the micro-steps from a
-*  sensible start (preferring step index-1) to this step's expression.
-*
-*  Docks in the roomy semantic-graph canvas (switching to the Math view) when
-*  the step has a graph; falls back to an in-panel box for the rare graph-less
-*  step so the button always does something. */
-async function _onDeriveStep(index) {
-	const proof = _activeProof$1();
-	if (!proof) return;
-	if (proofState.proofStepIndex !== index) navigateProof$1(index);
-	const payload = buildProofStepDerivePayload(proof, index);
-	if (!payload) return;
-	if (typeof window.algebenchDeriveProofPayload === "function") try {
-		if (await window.algebenchDeriveProofPayload(payload)) return;
-	} catch (e) {
-		console.warn("proof derive → graph view failed:", e);
-	}
-	const mgr = _ensureProofDeriveManager();
-	if (!mgr) return;
-	mgr.setCurrentStep(_proofStepKey());
-	const container = _activeContainer();
-	const anchor = container && container.querySelector(".proof-step.active .proof-step-derive-btn") || null;
-	mgr.openProof(`step:${index}`, anchor, payload);
-}
-/** Render the goal block for a proof. */
-function renderGoalHTML(proof) {
-	if (!proof || !proof.goal) return "";
-	return `<div class="proof-goal">
-        <div class="proof-goal-label">Goal</div>
-        <div class="proof-goal-row">
-            <div class="proof-goal-math">${renderKaTeX$1(proof.goal, false)}</div>
-            <div class="proof-goal-actions"></div>
-        </div>
-    </div>`;
-}
-/** Inject AI ask button into the goal block. */
-function _injectGoalAskButton(container, proof) {
-	if (!proof || !proof.goal) return;
-	const actionsEl = container.querySelector(".proof-goal-actions");
-	if (!actionsEl) return;
-	const btn = makeAiAskButton("proof-ask-btn", "Explain this proof goal", () => `Explain the goal of this proof: "${proof.title || ""}". Goal: ${proof.goal}`);
-	actionsEl.appendChild(btn);
-}
-/** Simple HTML escaper. */
-function escapeHtml$2(s) {
-	if (!s) return "";
-	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-/** Activate highlights for a proof step, deactivate all others. */
-function activateHighlights(stepEl, step) {
-	const panel = document.getElementById("proof-panel");
-	if (panel) panel.querySelectorAll(".hl-active").forEach((el) => el.classList.remove("hl-active"));
-	if (!stepEl || !step || !step.highlights) return;
-	stepEl.querySelectorAll(".proof-hl-annotation").forEach((el) => el.remove());
-	const highlights = step.highlights;
-	for (const [name, spec] of Object.entries(highlights)) stepEl.querySelectorAll(`.hl-${name}`).forEach((el) => {
-		const colorName = spec.color || "cyan";
-		const [r, g, b] = _highlightColorRGB(colorName);
-		el.style.backgroundColor = _hlRGBA(colorName, .22);
-		el.style.setProperty("--hl-r", String(r));
-		el.style.setProperty("--hl-g", String(g));
-		el.style.setProperty("--hl-b", String(b));
-		if (spec.label) el.title = spec.label;
-		if (spec.label) {
-			el.style.cursor = "pointer";
-			el.addEventListener("click", (e) => {
-				e.stopPropagation();
-				_toggleHighlightAnnotation(stepEl, name, spec);
-			});
-		}
-		el.classList.add("hl-active");
-	});
-}
-/** Toggle a highlight annotation label below the math block. */
-function _toggleHighlightAnnotation(stepEl, name, spec) {
-	const existing = stepEl.querySelector(`.proof-hl-annotation[data-hl="${name}"]`);
-	if (existing) {
-		existing.remove();
-		return;
-	}
-	const annotation = document.createElement("div");
-	annotation.className = "proof-hl-annotation";
-	annotation.dataset.hl = name;
-	const colorName = spec.color || "cyan";
-	annotation.style.borderLeftColor = _hlRGBA(colorName, .6);
-	annotation.style.color = _hlRGBA(colorName, .9);
-	const labelHtml = renderKaTeX$1(spec.label);
-	annotation.innerHTML = `<span class="proof-hl-annotation-dot" style="background:${_hlRGBA(colorName, .7)}"></span>${labelHtml}`;
-	annotation.addEventListener("click", (e) => {
-		e.stopPropagation();
-		annotation.remove();
-	});
-	const mathRow = stepEl.querySelector(".proof-step-math-row");
-	if (mathRow && mathRow.nextSibling) mathRow.parentNode.insertBefore(annotation, mathRow.nextSibling);
-	else if (mathRow) mathRow.parentNode.appendChild(annotation);
-	else stepEl.appendChild(annotation);
-}
-function _highlightColorRGB(color) {
-	const colors = {
-		cyan: [
-			0,
-			200,
-			255
-		],
-		yellow: [
-			255,
-			220,
-			50
-		],
-		green: [
-			80,
-			220,
-			120
-		],
-		orange: [
-			255,
-			160,
-			50
-		],
-		magenta: [
-			220,
-			80,
-			255
-		],
-		red: [
-			255,
-			80,
-			80
-		],
-		blue: [
-			80,
-			120,
-			255
-		],
-		pink: [
-			255,
-			120,
-			180
-		],
-		white: [
-			255,
-			255,
-			255
-		],
-		gray: [
-			160,
-			170,
-			185
-		],
-		gold: [
-			255,
-			200,
-			50
-		],
-		silver: [
-			200,
-			210,
-			220
-		],
-		purple: [
-			170,
-			100,
-			220
-		],
-		teal: [
-			60,
-			200,
-			200
-		],
-		lime: [
-			180,
-			230,
-			80
-		]
-	};
-	return colors[color] || colors.cyan;
-}
-/** Build rgba string from color name at a given opacity. */
-function _hlRGBA(color, opacity) {
-	const [r, g, b] = _highlightColorRGB(color);
-	return `rgba(${r}, ${g}, ${b}, ${opacity})`;
-}
-/** Navigate to a specific proof step. -1 = goal overview. */
-function navigateProof$1(index) {
-	const proof = _activeProof$1();
-	if (!proof) return;
-	const steps = proof.steps || [];
-	index = Math.max(-1, Math.min(index, steps.length - 1));
-	proofState.proofStepIndex = index;
-	if (!proofState.proofExpanded) _toggleProofPanel(true);
-	if (!proofState._proofSyncInProgress) showProofSection();
-	const activeSection = document.querySelector(`.proof-section[data-proof-idx="${proofState.proofActiveIndex}"]`);
-	if (activeSection && activeSection.classList.contains("collapsed")) activeSection.classList.remove("collapsed");
-	_saveProofStepToMemory();
-	if (proofState.proofViewMode === "list") _renderList();
-	else _renderSlide();
-	_updateCounter();
-	_updateNavButtons();
-	if (index >= 0 && proofState._proofPreRendered && proofState._proofPreRendered[index]) activateHighlights(proofState._proofPreRendered[index], steps[index]);
-	_syncProofDeriveStep();
-	try {
-		window.dispatchEvent(new CustomEvent("algebench:stepchange", { detail: {
-			proof,
-			proofActiveIndex: proofState.proofActiveIndex,
-			stepIndex: index,
-			sceneIndex: proofState.currentSceneIndex
-		} }));
-	} catch (_) {}
-	try {
-		window.dispatchEvent(new CustomEvent("algebench:proofchange"));
-	} catch (_) {}
-	if (proofState.proofSyncEnabled && !proofState._proofSyncInProgress) {
-		const sceneStep = index >= 0 ? steps[index] && steps[index].sceneStep : proof.sceneStep;
-		if (sceneStep != null) {
-			proofState._proofSyncInProgress = true;
-			try {
-				if (typeof sceneStep === "string" && sceneStep.includes(":")) {
-					const [si, sti] = sceneStep.split(":").map(Number);
-					if (typeof window.navigateTo === "function") window.navigateTo(si, sti);
-				} else if (typeof window.navigateTo === "function") window.navigateTo(proofState.currentSceneIndex, Number(sceneStep));
-			} finally {
-				proofState._proofSyncInProgress = false;
-			}
-		}
-	}
-}
-/** Reverse sync: scene step changed, update proof to match. */
-function syncProofFromSceneStep(stepIdx) {
-	if (!proofState.proofSyncEnabled || proofState._proofSyncInProgress) return;
-	const match = findProofSceneStepMatch(proofState.proofSpec || [], proofState.proofActiveIndex, proofState.currentSceneIndex, stepIdx);
-	if (!match) return;
-	if (match.proofIndex === proofState.proofActiveIndex && match.stepIndex === proofState.proofStepIndex) return;
-	proofState._proofSyncInProgress = true;
-	try {
-		if (match.proofIndex !== proofState.proofActiveIndex) switchActiveProof(match.proofIndex);
-		if (match.stepIndex !== proofState.proofStepIndex) navigateProof$1(match.stepIndex);
-	} finally {
-		proofState._proofSyncInProgress = false;
-	}
-}
-/**
-* Scroll the active proof step into full visibility within its scrollable
-* ancestor (.proof-tab-content).  Priority: show the entire step; if the
-* step is taller than the viewport, show its top edge instead.
-*/
-function _scrollActiveIntoView(container) {
-	const activeEl = container && container.querySelector(".proof-step.active");
-	if (!activeEl) return;
-	let scrollParent = activeEl.parentElement;
-	while (scrollParent && !scrollParent.classList.contains("proof-tab-content")) scrollParent = scrollParent.parentElement;
-	if (!scrollParent) return;
-	const sRect = scrollParent.getBoundingClientRect();
-	const eRect = activeEl.getBoundingClientRect();
-	if (eRect.height > sRect.height) scrollParent.scrollTop += eRect.top - sRect.top;
-	else if (eRect.bottom > sRect.bottom) scrollParent.scrollTop += eRect.bottom - sRect.bottom;
-	else if (eRect.top < sRect.top) scrollParent.scrollTop += eRect.top - sRect.top;
-}
-function _renderSlide() {
-	const container = _activeContainer();
-	if (!container) return;
-	const proof = _activeProof$1();
-	if (!proof) return;
-	const nodes = proofState._proofPreRendered || [];
-	const idx = proofState.proofStepIndex;
-	container.innerHTML = "";
-	nodes.forEach((node, i) => {
-		const clone = node.cloneNode(true);
-		clone.addEventListener("click", () => navigateProof$1(i));
-		clone.querySelectorAll(".proof-ask-btn").forEach((b) => b.remove());
-		_injectProofAskButtons(clone, proof.steps[i], proof);
-		if (i < idx) {
-			clone.classList.add("collapsed", "visited");
-			clone.classList.remove("active", "dimmed");
-		} else if (i === idx) {
-			clone.classList.add("active");
-			clone.classList.remove("collapsed", "dimmed");
-		} else {
-			clone.classList.add("dimmed");
-			clone.classList.remove("collapsed", "active");
-			clone.style.display = "none";
-		}
-		container.appendChild(clone);
-	});
-	if (idx >= 0) {
-		const activeEl = container.querySelector(".proof-step.active");
-		if (activeEl) activateHighlights(activeEl, proof.steps[idx]);
-	}
-	_scrollActiveIntoView(container);
-}
-function _renderList() {
-	const container = _activeContainer();
-	if (!container) return;
-	const proof = _activeProof$1();
-	if (!proof) return;
-	const nodes = proofState._proofPreRendered || [];
-	const idx = proofState.proofStepIndex;
-	container.innerHTML = "";
-	nodes.forEach((node, i) => {
-		const clone = node.cloneNode(true);
-		clone.addEventListener("click", () => navigateProof$1(i));
-		clone.querySelectorAll(".proof-ask-btn").forEach((b) => b.remove());
-		_injectProofAskButtons(clone, proof.steps[i], proof);
-		clone.classList.remove("collapsed");
-		if (i <= idx) {
-			clone.classList.add("visited");
-			clone.classList.remove("dimmed");
-		}
-		if (i === idx) clone.classList.add("active");
-		else clone.classList.remove("active");
-		if (i > idx) {
-			clone.classList.add("dimmed");
-			clone.classList.remove("visited");
-		}
-		container.appendChild(clone);
-	});
-	const activeEl = container.querySelector(".proof-step.active");
-	if (activeEl) activateHighlights(activeEl, proof.steps[idx]);
-	_scrollActiveIntoView(container);
-}
-function _updateCounter() {
-	const counter = document.getElementById("proof-counter");
-	if (!counter) return;
-	const proof = _activeProof$1();
-	if (!proof || !proof.steps) {
-		counter.textContent = "";
-		return;
-	}
-	const idx = proofState.proofStepIndex;
-	if (idx < 0) counter.textContent = `Goal · ${proof.steps.length} steps`;
-	else counter.textContent = `Step ${idx + 1} of ${proof.steps.length}`;
-}
-function _updateNavButtons() {
-	const proof = _activeProof$1();
-	const idx = proofState.proofStepIndex;
-	const maxIdx = proof && proof.steps ? proof.steps.length - 1 : -1;
-	const hasProof = !!proof;
-	const firstBtn = document.getElementById("proof-first");
-	const prevBtn = document.getElementById("proof-prev");
-	const nextBtn = document.getElementById("proof-next");
-	const lastBtn = document.getElementById("proof-last");
-	if (firstBtn) firstBtn.disabled = !hasProof || idx <= -1;
-	if (prevBtn) prevBtn.disabled = !hasProof || idx <= -1;
-	if (nextBtn) nextBtn.disabled = !hasProof || idx >= maxIdx;
-	if (lastBtn) lastBtn.disabled = !hasProof || idx >= maxIdx;
-}
-function _activeProof$1() {
-	if (!proofState.proofSpec || proofState.proofSpec.length === 0) return null;
-	if (proofState.proofActiveIndex < 0) return null;
-	const idx = Math.min(proofState.proofActiveIndex, proofState.proofSpec.length - 1);
-	return proofState.proofSpec[idx]?.proof || null;
-}
-function _activeContainer() {
-	const stepsContainer = document.getElementById("proof-steps-container");
-	if (stepsContainer) return stepsContainer;
-	return document.getElementById("proof-context-content");
-}
-/** Get a stable key for a proof entry (uses proof.id or falls back to index). */
-function _proofKey(entry, index) {
-	return entry?.proof?.id || `_idx_${index}`;
-}
-/** Save current proof step index to memory before switching away. */
-function _saveProofStepToMemory() {
-	if (_activeProof$1()) {
-		const key = _proofKey(proofState.proofSpec[proofState.proofActiveIndex], proofState.proofActiveIndex);
-		proofState.proofStepMemory[key] = proofState.proofStepIndex;
-	}
-}
-/** Restore proof step index from memory when switching to a proof. */
-function _restoreProofStepFromMemory(entry, index) {
-	const key = _proofKey(entry, index);
-	return proofState.proofStepMemory[key] != null ? proofState.proofStepMemory[key] : -1;
-}
-/** Switch the active proof, preserving step state for both old and new. */
-function switchActiveProof(newIndex) {
-	if (newIndex === proofState.proofActiveIndex) return;
-	_saveProofStepToMemory();
-	const oldIndex = proofState.proofActiveIndex;
-	proofState.proofActiveIndex = newIndex;
-	const entry = proofState.proofSpec[newIndex];
-	proofState.proofStepIndex = _restoreProofStepFromMemory(entry, newIndex);
-	const proof = _activeProof$1();
-	proofState._proofPreRendered = proof ? _getOrPreRender(entry, newIndex) : [];
-	const container = document.getElementById("proof-context-content");
-	if (container) container.querySelectorAll(".proof-section[data-proof-idx]").forEach((section) => {
-		const idx = parseInt(section.dataset.proofIdx);
-		const header = section.querySelector(".proof-section-header");
-		if (idx === oldIndex) {
-			section.classList.add("collapsed");
-			if (header) header.classList.remove("active");
-			const oldSteps = section.querySelector("#proof-steps-container");
-			if (oldSteps) oldSteps.remove();
-			const hintEl = section.querySelector(".proof-section-step-hint");
-			if (hintEl) {
-				const oldEntry = proofState.proofSpec[oldIndex];
-				const memStep = _restoreProofStepFromMemory(oldEntry, oldIndex);
-				const oldProof = oldEntry?.proof;
-				hintEl.textContent = memStep >= 0 && oldProof?.steps ? `(step ${memStep + 1}/${oldProof.steps.length})` : "";
-			}
-		}
-		if (idx === newIndex) {
-			section.classList.remove("collapsed");
-			if (header) header.classList.add("active");
-			const body = section.querySelector(".proof-section-body");
-			if (body && !body.querySelector("#proof-steps-container")) {
-				const stepsContainer = document.createElement("div");
-				stepsContainer.id = "proof-steps-container";
-				body.appendChild(stepsContainer);
-			}
-			const hintEl = section.querySelector(".proof-section-step-hint");
-			if (hintEl) hintEl.textContent = "";
-		}
-	});
-	_updateCounter();
-	_updateNavButtons();
-	if (proof) navigateProof$1(proofState.proofStepIndex);
-}
-/**
-* Public: activate a proof by index (deeplink / AI jump). Clamps to range and
-* reuses switchActiveProof so step memory + DOM stay consistent. No-op if the
-* proof is already active.
-*/
-function setActiveProof(index) {
-	if (!proofState.proofSpec || !proofState.proofSpec.length) return;
-	switchActiveProof(Math.max(0, Math.min(index | 0, proofState.proofSpec.length - 1)));
-}
-/** Get cached pre-rendered steps or create them. */
-function _getOrPreRender(entry, index) {
-	const key = _proofKey(entry, index);
-	if (!proofState._proofPreRenderedAll[key]) {
-		const proof = entry?.proof;
-		proofState._proofPreRenderedAll[key] = proof ? preRenderProofSteps(proof) : [];
-	}
-	return proofState._proofPreRenderedAll[key];
-}
-/** Load proofs for the current context. Called on scene/step change. */
-function loadProof(lessonSpec, sceneIndex, stepIndex) {
-	const allProofs = collectAllProofs(lessonSpec);
-	if (proofState._proofLastScene !== sceneIndex || !proofState.proofAllSpecs || proofState.proofAllSpecs.length !== allProofs.length) {
-		_saveProofStepToMemory();
-		_destroyProofDeriveManager();
-		const prevProofId = proofState.proofSpec?.[proofState.proofActiveIndex]?.proof?.id;
-		proofState.proofAllSpecs = allProofs;
-		proofState.proofSpec = allProofs;
-		proofState._proofLastScene = sceneIndex;
-		proofState._proofLastStep = stepIndex;
-		proofState._proofPreRenderedAll = {};
-		allProofs.forEach((entry, i) => _getOrPreRender(entry, i));
-		let newActiveIndex = -1;
-		if (prevProofId) {
-			const match = allProofs.findIndex((e) => e.proof?.id === prevProofId && _isProofInContext(e, sceneIndex, stepIndex));
-			if (match >= 0) newActiveIndex = match;
-		}
-		if (newActiveIndex < 0 && proofState.proofSyncEnabled) newActiveIndex = findProofSceneStepMatch(allProofs, -1, sceneIndex, stepIndex)?.proofIndex ?? -1;
-		if (newActiveIndex < 0) newActiveIndex = allProofs.findIndex((e) => _isProofInContext(e, sceneIndex, stepIndex));
-		proofState.proofActiveIndex = newActiveIndex;
-		const activeEntry = allProofs[newActiveIndex];
-		proofState.proofStepIndex = activeEntry ? _restoreProofStepFromMemory(activeEntry, newActiveIndex) : -1;
-		proofState._proofPreRendered = activeEntry ? _getOrPreRender(activeEntry, newActiveIndex) : [];
-		_buildContextTab(allProofs);
-	}
-	proofState._proofLastStep = stepIndex;
-	_updateContextVisibility(sceneIndex, stepIndex);
-	const hasVisible = allProofs.some((e) => _isProofInContext(e, sceneIndex, stepIndex));
-	const toggleBtn = document.getElementById("proof-toggle-btn");
-	if (toggleBtn) toggleBtn.style.display = hasVisible ? "" : "none";
-	_updateCounter();
-	_updateNavButtons();
-	if (_activeProof$1() && !proofState._proofSyncInProgress) {
-		proofState._proofSyncInProgress = true;
-		try {
-			navigateProof$1(proofState.proofStepIndex);
-		} finally {
-			proofState._proofSyncInProgress = false;
-		}
-	}
-	if (!hasVisible && proofState.proofExpanded) _toggleProofPanel(false);
-	const savedExpanded = localStorage.getItem("algebench-proof-expanded");
-	if (hasVisible && savedExpanded === "true" && !proofState.proofExpanded) _toggleProofPanel(true);
-	try {
-		window.dispatchEvent(new CustomEvent("algebench:proofload", { detail: {
-			sceneIndex,
-			stepIndex,
-			proofCount: allProofs.length
-		} }));
-	} catch (_) {}
-}
-/** Build the "In Context" tab DOM once with all proofs. Visibility is toggled by _updateContextVisibility. */
-function _buildContextTab(allProofs) {
-	const container = document.getElementById("proof-context-content");
-	if (!container) return;
-	container.innerHTML = "";
-	if (allProofs.length === 0) {
-		container.innerHTML = "<p style=\"color: rgba(150,150,200,0.5); font-style: italic; font-size: 0.8em; padding: 8px;\">No proofs in this lesson.</p>";
-		return;
-	}
-	allProofs.forEach((entry, i) => {
-		const section = document.createElement("div");
-		const isActive = i === proofState.proofActiveIndex;
-		section.className = "proof-section" + (isActive ? "" : " collapsed");
-		section.dataset.proofIdx = String(i);
-		section.dataset.proofLevel = entry.level;
-		if (entry.sceneIndex != null) section.dataset.proofScene = String(entry.sceneIndex);
-		if (entry.stepIndex != null) section.dataset.proofStep = String(entry.stepIndex);
-		const proof = entry.proof;
-		const title = proof.title || proof.goal || "Untitled proof";
-		const badge = techniqueBadgeHTML(proof);
-		section.innerHTML = `<div class="proof-section-header${isActive ? " active" : ""}" data-proof-index="${i}">
-            <span class="proof-section-arrow">&#9660;</span>
-            <span class="proof-section-title">Proof: ${renderKaTeX$1(title)}</span>
-            ${badge}
-            <span class="proof-section-step-hint"></span>
-        </div>`;
-		const body = document.createElement("div");
-		body.className = "proof-section-body";
-		body.innerHTML = renderGoalHTML(proof);
-		_injectGoalAskButton(body, proof);
-		if (isActive) {
-			const stepsContainer = document.createElement("div");
-			stepsContainer.id = "proof-steps-container";
-			body.appendChild(stepsContainer);
-		}
-		section.appendChild(body);
-		section.querySelector(".proof-section-header").addEventListener("click", () => {
-			if (i !== proofState.proofActiveIndex) switchActiveProof(i);
-			else section.classList.toggle("collapsed");
-		});
-		container.appendChild(section);
-	});
-}
-/** Update visibility of context proof sections based on current scene/step. No DOM rebuild. */
-function _updateContextVisibility(sceneIndex, stepIndex) {
-	const container = document.getElementById("proof-context-content");
-	if (!container) return;
-	const showAll = proofState._proofTabMode === "all";
-	container.querySelectorAll(".proof-section[data-proof-idx]").forEach((section) => {
-		const idx = parseInt(section.dataset.proofIdx);
-		const entry = proofState.proofSpec[idx];
-		if (!entry) {
-			section.style.display = "none";
-			return;
-		}
-		const isActive = idx === proofState.proofActiveIndex;
-		const inContext = _isProofInContext(entry, sceneIndex, stepIndex);
-		const visible = showAll || inContext;
-		section.style.display = visible ? "" : "none";
-		const hintEl = section.querySelector(".proof-section-step-hint");
-		if (hintEl) {
-			if (!isActive) {
-				const memStep = _restoreProofStepFromMemory(entry, idx);
-				const proof = entry.proof;
-				if (memStep >= 0 && proof && proof.steps) hintEl.textContent = `(step ${memStep + 1}/${proof.steps.length})`;
-				else hintEl.textContent = "";
-			} else hintEl.textContent = "";
-		}
-	});
-}
-function _toggleProofPanel(show) {
-	const panel = document.getElementById("proof-panel");
-	const handle = document.getElementById("proof-resize-handle");
-	const btn = document.getElementById("proof-toggle-btn");
-	if (!panel) return;
-	proofState.proofExpanded = show;
-	if (show) {
-		panel.classList.remove("hidden");
-		if (handle) handle.classList.remove("hidden");
-		if (btn) btn.classList.add("active");
-		const saved = parseInt(localStorage.getItem("algebench-proof-split") ?? "", 10);
-		panel.style.height = _clampProofHeight(panel, Number.isFinite(saved) ? saved : PROOF_DEFAULT_PX) + "px";
-	} else {
-		panel.classList.add("hidden");
-		if (handle) handle.classList.add("hidden");
-		if (btn) btn.classList.remove("active");
-	}
-	localStorage.setItem("algebench-proof-expanded", show ? "true" : "false");
-	try {
-		window.dispatchEvent(new CustomEvent("algebench:panelchange"));
-	} catch (_) {}
-}
-/**
-* Public: open/close the proof panel (deeplink / AI jump). Opening is a no-op
-* when there's no active proof in context (nothing to show).
-*/
-function setProofPanelOpen(show) {
-	if (show && !_activeProof$1()) return;
-	if (!!show === !!proofState.proofExpanded) return;
-	_toggleProofPanel(!!show);
-}
-/** The proof's height bounds; it leaves the chat some room below it. */
-var PROOF_MIN_PX = 100;
-var PROOF_DEFAULT_PX = 250;
-var PROOF_STEP_PX = 24;
-/** The chat's header and input, kept in view under a proof dragged tall. */
-var PROOF_CHAT_ROOM_PX = 120;
-/**
-* A proof height within bounds: at least PROOF_MIN_PX, and short enough to
-* leave the chat's header and input in view below it in the Chat tab. Used
-* by the divider, the arrow keys, restoring a saved height and window resizes.
-*/
-function _clampProofHeight(panel, h) {
-	const tab = panel.parentElement;
-	let max = 600;
-	if (tab && tab.clientHeight > 0) {
-		const top = panel.getBoundingClientRect().top - tab.getBoundingClientRect().top;
-		max = Math.max(PROOF_MIN_PX, tab.clientHeight - top - PROOF_CHAT_ROOM_PX);
-	}
-	return Math.round(Math.max(PROOF_MIN_PX, Math.min(max, h)));
-}
-/**
-* The divider between the proof and the chat, like the docked learning plan's
-* (plan-ui.ts): drag it, or focus it and use the arrow keys; double-click
-* goes back to the default height. The height is remembered.
-*/
-function _setupProofResize() {
-	const handle = document.getElementById("proof-resize-handle");
-	const panel = document.getElementById("proof-panel");
-	if (!handle || !panel) return;
-	handle.setAttribute("role", "separator");
-	handle.setAttribute("aria-orientation", "horizontal");
-	handle.setAttribute("aria-label", "Resize the proof and the chat");
-	handle.title = "Drag to resize · double-click to reset";
-	handle.tabIndex = 0;
-	const setH = (h, save = true) => {
-		const clamped = _clampProofHeight(panel, h);
-		panel.style.height = clamped + "px";
-		if (save) localStorage.setItem("algebench-proof-split", String(clamped));
-	};
-	window.addEventListener("resize", () => {
-		if (panel.classList.contains("hidden") || panel.classList.contains("side-folded")) return;
-		const h = panel.offsetHeight;
-		const fit = _clampProofHeight(panel, h);
-		if (fit < h) panel.style.height = fit + "px";
-	});
-	handle.addEventListener("mousedown", (e) => {
-		if (e.button !== 0) return;
-		e.preventDefault();
-		const startY = e.clientY;
-		const startHeight = panel.offsetHeight;
-		handle.classList.add("dragging");
-		document.body.classList.add("side-split-resizing");
-		const onMove = (e2) => setH(startHeight + (e2.clientY - startY), false);
-		const onUp = () => {
-			handle.classList.remove("dragging");
-			document.body.classList.remove("side-split-resizing");
-			document.removeEventListener("mousemove", onMove);
-			document.removeEventListener("mouseup", onUp);
-			localStorage.setItem("algebench-proof-split", panel.offsetHeight.toString());
-			window.dispatchEvent(new Event("resize"));
-		};
-		document.addEventListener("mousemove", onMove);
-		document.addEventListener("mouseup", onUp);
-	});
-	handle.addEventListener("keydown", (e) => {
-		if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-		e.preventDefault();
-		setH(panel.offsetHeight + (e.key === "ArrowDown" ? PROOF_STEP_PX : -24));
-	});
-	handle.addEventListener("dblclick", () => setH(PROOF_DEFAULT_PX));
-}
-function _setupProofTabs() {
-	document.querySelectorAll(".proof-tab").forEach((tab) => {
-		tab.addEventListener("click", () => {
-			document.querySelectorAll(".proof-tab").forEach((t) => t.classList.toggle("active", t === tab));
-			proofState._proofTabMode = tab.dataset.proofTab || "context";
-			_updateContextVisibility(proofState._proofLastScene ?? 0, proofState._proofLastStep ?? 0);
-		});
-	});
-}
-function refreshProofPanel$1() {
-	if (!_activeProof$1() || !proofState.proofExpanded) return;
-	if (proofState.proofViewMode === "list") _renderList();
-	else _renderSlide();
-	_updateCounter();
-	_updateNavButtons();
-}
-function setupProofPanel() {
-	const toggleBtn = document.getElementById("proof-toggle-btn");
-	if (toggleBtn) toggleBtn.addEventListener("click", () => {
-		_toggleProofPanel(!proofState.proofExpanded);
-	});
-	const closeBtn = document.getElementById("proof-close-btn");
-	if (closeBtn) closeBtn.addEventListener("click", () => _toggleProofPanel(false));
-	const firstBtn = document.getElementById("proof-first");
-	const prevBtn = document.getElementById("proof-prev");
-	const nextBtn = document.getElementById("proof-next");
-	const lastBtn = document.getElementById("proof-last");
-	if (firstBtn) {
-		firstBtn.innerHTML = FIRST_ICON;
-		firstBtn.addEventListener("click", () => navigateProof$1(-1));
-	}
-	if (prevBtn) {
-		prevBtn.innerHTML = PREV_ICON;
-		prevBtn.addEventListener("click", () => navigateProof$1(proofState.proofStepIndex - 1));
-	}
-	if (nextBtn) {
-		nextBtn.innerHTML = NEXT_ICON;
-		nextBtn.addEventListener("click", () => navigateProof$1(proofState.proofStepIndex + 1));
-	}
-	if (lastBtn) {
-		lastBtn.innerHTML = LAST_ICON;
-		lastBtn.addEventListener("click", () => {
-			const proof = _activeProof$1();
-			if (proof && proof.steps) navigateProof$1(proof.steps.length - 1);
-		});
-	}
-	const savedViewMode = localStorage.getItem("algebench-proof-view-mode");
-	if (savedViewMode === "list" || savedViewMode === "slide") proofState.proofViewMode = savedViewMode;
-	const modeBtn = document.getElementById("proof-mode-toggle");
-	if (modeBtn) {
-		modeBtn.textContent = proofState.proofViewMode === "slide" ? "Progressive" : "Verbose";
-		modeBtn.addEventListener("click", () => {
-			proofState.proofViewMode = proofState.proofViewMode === "slide" ? "list" : "slide";
-			modeBtn.textContent = proofState.proofViewMode === "slide" ? "Progressive" : "Verbose";
-			localStorage.setItem("algebench-proof-view-mode", proofState.proofViewMode);
-			navigateProof$1(proofState.proofStepIndex);
-		});
-	}
-	const syncBtn = document.getElementById("proof-sync-btn");
-	if (syncBtn) syncBtn.addEventListener("click", () => {
-		proofState.proofSyncEnabled = !proofState.proofSyncEnabled;
-		syncBtn.classList.toggle("active", proofState.proofSyncEnabled);
-		if (proofState.proofSyncEnabled) navigateProof$1(proofState.proofStepIndex);
-	});
-	document.addEventListener("keydown", (e) => {
-		if (!proofState.proofExpanded || !_activeProof$1()) return;
-		const target = e.target;
-		if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
-		if (e.key === "ArrowLeft") {
-			e.preventDefault();
-			navigateProof$1(proofState.proofStepIndex - 1);
-		} else if (e.key === "ArrowRight") {
-			e.preventDefault();
-			navigateProof$1(proofState.proofStepIndex + 1);
-		}
-	});
-	_setupProofTabs();
-	_setupProofResize();
-}
-/** Get proof context for the chat system prompt. */
-function getProofContext$1() {
-	const proof = _activeProof$1();
-	if (!proof) return null;
-	const stripHlClass = (m) => m ? stripHtmlMacros(m) : null;
-	const steps = proof.steps || [];
-	const idx = proofState.proofStepIndex;
-	const ctx = {
-		title: proof.title || null,
-		technique: proof.technique || null,
-		techniqueHint: proof.techniqueHint || null,
-		goal: proof.goal || null,
-		stepCount: steps.length,
-		currentStepIndex: idx,
-		proofPrompt: proof.prompt || null,
-		expanded: proofState.proofExpanded
-	};
-	if (idx > 0) ctx.previousSteps = steps.slice(0, idx).map((s, i) => ({
-		step: i + 1,
-		label: s.label,
-		math: stripHlClass(s.math)
-	}));
-	if (idx >= 0 && steps[idx]) {
-		const step = steps[idx];
-		ctx.currentStep = {
-			step: idx + 1,
-			id: step.id,
-			label: step.label,
-			math: stripHlClass(step.math),
-			justification: step.justification || null,
-			explanation: step.explanation || null,
-			stepPrompt: step.prompt || null
-		};
-	}
-	if (idx + 1 < steps.length) ctx.upcomingSteps = steps.slice(idx + 1).map((s, i) => ({
-		step: idx + 2 + i,
-		label: s.label
-	}));
-	return ctx;
 }
 // src/scene-loader.ts
 var sceneState = state;
@@ -73515,8 +73953,10 @@ var STAGED = /* @__PURE__ */ new Set([
 	"think",
 	"debug"
 ]);
-/** Structured English pseudocode (docs/pseudocode-language.md): wording is the learner's own, so text is not matched. */
-var isPseudocode = (language) => /^pseudo(code)?$/i.test(language?.trim() ?? "");
+var TYPE_HERE = "Type the code here, from memory if you can. Ask or explain anything in a # comment: the coach answers.";
+var PROVE_HERE = "Write the proof here, in your own words, a line for each thing you claim and why. Ask anything in a # comment: the coach answers.";
+/** Structured English pseudocode (docs/pseudocode-language.md), a proof text too: wording is the learner's own, so text is not matched. */
+var isPseudocode = (language) => /^(pseudo(code)?|proof)$/i.test(language?.trim() ?? "");
 /** How long a voice may stay silent (preparing, or stuck) before its words are left on screen and the turn goes on. */
 var STALL_MS = 3e4;
 var QUIZ_VERDICTS = {
@@ -73697,7 +74137,7 @@ function setupCodePractice() {
 		noteTyped();
 	});
 	input.setAttribute("aria-label", "Type the code");
-	input.placeholder = "Type the code here, from memory if you can. Ask or explain anything in a # comment: the coach answers.";
+	input.placeholder = TYPE_HERE;
 	stack.append(paint, input);
 	editor.append(gutter, stack);
 	const cheer = el("div", "cp-cheer");
@@ -74372,7 +74812,8 @@ function setupCodePractice() {
 		const label = (from, to) => `${name} · lines ${from}–${to}`;
 		const theirs = recognised(), theirFile = theirs ? solutionFile(theirs) : "";
 		const last = lastLine(v.file.source), whole = v.from === 1 && v.to >= last;
-		const fn = whole ? "entire file" : (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
+		input.placeholder = v.file.proof ? PROVE_HERE : TYPE_HERE;
+		const fn = whole ? v.file.proof ? "proof" : "entire file" : (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
 		const fnEl = el("span", "cp-target-fn");
 		fnEl.textContent = theirs?.name ?? fn ?? "";
 		targetText.classList.toggle("cp-target-recognised", !!theirs);

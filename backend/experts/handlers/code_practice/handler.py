@@ -105,8 +105,13 @@ def changed_lines(previous: str | None, typed: str) -> set[int] | None:
 
 
 def is_pseudocode(language: str) -> bool:
-    """Structured English pseudocode (docs/pseudocode-language.md): the learner writes it in their own words."""
-    return language.strip().lower() in ("pseudocode", "pseudo")
+    """Structured English pseudocode (docs/pseudocode-language.md), a proof text too: the learner writes it in their own words."""
+    return language.strip().lower() in ("pseudocode", "pseudo") or is_proof(language)
+
+
+def is_proof(language: str) -> bool:
+    """A proof text (src/proof-text.ts): a proof told in plain lines."""
+    return language.strip().lower() == "proof"
 
 
 #: With alternatives, how alike the text is to `expected` says nothing, and must not pull the choice towards it.
@@ -124,6 +129,21 @@ PSEUDOCODE_NOTE = (
     "text does not say (or says differently, so the system would behave differently), or an order that changes "
     "what happens. Name such a gap by what the system would do wrong, not by the reference line. It is correct "
     "and complete when every behaviour of the reference is said.")
+
+PROOF_NOTE = (
+    "PROOF EXERCISE: `expected` is a mathematical proof told in plain text, and the learner is writing the same proof IN "
+    "THEIR OWN WORDS. Judge the argument only. Their sentences, line breaks, names and symbols may all differ from the "
+    "reference (`<=`, `≤` and \"at most\" are the same); one of their lines may cover several reference lines, or several of "
+    "theirs one. Never ask for the reference's wording, notation, indentation, `∎` or remarks. What counts as missing or wrong is "
+    "REASONING: an assumption, a case, a step or the reason it holds that the argument needs and their text does not "
+    "say; a claim that is false, or does not follow from what they have said; assuming what is to be proved; an order in which "
+    "something is used before it is known. Name such a gap by what is left unjustified, not by the reference line. "
+    "Another valid way to justify a step is right. It is correct and complete when the claim follows from what they wrote.")
+
+
+def prose_note(language: str) -> str:
+    """How what is written in the learner's own words is judged: a proof by its argument, pseudocode by its behaviour."""
+    return PROOF_NOTE if is_proof(language) else PSEUDOCODE_NOTE
 
 
 def missing_lines(req: CodePracticeRequest) -> list[tuple[int, str]]:
@@ -234,7 +254,7 @@ def render_inputs(req: CodePracticeRequest) -> dict:
             "which step they are on, and with hints on, guide only the next step (for a LEAP, lead them to its "
             "insight before the change).\n" + req.derivation.strip())]))
     if is_pseudocode(req.language):
-        section = "\n\n".join(filter(None, [section, PSEUDOCODE_NOTE]))
+        section = "\n\n".join(filter(None, [section, prose_note(req.language)]))
     match = "" if is_pseudocode(req.language) or req.alternatives else "\n".join(
         f"typed line {m.typed}: " + (f"{m.score}% like reference line {m.reference}" if m.reference else "no matching reference line")
         for m in req.match)
@@ -243,7 +263,7 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         "expected": _numbered(req.expected, req.first_line),
         "section": section,
         "typed": _numbered(req.typed, marked=changed_lines(req.previous, req.typed)),
-        "match": match or ("not measured: pseudocode is compared by meaning" if is_pseudocode(req.language)
+        "match": match or ("not measured: it is compared by meaning" if is_pseudocode(req.language)
                            else ANY_SOLUTION if req.alternatives else "not measured"),
         "attempts": str(req.attempts),
         "hints": "on" if req.hints else "off",

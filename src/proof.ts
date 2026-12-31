@@ -5,7 +5,8 @@
 
 import { showProofSection } from '/side-sections.js';
 import { state } from '/state.js';
-import { FIRST_ICON, PREV_ICON, NEXT_ICON, LAST_ICON } from '/icons.js';
+import { FIRST_ICON, PREV_ICON, NEXT_ICON, LAST_ICON, PROOF_TEXT_ICON } from '/icons.js';
+import { GOAL_SECTION, proofIdOf, stepSections } from '/proof-text.js';
 import { renderKaTeX, renderMarkdown, makeAiAskButton, makeDeriveButton, openChatPanel, stripHtmlMacros } from '/labels.js';
 import { SgProofManager } from '/proof-animation/sg-proof.js';
 import { buildProofStepDerivePayload, describeDeriveStart } from '/proof-animation/derive-payload.js';
@@ -362,7 +363,7 @@ function _injectProofAskButtons(stepEl: HTMLElement, step: ProofStep, proof: Pro
         () => {
             let msg = `Explain this proof step: "${step.label}"`;
             if (step.justification) msg += `. Justification: "${step.justification}"`;
-            return msg;
+            return _askOnText(proof, stepSections(proof)[Number(stepEl.dataset.proofStepIndex)]!, msg);
         });
     actionsEl.appendChild(btn);
 
@@ -376,6 +377,36 @@ function _injectProofAskButtons(stepEl: HTMLElement, step: ProofStep, proof: Pro
             () => _onDeriveStep(idx));
         actionsEl.appendChild(deriveBtn);
     }
+    actionsEl.appendChild(_proofTextButton(proof, stepSections(proof)[Number(stepEl.dataset.proofStepIndex)]!));
+}
+
+/**
+ * A question about the proof is answered on its text: the Code panel opens it at `section`, so that is what a walk-through
+ * points at, not the lesson's code. Where the text has to be written first, the panel asks the question when it is there
+ * (`handled`), and nothing is asked now.
+ */
+function _askOnText(proof: Proof, section: string, ask: string): string | null {
+    const event = window.event as MouseEvent | undefined;
+    if (event?.metaKey || event?.ctrlKey) return ask;   // to edit first
+    const detail = {proof: proofIdOf(proof), section, ask, handled: false};
+    window.dispatchEvent(new CustomEvent('algebench:proofask', {detail}));
+    return detail.handled ? null : ask;
+}
+
+/** Opens the proof's text (proof-text.ts) in the Code panel, at the lines of one step, or of the goal. */
+function _proofTextButton(proof: Proof, section: string): HTMLButtonElement {
+    const btn = document.createElement('button'), goal = section === GOAL_SECTION;
+    btn.type = 'button';
+    btn.className = goal ? 'proof-text-btn' : 'proof-ask-btn';
+    btn.innerHTML = PROOF_TEXT_ICON + (goal ? '<span>Proof text</span>' : '');
+    btn.title = goal ? 'Proof text: this proof in plain words, to read and type along' : 'Show this step in the proof text';
+    btn.setAttribute('aria-label', btn.title);
+    btn.addEventListener('click', event => {
+        if (goal) event.stopPropagation();   // a step's click goes on to the step: the proof is then at it too
+        const at = btn.getBoundingClientRect();
+        window.dispatchEvent(new CustomEvent('algebench:prooftext', {detail: {proof: proofIdOf(proof), section, from: {x: at.x + at.width / 2, y: at.y + at.height / 2}}}));
+    });
+    return btn;
 }
 
 // ---- Per-step proof derivation (issue #382) ----
@@ -490,8 +521,9 @@ function _injectGoalAskButton(container: HTMLElement, proof: Proof | null | unde
     const actionsEl = container.querySelector<HTMLElement>('.proof-goal-actions');
     if (!actionsEl) return;
     const btn = makeAiAskButton('proof-ask-btn', 'Explain this proof goal',
-        () => `Explain the goal of this proof: "${proof.title || ''}". Goal: ${proof.goal}`);
+        () => _askOnText(proof, GOAL_SECTION, `Explain the goal of this proof: "${proof.title || ''}". Goal: ${proof.goal}`));
     actionsEl.appendChild(btn);
+    actionsEl.appendChild(_proofTextButton(proof, GOAL_SECTION));
 }
 
 /** Simple HTML escaper. */
@@ -990,6 +1022,24 @@ export function setActiveProof(index: number): void {
     if (!proofState.proofSpec || !proofState.proofSpec.length) return;
     const clamped = Math.max(0, Math.min(index | 0, proofState.proofSpec.length - 1));
     switchActiveProof(clamped);
+}
+
+/**
+ * Public: show one proof of the lesson, by its id (proof-text.ts proofIdOf), at a step (-1 the goal; null leaves it where
+ * it was). A proof that isn't in reach here is gone to: its scene, and the step it belongs to. False when there is none.
+ */
+export function openProofStep(id: string, step: number | null): boolean {
+    const all = collectAllProofs(state.lessonSpec as ProofLessonSpec | null), at = all.findIndex(e => proofIdOf(e.proof) === id), entry = all[at];
+    if (!entry) return false;
+    if (!_isProofInContext(entry, state.currentSceneIndex, state.currentStepIndex)) {
+        const linked = Number(entry.proof.sceneStep);
+        window.navigateTo?.(entry.sceneIndex ?? state.currentSceneIndex, entry.stepIndex ?? (Number.isInteger(linked) ? linked : -1));
+    }
+    window.switchPanelTab?.('chat');
+    setProofPanelOpen(true);
+    setActiveProof(at);
+    navigateProof(step ?? proofState.proofStepIndex);
+    return true;
 }
 
 /** Get cached pre-rendered steps or create them. */

@@ -9,7 +9,7 @@ line of both sides is in exactly one. With ``alternatives``, the result's ``refe
 from __future__ import annotations
 
 from backend.experts.alternatives import alternatives_input, chosen
-from backend.experts.handlers.code_practice.handler import PSEUDOCODE_NOTE, _numbered, is_pseudocode
+from backend.experts.handlers.code_practice.handler import PROOF_NOTE, PSEUDOCODE_NOTE, _numbered, is_proof, is_pseudocode
 from backend.experts.modules.code_compare.intent import answer_question, compare_code
 from backend.experts.modules.code_compare.signature import Pointing
 from backend.experts.registry import register_handler
@@ -25,9 +25,19 @@ PSEUDOCODE_EXERCISE = PSEUDOCODE_NOTE.replace("`expected`", "`original`") + (
     "original's // comments earn no step and no debrief point. \"missing\" and \"incorrect\" are for behaviour alone, and "
     "`same_behaviour` is true when every behaviour is said. `hint_level` still limits what you may say about a gap.")
 
+#: The same for a proof text, by the coach's rule for proofs.
+PROOF_EXERCISE = PROOF_NOTE.replace("`expected`", "`original`") + (
+    "\nIn `matches`: a part of theirs that makes the same point in other words, or justifies it in another valid way, is \"equivalent\", never "
+    "\"incorrect\", \"extra\" or \"alternate\" for it. Wording, layout and leaving out remarks earn no step and no debrief point. \"missing\" and "
+    "\"incorrect\" are for the argument alone, and `same_behaviour` is true when theirs proves the claim. `hint_level` still limits what you may say about a gap.")
+
+
+def exercise(language: str) -> str:
+    return "" if not is_pseudocode(language) else PROOF_EXERCISE if is_proof(language) else PSEUDOCODE_EXERCISE
+
 
 def render_inputs(req: CodeCompareRequest) -> dict:
-    return {"language": req.language or "unknown", "exercise": PSEUDOCODE_EXERCISE if is_pseudocode(req.language) else "", "original": _numbered(req.expected), "typed": _numbered(req.typed), "recent_turns": req.recent_turns.strip(),
+    return {"language": req.language or "unknown", "exercise": exercise(req.language), "original": _numbered(req.expected), "typed": _numbered(req.typed), "recent_turns": req.recent_turns.strip(),
             "hint_level": req.hint_level}
 
 

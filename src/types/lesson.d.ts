@@ -6773,6 +6773,10 @@ export interface CodeRef4 {
 }
 export interface CodeFile {
   id: string;
+  /**
+   * Id of one of the lesson's proofs: this file is its proof text, the proof told in plain words line by line, to read and type along (language `proof`, path `….proof`). Its sections carry the ids of the proof's steps (`proof-goal` for the goal), which links each line and its step both ways. A proof with no such file gets one generated on demand.
+   */
+  proof?: string;
   path: string;
   language?: string;
   source: string;

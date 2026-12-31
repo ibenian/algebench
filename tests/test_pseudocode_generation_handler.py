@@ -230,3 +230,38 @@ def test_a_function_note_says_what_it_returns():
 def test_the_programs_function_notes_reach_the_writer_whole():
     req = PseudocodeGenerationRequest(source=SOURCE, annotations=[{"name": "allow", "text": "Decides.", "args": {"u": "Who asks."}, "returns": "True or False."}])
     assert h.render_inputs(req)["annotations"] == "allow | Decides. · u: Who asks. · returns: True or False."
+
+
+# ── A proof in place of a program (its proof text) ──────────────────────────────────────────────────────────────────
+
+PROOF = {"language": "proof", "path": "proofs/p.proof", "source": "Proof: P\nGoal: x\n1. [step] A\n   Because: b",
+         "sections": [{"id": "proof-goal", "title": "The claim", "from": 1, "to": 2}, {"id": "p-1", "title": "A", "from": 3, "to": 4}]}
+
+
+def test_a_proof_text_is_checked_section_for_step(monkeypatch):
+    seen = _stub(monkeypatch, [PseudocodeDraft(pseudocode="@section proof-goal\nClaim: x"),
+                               PseudocodeDraft(pseudocode="@section proof-goal\nClaim: x\n@section p-1\n    So x, because b ∎", annotations="`because b` | why")])
+    out = h.pseudocode_generation(PseudocodeGenerationRequest(**PROOF))["result"]
+    assert [(s["id"], s["from"], s["to"]) for s in out["sections"]] == [("proof-goal", 1, 1), ("p-1", 2, 2)]
+    assert out["annotations"][0]["line"] == 2 and 'section "p-1" is missing' in seen[1]["feedback"] and seen[0]["language"] == "proof"
+
+
+def test_a_proof_has_its_own_writer_with_the_same_fields():
+    from backend.experts.modules.pseudocode_generation import intent
+    from backend.experts.modules.pseudocode_generation.signature import ProofTextRewriteSig, ProofTextSig, PseudocodeGenerationSig
+    assert tuple(ProofTextSig.input_fields) == INPUT_FIELDS and tuple(ProofTextSig.output_fields) == tuple(PseudocodeGenerationSig.output_fields)
+    assert "no LaTeX" in ProofTextSig.instructions and ProofTextRewriteSig.instructions.startswith(ProofTextSig.instructions)
+    assert intent._writer(proof=True).predict.signature.instructions == ProofTextSig.instructions
+
+
+def test_a_proof_is_not_one_of_several_programs():
+    import pytest
+    with pytest.raises(ValueError):
+        PseudocodeGenerationRequest(programs=[PROOF])
+
+
+def test_a_typed_proof_is_judged_by_its_argument():
+    from backend.experts.handlers.code_compare.handler import exercise
+    from backend.experts.handlers.code_practice.handler import PROOF_NOTE, PSEUDOCODE_NOTE, is_pseudocode, prose_note
+    assert is_pseudocode("proof") and prose_note("proof") == PROOF_NOTE and prose_note("pseudocode") == PSEUDOCODE_NOTE
+    assert exercise("proof").startswith("PROOF EXERCISE") and exercise("pseudocode").startswith("PSEUDOCODE EXERCISE") and exercise("python") == ""

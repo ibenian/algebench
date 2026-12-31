@@ -5,6 +5,8 @@ Returns ``{"result": {"pseudocode": str, "sections": [{id, title, from, to, hint
 (a column range on one line).
 With ``programs`` instead of one ``source``, all are written in one call: ``{"results": [{"result"} or {"reason"}, …]}``, in order.
 With ``current`` it is written again: the same algorithm, changed as ``instructions`` ask.
+The language ``proof`` is a proof in place of a program (src/proof-text.ts proofSource): its proof text is written, a section for its goal
+and each of its steps, checked the same way. One at a time.
 Nothing is stored here; the client keeps it with the lesson (src/generated-pseudocode.ts).
 
 The model marks the sections in the pseudocode (a ``@section <id>`` line above each); the ranges are worked out

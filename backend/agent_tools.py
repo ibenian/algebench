@@ -1349,11 +1349,14 @@ def active_code_section(code):
     lines = [x for x in (code.get('lines') or []) if isinstance(x, dict) and isinstance(x.get('line'), int)]
     scope = code.get('scope') if isinstance(code.get('scope'), dict) else None
     of = code.get('pseudocodeOf') if isinstance(code.get('pseudocodeOf'), dict) else None
-    if not isinstance(path, str) or not (lines or of) or not scope or not isinstance(scope.get('from'), int) \
+    proof = code.get('proofText') if isinstance(code.get('proofText'), dict) else None
+    if not isinstance(path, str) or not (lines or of or proof) or not scope or not isinstance(scope.get('from'), int) \
             or not isinstance(scope.get('source'), str):
         return None
     executing = {x['line'] for x in lines}
     section = code.get('section') if isinstance(code.get('section'), dict) else None
+    if proof:
+        return proof_text_section(path, scope, section, proof)
     if of:
         return pseudocode_active_section(path, scope, section, of)
     where = ', '.join(f"line {x['line']}: `{str(x.get('text', '')).strip()[:160]}`" for x in lines[:4])
@@ -1392,6 +1395,22 @@ def pseudocode_active_section(path, scope, section, of):
              f"`{of.get('path')}` and mapped to it by section. It has no trace of its own, so no line of it is marked "
              f"as executing; the running code is in{in_section[2:] or ' this region'}.{hint}\n```\n{numbered}\n```")
     return state_line, block
+
+
+def proof_text_section(path, scope, section, proof):
+    """The Active Code when the Code panel shows a proof's text (src/proof-text.ts) instead of the code being run: the
+    proof told line by line. Questions about the proof are answered on it, and a walk-through points at its lines."""
+    at = f" The Proof panel is at \"{section.get('title')}\" (its lines {section.get('from')}–{section.get('to')})." \
+        if section and section.get('title') else ''
+    state_line = (f"- **Proof text shown:** the Code panel shows `{path}`, the proof \"{proof.get('title')}\" told line by line, "
+                  f"not the lesson's code.{at} Questions about the proof, its goal or a step are about this text: explain the argument on its "
+                  "lines. A walk-through of it points at these lines as its code (`present_walkthrough` `code`: \"only\", or \"with\" "
+                  "where the view shows what a line says) and leaves the lesson's program out. The full text is under Proof Text below.")
+    start = scope['from']
+    src = scope['source'].split('\n')[:ACTIVE_CODE_MAX_LINES]
+    width = len(str(start + len(src) - 1))
+    numbered = '\n'.join(f"  {str(start + i).rjust(width)}  {text}" for i, text in enumerate(src))
+    return state_line, f"\n## Proof Text\n`{path}`, lines {start}–{start + len(src) - 1}: a proof in plain words, nothing in it runs.\n```\n{numbered}\n```"
 
 
 STRUCTURE_MAX_CHARS = 12_000

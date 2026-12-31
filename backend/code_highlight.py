@@ -84,7 +84,7 @@ def highlight(language: str, source: str) -> dict:
         return {"tokens": [], "error": "source too large to highlight"}
     # No newline stripping or adding: token offsets must index the source exactly as the panel shows it.
     options = dict(stripnl=False, stripall=False, ensurenl=False)
-    if language.strip().lower() in PseudocodeLexer.aliases:
+    if language.strip().lower() in (*PseudocodeLexer.aliases, "proof"):   # a proof text is laid out as pseudocode
         # AlgeBench's structured pseudocode: ours, not one Pygments ships (docs/pseudocode-language.md).
         lexer = PseudocodeLexer(**options)
     else:

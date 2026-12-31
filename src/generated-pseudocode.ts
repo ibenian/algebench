@@ -11,13 +11,16 @@
  * Authored pseudocode never passes through here, and the lesson's own JSON is never written.
  */
 import type { CodeFile } from '/code-panel-model.js';
+import { PROOF_LANGUAGE } from '/proof-text.js';
 import { pseudocodeWhere, sourceKeyOf, type GeneratedPseudocodeContent, type PseudocodeStore } from '/pseudocode-store.js';
 
 /** The suffix that marks a generated file's id (`<code id>~pseudo`). */
 export const GENERATED_SUFFIX = '~pseudo';
 
+/** `code` may also be a proof standing in for a source file (proof-text.ts proofSource): what is written is then its proof text. */
 export function pseudocodeFileFor(code: CodeFile, content: GeneratedPseudocodeContent): CodeFile {
-    return {id: code.id + GENERATED_SUFFIX, path: code.path.replace(/\.[^./]*$/, '') + '.pseudo', language: 'pseudocode', source: content.pseudocode,
+    return {id: code.id + GENERATED_SUFFIX, ...(code.proof ? {path: code.path, language: PROOF_LANGUAGE, proof: code.proof}
+        : {path: code.path.replace(/\.[^./]*$/, '') + '.pseudo', language: 'pseudocode'}), source: content.pseudocode,
         ...(content.sections.length ? {sections: content.sections} : {}), ...(content.annotations?.length ? {annotations: content.annotations} : {})};
 }
 

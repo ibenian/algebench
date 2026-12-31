@@ -332,3 +332,31 @@ was written for: when the code changes, it is asked for again. If the browser wo
 the request may change how it reads, never the algorithm; the program's sections are checked as always. The old one stays in
 use until a new one has passed, and when none does, it is kept and the reason shown. What was typed against the old text goes on
 against the new one, with what was seen or AI-typed carried over line by line (`carryMarks`). **×** removes it, from the store too.
+
+## Proof texts
+
+A **proof text** is a proof told the same way: plain lines, no LaTeX, simple symbols (`≤`, `∑`, `√`), to read in the Code panel
+and to type along. It belongs to one proof, not to code: a step with several proofs has a text for each, and lessons without code
+have them too. `src/proof-text.ts` holds what is particular to it; the rest is pseudocode's.
+
+```
+Claim: keeping the interval that ends first keeps as many as possible
+Proof by exchange:
+    Let f be the interval that ends first of all, with end time f1
+    f1 ≤ o1 because f ends first among all intervals
+    …
+    So the rule keeps as many intervals as any best answer ∎
+```
+
+- **In a lesson** it is a `codeFiles` entry with `proof` (the proof's id), `language: "proof"` and a `….proof` path. Its `sections` have the
+  ids of the proof's steps, and `proof-goal` for the goal; `annotations` work as in any code file. The Code panel uses it as it is.
+- **Without one**, *Proof text* on the proof's goal (or the small button on a step) offers *Generate Proof Text*: the `pseudocode_generation`
+  expert gets the proof object itself as the source (`language: "proof"`), one section for the goal and one for each step, and its answer is checked, retried, kept,
+  regenerated and removed exactly as generated pseudocode is.
+- **Linked both ways.** Pointing at a line shows what the proof says there, in its own notation, and *Go to step n of the proof*; *↗* in
+  the title bar does the same for the line picked. A step pressed in the Proof panel selects its lines (its button opens the text there), and the lines of
+  the step the panel is at stay lit. This needs only the section ids, so it holds for an authored text as well.
+- **From the Code panel**, *Proof* beside *Pseudocode* switches to it and back: the proof the Proof panel is at, else the nearest one here.
+- **✦ on the proof** is answered on its text: the panel opens it at the step, walk-throughs point at its lines, and the tutor is told it is the
+  proof and not the lesson's code. With the presenter on, a missing text is written first.
+- **Typing it along** is judged by the argument (`PROOF_NOTE`): any wording and any valid reason will do; a step left unjustified won't.

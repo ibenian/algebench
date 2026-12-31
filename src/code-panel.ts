@@ -2,7 +2,7 @@ import { setSliderValue } from '/sliders.js';
 import { state } from '/state.js';
 import { compileExpr, evalExpr } from '/expr.js';
 import type { CompiledExpr } from '/expr.js';
-import { makeAiAskButton, makeSilentAiAskButton, sendAiPrompt, renderMarkdown } from '/labels.js';
+import { makeAiAskButton, makeSilentAiAskButton, sendAiPrompt, renderMarkdown, stripHtmlMacros } from '/labels.js';
 import { annotationFor, annotatedExpressions, annotatedBlockAt, functionNote } from '/code-annotations.js';
 import type { CodeAnnotation } from '/code-annotations.js';
 import { techAnnotations } from '/pseudocode-tech.js';
@@ -54,6 +54,9 @@ import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { invokeExpert } from '/expert-client.js';
 import { createGeneratedPseudocode, pseudocodeFileFor } from '/generated-pseudocode.js';
 import { pseudocodeStore } from '/pseudocode-store.js';
+import { isProofText, proofIdOf, proofNotes, proofSource, sectionOfLine, stepOfSection, stepSections, GOAL_SECTION } from '/proof-text.js';
+import { _isProofInContext, collectAllProofs, openProofStep } from '/proof.js';
+import type { Proof } from '/proof.js';
 import type { Watch } from '/watch-store.js';
 import { lineJump, jumpArrowPath, waitingCalls, callArrowPath, JUMP_HOLD_MS, lineTransitions, movesAt } from '/code-jump.js';
 import type { LessonFormat, Scene, Element as LessonElement } from '/types/lesson.js';
@@ -870,6 +873,12 @@ export function setupCodePanel(): void {
         if(!selected)return null;
         const scope=first?{from:first,to:last}:scopeOf(lastLines)??{from:1,to:selected.source.split('\n').length};
         const text=first?excerpt:selected.source.split('\n').slice(scope.from-1,scope.to).join('\n');
+        if(selected.proof){
+            const title=proofs.get(selected.proof)?.proof.title??selected.path,at=first===last?`line ${first}`:`lines ${first}–${last}`;
+            return {display:first?`Explain this part of the proof · ${at}`:'Explain this proof',
+                text:first?`Explain ${at} of the proof text in the context (“${title}”): what is claimed there, why it holds, and what the proof needs it for.\nSelected text:\n${text}`
+                    :`Explain the proof in the context (“${title}”), following its text from the claim to the conclusion.`};
+        }
         // The scene, step, sliders and the running function are in the chat's context already: only what it lacks is sent.
         const ctx=contextScope();
         const display=codePromptQuestion({label:'Explain this code',prompt:''},{source:selected.source,first:scope.from,last:scope.to});
@@ -901,6 +910,7 @@ export function setupCodePanel(): void {
     pseudoBtn.textContent='Pseudocode';pseudoBtn.hidden=true;pseudoBtn.setAttribute('aria-pressed','false');
     pseudoBtn.addEventListener('click',()=>{
         if(!selected)return;
+        if(selected.proof){leaveProof(true);return;}
         // On the empty state: back to its code.
         if(emptyFor===selected){pseudoOn=false;open(selected);return;}
         const other=pseudoPair(selected,files,cameFrom);
@@ -911,6 +921,19 @@ export function setupCodePanel(): void {
         if(picked===selected)picked=other;   // a picked file stays picked, as its other side
         open(other);
     });
+    // The proof's text in place of the code, as Pseudocode is: the proof the Proof panel is at, else the nearest one here.
+    // Pressed again, back to what was shown before it.
+    const proofBtn=document.createElement('button');proofBtn.type='button';proofBtn.className='code-pseudo-btn code-proof-btn';
+    proofBtn.textContent='Proof';proofBtn.hidden=true;proofBtn.setAttribute('aria-pressed','false');
+    proofBtn.addEventListener('click',()=>{
+        if(selected?.proof){leaveProof();return;}
+        const id=proofHere(),at=lesson;
+        if(id)void restored.then(()=>{if(lesson===at&&proofHere()===id)showProofText(id,proofStep?.id===id?proofStep.section:GOAL_SECTION);});
+    });
+    // A proof text's way to its original in the Proof panel, at the step of the line picked (else of the step lit now).
+    const proofLink=document.createElement('button');proofLink.type='button';proofLink.className='code-pseudo-btn code-proof-link';proofLink.textContent='↗';proofLink.hidden=true;
+    proofLink.title='Show in the Proof panel, at the step of the line you picked';proofLink.setAttribute('aria-label',proofLink.title);
+    proofLink.addEventListener('click',()=>{if(selected?.proof)toProof(selected.proof,first?sectionOfLine(selected,first):undefined);});
     // Generated pseudocode only (never an authored file): ↻ writes it again, asked how it should differ if the learner
     // likes; × removes it, back to Generate.
     const regenGen=document.createElement('button');regenGen.type='button';regenGen.className='code-copy-btn code-pseudo-regen-btn';regenGen.textContent='↻';
@@ -919,7 +942,7 @@ export function setupCodePanel(): void {
     const dropGen=document.createElement('button');dropGen.type='button';dropGen.className='code-copy-btn code-pseudo-discard';dropGen.textContent='×';
     dropGen.hidden=true;dropGen.title='Remove this generated pseudocode';dropGen.setAttribute('aria-label',dropGen.title);
     /** The code whose generated pseudocode is shown, or null when what is shown isn't generated pseudocode. */
-    const generatedCode=()=>selected&&generated.isGenerated(selected)?pseudoPair(selected,files,cameFrom)??null:null;
+    const generatedCode=()=>!selected||!generated.isGenerated(selected)?null:selected.proof?proofs.get(selected.proof)?.source??null:pseudoPair(selected,files,cameFrom)??null;
     dropGen.addEventListener('click',()=>{
         const code=generatedCode();
         if(!code||!selected||generating.has(genKey(code)))return;
@@ -928,7 +951,8 @@ export function setupCodePanel(): void {
         generateErrors.delete(genKey(code));
         if(picked?.id===id)picked=code;
         files=files.filter(f=>f.id!==id);tree.replaceChildren();build(fileTree(files),tree);
-        open(code);pseudoOn=true;showPseudoEmpty(code);pseudocodeChanged();
+        if(code.proof)picked=code;else pseudoOn=true;
+        open(code);showPseudoEmpty(code);pseudocodeChanged();
     });
     // Regenerate's box, under the title: the request (may be empty), and how it is going. The pseudocode stays on screen
     // and in use until a new one has arrived; if none does, it says why and nothing has changed.
@@ -953,7 +977,7 @@ export function setupCodePanel(): void {
         regenAsk.disabled=regenGo.disabled=busy;regenGo.textContent=busy?'Regenerating…':error?'Try again':'Regenerate';regenClose.hidden=busy;
         regenStatus.classList.toggle('failed',!!error&&!busy);
         if(busy)busyStatus(regenStatus,'Writing it again. The one below stays until the new one is ready.');
-        else regenStatus.textContent=error??'The algorithm stays the same.';
+        else regenStatus.textContent=error??`The ${code?.proof?'proof':'algorithm'} stays the same.`;
     }
     const closeRegen=()=>{const code=generatedCode();if(code)regenErrors.delete(genKey(code));regenFor='';regenAsk.value='';paintRegen();};
     regenGen.addEventListener('click',()=>{
@@ -970,11 +994,26 @@ export function setupCodePanel(): void {
     });
     function paintPseudo(){
         paintRegen();
+        pillsAt=here();
+        const proof=proofHere(),told=!!selected?.proof,under=told?codeUnderProof():undefined;
+        proofBtn.hidden=!proof;proofBtn.setAttribute('aria-pressed',String(told));proofLink.hidden=!told;
+        if(proof){
+            const {proof:its,source}=proofs.get(proof)!,name=its.title??proof;
+            proofBtn.title=told?(under?`Back to ${under.path}`:'Close the proof text'):writtenOf(source,files)?`Proof: “${name}”, told in plain lines`:`Proof: “${name}” has no text yet; you can generate it`;
+        }
         const other=selected?pseudoPair(selected,files,cameFrom):null,empty=!!selected&&emptyFor===selected,on=empty||(!!selected&&isPseudoPath(selected.path));
         // Any code file has it (its pseudocode, or the way to make one); pseudocode only when it has its code.
         pseudoBtn.hidden=!selected||(isPseudoFile(selected)&&!other);pseudoBtn.setAttribute('aria-pressed',String(on));
         pseudoBtn.title=empty?'Back to the code':on?`Back to the code (${other?.path})`:other?`Pseudocode: the same algorithm in plain steps (${other.path})`
             :'Pseudocode: none for this file yet; you can generate it';
+        if(told){
+            const code=under&&codeOf(under);
+            pseudoBtn.hidden=!code;pseudoBtn.setAttribute('aria-pressed','false');
+            if(code)pseudoBtn.title=pseudoPair(code,files)?`Pseudocode of ${code.path}`:`Pseudocode: none for ${code.path} yet; you can generate it`;
+        }
+        const what=selected?.proof?'proof text':'pseudocode';
+        regenGen.title=`Regenerate this ${what}: the same ${selected?.proof?'proof':'algorithm'}, written again, with your own request if you like`;regenGen.setAttribute('aria-label',`Regenerate this ${what}`);
+        dropGen.title=`Remove this generated ${what}`;dropGen.setAttribute('aria-label',dropGen.title);
     }
     /** Pseudocode by language or name: never offered pseudocode of its own. */
     const isPseudoFile=(file:CodeFile)=>isPseudoPath(file.path)||codeLanguage(file)==='pseudocode';
@@ -989,18 +1028,150 @@ export function setupCodePanel(): void {
     const unsaved=new Set<string>();
     let restored:Promise<void>=Promise.resolve();
     const genKey=(code:CodeFile)=>`${lessonId()}|${code.path}|${code.source.length}|${code.source}`;
-    const generatedFor=(list:readonly CodeFile[])=>list.flatMap(f=>{const g=generated.get(f);return g&&!pseudoPair(f,list)?[g]:[];});
+    /**
+     * The lesson's proofs, by id, each with the source its proof text is written from (proof-text.ts). A proof text is
+     * a file of the panel like pseudocode, and comes about the same way, but its other side is the proof, not code.
+     */
+    let proofs=new Map<string,{proof:Proof;source:CodeFile}>();
+    function readProofs(){
+        proofs=new Map();
+        for(const {proof} of collectAllProofs(state.lessonSpec as Parameters<typeof collectAllProofs>[0])){
+            const id=proofIdOf(proof);
+            if(id&&!proofs.has(id))proofs.set(id,{proof,source:proofSource(proof,stripHtmlMacros)});
+        }
+    }
+    const proofSources=()=>[...proofs.values()].map(p=>p.source);
+    /** What is written for a source, among `list`: a code file's pseudocode, a proof's text. */
+    const writtenOf=(source:CodeFile,list:readonly CodeFile[])=>source.proof?list.find(f=>f.proof===source.proof)??null:pseudoPair(source,list);
+    /** Where the lesson stands, and where it stood when a proof text was opened: it stays open until the learner moves on. */
+    const here=()=>`${state.currentSceneIndex}:${state.currentStepIndex}`;
+    let proofAt='',toProofNow=false;
+    const holdsProof=()=>{
+        if(!selected?.proof||selected!==picked)return false;
+        if(state._proofSyncInProgress)proofAt=here();   // the proof itself moved the lesson, to the step's scene
+        return toProofNow||proofAt===here();
+    };
+    /** The lesson's place the pills were painted for: another place may have another proof. */
+    let pillsAt='';
+    /** The proof the Proof pill stands for: the one whose text is shown, the one the Proof panel is at, else the nearest one in reach here. */
+    function proofHere():string|undefined {
+        if(selected?.proof)return selected.proof;
+        const near=collectAllProofs(state.lessonSpec as Parameters<typeof collectAllProofs>[0])
+            .filter(e=>_isProofInContext(e,state.currentSceneIndex,state.currentStepIndex)).map(e=>proofIdOf(e.proof)).filter(id=>proofs.has(id));
+        return near.find(id=>id===proofStep?.id)??near[near.length-1];
+    }
+    /** What a proof text was opened over, where, and whether the learner had picked it: the way back. */
+    let beside:{file:CodeFile;picked:boolean;at:string}|null=null;
+    /** The file under the proof text: the one it was opened over, or, where the proof has moved the lesson since, this step's own. */
+    function codeUnderProof():CodeFile|undefined {
+        const file=beside?files.find(f=>f.id===beside!.file.id):undefined;
+        return beside?.at===here()?file??followed:followed??file;
+    }
+    /** The code of a file: itself, or what a pseudocode is for. */
+    const codeOf=(file:CodeFile)=>isPseudoFile(file)?pseudoPair(file,files)??undefined:file;
+    /** From the proof text back to the code as it was left, or to its pseudocode (or the way to make one). */
+    function leaveProof(pseudo=false){
+        const under=codeUnderProof(),code=under&&codeOf(under);
+        if(!under||(pseudo&&!code)){closeFile();return;}
+        const to=pseudo?pseudoPair(code!,files)??code!:under;
+        picked=beside?.picked&&beside.file.id===under.id?to:undefined;
+        pseudoOn=pseudo||isPseudoPath(to.path);
+        if(code&&code!==to)cameFrom=code;
+        open(to);
+        if(pseudo&&to===code)showPseudoEmpty(code);
+    }
+    /** The proof itself, at the step a section stands for. Showing it may move the lesson along; the text stays open. */
+    function toProof(id:string,section?:string){
+        const proof=proofs.get(id)?.proof;
+        if(!proof)return;
+        toProofNow=true;
+        try{openProofStep(id,stepOfSection(proof,section));}finally{toProofNow=false;proofAt=here();}
+    }
+    /** The step the Proof panel is at, lit on the lines of its text. */
+    let proofStep:{id:string;section:string}|null=null;
+    function paintProofStep(){
+        const section=selected?.proof&&proofStep?.id===selected.proof&&emptyFor!==selected?selected.sections?.find(s=>s.id===proofStep!.section):undefined;
+        body.querySelectorAll<HTMLElement>('.code-line').forEach(row=>{const n=Number(row.dataset.line);row.classList.toggle('code-proof-step',!!section&&n>=section.from&&n<=section.to);});
+    }
+    /** A section of the open proof text, selected whole and brought into view: its middle in the middle, or a tall one from its top. */
+    function pickSection(id:string){
+        const section=selected?.proof&&emptyFor!==selected?selected.sections?.find(s=>s.id===id):undefined;
+        if(!section)return;
+        choose(section.from,section.to,selected!.source.split('\n').slice(section.from-1,section.to).join('\n'));
+        const [a,b]=[section.from,section.to].map(n=>body.querySelector<HTMLElement>(`.code-line[data-line="${n}"]`));
+        if(!a?.offsetHeight||!b)return;
+        const top=a.getBoundingClientRect().top,span=b.getBoundingClientRect().bottom-top,box=body.getBoundingClientRect();
+        body.scrollTo({top:body.scrollTop+top-box.top-Math.max(24,(box.height-span)/2),behavior:'smooth'});
+    }
+    window.addEventListener('algebench:stepchange',event=>{
+        const {proof,stepIndex}=(event as CustomEvent<{proof?:Proof;stepIndex:number}>).detail;
+        if(!proof)return;
+        proofStep={id:proofIdOf(proof),section:stepIndex<0?GOAL_SECTION:stepSections(proof)[stepIndex]??''};
+        paintProofStep();
+        // Gone to in the Proof panel: its lines are selected. Not when the proof only follows the scene, nor when a line of the text led there.
+        if(selected?.proof===proofStep.id&&!toProofNow&&!state._proofSyncInProgress)pickSection(proofStep.section);
+    });
+    // Asked for in the Proof panel: the proof's text, at a step's lines; where there is none yet, the way to make one.
+    /** The proof's text open at a section, selected; where there is none yet, its empty state. True when there is a text. */
+    function showProofText(id:string,section:string,from?:Point):boolean {
+        const source=proofs.get(id)?.source;
+        if(!source)return false;
+        const panel=document.getElementById('scene-dock-panel');
+        if(panel&&!panel.classList.contains('open'))document.getElementById('scene-dock-toggle')?.click();
+        const text=writtenOf(source,files);
+        if(!selected?.proof)beside=selected?{file:selected,picked:selected===picked,at:here()}:null;
+        proofAt=here();picked=text??source;pseudoOn=false;
+        if(text){
+            window.dispatchEvent(new CustomEvent('algebench:opencode',{detail:{fileId:text.id,line:text.sections?.find(s=>s.id===section)?.from??1,select:false,from}}));
+            pickSection(section);
+            return true;
+        }
+        document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="code"]')?.click();
+        open(source);showPseudoEmpty(source);
+        return false;
+    }
+    window.addEventListener('algebench:prooftext',event=>{
+        const {proof:id,section,from}=(event as CustomEvent<{proof:string;section:string;from?:Point}>).detail;
+        refresh();
+        const at=lesson;
+        void restored.then(()=>{if(lesson===at)showProofText(id,section,from);});
+    });
+    // ✦ in the Proof panel: the proof is explained on its text. With the presenter on, a missing text is written first,
+    // then the question is asked; it is asked all the same when that fails. In a plain text answer nothing is pointed at.
+    // The switch itself says it (presenter.ts presenterOn, which can't be imported here: it imports this module).
+    const presenterIsOn=()=>document.getElementById('presenter-toggle-btn')?.getAttribute('aria-pressed')==='true';
+    let asking=0;
+    window.addEventListener('algebench:proofask',event=>{
+        const detail=(event as CustomEvent<{proof:string;section:string;ask:string;handled:boolean}>).detail,{proof:id,section,ask}=detail;
+        refresh();
+        const source=proofs.get(id)?.source,mine=++asking;
+        if(!source||settings.presentCode==='off')return;
+        if(writtenOf(source,files)){showProofText(id,section);return;}
+        if(!presenterIsOn())return;
+        detail.handled=true;
+        const at=lesson;
+        void (async()=>{
+            await restored;
+            if(lesson!==at)return;
+            if(!showProofText(id,section)){await generatePseudo([source]);if(selected?.proof===id)pickSection(section);}
+            // Gone elsewhere meanwhile, or another question asked: this one is dropped.
+            if(lesson===at&&asking===mine&&selected?.proof===id)sendAiPrompt(ask,new MouseEvent('click'));
+        })();
+    });
+    /** The text of a proof the learner is looking at: what the tutor and its walk-throughs then speak of, not the code being run. */
+    const proofTextNow=()=>selected?.proof&&emptyFor!==selected&&shownPath()?selected:null;
+    const generatedFor=(own:readonly CodeFile[])=>[...own,...proofSources()].flatMap(f=>{const g=generated.get(f);return g&&!writtenOf(f,own)?[g]:[];});
     /** The pseudocode kept with the lesson comes back as it loads, each for its code's current source. */
     async function restoreGenerated(own:readonly CodeFile[]){
         const at=lesson;
-        const found=(await Promise.all(own.filter(f=>!isPseudoFile(f)&&!pseudoPair(f,own)).map(f=>generated.restore(f).catch(()=>undefined))))
+        const found=(await Promise.all([...own.filter(f=>!isPseudoFile(f)),...proofSources()].filter(f=>!writtenOf(f,own)).map(f=>generated.restore(f).catch(()=>undefined))))
             .filter((f):f is CodeFile=>!!f);
         const fresh=found.filter(f=>!files.some(x=>x.id===f.id));
         if(lesson!==at||!fresh.length)return;
         files=withPairedVisuals([...files,...fresh]);tree.replaceChildren();build(fileTree(files),tree);
         // Its empty state is open: show it.
         const waiting=emptyFor&&selected===emptyFor?files.find(f=>f.id===generated.get(emptyFor!)?.id):undefined;
-        if(waiting){cameFrom=selected;open(waiting);}
+        if(waiting){if(waiting.proof)picked=waiting;else cameFrom=selected;open(waiting);}
         paintPseudo();pseudocodeChanged();
     }
     /** The code whose missing pseudocode the panel shows as an empty state (selected stays that code). */
@@ -1008,18 +1179,20 @@ export function setupCodePanel(): void {
     function showPseudoEmpty(code:CodeFile){
         emptyFor=code;first=last=0;ranges=[];actions.hidden=targets.hidden=true;
         const stem=code.path.replace(/\.[^./]*$/,'');
-        titleText.textContent=`${stem}.pseudo · not generated`;
+        titleText.textContent=code.proof?`${code.path} · not generated`:`${stem}.pseudo · not generated`;
+        const make=code.proof?'Generate Proof Text':'Generate Pseudocode';
         const box=document.createElement('div');box.className='code-pseudo-empty';
-        const head=document.createElement('div');head.className='code-pseudo-empty-title';head.textContent=`No pseudocode for ${code.path.split('/').pop()} yet`;
+        const head=document.createElement('div');head.className='code-pseudo-empty-title';head.textContent=code.proof?`No proof text for “${proofs.get(code.proof)?.proof.title??code.proof}” yet`:`No pseudocode for ${code.path.split('/').pop()} yet`;
         const what=document.createElement('p');
-        what.textContent=`Generate it from this code: the algorithm in plain steps${code.sections?.length?', with the same sections':''}, and notes on hover. It is kept with this lesson in your browser, so you generate it once.`;
-        const go=document.createElement('button');go.type='button';go.className='code-pseudo-generate';go.textContent='Generate Pseudocode';
+        what.textContent=code.proof?'Generate it from this proof: the same argument in plain lines, step for step, with notes on hover. Each line leads to its step in the proof, and you can type it along. It is kept with this lesson in your browser, so you generate it once.'
+            :`Generate it from this code: the algorithm in plain steps${code.sections?.length?', with the same sections':''}, and notes on hover. It is kept with this lesson in your browser, so you generate it once.`;
+        const go=document.createElement('button');go.type='button';go.className='code-pseudo-generate';go.textContent=make;
         const status=document.createElement('div');status.className='code-pseudo-empty-status';status.setAttribute('role','status');
         const paint=()=>{
             const busy=generating.has(genKey(code)),error=generateErrors.get(genKey(code));
-            go.disabled=busy;go.textContent=busy?'Generating…':error?'Try again':'Generate Pseudocode';
+            go.disabled=busy;go.textContent=busy?'Generating…':error?'Try again':make;
             status.replaceChildren();
-            if(busy)busyStatus(status,'Writing the pseudocode and its notes, and checking its sections…');
+            if(busy)busyStatus(status,`Writing the ${code.proof?'proof text':'pseudocode'} and its notes, and checking its ${code.proof?'steps':'sections'}…`);
             else if(error)status.textContent=error;
         };
         go.addEventListener('click',()=>{void generatePseudo([code]);go.disabled=true;});
@@ -1051,7 +1224,7 @@ export function setupCodePanel(): void {
         if(picked&&ids.has(picked.id))picked=files.find(f=>f.id===picked!.id);
         // Shown before, or still waited for: shown now.
         const code=emptyFor&&selected===emptyFor?emptyFor:undefined,at=code?generated.get(code)?.id:selected?.id,shown=at&&ids.has(at)?files.find(f=>f.id===at):undefined;
-        if(shown){if(code)cameFrom=code;lastViewKey='';open(shown);}   // the same lines of another text: whoever follows the view is told
+        if(shown){if(code&&!code.proof)cameFrom=code;if(code&&picked===code)picked=shown;lastViewKey='';open(shown);}   // the same lines of another text: whoever follows the view is told
         else tree.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.file===selected?.id)));
     }
     /** Pseudocode for each code file that has none, all in one request; one already on its way is waited for. */
@@ -1060,7 +1233,7 @@ export function setupCodePanel(): void {
         await restored;   // kept from an earlier visit: not written again
         if(lesson!==at)return;
         const waiting=codes.flatMap(c=>generating.get(genKey(c))??[]);
-        const todo=codes.filter((c,k)=>codes.indexOf(c)===k&&!isPseudoFile(c)&&!pseudoPair(c,files)&&!generating.has(genKey(c)));
+        const todo=codes.filter((c,k)=>codes.indexOf(c)===k&&(!!c.proof||!isPseudoFile(c))&&!writtenOf(c,files)&&!generating.has(genKey(c)));
         const keys=new Map(todo.map(c=>[c,genKey(c)]));   // the lesson may have changed when they are done
         for(const k of keys.values())generateErrors.delete(k);
         const failed=(code:CodeFile,why:string)=>{generateErrors.set(keys.get(code)!,`Couldn't generate it: ${why}`);console.warn(`[code ⇄ pseudocode] ${code.path}: generation failed:`,why);};
@@ -1112,7 +1285,7 @@ export function setupCodePanel(): void {
     /** Paired pseudocode is hidden while Type along is open, so the learner writes it unseen; back on the code, the
      *  veil this put up comes down. Standalone pseudocode is left as it is. */
     function syncVeil(){
-        const paired=!!selected&&isPseudoPath(selected.path)&&!!pseudoPair(selected,files);
+        const paired=!!selected&&(isProofText(selected)?files.includes(selected):isPseudoPath(selected.path)&&!!pseudoPair(selected,files));
         if(paired&&practising()&&!veiled){autoHid=true;setHidden(true);}
         else if(!paired&&autoHid){autoHid=false;if(veiled)setHidden(false);}
     }
@@ -1149,7 +1322,7 @@ export function setupCodePanel(): void {
     viewTools.append(fontTools(),viewSettingsMenu());
     // Second row, at the right: the file's pseudocode (switch, and for generated pseudocode Regenerate and ×), then the
     // view's font and settings.
-    const pseudoTools=document.createElement('span');pseudoTools.className='code-pseudo-tools';pseudoTools.append(pseudoBtn,regenGen,dropGen);
+    const pseudoTools=document.createElement('span');pseudoTools.className='code-pseudo-tools';pseudoTools.append(pseudoBtn,proofBtn,proofLink,regenGen,dropGen);
     const secondRow=document.createElement('div');secondRow.className='code-file-row2';secondRow.append(pseudoTools,viewTools);
     titleTools.append(modes,hideCode,typeAlong,copyFile,keepCode,ask,codePromptsMenu(),secondRow);
     title.append(titleText,titleTools);
@@ -1600,6 +1773,7 @@ export function setupCodePanel(): void {
         return changed;
     }
     function refreshBinding(entering=false) {
+        if(pillsAt!==here())paintPseudo();
         // Drawn again where it was scrolled to (open() comes back here, with nothing left to change).
         if(refreshLineTexts()&&selected){const top=body.scrollTop;open(selected);body.scrollTop=top;}
         let lines=new Set<number>();
@@ -1619,10 +1793,10 @@ export function setupCodePanel(): void {
             // about a file rather than a run through it.
             const named=target?null:files.find(f=>f.id===refFile(ref));
             if(named){
-                if((entering||named!==followed)&&shownFor(named)!==selected){follow(named);return;}
+                if((entering||named!==followed)&&shownFor(named)!==selected&&!holdsProof()){follow(named);return;}
                 followed=named;
             }
-            if(target&&(entering||target.file!==followed)&&shownFor(target.file)!==selected){follow(target.file);return;}
+            if(target&&(entering||target.file!==followed)&&shownFor(target.file)!==selected&&!holdsProof()){follow(target.file);return;}
             if(!named)followed=target?.file;
             // Nothing runs at this state: the step's run is still read, for the blocks Type along can offer.
             if(!target&&named&&named===selected)runMoves(scene!,ref,named.id);
@@ -1660,7 +1834,7 @@ export function setupCodePanel(): void {
         });
         const scope=structureScope(lines),scopeKey=scope?`${scope.from}-${scope.to}`:'all';
         if(scopeKey!==lastScopeKey){lastScopeKey=scopeKey;renderStructure(lines);}
-        execution.textContent=!bound?'':mirror?(mirror.executing.size?`Active section: ${codeSections(selected!).filter(s=>mirror!.executing.has(s.id)).map(s=>s.title).join(', ')}`
+        execution.textContent=!bound||selected?.proof?'':mirror?(mirror.executing.size?`Active section: ${codeSections(selected!).filter(s=>mirror!.executing.has(s.id)).map(s=>s.title).join(', ')}`
             :mirror.scope?`Active lines: ${mirror.scope.from}–${mirror.scope.to}`:'No matching pseudocode at this position')
             :signature?'Active lines: '+signature:'No active lines at this position';
         let firstActive:HTMLElement|undefined;
@@ -2428,6 +2602,7 @@ export function setupCodePanel(): void {
         renderStructure();
         refreshBinding();
         syncVeil();
+        paintProofStep();
         void analyzeCode(file).then(analysis=>{if(analysis&&selected===file){markSymbols(analysis.references);codeCalls=analysis.calls??[];codeUses=analysis.uses??[];markCalls(analysis.functions??[],codeCalls);scheduleInline();}});
     }
     /**
@@ -2439,6 +2614,12 @@ export function setupCodePanel(): void {
     function annotationsOf(file:CodeFile|null|undefined):CodeAnnotation[] {
         if(!file)return [];
         const own=file.annotations??[];
+        if(file.proof){
+            const proof=proofs.get(file.proof)?.proof;
+            let all=withTech.get(file);
+            if(!all&&proof){all=[...own,...proofNotes(file,proof)];withTech.set(file,all);}
+            return all??own;
+        }
         if(codeLanguage(file)!=='pseudocode')return own;
         let all=withTech.get(file);
         if(!all){all=[...own,...techAnnotations(file.source,own)];withTech.set(file,all);}
@@ -2597,9 +2778,20 @@ export function setupCodePanel(): void {
             btn.addEventListener('click',event=>{event.stopPropagation();hideCodeTooltip();void kg.openConcept(concepts.main,'popup',related);});
             return btn;
         }):null;
-        // A call's way to its function sits on top, then other code, then the concepts.
-        const buttons=[goButton,seeButton,conceptsButton].filter((b):b is ()=>HTMLButtonElement=>!!b);
-        const key=`${file.id}:${from}-${to}:${subject}${goKey}${seeButton?`:see:${see!.file}:${see!.line??1}`:''}${conceptsButton?`:kg:${concepts!.main}:${related.join(',')}`:''}`;
+        // In a proof text: the step of the original proof these lines tell.
+        const told=file.proof?proofs.get(file.proof)?.proof:undefined,section=told&&sectionOfLine(file,from),at=told?stepOfSection(told,section):null;
+        const proofButton=told&&at!==null?(()=>{
+            const btn=document.createElement('button');btn.type='button';btn.className='code-doc-goto code-doc-proof';
+            btn.title='Open the original proof here';btn.innerHTML=GOTO_ICON;
+            const label=document.createElement('span'),where=document.createElement('i');
+            label.textContent=at<0?'Go to the proof\u2019s goal':`Go to step ${at+1} of the proof`;
+            btn.append(label,where);
+            btn.addEventListener('click',event=>{event.stopPropagation();hideCodeTooltip();toProof(file.proof!,section);});
+            return btn;
+        }):null;
+        // A call's way to its function sits on top, then other code, then the proof, then the concepts.
+        const buttons=[goButton,seeButton,proofButton,conceptsButton].filter((b):b is ()=>HTMLButtonElement=>!!b);
+        const key=`${file.id}:${from}-${to}:${subject}${goKey}${seeButton?`:see:${see!.file}:${see!.line??1}`:''}${proofButton?`:proof:${section}`:''}${conceptsButton?`:kg:${concepts!.main}:${related.join(',')}`:''}`;
         if(!buttons.length)return {key,make:askButton};
         if(buttons.length===1)return {key,make:askButton,footer:buttons[0]!};
         return {key,make:askButton,footer:()=>{
@@ -2814,7 +3006,7 @@ export function setupCodePanel(): void {
     }
     function refresh() {
         if(lesson!==state.lessonSpec){
-            lesson=state.lessonSpec;const own=(lesson as LessonFormat|null)?.codeFiles??[];files=withPairedVisuals([...own,...generatedFor(own)]);emptyFor=undefined;restored=restoreGenerated(own);pseudoOn=false;cameFrom=undefined;tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
+            lesson=state.lessonSpec;const own=(lesson as LessonFormat|null)?.codeFiles??[];readProofs();files=withPairedVisuals([...own,...generatedFor(own)]);emptyFor=undefined;restored=restoreGenerated(own);pseudoOn=false;cameFrom=undefined;tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
             selected=followed=picked=undefined;boundScene=-1;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
             // A lesson without code still repaints the open tab, so nothing of the lesson before stays on it.
             if(files[0])open(files[0]);else{titleText.textContent='This lesson has no code files.';paintTop();}
@@ -2874,6 +3066,8 @@ export function setupCodePanel(): void {
     // The file running now; with nothing running, the file open in the panel (an index scene, a file opened to read),
     // so a walk-through can still point at what the reader is looking at.
     presenterCode=()=>{
+        const told=proofTextNow();
+        if(told)return {path:told.path,lines:told.source.split('\n'),running:[]};
         const now=executing();
         // Its pseudocode on screen (mapped by section): the walk-through points at the pseudocode, which runs no line.
         if(now&&mirror&&selected&&now.file===mirror.code)return {path:selected.path,lines:selected.source.split('\n'),running:[]};
@@ -2918,6 +3112,12 @@ export function setupCodePanel(): void {
         return true;
     };
     window.algebenchGetActiveCode=()=>{
+        const told=proofTextNow();
+        if(told){
+            const at=proofStep?.id===told.proof?codeSections(told).find(s=>s.id===proofStep!.section):undefined;
+            return {path:told.path,lines:[],...(at?{section:{title:at.title,from:at.from,to:at.to}}:{}),
+                scope:{from:1,to:told.source.split('\n').length,source:told.source},proofText:{title:proofs.get(told.proof!)?.proof.title??told.proof!}};
+        }
         const now=executing();
         if(!now)return null;
         // Its pseudocode on screen, mapped by section: the active code is the pseudocode's region, with the section the

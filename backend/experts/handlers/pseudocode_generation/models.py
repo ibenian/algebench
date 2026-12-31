@@ -41,7 +41,7 @@ class Program(BaseModel):
 
     #: The whole program.
     source: str = Field(min_length=1, max_length=40_000)
-    #: Its language (python, typescript, lua, …).
+    #: Its language (python, typescript, lua, …); ``proof`` for a proof, told as text.
     language: str = Field(default="", max_length=40)
     #: Its path in the lesson, for context.
     path: str = Field(default="", max_length=400)
@@ -67,4 +67,6 @@ class PseudocodeGenerationRequest(Program):
             raise ValueError("give one program's source, or programs")
         if self.programs and self.current or self.instructions.strip() and not self.current.strip():
             raise ValueError("instructions go with the current pseudocode of one program")
+        if any(p.language.strip().lower() == "proof" for p in self.programs):
+            raise ValueError("a proof is written on its own, not among programs")
         return self

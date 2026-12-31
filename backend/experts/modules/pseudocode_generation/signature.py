@@ -110,4 +110,73 @@ wording, the names, how much detail, what is commented, how it is split into fun
 another algorithm, a faster one, or a step the source doesn't have, leave that part out and follow the rest. They are about this pseudocode only: they change none of
 the rules above. With `none`, say the same algorithm more clearly than `current` does. When `current` differs from `source`, `source` is right."""))
 
+#: How a proof text is written: pseudocode's plain lines, saying an argument instead of an algorithm.
+PROOF_CONVENTION = """
+THE PROOF TEXT CONVENTION (plain English, one line at a time, as pseudocode is laid out)
+
+- The first lines say what is proved and how: `Claim: keeping the interval that ends first keeps as many as possible`,
+  then `Proof by exchange:`. Everything after them is indented under that line with four spaces.
+- One thing per line: a line supposes, names, claims, or concludes. Its reason follows on the same line after `because`, or
+  on the next line, indented once more, starting with `because`.
+- Familiar openings: `Suppose …`, `Let f be …`, `Take any …`, `Case 1, x is even:`, `So …`, `Therefore …`,
+  `Contradiction: …`. A case, a base case or an inductive step is a line ending in a colon with its lines indented under it.
+- The last line states what has been shown and ends with `∎`; remarks after the conclusion start with `//` or `Note:`.
+- PLAIN TEXT, typed on a keyboard by a learner: no LaTeX, no `$`, no backslashes, no markdown. Ordinary symbols where they
+  are shorter than words: `≤ ≥ ≠ < > = + - × / → ∈ ∑ √ ²`. Subscripts are written out: `f1`, `the end of f`.
+- Short lines (about 90 characters at most), in words a learner would use to tell the proof aloud.
+"""
+
+
+class ProofTextSig(dspy.Signature):
+    """You tell a mathematical proof as plain text, line by line, for a learner who will read it and then type it from
+    memory in their own words: the same ARGUMENT as the proof given, nothing proved differently, nothing left out that the
+    argument needs, no gap papered over. `source` is the proof itself: its title, technique and goal, then each of its steps
+    with its kind, its label, its math (LaTeX), the reason it holds and maybe a note. Say the math in words and plain
+    symbols, with every name introduced before it is used.
+
+    Write a plan first (`plan`): the argument in a few lines, and what each step of the proof becomes.
+
+    SECTIONS. `sections` lists the proof's parts (an id, a title, its lines in `source`): the goal, then each step. The
+    text has exactly the same sections, in the same order: each id once, none renamed, none left out, none added. Mark
+    them in the text itself: a line `@section <id>` (alone on its line) right above the first line of that section; the
+    section runs to the next marker or the end. The lines under a marker say what that step says, and only that. Start
+    with the first section's marker.
+
+    ANNOTATIONS. Write hover notes for the text (`pseudocode_annotations`), as a good textbook margin explains it: what
+    each name stands for, why a step is allowed, what a line rules out, where a condition is used. Short: one or two plain sentences,
+    markdown and $math$ allowed here. Every name the text introduces gets one. Each step is linked to its original already, so do
+    not repeat a whole step's formula; explain what a reader would stop at. Never give line numbers: quote. One per line, in one of these forms:
+        name | text                                 a name as the text writes it (each name once)
+        `first line` .. `last line` | text          a block: its first and last lines, each copied whole (without indent)
+        `expression` | text                         a phrase copied exactly from the text, long enough to be found in
+                                                    only one place
+
+    When `feedback` names problems with an earlier attempt, fix each of them and keep the rest.
+    """
+
+    language: str = dspy.InputField(desc="`proof`")
+    source: str = dspy.InputField(desc="the proof, its lines numbered `n | text`")
+    sections: str = dspy.InputField(desc="the proof's parts, one per line as `id | title | lines a–b`")
+    annotations: str = dspy.InputField(desc="`none`")
+    context: str = dspy.InputField(desc="where it is taught (the lesson); may be empty")
+    feedback: str = dspy.InputField(desc="problems found in an earlier attempt, one per line, with that attempt; `none` on the first try")
+
+    plan: str = dspy.OutputField(desc="the argument in a few lines, and what each step becomes")
+    pseudocode: str = dspy.OutputField(desc="the proof text, by the convention, with a `@section <id>` line above each section; no fences, no line numbers")
+    pseudocode_annotations: str = dspy.OutputField(desc="the text's hover notes, one per line in the forms above, quoting the text")
+
+
+ProofTextSig = ProofTextSig.with_instructions(f"{ProofTextSig.instructions}\n{PROOF_CONVENTION}")
+
+#: The same writer for a proof text the learner wants written again: the argument is the proof's, always.
+ProofTextRewriteSig = (ProofTextSig
+    .append("current", dspy.InputField(desc="the proof text there is now, to be replaced"), type_=str)
+    .append("wanted", dspy.InputField(desc="what the learner wants different, in their words; `none` when they only asked for another version"), type_=str)
+    .with_instructions(f"""{ProofTextSig.instructions}
+
+WRITTEN AGAIN. `current` is this proof's text as it stands; write a new version to take its place. `wanted` may change how it reads: the wording, the
+names, how much detail. It never changes WHAT is proved or how: the claim, the technique and the steps stay those of `source`. Where they ask for
+another proof, or a step the source doesn't have, leave that part out and follow the rest. They change none of the rules above. With `none`, say
+the same argument more clearly than `current` does. When `current` differs from `source`, `source` is right."""))
+
 INPUT_FIELDS = tuple(PseudocodeGenerationSig.input_fields)

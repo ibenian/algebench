@@ -4296,6 +4296,8 @@ html[data-theme*="light"] .preset-presentation-chip { --plan-done: #2f8a55; --pl
     width: 22px;
     height: 22px;
 }
+.proof-text-btn { display: inline-flex; align-items: center; gap: 5px; margin-left: 5px; padding: 2px 8px; font: inherit; font-size: .74em; white-space: nowrap; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent-color) 45%, transparent); border-radius: 999px; cursor: pointer; }
+.proof-text-btn:hover { background: color-mix(in srgb, var(--accent-color) 24%, transparent); }
 .proof-step-math-row:hover .proof-ask-btn {
     opacity: 1;
     pointer-events: auto;
@@ -6184,7 +6186,8 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 .code-pseudo-btn:hover { opacity: 1; background: var(--panel-bg); }
 .code-pseudo-btn[aria-pressed="true"] { opacity: 1; color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 55%, transparent); background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
 /* No pseudocode for this code yet: what it would be, and the one button that makes it. */
-.code-pseudo-empty { display: grid; justify-items: start; gap: 8px; max-width: 46ch; margin: 18px 16px; color: var(--text-color); font-family: var(--ui-font, inherit); }
+.code-source:has(> .code-pseudo-empty) { container-type: inline-size; }
+.code-pseudo-empty { display: grid; justify-items: start; gap: 8px; max-width: min(46ch, 100cqi - 32px); white-space: normal; margin: 18px 16px; color: var(--text-color); font-family: var(--ui-font, inherit); }
 .code-pseudo-empty-title { font-weight: 600; }
 .code-pseudo-empty p { margin: 0; opacity: .75; line-height: 1.45; }
 .code-pseudo-generate { padding: 2px 9px; font: inherit; font-size: .82em; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent); border-radius: 6px; cursor: pointer; }
@@ -6201,6 +6204,8 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 .code-pseudo-empty-status.failed { opacity: 1; color: #f0a35e; }
 .code-pseudo-regen-btn.busy { opacity: 1; color: var(--accent-color); }
 .code-pseudo-discard:disabled { opacity: .3; cursor: default; }
+/* A proof text's lines that tell the step the Proof panel is at. */
+.code-line.code-proof-step { background: color-mix(in srgb, var(--accent-color) 10%, transparent); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent-color) 60%, transparent); }
 .code-typealong-btn[hidden] { display: none; }
 /* Font size, fullscreen and settings stay on one line together when the title bar's tools wrap. */
 /* The tools' second row, always its own line, at the right: the pseudocode controls, then the view's. */

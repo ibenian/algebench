@@ -76,3 +76,11 @@ def test_pseudocode_shown_for_the_running_code_is_the_active_code_with_no_execut
     assert '▶' not in block and 'no trace of its own' in block and '5  Function Allow-Request' in block
     # Without the pairing, an active code with no lines is still nothing.
     assert active_code_section({**code, 'pseudocodeOf': None}) is None
+
+
+def test_a_proof_text_shown_is_what_questions_are_about_not_the_code():
+    code = {'path': 'proofs/p.proof', 'lines': [], 'section': {'title': 'Swap', 'from': 2, 'to': 2},
+            'scope': {'from': 1, 'to': 2, 'source': 'Claim: x\n    So x'}, 'proofText': {'title': 'Why x'}}
+    state, block = active_code_section(code)
+    assert '"Why x"' in state and '"Swap" (its lines 2–2)' in state and 'not the lesson\'s code' in state and '`code`: "only"' in state
+    assert '## Proof Text' in block and '2      So x' in block and '▶' not in block
