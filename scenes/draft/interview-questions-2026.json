@@ -17391,6 +17391,24 @@
               "position": [6.6, -3.2, 0],
               "textExpr": "equalText(dataTable('trace', frame, 'ret'), '') ? 'returns —' : concat('returns ', dataTable('trace', frame, 'ret'))"
             }
+          ],
+          "proof": [
+            {
+              "id": "lru-list-order",
+              "title": "The one at the back is the right one",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Show that the list is always in order of last use.",
+              "goal": "After every call the list holds the keys from the most to the least recently used, so the node before `tail` is the one to evict",
+              "prompt": "Prove the invariant. Ask what a use changes about the order of the other keys (nothing), then why the evicted key can never be the new one.",
+              "steps": [
+                {"id": "lru-list-order-1", "type": "step", "label": "A key is used", "math": "x_1, \\ldots, x_i, \\ldots, x_n \\;\\to\\; x_i, x_1, \\ldots, x_{i-1}, x_{i+1}, \\ldots, x_n", "justification": "It is now the most recent, and it goes to the front. Among the others, nothing about who came last has changed", "explanation": "`get` and `put` on a key that is there both do this: take it out, put it in front."},
+                {"id": "lru-list-order-2", "type": "step", "label": "A key is new", "math": "x_{\\text{new}}, x_1, \\ldots, x_n", "justification": "It has just been used, so the front is its place", "explanation": "The order still holds, with one key more."},
+                {"id": "lru-list-order-3", "type": "conclusion", "label": "The back is the least recent", "math": "\\text{evict } x_n", "justification": "The list is in order of last use, so its last node was used longest ago. One key was added, so one eviction is enough", "explanation": "With a capacity of at least 1 the new key is at the front, not at the back, and stays."},
+                {"id": "lru-list-order-4", "type": "step", "label": "And it costs O(1)", "math": "O(1)", "justification": "The dict finds the node; taking it out and putting it in front change a fixed number of links", "explanation": "The dict and the list always hold the same keys, since each eviction removes from both."}
+              ],
+              "sceneStep": 3
+            }
           ]
         },
         {
@@ -21129,6 +21147,24 @@
               "position": [-4.199999999999999, -4.05, 0],
               "textExpr": "equalText(dataTable('lfu', frame, 'chg'), '') ? 'counts over the run: +1 per use, 0 when evicted' : dataTable('lfu', frame, 'chg')"
             }
+          ],
+          "proof": [
+            {
+              "id": "lfu-min-count",
+              "title": "min_count is never wrong",
+              "technique": "cases",
+              "domain": "algorithms",
+              "techniqueHint": "Go through everything that can change the lowest count.",
+              "goal": "Before every eviction, `min_count` is the lowest count in use",
+              "prompt": "Prove that min_count needs no search. Ask, when the lowest group has just emptied, which key is certainly in the group above it.",
+              "steps": [
+                {"id": "lfu-min-count-1", "type": "step", "label": "A use, and the group is not empty", "math": "\\text{min} \\to \\text{min}", "justification": "If keys with the lowest count are left, it is still the lowest. If the key had a higher count, the lowest group was not touched", "explanation": "The key itself only went up."},
+                {"id": "lfu-min-count-2", "type": "step", "label": "A use that empties the lowest group", "math": "c \\to c + 1", "justification": "All the others have a count of at least $c + 1$. And the key just used has **exactly** $c + 1$", "explanation": "So the lowest is $c + 1$, without looking. That is the whole trick: the key went up by one, not by more."},
+                {"id": "lfu-min-count-3", "type": "step", "label": "A new key", "math": "\\text{min} = 1", "justification": "It has been used once, and no count is lower", "explanation": "An eviction may have emptied the lowest group a moment ago, but the new key sets it right at once."},
+                {"id": "lfu-min-count-4", "type": "conclusion", "label": "So the right key goes", "math": "\\text{groups}[\\text{min}][0]", "justification": "The first in the lowest group: each group is in the order its keys came into it, so the first was used longest ago", "explanation": "A key comes into a group exactly when it is used. That settles ties by LRU."}
+              ],
+              "sceneStep": 3
+            }
           ]
         },
         {
@@ -21351,6 +21387,23 @@
               "position": [3.9, 0.05, 0],
               "color": "#f1c65b",
               "fontSize": 12
+            }
+          ],
+          "proof": [
+            {
+              "id": "lfu-remove-gap",
+              "title": "Why c + 1 is no longer enough",
+              "technique": "counterexample",
+              "domain": "algorithms",
+              "techniqueHint": "One small cache in which the old rule gives a wrong count.",
+              "goal": "After `remove`, the next count in use can be any of them, so it has to be looked for",
+              "prompt": "Show which part of the proof for _touch fails. Ask which key was certain to be at c + 1 before, and where it is now.",
+              "steps": [
+                {"id": "lfu-remove-gap-1", "type": "step", "label": "What the old rule used", "math": "\\text{the key used} \\in \\text{groups}[c + 1]", "justification": "The key that left group $c$ went into group $c + 1$", "explanation": "Now it goes nowhere."},
+                {"id": "lfu-remove-gap-2", "type": "counterexample", "label": "A cache with a gap", "math": "\\text{counts} = \\{A: 1, B: 5\\}", "justification": "Remove A. The lowest count is now 5, not 2", "explanation": "With `min_count = 2` the next eviction would look into a group that does not exist."},
+                {"id": "lfu-remove-gap-3", "type": "conclusion", "label": "So look at the groups", "math": "\\text{min}(\\text{groups})", "justification": "Empty groups are deleted, so the keys of `groups` are exactly the counts in use", "explanation": "This is right by definition, but it costs as many looks as there are groups."}
+              ],
+              "sceneStep": 5
             }
           ]
         },
@@ -23846,6 +23899,24 @@
                 {"label": "BLACK: finished", "color": "#3a4757"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "cs-finish-order",
+              "title": "Why the finish order is reversed",
+              "technique": "cases",
+              "domain": "algorithms",
+              "techniqueHint": "Look at one arrow u → v at the moment DFS looks at it, for each colour v can have.",
+              "goal": "If $v$ needs $u$, then $v$ finishes before $u$. So the finish order, turned round, has every prerequisite first",
+              "prompt": "Prove the reversed finish order. For each colour of v, have the learner say which of the two finishes first.",
+              "steps": [
+                {"id": "cs-finish-order-1", "type": "step", "label": "v is white", "math": "\\text{start } u < \\text{start } v < \\text{finish } v < \\text{finish } u", "justification": "`dfs(v)` is called from inside `dfs(u)` and returns first", "explanation": "u is written down only after all its calls have come back."},
+                {"id": "cs-finish-order-2", "type": "step", "label": "v is black", "math": "\\text{finish } v < \\text{now} < \\text{finish } u", "justification": "v is written down already, and u is not", "explanation": "It does not matter from where v was reached."},
+                {"id": "cs-finish-order-3", "type": "step", "label": "v is grey", "math": "v \\to \\cdots \\to u \\to v", "justification": "v is on the path that led to u, so this arrow closes a cycle and there is no order at all", "explanation": "The next step proves that this finds every cycle."},
+                {"id": "cs-finish-order-4", "type": "conclusion", "label": "Turn the list round", "math": "\\text{finish } v < \\text{finish } u \\implies u \\text{ comes before } v", "justification": "True for every arrow, so every prerequisite comes first", "explanation": "Every course is started once, so all $n$ are in the list."}
+              ],
+              "sceneStep": 2
+            }
           ]
         },
         {
@@ -23978,6 +24049,24 @@
                 {"label": "BLACK: finished", "color": "#3a4757"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "cs-grey-cycle",
+              "title": "Grey means a cycle, and every cycle meets grey",
+              "technique": "equivalence",
+              "domain": "algorithms",
+              "techniqueHint": "Two directions: a grey hit is a real cycle, and no cycle gets away.",
+              "goal": "DFS meets a grey course exactly when the courses have a cycle",
+              "prompt": "Prove both directions. For the second, have the learner take the course of the cycle that is reached first and follow the cycle round.",
+              "steps": [
+                {"id": "cs-grey-cycle-1", "type": "step", "label": "A grey hit is a cycle", "math": "v \\to \\cdots \\to u \\to v", "justification": "The grey courses are exactly those on the path from the start to here. v is one of them, and u is the last", "explanation": "Black would prove nothing: that course is finished and no longer on the path."},
+                {"id": "cs-grey-cycle-2", "type": "step", "label": "Take any cycle", "math": "c_0 \\to c_1 \\to \\cdots \\to c_m \\to c_0", "justification": "Let $c_0$ be the first of its courses that DFS starts; the others are still white", "explanation": "Some course has to be the first."},
+                {"id": "cs-grey-cycle-3", "type": "step", "label": "Follow it round", "math": "\\text{start } c_m < \\text{finish } c_0", "justification": "DFS does not leave $c_0$ before it has followed everything white that can be reached from it, and $c_m$ is among that", "explanation": "Either it finds a grey course on the way, and we are done, or it comes to $c_m$ while $c_0$ is still grey."},
+                {"id": "cs-grey-cycle-4", "type": "conclusion", "label": "The last arrow hits grey", "math": "c_m \\to c_0", "justification": "$c_0$ is grey when this arrow is looked at", "explanation": "So `find_order_dfs` returns an empty list exactly when no order exists."}
+              ],
+              "sceneStep": 3
+            }
           ]
         },
         {
@@ -24063,6 +24152,24 @@
               "position": [-0.5, -4.3, 0],
               "color": "#f1c65b",
               "fontSize": 12
+            }
+          ],
+          "proof": [
+            {
+              "id": "cs-free-exists",
+              "title": "Without a cycle, some course is free",
+              "technique": "contradiction",
+              "domain": "algorithms",
+              "techniqueHint": "Suppose none is free and walk back along the prerequisites.",
+              "goal": "If there is no cycle, some course waits for nothing, and taking it is always safe",
+              "prompt": "Prove that the method cannot get stuck without a cycle, and that it does not matter which free course is taken. Let the learner walk back along prerequisites until something repeats.",
+              "steps": [
+                {"id": "cs-free-exists-1", "type": "assumption", "label": "Suppose every course waits for another", "math": "c_1 \\leftarrow c_2 \\leftarrow c_3 \\leftarrow \\cdots", "justification": "Start anywhere and go to something it waits for, again and again. It never stops", "explanation": "Every course has a prerequisite left, so there is always a next one."},
+                {"id": "cs-free-exists-2", "type": "step", "label": "With n courses one comes back", "math": "c_i = c_j \\quad (i < j \\le n + 1)", "justification": "Among $n + 1$ courses of the walk two must be the same", "explanation": "The pigeonhole principle. The part between them is a cycle."},
+                {"id": "cs-free-exists-3", "type": "conclusion", "label": "So one is free", "math": "\\text{no cycle} \\implies \\exists\\, c \\text{ that waits for nothing}", "justification": "That contradicts \"no cycle\"", "explanation": "Turned round: if none is free, there is a cycle, and `return []` is right."},
+                {"id": "cs-free-exists-4", "type": "step", "label": "Taking it is safe", "math": "\\text{no cycle in } G \\implies \\text{no cycle in } G - c", "justification": "Nothing left has to come before it, and taking a course away makes no new cycle", "explanation": "So the same holds for the courses left, and any free one will do. That is why a graph can have many valid orders."}
+              ],
+              "sceneStep": 4
             }
           ]
         },
@@ -24192,6 +24299,24 @@
                 {"label": "taking now", "color": "#f1c65b"},
                 {"label": "taken", "color": "#3a4757"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "cs-kahn-correct",
+              "title": "The order is valid, and short only with a cycle",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Say what indeg holds; both claims follow from it.",
+              "goal": "`find_order` returns every course after its prerequisites, and fewer than $n$ courses come out exactly when there is a cycle",
+              "prompt": "Prove Kahn's algorithm. Ask what indeg[v] counts at any moment, and what the courses that never come out have in common.",
+              "steps": [
+                {"id": "cs-kahn-correct-1", "type": "definition", "label": "What indeg holds", "math": "\\text{indeg}[v] = \\#\\{\\text{prerequisites of } v \\text{ not taken yet}\\}", "justification": "It starts with all of them and goes down by one as each is taken", "explanation": "So a course is queued at the moment its last prerequisite has been taken, and only once."},
+                {"id": "cs-kahn-correct-2", "type": "step", "label": "The order is valid", "math": "\\text{indeg}[v] = 0 \\implies \\text{all prerequisites of } v \\text{ are in the order}", "justification": "Only such courses are queued, and they are taken after that", "explanation": "This holds for any order of the queue. A stack would do as well."},
+                {"id": "cs-kahn-correct-3", "type": "step", "label": "Fewer than n: a cycle", "math": "\\text{indeg}[v] > 0 \\text{ for every } v \\text{ left}", "justification": "Each course left waits for another one that is left, so walking back never stops, and something repeats (the insight)", "explanation": "And a course on a cycle never comes out: the one before it would have to come first."},
+                {"id": "cs-kahn-correct-4", "type": "conclusion", "label": "So one test is enough", "math": "\\text{len}(\\text{order}) = n \\iff \\text{no cycle}", "justification": "Both directions are shown", "explanation": "Each course and each arrow is handled once: $O(n + m)$."}
+              ],
+              "sceneStep": 5
             }
           ]
         },
@@ -24408,6 +24533,24 @@
               "position": [0.0, -4.9, 0],
               "textExpr": "concat('levels: ', dataTable('cs_levels', frame, 'levelsText'))"
             }
+          ],
+          "proof": [
+            {
+              "id": "cs-levels-fewest",
+              "title": "No plan needs fewer rounds",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "Compare each course's round with the longest chain that leads to it.",
+              "goal": "Each course is built in the earliest round possible, so the number of rounds is the longest chain of prerequisites",
+              "prompt": "Prove that the rounds are as few as possible. Ask how early a course could be built in any plan, however many machines there are.",
+              "steps": [
+                {"id": "cs-levels-fewest-1", "type": "definition", "label": "The longest chain to v", "math": "L(v) = 1 + \\max_{u \\to v} L(u)", "justification": "And $L(v) = 1$ if $v$ needs nothing", "explanation": "The courses of a chain have to be built one after the other, each in a round of its own."},
+                {"id": "cs-levels-fewest-2", "type": "step", "label": "No plan is faster", "math": "\\text{round}(v) \\ge L(v)", "justification": "In any plan: the chain that ends at $v$ needs so many rounds", "explanation": "More machines do not help. This is the critical path."},
+                {"id": "cs-levels-fewest-3", "type": "step", "label": "This one is as fast", "math": "\\text{round}(v) = L(v)", "justification": "If it is true for everything $v$ needs, the last of them is built in round $\\max L(u)$. Then indeg[v] reaches 0, and $v$ is in the next round", "explanation": "Induction along the arrows, from the courses that need nothing."},
+                {"id": "cs-levels-fewest-4", "type": "conclusion", "label": "As few rounds as possible", "math": "\\text{rounds} = \\max_v L(v)", "justification": "The two bounds meet", "explanation": "Finishing `level` before starting `nxt` is what makes a round mean \"one more than its latest prerequisite\"."}
+              ],
+              "sceneStep": 7
+            }
           ]
         },
         {
@@ -24584,6 +24727,23 @@
                 {"label": "following", "color": "#f1c65b"},
                 {"label": "still up", "color": "#56677c"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "cs-reach",
+              "title": "Exactly what is downstream",
+              "technique": "equivalence",
+              "domain": "algorithms",
+              "techniqueHint": "Two directions: what is found is affected, and what is affected is found.",
+              "goal": "The search finds a service exactly when it needs the failed one, directly or through others",
+              "prompt": "Prove both directions. For the second, suppose one was missed and look at the first missed one on the chain.",
+              "steps": [
+                {"id": "cs-reach-1", "type": "step", "label": "What is found is affected", "math": "\\text{failed} \\to \\cdots \\to u \\to v", "justification": "A service is added only because it needs one found before, and that goes back to the failed one", "explanation": "So there is a real chain behind every one in `seen`."},
+                {"id": "cs-reach-2", "type": "assumption", "label": "Suppose one is missed", "math": "\\text{failed} = x_0 \\to x_1 \\to \\cdots \\to x_m", "justification": "A chain to a service that is not found. Let $x_i$ be the first on it that is missing", "explanation": "$x_0$ is in `seen` from the start, so $i \\ge 1$."},
+                {"id": "cs-reach-3", "type": "conclusion", "label": "That cannot be", "math": "x_{i-1} \\in \\text{seen} \\implies x_i \\in \\text{seen}", "justification": "$x_{i-1}$ was found, so it was queued, and when it came out all that need it were looked at, $x_i$ too", "explanation": "Nothing is missed. And `seen` lets each in once, so the search ends even if the services form a cycle."}
+              ],
+              "sceneStep": 9
             }
           ]
         },
@@ -31839,6 +31999,23 @@
           ],
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 42, "step": 1, "default": 0, "reset": true}
+          ],
+          "proof": [
+            {
+              "id": "rl-double-burst",
+              "title": "Up to twice the limit",
+              "technique": "counterexample",
+              "domain": "algorithms",
+              "techniqueHint": "Put the requests on both sides of an edge; then show that it cannot get worse.",
+              "goal": "In some stretch shorter than $T$, a fixed window of length $T$ lets through $2C$ requests, but never more in any $T$ seconds",
+              "prompt": "Show the weakness and its size. Ask the learner to place the requests so that as many as possible get through in a short time.",
+              "steps": [
+                {"id": "rl-double-burst-1", "type": "counterexample", "label": "Around an edge", "math": "C \\text{ just before } T, \\quad C \\text{ just after}", "justification": "They fall into two windows, and each allows $C$", "explanation": "So $2C$ requests get through within a moment, although the rule allows $C$ in any $T$ seconds."},
+                {"id": "rl-double-burst-2", "type": "step", "label": "It is never more", "math": "(t - T, t]", "justification": "A stretch of $T$ seconds touches two windows at most", "explanation": "Each window lets through at most $C$."},
+                {"id": "rl-double-burst-3", "type": "conclusion", "label": "The bound", "math": "C \\le \\text{worst case} = 2C", "justification": "The example reaches it, and nothing goes above it", "explanation": "Whether twice the limit is acceptable is a good question for the interviewer."}
+              ],
+              "sceneStep": 1
+            }
           ]
         },
         {
@@ -31979,6 +32156,23 @@
           ],
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 42, "step": 1, "default": 0, "reset": true}
+          ],
+          "proof": [
+            {
+              "id": "rl-log-exact",
+              "title": "The log is exact",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Show that the log holds just the requests that count.",
+              "goal": "No $T$ seconds ever have more than $C$ requests let through, and none is refused without need",
+              "prompt": "Prove both halves of \"exact\". Ask why old times may be thrown away for good, and why only the oldest has to be tested.",
+              "steps": [
+                {"id": "rl-log-exact-1", "type": "step", "label": "What the log holds", "math": "\\{\\, t_i : \\text{now} - T < t_i \\le \\text{now} \\,\\}", "justification": "The times are in order, so the old ones are all at the front, and the loop stops at the first that still counts", "explanation": "A time that is too old now stays too old: the clock only goes forward."},
+                {"id": "rl-log-exact-2", "type": "step", "label": "Never too many", "math": "\\#\\text{log} < C \\implies \\#\\text{log} + 1 \\le C", "justification": "A request gets in only when there is room, so the $T$ seconds up to it hold at most $C$", "explanation": "Any stretch of $T$ seconds is checked at the last request in it, so this covers all of them."},
+                {"id": "rl-log-exact-3", "type": "conclusion", "label": "Never too strict", "math": "\\#\\text{log} = C \\implies \\text{one more breaks the rule}", "justification": "A request is refused only when $C$ others lie in the same $T$ seconds", "explanation": "The price is one number for each request."}
+              ],
+              "sceneStep": 2
+            }
           ]
         },
         {
@@ -32095,7 +32289,8 @@
                 {"id": "lemma", "type": "lemma", "label": "Two capped refills are one", "math": "\\min(C, \\min(C, a) + b) = \\min(C, a + b)", "justification": "For any $b \\ge 0$. If $a \\le C$, the inner cap does nothing and both sides read $\\min(C, a + b)$. If $a > C$, both sides are $C$: the left is $\\min(C, C + b)$, the right has $a + b > C$", "explanation": "The cap can be applied once, at the end, instead of after every tick: adding more never brings a full bucket below full.", "prompt": "Have the learner try both cases with numbers before reading them: a = 2.8 and a = 3.4, with C = 3 and b = 0.5."},
                 {"id": "induct", "type": "step", "label": "Merge the ticks one at a time", "math": "\\min(C, \\min(C, \\tau_0 + \\delta_1 r) + \\delta_2 r) = \\min(C, \\tau_0 + (\\delta_1 + \\delta_2) r)", "justification": "The lemma, with $a = \\tau_0 + \\delta_1 r$ and $b = \\delta_2 r$. Repeating it merges every tick into one", "explanation": "After $k$ ticks the bucket holds $\\min(C, \\tau_0 + (\\delta_1 + \\cdots + \\delta_k) r)$, whatever the ticks were: that is the induction."},
                 {"id": "exact", "type": "conclusion", "label": "One update is exact", "math": "\\tau = \\min(C, \\tau_0 + r \\Delta t)", "justification": "The same number of tokens as any timer, with no timer and no work while the user is idle", "explanation": "This is why the bucket keeps two numbers per user, the tokens and when they were counted, and touches them only when that user asks."}
-              ]
+              ],
+              "sceneStep": 4
             },
             {
               "id": "bucket-burst-bound",
@@ -32110,7 +32305,8 @@
                 {"id": "bounds", "type": "step", "label": "What each term can be", "math": "R \\le r T", "justification": "The refill is at most the rate times the time (less when the cap stops it). And $\\tau_{\\text{start}} \\le C$: the bucket is never above full; $\\tau_{\\text{end}} \\ge 0$: a token is spent only when there is a whole one", "explanation": "`allowed = tokens >= 1` is what keeps the tokens from going negative: the invariant $\\tau \\ge 0$ holds after every request."},
                 {"id": "bound", "type": "conclusion", "label": "The bound", "math": "A = \\tau_{\\text{start}} + R - \\tau_{\\text{end}} \\le C + r T", "justification": "Rearrange the balance and use the three bounds", "explanation": "With $C = 3$, $r = 0.3$ and $T = 10$: at most $6$ in any 10 seconds, twice the rule's 3. Over a long time $A / T \\le r + C / T$, which tends to $r$: the burst is a one-off."},
                 {"id": "tight", "type": "step", "label": "It can be reached", "math": "A = C + r T = 6", "justification": "Requests at $t = 0, 0, 0, \\tfrac{10}{3}, \\tfrac{20}{3}, 10$: start full and spend all three at once, then one each time a whole token has dripped in ($1 / r$ seconds). All six get through in $[0, 10]$", "explanation": "So the bound is not loose: a token bucket really does allow a burst of $C$ on top of the rate. When the rule must hold exactly, use the sliding log or the sliding counter instead."}
-              ]
+              ],
+              "sceneStep": 4
             }
           ],
           "descriptionExpr": "dataTable('rl_token', frame, 'message')",
@@ -32396,6 +32592,24 @@
           ],
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 34, "step": 1, "default": 0, "reset": true}
+          ],
+          "proof": [
+            {
+              "id": "rl-gcra-is-bucket",
+              "title": "GCRA is the token bucket",
+              "technique": "equivalence",
+              "domain": "algorithms",
+              "techniqueHint": "Translate one number into the other and check each line of the code.",
+              "goal": "With $I = T / C$, a due time that is $d$ seconds ahead of now stands for a bucket of $\\tau = C - d / I$ tokens, and both give the same answers",
+              "prompt": "Prove the two limiters equal. Have the learner work out the tokens for d = 0 and d = T first, then check the test and the update.",
+              "steps": [
+                {"id": "rl-gcra-is-bucket-1", "type": "definition", "label": "The translation", "math": "\\tau = C - \\frac{d}{I}, \\quad d = \\max(\\text{tat}, \\text{now}) - \\text{now}", "justification": "Due now: a full bucket. Each interval ahead is one token spent", "explanation": "The bucket is refilled at $1 / I$ tokens a second."},
+                {"id": "rl-gcra-is-bucket-2", "type": "step", "label": "Time passes", "math": "d \\to \\max(0, d - \\Delta t) \\iff \\tau \\to \\min\\left(C, \\tau + \\frac{\\Delta t}{I}\\right)", "justification": "The clock comes nearer to the due time as tokens drip in. The `max` with now is the cap on the bucket", "explanation": "Idle time is not saved up beyond a full bucket."},
+                {"id": "rl-gcra-is-bucket-3", "type": "step", "label": "The test", "math": "d \\le T - I \\iff \\tau \\ge 1", "justification": "Since $T = C I$, $d \\le (C - 1) I$ means $C - d / I \\ge 1$", "explanation": "So one lets a request through exactly when the other does."},
+                {"id": "rl-gcra-is-bucket-4", "type": "conclusion", "label": "A request let through", "math": "d \\to d + I \\iff \\tau \\to \\tau - 1", "justification": "One interval more is one token less. A refused request changes neither", "explanation": "The same start, the same test, the same changes: the same answers for ever, with one number and not two."}
+              ],
+              "sceneStep": 5
+            }
           ]
         },
         {
@@ -32625,6 +32839,23 @@
           ],
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 62, "step": 1, "default": 0, "reset": true}
+          ],
+          "proof": [
+            {
+              "id": "rl-estimate",
+              "title": "How far off the estimate can be",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Only the previous window is estimated; compare the guess with the least and the most it could be.",
+              "goal": "The estimate is exact if the requests of the previous window were spread evenly, and it is never off by more than the count $P$ of that window",
+              "prompt": "Prove the size of the error. Ask what is known for sure (the current window) and what is guessed, then have the learner build the worst case.",
+              "steps": [
+                {"id": "rl-estimate-1", "type": "definition", "label": "What is guessed", "math": "\\text{estimate} = N + P w", "justification": "$N$ is the count of the current window and is exact. $w$ is the part of the previous window that still counts, and $P w$ the guess for its requests", "explanation": "The true number is $N + X$, where $X$ of the $P$ came in that part."},
+                {"id": "rl-estimate-2", "type": "step", "label": "Spread evenly: exact", "math": "X = P w", "justification": "A part $w$ of the time then has a part $w$ of the requests", "explanation": "With many users and steady traffic this is nearly so."},
+                {"id": "rl-estimate-3", "type": "conclusion", "label": "At worst", "math": "|P w - X| \\le P \\max(w, 1 - w) \\le P", "justification": "Because $0 \\le X \\le P$", "explanation": "If they all came at the end of the previous window, the guess is too low and lets too many in; if at its start, too high. Two counters cannot know."}
+              ],
+              "sceneStep": 7
+            }
           ]
         },
         {
@@ -34844,6 +35075,24 @@
                 {"label": "done", "color": "#3a4757"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "wl-levels",
+              "title": "Why the first time is the shortest",
+              "technique": "induction",
+              "domain": "algorithms",
+              "techniqueHint": "Show level by level that the queue holds exactly the words at that distance.",
+              "goal": "When a level begins, the queue holds exactly the words whose shortest ladder has `steps` words",
+              "prompt": "Prove that BFS gives the shortest ladder. Ask what would have to be true for a shorter ladder to exist when end comes out, and why removing a word from the set at once loses nothing.",
+              "steps": [
+                {"id": "wl-levels-1", "type": "definition", "label": "The first level", "math": "\\text{steps} = 1: \\{\\text{begin}\\}", "justification": "The ladder of one word", "explanation": "We show that if a level is right, so is the next."},
+                {"id": "wl-levels-2", "type": "step", "label": "The next level holds only the right words", "math": "d(w) = \\text{steps} + 1", "justification": "A word added now is one change from a word of this level, so its ladder has at most one word more. It has no shorter one, or it would have been taken in an earlier level", "explanation": "Words reached before are gone from `words`, so none comes twice."},
+                {"id": "wl-levels-3", "type": "step", "label": "And all of them", "math": "\\text{begin} \\to \\cdots \\to p \\to w", "justification": "The word $p$ before $w$ on its shortest ladder is on this level, and all its neighbours are tried", "explanation": "So $w$ is added now, by $p$ or by another word of this level. That is why it may be removed at once: a second way would be no shorter."},
+                {"id": "wl-levels-4", "type": "conclusion", "label": "end comes out at its distance", "math": "\\text{return steps} = d(\\text{end})", "justification": "It is on the level of its shortest ladder. If the queue runs empty, end cannot be reached", "explanation": "A DFS would find *a* ladder first, not the shortest."}
+              ],
+              "sceneStep": 3
+            }
           ]
         },
         {
@@ -34988,6 +35237,25 @@
                 {"label": "growing from", "color": "#f1c65b"},
                 {"label": "where they meet", "color": "#58c9a3"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "wl-meet",
+              "title": "Where they meet is the shortest",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Keep one inequality true: as long as they have not met, the ladder is longer than what both have covered.",
+              "goal": "The first time the two searches meet, the ladder through that place is a shortest one",
+              "prompt": "Prove that meeting in the middle is right. Ask how long a ladder is when the front has made a changes and the back b, and why a shorter one would have been noticed before. begin and end are different words.",
+              "steps": [
+                {"id": "wl-meet-1", "type": "definition", "label": "What each side holds", "math": "\\text{steps} = a + b + 1", "justification": "`front` has the words $a$ changes from its own end, `back` those $b$ changes from the other", "explanation": "Each side is a BFS, so these are shortest distances. Changing sides only swaps the names."},
+                {"id": "wl-meet-2", "type": "step", "label": "Not met yet: longer than that", "math": "D > a + b", "justification": "$D$ is the number of changes in a shortest ladder. At the start $a = b = 0$ and the words differ", "explanation": "We show that a round either finds the ladder or keeps this true."},
+                {"id": "wl-meet-3", "type": "step", "label": "If one more change is enough, it is found", "math": "D = a + b + 1", "justification": "Then a shortest ladder has a word in `front` whose next word is $b$ changes from the other end: it is in `back`, and the test finds it", "explanation": "If it finds nothing, $D > (a + 1) + b$, and the round is over."},
+                {"id": "wl-meet-4", "type": "step", "label": "Sharing one set of words is safe", "math": "d_{\\text{front}}(w) + d_{\\text{back}}(w) \\ge D > a + b", "justification": "A word of an older level of the other side ($b^\\prime < b$) is never $a + 1$ changes from this one", "explanation": "So a word that the other side has removed is not one this side still needs."},
+                {"id": "wl-meet-5", "type": "conclusion", "label": "So the first meeting is the shortest", "math": "\\text{return steps} + 1 = D + 1", "justification": "A meeting gives a ladder of $a + b + 1$ changes, and none is shorter", "explanation": "Growing the smaller side changes only the cost: the proof never asks which side grows."}
+              ],
+              "sceneStep": 4
             }
           ]
         },
@@ -36893,6 +37161,24 @@
               "color": "#f1c65b",
               "fontSize": 12
             }
+          ],
+          "proof": [
+            {
+              "id": "sz-two-orders",
+              "title": "Two orders fix the tree",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "The first value gives the root, the root cuts the other list, and both parts are smaller trees.",
+              "goal": "If no value repeats, the preorder and the inorder together belong to exactly one tree",
+              "prompt": "Prove that the two lists determine the tree. Ask where each order puts the root, and what fails when a value comes twice.",
+              "steps": [
+                {"id": "sz-two-orders-1", "type": "step", "label": "The root is known", "math": "\\text{root} = \\text{pre}[0]", "justification": "Preorder writes the node first", "explanation": "An empty list is the empty tree."},
+                {"id": "sz-two-orders-2", "type": "step", "label": "It cuts the inorder in two", "math": "\\text{ino} = L \\;|\\; \\text{root} \\;|\\; R", "justification": "Inorder writes the whole left side, the node, then the whole right side. The value comes only once, so there is one place to cut", "explanation": "With a value that comes twice, `index` could cut at the wrong place."},
+                {"id": "sz-two-orders-3", "type": "step", "label": "The sizes cut the preorder", "math": "\\text{pre}[1..k] = \\text{pre}(L), \\quad \\text{pre}[k + 1..] = \\text{pre}(R)", "justification": "The left side has $k$ nodes in either order", "explanation": "So for each side we have both of its lists again."},
+                {"id": "sz-two-orders-4", "type": "conclusion", "label": "Both sides are smaller", "math": "k < n, \\quad n - 1 - k < n", "justification": "By induction each side is fixed, and so is the tree", "explanation": "Finding the cut costs $O(n)$ for each node: $O(n^2)$ at worst."}
+              ],
+              "sceneStep": 1
+            }
           ]
         },
         {
@@ -37003,6 +37289,22 @@
               "color": "#c9d4e2",
               "fontSize": 12
             }
+          ],
+          "proof": [
+            {
+              "id": "sz-need-markers",
+              "title": "Values alone are not enough",
+              "technique": "counterexample",
+              "domain": "algorithms",
+              "techniqueHint": "Two different trees with the same list are all it takes.",
+              "goal": "Without markers, the preorder does not say which tree it came from",
+              "prompt": "Show it with the smallest example. Ask the learner to draw both trees for 1, 2 and write them with markers.",
+              "steps": [
+                {"id": "sz-need-markers-1", "type": "counterexample", "label": "Two trees, one list", "math": "1 \\to \\text{left } 2 \\qquad 1 \\to \\text{right } 2", "justification": "Both have the preorder 1, 2", "explanation": "A reader that gets 1, 2 cannot know which one it was."},
+                {"id": "sz-need-markers-2", "type": "conclusion", "label": "With markers they differ", "math": "1, 2, \\#, \\#, \\# \\;\\neq\\; 1, \\#, 2, \\#, \\#", "justification": "The `#` says where a child is missing", "explanation": "That this is always enough, for every tree, is proved in the read-back step."}
+              ],
+              "sceneStep": 2
+            }
           ]
         },
         {
@@ -37100,6 +37402,23 @@
                 {"label": "call waiting", "color": "#a8487a"},
                 {"label": "written", "color": "#2b8168"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "sz-token-count",
+              "title": "How long the text is",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Count the places for a child, and see how each is used.",
+              "goal": "A tree with $n$ nodes gives $n$ values and $n + 1$ markers: $2n + 1$ tokens",
+              "prompt": "Prove the count. Ask how many child places n nodes have, and how many of them hold a node.",
+              "steps": [
+                {"id": "sz-token-count-1", "type": "step", "label": "Every place is written once", "math": "\\text{places} = 2n + 1", "justification": "Each node has two places for a child, and the root is one more", "explanation": "`write` is called once for every place, whether it holds a node or not."},
+                {"id": "sz-token-count-2", "type": "step", "label": "n of them hold a node", "math": "(2n + 1) - n = n + 1", "justification": "The other places are empty and give a `#`", "explanation": "An empty tree gives one: a single `#`."},
+                {"id": "sz-token-count-3", "type": "conclusion", "label": "Linear", "math": "2n + 1 = O(n)", "justification": "Time and text both grow with the number of nodes", "explanation": "So the markers about double the number of tokens. That is their price."}
+              ],
+              "sceneStep": 3
             }
           ]
         },
@@ -37266,6 +37585,24 @@
                 {"label": "missing (#)", "color": "#2c3b4e"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "sz-round-trip",
+              "title": "What is read is what was written",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "Show more than asked: read() takes exactly the tokens of one tree and leaves the rest.",
+              "goal": "If the tokens still to come are $w(T)$ followed by anything, `read()` returns $T$ and stops right behind $w(T)$",
+              "prompt": "Prove the round trip by induction on the tree. Ask why it is not enough to say \"read returns T\", and what the second call relies on.",
+              "steps": [
+                {"id": "sz-round-trip-1", "type": "definition", "label": "What write gives", "math": "w(\\varnothing) = \\#, \\qquad w(T) = v,\\, w(L),\\, w(R)", "justification": "The value, then the left side, then the right side", "explanation": "`read` follows the same three parts."},
+                {"id": "sz-round-trip-2", "type": "step", "label": "The empty tree", "math": "\\#", "justification": "`read` takes one token and returns None", "explanation": "It stops right behind it, as claimed."},
+                {"id": "sz-round-trip-3", "type": "step", "label": "A node", "math": "v \\;|\\; w(L) \\;|\\; w(R) \\;|\\; \\text{rest}", "justification": "It takes $v$. The first call finds $w(L)$ followed by something, so it returns $L$ and stops behind it. There $w(R)$ begins, and the second call returns $R$", "explanation": "This is why the claim has to say **where it stops**: without that, nothing would be known about the second call."},
+                {"id": "sz-round-trip-4", "type": "conclusion", "label": "The whole text", "math": "\\text{deserialize}(\\text{serialize}(T)) = T", "justification": "The claim, for the root, with nothing behind it", "explanation": "No positions are needed: the shared iterator is always in the right place."}
+              ],
+              "sceneStep": 4
+            }
           ]
         },
         {
@@ -37363,6 +37700,23 @@
                 {"label": "done", "color": "#2b8168"},
                 {"label": "missing (#)", "color": "#2c3b4e"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "sz-level-queues",
+              "title": "Both queues go the same way",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Compare the queue of the reader with that of the writer, node by node.",
+              "goal": "The reader gives every node exactly the two children that the writer wrote for it",
+              "prompt": "Prove that writer and reader stay in step. Ask in what order the nodes come out of each queue and what is written next for each.",
+              "steps": [
+                {"id": "sz-level-queues-1", "type": "step", "label": "How the writer orders the text", "math": "\\text{root},\\; \\text{children of } x_1,\\; \\text{children of } x_2,\\; \\ldots", "justification": "$x_1, x_2, \\ldots$ are the nodes in the order they leave the queue. Each puts its two children, or gaps, at the end", "explanation": "First in, first out: so the pairs stand in the same order as their parents."},
+                {"id": "sz-level-queues-2", "type": "step", "label": "The reader takes the parents in that order", "math": "x_1, x_2, \\ldots", "justification": "It starts with the root, and queues each child that exists, in the order it reads them. The writer does the same", "explanation": "A gap has no children, and neither side writes or reads any for it."},
+                {"id": "sz-level-queues-3", "type": "conclusion", "label": "So each pair goes to its parent", "math": "x_i \\leftarrow (\\text{tokens } 2i, 2i + 1)", "justification": "Counting the root as token 1: node $i$ gets the $i$-th pair", "explanation": "With the right children for every node, the tree is the same."}
+              ],
+              "sceneStep": 5
             }
           ]
         },
@@ -37462,6 +37816,24 @@
                 {"label": "over the limit", "color": "#a83f38"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "sz-bst-bound",
+              "title": "The bound tells where a side ends",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "As for the markers: show that read(high) takes one tree and stops right behind it.",
+              "goal": "If all of $T$ is at most `high`, and what follows is empty or begins with something greater, `read(high)` returns $T$ and stops behind it",
+              "prompt": "Prove that a search tree needs no markers. Ask, once the left side is read, why the next value has to be greater than the node.",
+              "steps": [
+                {"id": "sz-bst-bound-1", "type": "step", "label": "Nothing here", "math": "\\text{next} > \\text{high}", "justification": "If $T$ is empty, the next value is too large or there is none: None is right, and nothing is taken", "explanation": "It belongs further up."},
+                {"id": "sz-bst-bound-2", "type": "step", "label": "The left side", "math": "L \\le v < \\text{what follows}", "justification": "After $L$ comes $R$, whose values are greater than $v$. If $R$ is empty, then something greater than `high`, and $v \\le$ `high`; or nothing", "explanation": "So `read(v)` finds what the claim asks for, and returns $L$."},
+                {"id": "sz-bst-bound-3", "type": "step", "label": "The right side", "math": "R \\le \\text{high} < \\text{what follows}", "justification": "What comes after $R$ is what comes after $T$", "explanation": "So `read(high)` returns $R$ and stops behind it."},
+                {"id": "sz-bst-bound-4", "type": "conclusion", "label": "The whole tree", "math": "\\text{high} = \\infty", "justification": "Every value is allowed, and nothing follows", "explanation": "The order of a search tree does the work of the markers. In a tree without that order, this fails."}
+              ],
+              "sceneStep": 6
+            }
           ]
         },
         {
@@ -37559,6 +37931,23 @@
                 {"label": "call waiting", "color": "#a8487a"},
                 {"label": "done", "color": "#2b8168"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "sz-nary-count",
+              "title": "The count tells when to stop",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "The same claim again: one call takes exactly one tree.",
+              "goal": "`read()` returns the tree that was written and stops right behind it",
+              "prompt": "Prove it as for the binary tree. Ask what takes the place of the marker, and what a leaf looks like.",
+              "steps": [
+                {"id": "sz-nary-count-1", "type": "definition", "label": "What write gives", "math": "w(T) = v,\\, c,\\, w(T_1),\\, \\ldots,\\, w(T_c)", "justification": "The value, the number of children, then each child", "explanation": "A leaf is $v, 0$: no marker needed."},
+                {"id": "sz-nary-count-2", "type": "step", "label": "One child after the other", "math": "w(T_1) \\;|\\; w(T_2) \\;|\\; \\cdots \\;|\\; \\text{rest}", "justification": "Each call returns its child and stops behind it, where the next one begins", "explanation": "The children are smaller trees, so the claim holds for them."},
+                {"id": "sz-nary-count-3", "type": "conclusion", "label": "After c children", "math": "2n \\text{ tokens}", "justification": "The loop runs $c$ times and stops where $w(T)$ ends", "explanation": "Two tokens for each node, however many children it has."}
+              ],
+              "sceneStep": 7
             }
           ]
         },
@@ -39428,6 +39817,23 @@
                 {"label": "done again", "color": "#a83f38"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "wb-first-word",
+              "title": "Trying every first word is enough",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "Every split has a first word; what follows it is a shorter problem.",
+              "goal": "`splits(i)` is true exactly when `s[i:]` can be cut into words",
+              "prompt": "Prove the recursion. Ask what every split must begin with, and why taking the longest word first would not be enough.",
+              "steps": [
+                {"id": "wb-first-word-1", "type": "step", "label": "Nothing left", "math": "i = n", "justification": "The empty text needs no word: true", "explanation": "The search has come to the end."},
+                {"id": "wb-first-word-2", "type": "step", "label": "If it can be split, a try succeeds", "math": "s[i:] = \\underbrace{s[i:j]}_{\\text{first word}} + \\; s[j:]", "justification": "The split has a first word, ending at some $j$, and the rest can be split. The loop tries every $j$, this one too", "explanation": "The rest is shorter, so `splits(j)` is right for it."},
+                {"id": "wb-first-word-3", "type": "conclusion", "label": "If a try succeeds, it can be split", "math": "s[i:j] \\in \\text{words} \\land \\text{splits}(j)", "justification": "The word, then the split of the rest, is a split of the whole", "explanation": "Taking the longest first word has no such proof. With *cat*, *cats* and *sand*, the longest first word of *catsand* is *cats*, and *and* is left, which is no word. Only *cat* works."}
+              ],
+              "sceneStep": 1
+            }
           ]
         },
         {
@@ -39532,6 +39938,23 @@
                 {"label": "worked out", "color": "#2b8168"},
                 {"label": "from the cache", "color": "#a83f38"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "wb-memo-safe",
+              "title": "Why an answer may be kept",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Look at what the result of splits(i) depends on.",
+              "goal": "`splits(i)` gives the same answer whichever way it was reached, so working it out once is enough",
+              "prompt": "Prove that the cache is safe and count the work. Ask whether the words used before i can change what is possible after it.",
+              "steps": [
+                {"id": "wb-memo-safe-1", "type": "step", "label": "Only i matters", "math": "\\text{splits}(i) = f(s[i:], \\text{words})", "justification": "The words used to get to $i$ are not looked at, and `s` and `words` never change", "explanation": "If a word could be used only once, this would not be true, and the cache would be wrong."},
+                {"id": "wb-memo-safe-2", "type": "step", "label": "n + 1 questions", "math": "i \\in \\{0, 1, \\ldots, n\\}", "justification": "Each is worked out once, with at most $n$ tries", "explanation": "Without the cache the same suffix is worked out again for every way to reach it: up to $2^{n-1}$ ways."},
+                {"id": "wb-memo-safe-3", "type": "conclusion", "label": "From exponential to polynomial", "math": "(n + 1) \\cdot n \\text{ tries at most}", "justification": "Same answers, each paid for once", "explanation": "Each try also cuts a piece of the text, which costs its length."}
+              ],
+              "sceneStep": 2
             }
           ]
         },
@@ -39825,6 +40248,24 @@
                 {"label": "not looked at", "color": "#2c3b4e"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "wb-last-word",
+              "title": "Why the table is right",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "Every split has a last word; what comes before it is a shorter prefix, already in the table.",
+              "goal": "After its turn, `ok[i]` is true exactly when `s[:i]` can be cut into words",
+              "prompt": "Prove the recurrence of the table by its last word. Ask why the table must be filled from left to right, and why the first j that works is enough.",
+              "steps": [
+                {"id": "wb-last-word-1", "type": "step", "label": "The empty prefix", "math": "\\text{ok}[0] = \\text{True}", "justification": "No letters, no words needed", "explanation": "With False here, no word could ever be the first."},
+                {"id": "wb-last-word-2", "type": "step", "label": "By the last word", "math": "\\text{ok}[i] = \\bigvee_{j < i} \\left( \\text{ok}[j] \\land s[j:i] \\in \\text{words} \\right)", "justification": "A split of `s[:i]` has a last word, starting at some $j$, and `s[:j]` is split before it. The other way, such a $j$ gives a split", "explanation": "The loop tries every $j$, so none is missed."},
+                {"id": "wb-last-word-3", "type": "step", "label": "The order of filling", "math": "j < i", "justification": "Each entry only uses earlier ones, and they are final", "explanation": "That is why $i$ goes up. Nothing is read before it is known."},
+                {"id": "wb-last-word-4", "type": "conclusion", "label": "The answer", "math": "\\text{ok}[n]", "justification": "The prefix of all $n$ letters is the whole text", "explanation": "`break` is safe: the question is whether there is a split, not how many."}
+              ],
+              "sceneStep": 4
+            }
           ]
         },
         {
@@ -39968,6 +40409,23 @@
                 {"label": "not looked at", "color": "#2c3b4e"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "wb-skip-long",
+              "title": "What is skipped could not be a word",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Look at the length of the pieces that are no longer tried.",
+              "goal": "Starting at `i - longest` leaves every answer as it was",
+              "prompt": "Prove that the pieces left out are too long. Ask how long s[j:i] is for each j that is skipped.",
+              "steps": [
+                {"id": "wb-skip-long-1", "type": "step", "label": "How long a skipped piece is", "math": "j < i - w \\implies i - j > w", "justification": "$w$ is the length of the longest word, `longest`", "explanation": "The piece `s[j:i]` has $i - j$ letters."},
+                {"id": "wb-skip-long-2", "type": "step", "label": "So it is no word", "math": "s[j:i] \\notin \\text{words}", "justification": "It is longer than every word", "explanation": "Its test would have failed in any case."},
+                {"id": "wb-skip-long-3", "type": "conclusion", "label": "The same table, less work", "math": "n \\cdot \\min(n, w)", "justification": "Only tests that fail were left out, so each `ok[i]` is as before", "explanation": "With long texts and short words this saves the most."}
+              ],
+              "sceneStep": 5
+            }
           ]
         },
         {
@@ -40071,6 +40529,23 @@
                 {"label": "ends a word", "color": "#2b8168"},
                 {"label": "no such branch", "color": "#a83f38"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "wb-trie-correct",
+              "title": "Pushing forward gives the same table",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Show that ok[j] is final when the loop comes to j.",
+              "goal": "When the loop comes to $j$, `ok[j]` is final, and the walk marks every end of a word that starts there",
+              "prompt": "Prove that the forward version fills the same table. Ask who could still change ok[j] after the loop has passed it.",
+              "steps": [
+                {"id": "wb-trie-correct-1", "type": "step", "label": "The walk finds every word", "math": "s[j:i + 1] \\in \\text{words} \\iff \\text{the walk reaches an \\texttt{end} at } i", "justification": "A path from the root spells the start of a word, and `end` says that a word stops there", "explanation": "When there is no way on, no word begins like this, and no longer piece can work either: `break` is safe."},
+                {"id": "wb-trie-correct-2", "type": "step", "label": "ok[j] is final", "math": "j^\\prime < j", "justification": "Every mark on `ok[j]` comes from an earlier start $j^\\prime$, and all of those are done", "explanation": "So a false `ok[j]` stays false. No split gets there, and it may be passed over."},
+                {"id": "wb-trie-correct-3", "type": "conclusion", "label": "The same recurrence", "math": "\\text{ok}[i + 1] \\iff \\exists\\, j \\le i : \\text{ok}[j] \\land s[j:i + 1] \\in \\text{words}", "justification": "The same condition as before, seen from the start of the last word and not from its end", "explanation": "One walk replaces a new piece of text for every length."}
+              ],
+              "sceneStep": 6
             }
           ]
         },
@@ -40210,6 +40685,24 @@
                 {"label": "list ready", "color": "#2b8168"},
                 {"label": "not asked yet", "color": "#3f6ea8"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "wb-each-once",
+              "title": "Every sentence, exactly once",
+              "technique": "strongInduction",
+              "domain": "algorithms",
+              "techniqueHint": "Sort the sentences by their first word.",
+              "goal": "`sentences(i)` lists every way to split `s[i:]`, and none twice",
+              "prompt": "Prove that none is missing and none comes twice. Ask how two sentences from different turns of the outer loop differ.",
+              "steps": [
+                {"id": "wb-each-once-1", "type": "step", "label": "Nothing left", "math": "i = n: [\\,\\texttt{\"\"}\\,]", "justification": "One way: no words. An empty **list** would mean \"no way\" and lose every sentence", "explanation": "This is the point most often got wrong."},
+                {"id": "wb-each-once-2", "type": "step", "label": "None is missing", "math": "\\text{first word } s[i:j] \\;+\\; \\text{a sentence of } s[j:]", "justification": "Every sentence has a first word, and the loop tries its end $j$. What follows is in `sentences(j)`", "explanation": "The rest is shorter, so the list for it is complete."},
+                {"id": "wb-each-once-3", "type": "step", "label": "None comes twice", "math": "j \\ne j^\\prime \\implies \\text{different first words}", "justification": "Sentences from different $j$ begin with words of different length; those from the same $j$ differ in the rest", "explanation": "The list for the rest has no repeats, so neither has this one."},
+                {"id": "wb-each-once-4", "type": "conclusion", "label": "The cost cannot be small", "math": "\\text{up to } 2^{n-1} \\text{ sentences}", "justification": "For *aaa…* with every run of a as a word, each gap between letters is cut or not", "explanation": "The cache saves repeated work, but the answer itself can be that long. No algorithm avoids writing it."}
+              ],
+              "sceneStep": 7
             }
           ]
         },
@@ -43961,6 +44454,23 @@
               "color": "#58c9a3",
               "fontSize": 12
             }
+          ],
+          "proof": [
+            {
+              "id": "mw-ends-forward",
+              "title": "The right end never steps back",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Adding letters to a window cannot uncover t.",
+              "goal": "If $r(l)$ is the first right end at which the window from $l$ covers $t$, then $r(l) \\le r(l + 1)$",
+              "prompt": "Prove that both ends only move forward. Ask what happens to a window that covers t when a letter is added on its left.",
+              "steps": [
+                {"id": "mw-ends-forward-1", "type": "lemma", "label": "More letters still cover t", "math": "s[l + 1..r] \\text{ covers } t \\implies s[l..r] \\text{ covers } t", "justification": "It has all the same letters and one more", "explanation": "Covering means having enough of each letter. An extra letter takes nothing away."},
+                {"id": "mw-ends-forward-2", "type": "step", "label": "Use it at the first end for l + 1", "math": "s[l..r(l + 1)] \\text{ covers } t", "justification": "The lemma, with $r = r(l + 1)$", "explanation": "So the window from $l$ covers $t$ at that end, or even before it."},
+                {"id": "mw-ends-forward-3", "type": "conclusion", "label": "The first ends go up", "math": "r(l) \\le r(l + 1)", "justification": "$r(l)$ is the first end that covers $t$, so it is no later than any other that does", "explanation": "When left moves on, right may stay where it is: every end before it would fail. That is what makes one pass enough."}
+              ],
+              "sceneStep": 2
+            }
           ]
         },
         {
@@ -44093,6 +44603,40 @@
               "position": [1.8, -3.7, 0],
               "color": "#8296ad",
               "fontSize": 12
+            }
+          ],
+          "proof": [
+            {
+              "id": "mw-missing",
+              "title": "missing is 0 exactly when t is covered",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Say what need and missing mean, and check that each move keeps it true.",
+              "goal": "At every turn, $\\text{missing} = \\sum_c \\max(0, \\text{need}[c])$, so it is 0 exactly when the window covers $t$",
+              "prompt": "Prove the bookkeeping. Ask what need holds for a letter that is not in t, and why the test comes before the change on the right but after it on the left.",
+              "steps": [
+                {"id": "mw-missing-1", "type": "definition", "label": "What need holds", "math": "\\text{need}[c] = \\#_t(c) - \\#_{\\text{window}}(c)", "justification": "It goes down when $c$ comes in and up when $c$ goes out", "explanation": "Above 0: so many are still missing. Below 0: so many to spare."},
+                {"id": "mw-missing-2", "type": "step", "label": "A letter comes in", "math": "\\text{need}[c] > 0 \\implies \\text{missing} \\to \\text{missing} - 1", "justification": "It helps only if it was still missing. That is seen **before** need goes down", "explanation": "If need was 0 or less, the letter is one to spare, and `missing` stays."},
+                {"id": "mw-missing-3", "type": "step", "label": "A letter goes out", "math": "\\text{need}[c] > 0 \\implies \\text{missing} \\to \\text{missing} + 1", "justification": "It hurts only if it is missing now. That is seen **after** need has gone up", "explanation": "If need is still 0 or less, there was one to spare."},
+                {"id": "mw-missing-4", "type": "conclusion", "label": "One number to test", "math": "\\text{missing} = 0 \\iff \\text{need}[c] \\le 0 \\text{ for every } c", "justification": "A sum of numbers that are never negative is 0 only if each is", "explanation": "So the window has enough of every letter of $t$: it covers $t$."}
+              ],
+              "sceneStep": 3
+            },
+            {
+              "id": "mw-no-window-missed",
+              "title": "No shorter window is missed",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Show that the best window of every start is recorded.",
+              "goal": "For every start, the shortest window from it that covers $t$ is recorded, so the shortest of all is",
+              "prompt": "Prove that growing when a letter is missing and shrinking when none is can miss nothing. Ask, when left moves on for good, what has been recorded for that start.",
+              "steps": [
+                {"id": "mw-no-window-missed-1", "type": "step", "label": "Something is missing: grow", "math": "r < r(l)", "justification": "No window from this start covers $t$ yet, so there is nothing to record", "explanation": "Dropping a letter now would be no use: it cannot make the window cover $t$."},
+                {"id": "mw-no-window-missed-2", "type": "step", "label": "Nothing is missing: record", "math": "r = r(l)", "justification": "This is the first end that works for $l$: before it a letter was missing, or, if left has just moved, $r(l)$ is no earlier than the end before it (the insight)", "explanation": "Any longer window from this start is worse. So $l$ is done, and left may move on."},
+                {"id": "mw-no-window-missed-3", "type": "step", "label": "When s has run out", "math": "r = n,\\; \\text{missing} > 0", "justification": "No window from this start covers $t$, and none from a later start does: they have fewer letters", "explanation": "That is why the loop may stop there, but must go on while nothing is missing."},
+                {"id": "mw-no-window-missed-4", "type": "conclusion", "label": "All starts are settled", "math": "\\text{turns} \\le 2n", "justification": "Each turn moves one end one place, and neither ever moves back", "explanation": "The best of the recorded windows is the shortest of all."}
+              ],
+              "sceneStep": 3
             }
           ]
         },
@@ -44227,6 +44771,23 @@
               "color": "#8296ad",
               "fontSize": 12
             }
+          ],
+          "proof": [
+            {
+              "id": "mw-two-loops-linear",
+              "title": "A loop in a loop, and still O(n)",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Do not multiply the loops: count how often each end moves in the whole run.",
+              "goal": "The nested loops record the same windows as the single loop, in at most $2n$ moves",
+              "prompt": "Prove the linear cost by counting moves over the whole run. Ask how often left can go up in all, not in one turn.",
+              "steps": [
+                {"id": "mw-two-loops-linear-1", "type": "step", "label": "The same moves", "math": "\\text{missing} > 0: r \\to r + 1 \\qquad \\text{missing} = 0: l \\to l + 1", "justification": "The `for` takes a letter only once the `while` has stopped, that is, when something is missing", "explanation": "So the proof of the step before holds here too: the best window of every start is recorded."},
+                {"id": "mw-two-loops-linear-2", "type": "step", "label": "left moves n times at most", "math": "0 \\le l \\le r + 1 \\le n", "justification": "It only goes up, and never past right: an empty window is missing every letter", "explanation": "One turn of the `for` may shrink many times. Then others shrink less."},
+                {"id": "mw-two-loops-linear-3", "type": "conclusion", "label": "Add, do not multiply", "math": "n + n = 2n", "justification": "$n$ moves of right and at most $n$ of left, each $O(1)$", "explanation": "With the count of $t$ at the start: $O(n + m)$."}
+              ],
+              "sceneStep": 4
+            }
           ]
         },
         {
@@ -44333,6 +44894,24 @@
               "type": "expression_label",
               "position": [1.8, -2.5, 0],
               "textExpr": "concat('best = ', string(dataTable('mw_longest', frame, 'best')))"
+            }
+          ],
+          "proof": [
+            {
+              "id": "mw-longest-correct",
+              "title": "The longest window at every end",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "For each right end, show that left stops at the first start that works.",
+              "goal": "After the inner loop, `s[left..right]` is the longest window ending at `right` with no letter twice",
+              "prompt": "Prove that shrinking only while the window is not valid gives the longest. Ask why left never has to go back, and why only the new letter can be there twice.",
+              "steps": [
+                {"id": "mw-longest-correct-1", "type": "lemma", "label": "A repeat does not go away", "math": "s[l..r] \\text{ has a repeat} \\implies s[l..r + 1] \\text{ has one}", "justification": "The two equal letters are still inside", "explanation": "So a start that failed for one end fails for every later end. Left never has to step back."},
+                {"id": "mw-longest-correct-2", "type": "step", "label": "Only the new letter can be twice", "math": "\\text{count}[ch] > 1", "justification": "The window was valid before `ch` came in, and only its count went up", "explanation": "One test is enough; the other letters need no look."},
+                {"id": "mw-longest-correct-3", "type": "step", "label": "left stops as soon as it can", "math": "l = \\min\\{\\, l^\\prime : s[l^\\prime..r] \\text{ has no repeat} \\,\\}", "justification": "Every start it passed over has a repeat, and the one where it stops has none", "explanation": "The smallest start that works gives the longest window for this end."},
+                {"id": "mw-longest-correct-4", "type": "conclusion", "label": "The best over all ends", "math": "\\text{best} = \\max_r\\, (r - l_r + 1)", "justification": "The longest window ends somewhere, and it is recorded there", "explanation": "Note the turn: the shortest is recorded **while** shrinking, the longest **after** it."}
+              ],
+              "sceneStep": 5
             }
           ]
         },
@@ -44466,6 +45045,23 @@
               "position": [1.8, -3.7, 0],
               "color": "#8296ad",
               "fontSize": 12
+            }
+          ],
+          "proof": [
+            {
+              "id": "mw-anagram",
+              "title": "Nothing missing means an anagram",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "The window has as many letters as p; use that to turn \"enough\" into \"exactly\".",
+              "goal": "For a window of `len(p)` letters, `missing == 0` holds exactly when it is an anagram of `p`",
+              "prompt": "Prove that covering is enough when the sizes are equal. Ask where an extra letter could be.",
+              "steps": [
+                {"id": "mw-anagram-1", "type": "definition", "label": "Add up need", "math": "\\sum_c \\text{need}[c] = |p| - |\\text{window}| = 0", "justification": "need is what $p$ has less what the window has, and both have the same number of letters", "explanation": "That is why the oldest letter goes out each time one comes in."},
+                {"id": "mw-anagram-2", "type": "step", "label": "Nothing is missing", "math": "\\text{need}[c] \\le 0 \\text{ for every } c", "justification": "`missing == 0`, as in min_window", "explanation": "The window has at least as many of each letter as $p$."},
+                {"id": "mw-anagram-3", "type": "conclusion", "label": "So nothing is to spare", "math": "\\text{need}[c] = 0 \\text{ for every } c", "justification": "Numbers that are all 0 or less add up to 0 only if each is 0", "explanation": "The same letters, the same number of times: an anagram. And every window of this size is tried, so none is missed."}
+              ],
+              "sceneStep": 6
             }
           ]
         },
@@ -44609,6 +45205,24 @@
               "position": [1.8, -3.1, 0],
               "textExpr": "concat('matched: ', string(dataTable('mw_matched', frame, 'matched')), ' of 3')"
             }
+          ],
+          "proof": [
+            {
+              "id": "mw-matched-count",
+              "title": "matched counts the letters that help",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Write matched as a sum, and see when a term changes.",
+              "goal": "$\\text{matched} = \\sum_c \\min(\\text{have}[c], \\text{target}[c])$, and it is `len(p)` exactly for an anagram",
+              "prompt": "Prove the counting. Ask when min(have, target) grows as have grows, and link that to the place of the test before or after the change.",
+              "steps": [
+                {"id": "mw-matched-count-1", "type": "step", "label": "A letter comes in", "math": "\\min(h + 1, g) = \\min(h, g) + 1 \\iff h + 1 \\le g", "justification": "With $h$ = have and $g$ = target: the term grows only while there are not too many", "explanation": "So the test `have <= target` comes **after** have has gone up."},
+                {"id": "mw-matched-count-2", "type": "step", "label": "A letter goes out", "math": "\\min(h - 1, g) = \\min(h, g) - 1 \\iff h \\le g", "justification": "The same step, taken back", "explanation": "Here the test comes **before** have goes down: it is about the old value."},
+                {"id": "mw-matched-count-3", "type": "step", "label": "When all of p is matched", "math": "\\sum_c \\min(h_c, g_c) = \\sum_c g_c \\iff h_c \\ge g_c \\text{ for every } c", "justification": "No term can be more than its target", "explanation": "The window has as many letters as $p$, so enough of each means exactly as many of each: an anagram."},
+                {"id": "mw-matched-count-4", "type": "conclusion", "label": "The step before, turned round", "math": "\\text{missing} = |p| - \\text{matched}", "justification": "Since $\\max(0, g - h) = g - \\min(h, g)$", "explanation": "Both versions stop at the same places."}
+              ],
+              "sceneStep": 7
+            }
           ]
         },
         {
@@ -44745,6 +45359,23 @@
               "position": [1.8, -4.1, 0],
               "textExpr": "concat('best = ', string(dataTable('mw_distinct', frame, 'best')))"
             }
+          ],
+          "proof": [
+            {
+              "id": "mw-k-distinct-correct",
+              "title": "The same proof with another test",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "The longest-window proof needs one thing of the test: what fails keeps failing as the window grows.",
+              "goal": "After shrinking, `s[left..right]` is the longest window ending at `right` with at most $k$ different letters",
+              "prompt": "Prove it by finding the one property the longest-window proof used. Then ask the learner which tests have it and which do not (a sum with negative numbers).",
+              "steps": [
+                {"id": "mw-k-distinct-correct-1", "type": "lemma", "label": "Too many stays too many", "math": "D(l, r) > k \\implies D(l, r + 1) > k", "justification": "$D$ is the number of different letters; adding one never lowers it", "explanation": "So a start that failed for one end fails for every later end, and left never has to step back."},
+                {"id": "mw-k-distinct-correct-2", "type": "step", "label": "len(count) is D", "math": "c \\in \\text{count} \\iff c \\text{ is in the window}", "justification": "A key comes with the first copy of a letter and is deleted with the last", "explanation": "Without the `del`, letters that have left would still be counted."},
+                {"id": "mw-k-distinct-correct-3", "type": "conclusion", "label": "left stops as soon as it can", "math": "l = \\min\\{\\, l^\\prime : D(l^\\prime, r) \\le k \\,\\}", "justification": "Every start passed over fails. The first one that works gives the longest window for this end", "explanation": "The pattern: whenever a longer window of a failing one also fails, this loop is right."}
+              ],
+              "sceneStep": 8
+            }
           ]
         },
         {
@@ -44880,6 +45511,23 @@
               "type": "expression_label",
               "position": [1.8, -4.1, 0],
               "textExpr": "concat('best = ', string(dataTable('mw_counted', frame, 'best')))"
+            }
+          ],
+          "proof": [
+            {
+              "id": "mw-distinct-count",
+              "title": "distinct is right after every move",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "A count changes by one, so it can leave 0 or reach 0 only one way.",
+              "goal": "$\\text{distinct}$ is always the number of letters with a count above 0",
+              "prompt": "Prove that two tests keep distinct right. Ask why one comes before the change and the other after.",
+              "steps": [
+                {"id": "mw-distinct-count-1", "type": "step", "label": "A letter comes in", "math": "\\text{count}[c]: 0 \\to 1 \\implies \\text{distinct} + 1", "justification": "A count goes from 0 to above 0 only here. The test is made on the old value, **before** it goes up", "explanation": "From 1 to 2 the letter was there already."},
+                {"id": "mw-distinct-count-2", "type": "step", "label": "A letter goes out", "math": "\\text{count}[c]: 1 \\to 0 \\implies \\text{distinct} - 1", "justification": "It returns to 0 only here. The test is made on the new value, **after** it has gone down", "explanation": "The key stays, at 0, and does no harm: `distinct` does not look at keys."},
+                {"id": "mw-distinct-count-3", "type": "conclusion", "label": "The same window", "math": "\\text{distinct} = D(l, r)", "justification": "So the loop shrinks at the same times as the version before, and its proof holds here too", "explanation": "Only the bookkeeping differs."}
+              ],
+              "sceneStep": 9
             }
           ]
         },
@@ -50525,6 +51173,23 @@
                 {"label": "done", "color": "#2b8168"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "iv-overlap-test",
+              "title": "When two intervals overlap",
+              "technique": "contrapositive",
+              "domain": "algorithms",
+              "techniqueHint": "It is easier to say when two intervals are apart; the test is that, turned round.",
+              "goal": "$[a_0, a_1]$ and $[b_0, b_1]$ share a point exactly when $a_0 \\le b_1$ and $b_0 \\le a_1$",
+              "prompt": "Prove the overlap test. Have the learner list the ways two intervals can be apart (only two), then negate. Ask what changes when touching does not count.",
+              "steps": [
+                {"id": "iv-overlap-test-1", "type": "step", "label": "Apart: one ends before the other starts", "math": "a_1 < b_0 \\;\\lor\\; b_1 < a_0", "justification": "There are only two ways to be apart: a is wholly on the left, or b is", "explanation": "If neither holds, the later of the two starts comes no later than the earlier of the two ends, and that start is a point of both."},
+                {"id": "iv-overlap-test-2", "type": "step", "label": "Turn it round", "math": "\\lnot(a_1 < b_0 \\lor b_1 < a_0) \\iff b_0 \\le a_1 \\land a_0 \\le b_1", "justification": "De Morgan: \"not (P or Q)\" is \"not P and not Q\"", "explanation": "This is the test in `overlapping_pair`: each starts before the other ends."},
+                {"id": "iv-overlap-test-3", "type": "conclusion", "label": "Why the search stops, and with the right answer", "math": "n \\to n - 1 \\to \\cdots \\to 1", "justification": "Each merge leaves one interval fewer, so there are at most $n - 1$ merges", "explanation": "Merging an overlapping pair does not change which points are covered. When no pair overlaps any more, what is left is the answer."}
+              ],
+              "sceneStep": 1
+            }
           ]
         },
         {
@@ -50626,6 +51291,24 @@
               "color": "#58c9a3",
               "fontSize": 12
             }
+          ],
+          "proof": [
+            {
+              "id": "iv-only-last",
+              "title": "Only the last merged interval matters",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Sorting by start fixes the order of the starts; everything follows from that one inequality.",
+              "goal": "With the intervals sorted by start, the next one $[s, e]$ can overlap no merged interval without overlapping the last one, $[S, E]$",
+              "prompt": "Prove that one comparison is enough after sorting by start. Ask the learner first what sorting guarantees about s and S, then about every later start.",
+              "steps": [
+                {"id": "iv-only-last-1", "type": "definition", "label": "What sorting gives", "math": "s_1 \\le s_2 \\le \\cdots \\le s_n", "justification": "Every interval still to come starts at $s$ or later", "explanation": "Nothing is known about the ends: a long interval may come first and outlast many others."},
+                {"id": "iv-only-last-2", "type": "step", "label": "Earlier merged intervals are out of reach", "math": "E_{\\text{earlier}} < S \\le s", "justification": "The last merged interval was opened because there was a gap before it, and it starts no later than the next one", "explanation": "So the next interval starts after every earlier merged one has ended. This also means $E$ is the greatest end so far."},
+                {"id": "iv-only-last-3", "type": "step", "label": "A gap is final", "math": "s > E \\implies s^\\prime \\ge s > E", "justification": "For every later start $s^\\prime$, by the order", "explanation": "If the next interval does not reach the last merged one, no later interval will. That group is finished."},
+                {"id": "iv-only-last-4", "type": "conclusion", "label": "One comparison is enough", "math": "s \\le E", "justification": "If it holds, extend the last one; if not, start a new one", "explanation": "Without the sort this fails. Take 1–2, 5–6, 2–5 in that order: when 2–5 comes, only 5–6 is looked at, and 1–2 is never joined to it."}
+              ],
+              "sceneStep": 2
+            }
           ]
         },
         {
@@ -50719,6 +51402,24 @@
                 {"label": "the last merged", "color": "#a8487a"},
                 {"label": "merged", "color": "#2b8168"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "iv-merge-correct",
+              "title": "The merged list is right at every step",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Find what is true of merged after every interval; at the end it is the answer.",
+              "goal": "After each interval, `merged` covers exactly the points of the intervals seen so far, in order, with a gap between any two",
+              "prompt": "Prove the loop invariant of merge. Have the learner state it in their own words, then check the two branches one by one. At the first branch ask why the start needs no min and the end needs a max.",
+              "steps": [
+                {"id": "iv-merge-correct-1", "type": "definition", "label": "Before the first interval", "math": "k = 0", "justification": "Nothing seen, nothing merged: the statement holds", "explanation": "We now show that each turn of the loop keeps it true."},
+                {"id": "iv-merge-correct-2", "type": "step", "label": "It starts by the time the last one ends", "math": "[S, E] \\cup [s, e] = [S, \\max(E, e)] \\quad \\text{if } S \\le s \\le E", "justification": "$S \\le s$ comes from the sort, $s \\le E$ from the test: the two leave no hole", "explanation": "This is why the start never changes and why the end needs `max`: 2–4 lies inside 1–5, and without `max` the end would fall back to 4."},
+                {"id": "iv-merge-correct-3", "type": "step", "label": "It starts later", "math": "s > E", "justification": "Nothing merged so far reaches $s$, so a new interval is opened, with a gap before it", "explanation": "The insight step proved that no later interval can close this gap."},
+                {"id": "iv-merge-correct-4", "type": "conclusion", "label": "After the last interval", "math": "k = n", "justification": "The statement now speaks of all $n$ intervals: `merged` is the answer", "explanation": "One pass, plus the sort: $O(n \\log n)$."}
+              ],
+              "sceneStep": 3
             }
           ]
         },
@@ -50814,6 +51515,24 @@
                 {"label": "free", "color": "#2b8168"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "iv-gaps-correct",
+              "title": "Every gap is found, and nothing else",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "One number is enough if it always holds the greatest end so far.",
+              "goal": "`free_times` reports exactly the stretches between `opens` and `closes` that no busy interval covers",
+              "prompt": "Prove both directions: what is reported is free, and what is free is reported. Assume the busy intervals lie between opens and closes. Ask why until needs a max.",
+              "steps": [
+                {"id": "iv-gaps-correct-1", "type": "definition", "label": "What until holds", "math": "u = \\max(\\text{opens}, e_1, \\ldots, e_k)", "justification": "The greatest end among the intervals seen so far, kept up by `max(until, end)`", "explanation": "The last end would not do: a short interval may lie inside a long one."},
+                {"id": "iv-gaps-correct-2", "type": "step", "label": "What is reported is free", "math": "e_i \\le u < s \\le s_j", "justification": "For every interval $i$ seen before and every $j$ from this one on", "explanation": "All the earlier ones have ended by `until`, and all the others start at `start` or later, because the list is sorted by start. Nothing covers the stretch between."},
+                {"id": "iv-gaps-correct-3", "type": "step", "label": "What is free is reported", "math": "u < t < s", "justification": "Take a free moment $t$, and the first interval that starts after it, at $s$. All before it start before $t$ and do not cover it, so they have ended: $u < t$", "explanation": "So when that interval comes, `start > until` holds and the gap around $t$ is written down."},
+                {"id": "iv-gaps-correct-4", "type": "conclusion", "label": "The last stretch", "math": "u < \\text{closes}", "justification": "If no interval starts after $t$, the test after the loop reports the stretch", "explanation": "That is why the code needs one more `if` when the loop is over."}
+              ],
+              "sceneStep": 4
+            }
           ]
         },
         {
@@ -50896,6 +51615,24 @@
                 {"label": "the new one", "color": "#a8487a"},
                 {"label": "the answer", "color": "#2b8168"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "iv-insert-correct",
+              "title": "Three parts, and one pass",
+              "technique": "cases",
+              "domain": "algorithms",
+              "techniqueHint": "Each interval of the list lies before the new one, touches it, or lies after it.",
+              "goal": "In a sorted list without overlaps, one pass puts the new interval in its place, and the rest can be copied unread",
+              "prompt": "Prove that insert is right without a sort. Ask why growing the new interval to the left can never make it hit something already copied.",
+              "steps": [
+                {"id": "iv-insert-correct-1", "type": "definition", "label": "What the list gives", "math": "e_1 < s_2 \\le e_2 < s_3 \\le \\cdots", "justification": "Sorted, and no two overlap: each ends before the next starts", "explanation": "Both the starts and the ends go up. This stands in for the sort."},
+                {"id": "iv-insert-correct-2", "type": "step", "label": "Before: copy it", "math": "e < \\text{start}", "justification": "It ends before the new one starts, so it stays as it is", "explanation": "Could the new one grow to the left later and hit it? No: it only grows to the start of a later interval, and that one starts after this one has ended."},
+                {"id": "iv-insert-correct-3", "type": "step", "label": "Overlapping: take it in", "math": "[\\min(\\text{start}, s), \\max(\\text{end}, e)]", "justification": "They share a point, so together they are one interval", "explanation": "Here the start needs a `min`, unlike in `merge`: the new interval was not sorted in among the others."},
+                {"id": "iv-insert-correct-4", "type": "conclusion", "label": "After: stop", "math": "s_k > \\text{end} \\implies s_j > \\text{end} \\quad (j \\ge k)", "justification": "The starts go up, so all the rest lie after the new one too", "explanation": "They are copied without looking: $O(n)$, and no sort."}
+              ],
+              "sceneStep": 5
             }
           ]
         },
@@ -50982,6 +51719,24 @@
                 {"label": "in both", "color": "#2b8168"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "iv-advance",
+              "title": "Why the one that ends first is done",
+              "technique": "cases",
+              "domain": "algorithms",
+              "techniqueHint": "Whichever ends first, show that nothing still to come in the other list can reach it.",
+              "goal": "Moving on from the interval that ends first never loses an intersection",
+              "prompt": "Prove the pointer rule of intersections. Ask what is known about the next interval of the other list, then have the learner do the second case alone.",
+              "steps": [
+                {"id": "iv-advance-1", "type": "step", "label": "What two intervals share", "math": "t \\in a \\cap b \\iff \\max(a_0, b_0) \\le t \\le \\min(a_1, b_1)", "justification": "Both have begun, and neither has ended", "explanation": "If the later start is after the earlier end, no such $t$ exists and nothing is written down."},
+                {"id": "iv-advance-2", "type": "step", "label": "a ends first", "math": "a_1 < b_1 < b_0^{\\text{next}}", "justification": "Inside one list the intervals are sorted and apart, so every later one of `b` starts after this one ends", "explanation": "So `a[i]` meets none of the later ones in `b`. It has met this one already: it is done. But `b[j]` may still meet the next one in `a`, so it stays."},
+                {"id": "iv-advance-3", "type": "step", "label": "b ends first, or both together", "math": "b_1 \\le a_1 < a_0^{\\text{next}}", "justification": "The same, with the lists swapped", "explanation": "With equal ends both are done. The code moves `j`, and the next turn moves `i`."},
+                {"id": "iv-advance-4", "type": "conclusion", "label": "Every pair that meets is seen", "math": "\\text{turns} \\le n + m - 1", "justification": "An interval is left only when nothing to come can meet it, so no pair is missed", "explanation": "Each turn finishes one interval, and the loop ends when either list runs out."}
+              ],
+              "sceneStep": 6
+            }
           ]
         },
         {
@@ -51064,6 +51819,25 @@
                 {"label": "kept", "color": "#2b8168"},
                 {"label": "removed", "color": "#a83f38"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "iv-earliest-end",
+              "title": "Why the one that ends first",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "An exchange argument: any best answer can be changed, one swap at a time, into the one the rule gives, and never gets smaller.",
+              "goal": "Keeping, of all intervals that still fit, the one that **ends first** keeps as many as possible, so it removes as few as possible",
+              "prompt": "Prove the greedy choice by exchange. Ask the learner to suppose that someone has a better answer; look at its first interval and swap it. Let them say why the swap cannot cause an overlap. Then ask where the same argument breaks when sorting by start.",
+              "steps": [
+                {"id": "iv-earliest-end-1", "type": "definition", "label": "Two answers to compare", "math": "f_1 \\le o_1", "justification": "$f$ is the interval that ends first of all, at $f_1$. $O$ is any best answer, and $o$ the first of its intervals to end, at $o_1$", "explanation": "Fewest removed and most kept are the same thing: removed = $n$ − kept."},
+                {"id": "iv-earliest-end-2", "type": "lemma", "label": "Swap o for f", "math": "f_1 \\le o_1 \\le s \\quad \\text{for every other } [s, e] \\in O", "justification": "The others in $O$ start after $o$ has ended, so they also start after $f$ has ended", "explanation": "So $O$ with $f$ in place of $o$ has no overlap, and as many intervals as before. **Some best answer keeps $f$.** (If $f$ was in $O$ already, there is nothing to swap.)"},
+                {"id": "iv-earliest-end-3", "type": "step", "label": "What is left is the same problem", "math": "s \\ge f_1", "justification": "With $f$ kept, only the intervals that start at $f_1$ or later can still be kept: every other one overlaps it", "explanation": "Among those the same argument holds again: keep the one that ends first. The code finds it by going on through the list sorted by end; `until` is $f_1$."},
+                {"id": "iv-earliest-end-4", "type": "conclusion", "label": "The rule is right", "math": "\\text{kept}_{\\text{greedy}} = \\text{kept}_{\\text{best}}", "justification": "By induction on the number of intervals: the first choice is safe, and so is every one after it", "explanation": "Here it keeps 2–4, 4–7 and 8–10, and removes 3."},
+                {"id": "iv-earliest-end-5", "type": "step", "label": "Why not sort by start", "math": "[1, 10],\\; [2, 4],\\; [4, 7],\\; [8, 10]", "justification": "The one that starts first is 1–10. Keeping it leaves room for nothing else: 1 kept, not 3", "explanation": "The swap fails there: an interval that starts first may end last, and then the others of the best answer no longer fit after it."}
+              ],
+              "sceneStep": 7
             }
           ]
         },
@@ -51161,6 +51935,25 @@
                 {"label": "in its room", "color": "#2b8168"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "iv-rooms-optimal",
+              "title": "Why no fewer rooms will do",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Two bounds that meet: this many rooms are enough, and at one moment this many are needed.",
+              "goal": "`min_rooms` opens a new room only when every possible schedule needs one more",
+              "prompt": "Prove that the greedy opens no room too many. Ask, at the moment a room is opened, how many meetings are running. Then ask where the order by start was used, and why the smallest end is the only one to look at.",
+              "steps": [
+                {"id": "iv-rooms-optimal-1", "type": "step", "label": "The plan works", "math": "\\text{ends}_0 \\le \\text{start}", "justification": "A room is given out again only when its meeting is over, so no two meetings share a room at the same time", "explanation": "So the number of rooms opened is **enough**. Still to show: fewer would not do."},
+                {"id": "iv-rooms-optimal-2", "type": "lemma", "label": "The smallest end speaks for all", "math": "\\text{ends}_0 > \\text{start} \\implies \\text{end}_r > \\text{start} \\text{ for every room } r", "justification": "The top of the min-heap is the smallest", "explanation": "One look tells whether any room is free. And which free room is taken does not matter: the next step only uses that none was free."},
+                {"id": "iv-rooms-optimal-3", "type": "step", "label": "When a room is opened, all are in use", "math": "s_r \\le \\text{start} < e_r", "justification": "For the meeting in each of the $k$ rooms: it has **started**, because the meetings come sorted by start, and it has not ended, by the lemma", "explanation": "With the new one, $k + 1$ meetings run at the time `start`. They need $k + 1$ rooms in any schedule, however clever."},
+                {"id": "iv-rooms-optimal-4", "type": "conclusion", "label": "As few as possible", "math": "\\text{rooms} = \\max_t \\#\\{\\text{meetings running at } t\\}", "justification": "The last room opened proves that so many are needed, and the plan shows that they are enough", "explanation": "Here the third room is opened at 11, when 9–12, 10–14 and 11–13 all run. The heap never shrinks, so its size is the number of rooms opened."},
+                {"id": "iv-rooms-optimal-5", "type": "step", "label": "Why the order matters", "math": "[5, 6],\\; [1, 2]", "justification": "Taken in this order, the second meeting finds a room that is free only at 6, and a second one is opened. One is enough", "explanation": "The room was not in use at 1: its meeting had not started. Sorting by start is what rules this out."}
+              ],
+              "sceneStep": 8
+            }
           ]
         },
         {
@@ -51253,6 +52046,24 @@
                 {"label": "the most", "color": "#a8487a"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "iv-sweep-correct",
+              "title": "The highest count is the answer",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Say what busy counts after each event, then look at events at the same time.",
+              "goal": "`busy` is the number of meetings running, and its highest value is the number of rooms needed",
+              "prompt": "Prove the sweep. Have the learner say what busy counts, then ask what would happen at 12 if the +1 came before the -1.",
+              "steps": [
+                {"id": "iv-sweep-correct-1", "type": "definition", "label": "What busy counts", "math": "\\text{busy}(t) = \\#\\{s_i \\le t\\} - \\#\\{e_i \\le t\\}", "justification": "After all events up to time $t$: the meetings that have started, less those that have ended", "explanation": "That is the number running at $t$. A meeting that ends at $t$ no longer counts."},
+                {"id": "iv-sweep-correct-2", "type": "step", "label": "Between events nothing changes", "math": "\\text{busy}(t) = \\text{const}", "justification": "No start and no end, so looking at the events alone misses no higher count", "explanation": "Time has no end of moments, but only $2n$ of them matter."},
+                {"id": "iv-sweep-correct-3", "type": "lemma", "label": "At the same time, -1 comes first", "math": "(t, -1) < (t, +1)", "justification": "Pairs sort by their second part when the first is equal", "explanation": "So the count first goes down, then up to its true value: it never shows more than are really running. With +1 first, a room handed over at 12 would count twice."},
+                {"id": "iv-sweep-correct-4", "type": "conclusion", "label": "As many rooms as the highest count", "math": "\\text{rooms} = \\max_t \\text{busy}(t)", "justification": "Fewer cannot hold the meetings of that moment; and so many are enough, as the step before proved", "explanation": "The two versions give the same number for different reasons: the heap builds a schedule, the sweep only counts."}
+              ],
+              "sceneStep": 9
+            }
           ]
         },
         {
@@ -51344,6 +52155,24 @@
                 {"label": "how many", "color": "#2b8168"},
                 {"label": "the most", "color": "#a8487a"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "iv-cut-midnight",
+              "title": "Cutting at midnight changes nothing",
+              "technique": "equivalence",
+              "domain": "algorithms",
+              "techniqueHint": "Show that a job and its two pieces run at exactly the same hours.",
+              "goal": "The highest count over one day, with the jobs past midnight cut in two, is the number of servers needed",
+              "prompt": "Prove that the cut is safe. Ask at which hours a job from 22 to 4 runs, then whether its two pieces can ever count twice. End with the question whether a job must stay on one server.",
+              "steps": [
+                {"id": "iv-cut-midnight-1", "type": "step", "label": "The same hours", "math": "22 \\to 4 \\;=\\; [22, 24) \\cup [0, 4)", "justification": "At any hour of the day, the job runs exactly when one of its pieces does", "explanation": "The piece 0–4 is last night's run, still going this morning."},
+                {"id": "iv-cut-midnight-2", "type": "step", "label": "Never counted twice", "math": "\\text{end} \\le \\text{start} \\implies [0, \\text{end}) \\cap [\\text{start}, \\text{day}) = \\varnothing", "justification": "The morning piece ends before the evening one starts", "explanation": "So at each hour a job counts once at most, and `busy` is the number of jobs running."},
+                {"id": "iv-cut-midnight-3", "type": "step", "label": "One day is enough", "math": "\\text{busy}(t + \\text{day}) = \\text{busy}(t)", "justification": "Every day has the same jobs at the same hours", "explanation": "The highest count of one day is the highest of all."},
+                {"id": "iv-cut-midnight-4", "type": "conclusion", "label": "So many servers", "math": "\\text{servers} = \\max_t \\text{busy}(t)", "justification": "Fewer cannot run the jobs of that hour. And they are enough: on the endless time line, give each job in order of its start any free server, as with the rooms", "explanation": "This lets a job run on another server the next day. If each job must **keep** its server, more may be needed: 0–10, 8–18 and 16–2 never run more than two at once, but each overlaps both others, so they need three. A good question to ask the interviewer."}
+              ],
+              "sceneStep": 10
             }
           ]
         },
@@ -54685,6 +55514,24 @@
                 {"label": "now", "color": "#a87a1d"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "mk-two-heads",
+              "title": "Why the smaller head comes next",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Everything still to come is no smaller than one of the two heads.",
+              "goal": "Always taking the smaller of the two heads gives a sorted list with every node in it",
+              "prompt": "Prove merge_two. Ask which nodes could be the smallest of all that are left, and why only two need to be looked at.",
+              "steps": [
+                {"id": "mk-two-heads-1", "type": "definition", "label": "Each list is sorted", "math": "a \\le a_{\\text{next}} \\le \\cdots", "justification": "The head is the smallest of its list; the same for $b$", "explanation": "This is all we know, and it is enough."},
+                {"id": "mk-two-heads-2", "type": "step", "label": "The smaller head is the smallest left", "math": "\\min(a, b) \\le \\text{every node left}", "justification": "Each node left stands behind $a$ or behind $b$", "explanation": "So it may go next: nothing that comes later is smaller, and the answer stays sorted."},
+                {"id": "mk-two-heads-3", "type": "conclusion", "label": "When one list runs out", "math": "\\text{tail} \\le b \\le b_{\\text{next}} \\le \\cdots", "justification": "The rest of the other list is sorted and no smaller than what has been taken", "explanation": "It is linked in one go. Every node was linked exactly once."},
+                {"id": "mk-two-heads-4", "type": "step", "label": "What repeating it costs", "math": "\\sum_{i=1}^{k} (k - i + 1)\\, m = m \\cdot \\frac{k(k+1)}{2}", "justification": "With $m$ nodes in each list, at worst: list $i$ is walked in its own merge and in every later one", "explanation": "With $N = k m$ nodes in all, that is $O(N \\cdot k)$: right, but slow."}
+              ],
+              "sceneStep": 2
+            }
           ]
         },
         {
@@ -54864,6 +55711,23 @@
               "color": "#58c9a3",
               "fontSize": 12
             }
+          ],
+          "proof": [
+            {
+              "id": "mk-smallest-is-head",
+              "title": "The smallest node left is a head",
+              "technique": "direct",
+              "domain": "algorithms",
+              "techniqueHint": "Follow any node back to the front of its list.",
+              "goal": "Of all the nodes left, in all $k$ lists, the smallest is one of the heads",
+              "prompt": "Prove that only the heads need to be looked at. Ask the learner to point at any node that is not a head and find a smaller or equal one.",
+              "steps": [
+                {"id": "mk-smallest-is-head-1", "type": "step", "label": "Any node is behind a head", "math": "h_i \\le x", "justification": "For a node $x$ of list $i$ with head $h_i$, because the list is sorted", "explanation": "Whatever node you pick, the head of its list is no larger."},
+                {"id": "mk-smallest-is-head-2", "type": "step", "label": "So the smallest head is the smallest of all", "math": "\\min_i h_i \\le h_i \\le x", "justification": "For every node $x$ left", "explanation": "$N$ candidates have become $k$."},
+                {"id": "mk-smallest-is-head-3", "type": "conclusion", "label": "Only one candidate changes", "math": "\\{h_1, \\ldots, h_i, \\ldots, h_k\\} \\to \\{h_1, \\ldots, h_i^{\\text{next}}, \\ldots, h_k\\}", "justification": "Taking a head brings the node behind it to the front; the other heads stay", "explanation": "So looking at all $k$ again is wasted work. A heap changes one entry in $O(\\log k)$."}
+              ],
+              "sceneStep": 3
+            }
           ]
         },
         {
@@ -54995,6 +55859,24 @@
                 {"label": "now", "color": "#a87a1d"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "mk-heap-correct",
+              "title": "The heap always holds the heads",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "If the heap holds exactly the heads, its top is the smallest node left.",
+              "goal": "Each pop gives the smallest node left, so the answer is sorted and has all $N$ nodes",
+              "prompt": "Prove the loop invariant: the heap holds the head of every list that is not used up. Ask what would break if the next node were not pushed after a pop.",
+              "steps": [
+                {"id": "mk-heap-correct-1", "type": "definition", "label": "At the start", "math": "\\text{heap} = \\{h_i : \\text{list } i \\text{ is not empty}\\}", "justification": "The first loop pushes exactly these", "explanation": "An empty list has no head and puts nothing in."},
+                {"id": "mk-heap-correct-2", "type": "step", "label": "A turn keeps it so", "math": "h_i \\to h_i^{\\text{next}}", "justification": "The head of list $i$ goes out and the node behind it goes in; if there is none, that list is used up", "explanation": "The other lists are not touched. The list number in the entry settles ties, so two nodes are never compared."},
+                {"id": "mk-heap-correct-3", "type": "step", "label": "The answer is sorted", "math": "x_1 \\le x_2 \\le \\cdots \\le x_N", "justification": "The top of the heap is the smallest head, and that is the smallest node left (the insight). What comes out later was still there, so it is no smaller", "explanation": "This is where both facts meet: the heap finds the smallest head, and sorted lists make that enough."},
+                {"id": "mk-heap-correct-4", "type": "conclusion", "label": "All nodes, once each", "math": "N \\cdot O(\\log k)", "justification": "The heap is empty only when every list is used up. Each node goes in once and out once, with at most $k$ in the heap", "explanation": "So $O(N \\log k)$ time and $O(k)$ space."}
+              ],
+              "sceneStep": 4
+            }
           ]
         },
         {
@@ -55088,6 +55970,24 @@
                 {"label": "list 3", "color": "#a8487a"},
                 {"label": "now", "color": "#a87a1d"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "mk-pairs-rounds",
+              "title": "Few rounds, and nothing lost",
+              "technique": "induction",
+              "domain": "algorithms",
+              "techniqueHint": "Show that one round keeps the lists sorted and halves their number; then count the rounds.",
+              "goal": "Merging in pairs gives the same sorted list after $\\lceil \\log_2 k \\rceil$ rounds, each passing a node at most once",
+              "prompt": "Prove that the order of the merges does not change the result, only the cost. Ask how many merges one node goes through here and how many one by one.",
+              "steps": [
+                {"id": "mk-pairs-rounds-1", "type": "step", "label": "A round keeps what matters", "math": "\\text{sorted lists} \\to \\text{sorted lists}", "justification": "`merge_two` gives a sorted list with exactly the nodes of both, and a list left over is handed on as it is", "explanation": "So after every round the lists are sorted and hold the same $N$ nodes together."},
+                {"id": "mk-pairs-rounds-2", "type": "step", "label": "A round halves their number", "math": "k \\to \\lceil k / 2 \\rceil", "justification": "Two lists become one; an odd one waits", "explanation": "After $r$ rounds at most $\\lceil k / 2^r \\rceil$ lists are left."},
+                {"id": "mk-pairs-rounds-3", "type": "step", "label": "The number of rounds", "math": "2^r \\ge k \\iff r \\ge \\log_2 k", "justification": "One list is left after $\\lceil \\log_2 k \\rceil$ rounds: 2 for 4 lists, 10 for 1,000", "explanation": "One by one, a node of the first list goes through as many merges as there are lists."},
+                {"id": "mk-pairs-rounds-4", "type": "conclusion", "label": "The cost", "math": "N \\cdot \\lceil \\log_2 k \\rceil", "justification": "In each round a node is in one merge at most", "explanation": "The same $O(N \\log k)$ as the heap."}
+              ],
+              "sceneStep": 5
             }
           ]
         },
@@ -55218,6 +56118,23 @@
                 {"label": "in memory", "color": "#a87a1d"},
                 {"label": "given out", "color": "#2b8168"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "mk-blocks",
+              "title": "Blocks do not change the answer",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "The heap sees each run through its reader; show that the reader gives the values in order.",
+              "goal": "With only one block of each run in memory, every value given out is still the smallest one left",
+              "prompt": "Prove that the external merge is right and bound its memory. Ask why no value still on disk can be smaller than the top of the heap.",
+              "steps": [
+                {"id": "mk-blocks-1", "type": "step", "label": "A reader gives its run in order", "math": "v_1 \\le v_2 \\le v_3 \\le \\cdots", "justification": "It gives out one block to its end before it reads the next", "explanation": "To the heap it makes no difference whether a value was in memory or came from disk just now."},
+                {"id": "mk-blocks-2", "type": "step", "label": "What is on disk can wait", "math": "h_i \\le x", "justification": "A value $x$ still on disk stands behind the head of its run", "explanation": "And the top of the heap is no larger than that head. So it can be given out at once, before the rest has been read."},
+                {"id": "mk-blocks-3", "type": "conclusion", "label": "The memory", "math": "\\text{in memory} \\le k \\cdot B", "justification": "One block of $B$ values for each of the $k$ runs, those in the heap included", "explanation": "It does not depend on $N$. That is the whole point: the file may be of any size."}
+              ],
+              "sceneStep": 6
             }
           ]
         },
@@ -57550,6 +58467,22 @@
               "color": "#f1c65b",
               "fontSize": 12
             }
+          ],
+          "proof": [
+            {
+              "id": "ni-first-cell",
+              "title": "Each island is counted once",
+              "technique": "uniqueness",
+              "domain": "algorithms",
+              "techniqueHint": "Name one special cell in each island and count those.",
+              "goal": "The cells that are the smallest of their island are as many as the islands",
+              "prompt": "Prove the count. Ask how many smallest cells an island can have.",
+              "steps": [
+                {"id": "ni-first-cell-1", "type": "step", "label": "One smallest cell", "math": "\\min(I)", "justification": "Cells are compared by row, then by column, so no two are equal", "explanation": "Every island has cells, so it has a smallest one, and only one."},
+                {"id": "ni-first-cell-2", "type": "conclusion", "label": "Count those", "math": "\\#\\{x : x = \\min(I(x))\\} = \\#\\text{islands}", "justification": "Each island gives exactly one", "explanation": "Right, but slow: the whole island is searched again from each of its cells."}
+              ],
+              "sceneStep": 1
+            }
           ]
         },
         {
@@ -57862,6 +58795,24 @@
                 {"label": "call waiting", "color": "#e67db0"}
               ]
             }
+          ],
+          "proof": [
+            {
+              "id": "ni-sink-correct",
+              "title": "One count for each island",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Show that a sink takes away one whole island and nothing else.",
+              "goal": "Whenever the loop meets a 1, it belongs to an island not counted yet, and afterwards that island is gone",
+              "prompt": "Prove the count. Ask why sink cannot stop too early, and why it cannot go into another island.",
+              "steps": [
+                {"id": "ni-sink-correct-1", "type": "lemma", "label": "sink takes the whole island", "math": "x \\to y_1 \\to \\cdots \\to y_m", "justification": "Every cell of the island is joined to $x$ by a path over land. If one were left, take the first left on the path: the cell before it was sunk, and `sink` tried all four of its neighbours", "explanation": "So none is left."},
+                {"id": "ni-sink-correct-2", "type": "lemma", "label": "and nothing else", "math": "\\text{land next to land} \\implies \\text{same island}", "justification": "`sink` only steps from land to land beside it", "explanation": "Two islands never touch, or they would be one."},
+                {"id": "ni-sink-correct-3", "type": "step", "label": "Between the counts", "math": "\\text{grid} = \\text{the islands not counted yet}", "justification": "After each count one whole island is gone and the others are untouched", "explanation": "So a 1 met later is always a new island."},
+                {"id": "ni-sink-correct-4", "type": "conclusion", "label": "All are counted", "math": "\\text{count} = \\#\\text{islands}", "justification": "The loop passes every cell, so no island is passed over", "explanation": "A cell is sunk once and tried at most four times more: $O(\\text{rows} \\cdot \\text{cols})$."}
+              ],
+              "sceneStep": 3
+            }
           ]
         },
         {
@@ -58042,6 +58993,24 @@
                 {"label": "neighbour", "color": "#e67db0"},
                 {"label": "an island", "color": "#ba8bea"}
               ]
+            }
+          ],
+          "proof": [
+            {
+              "id": "ni-union-count",
+              "title": "Why the count goes down by one",
+              "technique": "invariant",
+              "domain": "algorithms",
+              "techniqueHint": "Keep \"one root for each island\" true with every new cell.",
+              "goal": "After each cell, `count` is the number of islands, and two cells are in one island exactly when they have the same root",
+              "prompt": "Prove the count. Ask what a new cell does before its neighbours are looked at, and why the test a != b is needed.",
+              "steps": [
+                {"id": "ni-union-count-1", "type": "step", "label": "A new cell", "math": "\\text{count} + 1", "justification": "It is an island of its own, with itself as the root", "explanation": "A cell that comes twice changes nothing: it is passed over."},
+                {"id": "ni-union-count-2", "type": "step", "label": "A neighbour with another root", "math": "a \\ne b \\implies \\text{count} - 1", "justification": "Two islands touch now and become one. Hanging one root under the other gives all their cells one root", "explanation": "The other islands are not touched."},
+                {"id": "ni-union-count-3", "type": "step", "label": "A neighbour with the same root", "math": "a = b", "justification": "They are one island already, perhaps joined by an earlier neighbour of this same cell", "explanation": "Taking away one here would count one join twice."},
+                {"id": "ni-union-count-4", "type": "conclusion", "label": "All joins are seen", "math": "\\text{count} = \\#\\text{roots} = \\#\\text{islands}", "justification": "Two islands can only be joined by the new cell, and all four of its neighbours are looked at", "explanation": "Halving the path moves cells nearer to their root, but never to another one."}
+              ],
+              "sceneStep": 4
             }
           ]
         },

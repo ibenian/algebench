@@ -47579,6 +47579,7 @@ function loadProof(lessonSpec, sceneIndex, stepIndex) {
 			const match = allProofs.findIndex((e) => e.proof?.id === prevProofId && _isProofInContext(e, sceneIndex, stepIndex));
 			if (match >= 0) newActiveIndex = match;
 		}
+		if (newActiveIndex < 0 && proofState.proofSyncEnabled) newActiveIndex = findProofSceneStepMatch(allProofs, -1, sceneIndex, stepIndex)?.proofIndex ?? -1;
 		if (newActiveIndex < 0) newActiveIndex = allProofs.findIndex((e) => _isProofInContext(e, sceneIndex, stepIndex));
 		proofState.proofActiveIndex = newActiveIndex;
 		const activeEntry = allProofs[newActiveIndex];

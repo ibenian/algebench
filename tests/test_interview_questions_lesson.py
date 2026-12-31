@@ -418,3 +418,20 @@ def test_merging_runs_holds_one_block_of_each():
     for given, v in enumerate(out, 1):
         assert v == given - 1 and len(read) - given <= 30, 'never more than a block of each run'
     assert given == 300
+
+
+def test_every_algorithm_step_has_its_proof():
+    """A step that shows an algorithm says why its rule is right. The exceptions follow no rule of choice: a lock or a
+    script around code proved elsewhere, a brute force that tries everything, and an insight its solution step proves."""
+    without = {('lru-cache', 'brute-force'), ('lru-cache', 'thread-safe'), ('topological-sort', 'brute-force'), ('word-ladder', 'brute-force'), ('word-ladder', 'insight'),
+               ('word-break', 'insight'), ('sliding-window', 'brute-force'), ('merge-k-lists', 'brute-force'), ('number-of-islands', 'insight'),
+               ('rate-limiter', 'race'), ('rate-limiter', 'concurrency'), ('rate-limiter', 'distributed')}
+    steps = {(scene['id'], step['id']): step for scene in build.build()['scenes'] for step in scene['steps'] if 'codeRef' in step}
+    assert {key for key, step in steps.items() if 'proof' not in step} == without
+    proofs = [p for step in steps.values() for p in step.get('proof', [])]
+    ids = [p['id'] for p in proofs]
+    assert len(ids) == len(set(ids))
+    for p in proofs:
+        assert p['goal'] and p['prompt'] and len(p['steps']) >= 2, p['id']
+        for text in [p['goal'], *(s[k] for s in p['steps'] for k in ('math', 'justification', 'explanation'))]:
+            assert text and text.count('$') % 2 == 0 and "\\'" not in text and text.count('`') % 2 == 0, (p['id'], text)

@@ -1035,6 +1035,10 @@ export function loadProof(lessonSpec: ProofLessonSpec | null | undefined, sceneI
                 e.proof?.id === prevProofId && _isProofInContext(e, sceneIndex, stepIndex));
             if (match >= 0) newActiveIndex = match;
         }
+        // Entering at a step (a link, a jump): the proof linked to it, as when stepping there
+        if (newActiveIndex < 0 && proofState.proofSyncEnabled) {
+            newActiveIndex = findProofSceneStepMatch(allProofs, -1, sceneIndex, stepIndex)?.proofIndex ?? -1;
+        }
         // Fall back to first visible proof
         if (newActiveIndex < 0) {
             newActiveIndex = allProofs.findIndex(e => _isProofInContext(e, sceneIndex, stepIndex));
