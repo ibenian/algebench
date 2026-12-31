@@ -1,4 +1,4 @@
-from backend.tts_text import faithful_rewrite
+from backend.tts_text import faithful_rewrite, without_leading_pause
 
 Q = ("Henüz herhangi bir veritabanı kuralına veya çözüme girmeden düşünelim: Birbirinden habersiz bu iki işlemi "
      "siz yönetiyor olsaydınız, böyle bir karışıklığı önlemek için nasıl bir mantık kurardınız?")
@@ -44,3 +44,9 @@ def test_a_rewrite_that_lists_the_answers_is_not_used():
     q = "Bu kirli okuma (dirty read) anomalisini engellemek için gereken en düşük standart SQL izolasyon seviyesi hangisidir?"
     p = "[short pause] Read isolation levels: read uncommitted, read committed, repeatable read, serializable."
     assert faithful_rewrite(q, p) == q
+
+
+def test_no_pause_is_directed_before_the_first_word():
+    assert without_leading_pause("[short pause] Merhaba. [medium pause] Devam.") == "Merhaba. [medium pause] Devam."
+    assert without_leading_pause(" [medium pause][Short Pause]\nMerhaba.") == "Merhaba."
+    assert without_leading_pause("[warmly] Merhaba.") == "[warmly] Merhaba."

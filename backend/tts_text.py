@@ -21,6 +21,14 @@ def _words(text: str) -> list[str]:
     return [w.casefold() for w in _WORD.findall(text)]
 
 
+_LEADING_PAUSE = re.compile(r"^\s*(?:\[[^\]]*\bpause\b[^\]]*\]\s*)+", re.I)
+
+
+def without_leading_pause(prepared: str) -> str:
+    """`prepared` with no pause direction before its first word: it adds nothing there, and a voice may say it."""
+    return _LEADING_PAUSE.sub("", prepared)
+
+
 def faithful_rewrite(original: str, prepared: str) -> str:
     """`prepared` if it still says `original` (re-worded is fine), else `original` itself."""
     spoken = _TAG.sub(" ", prepared or "")
