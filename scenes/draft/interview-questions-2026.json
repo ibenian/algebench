@@ -466,6 +466,82 @@
     "row lock": {
       "aliases": ["row locks", "SELECT ... FOR UPDATE"],
       "markdown": "A database lock on one row, held to the end of a transaction, so two buyers cannot both claim the same seat."
+    },
+    "adjacency list": {
+      "aliases": ["adjacency lists"],
+      "markdown": "For each node, the list of its neighbours. It takes $O(V + E)$ space, and visiting a node's edges costs only as many steps as it has edges."
+    },
+    "connected component": {
+      "aliases": ["connected components"],
+      "markdown": "A largest group of nodes all reachable from each other in an undirected graph. One traversal from an unvisited node marks a whole component; an island is one."
+    },
+    "path compression": {
+      "aliases": ["halve the path", "path halving"],
+      "markdown": "In union-find, pointing the nodes a `find` walks over closer to the root on the way up, so later finds take fewer steps."
+    },
+    "shortest path": {
+      "aliases": ["shortest paths"],
+      "markdown": "A path between two nodes with the least total weight, or the fewest edges when the edges have no weights."
+    },
+    "call stack": {
+      "aliases": ["recursion depth"],
+      "markdown": "The function calls still open, one frame each. Every recursive call adds a frame, so a very deep recursion runs out of room (Python stops at about 1,000)."
+    },
+    "recurrence": {
+      "aliases": ["recurrences"],
+      "markdown": "The rule that gives a subproblem's answer from smaller ones. In Word Break: `ok[i]` is true if some `ok[j]` is true and `s[j:i]` is a word."
+    },
+    "pruning": {
+      "aliases": ["prune", "pruned"],
+      "markdown": "Giving up on a branch of a search as soon as it is clear that it cannot lead to a valid, or better, answer."
+    },
+    "lost update": {
+      "aliases": ["lost updates"],
+      "markdown": "Two threads read the same value and both write back their own result: one write overwrites the other, as when two requests spend the same last token."
+    },
+    "lock contention": {
+      "aliases": ["contention"],
+      "markdown": "Threads waiting for a lock another thread holds. Less of it: hold the lock briefly, or split it (one per user, or per shard)."
+    },
+    "lock ordering": {
+      "aliases": ["lock order"],
+      "markdown": "Every thread takes its locks in one agreed order, such as from the root of a tree down, so no circle of waiting can form."
+    },
+    "compare-and-set": {
+      "aliases": ["conditional write", "conditional update"],
+      "markdown": "A write that happens only if the value is still the one that was read: `UPDATE seats SET status = 'held' WHERE id = 7 AND status = 'free'`. If no row changed, someone else was faster."
+    },
+    "level order": {
+      "aliases": ["level-order"],
+      "markdown": "Visiting a tree level by level, left to right: a BFS from the root, with a queue."
+    },
+    "running maximum": {
+      "aliases": ["running minimum", "running max", "running min"],
+      "markdown": "The largest (or smallest) value met so far, kept up to date in $O(1)$ a step, so no step has to look back over the earlier values."
+    },
+    "monotone": {
+      "aliases": ["monotonic test"],
+      "markdown": "Changing its answer at most once: if a limit of $x$ is enough, so is every larger one. The switch from no to yes can then be found by binary search."
+    },
+    "cache stampede": {
+      "aliases": ["stampede", "stampedes", "thundering herd"],
+      "markdown": "Many requests missing the cache at the same moment, as when a popular key expires, and all going to the database. Fixes: let one request rebuild the value while the others wait, or spread the expiry times."
+    },
+    "dead letter": {
+      "aliases": ["dead letters", "dead-letter queue"],
+      "markdown": "A message that still fails after its last retry, moved to a queue of its own so that it neither blocks the others nor is lost."
+    },
+    "acknowledgement": {
+      "aliases": ["acknowledgements", "acknowledged"],
+      "markdown": "The receiver's reply that a message arrived. Without one the sender sends it again, so a message can come twice and the receiver must be able to tell."
+    },
+    "scatter-gather": {
+      "aliases": ["scatter and gather"],
+      "markdown": "Sending one query to every shard at once and merging their answers. It is as slow as the slowest shard."
+    },
+    "grounding check": {
+      "aliases": ["grounding checks", "groundedness"],
+      "markdown": "Checking that each claim in a generated answer is backed by the passages it was given."
     }
   },
   "knowledgeGraph": {
@@ -1138,6 +1214,380 @@
         "glossary": "monotonic stack",
         "refs": [
           {"scene": 12, "label": "Trapping Rain Water"}
+        ]
+      },
+      {
+        "id": "dsa.adjacency-list",
+        "label": "Adjacency List",
+        "category": "data-structure",
+        "glossary": "adjacency list",
+        "refs": [
+          {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
+          {"scene": 3, "step": 2, "label": "Course Schedule: The DFS solution"}
+        ]
+      },
+      {
+        "id": "dsa.connected-components",
+        "label": "Connected Components",
+        "category": "problem",
+        "glossary": "connected component",
+        "refs": [
+          {"scene": 13, "step": 0, "label": "Number of Islands: The problem"},
+          {"scene": 13, "step": 4, "label": "Number of Islands: Follow-up: islands that appear one by one"}
+        ]
+      },
+      {
+        "id": "dsa.path-compression",
+        "label": "Path Compression",
+        "category": "technique",
+        "glossary": "path compression",
+        "refs": [
+          {"scene": 13, "step": 4, "label": "Number of Islands: Follow-up: islands that appear one by one"}
+        ]
+      },
+      {
+        "id": "dsa.grid-traversal",
+        "label": "Grid Traversal",
+        "category": "technique",
+        "refs": [
+          {"scene": 13, "step": 3, "label": "Number of Islands: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.shortest-path",
+        "label": "Shortest Path",
+        "category": "problem",
+        "glossary": "shortest path",
+        "refs": [
+          {"scene": 5, "step": 3, "label": "Word Ladder: The optimal solution"},
+          {"scene": 16, "step": 0, "label": "Safest route (Dijkstra): The problem"}
+        ]
+      },
+      {
+        "id": "dsa.tree-traversal",
+        "label": "Tree Traversal",
+        "category": "technique",
+        "refs": [
+          {"scene": 6, "step": 1, "label": "Serialize a tree: Brute force first"}
+        ]
+      },
+      {
+        "id": "dsa.call-stack",
+        "label": "Call Stack",
+        "category": "data-structure",
+        "glossary": "call stack",
+        "refs": [
+          {"scene": 6, "step": 5, "label": "Serialize a tree: Follow-up: level order"},
+          {"scene": 13, "step": 3, "label": "Number of Islands: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.recurrence",
+        "label": "Recurrence",
+        "category": "concept",
+        "glossary": "recurrence",
+        "refs": [
+          {"scene": 7, "step": 3, "label": "Word Break: The insight"},
+          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"},
+          {"scene": 14, "step": 2, "label": "Split Array Largest Sum: The DP the interviewer asks for first"}
+        ]
+      },
+      {
+        "id": "dsa.pruning",
+        "label": "Pruning",
+        "category": "technique",
+        "glossary": "pruning",
+        "refs": [
+          {"scene": 20, "step": 3, "label": "Meta AI coding round: The optimization stage"}
+        ]
+      },
+      {
+        "id": "dsa.hash-map-lookup",
+        "label": "Remember What You Have Seen",
+        "category": "technique",
+        "refs": [
+          {"scene": 11, "step": 3, "label": "Subarray Sum = K: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.bracket-repair",
+        "label": "Bracket Repair",
+        "category": "problem",
+        "refs": [
+          {"scene": 18, "step": 1, "label": "Calculator and stacks: Minimum Remove to Make Valid Parentheses"}
+        ]
+      },
+      {
+        "id": "cs.lost-update",
+        "label": "Lost Update",
+        "category": "problem",
+        "glossary": "lost update",
+        "refs": [
+          {"scene": 4, "step": 10, "label": "Rate limiter: What goes wrong: a race"}
+        ]
+      },
+      {
+        "id": "cs.lock-contention",
+        "label": "Lock Contention",
+        "category": "analysis",
+        "glossary": "lock contention",
+        "refs": [
+          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"},
+          {"scene": 4, "step": 11, "label": "Rate limiter: Solution: one lock"}
+        ]
+      },
+      {
+        "id": "cs.lock-ordering",
+        "label": "Lock Ordering",
+        "category": "technique",
+        "glossary": "lock ordering",
+        "refs": [
+          {"scene": 15, "step": 4, "label": "In-memory file system: Follow-up: concurrent clients"}
+        ]
+      },
+      {
+        "id": "db.row-lock",
+        "label": "Row Lock",
+        "category": "concept",
+        "glossary": "row lock",
+        "refs": [
+          {"scene": 22, "step": 3, "label": "Ticket booking: Deep dive: holding a seat"}
+        ]
+      },
+      {
+        "id": "db.compare-and-set",
+        "label": "Compare-and-Set",
+        "category": "technique",
+        "glossary": "compare-and-set",
+        "refs": [
+          {"scene": 22, "step": 3, "label": "Ticket booking: Deep dive: holding a seat"}
+        ]
+      },
+      {
+        "id": "sysd.http-429",
+        "label": "HTTP 429 Too Many Requests",
+        "category": "concept",
+        "glossary": "429",
+        "refs": [
+          {"scene": 4, "step": 0, "label": "Rate limiter: The problem"}
+        ]
+      },
+      {
+        "id": "sysd.window-edge-burst",
+        "label": "Burst Across a Window Edge",
+        "category": "problem",
+        "refs": [
+          {"scene": 4, "step": 1, "label": "Rate limiter: First idea: a fixed window"}
+        ]
+      },
+      {
+        "id": "sysd.accuracy-vs-memory",
+        "label": "Accuracy vs. Memory",
+        "category": "analysis",
+        "refs": [
+          {"scene": 4, "step": 8, "label": "Rate limiter: Which one to pick"}
+        ]
+      },
+      {
+        "id": "sysd.shared-store",
+        "label": "Shared Store",
+        "category": "concept",
+        "refs": [
+          {"scene": 4, "step": 13, "label": "Rate limiter: Solution: one atomic script"},
+          {"scene": 26, "step": 2, "label": "Distributed rate limiter: High-level design"}
+        ]
+      },
+      {
+        "id": "dsa.sorting",
+        "label": "Sorting",
+        "category": "technique",
+        "refs": [
+          {"scene": 9, "step": 2, "label": "Merge Intervals: The insight"},
+          {"scene": 9, "step": 3, "label": "Merge Intervals: The optimal solution"},
+          {"scene": 9, "step": 7, "label": "Merge Intervals: Keep as many as possible"},
+          {"scene": 10, "step": 1, "label": "Merge k Sorted Lists: Brute force first"}
+        ]
+      },
+      {
+        "id": "cs.space-complexity",
+        "label": "Space Complexity",
+        "category": "analysis",
+        "refs": [
+          {"scene": 4, "step": 3, "label": "Rate limiter: Stage 2: less memory, and bursts"},
+          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"},
+          {"scene": 10, "step": 4, "label": "Merge k Sorted Lists: The optimal solution"},
+          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.permutation",
+        "label": "Permutations",
+        "category": "concept",
+        "glossary": "permutation",
+        "refs": [
+          {"scene": 3, "step": 1, "label": "Course Schedule: Brute force first"}
+        ]
+      },
+      {
+        "id": "dsa.level-order",
+        "label": "Level-Order Traversal",
+        "category": "technique",
+        "glossary": "level order",
+        "refs": [
+          {"scene": 6, "step": 5, "label": "Serialize a tree: Follow-up: level order"}
+        ]
+      },
+      {
+        "id": "dsa.word-break-ii",
+        "label": "Word Break II (Every Sentence)",
+        "category": "problem",
+        "refs": [
+          {"scene": 7, "step": 7, "label": "Word Break: Follow-up: every sentence (Word Break II)"}
+        ]
+      },
+      {
+        "id": "dsa.running-extreme",
+        "label": "Running Maximum or Minimum",
+        "category": "technique",
+        "glossary": "running maximum",
+        "refs": [
+          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution"},
+          {"scene": 28, "step": 1, "label": "Skim or skip: Warm-up: Best Time to Buy and Sell Stock"}
+        ]
+      },
+      {
+        "id": "dsa.monotone-test",
+        "label": "Monotone Yes/No Test",
+        "category": "invariant",
+        "glossary": "monotone",
+        "refs": [
+          {"scene": 14, "step": 3, "label": "Split Array Largest Sum: The insight"}
+        ]
+      },
+      {
+        "id": "dsa.valid-palindrome-ii",
+        "label": "Valid Palindrome II",
+        "category": "problem",
+        "refs": [
+          {"scene": 18, "step": 2, "label": "Calculator and stacks: Valid Palindrome II"}
+        ]
+      },
+      {
+        "id": "dsa.buy-sell-stock",
+        "label": "Best Time to Buy and Sell Stock",
+        "category": "problem",
+        "refs": [
+          {"scene": 28, "step": 1, "label": "Skim or skip: Warm-up: Best Time to Buy and Sell Stock"}
+        ]
+      },
+      {
+        "id": "sysd.virtual-nodes",
+        "label": "Virtual Nodes",
+        "category": "technique",
+        "glossary": "virtual nodes",
+        "refs": [
+          {"scene": 21, "step": 3, "label": "Distributed cache: Deep dive: consistent hashing"}
+        ]
+      },
+      {
+        "id": "sysd.cache-stampede",
+        "label": "Cache Stampede",
+        "category": "problem",
+        "glossary": "cache stampede",
+        "refs": [
+          {"scene": 21, "step": 4, "label": "Distributed cache: Deep dive: eviction and expiry"}
+        ]
+      },
+      {
+        "id": "sysd.dead-letter-queue",
+        "label": "Dead-Letter Queue",
+        "category": "technique",
+        "glossary": "dead letter",
+        "refs": [
+          {"scene": 23, "step": 4, "label": "Feed and notifications: Deep dive: delivery and retries"}
+        ]
+      },
+      {
+        "id": "sysd.acknowledgement",
+        "label": "Acknowledgement and Redelivery",
+        "category": "technique",
+        "glossary": "acknowledgement",
+        "refs": [
+          {"scene": 24, "step": 3, "label": "Chat (WhatsApp): Deep dive: ordering and delivery"}
+        ]
+      },
+      {
+        "id": "sysd.heartbeat",
+        "label": "Heartbeat",
+        "category": "technique",
+        "glossary": "heartbeat",
+        "refs": [
+          {"scene": 24, "step": 4, "label": "Chat (WhatsApp): Deep dive: presence"}
+        ]
+      },
+      {
+        "id": "sysd.latency",
+        "label": "Latency",
+        "category": "analysis",
+        "glossary": "latency",
+        "refs": [
+          {"scene": 25, "step": 0, "label": "Typeahead + search: Requirements and scale"},
+          {"scene": 27, "step": 0, "label": "RAG assistant: Requirements and scale"}
+        ]
+      },
+      {
+        "id": "sysd.scatter-gather",
+        "label": "Scatter-Gather",
+        "category": "technique",
+        "glossary": "scatter-gather",
+        "refs": [
+          {"scene": 25, "step": 5, "label": "Typeahead + search: Deep dive: full search with an inverted index"}
+        ]
+      },
+      {
+        "id": "sysd.atomic-increment",
+        "label": "Atomic Increment (INCR)",
+        "category": "technique",
+        "glossary": "INCR",
+        "refs": [
+          {"scene": 26, "step": 3, "label": "Distributed rate limiter: Deep dive: atomic counting"}
+        ]
+      },
+      {
+        "id": "sysd.chunking",
+        "label": "Chunking",
+        "category": "technique",
+        "glossary": "chunking",
+        "refs": [
+          {"scene": 27, "step": 2, "label": "RAG assistant: High-level design"},
+          {"scene": 27, "step": 3, "label": "RAG assistant: Deep dive: retrieval"}
+        ]
+      },
+      {
+        "id": "sysd.reranking",
+        "label": "Reranking",
+        "category": "technique",
+        "glossary": "reranking",
+        "refs": [
+          {"scene": 27, "step": 3, "label": "RAG assistant: Deep dive: retrieval"}
+        ]
+      },
+      {
+        "id": "sysd.llm",
+        "label": "Large Language Model",
+        "category": "system",
+        "glossary": "LLM",
+        "refs": [
+          {"scene": 27, "step": 2, "label": "RAG assistant: High-level design"}
+        ]
+      },
+      {
+        "id": "sysd.grounding-check",
+        "label": "Grounding Check",
+        "category": "technique",
+        "glossary": "grounding check",
+        "refs": [
+          {"scene": 27, "step": 4, "label": "RAG assistant: Deep dive: evaluation"}
         ]
       },
       {
@@ -2124,7 +2574,80 @@
       {"source": "sysd.write-policy", "target": "sysd.distributed-cache", "type": "part-of"},
       {"source": "sysd.hot-key", "target": "sysd.consistent-hashing", "type": "related-to"},
       {"source": "dsa.top-k", "target": "dsa.min-heap", "type": "uses"},
-      {"source": "dsa.backtracking", "target": "dsa.dfs", "type": "related-to"}
+      {"source": "dsa.backtracking", "target": "dsa.dfs", "type": "related-to"},
+      {"source": "dsa.adjacency-list", "target": "dsa.dfs", "type": "prerequisite-of"},
+      {"source": "dsa.adjacency-list", "target": "dsa.bfs", "type": "prerequisite-of"},
+      {"source": "dsa.bfs", "target": "dsa.shortest-path", "type": "solves"},
+      {"source": "dsa.dijkstra", "target": "dsa.shortest-path", "type": "solves"},
+      {"source": "dsa.dfs", "target": "dsa.connected-components", "type": "solves"},
+      {"source": "dsa.union-find", "target": "dsa.connected-components", "type": "solves"},
+      {"source": "dsa.union-find", "target": "dsa.path-compression", "type": "uses"},
+      {"source": "dsa.flood-fill", "target": "dsa.grid-traversal", "type": "specializes"},
+      {"source": "dsa.grid-traversal", "target": "dsa.number-of-islands", "type": "solves"},
+      {"source": "dsa.grid-traversal", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.grid-traversal", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.tree-traversal", "target": "dsa.binary-tree", "type": "uses"},
+      {"source": "dsa.preorder", "target": "dsa.tree-traversal", "type": "part-of"},
+      {"source": "dsa.inorder", "target": "dsa.tree-traversal", "type": "part-of"},
+      {"source": "dsa.recursion", "target": "dsa.call-stack", "type": "uses"},
+      {"source": "dsa.call-stack", "target": "dsa.stack", "type": "specializes"},
+      {"source": "dsa.backtracking", "target": "dsa.pruning", "type": "uses"},
+      {"source": "dsa.dynamic-programming", "target": "dsa.recurrence", "type": "uses"},
+      {"source": "dsa.hash-map-lookup", "target": "dsa.subarray-sum-k", "type": "solves"},
+      {"source": "dsa.hash-map-lookup", "target": "dsa.hash-map", "type": "uses"},
+      {"source": "dsa.balanced-brackets", "target": "dsa.bracket-repair", "type": "prerequisite-of"},
+      {"source": "cs.lost-update", "target": "sysd.race-condition", "type": "specializes"},
+      {"source": "cs.mutex", "target": "cs.lock-contention", "type": "measured-by"},
+      {"source": "cs.lock-ordering", "target": "cs.deadlock", "type": "solves"},
+      {"source": "db.compare-and-set", "target": "cs.lost-update", "type": "solves"},
+      {"source": "sysd.http-429", "target": "sysd.rate-limiting", "type": "part-of"},
+      {"source": "sysd.window-edge-burst", "target": "sysd.fixed-window-counter", "type": "related-to"},
+      {"source": "sysd.sliding-window-log", "target": "sysd.window-edge-burst", "type": "solves"},
+      {"source": "sysd.sliding-window-counter", "target": "sysd.window-edge-burst", "type": "solves"},
+      {"source": "sysd.sliding-window-log", "target": "sysd.accuracy-vs-memory", "type": "analyzed-by"},
+      {"source": "sysd.sliding-window-counter", "target": "sysd.accuracy-vs-memory", "type": "analyzed-by"},
+      {"source": "sysd.race-condition", "target": "sysd.shared-store", "type": "related-to"},
+      {"source": "sysd.redis", "target": "sysd.shared-store", "type": "uses"},
+      {"source": "dsa.level-order", "target": "dsa.tree-traversal", "type": "part-of"},
+      {"source": "dsa.level-order", "target": "dsa.bfs", "type": "specializes"},
+      {"source": "dsa.serialize-tree", "target": "dsa.level-order", "type": "uses"},
+      {"source": "dsa.interval-merging", "target": "dsa.sorting", "type": "uses"},
+      {"source": "dsa.sweep-line", "target": "dsa.sorting", "type": "uses"},
+      {"source": "dsa.external-merge", "target": "dsa.sorting", "type": "specializes"},
+      {"source": "cs.space-complexity", "target": "cs.time-complexity", "type": "related-to"},
+      {"source": "sysd.accuracy-vs-memory", "target": "cs.space-complexity", "type": "related-to"},
+      {"source": "dsa.topological-sort", "target": "dsa.permutation", "type": "related-to"},
+      {"source": "dsa.word-break", "target": "dsa.word-break-ii", "type": "prerequisite-of"},
+      {"source": "dsa.memoization", "target": "dsa.word-break-ii", "type": "solves"},
+      {"source": "dsa.running-extreme", "target": "dsa.trapping-rain-water", "type": "solves"},
+      {"source": "dsa.running-extreme", "target": "dsa.buy-sell-stock", "type": "solves"},
+      {"source": "dsa.binary-search-on-answer", "target": "dsa.monotone-test", "type": "uses"},
+      {"source": "dsa.stack", "target": "dsa.bracket-repair", "type": "solves"},
+      {"source": "dsa.two-pointers", "target": "dsa.valid-palindrome-ii", "type": "solves"},
+      {"source": "sysd.reservation-hold", "target": "db.compare-and-set", "type": "uses"},
+      {"source": "sysd.reservation-hold", "target": "db.row-lock", "type": "uses"},
+      {"source": "db.row-lock", "target": "cs.lost-update", "type": "solves"},
+      {"source": "sysd.virtual-nodes", "target": "sysd.consistent-hashing", "type": "part-of"},
+      {"source": "sysd.cache-stampede", "target": "sysd.key-expiry", "type": "related-to"},
+      {"source": "sysd.cache-stampede", "target": "sysd.hot-key", "type": "related-to"},
+      {"source": "sysd.distributed-cache", "target": "sysd.cache-stampede", "type": "related-to"},
+      {"source": "sysd.dead-letter-queue", "target": "sysd.message-queue", "type": "part-of"},
+      {"source": "sysd.dead-letter-queue", "target": "sysd.retry", "type": "related-to"},
+      {"source": "sysd.acknowledgement", "target": "sysd.message-queue", "type": "part-of"},
+      {"source": "sysd.chat-system", "target": "sysd.acknowledgement", "type": "uses"},
+      {"source": "sysd.acknowledgement", "target": "sysd.idempotency", "type": "related-to"},
+      {"source": "sysd.presence", "target": "sysd.heartbeat", "type": "uses"},
+      {"source": "sysd.typeahead", "target": "sysd.latency", "type": "measured-by"},
+      {"source": "sysd.rag", "target": "sysd.latency", "type": "measured-by"},
+      {"source": "sysd.scatter-gather", "target": "sysd.sharding", "type": "uses"},
+      {"source": "sysd.atomic-increment", "target": "sysd.atomic-operation", "type": "specializes"},
+      {"source": "sysd.atomic-increment", "target": "sysd.redis", "type": "part-of"},
+      {"source": "sysd.fixed-window-counter", "target": "sysd.atomic-increment", "type": "uses"},
+      {"source": "sysd.chunking", "target": "sysd.rag", "type": "part-of"},
+      {"source": "sysd.reranking", "target": "sysd.rag", "type": "part-of"},
+      {"source": "sysd.hybrid-search", "target": "sysd.reranking", "type": "prerequisite-of"},
+      {"source": "sysd.rag", "target": "sysd.llm", "type": "uses"},
+      {"source": "sysd.grounding-check", "target": "sysd.rag", "type": "part-of"}
     ]
   },
   "codeFiles": [
