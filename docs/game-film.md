@@ -18,7 +18,7 @@ the start and a list of events, each with its time in ms:
 | `away` | time on another tab, on another block, or five minutes with nothing happening; not part of the film's time |
 
 The film goes on until the learner stops it, also after the code is complete, a Reset or a reload (then if the code is
-still as they left it). Going to other code stops the recording, and a playing film: what was recorded so far is kept with the code it is of. While recording, the tab has a red dot and the
+still as they left it). Once the code is complete, typed by the learner or by the AI (*Write it all*), the coach offers to stop and go over it. Going to other code stops the recording, and a playing film: what was recorded so far is kept with the code it is of. While recording, the tab has a red dot and the
 status bar a badge: pointing at it tells how the recording stands, a click opens the film panel, and its dot or × stops.
 Stopped, the film is shown at once, ready to play or review; turned on again, the next edit starts a new one. What is said to
 the Live Voice is not recorded.

@@ -3898,6 +3898,8 @@ export function setupCodePractice(): void {
             handBack(run, blockKey, exactBefore, assistedBefore, ended);
             endRecording();
             turnsOpen--;
+            // The assistant wrote the code to its end: complete for the film too, whoever typed it.
+            if (ended && key === blockKey && (scope === 'all' || (assistedCount() > assistedBefore && !!(shownScore ?? score)?.typedAll))) finishFilm();
             if (scope === 'quiz' && quizAsking) { quizAsking = false;modesChanged(); }
             // The question that paused Code it is answered: the derivation carries on from the step it was on.
             if (scope === 'ask' && resumeAfter) { if (ended && key === blockKey) window.setTimeout(resumeCodeIt, 900);else resumeAfter = null; }
@@ -4419,12 +4421,13 @@ export function setupCodePractice(): void {
         return saved;
     }
     /** The code is complete. The film goes on until the learner stops it: they may still talk it over, or start again. */
+    let stopOffer = 0;
     function finishFilm() {
         const now = recorder;
         if (!now) return;
         now.act('The code is complete');now.film.done = true;saveFilmSoon();
         if (soloOn()) return;   // only the live voice takes part
-        window.setTimeout(() => {   // once the coach has had its last word
+        clearTimeout(stopOffer);stopOffer = window.setTimeout(() => {   // once the coach has had its last word; one offer, however it was completed
             if (recorder !== now) return;
             const body = el('div', 'cp-assist cp-assist-close'), go = el('button', 'cp-help-btn');
             body.textContent = 'The code is complete, and your game film is still recording. ';

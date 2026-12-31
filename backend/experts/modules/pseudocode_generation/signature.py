@@ -116,6 +116,10 @@ THE PROOF TEXT CONVENTION (plain English, one line at a time, as pseudocode is l
 
 - The first lines say what is proved and how: `Claim: keeping the interval that ends first keeps as many as possible`,
   then `Proof by exchange:`. Everything after them is indented under that line with four spaces.
+- Between the claim and `Proof by …:`, a line `Where:` with every variable the text uses listed under it, indented, one per line: `f1 is the time
+  at which f ends`. Say what it stands for, what kind of thing it is, and its unit or range where that matters. Names a later
+  step brings in are listed too, and are still introduced there (`Let f be …`). Check the finished text against the list: every
+  symbol in it, up to the last line, is there (counts and totals such as `kept_best` too). A proof with no variables has no `Where:`.
 - One thing per line: a line supposes, names, claims, or concludes. Its reason follows on the same line after `because`, or
   on the next line, indented once more, starting with `because`.
 - Familiar openings: `Suppose …`, `Let f be …`, `Take any …`, `Case 1, x is even:`, `So …`, `Therefore …`,
@@ -139,7 +143,7 @@ class ProofTextSig(dspy.Signature):
     SECTIONS. `sections` lists the proof's parts (an id, a title, its lines in `source`): the goal, then each step. The
     text has exactly the same sections, in the same order: each id once, none renamed, none left out, none added. Mark
     them in the text itself: a line `@section <id>` (alone on its line) right above the first line of that section; the
-    section runs to the next marker or the end. The lines under a marker say what that step says, and only that. Start
+    section runs to the next marker or the end. The lines under a marker say what that step says, and only that; the list of variables goes under the goal's. Start
     with the first section's marker.
 
     ANNOTATIONS. Write hover notes for the text (`pseudocode_annotations`), as a good textbook margin explains it: what
@@ -161,7 +165,7 @@ class ProofTextSig(dspy.Signature):
     context: str = dspy.InputField(desc="where it is taught (the lesson); may be empty")
     feedback: str = dspy.InputField(desc="problems found in an earlier attempt, one per line, with that attempt; `none` on the first try")
 
-    plan: str = dspy.OutputField(desc="the argument in a few lines, and what each step becomes")
+    plan: str = dspy.OutputField(desc="the argument in a few lines, what each step becomes, and every variable with its meaning")
     pseudocode: str = dspy.OutputField(desc="the proof text, by the convention, with a `@section <id>` line above each section; no fences, no line numbers")
     pseudocode_annotations: str = dspy.OutputField(desc="the text's hover notes, one per line in the forms above, quoting the text")
 

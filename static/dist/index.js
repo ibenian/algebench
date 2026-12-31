@@ -79429,6 +79429,7 @@ function setupCodePractice() {
 			handBack(run, blockKey, exactBefore, assistedBefore, ended);
 			endRecording();
 			turnsOpen--;
+			if (ended && key === blockKey && (scope === "all" || assistedCount() > assistedBefore && !!(shownScore ?? score)?.typedAll)) finishFilm();
 			if (scope === "quiz" && quizAsking) {
 				quizAsking = false;
 				modesChanged();
@@ -80228,6 +80229,7 @@ function setupCodePractice() {
 		return saved;
 	}
 	/** The code is complete. The film goes on until the learner stops it: they may still talk it over, or start again. */
+	let stopOffer = 0;
 	function finishFilm() {
 		const now = recorder;
 		if (!now) return;
@@ -80235,7 +80237,8 @@ function setupCodePractice() {
 		now.film.done = true;
 		saveFilmSoon();
 		if (soloOn()) return;
-		window.setTimeout(() => {
+		clearTimeout(stopOffer);
+		stopOffer = window.setTimeout(() => {
 			if (recorder !== now) return;
 			const body = el("div", "cp-assist cp-assist-close"), go = el("button", "cp-help-btn");
 			body.textContent = "The code is complete, and your game film is still recording. ";

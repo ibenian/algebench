@@ -250,6 +250,7 @@ def test_a_proof_has_its_own_writer_with_the_same_fields():
     from backend.experts.modules.pseudocode_generation import intent
     from backend.experts.modules.pseudocode_generation.signature import ProofTextRewriteSig, ProofTextSig, PseudocodeGenerationSig
     assert tuple(ProofTextSig.input_fields) == INPUT_FIELDS and tuple(ProofTextSig.output_fields) == tuple(PseudocodeGenerationSig.output_fields)
+    assert "`Where:`" in ProofTextSig.instructions
     assert "no LaTeX" in ProofTextSig.instructions and ProofTextRewriteSig.instructions.startswith(ProofTextSig.instructions)
     assert intent._writer(proof=True).predict.signature.instructions == ProofTextSig.instructions
 

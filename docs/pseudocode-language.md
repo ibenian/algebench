@@ -341,6 +341,10 @@ have them too. `src/proof-text.ts` holds what is particular to it; the rest is p
 
 ```
 Claim: keeping the interval that ends first keeps as many as possible
+Where:
+    f is the interval that ends first of all
+    f1 is the time at which f ends
+    o1 is the time at which the first interval of a best answer ends
 Proof by exchange:
     Let f be the interval that ends first of all, with end time f1
     f1 ≤ o1 because f ends first among all intervals
@@ -348,6 +352,7 @@ Proof by exchange:
     So the rule keeps as many intervals as any best answer ∎
 ```
 
+- **`Where:`** lists every variable and what it stands for. It is there to read: typing along, it is not asked for.
 - **In a lesson** it is a `codeFiles` entry with `proof` (the proof's id), `language: "proof"` and a `….proof` path. Its `sections` have the
   ids of the proof's steps, and `proof-goal` for the goal; `annotations` work as in any code file. The Code panel uses it as it is.
 - **Without one**, *Proof text* on the proof's goal (or the small button on a step) offers *Generate Proof Text*: the `pseudocode_generation`
