@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    conceptAtPlace, conceptForGlossaryKey, conceptsTaughtAt, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, relationId, relationInfo, type ConceptData,
+    conceptAtPlace, conceptForGlossaryKey, conceptSearchText, conceptsTaughtAt, createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph, relationId, relationInfo, type ConceptData,
 } from '/graph-explorer/knowledge-model.js';
+import { GraphViewModel } from '/graph-explorer/view-model.js';
 
 const LESSON = { lessonId: 'draft/demo', lessonTitle: 'Demo', draft: true };
 
@@ -208,6 +209,45 @@ test('conceptAtPlace: exact step, else nearest earlier step, else the scene; tie
     assert.equal(at(1, 3), 'b');
     assert.equal(at(2, 0), null, 'nothing references this scene');
     assert.equal(conceptAtPlace(p.concepts, 'other-lesson', 0, 1), null, 'only this lesson\'s refs count');
+});
+
+test('search finds a concept by its other names, a function with or without its underscores', () => {
+    const p = parseLessonKnowledgeGraph({ concepts: [
+        { id: 'keep', label: 'Non-overlapping Intervals', aliases: ['erase_overlaps', 'LC 435', 7] }] }, LESSON);
+    const data = p.concepts[0]!.data;
+    assert.deepEqual(data.aliases, ['erase_overlaps', 'LC 435']);
+    for (const q of ['erase_over', 'erase overlaps', 'lc 435']) assert.ok(conceptSearchText('keep', data).includes(q), q);
+});
+
+test('search finds a concept by the title of a step that teaches it, the main one there ranked first', () => {
+    const kg = createKnowledgeGraph();
+    const title = 'Merge Intervals: Keep as many as possible';
+    mergeIntoGraph(kg, parseLessonKnowledgeGraph({ concepts: [
+        { id: 'a-greedy', label: 'Greedy', refs: [{ scene: 0, step: 1, label: title }] },
+        { id: 'keep', label: 'Non-overlapping', refs: [{ scene: 0, step: 1, label: title, main: true }] },
+        { id: 'merge', label: 'Merge Intervals' }, { id: 'other', label: 'Other' }] }, LESSON));
+    const vm = new GraphViewModel(kg, { graphType: 'knowledge', contextId: 'x', searchText: (n) => conceptSearchText(n.id, n.data) });
+    assert.deepEqual(vm.search('as many as'), ['keep', 'a-greedy']);
+    assert.deepEqual(vm.search('merge intervals'), ['merge', 'keep', 'a-greedy'], 'a name before a title');
+});
+
+test('a ref marked main leads its place: the concept shown there, and the first counted', () => {
+    const p = parseLessonKnowledgeGraph({
+        focus: 'greedy',
+        concepts: [
+            { id: 'greedy', label: 'Greedy', refs: [{ scene: 0 }, { scene: 0, step: 1 }] },
+            { id: 'merge', label: 'Merge Intervals', category: 'problem', refs: [{ scene: 0, main: true }] },
+            { id: 'free', label: 'Free Time', category: 'problem', refs: [{ scene: 0 }, { scene: 0, step: 2 }] },
+            { id: 'keep', label: 'Non-overlapping', category: 'problem', refs: [{ scene: 0 }, { scene: 0, step: 1, main: true }] },
+        ],
+    }, LESSON);
+    const at = (step: number) => conceptAtPlace(p.concepts, LESSON.lessonId, 0, step, p.mainConcept);
+    assert.equal(at(1), 'keep');
+    assert.equal(at(3), 'free', 'a nearer step still wins over a main one further back');
+    assert.equal(at(-1), 'merge');
+    const taught = (step: number) => conceptsTaughtAt(p.concepts, LESSON.lessonId, 0, step);
+    assert.deepEqual(taught(1), ['keep', 'greedy'], 'its own problem, and none of the scene\'s others');
+    assert.deepEqual(taught(0), ['merge'], 'only the scene\'s main problem');
 });
 
 test('demo lesson: navigation maps scenes/steps to the concept being taught', () => {

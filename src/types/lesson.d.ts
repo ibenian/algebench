@@ -2791,6 +2791,12 @@ export interface KnowledgeConcept {
    */
   category?: string;
   /**
+   * Other names of the concept, shown in its details and found by the graph's search, such as the function that solves a problem ("erase_overlaps") or its LeetCode number.
+   *
+   * @maxItems 24
+   */
+  aliases?: string[];
+  /**
    * Short markdown definition (KaTeX allowed). Overrides the linked glossary entry.
    */
   definition?: string;
@@ -2813,6 +2819,10 @@ export interface KnowledgePlaceRef {
    * Short label for the navigation button.
    */
   label?: string;
+  /**
+   * This place is mainly about this concept: the graph shows it there, ahead of the others that point at the same place. One per place.
+   */
+  main?: boolean;
 }
 /**
  * A directed relation read as "source <type> target".

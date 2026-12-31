@@ -558,7 +558,7 @@
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
           {"scene": 11, "label": "Subarray Sum Equals K"},
           {"scene": 15, "label": "In-memory File System"},
-          {"scene": 1, "step": 2, "label": "LRU Cache: The insight"},
+          {"scene": 1, "step": 2, "label": "LRU Cache: The insight", "main": true},
           {"scene": 8, "step": 8, "label": "Sliding window: Follow-up: at most k distinct letters"}
         ]
       },
@@ -589,8 +589,10 @@
         "label": "Course Schedule",
         "category": "problem",
         "glossary": "course schedule",
+        "aliases": ["find_order", "can_finish", "find_order_dfs", "LC 207", "LC 210"],
         "refs": [
-          {"scene": 3, "label": "Course Schedule (topological sort)"}
+          {"scene": 3, "label": "Course Schedule (topological sort)", "main": true},
+          {"scene": 3, "step": 0, "label": "Course Schedule: The problem", "main": true}
         ]
       },
       {
@@ -610,7 +612,7 @@
         "glossary": "Kahn's algorithm",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
+          {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution", "main": true},
           {"scene": 3, "step": 7, "label": "Course Schedule: Solution: a whole round at a time"}
         ]
       },
@@ -622,7 +624,7 @@
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
           {"scene": 3, "step": 5, "label": "Course Schedule: The optimal solution"},
-          {"scene": 3, "step": 4, "label": "Course Schedule: The insight"}
+          {"scene": 3, "step": 4, "label": "Course Schedule: The insight", "main": true}
         ]
       },
       {
@@ -700,7 +702,7 @@
         "glossary": "back edge",
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
-          {"scene": 3, "step": 3, "label": "Course Schedule: DFS meets a cycle"}
+          {"scene": 3, "step": 3, "label": "Course Schedule: DFS meets a cycle", "main": true}
         ]
       },
       {
@@ -709,8 +711,11 @@
         "category": "problem",
         "glossary": "rate limiter",
         "refs": [
-          {"scene": 4, "label": "Rate limiter (coding and design)"},
-          {"scene": 26, "label": "Design a distributed rate limiter"}
+          {"scene": 4, "label": "Rate limiter (coding and design)", "main": true},
+          {"scene": 26, "label": "Design a distributed rate limiter", "main": true},
+          {"scene": 4, "step": 0, "label": "Rate limiter: The problem", "main": true},
+          {"scene": 4, "step": 3, "label": "Rate limiter: Stage 2: less memory, and bursts", "main": true},
+          {"scene": 26, "step": 2, "label": "Distributed rate limiter: High-level design", "main": true}
         ]
       },
       {
@@ -720,7 +725,7 @@
         "glossary": "sliding window log",
         "refs": [
           {"scene": 4, "label": "Rate limiter (coding and design)"},
-          {"scene": 4, "step": 2, "label": "Rate limiter: Stage 1: sliding window log"}
+          {"scene": 4, "step": 2, "label": "Rate limiter: Stage 1: sliding window log", "main": true}
         ]
       },
       {
@@ -730,7 +735,7 @@
         "glossary": "fixed window",
         "refs": [
           {"scene": 4, "label": "Rate limiter (coding and design)"},
-          {"scene": 4, "step": 1, "label": "Rate limiter: First idea: a fixed window"}
+          {"scene": 4, "step": 1, "label": "Rate limiter: First idea: a fixed window", "main": true}
         ]
       },
       {
@@ -741,7 +746,7 @@
         "refs": [
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 26, "label": "Design a distributed rate limiter"},
-          {"scene": 4, "step": 4, "label": "Rate limiter: Solution: token bucket"},
+          {"scene": 4, "step": 4, "label": "Rate limiter: Solution: token bucket", "main": true},
           {"scene": 4, "step": 5, "label": "Rate limiter: Variation: GCRA, one number"},
           {"scene": 4, "step": 13, "label": "Rate limiter: Solution: one atomic script"}
         ]
@@ -753,7 +758,7 @@
         "glossary": "GCRA",
         "refs": [
           {"scene": 4, "label": "Rate limiter (coding and design)"},
-          {"scene": 4, "step": 5, "label": "Rate limiter: Variation: GCRA, one number"}
+          {"scene": 4, "step": 5, "label": "Rate limiter: Variation: GCRA, one number", "main": true}
         ]
       },
       {
@@ -773,7 +778,7 @@
         "glossary": "sliding window counter",
         "refs": [
           {"scene": 4, "label": "Rate limiter (coding and design)"},
-          {"scene": 4, "step": 7, "label": "Rate limiter: Solution: sliding window counter"}
+          {"scene": 4, "step": 7, "label": "Rate limiter: Solution: sliding window counter", "main": true}
         ]
       },
       {
@@ -785,7 +790,7 @@
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 22, "label": "Design a ticket booking system"},
           {"scene": 26, "label": "Design a distributed rate limiter"},
-          {"scene": 4, "step": 13, "label": "Rate limiter: Solution: one atomic script"}
+          {"scene": 4, "step": 13, "label": "Rate limiter: Solution: one atomic script", "main": true}
         ]
       },
       {
@@ -797,7 +802,7 @@
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 22, "label": "Design a ticket booking system"},
           {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"},
-          {"scene": 4, "step": 10, "label": "Rate limiter: What goes wrong: a race"}
+          {"scene": 4, "step": 10, "label": "Rate limiter: What goes wrong: a race", "main": true}
         ]
       },
       {
@@ -834,7 +839,8 @@
           {"scene": 13, "label": "Number of Islands"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
           {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure"},
-          {"scene": 6, "step": 5, "label": "Serialize a tree: Follow-up: level order"}
+          {"scene": 6, "step": 5, "label": "Serialize a tree: Follow-up: level order", "main": true},
+          {"scene": 5, "step": 3, "label": "Word Ladder: The optimal solution"}
         ]
       },
       {
@@ -853,7 +859,7 @@
         "glossary": "preorder",
         "refs": [
           {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
-          {"scene": 6, "step": 1, "label": "Serialize a tree: Brute force first"},
+          {"scene": 6, "step": 1, "label": "Serialize a tree: Brute force first", "main": true},
           {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution"}
         ]
       },
@@ -876,7 +882,7 @@
           {"scene": 7, "label": "Word Break"},
           {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution"},
           {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"},
-          {"scene": 7, "step": 1, "label": "Word Break: Brute force first"}
+          {"scene": 7, "step": 1, "label": "Word Break: Brute force first", "main": true}
         ]
       },
       {
@@ -887,8 +893,9 @@
         "refs": [
           {"scene": 7, "label": "Word Break"},
           {"scene": 14, "label": "Split Array Largest Sum"},
-          {"scene": 7, "step": 3, "label": "Word Break: The insight"},
-          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"}
+          {"scene": 7, "step": 3, "label": "Word Break: The insight", "main": true},
+          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"},
+          {"scene": 14, "step": 2, "label": "Split Array Largest Sum: The DP the interviewer asks for first", "main": true}
         ]
       },
       {
@@ -898,7 +905,7 @@
         "glossary": "memoization",
         "refs": [
           {"scene": 7, "label": "Word Break"},
-          {"scene": 7, "step": 2, "label": "Word Break: Remember each suffix"},
+          {"scene": 7, "step": 2, "label": "Word Break: Remember each suffix", "main": true},
           {"scene": 7, "step": 7, "label": "Word Break: Follow-up: every sentence (Word Break II)"}
         ]
       },
@@ -906,9 +913,11 @@
         "id": "dsa.longest-substring-without-repeats",
         "label": "Longest Substring Without Repeating Characters",
         "category": "problem",
+        "definition": "Given a string, find the length of its longest unbroken piece in which no character comes twice.",
+        "aliases": ["longest_unique", "LC 3"],
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 5, "label": "Sliding window: The longest window: no repeats"}
+          {"scene": 8, "step": 5, "label": "Sliding window: The longest window: no repeats", "main": true}
         ]
       },
       {
@@ -918,7 +927,7 @@
         "glossary": "sliding window",
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 2, "label": "Sliding window: The insight"},
+          {"scene": 8, "step": 2, "label": "Sliding window: The insight", "main": true},
           {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"},
           {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"},
           {"scene": 8, "step": 5, "label": "Sliding window: The longest window: no repeats"}
@@ -929,9 +938,10 @@
         "label": "Merge Intervals",
         "category": "problem",
         "glossary": "merge intervals",
+        "aliases": ["merge", "merge_brute", "LC 56"],
         "refs": [
-          {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 3, "label": "Merge Intervals: The optimal solution"}
+          {"scene": 9, "label": "Merge Intervals (and meeting rooms)", "main": true},
+          {"scene": 9, "step": 3, "label": "Merge Intervals: The optimal solution", "main": true}
         ]
       },
       {
@@ -941,8 +951,8 @@
         "glossary": "overlap test",
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 1, "label": "Merge Intervals: Brute force first"},
-          {"scene": 9, "step": 2, "label": "Merge Intervals: The insight"},
+          {"scene": 9, "step": 1, "label": "Merge Intervals: Brute force first", "main": true},
+          {"scene": 9, "step": 2, "label": "Merge Intervals: The insight", "main": true},
           {"scene": 9, "step": 3, "label": "Merge Intervals: The optimal solution"}
         ]
       },
@@ -956,7 +966,7 @@
           {"scene": 10, "label": "Merge k Sorted Lists"},
           {"scene": 16, "label": "Shortest route avoiding dangerous stops"},
           {"scene": 9, "step": 8, "label": "Merge Intervals: Follow-up: rooms needed at once"},
-          {"scene": 10, "step": 3, "label": "Merge k Sorted Lists: The insight"},
+          {"scene": 10, "step": 3, "label": "Merge k Sorted Lists: The insight", "main": true},
           {"scene": 10, "step": 4, "label": "Merge k Sorted Lists: The optimal solution"},
           {"scene": 10, "step": 6, "label": "Merge k Sorted Lists: Follow-up: too big for memory"}
         ]
@@ -965,8 +975,11 @@
         "id": "dsa.subarray-sum-k",
         "label": "Subarray Sum Equals K",
         "category": "problem",
+        "definition": "Given a list of whole numbers and a target `k`, count the unbroken pieces of the list that add up to exactly `k`. The numbers can be negative.",
+        "aliases": ["LC 560"],
         "refs": [
-          {"scene": 11, "label": "Subarray Sum Equals K"}
+          {"scene": 11, "label": "Subarray Sum Equals K", "main": true},
+          {"scene": 11, "step": 3, "label": "Subarray Sum = K: The optimal solution", "main": true}
         ]
       },
       {
@@ -977,15 +990,19 @@
         "refs": [
           {"scene": 11, "label": "Subarray Sum Equals K"},
           {"scene": 12, "label": "Trapping Rain Water"},
-          {"scene": 19, "label": "Accounts Merge and Product of Array Except Self"}
+          {"scene": 19, "label": "Accounts Merge and Product of Array Except Self"},
+          {"scene": 11, "step": 3, "label": "Subarray Sum = K: The optimal solution"}
         ]
       },
       {
         "id": "dsa.trapping-rain-water",
         "label": "Trapping Rain Water",
         "category": "problem",
+        "definition": "Given the heights of bars that stand side by side, find how much rain water stays between them.",
+        "aliases": ["LC 42"],
         "refs": [
-          {"scene": 12, "label": "Trapping Rain Water"}
+          {"scene": 12, "label": "Trapping Rain Water", "main": true},
+          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution", "main": true}
         ]
       },
       {
@@ -1002,15 +1019,20 @@
           {"scene": 8, "step": 2, "label": "Sliding window: The insight"},
           {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"},
           {"scene": 9, "step": 6, "label": "Merge Intervals: What two lists share"},
-          {"scene": 10, "step": 2, "label": "Merge k Sorted Lists: Merge one list at a time"}
+          {"scene": 10, "step": 2, "label": "Merge k Sorted Lists: Merge one list at a time"},
+          {"scene": 12, "step": 3, "label": "Trapping Rain Water: The optimal solution"}
         ]
       },
       {
         "id": "dsa.number-of-islands",
         "label": "Number of Islands",
         "category": "problem",
+        "definition": "Given a grid of land and water, count the islands. Land cells joined up, down, left or right belong to one island; corners do not join.",
+        "aliases": ["num_islands", "LC 200"],
         "refs": [
-          {"scene": 13, "label": "Number of Islands"}
+          {"scene": 13, "label": "Number of Islands", "main": true},
+          {"scene": 13, "step": 0, "label": "Number of Islands: The problem", "main": true},
+          {"scene": 13, "step": 3, "label": "Number of Islands: The optimal solution", "main": true}
         ]
       },
       {
@@ -1019,7 +1041,8 @@
         "category": "technique",
         "glossary": "flood fill",
         "refs": [
-          {"scene": 13, "label": "Number of Islands"}
+          {"scene": 13, "label": "Number of Islands"},
+          {"scene": 13, "step": 3, "label": "Number of Islands: The optimal solution"}
         ]
       },
       {
@@ -1030,7 +1053,7 @@
         "refs": [
           {"scene": 3, "label": "Course Schedule (topological sort)"},
           {"scene": 13, "label": "Number of Islands"},
-          {"scene": 3, "step": 2, "label": "Course Schedule: The DFS solution"},
+          {"scene": 3, "step": 2, "label": "Course Schedule: The DFS solution", "main": true},
           {"scene": 3, "step": 3, "label": "Course Schedule: DFS meets a cycle"}
         ]
       },
@@ -1063,7 +1086,7 @@
           {"scene": 7, "label": "Word Break"},
           {"scene": 15, "label": "In-memory File System"},
           {"scene": 25, "label": "Design typeahead and post search"},
-          {"scene": 7, "step": 6, "label": "Word Break: Follow-up: a trie for the dictionary"}
+          {"scene": 7, "step": 6, "label": "Word Break: Follow-up: a trie for the dictionary", "main": true}
         ]
       },
       {
@@ -1100,6 +1123,7 @@
         "id": "dsa.balanced-brackets",
         "label": "Balanced Brackets",
         "category": "problem",
+        "definition": "Given a string of brackets, say whether each one is closed by its own kind and in the right order.",
         "refs": [
           {"scene": 18, "label": "Meta's string and stack trio"}
         ]
@@ -1113,11 +1137,11 @@
           {"scene": 1, "label": "LRU Cache"},
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
           {"scene": 10, "label": "Merge k Sorted Lists"},
-          {"scene": 1, "step": 1, "label": "LRU Cache: Brute force first"},
-          {"scene": 3, "step": 1, "label": "Course Schedule: Brute force first"},
-          {"scene": 8, "step": 1, "label": "Sliding window: Brute force first"},
+          {"scene": 1, "step": 1, "label": "LRU Cache: Brute force first", "main": true},
+          {"scene": 3, "step": 1, "label": "Course Schedule: Brute force first", "main": true},
+          {"scene": 8, "step": 1, "label": "Sliding window: Brute force first", "main": true},
           {"scene": 9, "step": 1, "label": "Merge Intervals: Brute force first"},
-          {"scene": 10, "step": 1, "label": "Merge k Sorted Lists: Brute force first"}
+          {"scene": 10, "step": 1, "label": "Merge k Sorted Lists: Brute force first", "main": true}
         ]
       },
       {
@@ -1127,7 +1151,7 @@
         "glossary": "deadlock",
         "refs": [
           {"scene": 15, "label": "In-memory File System"},
-          {"scene": 15, "step": 4, "label": "In-memory file system: Follow-up: concurrent clients"}
+          {"scene": 15, "step": 4, "label": "In-memory file system: Follow-up: concurrent clients", "main": true}
         ]
       },
       {
@@ -1171,7 +1195,7 @@
           {"scene": 7, "label": "Word Break"},
           {"scene": 20, "label": "Meta's AI-assisted coding round"},
           {"scene": 7, "step": 7, "label": "Word Break: Follow-up: every sentence (Word Break II)"},
-          {"scene": 20, "step": 3, "label": "Meta AI coding round: The optimization stage"}
+          {"scene": 20, "step": 3, "label": "Meta AI coding round: The optimization stage", "main": true}
         ]
       },
       {
@@ -1313,8 +1337,9 @@
         "id": "dsa.bracket-repair",
         "label": "Bracket Repair",
         "category": "problem",
+        "definition": "Given a string with brackets that may not match, remove as few of them as possible so that the rest do.",
         "refs": [
-          {"scene": 18, "step": 1, "label": "Calculator and stacks: Minimum Remove to Make Valid Parentheses"}
+          {"scene": 18, "step": 1, "label": "Calculator and stacks: Minimum Remove to Make Valid Parentheses", "main": true}
         ]
       },
       {
@@ -1376,6 +1401,7 @@
         "id": "sysd.window-edge-burst",
         "label": "Burst Across a Window Edge",
         "category": "problem",
+        "definition": "A fixed window counts each window on its own. So a client can send its full limit just before a window ends and again just after: up to twice the limit in a short time.",
         "refs": [
           {"scene": 4, "step": 1, "label": "Rate limiter: First idea: a fixed window"}
         ]
@@ -1385,7 +1411,7 @@
         "label": "Accuracy vs. Memory",
         "category": "analysis",
         "refs": [
-          {"scene": 4, "step": 8, "label": "Rate limiter: Which one to pick"}
+          {"scene": 4, "step": 8, "label": "Rate limiter: Which one to pick", "main": true}
         ]
       },
       {
@@ -1395,6 +1421,66 @@
         "refs": [
           {"scene": 4, "step": 13, "label": "Rate limiter: Solution: one atomic script"},
           {"scene": 26, "step": 2, "label": "Distributed rate limiter: High-level design"}
+        ]
+      },
+      {
+        "id": "dsa.parallel-courses",
+        "label": "Rounds That Run in Parallel (Parallel Courses)",
+        "category": "problem",
+        "definition": "Given tasks and which ones each has to wait for, group them into as few rounds as possible, where the tasks of a round run at the same time. A cycle makes it impossible.",
+        "refs": [
+          {"scene": 3, "step": 6, "label": "Course Schedule: Follow-up: levels that run in parallel", "main": true},
+          {"scene": 3, "step": 7, "label": "Course Schedule: Solution: a whole round at a time", "main": true}
+        ]
+      },
+      {
+        "id": "dsa.downstream-failures",
+        "label": "What Fails Downstream",
+        "category": "problem",
+        "definition": "Given services and what each one needs, find every other service that fails when one goes down. A service fails when anything it needs has failed.",
+        "refs": [
+          {"scene": 3, "step": 8, "label": "Course Schedule: Follow-up: what fails downstream", "main": true},
+          {"scene": 3, "step": 9, "label": "Course Schedule: Solution: search from the failure", "main": true}
+        ]
+      },
+      {
+        "id": "dsa.serialize-bst",
+        "label": "Serialize and Deserialize a BST",
+        "category": "problem",
+        "definition": "Turn a binary search tree into a string and back, with a string as short as possible. The order of the values makes null markers unnecessary.",
+        "aliases": ["BSTCodec", "LC 449"],
+        "refs": [
+          {"scene": 6, "step": 6, "label": "Serialize a tree: Follow-up: a search tree needs no markers", "main": true}
+        ]
+      },
+      {
+        "id": "dsa.serialize-n-ary-tree",
+        "label": "Serialize and Deserialize an N-ary Tree",
+        "category": "problem",
+        "definition": "Turn a tree whose nodes have any number of children into a string, and build the same tree again from it.",
+        "aliases": ["NaryCodec", "LC 428"],
+        "refs": [
+          {"scene": 6, "step": 7, "label": "Serialize a tree: Follow-up: an N-ary tree", "main": true}
+        ]
+      },
+      {
+        "id": "dsa.servers-daily-jobs",
+        "label": "Servers for Daily Jobs (Past Midnight)",
+        "category": "problem",
+        "definition": "Given jobs that run every day at the same hours, some of them past midnight, find how many servers are needed when a server runs one job at a time.",
+        "aliases": ["servers_daily"],
+        "refs": [
+          {"scene": 9, "step": 10, "label": "Merge Intervals: Follow-up: past midnight", "main": true}
+        ]
+      },
+      {
+        "id": "dsa.number-of-islands-ii",
+        "label": "Number of Islands II (Land Appears Cell by Cell)",
+        "category": "problem",
+        "definition": "A grid starts as all water, and cells turn to land one at a time. Give the number of islands after each one.",
+        "aliases": ["num_islands2", "LC 305"],
+        "refs": [
+          {"scene": 13, "step": 4, "label": "Number of Islands: Follow-up: islands that appear one by one", "main": true}
         ]
       },
       {
@@ -1441,8 +1527,10 @@
         "id": "dsa.word-break-ii",
         "label": "Word Break II (Every Sentence)",
         "category": "problem",
+        "definition": "Given a string and a dictionary, return every way to split the string into dictionary words, not only whether there is one.",
+        "aliases": ["word_break_all", "LC 140"],
         "refs": [
-          {"scene": 7, "step": 7, "label": "Word Break: Follow-up: every sentence (Word Break II)"}
+          {"scene": 7, "step": 7, "label": "Word Break: Follow-up: every sentence (Word Break II)", "main": true}
         ]
       },
       {
@@ -1468,16 +1556,18 @@
         "id": "dsa.valid-palindrome-ii",
         "label": "Valid Palindrome II",
         "category": "problem",
+        "definition": "Given a string, say whether it reads the same both ways after removing at most one character.",
         "refs": [
-          {"scene": 18, "step": 2, "label": "Calculator and stacks: Valid Palindrome II"}
+          {"scene": 18, "step": 2, "label": "Calculator and stacks: Valid Palindrome II", "main": true}
         ]
       },
       {
         "id": "dsa.buy-sell-stock",
         "label": "Best Time to Buy and Sell Stock",
         "category": "problem",
+        "definition": "Given a price for each day, buy on one day and sell on a later one. Find the largest profit, or 0 when there is none.",
         "refs": [
-          {"scene": 28, "step": 1, "label": "Skim or skip: Warm-up: Best Time to Buy and Sell Stock"}
+          {"scene": 28, "step": 1, "label": "Skim or skip: Warm-up: Best Time to Buy and Sell Stock", "main": true}
         ]
       },
       {
@@ -1550,7 +1640,7 @@
         "category": "technique",
         "glossary": "INCR",
         "refs": [
-          {"scene": 26, "step": 3, "label": "Distributed rate limiter: Deep dive: atomic counting"}
+          {"scene": 26, "step": 3, "label": "Distributed rate limiter: Deep dive: atomic counting", "main": true}
         ]
       },
       {
@@ -1587,7 +1677,7 @@
         "category": "technique",
         "glossary": "grounding check",
         "refs": [
-          {"scene": 27, "step": 4, "label": "RAG assistant: Deep dive: evaluation"}
+          {"scene": 27, "step": 4, "label": "RAG assistant: Deep dive: evaluation", "main": true}
         ]
       },
       {
@@ -1604,11 +1694,12 @@
         "label": "LRU Cache",
         "category": "problem",
         "glossary": "LRU cache",
+        "aliases": ["LRUCache", "LC 146"],
         "refs": [
-          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 1, "label": "LRU Cache", "main": true},
           {"scene": 2, "label": "LFU Cache"},
           {"scene": 21, "label": "Design a distributed cache"},
-          {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution"}
+          {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution", "main": true}
         ]
       },
       {
@@ -1643,7 +1734,8 @@
           {"scene": 21, "label": "Design a distributed cache"},
           {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution"},
           {"scene": 2, "step": 2, "label": "LFU Cache: The insight: a group per count"},
-          {"scene": 2, "step": 5, "label": "LFU Cache: Solution: find the next lowest group"}
+          {"scene": 2, "step": 5, "label": "LFU Cache: Solution: find the next lowest group"},
+          {"scene": 21, "step": 4, "label": "Distributed cache: Deep dive: eviction and expiry", "main": true}
         ]
       },
       {
@@ -1651,12 +1743,13 @@
         "label": "LFU Cache",
         "category": "problem",
         "glossary": "LFU cache",
+        "aliases": ["LFUCache", "LC 460"],
         "refs": [
-          {"scene": 2, "label": "LFU Cache"},
-          {"scene": 2, "step": 2, "label": "LFU Cache: The insight: a group per count"},
-          {"scene": 2, "step": 3, "label": "LFU Cache: Run it: counts and min_count"},
-          {"scene": 2, "step": 5, "label": "LFU Cache: Solution: find the next lowest group"},
-          {"scene": 1, "step": 6, "label": "LRU Cache: Practice next"}
+          {"scene": 2, "label": "LFU Cache", "main": true},
+          {"scene": 2, "step": 2, "label": "LFU Cache: The insight: a group per count", "main": true},
+          {"scene": 2, "step": 3, "label": "LFU Cache: Run it: counts and min_count", "main": true},
+          {"scene": 2, "step": 5, "label": "LFU Cache: Solution: find the next lowest group", "main": true},
+          {"scene": 1, "step": 6, "label": "LRU Cache: Practice next", "main": true}
         ]
       },
       {
@@ -1669,16 +1762,19 @@
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 15, "label": "In-memory File System"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
-          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"},
-          {"scene": 4, "step": 11, "label": "Rate limiter: Solution: one lock"}
+          {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock", "main": true},
+          {"scene": 4, "step": 11, "label": "Rate limiter: Solution: one lock", "main": true}
         ]
       },
       {
         "id": "dsa.word-ladder",
         "label": "Word Ladder",
         "category": "problem",
+        "definition": "Change one word into another, one letter at a time, where every word on the way is in the word list. Find the number of words in the shortest such chain, or 0 when there is none.",
+        "aliases": ["ladder_length", "ladder_length_bidir", "LC 127"],
         "refs": [
-          {"scene": 5, "label": "Word Ladder"}
+          {"scene": 5, "label": "Word Ladder", "main": true},
+          {"scene": 5, "step": 3, "label": "Word Ladder: The optimal solution", "main": true}
         ]
       },
       {
@@ -1688,7 +1784,7 @@
         "glossary": "bidirectional BFS",
         "refs": [
           {"scene": 5, "label": "Word Ladder"},
-          {"scene": 5, "step": 4, "label": "Word Ladder: Follow-up: search from both ends"}
+          {"scene": 5, "step": 4, "label": "Word Ladder: Follow-up: search from both ends", "main": true}
         ]
       },
       {
@@ -1696,10 +1792,11 @@
         "label": "Serialize and Deserialize a Binary Tree",
         "category": "problem",
         "glossary": "serialize",
+        "aliases": ["Codec", "LevelCodec", "LC 297"],
         "refs": [
-          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
-          {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution"},
-          {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"}
+          {"scene": 6, "label": "Serialize and Deserialize a Binary Tree", "main": true},
+          {"scene": 6, "step": 3, "label": "Serialize a tree: The optimal solution", "main": true},
+          {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back", "main": true}
         ]
       },
       {
@@ -1709,7 +1806,7 @@
         "glossary": "null marker",
         "refs": [
           {"scene": 6, "label": "Serialize and Deserialize a Binary Tree"},
-          {"scene": 6, "step": 2, "label": "Serialize a tree: The insight"},
+          {"scene": 6, "step": 2, "label": "Serialize a tree: The insight", "main": true},
           {"scene": 6, "step": 4, "label": "Serialize a tree: Read it back"}
         ]
       },
@@ -1748,10 +1845,11 @@
         "label": "Word Break",
         "category": "problem",
         "glossary": "word break",
+        "aliases": ["word_break", "word_break_brute", "word_break_memo", "word_break_longest", "word_break_trie", "LC 139"],
         "refs": [
-          {"scene": 7, "label": "Word Break"},
-          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution"},
-          {"scene": 7, "step": 5, "label": "Word Break: Follow-up: stop at the longest word"}
+          {"scene": 7, "label": "Word Break", "main": true},
+          {"scene": 7, "step": 4, "label": "Word Break: The optimal solution", "main": true},
+          {"scene": 7, "step": 5, "label": "Word Break: Follow-up: stop at the longest word", "main": true}
         ]
       },
       {
@@ -1770,10 +1868,11 @@
         "label": "Minimum Window Substring",
         "category": "problem",
         "glossary": "minimum window",
+        "aliases": ["min_window", "min_window_single", "min_window_brute", "LC 76"],
         "refs": [
-          {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn"},
-          {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution"}
+          {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)", "main": true},
+          {"scene": 8, "step": 3, "label": "Sliding window: One loop, one move a turn", "main": true},
+          {"scene": 8, "step": 4, "label": "Sliding window: The optimal solution", "main": true}
         ]
       },
       {
@@ -1795,20 +1894,23 @@
         "label": "Find All Anagrams in a String",
         "category": "problem",
         "glossary": "anagram",
+        "aliases": ["find_anagrams", "find_anagrams_matched", "LC 438"],
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window"},
-          {"scene": 8, "step": 7, "label": "Sliding window: The same window, counting what matches"}
+          {"scene": 8, "step": 6, "label": "Sliding window: Follow-up: a fixed-size window", "main": true},
+          {"scene": 8, "step": 7, "label": "Sliding window: The same window, counting what matches", "main": true}
         ]
       },
       {
         "id": "dsa.longest-k-distinct",
         "label": "Longest Substring with At Most K Distinct Characters",
         "category": "problem",
+        "definition": "Given a string and a number `k`, find the length of its longest unbroken piece with at most `k` different characters.",
+        "aliases": ["longest_k_distinct", "longest_k_distinct_counted", "LC 340"],
         "refs": [
           {"scene": 8, "label": "Minimum Window / Longest Substring (sliding window)"},
-          {"scene": 8, "step": 8, "label": "Sliding window: Follow-up: at most k distinct letters"},
-          {"scene": 8, "step": 9, "label": "Sliding window: The same window, counting distinct letters"}
+          {"scene": 8, "step": 8, "label": "Sliding window: Follow-up: at most k distinct letters", "main": true},
+          {"scene": 8, "step": 9, "label": "Sliding window: The same window, counting distinct letters", "main": true}
         ]
       },
       {
@@ -1816,9 +1918,10 @@
         "label": "Meeting Rooms",
         "category": "problem",
         "glossary": "meeting rooms",
+        "aliases": ["min_rooms", "min_rooms_sweep", "LC 253"],
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 8, "label": "Merge Intervals: Follow-up: rooms needed at once"},
+          {"scene": 9, "step": 8, "label": "Merge Intervals: Follow-up: rooms needed at once", "main": true},
           {"scene": 9, "step": 9, "label": "Merge Intervals: The same, by sweeping events"}
         ]
       },
@@ -1826,36 +1929,44 @@
         "id": "dsa.insert-interval",
         "label": "Insert Interval",
         "category": "problem",
+        "definition": "Given sorted intervals that do not overlap and one new interval, put the new one in and merge where needed, so the list stays sorted and without overlaps.",
+        "aliases": ["insert", "LC 57"],
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 5, "label": "Merge Intervals: Insert one more"}
+          {"scene": 9, "step": 5, "label": "Merge Intervals: Insert one more", "main": true}
         ]
       },
       {
         "id": "dsa.interval-intersections",
         "label": "Interval List Intersections",
         "category": "problem",
+        "definition": "Given two lists of intervals, each sorted and without overlaps, find every stretch that is in both.",
+        "aliases": ["intersections", "LC 986"],
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 6, "label": "Merge Intervals: What two lists share"}
+          {"scene": 9, "step": 6, "label": "Merge Intervals: What two lists share", "main": true}
         ]
       },
       {
         "id": "dsa.non-overlapping-intervals",
         "label": "Non-overlapping Intervals",
         "category": "problem",
+        "definition": "Given a list of intervals, find the fewest to remove so that no two of the rest overlap. Intervals that only touch do not overlap here.",
+        "aliases": ["erase_overlaps", "LC 435"],
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 7, "label": "Merge Intervals: Keep as many as possible"}
+          {"scene": 9, "step": 7, "label": "Merge Intervals: Keep as many as possible", "main": true}
         ]
       },
       {
         "id": "dsa.free-time",
         "label": "Free Time Between Intervals",
         "category": "problem",
+        "definition": "Given the busy intervals of a day, find the stretches when nothing is going on.",
+        "aliases": ["free_times"],
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 4, "label": "Merge Intervals: Follow-up: the gaps between"}
+          {"scene": 9, "step": 4, "label": "Merge Intervals: Follow-up: the gaps between", "main": true}
         ]
       },
       {
@@ -1863,9 +1974,10 @@
         "label": "Merge Two Sorted Lists",
         "category": "problem",
         "glossary": "merging two sorted lists",
+        "aliases": ["merge_two", "LC 21"],
         "refs": [
           {"scene": 10, "label": "Merge k Sorted Lists"},
-          {"scene": 10, "step": 2, "label": "Merge k Sorted Lists: Merge one list at a time"},
+          {"scene": 10, "step": 2, "label": "Merge k Sorted Lists: Merge one list at a time", "main": true},
           {"scene": 10, "step": 5, "label": "Merge k Sorted Lists: Follow-up: merge in pairs"}
         ]
       },
@@ -1874,9 +1986,10 @@
         "label": "External Merge Sort",
         "category": "technique",
         "glossary": "external merge",
+        "aliases": ["merge_runs"],
         "refs": [
           {"scene": 10, "label": "Merge k Sorted Lists"},
-          {"scene": 10, "step": 6, "label": "Merge k Sorted Lists: Follow-up: too big for memory"}
+          {"scene": 10, "step": 6, "label": "Merge k Sorted Lists: Follow-up: too big for memory", "main": true}
         ]
       },
       {
@@ -1886,7 +1999,7 @@
         "glossary": "sweep line",
         "refs": [
           {"scene": 9, "label": "Merge Intervals (and meeting rooms)"},
-          {"scene": 9, "step": 9, "label": "Merge Intervals: The same, by sweeping events"},
+          {"scene": 9, "step": 9, "label": "Merge Intervals: The same, by sweeping events", "main": true},
           {"scene": 9, "step": 10, "label": "Merge Intervals: Follow-up: past midnight"}
         ]
       },
@@ -1894,9 +2007,11 @@
         "id": "dsa.merge-k-sorted-lists",
         "label": "Merge k Sorted Lists",
         "category": "problem",
+        "definition": "Given `k` sorted linked lists, join them into one sorted list.",
+        "aliases": ["merge_k_lists", "merge_k_brute", "merge_one_by_one", "merge_pairs", "LC 23"],
         "refs": [
-          {"scene": 10, "label": "Merge k Sorted Lists"},
-          {"scene": 10, "step": 4, "label": "Merge k Sorted Lists: The optimal solution"}
+          {"scene": 10, "label": "Merge k Sorted Lists", "main": true},
+          {"scene": 10, "step": 4, "label": "Merge k Sorted Lists: The optimal solution", "main": true}
         ]
       },
       {
@@ -1906,15 +2021,17 @@
         "glossary": "divide and conquer",
         "refs": [
           {"scene": 10, "label": "Merge k Sorted Lists"},
-          {"scene": 10, "step": 5, "label": "Merge k Sorted Lists: Follow-up: merge in pairs"}
+          {"scene": 10, "step": 5, "label": "Merge k Sorted Lists: Follow-up: merge in pairs", "main": true}
         ]
       },
       {
         "id": "dsa.split-array-largest-sum",
         "label": "Split Array Largest Sum",
         "category": "problem",
+        "definition": "Split a list of numbers into `m` unbroken parts so that the largest sum of a part is as small as possible.",
+        "aliases": ["LC 410"],
         "refs": [
-          {"scene": 14, "label": "Split Array Largest Sum"}
+          {"scene": 14, "label": "Split Array Largest Sum", "main": true}
         ]
       },
       {
@@ -1924,15 +2041,16 @@
         "glossary": "binary search on the answer",
         "refs": [
           {"scene": 14, "label": "Split Array Largest Sum"},
-          {"scene": 14, "step": 3, "label": "Split Array Largest Sum: The insight"}
+          {"scene": 14, "step": 3, "label": "Split Array Largest Sum: The insight", "main": true}
         ]
       },
       {
         "id": "dsa.in-memory-file-system",
         "label": "In-Memory File System",
         "category": "problem",
+        "definition": "Design a file system that lives in memory: list a path, make a directory, and add to or read a file.",
         "refs": [
-          {"scene": 15, "label": "In-memory File System"}
+          {"scene": 15, "label": "In-memory File System", "main": true}
         ]
       },
       {
@@ -1941,7 +2059,8 @@
         "category": "technique",
         "glossary": "state-augmented Dijkstra",
         "refs": [
-          {"scene": 16, "label": "Shortest route avoiding dangerous stops"}
+          {"scene": 16, "label": "Shortest route avoiding dangerous stops", "main": true},
+          {"scene": 16, "step": 0, "label": "Safest route (Dijkstra): The problem", "main": true}
         ]
       },
       {
@@ -1950,7 +2069,7 @@
         "category": "problem",
         "glossary": "web crawler",
         "refs": [
-          {"scene": 17, "label": "Web Crawler (then thread-safe)"}
+          {"scene": 17, "label": "Web Crawler (then thread-safe)", "main": true}
         ]
       },
       {
@@ -1960,32 +2079,35 @@
         "glossary": "worker pool",
         "refs": [
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
-          {"scene": 17, "step": 4, "label": "Web crawler: Follow-up: many threads"}
+          {"scene": 17, "step": 4, "label": "Web crawler: Follow-up: many threads", "main": true}
         ]
       },
       {
         "id": "dsa.basic-calculator",
         "label": "Basic Calculator",
         "category": "problem",
+        "definition": "Given an arithmetic expression as a string, work out its value without the built-in evaluator.",
         "refs": [
-          {"scene": 18, "label": "Meta's string and stack trio"}
+          {"scene": 18, "label": "Meta's string and stack trio", "main": true}
         ]
       },
       {
         "id": "dsa.accounts-merge",
         "label": "Accounts Merge",
         "category": "problem",
+        "definition": "Given accounts, each with a name and some emails, join those that share an email: they belong to one person.",
         "refs": [
-          {"scene": 19, "label": "Accounts Merge and Product of Array Except Self"}
+          {"scene": 19, "label": "Accounts Merge and Product of Array Except Self", "main": true}
         ]
       },
       {
         "id": "dsa.product-except-self",
         "label": "Product of Array Except Self",
         "category": "problem",
+        "definition": "Given a list of numbers, give for each position the product of all the others, without dividing.",
         "refs": [
           {"scene": 19, "label": "Accounts Merge and Product of Array Except Self"},
-          {"scene": 19, "step": 1, "label": "Accounts Merge and more: Product of Array Except Self"}
+          {"scene": 19, "step": 1, "label": "Accounts Merge and more: Product of Array Except Self", "main": true}
         ]
       },
       {
@@ -1994,7 +2116,7 @@
         "category": "concept",
         "glossary": "AI-assisted coding round",
         "refs": [
-          {"scene": 20, "label": "Meta's AI-assisted coding round"}
+          {"scene": 20, "label": "Meta's AI-assisted coding round", "main": true}
         ]
       },
       {
@@ -2003,7 +2125,7 @@
         "category": "system",
         "glossary": "distributed cache",
         "refs": [
-          {"scene": 21, "label": "Design a distributed cache"}
+          {"scene": 21, "label": "Design a distributed cache", "main": true}
         ]
       },
       {
@@ -2013,7 +2135,7 @@
         "glossary": "consistent hashing",
         "refs": [
           {"scene": 21, "label": "Design a distributed cache"},
-          {"scene": 21, "step": 3, "label": "Distributed cache: Deep dive: consistent hashing"}
+          {"scene": 21, "step": 3, "label": "Distributed cache: Deep dive: consistent hashing", "main": true}
         ]
       },
       {
@@ -2030,7 +2152,7 @@
         "label": "Ticket Booking System",
         "category": "system",
         "refs": [
-          {"scene": 22, "label": "Design a ticket booking system"}
+          {"scene": 22, "label": "Design a ticket booking system", "main": true}
         ]
       },
       {
@@ -2040,7 +2162,7 @@
         "glossary": "seat hold",
         "refs": [
           {"scene": 22, "label": "Design a ticket booking system"},
-          {"scene": 22, "step": 3, "label": "Ticket booking: Deep dive: holding a seat"}
+          {"scene": 22, "step": 3, "label": "Ticket booking: Deep dive: holding a seat", "main": true}
         ]
       },
       {
@@ -2051,7 +2173,7 @@
         "refs": [
           {"scene": 22, "label": "Design a ticket booking system"},
           {"scene": 23, "label": "Design a news feed / notification system"},
-          {"scene": 22, "step": 4, "label": "Ticket booking: Deep dive: idempotent payments"}
+          {"scene": 22, "step": 4, "label": "Ticket booking: Deep dive: idempotent payments", "main": true}
         ]
       },
       {
@@ -2060,7 +2182,7 @@
         "category": "system",
         "glossary": "news feed",
         "refs": [
-          {"scene": 23, "label": "Design a news feed / notification system"}
+          {"scene": 23, "label": "Design a news feed / notification system", "main": true}
         ]
       },
       {
@@ -2070,7 +2192,7 @@
         "glossary": "fan-out",
         "refs": [
           {"scene": 23, "label": "Design a news feed / notification system"},
-          {"scene": 23, "step": 3, "label": "Feed and notifications: Deep dive: fan-out on write vs on read"}
+          {"scene": 23, "step": 3, "label": "Feed and notifications: Deep dive: fan-out on write vs on read", "main": true}
         ]
       },
       {
@@ -2088,7 +2210,7 @@
         "label": "Chat System",
         "category": "system",
         "refs": [
-          {"scene": 24, "label": "Design a chat system (WhatsApp / Messenger)"}
+          {"scene": 24, "label": "Design a chat system (WhatsApp / Messenger)", "main": true}
         ]
       },
       {
@@ -2107,7 +2229,7 @@
         "glossary": "sequence number",
         "refs": [
           {"scene": 24, "label": "Design a chat system (WhatsApp / Messenger)"},
-          {"scene": 24, "step": 3, "label": "Chat (WhatsApp): Deep dive: ordering and delivery"}
+          {"scene": 24, "step": 3, "label": "Chat (WhatsApp): Deep dive: ordering and delivery", "main": true}
         ]
       },
       {
@@ -2117,7 +2239,7 @@
         "glossary": "presence",
         "refs": [
           {"scene": 24, "label": "Design a chat system (WhatsApp / Messenger)"},
-          {"scene": 24, "step": 4, "label": "Chat (WhatsApp): Deep dive: presence"}
+          {"scene": 24, "step": 4, "label": "Chat (WhatsApp): Deep dive: presence", "main": true}
         ]
       },
       {
@@ -2126,7 +2248,8 @@
         "category": "system",
         "glossary": "typeahead",
         "refs": [
-          {"scene": 25, "label": "Design typeahead and post search"}
+          {"scene": 25, "label": "Design typeahead and post search", "main": true},
+          {"scene": 25, "step": 0, "label": "Typeahead + search: Requirements and scale", "main": true}
         ]
       },
       {
@@ -2137,7 +2260,7 @@
         "refs": [
           {"scene": 25, "label": "Design typeahead and post search"},
           {"scene": 27, "label": "Design a RAG support assistant (ML/AI roles)"},
-          {"scene": 25, "step": 5, "label": "Typeahead + search: Deep dive: full search with an inverted index"}
+          {"scene": 25, "step": 5, "label": "Typeahead + search: Deep dive: full search with an inverted index", "main": true}
         ]
       },
       {
@@ -2168,7 +2291,9 @@
         "category": "system",
         "glossary": "RAG",
         "refs": [
-          {"scene": 27, "label": "Design a RAG support assistant (ML/AI roles)"}
+          {"scene": 27, "label": "Design a RAG support assistant (ML/AI roles)", "main": true},
+          {"scene": 27, "step": 0, "label": "RAG assistant: Requirements and scale", "main": true},
+          {"scene": 27, "step": 2, "label": "RAG assistant: High-level design", "main": true}
         ]
       },
       {
@@ -2188,7 +2313,7 @@
         "glossary": "hybrid search",
         "refs": [
           {"scene": 27, "label": "Design a RAG support assistant (ML/AI roles)"},
-          {"scene": 27, "step": 3, "label": "RAG assistant: Deep dive: retrieval"}
+          {"scene": 27, "step": 3, "label": "RAG assistant: Deep dive: retrieval", "main": true}
         ]
       },
       {
@@ -2215,7 +2340,7 @@
           {"scene": 4, "label": "Rate limiter (coding and design)"},
           {"scene": 17, "label": "Web Crawler (then thread-safe)"},
           {"scene": 1, "step": 5, "label": "LRU Cache: Solution: one lock"},
-          {"scene": 4, "step": 9, "label": "Rate limiter: Follow-up: thread safety"},
+          {"scene": 4, "step": 9, "label": "Rate limiter: Follow-up: thread safety", "main": true},
           {"scene": 17, "step": 4, "label": "Web crawler: Follow-up: many threads"}
         ]
       },
@@ -2262,7 +2387,7 @@
           {"scene": 22, "label": "Design a ticket booking system"},
           {"scene": 23, "label": "Design a news feed / notification system"},
           {"scene": 22, "step": 4, "label": "Ticket booking: Deep dive: idempotent payments"},
-          {"scene": 23, "step": 4, "label": "Feed and notifications: Deep dive: delivery and retries"}
+          {"scene": 23, "step": 4, "label": "Feed and notifications: Deep dive: delivery and retries", "main": true}
         ]
       },
       {
@@ -2272,7 +2397,7 @@
         "glossary": "top K",
         "refs": [
           {"scene": 25, "label": "Design typeahead and post search"},
-          {"scene": 25, "step": 3, "label": "Typeahead + search: Deep dive: top K at every prefix"}
+          {"scene": 25, "step": 3, "label": "Typeahead + search: Deep dive: top K at every prefix", "main": true}
         ]
       },
       {
@@ -2647,7 +2772,20 @@
       {"source": "sysd.reranking", "target": "sysd.rag", "type": "part-of"},
       {"source": "sysd.hybrid-search", "target": "sysd.reranking", "type": "prerequisite-of"},
       {"source": "sysd.rag", "target": "sysd.llm", "type": "uses"},
-      {"source": "sysd.grounding-check", "target": "sysd.rag", "type": "part-of"}
+      {"source": "sysd.grounding-check", "target": "sysd.rag", "type": "part-of"},
+      {"source": "dsa.kahn", "target": "dsa.parallel-courses", "type": "solves"},
+      {"source": "dsa.course-schedule", "target": "dsa.parallel-courses", "type": "prerequisite-of"},
+      {"source": "dsa.parallel-courses", "target": "dsa.critical-path", "type": "uses"},
+      {"source": "dsa.bfs", "target": "dsa.downstream-failures", "type": "solves"},
+      {"source": "dsa.downstream-failures", "target": "dsa.course-schedule", "type": "related-to"},
+      {"source": "dsa.serialize-bst", "target": "dsa.serialize-tree", "type": "related-to"},
+      {"source": "dsa.serialize-bst", "target": "dsa.binary-search-tree", "type": "uses"},
+      {"source": "dsa.serialize-n-ary-tree", "target": "dsa.serialize-tree", "type": "related-to"},
+      {"source": "dsa.serialize-n-ary-tree", "target": "dsa.n-ary-tree", "type": "uses"},
+      {"source": "dsa.sweep-line", "target": "dsa.servers-daily-jobs", "type": "solves"},
+      {"source": "dsa.servers-daily-jobs", "target": "dsa.meeting-rooms", "type": "related-to"},
+      {"source": "dsa.union-find", "target": "dsa.number-of-islands-ii", "type": "solves"},
+      {"source": "dsa.number-of-islands", "target": "dsa.number-of-islands-ii", "type": "prerequisite-of"}
     ]
   },
   "codeFiles": [

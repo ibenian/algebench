@@ -6912,6 +6912,7 @@ body:has(.push-array) #legend { display: none; }
 .kg-details-sub { margin: 12px 0 4px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted-color); }
 .kg-details-def { margin: 6px 0; }
 .kg-details-def p { margin: 0 0 6px; }
+.kg-details-aliases { color: var(--muted-color); margin: 6px 0; overflow-wrap: anywhere; }
 .kg-details-empty, .kg-details-hint, .kg-details-dir { color: var(--muted-color); margin: 6px 0; }
 .kg-details-id { margin-top: 12px; font-family: var(--font-mono); font-size: 10px; color: var(--muted-color); word-break: break-all; }
 .kg-details-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }

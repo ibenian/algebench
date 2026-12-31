@@ -210,10 +210,11 @@ scope, the global graph), each pushing its own history so Back returns to what
 the learner had.
 
 **Scene/step navigation** calls it on every `algebench:navchange`. The concept
-comes from the lesson's existing `refs` — no extra schema
+comes from the lesson's `refs`
 (`conceptAtPlace`, `knowledge-model.ts`): a concept referenced at exactly that
 step; else the nearest earlier step in the scene; else the scene's own
-reference; ties go to the lesson's `mainConcept`, then authored order. When the
+reference; ties go to the concept whose ref says `"main": true` (what that
+place is mainly about), then the lesson's `mainConcept`, then authored order. When the
 new place maps to the same concept as the previous one, nothing moves, so the
 learner's own exploration survives steps that stay on one topic. A lesson
 loads focused on the concept of its starting place.
@@ -323,6 +324,10 @@ A lesson may add an optional, validated `knowledgeGraph` block
   concept (lesson references are unioned; first label/definition wins, a label
   disagreement is reported). Similar labels, glossary aliases and shared
   glossary keys never merge anything.
+- **`aliases`** are other names of a concept, such as the function that solves
+  a problem (`erase_overlaps`) or its LeetCode number: its details show them, and
+  the search finds it by them. It also finds a concept by the title of a scene
+  or step that teaches it, after matches on names.
 - **No fabricated relations.** Relations come only from authored data; one
   whose endpoint is unknown is dropped with an issue, never auto-created.
 - **Relation types** read "source *type* target": `prerequisite-of`,

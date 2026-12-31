@@ -56030,7 +56030,8 @@ function parsePlaces(raw, issues, where) {
 		out.push({
 			scene: r.scene,
 			step,
-			...label ? { label } : {}
+			...label ? { label } : {},
+			...r.main === true ? { main: true } : {}
 		});
 	}
 	return out;
@@ -56083,6 +56084,8 @@ function parseConcepts(raw, lesson, issues, seen) {
 		if (category) data.category = category;
 		if (definition) data.definition = definition;
 		if (glossaryKey) data.glossaryKey = glossaryKey;
+		const aliases = Array.isArray(c.aliases) ? c.aliases.map((a) => str(a, 80)).filter((a) => !!a).slice(0, 24) : [];
+		if (aliases.length) data.aliases = aliases;
 		out.push({
 			id,
 			data
@@ -56179,7 +56182,7 @@ function parseLessonKnowledgeGraph(raw, lesson, known = () => false) {
 * The concept a lesson teaches at a scene/step, from the concepts' authored
 * `refs` (no extra schema): an exact step reference first, else the nearest
 * earlier step in the same scene, else the scene's own reference (step -1).
-* Ties go to `preferred` (the lesson's mainConcept), then authored order.
+* Ties go to the place's `main` concept, then `preferred` (the lesson's mainConcept), then authored order.
 * Returns null when nothing in the lesson points at that scene.
 */
 function conceptAtPlace(concepts, lessonId, scene, step, preferred) {
@@ -56194,7 +56197,8 @@ function conceptAtPlace(concepts, lessonId, scene, step, preferred) {
 			else if (p.step >= 0 && p.step < step) rank = 1 + (step - p.step);
 			else if (p.step === -1) rank = 1e3;
 			else continue;
-			if (c.id === preferred) rank -= .5;
+			if (p.main) rank -= .75;
+			else if (c.id === preferred) rank -= .5;
 			if (!best || rank < best.rank || rank === best.rank && order < best.order) best = {
 				id: c.id,
 				rank,
@@ -56208,16 +56212,30 @@ function conceptAtPlace(concepts, lessonId, scene, step, preferred) {
 var TAUGHT_MAX = 4;
 /**
 * The concepts work done at a place is evidence of: those the lesson maps to this very step, and the problem the scene
-* is about. A scene's other concepts (its whole background) don't count, unless it names nothing closer: then its first.
+* is about (its main one, where the lesson says which, and none if the step itself is mainly about another problem). A
+* scene's other concepts (its whole background) don't count, unless it names nothing closer: then its first.
 */
 function conceptsTaughtAt(concepts, lessonId, scene, step) {
 	const exact = [], problem = [], whole = [];
+	let main = "", ownProblem = false, sceneMain = "";
 	for (const c of concepts) {
 		const places = (c.data.lessons.find((l) => l.lessonId === lessonId)?.places ?? []).filter((p) => p.scene === scene);
-		if (step >= 0 && places.some((p) => p.step === step)) exact.push(c.id);
-		else if (places.some((p) => p.step === -1)) (c.data.category === "problem" ? problem : whole).push(c.id);
+		const here = step >= 0 ? places.find((p) => p.step === step) : void 0, base = places.find((p) => p.step === -1);
+		if (here?.main) {
+			main = c.id;
+			ownProblem = c.data.category === "problem";
+		}
+		if (base?.main && c.data.category === "problem") sceneMain = c.id;
+		if (here) {
+			if (!here.main) exact.push(c.id);
+		} else if (places.some((p) => p.step === -1)) (c.data.category === "problem" ? problem : whole).push(c.id);
 	}
-	const near = [...problem, ...exact];
+	const about = ownProblem ? [] : sceneMain ? problem.filter((id) => id === sceneMain) : problem;
+	const near = [
+		...main ? [main] : [],
+		...about,
+		...exact
+	];
 	return near.length ? near.slice(0, TAUGHT_MAX) : whole.slice(0, 1);
 }
 /**
@@ -56280,12 +56298,13 @@ function mergeLessonRefs(a, b) {
 /** Combine two records of the SAME concept id. The first definition and label win. */
 function mergeConcept(existing, incoming) {
 	const lessons = mergeLessonRefs(existing.lessons, incoming.lessons);
-	if (!(lessons.length !== existing.lessons.length || lessons.some((l, i) => l.places.length !== existing.lessons[i].places.length) || !existing.definition && !!incoming.definition || !existing.category && !!incoming.category)) return existing;
+	if (!(lessons.length !== existing.lessons.length || lessons.some((l, i) => l.places.length !== existing.lessons[i].places.length) || !existing.definition && !!incoming.definition || !existing.category && !!incoming.category || (incoming.aliases ?? []).some((a) => !existing.aliases?.includes(a)))) return existing;
 	return {
 		...existing,
 		lessons,
 		definition: existing.definition ?? incoming.definition,
 		category: existing.category ?? incoming.category,
+		...existing.aliases || incoming.aliases ? { aliases: [.../* @__PURE__ */ new Set([...existing.aliases ?? [], ...incoming.aliases ?? []])] } : {},
 		glossaryKey: existing.glossaryKey ?? incoming.glossaryKey
 	};
 }
@@ -56327,9 +56346,19 @@ function mergeIntoGraph(kg, parsed) {
 	});
 	return res;
 }
-/** Text a search matches against: label, id, category. */
+/**
+* Text a search matches against, the best matches on the first line: its names (label, id, category and other names, a
+* function's also with spaces for its underscores); then the titles of the scenes and steps mainly about it; then of
+* the others it is taught at.
+*/
 function conceptSearchText(id, c) {
-	return `${c.label} ${id} ${c.category ?? ""}`.toLowerCase();
+	const names = (c.aliases ?? []).map((a) => `${a} ${a.replace(/_/g, " ")}`).join(" ");
+	const titles = (main) => c.lessons.flatMap((l) => l.places).filter((p) => !!p.main === main && p.label).map((p) => p.label).join(" · ");
+	return [
+		`${c.label} ${id} ${c.category ?? ""} ${names}`,
+		titles(true),
+		titles(false)
+	].join("\n").toLowerCase();
 }
 var DEF_MAX = 300;
 var clip$5 = (s, n) => s === void 0 ? void 0 : s.length > n ? s.slice(0, n - 1) + "…" : s;
@@ -59523,15 +59552,16 @@ var GraphViewModel = class {
 		this.recompute(this.focus ?? void 0);
 		this.emitState("filter");
 	}
-	/** Case-insensitive substring search, best (prefix) matches first. */
+	/** Case-insensitive substring search, best matches first: at the very start, then the earlier the line of the search text. */
 	search(query, limit = 12) {
 		const q = query.trim().toLowerCase();
 		if (!q) return [];
 		const hits = [];
 		for (const n of this.engine.allNodes()) {
 			if (!this.inScope(n.id)) continue;
-			const at = this.searchText(n).indexOf(q);
-			if (at >= 0) hits.push([n.id, at === 0 ? 0 : 1]);
+			const text = this.searchText(n);
+			const at = text.indexOf(q);
+			if (at >= 0) hits.push([n.id, at === 0 ? 0 : text.slice(0, at).split("\n").length]);
 		}
 		hits.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
 		return hits.slice(0, limit).map(([id]) => id);
@@ -59733,6 +59763,7 @@ function createKnowledgeAdapter(deps) {
 			let h = `<div class="kg-details-head"><h3 class="kg-details-title">${escapeHtml$1(d.label)}</h3>` + (cat ? `<span class="kg-chip kg-cat-${escapeHtml$1(classToken(d.category ?? ""))}">${escapeHtml$1(cat)}</span>` : "") + (d.origin === "runtime" ? `<span class="kg-chip kg-chip-runtime" title="Added while the app was running, not from a lesson file">live update</span>` : "") + (ctx.currentLessonId && d.lessons.length && !d.lessons.some((l) => l.lessonId === ctx.currentLessonId) ? `<span class="kg-chip kg-chip-external" title="Not taught in the open lesson">external</span>` : "") + `</div>`;
 			h += `<div class="kg-details-actions">` + (ctx.isFocus ? "" : `<button type="button" class="kg-btn" data-kg-action="focus">Focus here</button>`) + (ctx.expanded ? `<button type="button" class="kg-btn" data-kg-action="collapse" title="Or double-click the concept">Hide neighbours</button>` : (ctx.hidden ?? 1) > 0 ? `<button type="button" class="kg-btn" data-kg-action="expand" title="Or double-click the concept">` + `Show ${ctx.hidden ?? ""} hidden neighbour${ctx.hidden === 1 ? "" : "s"}`.replace("  ", " ") + `</button>` : `<span class="kg-details-note">All neighbours shown</span>`) + `</div>`;
 			h += d.definition ? `<div class="kg-details-def">${deps.renderMarkdown(d.definition)}</div>` : `<p class="kg-details-empty">No definition authored for this concept.</p>`;
+			if (d.aliases?.length) h += `<p class="kg-details-aliases">Also: ${d.aliases.map((a) => `<code>${escapeHtml$1(a)}</code>`).join(" ")}</p>`;
 			if (out.length || inn.length) {
 				h += `<h4 class="kg-details-sub">Relationships</h4>`;
 				if (out.length) h += `<div class="kg-dir-label">Outgoing</div><ul class="kg-rel-list">${out.map((e) => relationRow(kg, e, node.id)).join("")}</ul>`;

@@ -57,7 +57,7 @@ export interface ViewModelOptions<N> {
     defaultDepth?: number;
     /** Hard cap on visible nodes, so a dense graph is never drawn whole. Default 250. */
     maxVisible?: number;
-    /** Text a search matches against (lower-case). */
+    /** Text a search matches against (lower-case); a match on an earlier line ranks higher. */
     searchText?: (node: GraphNode<N>) => string;
 }
 
@@ -503,7 +503,7 @@ export class GraphViewModel<N, E> {
         this.emitState('filter');
     }
 
-    /** Case-insensitive substring search, best (prefix) matches first. */
+    /** Case-insensitive substring search, best matches first: at the very start, then the earlier the line of the search text. */
     search(query: string, limit = 12): string[] {
         const q = query.trim().toLowerCase();
         if (!q) return [];
@@ -512,7 +512,7 @@ export class GraphViewModel<N, E> {
             if (!this.inScope(n.id)) continue;
             const text = this.searchText(n);
             const at = text.indexOf(q);
-            if (at >= 0) hits.push([n.id, at === 0 ? 0 : 1]);
+            if (at >= 0) hits.push([n.id, at === 0 ? 0 : text.slice(0, at).split('\n').length]);
         }
         hits.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
         return hits.slice(0, limit).map(([id]) => id);

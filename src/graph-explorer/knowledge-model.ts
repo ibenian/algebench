@@ -20,7 +20,7 @@ export interface LessonRef {
     lessonTitle: string;
     draft: boolean;
     /** Scene / step positions (0-based, step -1 = the scene's base view). */
-    places: { scene: number; step: number; label?: string }[];
+    places: { scene: number; step: number; label?: string; /** What this place is mainly about: comes first among the concepts there. */ main?: boolean }[];
 }
 
 /** A link from this node into ANOTHER graph type (future: expression graphs). */
@@ -35,6 +35,8 @@ export interface ConceptData {
     category?: string;
     /** Markdown definition: the concept's own, else its linked glossary entry. */
     definition?: string;
+    /** Other names (a function that solves it, a problem's number): shown in its details, and search finds it by them. */
+    aliases?: string[];
     /** Explicit glossary key this concept is defined by (never inferred). */
     glossaryKey?: string;
     lessons: LessonRef[];
@@ -131,7 +133,7 @@ function parsePlaces(raw: unknown, issues: string[], where: string): LessonRef['
         const step = r.step === undefined ? -1 : r.step;
         if (!Number.isInteger(step) || (step as number) < -1) { issues.push(`${where}: bad ref "step"`); continue; }
         const label = str(r.label, 200);
-        out.push({ scene: r.scene as number, step: step as number, ...(label ? { label } : {}) });
+        out.push({ scene: r.scene as number, step: step as number, ...(label ? { label } : {}), ...(r.main === true ? { main: true } : {}) });
     }
     return out;
 }
@@ -165,6 +167,8 @@ function parseConcepts(raw: unknown, lesson: LessonInfo, issues: string[], seen:
         if (category) data.category = category;
         if (definition) data.definition = definition;
         if (glossaryKey) data.glossaryKey = glossaryKey;
+        const aliases = Array.isArray(c.aliases) ? c.aliases.map((a) => str(a, 80)).filter((a): a is string => !!a).slice(0, 24) : [];
+        if (aliases.length) data.aliases = aliases;
         out.push({ id, data });
     }
     return out;
@@ -230,7 +234,7 @@ export function parseLessonKnowledgeGraph(raw: unknown, lesson: LessonInfo,
  * The concept a lesson teaches at a scene/step, from the concepts' authored
  * `refs` (no extra schema): an exact step reference first, else the nearest
  * earlier step in the same scene, else the scene's own reference (step -1).
- * Ties go to `preferred` (the lesson's mainConcept), then authored order.
+ * Ties go to the place's `main` concept, then `preferred` (the lesson's mainConcept), then authored order.
  * Returns null when nothing in the lesson points at that scene.
  */
 export function conceptAtPlace(concepts: ParsedConcept[], lessonId: string, scene: number, step: number,
@@ -247,7 +251,8 @@ export function conceptAtPlace(concepts: ParsedConcept[], lessonId: string, scen
             else if (p.step >= 0 && p.step < step) rank = 1 + (step - p.step);
             else if (p.step === -1) rank = 1000;
             else continue;                       // a later step: not taught yet
-            if (c.id === preferred) rank -= 0.5;  // tie-break toward the lesson's main concept
+            if (p.main) rank -= 0.75;            // what this very place is about
+            else if (c.id === preferred) rank -= 0.5;  // tie-break toward the lesson's main concept
             if (!best || rank < best.rank || (rank === best.rank && order < best.order)) best = { id: c.id, rank, order };
         }
     });
@@ -259,16 +264,22 @@ const TAUGHT_MAX = 4;
 
 /**
  * The concepts work done at a place is evidence of: those the lesson maps to this very step, and the problem the scene
- * is about. A scene's other concepts (its whole background) don't count, unless it names nothing closer: then its first.
+ * is about (its main one, where the lesson says which, and none if the step itself is mainly about another problem). A
+ * scene's other concepts (its whole background) don't count, unless it names nothing closer: then its first.
  */
 export function conceptsTaughtAt(concepts: Iterable<{ id: string; data: ConceptData }>, lessonId: string, scene: number, step: number): string[] {
     const exact: string[] = [], problem: string[] = [], whole: string[] = [];
+    let main = '', ownProblem = false, sceneMain = '';
     for (const c of concepts) {
         const places = (c.data.lessons.find((l) => l.lessonId === lessonId)?.places ?? []).filter((p) => p.scene === scene);
-        if (step >= 0 && places.some((p) => p.step === step)) exact.push(c.id);
+        const here = step >= 0 ? places.find((p) => p.step === step) : undefined, base = places.find((p) => p.step === -1);
+        if (here?.main) { main = c.id; ownProblem = c.data.category === 'problem'; }
+        if (base?.main && c.data.category === 'problem') sceneMain = c.id;
+        if (here) { if (!here.main) exact.push(c.id); }
         else if (places.some((p) => p.step === -1)) (c.data.category === 'problem' ? problem : whole).push(c.id);
     }
-    const near = [...problem, ...exact];
+    const about = ownProblem ? [] : sceneMain ? problem.filter((id) => id === sceneMain) : problem;
+    const near = [...(main ? [main] : []), ...about, ...exact];
     return near.length ? near.slice(0, TAUGHT_MAX) : whole.slice(0, 1);
 }
 
@@ -334,13 +345,15 @@ export function mergeConcept(existing: ConceptData, incoming: ConceptData): Conc
     const changed = lessons.length !== existing.lessons.length
         || lessons.some((l, i) => l.places.length !== existing.lessons[i]!.places.length)
         || (!existing.definition && !!incoming.definition)
-        || (!existing.category && !!incoming.category);
+        || (!existing.category && !!incoming.category)
+        || (incoming.aliases ?? []).some((a) => !existing.aliases?.includes(a));
     if (!changed) return existing;
     return {
         ...existing,
         lessons,
         definition: existing.definition ?? incoming.definition,
         category: existing.category ?? incoming.category,
+        ...(existing.aliases || incoming.aliases ? { aliases: [...new Set([...(existing.aliases ?? []), ...(incoming.aliases ?? [])])] } : {}),
         glossaryKey: existing.glossaryKey ?? incoming.glossaryKey,
     };
 }
@@ -379,7 +392,13 @@ export function mergeIntoGraph(kg: KnowledgeGraph, parsed: { concepts: ParsedCon
     return res;
 }
 
-/** Text a search matches against: label, id, category. */
+/**
+ * Text a search matches against, the best matches on the first line: its names (label, id, category and other names, a
+ * function's also with spaces for its underscores); then the titles of the scenes and steps mainly about it; then of
+ * the others it is taught at.
+ */
 export function conceptSearchText(id: string, c: ConceptData): string {
-    return `${c.label} ${id} ${c.category ?? ''}`.toLowerCase();
+    const names = (c.aliases ?? []).map((a) => `${a} ${a.replace(/_/g, ' ')}`).join(' ');
+    const titles = (main: boolean) => c.lessons.flatMap((l) => l.places).filter((p) => !!p.main === main && p.label).map((p) => p.label).join(' · ');
+    return [`${c.label} ${id} ${c.category ?? ''} ${names}`, titles(true), titles(false)].join('\n').toLowerCase();
 }

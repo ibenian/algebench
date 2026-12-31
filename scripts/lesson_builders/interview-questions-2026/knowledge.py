@@ -93,6 +93,12 @@ CONCEPTS = {
     'sysd.accuracy-vs-memory': ('Accuracy vs. Memory', 'analysis', None),
     'sysd.shared-store': ('Shared Store', 'concept', None),
     # ── New in this lesson ──
+    'dsa.parallel-courses': ('Rounds That Run in Parallel (Parallel Courses)', 'problem', None),
+    'dsa.downstream-failures': ('What Fails Downstream', 'problem', None),
+    'dsa.serialize-bst': ('Serialize and Deserialize a BST', 'problem', None),
+    'dsa.serialize-n-ary-tree': ('Serialize and Deserialize an N-ary Tree', 'problem', None),
+    'dsa.servers-daily-jobs': ('Servers for Daily Jobs (Past Midnight)', 'problem', None),
+    'dsa.number-of-islands-ii': ('Number of Islands II (Land Appears Cell by Cell)', 'problem', None),
     'dsa.sorting': ('Sorting', 'technique', None),
     'cs.space-complexity': ('Space Complexity', 'analysis', None),
     'dsa.permutation': ('Permutations', 'concept', 'permutation'),
@@ -367,7 +373,8 @@ QUESTION_CONCEPTS = {
     'sd-rag-assistant': ('sysd.rag', ['sysd.vector-search', 'sysd.hybrid-search', 'sysd.inverted-index', 'sysd.bm25']),
 }
 
-# Where a concept is taught by a particular step: (question id, step id, concept ids).
+# Where a concept is taught by a particular step: (question id, step id, concept ids). A step's first concept here is
+# what it is mainly about: the one the graph shows on that step.
 STEP_CONCEPTS = [
     ('lru-cache', 'brute-force', ['cs.time-complexity']),
     ('lru-cache', 'insight', ['dsa.hash-map', 'dsa.doubly-linked-list']),
@@ -378,10 +385,13 @@ STEP_CONCEPTS = [
     ('lfu-cache', 'remove', ['dsa.lfu-cache', 'dsa.cache-eviction']),
     ('lru-cache', 'practice', ['dsa.lfu-cache']),
     ('topological-sort', 'brute-force', ['cs.time-complexity']),
+    ('topological-sort', 'problem', ['dsa.course-schedule']),
     ('topological-sort', 'optimal', ['dsa.kahn', 'dsa.in-degree', 'dsa.deque']),
     ('topological-sort', 'insight', ['dsa.in-degree', 'dsa.graph-cycle-detection', 'dsa.dag']),
-    ('topological-sort', 'levels', ['dsa.kahn', 'dsa.critical-path']),
-    ('topological-sort', 'affected', ['dsa.bfs', 'dsa.visited-set', 'dsa.deque']),
+    ('topological-sort', 'levels-problem', ['dsa.parallel-courses']),
+    ('topological-sort', 'levels', ['dsa.parallel-courses', 'dsa.kahn', 'dsa.critical-path']),
+    ('topological-sort', 'affected-problem', ['dsa.downstream-failures']),
+    ('topological-sort', 'affected', ['dsa.downstream-failures', 'dsa.bfs', 'dsa.visited-set', 'dsa.deque']),
     ('topological-sort', 'dfs', ['dsa.dfs', 'dsa.three-state-dfs', 'dsa.dfs-finish-order', 'dsa.topological-sort']),
     ('topological-sort', 'dfs-cycle', ['dsa.back-edge', 'dsa.graph-cycle-detection', 'dsa.three-state-dfs', 'dsa.dfs']),
     ('rate-limiter', 'fixed-window', ['sysd.fixed-window-counter']),
@@ -398,16 +408,16 @@ STEP_CONCEPTS = [
     ('serialize-tree', 'optimal', ['dsa.serialize-tree', 'dsa.preorder', 'dsa.recursion']),
     ('serialize-tree', 'read-back', ['dsa.serialize-tree', 'dsa.recursion', 'dsa.null-marker']),
     ('serialize-tree', 'level-order', ['dsa.bfs', 'dsa.queue']),
-    ('serialize-tree', 'bst', ['dsa.binary-search-tree', 'dsa.deque']),
-    ('serialize-tree', 'n-ary', ['dsa.n-ary-tree']),
+    ('serialize-tree', 'bst', ['dsa.serialize-bst', 'dsa.binary-search-tree', 'dsa.deque']),
+    ('serialize-tree', 'n-ary', ['dsa.serialize-n-ary-tree', 'dsa.n-ary-tree']),
     ('word-break', 'brute-force', ['dsa.recursion', 'dsa.overlapping-subproblems']),
     ('word-break', 'memo', ['dsa.memoization', 'dsa.overlapping-subproblems']),
     ('word-break', 'insight', ['dsa.dynamic-programming']),
     ('word-break', 'optimal', ['dsa.word-break', 'dsa.dynamic-programming']),
     ('word-break', 'longest-word', ['dsa.word-break']),
     ('word-break', 'trie', ['dsa.trie']),
-    ('word-break', 'all-sentences', ['dsa.memoization', 'dsa.backtracking']),
-    ('sliding-window', 'brute-force', ['dsa.frequency-count', 'cs.time-complexity']),
+    ('word-break', 'all-sentences', ['dsa.word-break-ii', 'dsa.memoization', 'dsa.backtracking']),
+    ('sliding-window', 'brute-force', ['cs.time-complexity', 'dsa.frequency-count']),
     ('sliding-window', 'insight', ['dsa.sliding-window', 'dsa.two-pointers']),
     ('sliding-window', 'single-loop', ['dsa.minimum-window-substring', 'dsa.sliding-window', 'dsa.two-pointers', 'cs.amortized-analysis']),
     ('sliding-window', 'optimal', ['dsa.minimum-window-substring', 'dsa.sliding-window', 'dsa.frequency-count', 'cs.amortized-analysis']),
@@ -425,14 +435,14 @@ STEP_CONCEPTS = [
     ('intervals', 'keep-most', ['dsa.non-overlapping-intervals', 'dsa.greedy']),
     ('intervals', 'meeting-rooms', ['dsa.meeting-rooms', 'dsa.min-heap']),
     ('intervals', 'rooms-sweep', ['dsa.sweep-line', 'dsa.meeting-rooms']),
-    ('intervals', 'wrap-around', ['dsa.sweep-line']),
+    ('intervals', 'wrap-around', ['dsa.servers-daily-jobs', 'dsa.sweep-line']),
     ('merge-k-lists', 'brute-force', ['cs.time-complexity']),
     ('merge-k-lists', 'one-by-one', ['dsa.merge-two-lists', 'dsa.linked-list', 'dsa.two-pointers']),
     ('merge-k-lists', 'insight', ['dsa.min-heap']),
     ('merge-k-lists', 'optimal', ['dsa.merge-k-sorted-lists', 'dsa.min-heap', 'dsa.sentinel']),
     ('merge-k-lists', 'divide-conquer', ['dsa.divide-and-conquer', 'dsa.merge-two-lists']),
     ('merge-k-lists', 'external', ['dsa.external-merge', 'dsa.min-heap']),
-    ('number-of-islands', 'union-find', ['dsa.union-find']),
+    ('number-of-islands', 'union-find', ['dsa.number-of-islands-ii', 'dsa.union-find']),
     ('split-array', 'insight', ['dsa.binary-search-on-answer']),
     ('web-crawler', 'multithreaded', ['cs.worker-pool']),
     ('union-find-prefix', 'product', ['dsa.product-except-self']),
@@ -446,13 +456,13 @@ STEP_CONCEPTS = [
     ('sd-rag-assistant', 'retrieval', ['sysd.hybrid-search', 'sysd.vector-search']),
     ('lru-cache', 'thread-safe', ['cs.thread-safety', 'cs.thread']),
     ('rate-limiter', 'token-bucket', ['sysd.burst', 'sysd.lazy-refill']),
-    ('rate-limiter', 'concurrency-problem', ['cs.thread', 'cs.thread-safety']),
+    ('rate-limiter', 'concurrency-problem', ['cs.thread-safety', 'cs.thread']),
     ('web-crawler', 'multithreaded', ['cs.thread', 'cs.thread-safety', 'dsa.queue']),
     ('topological-sort', 'optimal', ['dsa.queue']),
     ('file-system', 'locking', ['cs.deadlock']),
     ('split-array', 'insight', ['dsa.greedy']),
     ('meta-ai-round', 'optimize', ['dsa.backtracking', 'dsa.bitmask']),
-    ('sd-distributed-cache', 'eviction', ['sysd.key-expiry']),
+    ('sd-distributed-cache', 'eviction', ['dsa.cache-eviction', 'sysd.key-expiry']),
     ('sd-ticket-booking', 'holds', ['sysd.key-expiry']),
     ('sd-ticket-booking', 'idempotency', ['sysd.retry']),
     ('sd-news-feed', 'delivery', ['sysd.retry', 'cs.backoff']),
@@ -464,33 +474,32 @@ STEP_CONCEPTS += [
     ('topological-sort', 'brute-force', ['dsa.permutation']),
     ('topological-sort', 'optimal', ['dsa.adjacency-list']),
     ('topological-sort', 'dfs', ['dsa.adjacency-list']),
-    ('rate-limiter', 'problem', ['sysd.http-429']),
+    ('rate-limiter', 'problem', ['sysd.rate-limiting', 'sysd.http-429']),
     ('rate-limiter', 'fixed-window', ['sysd.window-edge-burst']),
-    ('rate-limiter', 'token-bucket-problem', ['cs.space-complexity']),
+    ('rate-limiter', 'token-bucket-problem', ['sysd.rate-limiting', 'cs.space-complexity']),
     ('rate-limiter', 'compare', ['sysd.accuracy-vs-memory']),
     ('rate-limiter', 'race', ['cs.lost-update']),
     ('rate-limiter', 'concurrency', ['cs.lock-contention']),
     ('rate-limiter', 'distributed', ['sysd.shared-store']),
-    ('word-ladder', 'optimal', ['dsa.shortest-path']),
+    ('word-ladder', 'optimal', ['dsa.word-ladder', 'dsa.bfs', 'dsa.shortest-path']),
     ('serialize-tree', 'brute-force', ['dsa.tree-traversal']),
     ('serialize-tree', 'level-order', ['dsa.level-order', 'dsa.call-stack']),
     ('word-break', 'insight', ['dsa.recurrence']),
     ('word-break', 'optimal', ['dsa.recurrence', 'cs.space-complexity']),
-    ('word-break', 'all-sentences', ['dsa.word-break-ii']),
     ('intervals', 'insight', ['dsa.sorting']),
     ('intervals', 'optimal', ['dsa.sorting']),
     ('intervals', 'keep-most', ['dsa.sorting']),
     ('merge-k-lists', 'brute-force', ['dsa.sorting']),
     ('merge-k-lists', 'optimal', ['cs.space-complexity']),
-    ('subarray-sum-k', 'optimal', ['dsa.hash-map-lookup']),
-    ('trapping-rain-water', 'optimal', ['dsa.running-extreme', 'cs.space-complexity']),
-    ('number-of-islands', 'problem', ['dsa.connected-components']),
-    ('number-of-islands', 'optimal', ['dsa.grid-traversal', 'dsa.call-stack']),
+    ('subarray-sum-k', 'optimal', ['dsa.subarray-sum-k', 'dsa.prefix-sum', 'dsa.hash-map-lookup']),
+    ('trapping-rain-water', 'optimal', ['dsa.trapping-rain-water', 'dsa.two-pointers', 'dsa.running-extreme', 'cs.space-complexity']),
+    ('number-of-islands', 'problem', ['dsa.number-of-islands', 'dsa.connected-components']),
+    ('number-of-islands', 'optimal', ['dsa.number-of-islands', 'dsa.flood-fill', 'dsa.grid-traversal', 'dsa.call-stack']),
     ('number-of-islands', 'union-find', ['dsa.path-compression', 'dsa.connected-components']),
-    ('split-array', 'dp-first', ['dsa.recurrence']),
+    ('split-array', 'dp-first', ['dsa.dynamic-programming', 'dsa.recurrence']),
     ('split-array', 'insight', ['dsa.monotone-test']),
     ('file-system', 'locking', ['cs.lock-ordering']),
-    ('dijkstra-route', 'problem', ['dsa.shortest-path']),
+    ('dijkstra-route', 'problem', ['dsa.dijkstra-with-state', 'dsa.shortest-path']),
     ('meta-stack-parsing', 'min-remove', ['dsa.bracket-repair']),
     ('meta-stack-parsing', 'palindrome', ['dsa.valid-palindrome-ii']),
     ('meta-ai-round', 'optimize', ['dsa.pruning']),
@@ -500,12 +509,12 @@ STEP_CONCEPTS += [
     ('sd-news-feed', 'delivery', ['sysd.dead-letter-queue']),
     ('sd-chat', 'ordering', ['sysd.acknowledgement']),
     ('sd-chat', 'presence', ['sysd.heartbeat']),
-    ('sd-typeahead', 'requirements', ['sysd.latency']),
+    ('sd-typeahead', 'requirements', ['sysd.typeahead', 'sysd.latency']),
     ('sd-typeahead', 'inverted-index', ['sysd.scatter-gather']),
-    ('sd-rate-limiter', 'high-level', ['sysd.shared-store']),
+    ('sd-rate-limiter', 'high-level', ['sysd.rate-limiting', 'sysd.shared-store']),
     ('sd-rate-limiter', 'atomicity', ['sysd.atomic-increment']),
-    ('sd-rag-assistant', 'requirements', ['sysd.latency']),
-    ('sd-rag-assistant', 'high-level', ['sysd.chunking', 'sysd.llm']),
+    ('sd-rag-assistant', 'requirements', ['sysd.rag', 'sysd.latency']),
+    ('sd-rag-assistant', 'high-level', ['sysd.rag', 'sysd.chunking', 'sysd.llm']),
     ('sd-rag-assistant', 'retrieval', ['sysd.chunking', 'sysd.reranking']),
     ('sd-rag-assistant', 'evaluation', ['sysd.grounding-check']),
     ('skim', 'buy-sell-stock', ['dsa.buy-sell-stock', 'dsa.running-extreme']),
@@ -680,6 +689,88 @@ def glossary():
     return {key: ({'aliases': aliases} if aliases else {}) | {'markdown': text} for key, (aliases, text) in GLOSSARY.items()}
 
 
+RELATIONS += [
+    ('dsa.kahn', 'solves', 'dsa.parallel-courses'),
+    ('dsa.course-schedule', 'prerequisite-of', 'dsa.parallel-courses'),
+    ('dsa.parallel-courses', 'uses', 'dsa.critical-path'),
+    ('dsa.bfs', 'solves', 'dsa.downstream-failures'),
+    ('dsa.downstream-failures', 'related-to', 'dsa.course-schedule'),
+    ('dsa.serialize-bst', 'related-to', 'dsa.serialize-tree'),
+    ('dsa.serialize-bst', 'uses', 'dsa.binary-search-tree'),
+    ('dsa.serialize-n-ary-tree', 'related-to', 'dsa.serialize-tree'),
+    ('dsa.serialize-n-ary-tree', 'uses', 'dsa.n-ary-tree'),
+    ('dsa.sweep-line', 'solves', 'dsa.servers-daily-jobs'),
+    ('dsa.servers-daily-jobs', 'related-to', 'dsa.meeting-rooms'),
+    ('dsa.union-find', 'solves', 'dsa.number-of-islands-ii'),
+    ('dsa.number-of-islands', 'prerequisite-of', 'dsa.number-of-islands-ii'),
+]
+
+
+# What each problem asks, for those the glossary doesn't define: the question alone, not how to solve it.
+DEFINITIONS = {
+    'dsa.longest-substring-without-repeats': 'Given a string, find the length of its longest unbroken piece in which no character comes twice.',
+    'dsa.subarray-sum-k': 'Given a list of whole numbers and a target `k`, count the unbroken pieces of the list that add up to exactly `k`. The numbers can be negative.',
+    'dsa.trapping-rain-water': 'Given the heights of bars that stand side by side, find how much rain water stays between them.',
+    'dsa.number-of-islands': 'Given a grid of land and water, count the islands. Land cells joined up, down, left or right belong to one island; corners do not join.',
+    'dsa.balanced-brackets': 'Given a string of brackets, say whether each one is closed by its own kind and in the right order.',
+    'dsa.bracket-repair': 'Given a string with brackets that may not match, remove as few of them as possible so that the rest do.',
+    'sysd.window-edge-burst': 'A fixed window counts each window on its own. So a client can send its full limit just before a window ends and again just after: up to twice the limit in a short time.',
+    'dsa.parallel-courses': 'Given tasks and which ones each has to wait for, group them into as few rounds as possible, where the tasks of a round run at the same time. A cycle makes it impossible.',
+    'dsa.downstream-failures': 'Given services and what each one needs, find every other service that fails when one goes down. A service fails when anything it needs has failed.',
+    'dsa.serialize-bst': 'Turn a binary search tree into a string and back, with a string as short as possible. The order of the values makes null markers unnecessary.',
+    'dsa.serialize-n-ary-tree': 'Turn a tree whose nodes have any number of children into a string, and build the same tree again from it.',
+    'dsa.servers-daily-jobs': 'Given jobs that run every day at the same hours, some of them past midnight, find how many servers are needed when a server runs one job at a time.',
+    'dsa.number-of-islands-ii': 'A grid starts as all water, and cells turn to land one at a time. Give the number of islands after each one.',
+    'dsa.word-break-ii': 'Given a string and a dictionary, return every way to split the string into dictionary words, not only whether there is one.',
+    'dsa.valid-palindrome-ii': 'Given a string, say whether it reads the same both ways after removing at most one character.',
+    'dsa.buy-sell-stock': 'Given a price for each day, buy on one day and sell on a later one. Find the largest profit, or 0 when there is none.',
+    'dsa.word-ladder': 'Change one word into another, one letter at a time, where every word on the way is in the word list. Find the number of words in the shortest such chain, or 0 when there is none.',
+    'dsa.longest-k-distinct': 'Given a string and a number `k`, find the length of its longest unbroken piece with at most `k` different characters.',
+    'dsa.insert-interval': 'Given sorted intervals that do not overlap and one new interval, put the new one in and merge where needed, so the list stays sorted and without overlaps.',
+    'dsa.interval-intersections': 'Given two lists of intervals, each sorted and without overlaps, find every stretch that is in both.',
+    'dsa.non-overlapping-intervals': 'Given a list of intervals, find the fewest to remove so that no two of the rest overlap. Intervals that only touch do not overlap here.',
+    'dsa.free-time': 'Given the busy intervals of a day, find the stretches when nothing is going on.',
+    'dsa.merge-k-sorted-lists': 'Given `k` sorted linked lists, join them into one sorted list.',
+    'dsa.split-array-largest-sum': 'Split a list of numbers into `m` unbroken parts so that the largest sum of a part is as small as possible.',
+    'dsa.in-memory-file-system': 'Design a file system that lives in memory: list a path, make a directory, and add to or read a file.',
+    'dsa.basic-calculator': 'Given an arithmetic expression as a string, work out its value without the built-in evaluator.',
+    'dsa.accounts-merge': 'Given accounts, each with a name and some emails, join those that share an email: they belong to one person.',
+    'dsa.product-except-self': 'Given a list of numbers, give for each position the product of all the others, without dividing.',
+}
+
+# What a problem is also called: the functions that solve it here (as the Code panel shows them) and its LeetCode number.
+ALIASES = {
+    'dsa.lru-cache': ['LRUCache', 'LC 146'],
+    'dsa.subarray-sum-k': ['LC 560'],
+    'dsa.trapping-rain-water': ['LC 42'],
+    'dsa.split-array-largest-sum': ['LC 410'],
+    'dsa.lfu-cache': ['LFUCache', 'LC 460'],
+    'dsa.course-schedule': ['find_order', 'can_finish', 'find_order_dfs', 'LC 207', 'LC 210'],
+    'dsa.word-ladder': ['ladder_length', 'ladder_length_bidir', 'LC 127'],
+    'dsa.serialize-tree': ['Codec', 'LevelCodec', 'LC 297'],
+    'dsa.serialize-bst': ['BSTCodec', 'LC 449'],
+    'dsa.serialize-n-ary-tree': ['NaryCodec', 'LC 428'],
+    'dsa.word-break': ['word_break', 'word_break_brute', 'word_break_memo', 'word_break_longest', 'word_break_trie', 'LC 139'],
+    'dsa.word-break-ii': ['word_break_all', 'LC 140'],
+    'dsa.minimum-window-substring': ['min_window', 'min_window_single', 'min_window_brute', 'LC 76'],
+    'dsa.longest-substring-without-repeats': ['longest_unique', 'LC 3'],
+    'dsa.find-anagrams': ['find_anagrams', 'find_anagrams_matched', 'LC 438'],
+    'dsa.longest-k-distinct': ['longest_k_distinct', 'longest_k_distinct_counted', 'LC 340'],
+    'dsa.merge-intervals': ['merge', 'merge_brute', 'LC 56'],
+    'dsa.free-time': ['free_times'],
+    'dsa.insert-interval': ['insert', 'LC 57'],
+    'dsa.interval-intersections': ['intersections', 'LC 986'],
+    'dsa.non-overlapping-intervals': ['erase_overlaps', 'LC 435'],
+    'dsa.meeting-rooms': ['min_rooms', 'min_rooms_sweep', 'LC 253'],
+    'dsa.servers-daily-jobs': ['servers_daily'],
+    'dsa.merge-k-sorted-lists': ['merge_k_lists', 'merge_k_brute', 'merge_one_by_one', 'merge_pairs', 'LC 23'],
+    'dsa.merge-two-lists': ['merge_two', 'LC 21'],
+    'dsa.external-merge': ['merge_runs'],
+    'dsa.number-of-islands': ['num_islands', 'LC 200'],
+    'dsa.number-of-islands-ii': ['num_islands2', 'LC 305'],
+}
+
+
 def knowledge_graph(questions):
     """The lesson's knowledgeGraph. `questions` are the scenes after the study map (scene 0), in order: the questions
     and their follow-up scenes, each with an id, a title, a short name and its steps."""
@@ -691,17 +782,24 @@ def knowledge_graph(questions):
             continue
         main, uses = QUESTION_CONCEPTS[q['id']]
         for cid in [main, *uses]:
-            refs[cid].append({'scene': index[q['id']], 'label': q['title']})
+            refs[cid].append({'scene': index[q['id']], 'label': q['title']} | ({'main': True} if cid == main else {}))
+    led = set()   # the steps that have their main concept: the first one listed for each
     for qid, sid, cids in STEP_CONCEPTS:
         q = next(x for x in questions if x['id'] == qid)
         step = [s[0] for s in q['steps']].index(sid)
         for cid in cids:
-            refs[cid].append({'scene': index[qid], 'step': step, 'label': f"{q['short']}: {q['steps'][step][1]}"})
+            refs[cid].append({'scene': index[qid], 'step': step, 'label': f"{q['short']}: {q['steps'][step][1]}"}
+                             | ({} if (qid, sid) in led else {'main': True}))
+            led.add((qid, sid))
     concepts = []
     for cid, (label, category, key) in CONCEPTS.items():
         c = {'id': cid, 'label': label, 'category': category}
         if key:
             c['glossary'] = key
+        if cid in DEFINITIONS:
+            c['definition'] = DEFINITIONS[cid]
+        if cid in ALIASES:
+            c['aliases'] = ALIASES[cid]
         seen, mine = set(), []
         for r in refs[cid]:
             sig = (r['scene'], r.get('step'))

@@ -4446,6 +4446,16 @@
           "type": "string",
           "description": "Concept kind, used for colour: problem, data-structure, technique, invariant, analysis (others are drawn neutrally)."
         },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "maxItems": 24,
+          "description": "Other names of the concept, shown in its details and found by the graph's search, such as the function that solves a problem (\"erase_overlaps\") or its LeetCode number."
+        },
         "definition": {
           "type": "string",
           "description": "Short markdown definition (KaTeX allowed). Overrides the linked glossary entry."
@@ -4511,6 +4521,10 @@
         "label": {
           "type": "string",
           "description": "Short label for the navigation button."
+        },
+        "main": {
+          "type": "boolean",
+          "description": "This place is mainly about this concept: the graph shows it there, ahead of the others that point at the same place. One per place."
         }
       },
       "additionalProperties": false

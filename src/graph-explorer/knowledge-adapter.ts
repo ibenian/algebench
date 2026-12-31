@@ -90,6 +90,7 @@ export function createKnowledgeAdapter(deps: { renderMarkdown: (md: string) => s
             h += d.definition
                 ? `<div class="kg-details-def">${deps.renderMarkdown(d.definition)}</div>`
                 : `<p class="kg-details-empty">No definition authored for this concept.</p>`;
+            if (d.aliases?.length) h += `<p class="kg-details-aliases">Also: ${d.aliases.map((a) => `<code>${escapeHtml(a)}</code>`).join(' ')}</p>`;
             if (out.length || inn.length) {
                 h += `<h4 class="kg-details-sub">Relationships</h4>`;
                 if (out.length) h += `<div class="kg-dir-label">Outgoing</div><ul class="kg-rel-list">${out.map((e) => relationRow(kg, e, node.id)).join('')}</ul>`;
