@@ -316,7 +316,9 @@ export function setupCodePractice(): void {
     const MAX_MESSAGES = 30;
     const WELCOME = 'OK, let\'s start coding. I\'ll guide you along the way. You can talk to me in comments: explain your thinking or ask me anything about the code.';
     const EMPTY_REPORT = 'The coach reviews each new line and after a pause.';
-    const clearReport = () => { reportSummary.textContent = '';reportGrip.classList.remove('fresh', 'perfect');report.replaceChildren(Object.assign(el('div', 'cp-report-empty'), {textContent: EMPTY_REPORT})); };
+    /** The chat has offered to record Game Film since it was last empty. */
+    let filmOffered = false;
+    const clearReport = () => { filmOffered = false;reportSummary.textContent = '';reportGrip.classList.remove('fresh', 'perfect');report.replaceChildren(Object.assign(el('div', 'cp-report-empty'), {textContent: EMPTY_REPORT})); };
     clearReport();
     // Read at the bottom, the thread stays at the bottom: whatever grows it (words as they're said, the reply's
     // rendered markdown, Help me, a quiz card, the pane itself resized) keeps the newest line in view. Scrolled up
@@ -2811,10 +2813,22 @@ export function setupCodePractice(): void {
         box?.focus();
         return !!box;
     }
+    /** The first message on a block offers to record the session, unless it is being recorded already. */
+    function filmOffer(): HTMLElement {
+        const row = el('div', 'cp-film-offer'), b = el('button', 'cp-film-btn cp-film-record'), why = el('span', '');
+        b.type = 'button';b.textContent = '● Record Game Film';b.title = 'Record what you type here from now on, to watch it with the coach. The film stays in this browser';
+        why.textContent = 'Watch yourself code afterwards, with the coach.';
+        b.addEventListener('click', startFilming);
+        row.append(b, why);
+        return row;
+    }
     function offerHelp(msg: HTMLElement) {
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
         // A message, or its body itself (a question's card is one).
-        (msg.classList.contains('msg-body') ? msg : msg.querySelector('.msg-body'))?.append(helpChoices());
+        const body = msg.classList.contains('msg-body') ? msg : msg.querySelector('.msg-body');
+        if (!prefs.film && !filmOffered) body?.append(filmOffer());
+        filmOffered = true;
+        body?.append(helpChoices());
         report.scrollTop = report.scrollHeight;
     }
     /**
@@ -2888,7 +2902,7 @@ export function setupCodePractice(): void {
         reportSummary.textContent = '↻ replaying';
         // A bubble said into may since hold more than its words (Help me, this button, a note): kept aside while its
         // words are said again, then put back.
-        const kept = new Map(said.map(s => [s, [...s.into.children].filter(c => c.matches('.cp-help, .cp-replay, .cp-assist-note'))]));
+        const kept = new Map(said.map(s => [s, [...s.into.children].filter(c => c.matches('.cp-help, .cp-film-offer, .cp-replay, .cp-assist-note'))]));
         try {
             for (const s of said) {
                 if (!s.into.isConnected) continue;
@@ -2937,7 +2951,7 @@ export function setupCodePractice(): void {
         reportSummary.textContent = '↻ replaying';
         const put = (code: string) => { if (input.value === code) return;input.value = code;attempt.text = code;render(false);canvas.edited();highlight(); };
         const all = turn.said.slice(first ? steps[0]!.from : 0).filter(x => x.into.isConnected);
-        const kept = new Map(all.map(x => [x, [...x.into.children].filter(c => c.matches('.cp-help, .cp-replay, .cp-assist-note'))]));
+        const kept = new Map(all.map(x => [x, [...x.into.children].filter(c => c.matches('.cp-help, .cp-film-offer, .cp-replay, .cp-assist-note'))]));
         const speak = async (x: Said, act: boolean) => {
             if (!x.into.isConnected) return;
             x.into.scrollIntoView({block: 'nearest'});
@@ -4252,8 +4266,7 @@ export function setupCodePractice(): void {
         recordingOn: () => !!prefs.film,
         setRecording(on) {
             if (!on) { stopRecording();return; }
-            prefs.film = true;savePrefs();
-            filmLast = filmKept?.text ?? input.value;filmKey = key;paintFilm();
+            startFilming();
             filmYields = true;
         },
         recordingNow: () => recorder?.film ?? null,
@@ -4264,6 +4277,11 @@ export function setupCodePractice(): void {
     report.after(film.el);
     // It shares the review's pane: one header, height and fold, two tabs. Its own controls stand on that header.
     reportToggle.before(film.tools);
+    /** Recording on, from the code as it is now. */
+    function startFilming() {
+        prefs.film = true;savePrefs();
+        filmLast = filmKept?.text ?? input.value;filmKey = key;paintFilm();
+    }
     /** Recording off, its film marked as ended; `closeFilm` saves it. */
     function filmingOff() {
         const ended = recorder?.film;
@@ -4301,6 +4319,7 @@ export function setupCodePractice(): void {
     /** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
     function paintFilm() {
         filmTab.classList.toggle('recording', !!prefs.film);
+        if (prefs.film) report.querySelectorAll('.cp-film-offer').forEach(o => o.remove());
         setModes('film', prefs.film && recorder ? [{icon: '🔴', label: 'Recording film', title: 'Game Film: your Type along session is being recorded, in this browser. Press its dot or × to stop',
             end: stopRecording, dot: 'Stop recording and open the film', info: filmInfo,
             press: () => { if (!shownNow()) focusOnShown();void openFilmPanel(true, recorder?.film.id); }}] : []);
@@ -4368,7 +4387,7 @@ export function setupCodePractice(): void {
     /** What a message says, without its buttons and choices. */
     function saidIn(body: HTMLElement): string {
         const copy = body.cloneNode(true) as HTMLElement;
-        copy.querySelectorAll('button, .cp-help, .cp-quiz-controls, .cp-assist-note, .katex-html, textarea').forEach(n => n.remove());
+        copy.querySelectorAll('button, .cp-help, .cp-film-offer, .cp-quiz-controls, .cp-assist-note, .katex-html, textarea').forEach(n => n.remove());
         copy.querySelectorAll('div, p, li').forEach(n => n.append('\n'));
         return (copy.textContent ?? '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
     }

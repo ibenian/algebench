@@ -1,7 +1,7 @@
 # Game Film
 
 Game Film records a learner's **Type along** session and goes over it with them, the way a coach goes over a match
-with a player. It is off until the learner turns it on (the *Game Film* tab beside *Coach review*, then *Record*; with the coach off it is the pane's only tab).
+with a player. It is off until the learner turns it on (the *Game Film* tab beside *Coach review*, then *Record*, or *Record Game Film* under the coach's first message on a block; with the coach off it is the pane's only tab).
 
 ## What is recorded
 
