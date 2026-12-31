@@ -6083,12 +6083,12 @@ function makeStepCodeLinks() {
 // src/describe-problem.ts
 /**
 * "Describe the problem": a code scene starts with the question, before any solution. The step caption's Ask-AI
-* button sends it on a step tied to code, and narration turned on at a code scene's first state sends it in place
-* of that state's narration.
+* button sends it on a step tied to code, and narration sends it at a run's first state in a code scene, in place of
+* that state's narration.
 */
 var DESCRIBE_PROBLEM = {
 	label: "Describe the problem",
-	prompt: "Introduce the problem this scene is about the way a good teacher would, before any solution: in plain, friendly words, what's the situation and what are we trying to figure out? Ground it in a small, concrete everyday picture or a tiny example I can hold in my head, and let me feel why it's not as easy as it first looks. Keep it short and conversational, not a formal spec (no input/output/constraints lists). Don't give away the solution, name the pattern or walk through the code; end by inviting me to think about how I'd approach it."
+	prompt: "Introduce the problem the current step solves (a scene can hold several problems: take the one this step's run answers, not another step's) the way a good teacher would, before any solution: in plain, friendly words, what's the situation and what are we trying to figure out? Ground it in a small, concrete everyday picture or a tiny example I can hold in my head, and let me feel why it's not as easy as it first looks. Keep it short and conversational, not a formal spec (no input/output/constraints lists). Don't give away the solution, name the pattern or walk through the code; end by inviting me to think about how I'd approach it."
 };
 function currentScene() {
 	const lesson = state.lessonSpec;
@@ -63902,9 +63902,8 @@ function setupStepPlayer() {
 		const s = slider();
 		return `scene "${scene?.title ?? ""}"${step?.title ? `, step "${step.title}"` : ""}${s ? `, execution state ${playbackPosition(s.value, s.min, s.max).display}` : ""}`;
 	}, () => {
-		const s = slider(), first = opening;
-		opening = false;
-		if (first && s && s.value <= s.min && sceneHasCode()) return presenterOn() ? () => presentQuestion(DESCRIBE_PROBLEM.prompt, { narrating: true }).then((said) => {
+		const s = slider();
+		if (s && s.value <= s.min && sceneHasCode()) return presenterOn() ? () => presentQuestion(DESCRIBE_PROBLEM.prompt, { narrating: true }).then((said) => {
 			offerPresentationChips("", said ?? "");
 			return true;
 		}) : describeProblem;
@@ -63916,9 +63915,7 @@ function setupStepPlayer() {
 			return true;
 		}) : null;
 	});
-	let opening = false;
 	narrate.onclick = () => {
-		opening = !narrator.on;
 		narrator.set(!narrator.on);
 		paintNarrate();
 		watchNarration();

@@ -81,19 +81,18 @@ export function setupStepPlayer(): void {
         const s=slider();
         return `scene "${scene?.title??''}"${step?.title?`, step "${step.title}"`:''}${s?`, execution state ${playbackPosition(s.value,s.min,s.max).display}`:''}`;
     },()=>{
-        // Narration turned on at a code scene's first state opens with the question: the problem is described there.
+        // A code scene's first state always opens with the question, whether narration was just turned on there or the
+        // learner came to it: each step may solve another problem, and its run starts in the middle of the solution.
         // With the presenter on, it is a narrating walk-through like every state's: it stays at the state and does
         // not pause playback (a plain chat turn might answer with a walk-through of its own, which does).
-        const s=slider(),first=opening;opening=false;
-        if(first&&s&&s.value<=s.min&&sceneHasCode())
+        const s=slider();
+        if(s&&s.value<=s.min&&sceneHasCode())
             return presenterOn()?()=>presentQuestion(DESCRIBE_PROBLEM.prompt,{narrating:true}).then(said=>{offerPresentationChips('',said??'');return true;}):describeProblem;
         // With the presenter on, each state is a short walk-through: pointed at, and written on the scratchpad. Each
         // one offers its Quick check (replacing the last state's).
         return presenterOn()?()=>presentQuestion(NARRATE_PRESENTING,{joinHistory:false,narrating:true}).then(said=>{offerPresentationChips('',said??'');return true;}):null;
     });
-    // opening: the next narration is the first since narration was turned on.
-    let opening=false;
-    narrate.onclick=()=>{opening=!narrator.on;narrator.set(!narrator.on);paintNarrate();watchNarration();};
+    narrate.onclick=()=>{narrator.set(!narrator.on);paintNarrate();watchNarration();};
     // While narrating, the button shows what playback waits on: the tutor thinking (its reply not yet in and
     // spoken) or speaking (style.css). Checked every WAIT_MS while narration is on.
     let watching:ReturnType<typeof setInterval>|null=null;
