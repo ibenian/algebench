@@ -29,6 +29,7 @@ import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
 import { attemptKey, createPracticeStore } from '/practice-store.js';
 import { noteBegun, noteCompleted, practiceBlock } from '/practice-progress.js';
+import { dotAtFrontier, fadeLetters, LETTER_FADE_MS, settleLetters } from '/letter-fade.js';
 import { clock, FilmRecorder, filmLength, filmText, newFilm, worthKeeping } from '/practice-film.js';
 import type { Film } from '/practice-film.js';
 import { createFilmStore } from '/practice-film-store.js';
@@ -69,6 +70,8 @@ import { HintClock, type HintSpot } from '/practice-hints.js';
 import { codeStepsOpen, registerKeyboard, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
 import { forExpert, lead, liveContext, participants, presenterStyleNow, soloNote, soloOn, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
+/** The assistant's words are written this far apart. */
+const WORD_MS = 140;
 /** The picker's value for typing the whole file as one block. */
 const WHOLE_FILE = 'file';
 /** The file's last line that holds code (trailing blank lines left out). */
@@ -1315,8 +1318,41 @@ export function setupCodePractice(): void {
         while (report.children.length > MAX_MESSAGES) report.firstElementChild!.remove();
         report.scrollTop = report.scrollHeight;
         filmSaid(role, body);
-        if (aloud) hearAgain(body, aloud, who);
+        if (aloud) { hearAgain(body, aloud, who);void writeOut(body); }
         return msg;
+    }
+    const writing = new WeakMap<HTMLElement, number>();
+    /** Nothing more is written in `body`, and nothing said of it: all its words are there, and the dot is gone. */
+    const endWriting = (body: HTMLElement) => { writing.delete(body);settleLetters(body);body.querySelectorAll('.letter-dot').forEach(d => d.remove()); };
+    /**
+     * Words already in `body` are written there letter by letter, as said; until they are, or `going` says no more. They
+     * have their room from the start, also while `ready` is waited for, so nothing moves. A dot goes
+     * along right after the last letter to be seen; while the words are still being said (`.speaking`) it stays after the last one, until endWriting.
+     */
+    async function writeOut(body: HTMLElement, going: () => boolean = () => true, ready?: () => Promise<void>) {
+        const turn = (writing.get(body) ?? 0) + 1;writing.set(body, turn);
+        const on = () => writing.get(body) === turn && body.isConnected && going();
+        settleLetters(body);body.querySelectorAll('.letter-dot').forEach(d => d.remove());
+        const words = fadeLetters(body, WORD_MS), dot = el('span', 'letter-dot');dot.setAttribute('aria-hidden', 'true');
+        const last = [...body.querySelectorAll('.fade-letter')].at(-1);
+        if (ready) { words[0]?.before(dot);body.classList.add('letters-held');await ready();body.classList.remove('letters-held'); }
+        const arrived = dotAtFrontier(body, dot);
+        // Taller than the thread, it is read from its top: the thread follows the word being written, unless the learner scrolls.
+        let follow = !replaying && body.offsetHeight > report.clientHeight - 40;
+        const theirs = () => { follow = false; };
+        report.addEventListener('wheel', theirs, {passive: true});report.addEventListener('touchmove', theirs, {passive: true});
+        for (const word of words) {
+            if (!on()) break;
+            if (follow) report.scrollTop += word.getBoundingClientRect().bottom + 24 - report.getBoundingClientRect().bottom;
+            await sleep(WORD_MS);
+        }
+        if (on()) await sleep(LETTER_FADE_MS);
+        report.removeEventListener('wheel', theirs);report.removeEventListener('touchmove', theirs);
+        arrived();
+        if (writing.get(body) !== turn) { dot.remove();return; }
+        last?.after(dot);settleLetters(body);
+        if (!body.classList.contains('speaking')) dot.remove();
+        if (follow) report.scrollTop = report.scrollHeight;
     }
     function showReview(out: {result?: Review; reason?: string}, focus: CodeSection | null, carried = new Set<string>(), cast: readonly Participant[] = participants(), unread = false) {
         const r = out.result;
@@ -2878,8 +2914,9 @@ export function setupCodePractice(): void {
             clearInterval(holdTimer);holdTimer = 0;held = null;
             window.algebenchStopTTS?.();
             if (on) return;
-            const now = {btn, end: () => { if (hearing === now) { hearing = null;coachTalking = false; }body.classList.remove('speaking'); }};
+            const now = {btn, end: () => { if (hearing === now) { hearing = null;coachTalking = false; }body.classList.remove('speaking');endWriting(body); }};
             hearing = now;coachTalking = true;body.classList.add('speaking');
+            void writeOut(body);
             window.algebenchSpeakText(mine.text, now.end, 'coach', voiceOf(who));
         });
         body.append(btn);
@@ -3022,6 +3059,12 @@ export function setupCodePractice(): void {
         const head = el('div', 'cp-assist-head');head.append(speakerTag(who));
         return head;
     }
+    /** Words said later on in a bubble: there already, unseen, holding their place until they are said. */
+    function toCome(cls: string, text: string, body: HTMLElement): HTMLElement {
+        const into = el('div', `${cls} words-to-come`);into.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});
+        body.append(into);
+        return into;
+    }
     async function say(text: string, into: HTMLElement, run: number, who: Participant | null = null) {
         const act = recordAct;recordAct = null;
         if (!text) return;
@@ -3053,22 +3096,21 @@ export function setupCodePractice(): void {
         });
         // The words come with the voice, not ahead of it: they wait for its first sound (a performing voice can take
         // a few seconds to prepare), and come anyway after a while.
-        if (speakOn() && voiceOf(who ?? lead())?.mode !== 'silent') {
+        const voiceSounds = async () => {
+            if (!speakOn() || voiceOf(who ?? lead())?.mode === 'silent') return;
             for (const until = Date.now() + 6000;!spoken && assisting === run && Date.now() < until && !window.algebenchIsTTSSpeaking?.();) await sleep(100);
-        }
-        let shown = '';
-        for (const part of text.split(/(\s+)/)) {
-            if (assisting !== run) break;
-            shown += part;into.textContent = shown;if (!replaying) report.scrollTop = report.scrollHeight;
-            if (part.trim()) await sleep(140);
-        }
-        into.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});
-        // The turn's first words are there: its Replay button goes beside them.
+        };
+        // A replay's bubble keeps what else it holds (Help me, its buttons) where it is meanwhile.
+        const held = [...into.children].filter(c => c.matches('.cp-help, .cp-film-offer, .cp-replay, .cp-assist-note'));
+        into.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});into.append(...held);into.classList.remove('words-to-come');
+        // The Replay button has its place beside the turn's first words from the start, so they don't move for it.
         if (turn && turn.said.length === 1 && turn.said[0]!.into === into) addReplayButton(turn, into);
         // A turn that is not recorded (a quiz's, pairing's): its words can still be heard again.
         if (!turn && !replaying) hearAgain(into, text, who);
+        if (!replaying) report.scrollTop = report.scrollHeight;
+        await writeOut(into, () => assisting === run, voiceSounds);
         await speech;
-        into.classList.remove('speaking');
+        into.classList.remove('speaking');endWriting(into);
         if (assisting !== run) throw new Stopped();
         await sleep(300);
     }
@@ -3794,6 +3836,9 @@ export function setupCodePractice(): void {
                 if (who) { if (guest) head.replaceChildren(speakerTag(who));else head.prepend(speakerTag(who), ' ');asGuest(body, who); }
                 const thought = el('div', 'cp-assist-say');
                 body.append(head, thought);
+                // What it says later in this bubble has its room from the start, so the bubble keeps its height.
+                const caught = step.draft && step.notice ? toCome('cp-assist-say cp-assist-notice', step.notice, body) : null;
+                const why = step.explain ? toCome('cp-assist-why', step.explain, body) : null;
                 // A step that types nothing points first, then talks; one that types points at what it typed, after.
                 // Emptying the editor (asked for) is typing too: every line deleted.
                 const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
@@ -3816,7 +3861,7 @@ export function setupCodePractice(): void {
                     head.hidden = false;thought.hidden = false;
                     recordAct = () => { if (step.select) selectText(step.select, step.select_line); };
                     await say(step.say, thought, run, who);
-                    if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run, who); }
+                    if (why) await say(step.explain, why, run, who);
                     continue;
                 }
                 const shown = !types && !!step.select && selectText(step.select, step.select_line);
@@ -3829,7 +3874,7 @@ export function setupCodePractice(): void {
                 recordAct = () => { if (step.select) selectText(step.select, step.select_line);return drawOnCode(step); };
                 await Promise.all([say(step.say, thought, run, who), types ? null : drawOnCode(step)]);
                 if (!types) {
-                    if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run, who); }
+                    if (why) await say(step.explain, why, run, who);
                     if (step.animate?.trim()) await animateStep(step, body, run, who);
                     continue;
                 }
@@ -3838,13 +3883,12 @@ export function setupCodePractice(): void {
                 if (step.draft && step.notice) {
                     await typeTo(step.draft, run);
                     body.classList.remove('typing');
-                    const caught = el('div', 'cp-assist-say cp-assist-notice');body.append(caught);
-                    await sleep(500);await say(step.notice, caught, run);
+                    await sleep(500);await say(step.notice, caught!, run);
                     body.classList.add('typing');
                 }
                 await typeStep(step, run, exactBefore, body);
                 const drawn = drawOnCode(step);
-                if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run); }
+                if (why) await say(step.explain, why, run);
                 await drawn;
                 if (step.animate?.trim()) await animateStep(step, body, run, who);
             }
@@ -3894,6 +3938,7 @@ export function setupCodePractice(): void {
         } finally {
             // Stopped (the keyboard taken back, a failure): the interview is over, before the help row is drawn.
             if (!ended) candidate = thinking = debugging = false;modesChanged();
+            report.querySelectorAll('.words-to-come').forEach(w => w.remove());   // stopped before they were said
             if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ''}\nYou: ${turnWords.join(' ')}`);
             handBack(run, blockKey, exactBefore, assistedBefore, ended);
             endRecording();
@@ -3947,7 +3992,7 @@ export function setupCodePractice(): void {
             // The label is for the eye: what is read out is the answer alone.
             const key = el('div', 'cp-quiz-key'), label = el('div', 'cp-assist-head'), body = el('div', '');
             label.textContent = 'Expected answer';body.innerHTML = renderMarkdown(quiz.answerKey, {untrusted: true, glossary: false});
-            key.append(label, body);hearAgain(key, quiz.answerKey);
+            key.append(label, body);hearAgain(key, quiz.answerKey);void writeOut(body);
             at.append(key);quizTurnDone('shown');quiz = null;modesChanged();
             const spoken = (body.textContent ?? '').replace(/[`*_]/g, '');
             if (series) {

@@ -48,6 +48,7 @@ export { presentCodeSetting };
 /** The Code panel has code a walk-through can point at (a file open, running or not). */
 export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
+import { fadeLetters } from '/letter-fade.js';
 import { esc, mathHtml, strayMath } from '/presenter-math.js';
 import { attributed, forExpert, liveContext, participants, presenterStyleNow, soloOn, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
 import type { Katex } from '/presenter-math.js';
@@ -1932,12 +1933,12 @@ function speak(text: string, into: HTMLElement, r: number, voice: SpeechVoice | 
     return new Promise<void>(res => {
         let finished = false;
         const end = () => { if (!finished) { finished = true;res(); } };
-        const words = text.split(/(\s+)/);
-        let shown = '', k = 0;
+        into.textContent = text;
+        const words = fadeLetters(into, 130);
         // The chat follows the words as they come, as it does a reply.
-        const follow = () => into.scrollIntoView({block: 'nearest'});
-        const reveal = () => { if (r !== run || k >= words.length) return;shown += words[k++];into.textContent = shown;follow();window.setTimeout(reveal, words[k - 1]!.trim() ? 130 : 0); };
-        reveal();
+        let k = 0;
+        const follow = () => { if (r !== run || finished || k >= words.length) return;words[k++]!.scrollIntoView({block: 'nearest'});window.setTimeout(follow, 130); };
+        follow();
         const speakNow = window.algebenchSpeakText;
         // The next beat waits for the speech's own end (a failed or cut-off stream reports one too), however long
         // its voice takes to prepare and say: no guess at its length.

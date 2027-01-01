@@ -7120,6 +7120,13 @@ body:has(.push-array) #legend { display: none; }
 .cp-msg .msg-body { font-size: 12.5px; line-height: 1.55; }
 .cp-msg.user .msg-body { white-space: pre-wrap; padding: 7px 12px; }
 .cp-msg.assistant .msg-body { padding: 8px 12px; }
+/* Replay stands in the bubble's corner, in room kept for it: coming and going, it changes neither the bubble's height nor its lines. */
+.cp-msg.assistant .msg-body { position: relative; padding-right: 34px; }
+.cp-msg .msg-body :is(.cp-replay, .cp-step-replay) { position: absolute; top: 8px; right: 8px; float: none; margin: 0; padding: 0; width: 20px; height: 20px; justify-content: center; border: 0; background: none; }
+.cp-msg .cp-replay span { display: none; }
+.cp-msg .msg-body p:has(+ .cp-replay:last-child) { margin-bottom: 0; }
+.cp-msg .msg-body.chat-loading { min-height: calc(1.55em + 18px); align-items: center; }
+.words-to-come { visibility: hidden; }
 .cp-report-grip, .cp-code-head { margin: 0 -14px; }
 /* The review's header is its resize grip: it says so with the cursor and a grip mark, and lights when pointed at. */
 .cp-report-grip:not(.folded) { cursor: row-resize; }
@@ -7416,9 +7423,17 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 .cp-step-replay:hover, .cp-step-replay:focus-visible { opacity: 1; background: color-mix(in srgb, var(--ai-tone) 14%, transparent); }
 .cp-assisting .cp-step-replay { pointer-events: none; opacity: .2; }
 .cp-assist-say { font-style: italic; }
+/* An AI's words as they are said: letter by letter (src/letter-fade.ts, which sets each one's delay). */
+.fade-letter { animation: fade-letter .8s ease-out both; }   /* with reduced motion too: nothing moves, it only appears */
+@keyframes fade-letter { 0% { opacity: 0; color: var(--accent-color); } 40% { opacity: 1; color: var(--accent-color); } }
+.letters-held .fade-letter { animation-play-state: paused; }
+/* After the last letter to be seen (dotAtFrontier): it takes no room, so nothing moves as it goes along. */
+.letter-dot { display: inline-block; width: 0; white-space: nowrap; font-style: normal; pointer-events: none; }
+.letters-on { position: relative; }
+.letters-on .letter-dot { position: absolute; }
+.letter-dot::before { content: '●'; margin-left: 2px; color: var(--ai-tone, var(--accent-color)); animation: cp-ai-blink 1s infinite; }
 .cp-assist-why { margin-top: 5px; }
 .cp-assist-note { margin-top: 6px; font-size: 11px; color: var(--muted-color); }
-.cp-assist.speaking::after, .cp-assist .speaking::after { content: ' ●'; color: var(--ai-tone); animation: cp-ai-blink 1s infinite; }
 .cp-code-head { margin-top: -2px; }
 .cp-code-summary { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .74rem; color: var(--muted-color); }
 .cp-report-summary { flex: 1; text-align: right; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .74rem; color: var(--muted-color); }

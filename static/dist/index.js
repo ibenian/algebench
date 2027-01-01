@@ -50537,6 +50537,105 @@ function strokeMotion(from, start, ahead, length, strokeMs) {
 		drawn: (t) => Math.min(1, Math.max(0, pace * t * (1 - t) * (1 - t) + t * t * (3 - 2 * t)))
 	};
 }
+// src/letter-fade.ts
+var WHOLE = "code, .katex, svg, img, .cp-verdict";
+/** What is there to press, not to read: in place from the start. */
+var CONTROLS = "button, form, textarea, input, select, .cp-help, .cp-film-offer, .cp-quiz-controls";
+/** When each piece of a text appears, in ms: the words in order, `perWord` apart, a word's letters spread over its time. */
+function letterTimes(text, firstWord, perWord) {
+	let word = firstWord;
+	return text.split(/(\s+)/).filter(Boolean).flatMap((part) => {
+		if (!part.trim()) return [{
+			text: part,
+			at: null
+		}];
+		const letters = [...part], start = word++ * perWord;
+		return letters.map((l, i) => ({
+			text: l,
+			at: Math.round(start + i / letters.length * perWord)
+		}));
+	});
+}
+/** Set the letters of `root` to fade in from now on; the first piece of each word, to follow them by. */
+function fadeLetters(root, perWord) {
+	const words = [];
+	const piece = (node, at) => {
+		node.classList.add("fade-letter");
+		node.style.animationDelay = `${at}ms`;
+		return node;
+	};
+	const walk = (parent) => {
+		for (const node of [...parent.childNodes]) if (node instanceof Element) {
+			if (node.matches(CONTROLS)) continue;
+			if (!node.matches(WHOLE)) walk(node);
+			else words.push(piece(node, words.length * perWord));
+		} else if (node instanceof Text && node.data.trim()) {
+			const out = document.createDocumentFragment();
+			for (const { text, at } of letterTimes(node.data, words.length, perWord)) {
+				if (at === null) {
+					out.append(text);
+					continue;
+				}
+				const letter = piece(document.createElement("span"), at);
+				letter.textContent = text;
+				out.append(letter);
+				if (at === words.length * perWord) words.push(letter);
+			}
+			node.replaceWith(out);
+		}
+	};
+	walk(root);
+	return words;
+}
+/** The text of `root` as it was before its letters were set apart; those still to come are there at once. */
+function settleLetters(root) {
+	const parents = /* @__PURE__ */ new Set();
+	for (const letter of root.querySelectorAll(".fade-letter")) {
+		if (letter.matches(WHOLE)) {
+			letter.classList.remove("fade-letter");
+			letter.style.animationDelay = "";
+			continue;
+		}
+		if (letter.parentNode) parents.add(letter.parentNode);
+		letter.replaceWith(letter.textContent ?? "");
+	}
+	for (const p of parents) p.normalize();
+}
+/** Keep `dot` right after the last letter of `root` that has started to appear, from now until the returned function is called. */
+function dotAtFrontier(root, dot) {
+	const letters = [...root.querySelectorAll(".fade-letter")].map((node) => ({
+		node,
+		at: parseFloat(node.style.animationDelay) || 0
+	}));
+	const start = performance.now();
+	let k = -1, frame = 0;
+	const go = () => {
+		const before = k;
+		while (letters[k + 1] && letters[k + 1].at <= performance.now() - start) k++;
+		if (k !== before) {
+			const box = root.getBoundingClientRect(), at = [...letters[k].node.getClientRects()].at(-1);
+			if (at) {
+				if (!root.classList.contains("letters-on")) {
+					root.classList.add("letters-on");
+					letters.at(-1).node.after(dot);
+				}
+				const zoom = box.width / root.offsetWidth || 1;
+				Object.assign(dot.style, {
+					left: `${(at.right - box.left) / zoom - root.clientLeft}px`,
+					top: `${(at.top - box.top) / zoom - root.clientTop}px`,
+					lineHeight: `${at.height / zoom}px`
+				});
+			}
+		}
+		if (k < letters.length - 1) frame = requestAnimationFrame(go);
+	};
+	go();
+	return () => {
+		cancelAnimationFrame(frame);
+		root.classList.remove("letters-on");
+		dot.removeAttribute("style");
+	};
+}
 // src/presenter-math.ts
 /**
 * The math in a presenter note: setting $...$ by KaTeX as it is typed, and finding the formulas in text where the
@@ -53581,17 +53680,15 @@ function speak$2(text, into, r, voice = null) {
 				res();
 			}
 		};
-		const words = text.split(/(\s+)/);
-		let shown = "", k = 0;
-		const follow = () => into.scrollIntoView({ block: "nearest" });
-		const reveal = () => {
-			if (r !== run$2 || k >= words.length) return;
-			shown += words[k++];
-			into.textContent = shown;
-			follow();
-			window.setTimeout(reveal, words[k - 1].trim() ? 130 : 0);
+		into.textContent = text;
+		const words = fadeLetters(into, 130);
+		let k = 0;
+		const follow = () => {
+			if (r !== run$2 || finished || k >= words.length) return;
+			words[k++].scrollIntoView({ block: "nearest" });
+			window.setTimeout(follow, 130);
 		};
-		reveal();
+		follow();
 		const speakNow = window.algebenchSpeakText;
 		if (speakNow) speakNow(text, () => {
 			into.textContent = text;
@@ -67212,7 +67309,7 @@ function remapMarks(marks, before, after) {
 * The code canvas's layer: the agent's marks painted over Type along's editor, scrolling with the code. It follows
 * the code as it changes and is drawn afresh at another font size. See code-canvas-core.ts for what marks are.
 */
-var WORD_MS$1 = 16;
+var WORD_MS$2 = 16;
 var INKS = /* @__PURE__ */ new Set([
 	"yellow",
 	"red",
@@ -67340,7 +67437,7 @@ function createCodeCanvas(o) {
 					await o.hand.moveTo(b.left, b.top + b.height / 2, words);
 					for (let c = 1; c <= whole.length; c++) {
 						words.textContent = whole.slice(0, c);
-						await new Promise((res) => window.setTimeout(res, WORD_MS$1));
+						await new Promise((res) => window.setTimeout(res, WORD_MS$2));
 						if (!live()) return o.hand.done();
 					}
 				}
@@ -73874,6 +73971,8 @@ function stopSteps() {
 * one by one as the learner writes what each stands for (Visual Cue, docs/visual-cue.md): in focus mode, a tab beside
 * the code or a panel docked to its right.
 */
+/** The assistant's words are written this far apart. */
+var WORD_MS$1 = 140;
 /** The picker's value for typing the whole file as one block. */
 var WHOLE_FILE = "file";
 /** The file's last line that holds code (trailing blank lines left out). */
@@ -75550,8 +75649,63 @@ function setupCodePractice() {
 		while (report.children.length > MAX_MESSAGES) report.firstElementChild.remove();
 		report.scrollTop = report.scrollHeight;
 		filmSaid(role, body);
-		if (aloud) hearAgain(body, aloud, who);
+		if (aloud) {
+			hearAgain(body, aloud, who);
+			writeOut(body);
+		}
 		return msg;
+	}
+	const writing = /* @__PURE__ */ new WeakMap();
+	/** Nothing more is written in `body`, and nothing said of it: all its words are there, and the dot is gone. */
+	const endWriting = (body) => {
+		writing.delete(body);
+		settleLetters(body);
+		body.querySelectorAll(".letter-dot").forEach((d) => d.remove());
+	};
+	/**
+	* Words already in `body` are written there letter by letter, as said; until they are, or `going` says no more. They
+	* have their room from the start, also while `ready` is waited for, so nothing moves. A dot goes
+	* along right after the last letter to be seen; while the words are still being said (`.speaking`) it stays after the last one, until endWriting.
+	*/
+	async function writeOut(body, going = () => true, ready) {
+		const turn = (writing.get(body) ?? 0) + 1;
+		writing.set(body, turn);
+		const on = () => writing.get(body) === turn && body.isConnected && going();
+		settleLetters(body);
+		body.querySelectorAll(".letter-dot").forEach((d) => d.remove());
+		const words = fadeLetters(body, WORD_MS$1), dot = el("span", "letter-dot");
+		dot.setAttribute("aria-hidden", "true");
+		const last = [...body.querySelectorAll(".fade-letter")].at(-1);
+		if (ready) {
+			words[0]?.before(dot);
+			body.classList.add("letters-held");
+			await ready();
+			body.classList.remove("letters-held");
+		}
+		const arrived = dotAtFrontier(body, dot);
+		let follow = !replaying && body.offsetHeight > report.clientHeight - 40;
+		const theirs = () => {
+			follow = false;
+		};
+		report.addEventListener("wheel", theirs, { passive: true });
+		report.addEventListener("touchmove", theirs, { passive: true });
+		for (const word of words) {
+			if (!on()) break;
+			if (follow) report.scrollTop += word.getBoundingClientRect().bottom + 24 - report.getBoundingClientRect().bottom;
+			await sleep(WORD_MS$1);
+		}
+		if (on()) await sleep(800);
+		report.removeEventListener("wheel", theirs);
+		report.removeEventListener("touchmove", theirs);
+		arrived();
+		if (writing.get(body) !== turn) {
+			dot.remove();
+			return;
+		}
+		last?.after(dot);
+		settleLetters(body);
+		if (!body.classList.contains("speaking")) dot.remove();
+		if (follow) report.scrollTop = report.scrollHeight;
 	}
 	function showReview(out, focus, carried = /* @__PURE__ */ new Set(), cast = participants(), unread = false) {
 		const r = out.result;
@@ -77948,11 +78102,13 @@ function setupCodePractice() {
 						coachTalking = false;
 					}
 					body.classList.remove("speaking");
+					endWriting(body);
 				}
 			};
 			hearing = now;
 			coachTalking = true;
 			body.classList.add("speaking");
+			writeOut(body);
 			window.algebenchSpeakText(mine.text, now.end, "coach", voiceOf(who));
 		});
 		body.append(btn);
@@ -78140,6 +78296,16 @@ function setupCodePractice() {
 		head.append(speakerTag(who));
 		return head;
 	}
+	/** Words said later on in a bubble: there already, unseen, holding their place until they are said. */
+	function toCome(cls, text, body) {
+		const into = el("div", `${cls} words-to-come`);
+		into.innerHTML = renderMarkdown$1(text, {
+			untrusted: true,
+			glossary: false
+		});
+		body.append(into);
+		return into;
+	}
 	async function say(text, into, run, who = null) {
 		const act = recordAct;
 		recordAct = null;
@@ -78180,23 +78346,24 @@ function setupCodePractice() {
 				}, 500);
 			} else window.setTimeout(res, Math.min(6e3, Math.max(1200, words * 230)));
 		});
-		if (speakOn() && voiceOf(who ?? lead())?.mode !== "silent") for (const until = Date.now() + 6e3; !spoken && assisting === run && Date.now() < until && !window.algebenchIsTTSSpeaking?.();) await sleep(100);
-		let shown = "";
-		for (const part of text.split(/(\s+)/)) {
-			if (assisting !== run) break;
-			shown += part;
-			into.textContent = shown;
-			if (!replaying) report.scrollTop = report.scrollHeight;
-			if (part.trim()) await sleep(140);
-		}
+		const voiceSounds = async () => {
+			if (!speakOn() || voiceOf(who ?? lead())?.mode === "silent") return;
+			for (const until = Date.now() + 6e3; !spoken && assisting === run && Date.now() < until && !window.algebenchIsTTSSpeaking?.();) await sleep(100);
+		};
+		const held = [...into.children].filter((c) => c.matches(".cp-help, .cp-film-offer, .cp-replay, .cp-assist-note"));
 		into.innerHTML = renderMarkdown$1(text, {
 			untrusted: true,
 			glossary: false
 		});
+		into.append(...held);
+		into.classList.remove("words-to-come");
 		if (turn && turn.said.length === 1 && turn.said[0].into === into) addReplayButton(turn, into);
 		if (!turn && !replaying) hearAgain(into, text, who);
+		if (!replaying) report.scrollTop = report.scrollHeight;
+		await writeOut(into, () => assisting === run, voiceSounds);
 		await speech;
 		into.classList.remove("speaking");
+		endWriting(into);
 		if (assisting !== run) throw new Stopped();
 		await sleep(300);
 	}
@@ -79290,6 +79457,8 @@ function setupCodePractice() {
 				}
 				const thought = el("div", "cp-assist-say");
 				body.append(head, thought);
+				const caught = step.draft && step.notice ? toCome("cp-assist-say cp-assist-notice", step.notice, body) : null;
+				const why = step.explain ? toCome("cp-assist-why", step.explain, body) : null;
 				const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
 				if (step.derivation_step && deriving?.key === blockKey) {
 					deriving.floor = Math.max(deriving.floor ?? 0, step.derivation_step - 1);
@@ -79318,11 +79487,7 @@ function setupCodePractice() {
 						if (step.select) selectText(step.select, step.select_line);
 					};
 					await say(step.say, thought, run, who);
-					if (step.explain) {
-						const why = el("div", "cp-assist-why");
-						body.append(why);
-						await say(step.explain, why, run, who);
-					}
+					if (why) await say(step.explain, why, run, who);
 					continue;
 				}
 				const shown = !types && !!step.select && selectText(step.select, step.select_line);
@@ -79334,11 +79499,7 @@ function setupCodePractice() {
 				};
 				await Promise.all([say(step.say, thought, run, who), types ? null : drawOnCode(step)]);
 				if (!types) {
-					if (step.explain) {
-						const why = el("div", "cp-assist-why");
-						body.append(why);
-						await say(step.explain, why, run, who);
-					}
+					if (why) await say(step.explain, why, run, who);
 					if (step.animate?.trim()) await animateStep(step, body, run, who);
 					continue;
 				}
@@ -79346,19 +79507,13 @@ function setupCodePractice() {
 				if (step.draft && step.notice) {
 					await typeTo(step.draft, run);
 					body.classList.remove("typing");
-					const caught = el("div", "cp-assist-say cp-assist-notice");
-					body.append(caught);
 					await sleep(500);
 					await say(step.notice, caught, run);
 					body.classList.add("typing");
 				}
 				await typeStep(step, run, exactBefore, body);
 				const drawn = drawOnCode(step);
-				if (step.explain) {
-					const why = el("div", "cp-assist-why");
-					body.append(why);
-					await say(step.explain, why, run);
-				}
+				if (why) await say(step.explain, why, run);
 				await drawn;
 				if (step.animate?.trim()) await animateStep(step, body, run, who);
 			}
@@ -79425,6 +79580,7 @@ function setupCodePractice() {
 		} finally {
 			if (!ended) candidate = thinking = debugging = false;
 			modesChanged();
+			report.querySelectorAll(".words-to-come").forEach((w) => w.remove());
 			if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ""}\nYou: ${turnWords.join(" ")}`);
 			handBack(run, blockKey, exactBefore, assistedBefore, ended);
 			endRecording();
@@ -79510,6 +79666,7 @@ function setupCodePractice() {
 			});
 			key.append(label, body);
 			hearAgain(key, quiz.answerKey);
+			writeOut(body);
 			at.append(key);
 			quizTurnDone("shown");
 			quiz = null;
