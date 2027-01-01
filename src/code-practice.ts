@@ -65,6 +65,7 @@ import { createDerivationView } from '/code-derivation-view.js';
 import type { CodeFile, LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
+import { addSlips, slipRecord, type Slip } from '/practice-slips.js';
 import { registerFilm } from '/live-voice/film.js';
 import { HintClock, type HintSpot } from '/practice-hints.js';
 import { codeStepsOpen, registerKeyboard, stopSteps, type VoiceStep } from '/live-voice/code-steps.js';
@@ -95,6 +96,8 @@ const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practic
  *  `assisted`, the reference lines the AI assistant typed (Help me); `paired`, those written in pair programming,
  *  each with the share of it the learner typed. */
 interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[];
+    /** What the coach found wrong so far, put right or not (practice-slips.ts). Reset keeps it: the next try is judged by it too. */
+    slips?: Slip[];
     /** Microfeedback: the conceptual achievements celebrated in this attempt, by concept, never celebrated again in it (Reset starts afresh). */
     achieved?: {concept: string; message: string}[];
     /** The lines of the code (from 1) whose ✓ was rewarded (a ding and a pop): once each in this attempt, however often
@@ -127,13 +130,15 @@ interface AssistPlan { plan: string; steps: {say: string; code: string; derivati
     /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
     speaker?: string}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
-const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'mnemonic', 'candidate', 'think', 'debug', 'hunt']);
+const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'mnemonic', 'improve', 'candidate', 'think', 'debug', 'hunt']);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 const FUN_FACT_ASKED = 'Tell me a fun fact about this algorithm.';
 const FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surprising place it is used, or a quirk of how it works. Only what you are sure is true: no dates, names or numbers you are unsure of, and don't overstate (the idea behind something is not its exact code). Explain it on the code where it fits, and type nothing in my editor.`;
 /** What the Mnemonic preset asks of the assistant, and what the chat shows as the learner's message. */
 const MNEMONIC_ASKED = 'If I asked you to give me a one-sentence mnemonic for this algorithm, what would you say?';
 const MNEMONIC_REQUEST = `${MNEMONIC_ASKED} One sentence that is easy to remember and holds the algorithm's key idea, the part that makes it work, not its name or a summary of every line. Then say in a sentence or two how it maps onto the code, pointing at the lines it stands for, and type nothing in my editor.`;
+/** What the "What should I improve?" preset asks. The record of their mistakes goes with it (practice-slips.ts), and how to read it is the handler's (code_assist). */
+const IMPROVE_ASKED = 'Going by the mistakes I made here, what should I improve?';
 /** What the Reason through complexity preset asks of the assistant. */
 const COMPLEXITY_REQUEST = 'Reason through the runtime and space complexity, and explain it on the code.';
 /** What the Dry run preset asks: executing the code by hand, as a coder debugging it in their head. */
@@ -153,7 +158,7 @@ const TYPE_HERE = 'Type the code here, from memory if you can. Ask or explain an
 const PROVE_HERE = 'Write the proof here, in your own words, a line for each thing you claim and why. Ask anything in a # comment: the coach answers.';
 /** Structured English pseudocode (docs/pseudocode-language.md), a proof text too: wording is the learner's own, so text is not matched. */
 const isPseudocode = (language?: string): boolean => /^(pseudo(code)?|proof)$/i.test(language?.trim() ?? '');
-type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'mnemonic' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug' | 'hunt';
+type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'mnemonic' | 'improve' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug' | 'hunt';
 /** One question of a quiz (Quiz me), and how it went: sent with the next ask, so the questions build on each other. */
 interface QuizTurn { question: string; kind: 'type' | 'answer'; outcome: 'correct' | 'partly' | 'incorrect' | 'shown' | 'skipped'; answer: string }
 type AssistStep = AssistPlan['steps'][number];
@@ -1288,7 +1293,7 @@ export function setupCodePractice(): void {
             attempt.reviews[id] = (attempt.reviews[id] ?? 0) + 1;
             // What was open before, so a carried issue is hinted at rather than spelled out again.
             const before = new Set((attempt.issues ?? []).map(n => n.note));
-            if (out.result) { attempt.reviewed = sent;attempt.issues = out.result.line_notes;takeHints(out.result.line_hints ?? [], sent); }
+            if (out.result) { attempt.reviewed = sent;attempt.issues = out.result.line_notes;noteSlips(out.result.line_notes.map(n => ({code: sent.split('\n')[n.line - 1] ?? '', note: n.note})));takeHints(out.result.line_hints ?? [], sent); }
             if (alternatives.length && out.result) out.result.approach = recognise(out.result.reference);
             persist();
             // Microfeedback first: each new achievement on the code, one at a time, then the review as always.
@@ -2815,6 +2820,7 @@ export function setupCodePractice(): void {
             ['series', 'Quiz me', 'A quiz: question after question, each building on the last, in a teaching order. Any other choice ends it'],
             ['funfact', 'Fun fact', 'A fun fact about this algorithm: where it came from, a surprising use, or a quirk. I type nothing'],
             ['mnemonic', 'Mnemonic', 'A one-sentence mnemonic for this algorithm: its key idea, easy to remember, and how it maps onto the code. I type nothing'],
+            ['improve', 'What should I improve?', 'I look at the mistakes you made on this code, the ones you put right too, and say what to work on and how to practise it. I type nothing'],
             ['think', 'Think it through', 'I work the problem out from scratch in the editor as a person would: notes and a small example, a first idea and what is wrong with it, a plan, a question for you, then the code step by step, with a wrong turn caught on the way'],
             ['hunt', 'Give me a bug to find', 'Your turn: I slip one bug into the code without saying where, and you hunt for it: think aloud, reason in comments, test it by hand. I nudge you along and cheer when you find it'],
             ['debug', 'Debug my bug', 'You watch: change the code to plant a bug, then I hunt for it as a person debugs: a look over the code, tests run by hand until one fails, the trace that pins the bug down, and only then the fix'],
@@ -2824,7 +2830,7 @@ export function setupCodePractice(): void {
         // The everyday choices show; the rest wait behind "…", which opens them in place.
         const extra: HTMLButtonElement[] = [];
         const more = el('button', 'cp-help-btn cp-help-more');more.type = 'button';more.textContent = '…';
-        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
+        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, what to improve, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
         more.addEventListener('click', () => { extra.forEach(b => { b.hidden = false; });more.remove(); });
         // Code it stopped partway on this block: carrying it on is the first choice.
         const paused = codeItAt && codeItAt.key === key ? findDerivation(lessonCode(), codeItAt.id) : null;
@@ -2848,7 +2854,8 @@ export function setupCodePractice(): void {
             // Pair with me stays beside the hint level it goes by, last on the row; "…" comes before them.
             if (scope === 'pairing') { row.append(more);if (input.value.trim()) row.append(compareChoice()); }
             const b = el('button', 'cp-help-btn');b.type = 'button';b.textContent = text;b.title = title;
-            if (MORE_CHOICES.has(scope)) { b.hidden = true;extra.push(b); }
+            if (MORE_CHOICES.has(scope) && !(scope === 'improve' && attempt.slips?.length)) {   // mistakes to go by: it shows at once
+                 b.hidden = true;extra.push(b); }
             b.addEventListener('click', () => void assist(scope, words.value.trim()));row.append(b);
         }
         row.append(hintPicker());
@@ -3271,6 +3278,13 @@ export function setupCodePractice(): void {
     /** What the expert is told of the code: the reference, the section and what is typed. */
     const whereFor = async (focus: CodeSection | null) => ({language: current!.file.language ?? '', expected: block, first_line: current!.from,
         section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null, typed: input.value, ...await solutionsForHelp()});
+    function noteSlips(fresh: {code: string; note: string}[]) { if (fresh.length) { attempt.slips = addSlips(attempt.slips ?? [], fresh);persist(); } }
+    /** What went wrong on this block, for the coach to say what to work on. */
+    async function recordOfSlips(): Promise<string> {
+        const reference = block.split('\n'), film = (await filmStore.list(filmBlock()))[0];
+        return slipRecord({slips: attempt.slips ?? [], reviews: Object.values(attempt.reviews).reduce((a, n) => a + n, 0), assisted: assistedCount(),
+            peeked: attempt.peeked.map(l => reference[l - current!.from] ?? '').filter(l => l.trim()), film: film ?? null});
+    }
     /** A step's change typed, its lines counted as the assistant's, and what it points at selected. */
     async function typeStep(step: Pick<AssistStep, 'code' | 'select' | 'select_line'>, run: number, exactBefore: ExactBefore, body: HTMLElement) {
         clearSelection();
@@ -3623,6 +3637,9 @@ export function setupCodePractice(): void {
         // So is a mnemonic.
         const mnemonic = scope === 'mnemonic';
         if (mnemonic) { scope = 'ask';request = [MNEMONIC_REQUEST, request].filter(Boolean).join('\n'); }
+        // And what to work on, by the mistakes made here.
+        const improve = scope === 'improve';
+        if (improve) { scope = 'ask';request = [IMPROVE_ASKED, request].filter(Boolean).join('\n'); }
         // Quiz me starts a series; any other choice ends one (the series' own next question and its grading go on).
         // Pair with me starts pairing; a question, a hint, a fix or finishing a line keep it; anything else ends it.
         const pairStart = scope === 'pairing', userCaret = input.selectionStart;userCaretAt = userCaret;resumeAt = -1;
@@ -3685,10 +3702,10 @@ export function setupCodePractice(): void {
             span = first === last ? `line ${first}` : `lines ${first}–${last}`;
             request = [`Only the part I selected, ${span} (nothing outside it):`, input.value.slice(a, b), request].filter(Boolean).join('\n');
         }
-        const asked = funFact ? FUN_FACT_ASKED : mnemonic ? MNEMONIC_ASKED : {fix: 'Fix the errors in what I typed, without writing ahead.', narrate: complexity ? (picked ? `${COMPLEXITY_REQUEST} Only the selected ${span}.` : COMPLEXITY_REQUEST) : dryRun ? (picked ? `${DRY_RUN_ASKED} Only the selected ${span}.` : DRY_RUN_ASKED) : picked ? `Walk me through the selected ${span}.` : 'Walk me through my code.', next: 'Help me with the next step.',
+        const asked = funFact ? FUN_FACT_ASKED : mnemonic ? MNEMONIC_ASKED : improve ? IMPROVE_ASKED : {fix: 'Fix the errors in what I typed, without writing ahead.', narrate: complexity ? (picked ? `${COMPLEXITY_REQUEST} Only the selected ${span}.` : COMPLEXITY_REQUEST) : dryRun ? (picked ? `${DRY_RUN_ASKED} Only the selected ${span}.` : DRY_RUN_ASKED) : picked ? `Walk me through the selected ${span}.` : 'Walk me through my code.', next: 'Help me with the next step.',
             section: `Help me finish “${focus?.title ?? 'this section'}”.`, all: 'Write it all for me, and talk me through it.', ask: request,
             quiz: starting ? (own ? `Quiz me on this: ${own}` : 'Quiz me.') : own ? `Ask me a question about this: ${own}` : 'Ask me a question.',
-            complexity: '', dryrun: '', funfact: '', mnemonic: '', series: '', grade: pending?.kind === 'answer' ? own : 'Check my answer.',
+            complexity: '', dryrun: '', funfact: '', mnemonic: '', improve: '', series: '', grade: pending?.kind === 'answer' ? own : 'Check my answer.',
             pairing: '', pair: 'Let\'s pair: you type, and I\'ll help when you need it.', hint: 'Give me a hint.', finish: 'Finish this line for me.',
             candidate: candidateStart ? 'You be the candidate: solve this as you would in an interview, and I\'ll interview you.' : own,
             think: thinkStart ? 'Think it through: work this out from scratch, and I\'ll follow your reasoning.' : own,
@@ -3737,7 +3754,7 @@ export function setupCodePractice(): void {
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
                 : await invokeExpert('code_assist', {...where, scope, ...liveContext(), ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), ...canvasFor(), ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
-                    issues: openIssues(),
+                    issues: openIssues(), ...(improve ? {record: await recordOfSlips()} : {}),
                     // Pairing: what was celebrated already, so the turn names only new achievements.
                     ...(scope === 'pair' ? {achieved: (attempt.achieved ?? []).slice(-MAX_ACHIEVED), ...(visualContext() ? {visual: visualContext()} : {})} : {})}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean; achievements?: Achievement[]};
             waiting.remove();
@@ -3914,6 +3931,7 @@ export function setupCodePractice(): void {
                 if (!asked) {
                     // Answered: its card keeps the question, not its controls.
                     pending?.card.querySelector('.cp-quiz-controls')?.remove();
+                    if (r.verdict === 'incorrect' || r.verdict === 'partly') noteSlips([{code: '', note: `Asked “${(pending?.question ?? '').slice(0, 200)}”, they answered ${r.verdict === 'partly' ? 'only partly right' : 'wrongly'}${own ? `: ${own.slice(0, 150)}` : ''}`}]);
                     quizTurnDone((r.verdict ?? 'partly') as QuizTurn['outcome'], pending?.kind === 'answer' ? own : '');quiz = null;modesChanged();
                     if (isQuizVerdict(r.verdict)) void recordOutside('code-quiz', conceptsTaughtHere(), VERDICT_SCORES[r.verdict]);
                 }
@@ -4562,7 +4580,7 @@ export function setupCodePractice(): void {
         hunt = null;modesChanged();clearTimeout(huntIdle);root.classList.remove('cp-hunting');   // a bug hunt goes with the code it was in
         // Starting afresh ends Help me too: the assistant stops, and its work goes with the rest (a question too).
         stopAssist(true);quiz = null;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);
-        attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';notes = new Map();
+        attempt = {text: '', peeked: [], reviews: {}, celebrated: [], ...(attempt.slips ? {slips: attempt.slips} : {})};input.value = '';notes = new Map();
         // Visual Cue starts over too: a review still on its way is dropped (it would reveal its cues on the fresh
         // attempt), and the score goes with the code, so a completed one no longer shows the whole diagram.
         reviewSeq++;score = null;

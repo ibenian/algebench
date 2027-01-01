@@ -73670,6 +73670,40 @@ function createDerivationView(hooks) {
 		openId: () => root.hidden ? null : activeDerivation()?.id ?? null
 	};
 }
+// src/practice-slips.ts
+/**
+* What went wrong while the learner typed a block (Type along): the coach's remarks on their lines and the questions
+* they got wrong, kept with the attempt after the code is put right, and after Reset. "What should I improve?" has the
+* coach judge by it. Pure.
+*/
+/** The longest record sent (code_assist's `record`). */
+var MAX_RECORD = 6e3;
+/** The log with these added; one said before is counted, and moves to the end. */
+function addSlips(log, fresh) {
+	let out = [...log];
+	for (const { code, note } of fresh) {
+		const was = out.find((s) => s.note === note);
+		out = [...out.filter((s) => s !== was), {
+			code: code.trim().slice(0, 200),
+			note: note.slice(0, 400),
+			times: (was?.times ?? 0) + 1
+		}];
+	}
+	return out.slice(-40);
+}
+/** All of it in words for the coach. */
+function slipRecord({ slips, reviews, peeked, assisted, film }) {
+	const hard = film?.review?.struggles ?? [];
+	if (!slips.length && !peeked.length && !assisted && !film) return "Nothing went wrong that was recorded.";
+	return [
+		slips.length ? `What was wrong, oldest first (much of it put right since):\n${slips.map((s) => `- ${s.code ? `\`${s.code}\`: ` : ""}${s.note}${s.times > 1 ? ` (still there in ${s.times} reviews)` : ""}`).join("\n")}` : "No remark on a line of theirs was recorded.",
+		`Reviews so far: ${reviews}.`,
+		peeked.length ? `Lines of the reference that were on their screen before they typed them:\n${peeked.slice(0, 20).map((l) => `- \`${l.trim()}\``).join("\n")}` : "",
+		assisted ? `Lines the AI typed for them: ${assisted}.` : "",
+		film ? `Their latest recorded session: ${filmStats(film)}` : "",
+		hard.length ? `Where that session got hard:\n${hard.map((h) => `- ${clock(h.t)} ${h.title}: ${h.what} ${h.why}`).join("\n")}` : ""
+	].filter(Boolean).join("\n").slice(0, MAX_RECORD);
+}
 // src/live-voice/film.ts
 /**
 * The live voice and Game Film (docs/game-film.md): what it is told of the learner's recorded session and the film
@@ -74159,6 +74193,7 @@ var MORE_CHOICES = /* @__PURE__ */ new Set([
 	"series",
 	"funfact",
 	"mnemonic",
+	"improve",
 	"candidate",
 	"think",
 	"debug",
@@ -74170,6 +74205,8 @@ var FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surpri
 /** What the Mnemonic preset asks of the assistant, and what the chat shows as the learner's message. */
 var MNEMONIC_ASKED = "If I asked you to give me a one-sentence mnemonic for this algorithm, what would you say?";
 var MNEMONIC_REQUEST = `${MNEMONIC_ASKED} One sentence that is easy to remember and holds the algorithm's key idea, the part that makes it work, not its name or a summary of every line. Then say in a sentence or two how it maps onto the code, pointing at the lines it stands for, and type nothing in my editor.`;
+/** What the "What should I improve?" preset asks. The record of their mistakes goes with it (practice-slips.ts), and how to read it is the handler's (code_assist). */
+var IMPROVE_ASKED = "Going by the mistakes I made here, what should I improve?";
 /** What the Reason through complexity preset asks of the assistant. */
 var COMPLEXITY_REQUEST = "Reason through the runtime and space complexity, and explain it on the code.";
 /** What the Dry run preset asks: executing the code by hand, as a coder debugging it in their head. */
@@ -75771,6 +75808,10 @@ function setupCodePractice() {
 			if (out.result) {
 				attempt.reviewed = sent;
 				attempt.issues = out.result.line_notes;
+				noteSlips(out.result.line_notes.map((n) => ({
+					code: sent.split("\n")[n.line - 1] ?? "",
+					note: n.note
+				})));
 				takeHints(out.result.line_hints ?? [], sent);
 			}
 			if (alternatives.length && out.result) out.result.approach = recognise(out.result.reference);
@@ -78103,6 +78144,11 @@ function setupCodePractice() {
 				"A one-sentence mnemonic for this algorithm: its key idea, easy to remember, and how it maps onto the code. I type nothing"
 			],
 			[
+				"improve",
+				"What should I improve?",
+				"I look at the mistakes you made on this code, the ones you put right too, and say what to work on and how to practise it. I type nothing"
+			],
+			[
 				"think",
 				"Think it through",
 				"I work the problem out from scratch in the editor as a person would: notes and a small example, a first idea and what is wrong with it, a plan, a question for you, then the code step by step, with a wrong turn caught on the way"
@@ -78132,7 +78178,7 @@ function setupCodePractice() {
 		const more = el("button", "cp-help-btn cp-help-more");
 		more.type = "button";
 		more.textContent = "…";
-		more.title = "More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate";
+		more.title = "More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, what to improve, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate";
 		more.addEventListener("click", () => {
 			extra.forEach((b) => {
 				b.hidden = false;
@@ -78172,7 +78218,7 @@ function setupCodePractice() {
 			b.type = "button";
 			b.textContent = text;
 			b.title = title;
-			if (MORE_CHOICES.has(scope)) {
+			if (MORE_CHOICES.has(scope) && !(scope === "improve" && attempt.slips?.length)) {
 				b.hidden = true;
 				extra.push(b);
 			}
@@ -78735,6 +78781,23 @@ function setupCodePractice() {
 		typed: input.value,
 		...await solutionsForHelp()
 	});
+	function noteSlips(fresh) {
+		if (fresh.length) {
+			attempt.slips = addSlips(attempt.slips ?? [], fresh);
+			persist();
+		}
+	}
+	/** What went wrong on this block, for the coach to say what to work on. */
+	async function recordOfSlips() {
+		const reference = block.split("\n"), film = (await filmStore.list(filmBlock()))[0];
+		return slipRecord({
+			slips: attempt.slips ?? [],
+			reviews: Object.values(attempt.reviews).reduce((a, n) => a + n, 0),
+			assisted: assistedCount(),
+			peeked: attempt.peeked.map((l) => reference[l - current.from] ?? "").filter((l) => l.trim()),
+			film: film ?? null
+		});
+	}
 	/** A step's change typed, its lines counted as the assistant's, and what it points at selected. */
 	async function typeStep(step, run, exactBefore, body) {
 		clearSelection();
@@ -79276,6 +79339,11 @@ function setupCodePractice() {
 			scope = "ask";
 			request = [MNEMONIC_REQUEST, request].filter(Boolean).join("\n");
 		}
+		const improve = scope === "improve";
+		if (improve) {
+			scope = "ask";
+			request = [IMPROVE_ASKED, request].filter(Boolean).join("\n");
+		}
 		const pairStart = scope === "pairing", userCaret = input.selectionStart;
 		userCaretAt = userCaret;
 		resumeAt = -1;
@@ -79368,7 +79436,7 @@ function setupCodePractice() {
 				request
 			].filter(Boolean).join("\n");
 		}
-		const asked = funFact ? FUN_FACT_ASKED : mnemonic ? MNEMONIC_ASKED : {
+		const asked = funFact ? FUN_FACT_ASKED : mnemonic ? MNEMONIC_ASKED : improve ? IMPROVE_ASKED : {
 			fix: "Fix the errors in what I typed, without writing ahead.",
 			narrate: complexity ? picked ? `${COMPLEXITY_REQUEST} Only the selected ${span}.` : COMPLEXITY_REQUEST : dryRun ? picked ? `${DRY_RUN_ASKED} Only the selected ${span}.` : DRY_RUN_ASKED : picked ? `Walk me through the selected ${span}.` : "Walk me through my code.",
 			next: "Help me with the next step.",
@@ -79380,6 +79448,7 @@ function setupCodePractice() {
 			dryrun: "",
 			funfact: "",
 			mnemonic: "",
+			improve: "",
 			series: "",
 			grade: pending?.kind === "answer" ? own : "Check my answer.",
 			pairing: "",
@@ -79495,6 +79564,7 @@ function setupCodePractice() {
 				...visualOf() ? { structure: structureSummary(visualOf().json).slice(0, 4e3) } : {},
 				cursor: input.value.slice(0, userCaret).split("\n").length,
 				issues: openIssues(),
+				...improve ? { record: await recordOfSlips() } : {},
 				...scope === "pair" ? {
 					achieved: (attempt.achieved ?? []).slice(-60),
 					...visualContext() ? { visual: visualContext() } : {}
@@ -79704,6 +79774,10 @@ function setupCodePractice() {
 				body.append(badge, text);
 				if (!asked) {
 					pending?.card.querySelector(".cp-quiz-controls")?.remove();
+					if (r.verdict === "incorrect" || r.verdict === "partly") noteSlips([{
+						code: "",
+						note: `Asked “${(pending?.question ?? "").slice(0, 200)}”, they answered ${r.verdict === "partly" ? "only partly right" : "wrongly"}${own ? `: ${own.slice(0, 150)}` : ""}`
+					}]);
 					quizTurnDone(r.verdict ?? "partly", pending?.kind === "answer" ? own : "");
 					quiz = null;
 					modesChanged();
@@ -80697,7 +80771,8 @@ function setupCodePractice() {
 			text: "",
 			peeked: [],
 			reviews: {},
-			celebrated: []
+			celebrated: [],
+			...attempt.slips ? { slips: attempt.slips } : {}
 		};
 		input.value = "";
 		notes = /* @__PURE__ */ new Map();

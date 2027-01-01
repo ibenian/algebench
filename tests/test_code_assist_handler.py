@@ -679,3 +679,13 @@ def test_only_the_voice_may_ask_at_length():
     assert _req(scope="voice", request="x" * 2000)
     with pytest.raises(ValidationError):
         _req(scope="ask", request="x" * 601)
+
+
+def test_what_to_improve_is_judged_by_the_record_of_their_mistakes(monkeypatch):
+    told = {}
+    monkeypatch.setattr(h, "assist_code", lambda scope, **kw: told.update(kw) or intent.CodeAssist(closing="Say the invariant first."))
+    ask = dict(scope="ask", request="What should I improve?")
+    assert h.code_assist(_req(**ask, record="- `while l < r:`: misses the last item"))["reason"] == "Say the invariant first."
+    assert h.IMPROVE in told["request"] and "misses the last item" in told["request"]
+    h.code_assist(_req(**ask))
+    assert h.IMPROVE not in told["request"]

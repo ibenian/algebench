@@ -58,6 +58,19 @@ def pair_cue(participants, rnd: random.Random | None = None) -> str:
     return chip_in_cue(participants, rnd)
 
 
+#: "What should I improve?": how to read the record of their mistakes that comes with it.
+IMPROVE = ("Judge by this record of their work on this code, not by guesses. Look for what the mistakes have in common and "
+           "name one to three things to work on, the one that costs them most first: a habit or an idea (\"you settle a "
+           "loop's bound before saying what it must keep true\"), not a list of lines. For each, the mistake that shows it, "
+           "in a few words, and one small exercise to get better at it, something they can do today. Most of it is put right "
+           "by now: speak of it as what happened, never as still wrong, unless it is in `issues` or `typed`. Open with one "
+           "thing the record or their code shows they do well. When there is little to go by, say so and give the one "
+           "thing that is there, or none. Type nothing, leave `show` empty, and answer it all in `closing`, as Markdown: "
+           "a sentence on what they do well, then a bulleted list (\"- \"), a bullet for each thing to work on. A bullet "
+           "opens with its name in bold, then the mistake that shows it, in one sentence, and under it an indented "
+           "bullet with the exercise. Short enough to take in at a glance, and it is read aloud: whole sentences.")
+
+
 def shared(req: CodeAssistRequest) -> bool:
     """Invited participants take part in this turn."""
     return req.scope in SHARED_SCOPES and bool(known(req.participants))
@@ -503,6 +516,8 @@ def _code_assist(req: CodeAssistRequest, found: list) -> dict:
     if req.scope in ("candidate", "think", "debug"):
         direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
+    if req.record.strip() and req.scope == "ask":
+        inputs["request"] = f"{inputs['request']}\n[Director's note, never said aloud: {IMPROVE}\n{req.record.strip()}]"
     speakers = {p.id for p in known(req.participants)} if shared(req) else None
     if speakers and req.scope == "pair":
         inputs["request"] = "\n".join(filter(None, [inputs["request"], PAIR_FLOOR, pair_cue(req.participants)]))

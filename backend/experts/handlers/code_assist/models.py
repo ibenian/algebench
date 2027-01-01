@@ -51,6 +51,8 @@ class CodeAssistRequest(SessionContext):
     #: The learner's own words: what "ask" does, or how to go about another scope. With "voice", the live voice's
     #: instruction, which may be longer (see ``_length``).
     request: str = Field(default="", max_length=2500)
+    #: What went wrong on this code so far, in words (src/practice-slips.ts), for a request about what to work on.
+    record: str = Field(default="", max_length=6000)
     #: An authored code derivation, as the client's brief (src/code-derivations.ts derivationBrief): the editor
     #: started from its source and ``expected`` is its target. With "all" (Code it) the assistant transforms one into
     #: the other along the steps; with any other scope (Let me code) the learner is doing that, and help follows the
