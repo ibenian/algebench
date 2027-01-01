@@ -111,7 +111,16 @@ test('values print as Python would', () => {
     assert.equal(formatWatch(true), 'True');
     assert.equal(formatWatch(1 / 3), '0.3333');
     assert.equal(formatWatch(null), 'None');
-    assert.equal(formatWatch({ val: 1, next: null }), "{'val': 1, 'next': None}");
+    assert.equal(formatWatch({ val: 1 }), "{'val': 1}");
+});
+
+test('a linked list node prints as the list from it on', () => {
+    const list = { val: 3, next: { val: 4, next: { val: 5, next: null } } };
+    assert.equal(formatWatch(list), '3 → 4 → 5');
+    assert.equal(formatWatch([list, { val: 9, next: null }]), '[3 → 4 → 5, 9]', 'a list of heads');
+    assert.equal(formatWatch({ key: 'a', next: null }), "'a'");
+    assert.equal(formatWatch(py('u.next', { u: list })), '4 → 5');
+    assert.equal(formatWatch(py('u.next.val', { u: list })), '4');
 });
 
 test('an if, elif or while line gives its condition; other lines give none', () => {

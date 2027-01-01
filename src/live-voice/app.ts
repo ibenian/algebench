@@ -236,7 +236,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
             const check = checkSliders(asked, now);
             report(check, wanted.map(([id]) => `${now[id]?.label ?? id} → ${String(+asked[id]!.toFixed(3))}`).join(', '));
             // What the move led to: on a run, the state at its new moment.
-            return { check, values: Object.fromEntries(wanted.map(([id]) => [id, now[id]?.value])), ...runStatus(context()) };
+            return { check, ...(check.ok ? { done: 'You moved it, and the learner sees it there.' } : {}), values: Object.fromEntries(wanted.map(([id]) => [id, now[id]?.value])), ...runStatus(context()) };
         },
         // Always the "3D camera" to the model: a plain "camera" it takes for the learner's own, and says it cannot see.
         async set_3d_camera(args) {

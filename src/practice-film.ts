@@ -56,6 +56,8 @@ export interface Film {
     /** False while it can go on; true once the learner stopped recording. Films from before this was kept have none. */
     stopped?: boolean;
     review?: FilmReview;
+    /** Where the learner left off watching it, in the film's time. */
+    watched?: number;
 }
 
 /** Nothing at all for this long on the page is time away, not a pause to think. */
@@ -65,6 +67,8 @@ export const MAX_EVENTS = 40_000;
 const MAX_SAID = 2000;
 
 export const filmLength = (film: Film): number => film.events.at(-1)?.t ?? 0;
+/** Where watching goes on: where it was left, or the start for a film not begun or seen to its end. */
+export const leftAt = (film: Film, pos = film.watched ?? 0): number => pos > 0 && pos < filmLength(film) ? Math.round(pos) : 0;
 
 /** The single edit that takes `from` to `to`; `caret`, where it ended, tells a repeated letter's place apart. */
 export function editOf(from: string, to: string, caret = to.length): {at: number; del: number; ins: string} | null {

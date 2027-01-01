@@ -1,7 +1,7 @@
 // Game Film: what is recorded, how it plays back, and how it reads to the coach.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editOf, FilmRecorder, filmLength, filmStats, filmText, IDLE_AWAY_MS, MAX_MOMENTS, moments, newFilm, stateAt, timeline, toldMoments, worthKeeping } from './practice-film.js';
+import { editOf, FilmRecorder, filmLength, filmStats, filmText, IDLE_AWAY_MS, leftAt, MAX_MOMENTS, moments, newFilm, stateAt, timeline, toldMoments, worthKeeping } from './practice-film.js';
 import { FILMS_KEPT, createFilmStore, outdated } from './practice-film-store.js';
 
 /** A recorder on a clock the test moves. */
@@ -96,6 +96,15 @@ test('stats count the learner’s typing apart from the AI’s', () => {
     const r = rig();r.type('abcd');r.erase(1);r.put(3, 0, 'xyz', 'ai');r.wait(7000);r.type('e');
     const stats = filmStats(r.film);
     assert.match(stats, /Typed 5 characters, erased 1 \(20%\)/);assert.match(stats, /typed by the AI: 3; pasted: 0/);assert.match(stats, /5 s or more: 1/);
+});
+
+test('a film goes on from where it was left, one seen to its end from the start', () => {
+    const r = rig();r.type('ab');r.wait(8000);r.type('c');
+    const length = filmLength(r.film);
+    assert.equal(leftAt(r.film), 0, 'never watched');
+    assert.equal(leftAt({...r.film, watched: 4000.4}), 4000);
+    assert.equal(leftAt(r.film, 5000), 5000, 'from where it stands now');
+    assert.equal(leftAt({...r.film, watched: length}), 0);assert.equal(leftAt({...r.film, watched: length + 9000}), 0);
 });
 
 test('films worth keeping, and the latest few of a block', async () => {

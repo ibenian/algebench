@@ -6588,6 +6588,7 @@ html[data-theme*="light"] .plan-panel { --plan-partly: #8f6400; --plan-notyet: #
 .label-row-tooltip .katex-display { margin: 0; }
 /* A code explanation under a symbol's value: documentation, in the body font, left-aligned. */
 .label-row-tooltip.code-doc-tooltip { max-width: min(420px, calc(100vw - 16px)); text-align: left; }
+.label-row-tooltip.code-doc-tooltip .katex-display > .katex { white-space: normal; }   /* a long chain of nodes goes on in the next line */
 .code-doc-tooltip .code-doc-text { font-family: var(--font-body); font-size: 12.5px; line-height: 1.45; opacity: 0.92; }
 /* Under a value, a hairline apart. */
 .code-doc-tooltip > div + .code-doc-text { margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }

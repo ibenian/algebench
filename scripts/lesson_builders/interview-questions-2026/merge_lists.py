@@ -10,7 +10,8 @@ answer, so what each version touches can be seen:
 
 Then three sorted runs on disk, merged with a block of each in memory.
 
-The arrows are the `next` pointers as they stand at that line, the ones not yet rewritten included. Each frame records
+The arrows are the `next` pointers as they stand at that line, the ones not yet rewritten included. While an answer is
+built, badges say which node `dummy` and `tail` point to: `tail` still at the node before when one is linked. Each frame records
 the line it ran (found by its text, never a number).
 """
 import heapq
@@ -174,8 +175,16 @@ times = lambda n, word: f'{n} {word}' + ('' if n == 1 else 's')
 
 
 def as_node(k, nxt):
-    """A node as the Code panel's conditions read it: its value, and whether something follows."""
-    return None if k is None or k < 0 else {'val': val(k), 'next': {'val': val(nxt[k])} if nxt[k] >= 0 else None}
+    """A node as the Code panel reads it: its value and the nodes after it, which its hover shows as 3 → 4 → 5."""
+    return None if k is None or k < 0 else {'val': 0 if k == DUMMY else val(k), 'next': as_node(nxt[k], nxt)}
+
+
+def as_list(values):
+    """Plain values as the nodes of a list."""
+    node = None
+    for v in reversed(values):
+        node = {'val': v, 'next': node}
+    return node
 
 
 def chain(k, nxt):
@@ -191,12 +200,22 @@ class Picture:
     def __init__(self, place):
         self.xy = [place(x['list'], x['p']) for x in NODES] + [(-99, -99)]
         self.nxt = list(after)
+        self.tail = None        # the node tail points to; None while there is no dummy and no tail
         self.frames = []
 
-    def emit(self, line, message, now=(), dummy=False, **values):
-        shown = [True] * N + [dummy]
+    def begin(self, xy):
+        """dummy = tail = ListNode(): a new node at xy, both names on it."""
+        self.xy[DUMMY], self.nxt[DUMMY], self.tail = xy, -1, DUMMY
+
+    def link(self, k, xy):
+        """tail.next = k. tail itself moves on in a line of its own."""
+        self.nxt[self.tail], self.xy[k] = k, xy
+
+    def emit(self, line, message, now=(), **values):
+        shown = [True] * N + [self.tail is not None]
         self.frames.append({'line': line, 'message': message, 'xs': [round(x, 3) for x, _ in self.xy], 'ys': [round(y, 3) for _, y in self.xy], 'nxt': list(self.nxt),
-                            'n': sum(shown), 'now': [int(k in now) for k in range(N + 1)], **values})
+                            'n': sum(shown), 'tailAt': -1 if self.tail is None else self.tail,
+                            'dummy': self.tail is not None and as_node(DUMMY, self.nxt) or None, 'tail': as_node(self.tail, self.nxt), 'now': [int(k in now) for k in range(N + 1)], **values})
 
 
 # ── Copy, sort, build ──
@@ -206,8 +225,9 @@ in_rows = lambda i, p: (ROWS_X + p * PITCH, ROWS_Y - i * DROP)
 
 def brute_trace():
     L = lambda text: line_of(BRUTE_SOURCE, text)
-    pic, vals, built = Picture(in_rows), [], 0
-    emit = lambda line, message, now=(), **more: pic.emit(line, message, now, vals=list(vals), built=built, **more)
+    pic, vals, built, end = Picture(in_rows), [], 0, -1       # built: new nodes, dummy included; end: the one tail points to
+    new = lambda: {'dummy': as_list([0, *vals][:built]), 'tail': as_list([0, *vals][end:built])} if built else {}
+    emit = lambda line, message, now=(), **more: pic.emit(line, message, now, vals=list(vals), built=built, endAt=end, **(new() | more))
     emit(L('vals = []'), f'{K} sorted lists, {N} nodes. The plain way: collect every value, sort them, build a new list.')
     for i in range(K):
         for k in chain(heads[i], after):
@@ -215,11 +235,16 @@ def brute_trace():
             emit(L('vals.append'), f'Copy {val(k)} from list {i}.', [k], node=as_node(k, after))
     vals.sort()
     emit(L('vals.sort()'), f'Sort all {N}: O(N log N). That each list was sorted already was of no use.')
+    built, end = 1, 0
+    emit(L('dummy = tail'), 'One more node to begin with. dummy and tail both point to it: dummy stays, tail moves on.')
     for v in vals:
         built += 1
-        if built in (1, 2, N):
-            emit(L('tail.next = ListNode(val)'), f'A new node for {v}' + ('.' if built < N else f': {N} new nodes beside the {N} old ones.'))
-    emit(L('return dummy.next'), 'Right, and quick to write. What did the lists already know that the sort had to find out again?')
+        if built in (2, 3, N + 1):
+            emit(L('tail.next = ListNode(val)'), f'A new node for {v}, linked behind tail' + ('.' if built <= N else f': {N} new nodes beside the {N} old ones.'))
+        end += 1
+        if built == 2:
+            emit(L('tail = tail.next'), f'tail moves on to the {v}: the next node goes behind it.')
+    emit(L('return dummy.next'), 'The answer begins behind dummy. Right, and quick to write. What did the lists already know that the sort had to find out again?')
     assert vals == ANSWER
     return pic.frames
 
@@ -229,43 +254,50 @@ def merge_two_frames(pic, source, a, b, put, state, names):
     """merge_two(a, b) on the nodes themselves, a frame a node; put(m) is where the m-th of the answer goes. Returns the
     head of the answer. state['compared'] counts the comparisons."""
     L = lambda text: line_of(source, text)
-    out, tail = [], None
+    out, first_call = [], not state.get('told')
+    state['told'] = True
 
     def emit(line, message, now=()):
         pic.emit(line, message, now, a=as_node(a, pic.nxt), b=as_node(b, pic.nxt), compared=state['compared'], **names())
 
     def link(k):
-        if tail is not None:
-            pic.nxt[tail] = k
+        pic.link(k, put(len(out)))
         out.append(k)
-        pic.xy[k] = put(len(out) - 1)
+    pic.begin(put(-1))
+    emit(L('dummy = tail'), 'merge_two starts with a node of its own. dummy and tail both point to it: dummy stays, tail moves on.' if first_call else 'merge_two again, with a new dummy, and tail on it.')
     while a >= 0 and b >= 0:
         state['compared'] += 1
         first = val(a) <= val(b)
         k, x, y = (a, val(a), val(b)) if first else (b, val(b), val(a))
         link(k)
         emit(L('tail.next, a = a, a.next' if first else 'tail.next, b = b, b.next'), f'{x} or {y}? ' + (f'Both are {x}: take the left one.' if x == y else f'{x} is smaller: link it.'), [k])
-        tail = k
+        pic.tail = k
+        if first_call and len(out) == 1:
+            emit(L('tail = tail.next'), f'tail moves on to the {x if first else y}: the next node goes behind it.')
         a, b = (pic.nxt[a], b) if first else (a, pic.nxt[b])
     rest = chain(a if a >= 0 else b, pic.nxt)
-    for k in rest:
-        link(k)
-        tail = k
+    pic.link(rest[0], put(len(out)))
+    for k in rest:                          # the rest is linked already; only its picture moves
+        pic.xy[k] = put(len(out))
+        out.append(k)
     emit(L('tail.next = a or b'), f'One list has run out. The rest, {", ".join(str(val(k)) for k in rest)}, is sorted already and is linked in one go.', rest)
+    if first_call:
+        emit(L('return dummy.next'), f'The answer is what hangs behind dummy, from the {val(out[0])} on. dummy itself is left behind.', [out[0]])
+    pic.tail = None
     return out[0]
 
 
 SLOT = 1.08
 slot_x = lambda s: 1.8 + (s - (N + K - 2) / 2) * SLOT
 start_slot = [sum(map(len, LISTS[:i])) + i for i in range(K)]
-CHAIN_Y, CHAIN_DROP = 6.6, 2.0
+CHAIN_Y, CHAIN_DROP = 7.0, 2.4          # room between two rows for the badges of dummy and tail, one over the other
 
 
 def chain_trace():
     L = lambda text: line_of(CHAIN_SOURCE, text)
     pic, state = Picture(lambda i, p: (slot_x(start_slot[i] + p), CHAIN_Y)), {'compared': 0}
     merged = -1
-    now_merged = lambda: {'merged': [val(k) for k in chain(merged, pic.nxt)]}
+    now_merged = lambda: {'merged': as_node(merged, pic.nxt)}
     emit = lambda line, message, now=(): pic.emit(line, message, now, compared=state['compared'], **now_merged())
     emit(L('merged = None'), 'Now use what the lists know. Two sorted lists merge by looking only at their heads; take the lists one after another.')
     for i in range(K):
@@ -292,7 +324,7 @@ def pairs_trace():
     L = lambda text: line_of(PAIRS_SOURCE, text)
     pic, state = Picture(lambda i, p: (slot_x(start_slot[i] + p), PAIR_Y)), {'compared': 0}
     lists, turn = list(heads), 0
-    told = lambda: {'lists': [[val(k) for k in chain(h, pic.nxt)] for h in lists]}
+    told = lambda: {'lists': [as_node(h, pic.nxt) for h in lists]}
     emit = lambda line, message, now=(), **more: pic.emit(line, message, now, compared=state['compared'], **(told() | more))
     emit(L('while len(lists) > 1'), f'The same merge_two, in another order: lists of about the same length, two at a time. {K} lists to start with.')
     while len(lists) > 1:
@@ -313,38 +345,39 @@ def pairs_trace():
 
 
 # ── The heads, in a heap ──
-OUT_X, OUT_Y, OUT_PITCH = -4.9, -0.9, 1.33
+OUT_X, OUT_Y, OUT_PITCH = -4.9, -1.9, 1.33
 
 
 def heap_trace():
     L = lambda text: line_of(SOURCE, text)
-    pic, heap, out, tail = Picture(in_rows), [], [], None
+    pic, heap, out = Picture(in_rows), [], []
 
-    def emit(line, message, now=(), node=None, dummy=True, **more):
-        pic.emit(line, message, now, dummy, heap=[[v, i] for v, i, _ in heap], heapT=[f'{v}, {i}' for v, i, _ in heap], heapL=[i for _, i, _ in heap],
+    def emit(line, message, now=(), node=None, **more):
+        pic.emit(line, message, now, heap=[[v, i, as_node(k, pic.nxt)] for v, i, k in heap], heapT=[f'{v}, {i}' for v, i, _ in heap], heapL=[i for _, i, _ in heap],
                  out=len(out), node=as_node(node, pic.nxt), **more)
-    emit(L('heap = []'), 'Only the head of a list can be its smallest. So the next node of the answer is one of the heads: keep them in a min-heap.', dummy=False)
+    emit(L('heap = []'), 'Only the head of a list can be its smallest. So the next node of the answer is one of the heads: keep them in a min-heap.')
     for i, k in enumerate(heads):
         heapq.heappush(heap, (val(k), i, k))
-        emit(L('heapq.heappush(heap, (node.val'), f'The head of list {i} goes in: ({val(k)}, {i}). The second number says which list it is from.', [k], k, False, i=i)
-    pic.xy[DUMMY] = (OUT_X, OUT_Y)
-    emit(L('dummy = tail'), 'dummy is a node to hang the answer on, so the first one is no special case.')
+        emit(L('heapq.heappush(heap, (node.val'), f'The head of list {i} goes in: ({val(k)}, {i}). The second number says which list it is from.', [k], k, i=i)
+    pic.begin((OUT_X, OUT_Y))
+    emit(L('dummy = tail'), 'A node to hang the answer on, so the first one is no special case. dummy and tail both point to it: dummy stays, tail moves on.')
     while heap:
         tie = len(heap) > 1 and sorted(heap)[1][0] == heap[0][0]
         v, i, k = heapq.heappop(heap)
         emit(L('_, i, node = heapq.heappop'), f'The smallest head is {v}, from list {i}.' + (f' Another {v} is waiting: the list number decides, so two nodes are never compared.' if tie else ''), [k], k, i=i)
-        pic.nxt[DUMMY if tail is None else tail] = k
         out.append(k)
-        pic.xy[k] = (OUT_X + len(out) * OUT_PITCH, OUT_Y)
-        tail = k
-        emit(L('tail.next = node'), f'Link {v} behind the last one.' + (' Its own next still leads into its list.' if pic.nxt[k] >= 0 and len(out) < 4 else ''), [k], k, i=i)
+        pic.link(k, (OUT_X + len(out) * OUT_PITCH, OUT_Y))
+        emit(L('tail.next = node'), f'Link {v} behind tail.' + (' Its own next still leads into its list.' if pic.nxt[k] >= 0 and len(out) < 4 else ''), [k], k, i=i)
+        pic.tail = k
+        if len(out) < 3:
+            emit(L('tail = node'), f'tail moves on to the {v} just linked' + (', the last node of the answer. dummy stays where it is.' if len(out) == 1 else '.'), [k], k, i=i)
         m = pic.nxt[k]
         if m >= 0:
             heapq.heappush(heap, (val(m), i, m))
             emit(L('heapq.heappush(heap, (node.next.val'), f'{val(m)} is the head of list {i} now: push it.', [m], k, i=i)
         else:
             emit(L('if node.next'), f'List {i} is used up. {times(len(heap), "head")} left in the heap.', [k], k, i=i)
-    emit(L('return dummy.next'), f'{N} nodes, each pushed once and popped once from a heap of at most {K}: O(N log k). No node was copied.')
+    emit(L('return dummy.next'), f'The answer begins behind dummy. {N} nodes, each pushed once and popped once from a heap of at most {K}: O(N log k). No node was copied.')
     assert [val(k) for k in chain(pic.nxt[DUMMY], pic.nxt)] == ANSWER
     return pic.frames
 
@@ -410,14 +443,21 @@ def legend(key):
     return color_key('mk-legend', LEGENDS[key])
 
 
+def pointers(dummy, tail, text):
+    """The names dummy and tail, each on the node it points to. dummy, tail: expressions of a node's place, below 0 for none."""
+    return [{'type': 'step_marker', 'indexName': name, 'indexExpr': at, 'visibleExpr': f'{at} >= 0', 'valueExpr': text(at), 'color': color}
+            for name, at, color in (('dummy', dummy, SOFT), ('tail', tail, PINK))]
+
+
 def linked(table, frame_expr='frame', width=0.92):
-    """Every node of the lists, where it stands now, and its next pointer."""
+    """Every node of the lists, where it stands now, and its next pointer; on dummy and tail while there are any."""
     c = lambda name: f"dataTable('{table}', {frame_expr}, '{name}')"
     d = lambda name: f"dataTable('mk_nodes', idx, '{name}')"
     return {'id': 'mk-nodes', 'type': 'graph', 'label': '', 'lengthExpr': c('n'), 'valueExpr': d('t'), 'itemType': 'string', 'idExpr': d('key'), 'animateMoves': True, 'animationMs': 500,
             'positionExpr': [f"arrayAt({c('xs')}, idx)", f"arrayAt({c('ys')}, idx)", '0'], 'nodeShape': 'rect', 'nodeWidth': width, 'nodeHeight': 0.66, 'nodeCornerRadius': 0.18,
             'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane', 'colorExpr': f"arrayAt({c('now')}, idx) == 1 ? '{NODE_NOW}' : {d('c')}",
-            'connectTo': {'indexExpr': f"arrayAt({c('nxt')}, idx)", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#7f93aa'}}
+            'connectTo': {'indexExpr': f"arrayAt({c('nxt')}, idx)", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#7f93aa'},
+            'markers': pointers(f"({c('tailAt')} >= 0 ? {DUMMY} : -1)", c('tailAt'), lambda at: f"dataTable('mk_nodes', {at}, 't')")}
 
 
 def names_of(prefix='lists', n=K, y=ROWS_Y, drop=DROP, x=-5.0):
@@ -436,26 +476,27 @@ def heap_view(table, origin, tree, width=5.2):
 def brute_elements():
     c = lambda n: col(BRUTE, n)
     return [*names_of(), linked(BRUTE), row('mk-vals', 'vals', f"arrayCount({c('vals')})", f"arrayAt({c('vals')}, idx)", 1.2, N, size=1.1, codeSymbol='vals', colorExpr=f"'{GOLD}'") | {'itemType': 'number', 'labelSide': 'left'},
-            nodes('mk-built', 'mk_answer', c('built'), "dataTable('mk_answer', idx, 't')", f'{OUT_X} + (idx + 1) * {OUT_PITCH}', '-1.2', "'#56677c'", 0.92, 0.66,
-                  connectTo={'indexExpr': f"idx + 1 < {c('built')} ? idx + 1 : -1", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#7f93aa'}),
+            nodes('mk-built', 'mk_answer', c('built'), "dataTable('mk_answer', idx, 't')", f'{OUT_X} + idx * {OUT_PITCH}', '-1.2', "'#56677c'", 0.92, 0.66,
+                  connectTo={'indexExpr': f"idx + 1 < {c('built')} ? idx + 1 : -1", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#7f93aa'},
+                  markers=pointers(f"({c('endAt')} >= 0 ? 0 : -1)", c('endAt'), lambda at: f"dataTable('mk_answer', {at}, 't')")),
             note('mk-new', 'new nodes', [1.8, -2.3, 0], SOFT, 12), legend('mk_key')]
 
 
 def heap_elements():
     return [*names_of(), linked(HEAP), heap_view(HEAP, [4.0, 1.4, 0], [6.2, 6.6, 0]),
-            note('mk-heap-note', 'an entry: its value, then its list', [6.0, 0.3, 0], SOFT, 11), note('mk-answer', 'the answer, behind dummy', [1.8, -2.3, 0], SOFT, 12), legend('mk_key')]
+            note('mk-heap-note', 'an entry: its value, then its list', [6.0, 0.3, 0], SOFT, 11), note('mk-answer', 'the answer, behind dummy', [1.8, -3.3, 0], SOFT, 12), legend('mk_key')]
 
 
-def compared(table):
-    return label('mk-compared', f"concat('comparisons: ', string({col(table, 'compared')}))", [1.8, -3.5, 0])
+def compared(table, y=-3.5):
+    return label('mk-compared', f"concat('comparisons: ', string({col(table, 'compared')}))", [1.8, y, 0])
 
 
 def chain_elements():
-    return [linked(CHAIN, width=0.7), *(note(f'mk-row-{i}', t, [-6.4, CHAIN_Y - CHAIN_DROP * i, 0], SOFT, 11) for i, t in enumerate(['lists', *(f'0 to {i}' if i else 'list 0' for i in range(K))])), compared(CHAIN), legend('mk_key')]
+    return [linked(CHAIN, width=0.7), *(note(f'mk-row-{i}', t, [-7.3, CHAIN_Y - CHAIN_DROP * i, 0], SOFT, 11) for i, t in enumerate(['lists', *(f'0 to {i}' if i else 'list 0' for i in range(K))])), compared(CHAIN, -4.1), legend('mk_key')]
 
 
 def pairs_elements():
-    return [linked(PAIRS, width=0.7), *(note(f'mk-row-{i}', t, [-6.4, PAIR_Y - PAIR_DROP * i, 0], SOFT, 11) for i, t in enumerate(['lists', 'round 1', 'round 2'])), compared(PAIRS), legend('mk_key')]
+    return [linked(PAIRS, width=0.7), *(note(f'mk-row-{i}', t, [-7.3, PAIR_Y - PAIR_DROP * i, 0], SOFT, 11) for i, t in enumerate(['lists', 'round 1', 'round 2'])), compared(PAIRS), legend('mk_key')]
 
 
 def runs_elements():
@@ -524,8 +565,9 @@ def panel_chain():
             [*two_annotations(s),
              {'line': line_of(s, 'def merge_one_by_one'), 'text': 'Up to $k - 1$ merges for a node: $O(N \\cdot k)$. No extra space.', 'concepts': {'main': 'dsa.merge-k-sorted-lists', 'related': ['dsa.merge-two-lists']}, 'see': {'file': 'mk-pairs', 'label': 'the same merges, in pairs'}},
              {'name': 'merged', 'text': 'All lists so far as one. `None` is an empty list, and `merge_two` takes it as such.'}],
-            picture('merge_two: 1 3 8 and 1 4 7', [list_item('a', [4, 7], 'a', {0: 'accent'}), list_item('b', [8], 'b', {0: 'accent'}), list_item('linked', [1, 1, 3], 'o', {k: 'good' for k in range(3)})],
-                    '4 or 8? 4 is linked next. Whatever is smallest of what is left is always one of these two.'),
+            picture('merge_two: 1 3 8 and 1 4 7', [list_item('a', [4, 7], 'a', {0: 'accent'}), list_item('b', [8], 'b', {0: 'accent'}), list_item('linked', [0, 1, 1, 3], 'o', {0: 'muted', 1: 'good', 2: 'good', 3: 'good'})],
+                    '4 or 8? 4 is linked next. Whatever is smallest of what is left is always one of these two.',
+                    pointers=[{'to': 'o.n0', 'label': 'dummy'}, {'to': 'o.n3', 'label': 'tail'}]),
             recipe('One after another', [
                 {'title': 'merged = None', 'text': 'nothing yet'},
                 {'title': 'Merge the next list in', 'text': 'compare the two heads, link the smaller', 'tone': 'accent'},
@@ -546,8 +588,9 @@ def panel_heap():
              {'line': line_of(s, 'dummy = tail'), 'text': 'A node in front of the answer, so linking the first one is no special case.', 'concepts': {'main': 'dsa.sentinel'}},
              {'line': line_of(s, 'tail.next = node'), 'text': 'The node itself is linked, not a copy. Its own `next` still leads to the rest of its list, and is overwritten when the next node is linked.', 'concepts': {'main': 'dsa.linked-list'}}],
             picture('merge_k_lists: after 1 and 1', [{'kind': 'heap', 'id': 'h', 'label': 'heap: value, list', 'items': cells('n', AFTER_TWO, {0: 'accent'})},
-                                                     list_item('linked', [1, 1], 'o', {0: 'good', 1: 'good'})],
-                    '2 is on top: it is linked next, and 6, the node behind it in list 2, takes its place in the heap.'),
+                                                     list_item('linked', [0, 1, 1], 'o', {0: 'muted', 1: 'good', 2: 'good'})],
+                    '2 is on top: it is linked next, and 6, the node behind it in list 2, takes its place in the heap.',
+                    pointers=[{'to': 'o.n0', 'label': 'dummy'}, {'to': 'o.n2', 'label': 'tail'}]),
             recipe('Merge k lists with a heap', [
                 {'title': 'Push the k heads', 'text': '(value, list, node)'},
                 {'title': 'Pop the smallest', 'text': 'O(log k)', 'tone': 'accent'},
@@ -610,8 +653,8 @@ def steps(card_ids, keep):
     pic.emit(0, '')
     pic.emit(0, '', heads)
     data = {BRUTE: brute, CHAIN: chained, HEAP: heaped, PAIRS: paired, DISKS: runs, 'mk_static': pic.frames,
-            'mk_nodes': [{'key': x['id'], 't': x['t'], 'c': LIST_COLOR[x['list']]} for x in NODES] + [{'key': 'dummy', 't': 'dummy', 'c': '#56677c'}],
-            'mk_lists': [{'c': c} for c in (NODE, '#9d78d6', TEAL, PINK)], 'mk_answer': [{'t': str(v)} for v in ANSWER],
+            'mk_nodes': [{'key': x['id'], 't': x['t'], 'c': LIST_COLOR[x['list']]} for x in NODES] + [{'key': 'dummy', 't': '0', 'c': '#56677c'}],
+            'mk_lists': [{'c': c} for c in (NODE, '#9d78d6', TEAL, PINK)], 'mk_answer': [{'t': str(v)} for v in (0, *ANSWER)],
             **{f'mk_run{i}': [{'v': v} for v in r] for i, r in enumerate(RUNS)}}
     at = lambda trace, step, name: [{'line': f['line'], 'scene': SCENE, 'step': step, 'snapshot': k, 'label': f"{name} · {f['message']}"} for k, f in enumerate(trace)]
 
@@ -642,7 +685,7 @@ def steps(card_ids, keep):
                brute_elements()),
         played('one-by-one', 'Merge one list at a time', CHAIN, chained, 'mk-chain',
                'Two sorted lists merge in one pass, looking only at the two heads. Do that with the first two lists, then merge the third into the result, and so on. The merged list is walked again every time: O(N · k).',
-               'First let the learner explain merge_two on one pair: which node comes next, and why the rest can be linked in one go. Step through and watch the nodes of list 0 go down a row at every merge. Ask through how many merges a node of the first list goes, and one of the last. Ask what that gives for 1,000 lists. Then ask: is there a way to look at all the heads at once?',
+               'First let the learner explain merge_two on one pair: which node comes next, and why the rest can be linked in one go. Point at dummy and tail: which one moves, and what each is for. Step through and watch the nodes of list 0 go down a row at every merge. Ask through how many merges a node of the first list goes, and one of the last. Ask what that gives for 1,000 lists. Then ask: is there a way to look at all the heads at once?',
                chain_elements()),
         {'id': 'insight', 'title': 'The insight',
          'description': f'Everything behind a head is no smaller than the head. So the smallest node left is always one of the k heads. Looking at all k for every node costs O(N · k); a min-heap of the heads hands over the smallest in O(log k).',
@@ -653,7 +696,7 @@ def steps(card_ids, keep):
                                                  ('A min-heap of k heads: O(log k) a node, O(N log k) in all', TEAL)], 1.0, 1.0)]},
         played('optimal', 'The optimal solution', HEAP, heaped, 'mk',
                f'Put the k heads into a min-heap. Pop the smallest, link it behind the answer, and push the node after it. Each of the N nodes goes in once and out once: O(N log k) time, O(k) space.',
-               'Step through. Before each pop ask which list gives the next node. At the first tie (1 and 1) ask what Python would compare next, and why the list number is in the entry. After a pop ask which node goes into the heap. Point out the arrow from the last node of the answer: it still leads into its old list until the next node is linked. When a list is used up ask what happens to the heap. At the end ask for time and space, and why it is log k and not log N.',
+               'Step through. Before each pop ask which list gives the next node. At the first tie (1 and 1) ask what Python would compare next, and why the list number is in the entry. After a pop ask which node goes into the heap. Follow dummy and tail: both start on one node, tail moves on with every link, dummy stays to find the start again. Point out the arrow from the last node of the answer: it still leads into its old list until the next node is linked. When a list is used up ask what happens to the heap. At the end ask for time and space, and why it is log k and not log N.',
                heap_elements()),
         played('divide-conquer', 'Follow-up: merge in pairs', PAIRS, paired, 'mk-pairs',
                f'Use merge_two again, but on lists of about the same length: 0 with 1, 2 with 3, then the two results. Each round halves the number of lists and passes every node once: O(N log k) without a heap. Here {two} comparisons, against {one} one by one.',

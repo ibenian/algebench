@@ -48,7 +48,7 @@ import type { CodeSection, StructureMode, SectionMap } from '/code-sections.js';
 import { makeAiPromptsMenu } from '/ai-prompts-menu.js';
 import { rememberVisual } from '/visual-identity.js';
 import { ILLUSTRATION_PROMPTS, ILLUSTRATION_KINDS, ILLUSTRATION_PROMPT_KEY, illustrationPresetTopic, illustrationTopic, sceneDigest, type IllustrationPrompt } from '/illustration-prompts.js';
-import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
+import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, isListNode, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { invokeExpert } from '/expert-client.js';
@@ -1546,6 +1546,8 @@ export function setupCodePanel(): void {
         const elements=watches.filter(w=>w.file===pathOf(ref.file!)&&!seen.has(w.expr)&&seen.add(w.expr)).flatMap((w,i)=>{
             let value:string;
             try{value=watchExpr(w.expr,at.table,at.names,at.names,at.fixed);}catch{return [];}
+            // A linked list shows on its line only: a scene's label has no words for a node.
+            if(nodeText(w.expr))return [];
             return [{id:`__watch_${i}`,type:'expression_label',position:[7.6,-3.7,0],textExpr:`concat('${quote(w.expr)} = ', ${value})`,
                 codeRef:{file:ref.file,line:w.line}} as LessonElement];
         });
@@ -2350,8 +2352,32 @@ export function setupCodePanel(): void {
         wrap.append(toggle,menu);
         return wrap;
     }
-    /** What the scene says about a variable: its label rows (`v = 3`) and the objects holding it (`state = [1, 2]`). */
+    /** The names a run holds linked-list nodes in (or lists of them, or a heap's entries with one), by its rows. */
+    const nodeNames=new WeakMap<object,Set<string>>();
+    /**
+     * A variable holding a linked list's node (or an attribute of one), from the recorded run: `node = 3 → 4 → 5`,
+     * `node.next = 4 → 5`. Null for any other name, in a file the step does not run, and while the name holds none.
+     */
+    function nodeText(key:string):string|null {
+        const {rows,file}=currentTrace(),at=stepTable();
+        if(!rows||!at||!file||file.id!==selected?.id)return null;
+        let names=nodeNames.get(rows);
+        if(!names){
+            const holds=(v:unknown):boolean=>isListNode(v)||(Array.isArray(v)&&v.some(holds));
+            nodeNames.set(rows,names=new Set(rows.flatMap(r=>Object.keys(r).filter(k=>holds(r[k])))));
+        }
+        const root=key.split(/[[.]/)[0]!;
+        if(!names.has(root))return null;
+        try{
+            const read=(expr:string)=>evaluate(watchExpr(expr,at.table,at.names,at.names,at.fixed));
+            if((read(root)??null)===null)return null;
+            return `${key} = ${formatWatch(read(key))}`;
+        }catch{return null;}
+    }
+    /** What the scene says about a variable: its label rows (`v = 3`) and the objects holding it (`state = [1, 2]`); a linked list's node, its chain. */
     function valueTexts(key:string):string[] {
+        const chain=nodeText(key);
+        if(chain)return [chain];
         return [...labelsForSymbol(key).map(f=>f.text),...symbolValues(key).map(v=>`${key} = ${v}`)]
             .filter(t=>!t.trim().endsWith('—'));
     }
@@ -2658,14 +2684,15 @@ export function setupCodePanel(): void {
             return span;
         });
     }
-    const plainTex=(t:string)=>'\\text{'+t.replace(/[\\{}$&#%_^~]/g,c=>c==='\\'?'\\backslash ':'\\'+c)+'}';
+    const plainTex=(t:string)=>'\\text{'+t.replace(/[\\{}$&#%_^~]/g,c=>c==='\\'?'\\backslash ':'\\'+c).replace(/ → /g,'}\\to\\text{')+'}';
     /** LaTeX for what the visible labels say about a symbol, one line each; null when nothing shows it. */
     function symbolTex(key:string,line?:number):string|null {
         const plain=plainTex;
         // The expressions this line computes from the symbol (`1 - color[u]` for `color[u]` or `u`) show with it.
         const word=new RegExp(`(^|[^\\w.])${key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?!\\w)`);
         const exprs=selected&&line?lineExpressions(selected.id,line).filter(t=>word.test(expressionName(t))):[];
-        const found=[...labelsForSymbol(key).map(f=>f.tooltip||plain(f.text)),...exprs.map(plain)];
+        const chain=nodeText(key);
+        const found=[...(chain?[plain(chain)]:labelsForSymbol(key).map(f=>f.tooltip||plain(f.text))),...exprs.map(plain)];
         if(!found.length)return null;
         // Two labels saying the same thing (a row and a marker) show once.
         return [...new Set(found)].join('\\\\');

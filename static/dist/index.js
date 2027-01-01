@@ -39582,7 +39582,18 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 	if (k < toks.length) throw new WatchError(isOp("=") ? "That is an assignment: select the expression on its right." : `"${peek().text}" is out of place.`);
 	return out;
 }
-/** A watched value as Python prints it: lists in brackets, True and False. */
+/** Whether a value is a linked list's node as a run records one: an object with the node after it in `next`. */
+var isListNode = (v) => isDict(v) && !("toArray" in v) && "next" in v;
+/** A linked list from this node on, `3 → 4 → 5`: each node by its `val` (else its `key`), up to the last. */
+function chainText(node) {
+	const out = [];
+	for (let at = node; isListNode(at); at = at.next) {
+		const n = at, v = "val" in n ? n.val : n.key;
+		out.push(v === void 0 ? "•" : formatWatch(v));
+	}
+	return out.join(" → ");
+}
+/** A watched value as Python prints it: lists in brackets, True and False. A linked list's node prints as its chain. */
 function formatWatch(value) {
 	if (typeof value === "boolean") return value ? "True" : "False";
 	if (typeof value === "number") return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
@@ -39590,6 +39601,7 @@ function formatWatch(value) {
 	if (value && typeof value === "object" && "toArray" in value) return formatWatch(value.toArray());
 	if (typeof value === "string") return `'${value}'`;
 	if (value === null || value === void 0) return "None";
+	if (isListNode(value)) return chainText(value);
 	if (typeof value === "object") return `{${Object.entries(value).map(([k, v]) => `'${k}': ${formatWatch(v)}`).join(", ")}}`;
 	return String(value);
 }
@@ -44435,6 +44447,7 @@ function setupCodePanel() {
 			} catch {
 				return [];
 			}
+			if (nodeText(w.expr)) return [];
 			return [{
 				id: `__watch_${i}`,
 				type: "expression_label",
@@ -45656,8 +45669,34 @@ function setupCodePanel() {
 		wrap.append(toggle, menu);
 		return wrap;
 	}
-	/** What the scene says about a variable: its label rows (`v = 3`) and the objects holding it (`state = [1, 2]`). */
+	/** The names a run holds linked-list nodes in (or lists of them, or a heap's entries with one), by its rows. */
+	const nodeNames = /* @__PURE__ */ new WeakMap();
+	/**
+	* A variable holding a linked list's node (or an attribute of one), from the recorded run: `node = 3 → 4 → 5`,
+	* `node.next = 4 → 5`. Null for any other name, in a file the step does not run, and while the name holds none.
+	*/
+	function nodeText(key) {
+		const { rows, file } = currentTrace(), at = stepTable();
+		if (!rows || !at || !file || file.id !== selected?.id) return null;
+		let names = nodeNames.get(rows);
+		if (!names) {
+			const holds = (v) => isListNode(v) || Array.isArray(v) && v.some(holds);
+			nodeNames.set(rows, names = new Set(rows.flatMap((r) => Object.keys(r).filter((k) => holds(r[k])))));
+		}
+		const root = key.split(/[[.]/)[0];
+		if (!names.has(root)) return null;
+		try {
+			const read = (expr) => evaluate(watchExpr(expr, at.table, at.names, at.names, at.fixed));
+			if ((read(root) ?? null) === null) return null;
+			return `${key} = ${formatWatch(read(key))}`;
+		} catch {
+			return null;
+		}
+	}
+	/** What the scene says about a variable: its label rows (`v = 3`) and the objects holding it (`state = [1, 2]`); a linked list's node, its chain. */
 	function valueTexts(key) {
+		const chain = nodeText(key);
+		if (chain) return [chain];
 		return [...labelsForSymbol(key).map((f) => f.text), ...symbolValues(key).map((v) => `${key} = ${v}`)].filter((t) => !t.trim().endsWith("—"));
 	}
 	/**
@@ -46079,13 +46118,14 @@ function setupCodePanel() {
 			return span;
 		});
 	}
-	const plainTex = (t) => "\\text{" + t.replace(/[\\{}$&#%_^~]/g, (c) => c === "\\" ? "\\backslash " : "\\" + c) + "}";
+	const plainTex = (t) => "\\text{" + t.replace(/[\\{}$&#%_^~]/g, (c) => c === "\\" ? "\\backslash " : "\\" + c).replace(/ → /g, "}\\to\\text{") + "}";
 	/** LaTeX for what the visible labels say about a symbol, one line each; null when nothing shows it. */
 	function symbolTex(key, line) {
 		const plain = plainTex;
 		const word = new RegExp(`(^|[^\\w.])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`);
 		const exprs = selected && line ? lineExpressions(selected.id, line).filter((t) => word.test(expressionName(t))) : [];
-		const found = [...labelsForSymbol(key).map((f) => f.tooltip || plain(f.text)), ...exprs.map(plain)];
+		const chain = nodeText(key);
+		const found = [...chain ? [plain(chain)] : labelsForSymbol(key).map((f) => f.tooltip || plain(f.text)), ...exprs.map(plain)];
 		if (!found.length) return null;
 		return [...new Set(found)].join("\\\\");
 	}
@@ -71668,6 +71708,8 @@ window.updateMemoryStatus = updateMemoryStatus;
 var MAX_EVENTS = 4e4;
 var MAX_SAID = 2e3;
 var filmLength = (film) => film.events.at(-1)?.t ?? 0;
+/** Where watching goes on: where it was left, or the start for a film not begun or seen to its end. */
+var leftAt = (film, pos = film.watched ?? 0) => pos > 0 && pos < filmLength(film) ? Math.round(pos) : 0;
 /** The single edit that takes `from` to `to`; `caret`, where it ended, tells a repeated letter's place apart. */
 function editOf(from, to, caret = to.length) {
 	if (from === to) return null;
@@ -72149,7 +72191,7 @@ function createFilmView(host, store) {
 	pick.setAttribute("aria-label", "Film to watch");
 	pickRow.append(pick, reviewBtn, del);
 	const bar = make("div", "cp-film-row cp-film-bar");
-	const restart = button("⏮", "Back to the start"), play = button("▶", "Play", "cp-film-play"), stop = button("⏹", "Stop: your own code comes back");
+	const restart = button("⏮", "Back to the start"), play = button("▶", "Play", "cp-film-play"), stop = button("⏹", "Stop: your own code comes back. Play goes on from here later");
 	const track = make("div", "cp-film-track"), seek = make("input", "cp-film-seek"), marks = make("div", "cp-film-marks"), time = make("span", "cp-film-time");
 	seek.type = "range";
 	seek.min = "0";
@@ -72174,8 +72216,40 @@ function createFilmView(host, store) {
 	const reviewing = /* @__PURE__ */ new Set();
 	const failed = /* @__PURE__ */ new Map();
 	let marksOf = "";
+	/** The review's own Play button. */
+	let watch = null;
 	/** The comment being said, and that it waits for the learner's answer; why the keyboard was refused last. */
 	let saying = null, waiting = false, passed = false, refused = "";
+	let unsaved = null, saveTimer = 0;
+	const save = () => {
+		clearTimeout(saveTimer);
+		const f = unsaved;
+		unsaved = null;
+		if (f) store.put(f);
+	};
+	/** Keeps where the film stands with the film, so that it goes on from there another day. */
+	function keep() {
+		if (!film || leftAt(film) === leftAt(film, pos)) return;
+		if (unsaved !== film) save();
+		film.watched = leftAt(film, pos);
+		unsaved = film;
+		clearTimeout(saveTimer);
+		saveTimer = window.setTimeout(save, 400);
+	}
+	/** To where the film was left, its code not shown yet. */
+	function fromLeft() {
+		pos = film ? leftAt(film) : 0;
+		at = null;
+		said = /* @__PURE__ */ new Set();
+	}
+	const leaving = () => {
+		if (state !== "stopped") keep();
+		save();
+	};
+	window.addEventListener("pagehide", leaving);
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) leaving();
+	});
 	function paint() {
 		const on = host.recordingOn(), now = host.recordingNow();
 		record.textContent = on ? "■ Stop" : "● Record";
@@ -72193,9 +72267,15 @@ function createFilmView(host, store) {
 		reviewBtn.disabled = busy;
 		reviewBtn.classList.toggle("primary", !film.review || stale);
 		play.textContent = state === "playing" ? "⏸" : "▶";
-		play.title = state === "playing" ? "Pause" : state === "paused" ? "Go on" : "Play the film in the editor";
+		play.title = state === "playing" ? "Pause" : state === "paused" ? "Go on" : leftAt(film, pos) ? `Go on from ${clock(pos)}, where you left off` : "Play the film in the editor";
 		play.setAttribute("aria-label", play.title);
 		stop.disabled = state === "stopped";
+		if (watch) {
+			const on = leftAt(film, pos);
+			watch.textContent = on ? `▶ Go on with the coach from ${clock(on)}` : "▶ Watch it with the coach";
+			watch.title = on ? "Go on where you left off. ⏮ goes back to the start" : "Play the film from the start with the coach's commentary";
+			watch.setAttribute("aria-label", watch.title);
+		}
 		seek.max = String(Math.max(1, length));
 		const marked = `${film.id} ${film.review?.at ?? ""} ${length}`;
 		if (marked !== marksOf) {
@@ -72238,7 +72318,7 @@ function createFilmView(host, store) {
 				hour: "2-digit",
 				minute: "2-digit"
 			});
-			const o = make("option", "", `${day} · ${clock(filmLength(f))}${f.done ? " · finished" : ""}${f.review ? " · reviewed" : ""}`);
+			const o = make("option", "", `${day} · ${clock(filmLength(f))}${f.done ? " · finished" : ""}${f.review ? " · reviewed" : ""}${leftAt(f) ? ` · left at ${clock(leftAt(f))}` : ""}`);
 			o.value = f.id;
 			return o;
 		}));
@@ -72247,24 +72327,22 @@ function createFilmView(host, store) {
 	async function load(want) {
 		const forBlock = block;
 		await host.flush();
+		save();
 		const found = block ? await store.list(block) : [];
 		if (block !== forBlock) return;
 		const now = host.recordingNow();
 		films = found.map((f) => now && f.id === now.id ? now : f);
 		const before = film;
 		film = films.find((f) => f.id === (want ?? film?.id)) ?? films[0] ?? null;
-		if (film?.id !== before?.id) {
-			pos = 0;
-			at = null;
-			said = /* @__PURE__ */ new Set();
-		}
+		if (film?.id !== before?.id) fromLeft();
 		paintPick();
-		paint();
 		showReview();
+		paint();
 	}
 	/** The evaluation: what it says, each point with its time in the film, which goes there. */
 	function showReview() {
 		thread.replaceChildren();
+		watch = null;
 		if (!film) return;
 		const why = failed.get(film.id), r = film.review;
 		if (reviewing.has(film.id)) {
@@ -72298,8 +72376,11 @@ function createFilmView(host, store) {
 		list("What you did well", r.strengths.map((s) => row(s.t, md("", s.point))));
 		list("Where it got hard", r.struggles.map((s) => row(s.t, make("strong", "", s.title), md("", s.what), md("cp-film-why", s.why), md("cp-film-tip", s.tip))));
 		list("What to do next", r.practice.map((p) => row(0, md("", p))));
-		const watch = button("▶ Watch it with the coach", "Play the film from the start with the coach's commentary", "primary");
-		watch.addEventListener("click", () => void goTo(0, true));
+		watch = button("", "", "primary");
+		watch.addEventListener("click", () => {
+			if (film && state !== "playing" && leftAt(film, pos)) playOn();
+			else goTo(0, true);
+		});
 		box.append(watch);
 		thread.append(box);
 	}
@@ -72324,7 +72405,9 @@ function createFilmView(host, store) {
 				moments: told.length
 			});
 			if (out.result) {
+				save();
 				f.review = placeReview(out.result, told, upTo);
+				f.watched = 0;
 				await store.put(f);
 			} else failed.set(f.id, out.reason ?? "The coach had nothing to say. Try again.");
 		} catch (e) {
@@ -72384,7 +72467,10 @@ function createFilmView(host, store) {
 		state = "paused";
 		place(t);
 		if (thenPlay) playOn();
-		else paint();
+		else {
+			paint();
+			keep();
+		}
 	}
 	function clearPlayed() {
 		thread.querySelectorAll(".cp-film-played, .cp-film-event").forEach((n) => n.remove());
@@ -72405,11 +72491,15 @@ function createFilmView(host, store) {
 		paint();
 		const length = filmLength(f);
 		host.show(at, false);
-		let last = performance.now();
+		let last = performance.now(), kept = last;
 		while (true) {
 			await sleep$2(40);
 			if (!host.running(mine)) return;
 			const now = performance.now();
+			if (now - kept > 5e3) {
+				kept = now;
+				keep();
+			}
 			let dt = (now - last) * rate;
 			last = now;
 			const next = f.events[at.i]?.t ?? length, ahead = (film?.id === f.id ? film : f).review?.comments.find((c) => !said.has(c) && c.t >= pos), stopAt = Math.min(next, ahead?.t ?? Infinity);
@@ -72575,6 +72665,7 @@ function createFilmView(host, store) {
 		state = "paused";
 		host.hold();
 		paint();
+		keep();
 	}
 	/** The film is off the editor (stopped, ended, or the learner took over): where it stood is kept for Play. */
 	function stopped() {
@@ -72582,6 +72673,7 @@ function createFilmView(host, store) {
 		state = "stopped";
 		run = 0;
 		paint();
+		keep();
 	}
 	function stopPlaying() {
 		if (state !== "stopped") {
@@ -72596,9 +72688,6 @@ function createFilmView(host, store) {
 	restart.addEventListener("click", () => void goTo(0, state === "playing"));
 	stop.addEventListener("click", () => {
 		stopPlaying();
-		pos = 0;
-		at = null;
-		said = /* @__PURE__ */ new Set();
 		showReview();
 		paint();
 	});
@@ -72622,11 +72711,9 @@ function createFilmView(host, store) {
 	pick.addEventListener("change", () => {
 		stopPlaying();
 		film = films.find((f) => f.id === pick.value) ?? null;
-		pos = 0;
-		at = null;
-		said = /* @__PURE__ */ new Set();
-		paint();
+		fromLeft();
 		showReview();
+		paint();
 	});
 	reviewBtn.addEventListener("click", () => {
 		if (film) {
@@ -72655,6 +72742,8 @@ function createFilmView(host, store) {
 		}
 		disarm();
 		stopPlaying();
+		clearTimeout(saveTimer);
+		unsaved = null;
 		const id = film.id;
 		film = null;
 		host.forget(id);
@@ -83869,6 +83958,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 			report(check, wanted.map(([id]) => `${now[id]?.label ?? id} → ${String(+asked[id].toFixed(3))}`).join(", "));
 			return {
 				check,
+				...check.ok ? { done: "You moved it, and the learner sees it there." } : {},
 				values: Object.fromEntries(wanted.map(([id]) => [id, now[id]?.value])),
 				...runStatus(context())
 			};

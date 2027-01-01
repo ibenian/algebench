@@ -6,7 +6,7 @@
 import type { CodeMark } from '/code-canvas-core.js';
 import { invokeExpert } from '/expert-client.js';
 import { renderMarkdown } from '/labels.js';
-import { clock, filmLength, filmStats, filmText, stateAt, step, timeline, toldMoments } from '/practice-film.js';
+import { clock, filmLength, leftAt, filmStats, filmText, stateAt, step, timeline, toldMoments } from '/practice-film.js';
 import type { Film, FilmBeat, FilmComment, FilmReview, FilmState, Moment } from '/practice-film.js';
 import type { FilmStore } from '/practice-film-store.js';
 
@@ -81,7 +81,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     const pickRow = make('div', 'cp-film-row'), pick = make('select', 'cp-film-pick'), reviewBtn = button('', '', 'cp-film-review'), del = button('Delete', 'Delete this film');
     pick.setAttribute('aria-label', 'Film to watch');pickRow.append(pick, reviewBtn, del);
     const bar = make('div', 'cp-film-row cp-film-bar');
-    const restart = button('⏮', 'Back to the start'), play = button('▶', 'Play', 'cp-film-play'), stop = button('⏹', 'Stop: your own code comes back');
+    const restart = button('⏮', 'Back to the start'), play = button('▶', 'Play', 'cp-film-play'), stop = button('⏹', 'Stop: your own code comes back. Play goes on from here later');
     const track = make('div', 'cp-film-track'), seek = make('input', 'cp-film-seek'), marks = make('div', 'cp-film-marks'), time = make('span', 'cp-film-time');
     seek.type = 'range';seek.min = '0';seek.step = '100';seek.setAttribute('aria-label', 'Time in the film');
     const tip = make('div', 'cp-film-peek');tip.hidden = true;track.append(seek, marks, tip);   // what a mark is
@@ -100,8 +100,26 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     const reviewing = new Set<string>();
     const failed = new Map<string, string>();
     let marksOf = '';
+    /** The review's own Play button. */
+    let watch: HTMLButtonElement | null = null;
     /** The comment being said, and that it waits for the learner's answer; why the keyboard was refused last. */
     let saying: FilmComment | null = null, waiting = false, passed = false, refused = '';
+
+    // ── Where it was left ──
+    let unsaved: Film | null = null, saveTimer = 0;
+    const save = (): void => { clearTimeout(saveTimer);const f = unsaved;unsaved = null;if (f) void store.put(f); };
+    /** Keeps where the film stands with the film, so that it goes on from there another day. */
+    function keep(): void {
+        if (!film || leftAt(film) === leftAt(film, pos)) return;
+        if (unsaved !== film) save();
+        film.watched = leftAt(film, pos);unsaved = film;
+        clearTimeout(saveTimer);saveTimer = window.setTimeout(save, 400);
+    }
+    /** To where the film was left, its code not shown yet. */
+    function fromLeft(): void { pos = film ? leftAt(film) : 0;at = null;said = new Set(); }
+    const leaving = (): void => { if (state !== 'stopped') keep();save(); };
+    window.addEventListener('pagehide', leaving);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) leaving(); });
 
     // ── The panel ──
     function paint(): void {
@@ -121,8 +139,9 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         reviewBtn.textContent = busy ? 'The coach is watching…' : film.review ? 'Review again' : '✦ Review with the coach';
         reviewBtn.title = film.review && !stale ? 'Have the coach go over this film again' : 'The coach goes over the whole film: an evaluation, and commentary as it plays';
         reviewBtn.disabled = busy;reviewBtn.classList.toggle('primary', !film.review || stale);
-        play.textContent = state === 'playing' ? '⏸' : '▶';play.title = state === 'playing' ? 'Pause' : state === 'paused' ? 'Go on' : 'Play the film in the editor';
+        play.textContent = state === 'playing' ? '⏸' : '▶';play.title = state === 'playing' ? 'Pause' : state === 'paused' ? 'Go on' : leftAt(film, pos) ? `Go on from ${clock(pos)}, where you left off` : 'Play the film in the editor';
         play.setAttribute('aria-label', play.title);stop.disabled = state === 'stopped';
+        if (watch) { const on = leftAt(film, pos);watch.textContent = on ? `▶ Go on with the coach from ${clock(on)}` : '▶ Watch it with the coach';watch.title = on ? 'Go on where you left off. ⏮ goes back to the start' : 'Play the film from the start with the coach\'s commentary';watch.setAttribute('aria-label', watch.title); }
         seek.max = String(Math.max(1, length));
         // Made anew only when they change: one may be pointed at.
         const marked = `${film.id} ${film.review?.at ?? ''} ${length}`;
@@ -148,13 +167,13 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
     function paintPick(): void {
         pick.replaceChildren(...films.map(f => {
             const day = new Date(f.startedAt).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
-            const o = make('option', '', `${day} · ${clock(filmLength(f))}${f.done ? ' · finished' : ''}${f.review ? ' · reviewed' : ''}`);o.value = f.id;return o;
+            const o = make('option', '', `${day} · ${clock(filmLength(f))}${f.done ? ' · finished' : ''}${f.review ? ' · reviewed' : ''}${leftAt(f) ? ` · left at ${clock(leftAt(f))}` : ''}`);o.value = f.id;return o;
         }));
         if (film) pick.value = film.id;
     }
     async function load(want?: string): Promise<void> {
         const forBlock = block;
-        await host.flush();
+        await host.flush();save();
         const found = block ? await store.list(block) : [];
         if (block !== forBlock) return;
         // The one being recorded is the live one, not its copy.
@@ -162,12 +181,12 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         films = found.map(f => now && f.id === now.id ? now : f);
         const before = film;
         film = films.find(f => f.id === (want ?? film?.id)) ?? films[0] ?? null;
-        if (film?.id !== before?.id) { pos = 0;at = null;said = new Set(); }
-        paintPick();paint();showReview();
+        if (film?.id !== before?.id) fromLeft();
+        paintPick();showReview();paint();
     }
     /** The evaluation: what it says, each point with its time in the film, which goes there. */
     function showReview(): void {
-        thread.replaceChildren();
+        thread.replaceChildren();watch = null;
         if (!film) return;
         const why = failed.get(film.id), r = film.review;
         if (reviewing.has(film.id)) {
@@ -184,8 +203,8 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         list('What you did well', r.strengths.map(s => row(s.t, md('', s.point))));
         list('Where it got hard', r.struggles.map(s => row(s.t, make('strong', '', s.title), md('', s.what), md('cp-film-why', s.why), md('cp-film-tip', s.tip))));
         list('What to do next', r.practice.map(p => row(0, md('', p))));
-        const watch = button('▶ Watch it with the coach', 'Play the film from the start with the coach\'s commentary', 'primary');
-        watch.addEventListener('click', () => void goTo(0, true));
+        watch = button('', '', 'primary');   // its words: paint()
+        watch.addEventListener('click', () => { if (film && state !== 'playing' && leftAt(film, pos)) void playOn();else void goTo(0, true); });
         box.append(watch);thread.append(box);
     }
 
@@ -198,7 +217,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         if (open === f.id) { paint();showReview(); }
         try {
             const out = await invokeExpert('code_film', {...await host.about(), mode: 'review', title: f.title, typed: filmText(f), stats: filmStats(f), timeline: timeline(told), moments: told.length}) as {result?: WireReview; reason?: string};
-            if (out.result) { f.review = placeReview(out.result, told, upTo);await store.put(f); }
+            if (out.result) { save();f.review = placeReview(out.result, told, upTo);f.watched = 0;await store.put(f); }   // watched anew, with what it says now
             else failed.set(f.id, out.reason ?? 'The coach had nothing to say. Try again.');
         } catch (e) { failed.set(f.id, (e as Error).message); }
         reviewing.delete(f.id);
@@ -231,7 +250,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         if (state === 'playing') { pause(); }
         if (state === 'stopped') { await host.flush();if (!film || !begin()) return;clearPlayed(); }
         state = 'paused';place(t);
-        if (thenPlay) void playOn();else paint();
+        if (thenPlay) void playOn();else { paint();keep(); }
     }
     function clearPlayed(): void { thread.querySelectorAll('.cp-film-played, .cp-film-event').forEach(n => n.remove());const box = thread.querySelector('details');if (box) box.open = false; }
     async function playOn(): Promise<void> {
@@ -245,11 +264,12 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         paint();
         const length = filmLength(f);
         host.show(at!, false);
-        let last = performance.now();
+        let last = performance.now(), kept = last;
         while (true) {
             await sleep(40);
             if (!host.running(mine)) return;
-            const now = performance.now();let dt = (now - last) * rate;last = now;
+            const now = performance.now();if (now - kept > 5000) { kept = now;keep(); }
+            let dt = (now - last) * rate;last = now;
             const next = f.events[at!.i]?.t ?? length, 
                 // Looked up anew each time: the review may come in while the film plays.
                 ahead = (film?.id === f.id ? film : f).review?.comments.find(c => !said.has(c) && c.t >= pos), stopAt = Math.min(next, ahead?.t ?? Infinity);
@@ -339,21 +359,21 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         while (!text) { await sleep(120);if (!host.running(mine)) throw new Error('stopped'); }
         reply.textContent = '';await speak(text, reply, mine);
     }
-    function pause(): void { if (state !== 'playing') return;state = 'paused';host.hold();paint(); }
+    function pause(): void { if (state !== 'playing') return;state = 'paused';host.hold();paint();keep(); }
     /** The film is off the editor (stopped, ended, or the learner took over): where it stood is kept for Play. */
-    function stopped(): void { if (state === 'stopped') return;state = 'stopped';run = 0;paint(); }
+    function stopped(): void { if (state === 'stopped') return;state = 'stopped';run = 0;paint();keep(); }
     function stopPlaying(): void { if (state !== 'stopped') { host.release();stopped(); } }
 
     play.addEventListener('click', () => { if (state === 'playing') pause();else void playOn(); });
     restart.addEventListener('click', () => void goTo(0, state === 'playing'));
-    stop.addEventListener('click', () => { stopPlaying();pos = 0;at = null;said = new Set();showReview();paint(); });
+    stop.addEventListener('click', () => { stopPlaying();showReview();paint(); });
     // A playing film stands still only while the thumb is held, and goes on from where it is let go.
     let goesOn = false;
     seek.addEventListener('input', () => { goesOn ||= state === 'playing';void goTo(Number(seek.value), false); });
     seek.addEventListener('change', () => { if (goesOn && state === 'paused') void playOn();goesOn = false; });
     speed.addEventListener('click', () => { rate = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length]!;speed.textContent = `${rate === 0.5 ? '½' : rate}×`; });
     skip.addEventListener('click', () => { skipping = !skipping;skip.setAttribute('aria-pressed', String(skipping)); });
-    pick.addEventListener('change', () => { stopPlaying();film = films.find(f => f.id === pick.value) ?? null;pos = 0;at = null;said = new Set();paint();showReview(); });
+    pick.addEventListener('change', () => { stopPlaying();film = films.find(f => f.id === pick.value) ?? null;fromLeft();showReview();paint(); });
     reviewBtn.addEventListener('click', () => { if (film) { stopPlaying();const f = film;void host.flush().then(() => review(f)); } });
     record.addEventListener('click', () => { host.setRecording(!host.recordingOn());paint(); });
     let armed = 0;
@@ -363,6 +383,7 @@ export function createFilmView(host: FilmHost, store: FilmStore) {
         if (!film) return;
         if (!armed) { del.textContent = 'Sure? Delete';armed = window.setTimeout(disarm, 4000);return; }
         disarm();stopPlaying();
+        clearTimeout(saveTimer);unsaved = null;   // saved late, it would be back
         const id = film.id;film = null;host.forget(id);
         void store.remove(id).then(() => load());
     });

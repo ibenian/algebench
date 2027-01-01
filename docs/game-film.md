@@ -69,5 +69,9 @@ The film plays in the editor (`src/practice-film-view.ts`), read-only, at its re
 time goes by in the panel. At each comment (a dot over the bar; click it to go there) the film stops, the code it means is lit and the coach speaks; at a question
 it waits for an answer, or *Go on*.
 
+Where it was left (paused, stopped, moved to, or the page closed) is kept with the film (`watched`), so *Play* and the
+review's *Go on with the coach* go on from there, after a reload too. ⏮ goes back to the start; a film seen to its end,
+or reviewed again, starts over.
+
 While it plays the learner's own code is put aside. *Take back*, Esc, Stop or the film's end bring it back as it was.
 A film never changes the attempt, its score or its marks, and isn't itself recorded.

@@ -275,7 +275,20 @@ export function watchExpr(python: string, table: string, names: readonly string[
     return out;
 }
 
-/** A watched value as Python prints it: lists in brackets, True and False. */
+/** Whether a value is a linked list's node as a run records one: an object with the node after it in `next`. */
+export const isListNode = (v: unknown): v is {next: unknown} => isDict(v) && !('toArray' in v) && 'next' in v;
+
+/** A linked list from this node on, `3 → 4 → 5`: each node by its `val` (else its `key`), up to the last. */
+function chainText(node: {next: unknown}): string {
+    const out: string[] = [];
+    for (let at: unknown = node; isListNode(at); at = at.next) {
+        const n = at as {next: unknown; val?: unknown; key?: unknown}, v = 'val' in n ? n.val : n.key;
+        out.push(v === undefined ? '•' : formatWatch(v));
+    }
+    return out.join(' → ');
+}
+
+/** A watched value as Python prints it: lists in brackets, True and False. A linked list's node prints as its chain. */
 export function formatWatch(value: unknown): string {
     if (typeof value === 'boolean') return value ? 'True' : 'False';
     if (typeof value === 'number') return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
@@ -283,6 +296,7 @@ export function formatWatch(value: unknown): string {
     if (value && typeof value === 'object' && 'toArray' in value) return formatWatch((value as {toArray(): unknown}).toArray());
     if (typeof value === 'string') return `'${value}'`;
     if (value === null || value === undefined) return 'None';
+    if (isListNode(value)) return chainText(value);
     // A dict, or an object the run records for one (a node as {val: 1}): as Python prints a dict.
     if (typeof value === 'object') return `{${Object.entries(value as Record<string, unknown>).map(([k, v]) => `'${k}': ${formatWatch(v)}`).join(', ')}}`;
     return String(value);
