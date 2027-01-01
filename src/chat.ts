@@ -2363,11 +2363,17 @@ window.addEventListener('algebench:participants', () => {
     }
 });
 
+/** When this page asked the server to stop all speech, for each such request whose echo (the `kill` event) is still to come. */
+const ownKills: number[] = [];
+const KILL_ECHO_MS = 3000;
+
 window.algebenchStopTTS = function() {
     dropPreparedSpeech();
     stopLocalSpeech();
     // Tell server to kill active TTS streams and broadcast stop
-    fetch('/api/tts/kill', { method: 'POST' }).catch(() => {});
+    const sent = Date.now();
+    ownKills.push(sent);
+    fetch('/api/tts/kill', { method: 'POST' }).catch(() => { const i = ownKills.indexOf(sent); if (i >= 0) ownKills.splice(i, 1); });
 };
 
 // ---- algebenchSpeakText with completion callback ----
@@ -2573,6 +2579,9 @@ async function speakText(text: string, { explicit = false, voice = null }: { exp
     function connect() {
         es = new EventSource('/api/tts/events');
         es.addEventListener('kill', () => {
+            // This page's own request coming back: it stopped here as it was sent, and what speaks now began after it.
+            while (ownKills.length && Date.now() - ownKills[0]! > KILL_ECHO_MS) ownKills.shift();
+            if (ownKills.shift() !== undefined) return;
             // Stop locally only — don't call algebenchStopTTS which
             // would POST /api/tts/kill and create an infinite loop.
             ++ttsRequestId;

@@ -7,6 +7,13 @@
 /** How long one letter takes to fade in, the same as in `.fade-letter`. */
 export const LETTER_FADE_MS = 800;
 
+/** How long the rest of a text takes, all of it at once, when another one begins. */
+const RUSH_MS = 300;
+/** The texts being written now, and those whose rest came at once. */
+const coming = new Set<HTMLElement>();
+const rushed = new WeakSet<HTMLElement>();
+export const isRushed = (root: HTMLElement): boolean => rushed.has(root);
+
 const WHOLE = 'code, .katex, svg, img, .cp-verdict';
 /** What is there to press, not to read: in place from the start. */
 const CONTROLS = 'button, form, textarea, input, select, .cp-help, .cp-film-offer, .cp-quiz-controls';
@@ -23,6 +30,9 @@ export function letterTimes(text: string, firstWord: number, perWord: number): {
 
 /** Set the letters of `root` to fade in from now on; the first piece of each word, to follow them by. */
 export function fadeLetters(root: HTMLElement, perWord: number): HTMLElement[] {
+    // One text is written at a time: whatever is still coming elsewhere is there at once.
+    for (const other of [...coming]) if (other !== root && !other.contains(root) && !root.contains(other)) rushLetters(other);
+    coming.add(root);rushed.delete(root);
     const words: HTMLElement[] = [];
     const piece = (node: HTMLElement, at: number) => { node.classList.add('fade-letter');node.style.animationDelay = `${at}ms`;return node; };
     const walk = (parent: Element) => {
@@ -46,11 +56,26 @@ export function fadeLetters(root: HTMLElement, perWord: number): HTMLElement[] {
     return words;
 }
 
+/** All that is still to come of `root` fades in now, in one go. */
+export function rushLetters(root: HTMLElement): void {
+    coming.delete(root);
+    if (rushed.has(root)) return;
+    const letters = [...root.querySelectorAll<HTMLElement>('.fade-letter')];
+    if (!letters.length) return;
+    rushed.add(root);
+    // All the letters' clocks began together, so the first one's tells how far the writing is.
+    const now = Number(letters[0]!.getAnimations()[0]?.currentTime ?? 0);
+    root.classList.remove('letters-held');root.classList.add('letters-rushed');
+    for (const l of letters) if (parseFloat(l.style.animationDelay) > now) { l.style.animationDelay = `${now}ms`;l.style.animationDuration = `${RUSH_MS}ms`; }
+    window.setTimeout(() => { if (rushed.has(root)) settleLetters(root); }, RUSH_MS + 20);
+}
+
 /** The text of `root` as it was before its letters were set apart; those still to come are there at once. */
 export function settleLetters(root: HTMLElement): void {
+    coming.delete(root);rushed.delete(root);root.classList.remove('letters-rushed');
     const parents = new Set<Node>();
     for (const letter of root.querySelectorAll<HTMLElement>('.fade-letter')) {
-        if (letter.matches(WHOLE)) { letter.classList.remove('fade-letter');letter.style.animationDelay = '';continue; }
+        if (letter.matches(WHOLE)) { letter.classList.remove('fade-letter');letter.style.animationDelay = letter.style.animationDuration = '';continue; }
         if (letter.parentNode) parents.add(letter.parentNode);
         letter.replaceWith(letter.textContent ?? '');
     }

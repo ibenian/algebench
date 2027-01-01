@@ -15,7 +15,7 @@ import { angleLock, cameraButtons, chooseCamera } from '/live-voice/camera-views
 import { openChatPanel } from '/labels.js';
 import { localTime } from '/local-time.js';
 import { addressedMessage } from '/live-voice/chat-target.js';
-import { SOLO_TOLD, soloOn, voiceRoster, voiceStatus } from '/participants.js';
+import { SOLO_TOLD, setSolo, soloOn, voiceRoster, voiceStatus } from '/participants.js';
 import { chatStatus, lessonText, runStatus, sceneStatus, screenStatus } from '/live-voice/app-context.js';
 import { endOwn, ownAgain, ownKept, ownOpen, ownPresentation, ownStep, presenterOn, presenting, type CodeMode, type OwnStep } from '/presenter.js';
 import { FILM_MOVES, filmStatus, moveFilm } from '/live-voice/film.js';
@@ -461,7 +461,7 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
         async send_to_chat(args) {
             const prompt = String(args.prompt ?? '').trim(), hidden = String(args.hidden ?? '').trim();
             if (!prompt) throw new Error('prompt is empty.');
-            if (soloOn()) throw new Error('No message sent. Solo is on: the chat and everyone else are off, and you are the only one here. Answer it yourself with your own tools. If only the chat can do it, tell the learner that turning Solo off brings it back.');
+            if (soloOn()) throw new Error('No message sent. Solo is on: the chat and everyone else are off, and you are the only one here. Answer it yourself with your own tools. If only the chat can do it, offer to end solo, and call solo_off if the learner agrees.');
             if (!window.algebenchChatAvailable?.()) throw new Error('The chat is not available.');
             const target = addressedMessage(args.recipient, prompt);
             if (target) {
@@ -519,6 +519,12 @@ export function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSp
         get_participants() {
             did('Checking participants');
             return voiceStatus(liveState());
+        },
+        solo_off() {
+            if (!soloOn()) return { solo: 'off', note: 'It was off already.' };
+            setSolo(false);
+            did('Solo ended');
+            return { solo: 'off', note: 'The others take part again.', ...voiceStatus(liveState()) };
         },
         async look(args) {
             const focus = focusTarget();

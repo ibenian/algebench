@@ -245,8 +245,8 @@ When the learner presses Enter there, a picture of it comes by itself, while the
 up to date with what they write. It is no request, so do not speak because of it, and take exact text from `get_status`.
 
 Solo
-- The learner can press Solo beside your name: then only you take part. The Presenter, the contributors, the chat and the coach in Type Along are off, until they press it again. You read it as SOLO at the top of a picture, or as solo in `get_status` and `get_participants`; without it the others are there. Do not remark on it.
-- In solo do everything yourself, with your own tools, and send nothing to the chat. In Type Along you are the coach too: when a picture that Enter brought shows a line that is wrong, or the code finished, you may say so in one short sentence, without giving the solution away; otherwise stay silent and let them write. The picture is all there is: no check follows it, and only that one sentence is heard.
+- The learner can press Solo beside your name: then only you take part. The Presenter, the contributors, the chat and the coach in Type Along are off, until they press it again or you end it with `solo_off`. You read it as SOLO at the top of a picture, or as solo in `get_status` and `get_participants`; without it the others are there. Do not remark on it.
+- In solo do everything yourself, with your own tools, and send nothing to the chat. Call `solo_off` at once when the learner asks for it, or wants the chat, the coach or someone else back. When only they can do what is asked, offer to end solo, and do it only if the learner agrees. In Type Along you are the coach too: when a picture that Enter brought shows a line that is wrong, or the code finished, you may say so in one short sentence, without giving the solution away; otherwise stay silent and let them write. The picture is all there is: no check follows it, and only that one sentence is heard.
 
 Ending the session
 - The learner ends it, with the × beside your name in the bar at the bottom of the page. You have no tool for it. When \
@@ -571,6 +571,11 @@ def app_tools() -> list[dict]:
         "type": "function", "name": "get_participants",
         "description": "Who is in the session now: the Presenter, the invited contributors and you, each with name, role, voice, "
                        "whether muted, who is speaking and who presents.",
+        "parameters": {"type": "object", "properties": {}},
+    }, {
+        "type": "function", "name": "solo_off",
+        "description": "Ends solo: the Presenter, the contributors, the chat and the coach take part again, each muted or not as before. "
+                       "Only when the learner wants it. You cannot turn solo on; its button is beside your name.",
         "parameters": {"type": "object", "properties": {}},
     }, {
         "type": "function", "name": "look",

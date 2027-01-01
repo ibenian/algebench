@@ -29,7 +29,7 @@ import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
 import { attemptKey, createPracticeStore } from '/practice-store.js';
 import { noteBegun, noteCompleted, practiceBlock } from '/practice-progress.js';
-import { dotAtFrontier, fadeLetters, LETTER_FADE_MS, settleLetters } from '/letter-fade.js';
+import { dotAtFrontier, fadeLetters, isRushed, LETTER_FADE_MS, rushLetters, settleLetters } from '/letter-fade.js';
 import { clock, FilmRecorder, filmLength, filmText, newFilm, worthKeeping } from '/practice-film.js';
 import type { Film } from '/practice-film.js';
 import { createFilmStore } from '/practice-film-store.js';
@@ -161,6 +161,8 @@ interface QuizGrade { verdict: 'correct' | 'partly' | 'incorrect' | 'question'; 
 /** How long a voice may stay silent (preparing, or stuck) before its words are left on screen and the turn goes on. */
 const STALL_MS = 30000;
 const QUIZ_VERDICTS: Record<string, string> = {correct: 'Correct', partly: 'Partly right', incorrect: 'Not quite', question: 'Your question'};
+/** A sentence that opens with a line's number ("13. satırda …", Turkish for "on line 13") is no list of one. */
+const notAList = (text: string) => (text.match(/^\s*\d+\.\s/gm) ?? []).length === 1 ? text.replace(/^(\s*\d+)\.(?=\s)/m, '$1\\.') : text;
 interface Review { complete?: boolean; /** Allow alternatives: the solution it was judged by; empty while the text fits several. */ reference?: string; /** Added here, not by the expert: that their approach was just recognised, or changed. */ approach?: string; score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[]; achievements?: Achievement[];
     /** What invited participants say after the review, in their roles. */
     remarks?: {speaker: string; say: string}[];
@@ -586,6 +588,9 @@ export function setupCodePractice(): void {
     const shownNow = () => !root.hidden && root.classList.contains('open') && root.isConnected && (root.checkVisibility?.() ?? root.offsetParent !== null);
     /** The coach speaks: the speaker on, and only while Type along can be seen. */
     const speakOn = () => speakPressed() && shownNow();
+    /** What the coach says the same way again and again (hello, welcome back, on to the next function, a mode ended), not
+     *  about what the learner wrote, is heard in focus mode only. Beside the lesson it is there to read, with its Replay. */
+    const routineAloud = () => focused && speakOn();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
     const savePrefs = () => saveJson(VIEW_KEY, {film: prefs.film, allowAlternatives: prefs.allowAlternatives, coach: coachPressed(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
         reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
@@ -676,7 +681,7 @@ export function setupCodePractice(): void {
         if (!current || !coachOn() || input.value.trim()) return;
         const msg = message('assistant', Object.assign(el('div', 'cp-report-text'), {textContent: WELCOME}), WELCOME);
         offerHelp(msg);
-        greeting = WELCOME;
+        greeting = routineAloud() ? WELCOME : '';
     }
     /**
      * Help me is there from the start: a block that opens with nothing for the coach to say (code from an earlier
@@ -689,9 +694,9 @@ export function setupCodePractice(): void {
         void aiLine('the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.',
             'Your code is as you left it. Carry on, or ask me for a hand.').then(text => {
             if (key !== at || assisting || report.querySelector('.chat-msg')) return;
-            claimFloor();
+            if (routineAloud()) claimFloor();
             offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})), text));
-            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+            if (routineAloud()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
     }
     /**
@@ -1159,7 +1164,7 @@ export function setupCodePractice(): void {
             row.append(b(`Yes, go to ${next.name}`, go), b('Not now', () => {}));
             body.append(row);
             message('assistant', body, text);report.scrollTop = report.scrollHeight;
-            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+            if (routineAloud()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
         // After what is being said: the success comes first.
         const wait = () => { if (key !== from) return;if (assisting || window.algebenchTTSActive?.()) window.setTimeout(wait, 500);else ask(); };
@@ -1323,15 +1328,16 @@ export function setupCodePractice(): void {
     }
     const writing = new WeakMap<HTMLElement, number>();
     /** Nothing more is written in `body`, and nothing said of it: all its words are there, and the dot is gone. */
-    const endWriting = (body: HTMLElement) => { writing.delete(body);settleLetters(body);body.querySelectorAll('.letter-dot').forEach(d => d.remove()); };
+    const endWriting = (body: HTMLElement) => { writing.delete(body);rushLetters(body);body.querySelectorAll('.letter-dot').forEach(d => d.remove()); };
     /**
      * Words already in `body` are written there letter by letter, as said; until they are, or `going` says no more. They
-     * have their room from the start, also while `ready` is waited for, so nothing moves. A dot goes
+     * have their room from the start, also while `ready` is waited for, so nothing moves. Once another
+     * text begins to be written elsewhere, the rest of this one is there at once. A dot goes
      * along right after the last letter to be seen; while the words are still being said (`.speaking`) it stays after the last one, until endWriting.
      */
     async function writeOut(body: HTMLElement, going: () => boolean = () => true, ready?: () => Promise<void>) {
         const turn = (writing.get(body) ?? 0) + 1;writing.set(body, turn);
-        const on = () => writing.get(body) === turn && body.isConnected && going();
+        const on = () => writing.get(body) === turn && body.isConnected && going() && !isRushed(body);
         settleLetters(body);body.querySelectorAll('.letter-dot').forEach(d => d.remove());
         const words = fadeLetters(body, WORD_MS), dot = el('span', 'letter-dot');dot.setAttribute('aria-hidden', 'true');
         const last = [...body.querySelectorAll('.fade-letter')].at(-1);
@@ -1350,6 +1356,7 @@ export function setupCodePractice(): void {
         report.removeEventListener('wheel', theirs);report.removeEventListener('touchmove', theirs);
         arrived();
         if (writing.get(body) !== turn) { dot.remove();return; }
+        if (isRushed(body)) { dot.remove();return; }   // its letters settle by themselves, after their short fade
         last?.after(dot);settleLetters(body);
         if (!body.classList.contains('speaking')) dot.remove();
         if (follow) report.scrollTop = report.scrollHeight;
@@ -1386,7 +1393,7 @@ export function setupCodePractice(): void {
         const about = el('span', 'cp-report-about');about.textContent = focus ? focus.title : 'The whole block';
         top.append(badge, about);
         body.append(top);
-        const md = (cls: string, text: string) => { const part = el('div', cls);part.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});body.append(part); };
+        const md = (cls: string, text: string) => { const part = el('div', cls);part.innerHTML = renderMarkdown(notAList(text), {untrusted: true, glossary: false});body.append(part); };
         // The answer to the learner's own comments comes first: they asked.
         if (r.reply) md('cp-report-reply', r.reply);
         if (r.approach) md('cp-report-text', r.approach);
@@ -1807,7 +1814,7 @@ export function setupCodePractice(): void {
         const all = hintsHere(), text = all[hintClock.level - 1]!;
         const body = el('div', 'cp-assist'), head = el('div', 'cp-assist-head'), words = el('div', '');
         head.textContent = `Hint ${hintClock.level} of ${all.length} · line ${caretLine() + 1}`;
-        words.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});body.append(head, words);
+        words.innerHTML = renderMarkdown(notAList(text), {untrusted: true, glossary: false});body.append(head, words);
         hintShown = message('assistant', voiced(body), text);hintsGiven.push(text);
         bulb.hidden = false;bulb.title = `${plainHint(text)}\n\nClick to hear it again`;bulb.setAttribute('aria-label', `Hint: ${plainHint(text)}`);
         placeBulb();
@@ -2402,7 +2409,7 @@ export function setupCodePractice(): void {
         const say = (situation: string, fallback: string) => void aiLine(`${situation} Close it in your own words.`, fallback).then(text => {
             if (assisting) return;
             offerHelp(message('assistant', voiced(Object.assign(el('div', ''), {textContent: text})), text));
-            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+            if (routineAloud()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
         if (kind === 'candidate') { candidate = false;say('The learner ended the interview where you were the interviewer; the code so far is theirs to carry on with.', 'OK, the interview is over. The code so far is yours to carry on with.'); }
         else if (kind === 'think') { thinking = false;say('The learner stopped you thinking it through aloud; the notes and code so far are theirs to carry on with.', 'OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'); }
@@ -2912,8 +2919,7 @@ export function setupCodePractice(): void {
             if (assisting || !window.algebenchSpeakText) return;   // a turn is on: its own words come first
             hearing?.end();
             clearInterval(holdTimer);holdTimer = 0;held = null;
-            window.algebenchStopTTS?.();
-            if (on) return;
+            if (on) { window.algebenchStopTTS?.();return; }   // the new words stop whatever else is being said
             const now = {btn, end: () => { if (hearing === now) { hearing = null;coachTalking = false; }body.classList.remove('speaking');endWriting(body); }};
             hearing = now;coachTalking = true;body.classList.add('speaking');
             void writeOut(body);
@@ -3061,7 +3067,7 @@ export function setupCodePractice(): void {
     }
     /** Words said later on in a bubble: there already, unseen, holding their place until they are said. */
     function toCome(cls: string, text: string, body: HTMLElement): HTMLElement {
-        const into = el('div', `${cls} words-to-come`);into.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});
+        const into = el('div', `${cls} words-to-come`);into.innerHTML = renderMarkdown(notAList(text), {untrusted: true, glossary: false});
         body.append(into);
         return into;
     }
@@ -3102,7 +3108,7 @@ export function setupCodePractice(): void {
         };
         // A replay's bubble keeps what else it holds (Help me, its buttons) where it is meanwhile.
         const held = [...into.children].filter(c => c.matches('.cp-help, .cp-film-offer, .cp-replay, .cp-assist-note'));
-        into.innerHTML = renderMarkdown(text, {untrusted: true, glossary: false});into.append(...held);into.classList.remove('words-to-come');
+        into.innerHTML = renderMarkdown(notAList(text), {untrusted: true, glossary: false});into.append(...held);into.classList.remove('words-to-come');
         // The Replay button has its place beside the turn's first words from the start, so they don't move for it.
         if (turn && turn.said.length === 1 && turn.said[0]!.into === into) addReplayButton(turn, into);
         // A turn that is not recorded (a quiz's, pairing's): its words can still be heard again.

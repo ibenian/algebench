@@ -50538,6 +50538,12 @@ function strokeMotion(from, start, ahead, length, strokeMs) {
 	};
 }
 // src/letter-fade.ts
+/** How long the rest of a text takes, all of it at once, when another one begins. */
+var RUSH_MS = 300;
+/** The texts being written now, and those whose rest came at once. */
+var coming = /* @__PURE__ */ new Set();
+var rushed = /* @__PURE__ */ new WeakSet();
+var isRushed = (root) => rushed.has(root);
 var WHOLE = "code, .katex, svg, img, .cp-verdict";
 /** What is there to press, not to read: in place from the start. */
 var CONTROLS = "button, form, textarea, input, select, .cp-help, .cp-film-offer, .cp-quiz-controls";
@@ -50558,6 +50564,9 @@ function letterTimes(text, firstWord, perWord) {
 }
 /** Set the letters of `root` to fade in from now on; the first piece of each word, to follow them by. */
 function fadeLetters(root, perWord) {
+	for (const other of [...coming]) if (other !== root && !other.contains(root) && !root.contains(other)) rushLetters(other);
+	coming.add(root);
+	rushed.delete(root);
 	const words = [];
 	const piece = (node, at) => {
 		node.classList.add("fade-letter");
@@ -50587,13 +50596,34 @@ function fadeLetters(root, perWord) {
 	walk(root);
 	return words;
 }
+/** All that is still to come of `root` fades in now, in one go. */
+function rushLetters(root) {
+	coming.delete(root);
+	if (rushed.has(root)) return;
+	const letters = [...root.querySelectorAll(".fade-letter")];
+	if (!letters.length) return;
+	rushed.add(root);
+	const now = Number(letters[0].getAnimations()[0]?.currentTime ?? 0);
+	root.classList.remove("letters-held");
+	root.classList.add("letters-rushed");
+	for (const l of letters) if (parseFloat(l.style.animationDelay) > now) {
+		l.style.animationDelay = `${now}ms`;
+		l.style.animationDuration = `${RUSH_MS}ms`;
+	}
+	window.setTimeout(() => {
+		if (rushed.has(root)) settleLetters(root);
+	}, 320);
+}
 /** The text of `root` as it was before its letters were set apart; those still to come are there at once. */
 function settleLetters(root) {
+	coming.delete(root);
+	rushed.delete(root);
+	root.classList.remove("letters-rushed");
 	const parents = /* @__PURE__ */ new Set();
 	for (const letter of root.querySelectorAll(".fade-letter")) {
 		if (letter.matches(WHOLE)) {
 			letter.classList.remove("fade-letter");
-			letter.style.animationDelay = "";
+			letter.style.animationDelay = letter.style.animationDuration = "";
 			continue;
 		}
 		if (letter.parentNode) parents.add(letter.parentNode);
@@ -53692,11 +53722,11 @@ function speak$2(text, into, r, voice = null) {
 		if (chat && into.offsetHeight > chat.clientHeight - 30) follow();
 		const speakNow = window.algebenchSpeakText;
 		if (speakNow) speakNow(text, () => {
-			into.textContent = text;
+			rushLetters(into);
 			end();
 		}, "presenter", voice);
 		else window.setTimeout(() => {
-			into.textContent = text;
+			rushLetters(into);
 			end();
 		}, Math.max(1500, text.split(/\s+/).length * 260));
 	});
@@ -71128,10 +71158,18 @@ window.addEventListener("algebench:participants", () => {
 		setSpeaking(null);
 	}
 });
+/** When this page asked the server to stop all speech, for each such request whose echo (the `kill` event) is still to come. */
+var ownKills = [];
+var KILL_ECHO_MS = 3e3;
 window.algebenchStopTTS = function() {
 	dropPreparedSpeech();
 	stopLocalSpeech();
-	fetch("/api/tts/kill", { method: "POST" }).catch(() => {});
+	const sent = Date.now();
+	ownKills.push(sent);
+	fetch("/api/tts/kill", { method: "POST" }).catch(() => {
+		const i = ownKills.indexOf(sent);
+		if (i >= 0) ownKills.splice(i, 1);
+	});
 };
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
 window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null, verbatim = false) {
@@ -71340,6 +71378,8 @@ async function speakText(text, { explicit = false, voice = null } = {}) {
 	function connect() {
 		es = new EventSource("/api/tts/events");
 		es.addEventListener("kill", () => {
+			while (ownKills.length && Date.now() - ownKills[0] > KILL_ECHO_MS) ownKills.shift();
+			if (ownKills.shift() !== void 0) return;
 			++ttsRequestId;
 			ttsPausedByUser = false;
 			ttsHasOutputFile = false;
@@ -74090,6 +74130,8 @@ var QUIZ_VERDICTS = {
 	incorrect: "Not quite",
 	question: "Your question"
 };
+/** A sentence that opens with a line's number ("13. satırda …", Turkish for "on line 13") is no list of one. */
+var notAList = (text) => (text.match(/^\s*\d+\.\s/gm) ?? []).length === 1 ? text.replace(/^(\s*\d+)\.(?=\s)/m, "$1\\.") : text;
 var VERDICTS = {
 	correct: "Correct",
 	close: "Close",
@@ -74687,6 +74729,9 @@ function setupCodePractice() {
 	const shownNow = () => !root.hidden && root.classList.contains("open") && root.isConnected && (root.checkVisibility?.() ?? root.offsetParent !== null);
 	/** The coach speaks: the speaker on, and only while Type along can be seen. */
 	const speakOn = () => speakPressed() && shownNow();
+	/** What the coach says the same way again and again (hello, welcome back, on to the next function, a mode ended), not
+	*  about what the learner wrote, is heard in focus mode only. Beside the lesson it is there to read, with its Replay. */
+	const routineAloud = () => focused && speakOn();
 	const hintsOn = () => hint.getAttribute("aria-pressed") === "true";
 	const savePrefs = () => saveJson(VIEW_KEY, {
 		film: prefs.film,
@@ -74814,7 +74859,7 @@ function setupCodePractice() {
 	function welcome() {
 		if (!current || !coachOn() || input.value.trim()) return;
 		offerHelp(message("assistant", Object.assign(el("div", "cp-report-text"), { textContent: WELCOME }), WELCOME));
-		greeting = WELCOME;
+		greeting = routineAloud() ? WELCOME : "";
 	}
 	/**
 	* Help me is there from the start: a block that opens with nothing for the coach to say (code from an earlier
@@ -74829,9 +74874,9 @@ function setupCodePractice() {
 		const at = key;
 		aiLine("the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.", "Your code is as you left it. Carry on, or ask me for a hand.").then((text) => {
 			if (key !== at || assisting || report.querySelector(".chat-msg")) return;
-			claimFloor();
+			if (routineAloud()) claimFloor();
 			offerHelp(message("assistant", voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })), text));
-			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+			if (routineAloud()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
 	}
 	/**
@@ -75469,7 +75514,7 @@ function setupCodePractice() {
 			body.append(row);
 			message("assistant", body, text);
 			report.scrollTop = report.scrollHeight;
-			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+			if (routineAloud()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
 		const wait = () => {
 			if (key !== from) return;
@@ -75685,18 +75730,19 @@ function setupCodePractice() {
 	/** Nothing more is written in `body`, and nothing said of it: all its words are there, and the dot is gone. */
 	const endWriting = (body) => {
 		writing.delete(body);
-		settleLetters(body);
+		rushLetters(body);
 		body.querySelectorAll(".letter-dot").forEach((d) => d.remove());
 	};
 	/**
 	* Words already in `body` are written there letter by letter, as said; until they are, or `going` says no more. They
-	* have their room from the start, also while `ready` is waited for, so nothing moves. A dot goes
+	* have their room from the start, also while `ready` is waited for, so nothing moves. Once another
+	* text begins to be written elsewhere, the rest of this one is there at once. A dot goes
 	* along right after the last letter to be seen; while the words are still being said (`.speaking`) it stays after the last one, until endWriting.
 	*/
 	async function writeOut(body, going = () => true, ready) {
 		const turn = (writing.get(body) ?? 0) + 1;
 		writing.set(body, turn);
-		const on = () => writing.get(body) === turn && body.isConnected && going();
+		const on = () => writing.get(body) === turn && body.isConnected && going() && !isRushed(body);
 		settleLetters(body);
 		body.querySelectorAll(".letter-dot").forEach((d) => d.remove());
 		const words = fadeLetters(body, WORD_MS$1), dot = el("span", "letter-dot");
@@ -75725,6 +75771,10 @@ function setupCodePractice() {
 		report.removeEventListener("touchmove", theirs);
 		arrived();
 		if (writing.get(body) !== turn) {
+			dot.remove();
+			return;
+		}
+		if (isRushed(body)) {
 			dot.remove();
 			return;
 		}
@@ -75778,7 +75828,7 @@ function setupCodePractice() {
 		body.append(top);
 		const md = (cls, text) => {
 			const part = el("div", cls);
-			part.innerHTML = renderMarkdown$1(text, {
+			part.innerHTML = renderMarkdown$1(notAList(text), {
 				untrusted: true,
 				glossary: false
 			});
@@ -76336,7 +76386,7 @@ function setupCodePractice() {
 		const all = hintsHere(), text = all[hintClock.level - 1];
 		const body = el("div", "cp-assist"), head = el("div", "cp-assist-head"), words = el("div", "");
 		head.textContent = `Hint ${hintClock.level} of ${all.length} · line ${caretLine() + 1}`;
-		words.innerHTML = renderMarkdown$1(text, {
+		words.innerHTML = renderMarkdown$1(notAList(text), {
 			untrusted: true,
 			glossary: false
 		});
@@ -77333,7 +77383,7 @@ function setupCodePractice() {
 		const say = (situation, fallback) => void aiLine(`${situation} Close it in your own words.`, fallback).then((text) => {
 			if (assisting) return;
 			offerHelp(message("assistant", voiced(Object.assign(el("div", ""), { textContent: text })), text));
-			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+			if (routineAloud()) window.algebenchSpeakText?.(text, void 0, "coach");
 		});
 		if (kind === "candidate") {
 			candidate = false;
@@ -78118,8 +78168,10 @@ function setupCodePractice() {
 			clearInterval(holdTimer);
 			holdTimer = 0;
 			held = null;
-			window.algebenchStopTTS?.();
-			if (on) return;
+			if (on) {
+				window.algebenchStopTTS?.();
+				return;
+			}
 			const now = {
 				btn,
 				end: () => {
@@ -78325,7 +78377,7 @@ function setupCodePractice() {
 	/** Words said later on in a bubble: there already, unseen, holding their place until they are said. */
 	function toCome(cls, text, body) {
 		const into = el("div", `${cls} words-to-come`);
-		into.innerHTML = renderMarkdown$1(text, {
+		into.innerHTML = renderMarkdown$1(notAList(text), {
 			untrusted: true,
 			glossary: false
 		});
@@ -78377,7 +78429,7 @@ function setupCodePractice() {
 			for (const until = Date.now() + 6e3; !spoken && assisting === run && Date.now() < until && !window.algebenchIsTTSSpeaking?.();) await sleep(100);
 		};
 		const held = [...into.children].filter((c) => c.matches(".cp-help, .cp-film-offer, .cp-replay, .cp-assist-note"));
-		into.innerHTML = renderMarkdown$1(text, {
+		into.innerHTML = renderMarkdown$1(notAList(text), {
 			untrusted: true,
 			glossary: false
 		});
@@ -84116,7 +84168,7 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 		async send_to_chat(args) {
 			const prompt = String(args.prompt ?? "").trim(), hidden = String(args.hidden ?? "").trim();
 			if (!prompt) throw new Error("prompt is empty.");
-			if (soloOn()) throw new Error("No message sent. Solo is on: the chat and everyone else are off, and you are the only one here. Answer it yourself with your own tools. If only the chat can do it, tell the learner that turning Solo off brings it back.");
+			if (soloOn()) throw new Error("No message sent. Solo is on: the chat and everyone else are off, and you are the only one here. Answer it yourself with your own tools. If only the chat can do it, offer to end solo, and call solo_off if the learner agrees.");
 			if (!window.algebenchChatAvailable?.()) throw new Error("The chat is not available.");
 			const target = addressedMessage(args.recipient, prompt);
 			if (target) {
@@ -84194,6 +84246,19 @@ function appTools({ did, showPicture, verifyPicture, appSpeaking, voiceSpeaking,
 		get_participants() {
 			did("Checking participants");
 			return voiceStatus(liveState());
+		},
+		solo_off() {
+			if (!soloOn()) return {
+				solo: "off",
+				note: "It was off already."
+			};
+			setSolo(false);
+			did("Solo ended");
+			return {
+				solo: "off",
+				note: "The others take part again.",
+				...voiceStatus(liveState())
+			};
 		},
 		async look(args) {
 			const focus = focusTarget();

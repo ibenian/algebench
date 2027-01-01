@@ -7431,6 +7431,7 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 .letter-dot { display: inline-block; width: 0; white-space: nowrap; font-style: normal; pointer-events: none; }
 .letters-on { position: relative; }
 .letters-on .letter-dot { position: absolute; }
+.letters-rushed .letter-dot { display: none; }
 .letter-dot::before { content: '●'; margin-left: 2px; color: var(--ai-tone, var(--accent-color)); animation: cp-ai-blink 1s infinite; }
 .cp-assist-why { margin-top: 5px; }
 .cp-assist-note { margin-top: 6px; font-size: 11px; color: var(--muted-color); }
@@ -7484,7 +7485,6 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 .cp-report p { margin: 4px 0; }
 .cp-report-reply { margin: 4px 0 8px; }
 .cp-report-reminder { margin: 6px 0 2px; color: #e3b04f; }
-.cp-report-reminder > :first-child::before { content: '↺ '; }
 .cp-report-show { margin: 6px 0 2px; font-size: .92em; opacity: .8; }
 .cp-report-reply > :first-child::before { content: '💬 '; }
 .cp-report-reply p { margin: 2px 0; }

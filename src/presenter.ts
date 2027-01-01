@@ -48,7 +48,7 @@ export { presentCodeSetting };
 /** The Code panel has code a walk-through can point at (a file open, running or not). */
 export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
-import { fadeLetters } from '/letter-fade.js';
+import { fadeLetters, rushLetters } from '/letter-fade.js';
 import { esc, mathHtml, strayMath } from '/presenter-math.js';
 import { attributed, forExpert, liveContext, participants, presenterStyleNow, soloOn, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
 import type { Katex } from '/presenter-math.js';
@@ -1943,8 +1943,8 @@ function speak(text: string, into: HTMLElement, r: number, voice: SpeechVoice | 
         const speakNow = window.algebenchSpeakText;
         // The next beat waits for the speech's own end (a failed or cut-off stream reports one too), however long
         // its voice takes to prepare and say: no guess at its length.
-        if (speakNow) speakNow(text, () => { into.textContent = text;end(); }, 'presenter', voice);
-        else window.setTimeout(() => { into.textContent = text;end(); }, Math.max(1500, text.split(/\s+/).length * 260));
+        if (speakNow) speakNow(text, () => { rushLetters(into);end(); }, 'presenter', voice);
+        else window.setTimeout(() => { rushLetters(into);end(); }, Math.max(1500, text.split(/\s+/).length * 260));
     });
 }
 

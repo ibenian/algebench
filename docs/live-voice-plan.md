@@ -241,7 +241,8 @@ The Solo button on the voice's chip, there while a call is on, makes the live vo
 and Type Along's coach, its modes, Compare, Alternatives and Question are off. What the voice does with its own tools goes on; an
 animation is read in the live voice's own voice. The state is `soloOn()` in `src/participants.ts`; it lasts for the call, a
 change of voice included. The model reads it in `get_status`, `get_participants` and the header of each picture, one of
-which is sent as it is switched.
+which is sent as it is switched. It can end solo itself, with `solo_off`, when the learner asks for that or agrees to it;
+turning it on is the button's alone.
 
 ## Seeing the scene
 
