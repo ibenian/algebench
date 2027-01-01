@@ -85,6 +85,8 @@ const HEARD_KEPT = 8;
 const INDENT = '    ';
 /** The editor's font size in px: by default, and in focus mode (twice it); the range the learner can choose from. */
 const BASE_FONT = 12, FOCUS_FONT = 24, MIN_FONT = 9, MAX_FONT = 48;
+/** The chat's text against the code's, its smallest size, and the size style.css writes it in (--cp-zoom scales it from there). */
+const TALK_OF_CODE = .8, MIN_TALK = 11, TALK_BASE = 12.5;
 const FOCUS_KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘⇧Enter' : 'Ctrl+Shift+Enter';
 /** Where attempts were kept before IndexedDB: read to move them, emptied as they go. */
 const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practice-view';
@@ -4372,18 +4374,18 @@ export function setupCodePractice(): void {
             return film.move(what, t);
         },
     });
-    /** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
+    /** Recording shows from the moment it is turned on, typed or not: on the tab, and as a badge in the status bar whose × turns it off. */
     function paintFilm() {
         filmTab.classList.toggle('recording', !!prefs.film);
         if (prefs.film) report.querySelectorAll('.cp-film-offer').forEach(o => o.remove());
-        setModes('film', prefs.film && recorder ? [{icon: '🔴', label: 'Recording film', title: 'Game Film: your Type along session is being recorded, in this browser. Press its dot or × to stop',
+        setModes('film', prefs.film ? [{icon: '🔴', label: 'Recording film', title: 'Game Film: your Type along session is being recorded, in this browser. Press its dot or × to stop',
             end: stopRecording, dot: 'Stop recording and open the film', info: filmInfo,
             press: () => { if (!shownNow()) focusOnShown();void openFilmPanel(true, recorder?.film.id); }}] : []);
     }
     /** Told over the badge: the recording as it stands. */
     function filmInfo(): string[] {
         const f = recorder?.film;
-        if (!f) return ['Recording film'];
+        if (!f) return ['🔴 Recording is on', 'The film begins when you type.', 'Click for the film panel; the dot stops it.'];
         const mine = f.events.filter(e => e.k === 'edit' && !e.by) as {ins: string; del: number}[], n = (k: number, what: string) => `${k} ${what}${k === 1 ? '' : 's'}`;
         const asked = f.events.filter(e => e.k === 'say' && e.who === 'learner').length;
         return [`🔴 Recording · ${clock(filmLength(f))}`, `${f.title}${score ? ` · ${score.lines.filter(l => l.similarity === 1).length} of ${score.lines.length} lines in place` : ''}${f.done ? ' · complete' : ''}`,
@@ -4575,9 +4577,9 @@ export function setupCodePractice(): void {
     codeHead.insertBefore(fontTools, total);
     function paintFont() {
         root.style.setProperty('--cp-font', `${fontSize()}px`);
-        // In focus mode the coach's words grow and shrink with the code: at its default size (twice the panel's)
-        // they are at twice theirs too.
-        root.style.setProperty('--cp-zoom', String(Math.round(fontSize() / BASE_FONT * 100) / 100));
+        // The chat, its pills and its input box are at 80% of the code's size, though never too small to read.
+        const talk = Math.max(MIN_TALK, fontSize() * TALK_OF_CODE);
+        root.style.setProperty('--cp-talk', `${talk}px`);root.style.setProperty('--cp-zoom', String(Math.round(talk / TALK_BASE * 1000) / 1000));
         fontSizeBtn.textContent = String(fontSize());
         fontDown.disabled = fontSize() <= MIN_FONT;fontUp.disabled = fontSize() >= MAX_FONT;
         charWidth = 0;   // measured again for what is drawn over the code

@@ -7035,7 +7035,7 @@ body:has(.push-array) #legend { display: none; }
 .cp-body { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 10px 14px 10px; gap: 8px; overflow-y: auto; position: relative; }
 .cp-sections { display: flex; flex-wrap: wrap; gap: 4px; }
 .cp-sections[hidden] { display: none; }
-.cp-chip { --fill: 0%; --tone: var(--accent-color); font-size: .72rem; padding: 2px 8px; border-radius: 10px; color: var(--text-color);
+.cp-chip { --fill: 0%; --tone: var(--accent-color); font-size: var(--cp-talk, 11px); padding: .15em .7em; border-radius: 999px; color: var(--text-color);
     border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border-color)); border-left: 3px solid var(--tone);
     background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 30%, transparent) var(--fill), transparent 0); }
 .cp-chip.focus { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone) inset; }
@@ -7145,8 +7145,8 @@ body:has(.push-array) #legend { display: none; }
 .cp-code-head .cp-font { margin-left: auto; }
 .cp-font .cp-tool { min-height: 20px; padding: 0 6px; border-radius: 6px; font: 600 11px/18px system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
 .cp-font .cp-tool:disabled { opacity: .4; cursor: default; transform: none; }
-/* Focus mode (code-practice.ts): Type along over the whole page. What is read is twice the size, the code (its own
-   font size) and the coach's words (zoom on each message, so the review keeps its drag); titles and buttons stay as
+/* Focus mode (code-practice.ts): Type along over the whole page. The code has its own
+   font size, and the coach's words follow it (zoom on each message, so the review keeps its drag); titles and buttons stay as
    they are. The ancestors stay laid out, whatever tab or panel state the page is in. */
 body.cp-focus-mode #explanation-panel, body.cp-focus-mode #tab-doc { display: flex !important; }
 body.cp-focus-mode .ai-pointer { z-index: 9600; }   /* the hand draws on the code canvas, over the panel */
@@ -7161,12 +7161,10 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 .cp-tool.cp-present-tool.active { color: #fff; background: color-mix(in srgb, #ff5a4e 70%, transparent); border-color: #ff5a4e; }
 .cp-focus .cp-head .cp-tools { flex: none; flex-wrap: nowrap; }
 .cp-focus .cp-head .cp-tool { font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
-/* The coach's words scale with the code's font (code-practice.ts sets --cp-zoom: the font over the panel's default). */
-.cp-focus .cp-cheer, .cp-focus .cp-report > *, .cp-focus .cp-ai-tag { zoom: var(--cp-zoom, 2); }
-/* Its controls never shrink below their focus-mode size (twice the panel's): text can get small, a button to press can't. */
-.cp-focus .cp-report :is(.cp-help-btn, .cp-help-label, .cp-help-level, .cp-hint-pick, .cp-help-row .cp-help-btn) { font-size: max(12px, calc(24px / var(--cp-zoom, 2))); }
-.cp-focus .cp-report :is(.cp-help-input, .cp-help-send, .cp-quiz-input, select) { font-size: max(12px, calc(24px / var(--cp-zoom, 2))); }
-.cp-focus :is(.cp-help, .cp-quiz-controls, .cp-help-row, .cp-code-it-ask, .cp-assist-close > .cp-help-btn) { zoom: .5; }   /* a message's buttons: back to their own size */
+/* The chat is at 80% of the code's font: its text, pills and input box are all written at 12.5px here, and code-practice.ts
+   sets --cp-zoom to bring that to size (--cp-talk, in px, for what stands outside the chat). */
+.code-practice :is(.cp-cheer, .cp-report > *, .cp-film-thread > *, .cp-film-note) { zoom: var(--cp-zoom, .88); }
+.code-practice :is(.cp-report, .cp-film-thread) :is(.cp-help-btn, .cp-help-label, .cp-help-level, .cp-hint-pick, .cp-help-input, .cp-help-send, .cp-quiz-input, .cp-quiz-turn, .cp-verdict, .cp-report-about, .cp-film-offer, .cp-film-btn, select) { font-size: 12.5px; }
 /* The code canvas (code-canvas.ts): the agent's marks over the code, in focus mode. It scrolls with the code and takes
    no clicks, so the editor under it stays the learner's. */
 /* Compare (src/code-compare.ts): the original beside the learner's code, its logical parts joined across the middle. */
@@ -7397,7 +7395,7 @@ body.cp-focus-mode #plan-layer { z-index: 9540; }   /* so does the learning plan
 .cp-ai-caret { position: absolute; width: 2px; background: var(--ai-tone); pointer-events: none; z-index: 3; border-radius: 1px;
   transition: left .05s linear, top .12s ease; animation: cp-ai-blink 1.1s steps(1) infinite; }
 .cp-ai-caret[hidden] { display: none; }
-.cp-ai-tag { position: absolute; bottom: 100%; left: 0; padding: 0 5px; font: 600 9px/14px system-ui, sans-serif; color: #fff; white-space: nowrap;
+.cp-ai-tag { position: absolute; bottom: 100%; left: 0; padding: 0 .55em; font: 600 calc(var(--cp-font, 12px) * .75)/1.55 system-ui, sans-serif; color: #fff; white-space: nowrap;
   background: var(--ai-tone); border-radius: 4px 4px 4px 0; }
 .cp-ai-caret.below .cp-ai-tag { bottom: auto; top: 100%; border-radius: 0 4px 4px 4px; }
 @keyframes cp-ai-blink { 50% { opacity: .35; } }
@@ -8622,8 +8620,6 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .cp-film-btn.cp-film-record[aria-pressed="true"] { color: #ff5a4e; background: color-mix(in srgb, #ff5a4e 14%, transparent); border-color: color-mix(in srgb, #ff5a4e 55%, transparent); }
 .cp-film-offer { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .7em; margin-top: .7em; font-size: 12px; color: var(--muted-color); }
 .cp-film-offer .cp-film-btn { min-height: 0; padding: .25em 1em; font-size: inherit; line-height: 1.65; color: #ff5a4e; }
-.cp-focus .cp-report .cp-help { gap: 12px; }
-.cp-focus .cp-report .cp-film-offer { zoom: .5; font-size: max(12px, calc(24px / var(--cp-zoom, 2))); }
 .cp-film-note { flex: none; color: var(--muted-color); }
 .cp-film-pick { flex: 0 1 auto; min-width: 0; max-width: 100%; min-height: 26px; font: inherit; font-size: 11.5px; color: var(--text-color); background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 2px 6px; }
 .cp-film-track { position: relative; flex: 1 1 140px; min-width: 100px; display: flex; align-items: center; height: 26px; }
@@ -8661,7 +8657,4 @@ summary > .live-json { margin-left: 6px; vertical-align: middle; }
 .cp-film-answer { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
 .cp-film-answer textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; color: var(--text-color); background: var(--page-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 5px 8px; }
 .cp-film-said { margin-top: 6px; color: var(--muted-color); } .cp-film-reply { margin-top: 6px; } .cp-film .chat-loading { flex: none; padding: 0 !important; }
-/* The size of the coach's own thread. */
-.cp-focus :is(.cp-film-thread > *, .cp-film-note) { zoom: var(--cp-zoom, 2); }
-.cp-focus .cp-film-answer .cp-film-btn { zoom: calc(1.3 / var(--cp-zoom, 2)); }
 .code-practice.cp-film-on .cp-sections, .code-practice.cp-film-on .cp-cheer { display: none; }

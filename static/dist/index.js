@@ -74051,6 +74051,10 @@ var BASE_FONT = 12;
 var FOCUS_FONT = 24;
 var MIN_FONT = 9;
 var MAX_FONT = 48;
+/** The chat's text against the code's, its smallest size, and the size style.css writes it in (--cp-zoom scales it from there). */
+var TALK_OF_CODE = .8;
+var MIN_TALK = 11;
+var TALK_BASE = 12.5;
 var FOCUS_KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧Enter" : "Ctrl+Shift+Enter";
 /** Where attempts were kept before IndexedDB: read to move them, emptied as they go. */
 var LEGACY_KEY = "algebench-code-practice";
@@ -80314,11 +80318,11 @@ function setupCodePractice() {
 			return film.move(what, t);
 		}
 	});
-	/** Recording shows: on the button, and as a badge in the status bar whose × turns it off. */
+	/** Recording shows from the moment it is turned on, typed or not: on the tab, and as a badge in the status bar whose × turns it off. */
 	function paintFilm() {
 		filmTab.classList.toggle("recording", !!prefs.film);
 		if (prefs.film) report.querySelectorAll(".cp-film-offer").forEach((o) => o.remove());
-		setModes("film", prefs.film && recorder ? [{
+		setModes("film", prefs.film ? [{
 			icon: "🔴",
 			label: "Recording film",
 			title: "Game Film: your Type along session is being recorded, in this browser. Press its dot or × to stop",
@@ -80334,7 +80338,11 @@ function setupCodePractice() {
 	/** Told over the badge: the recording as it stands. */
 	function filmInfo() {
 		const f = recorder?.film;
-		if (!f) return ["Recording film"];
+		if (!f) return [
+			"🔴 Recording is on",
+			"The film begins when you type.",
+			"Click for the film panel; the dot stops it."
+		];
 		const mine = f.events.filter((e) => e.k === "edit" && !e.by), n = (k, what) => `${k} ${what}${k === 1 ? "" : "s"}`;
 		const asked = f.events.filter((e) => e.k === "say" && e.who === "learner").length;
 		return [
@@ -80634,7 +80642,9 @@ function setupCodePractice() {
 	codeHead.insertBefore(fontTools, total);
 	function paintFont() {
 		root.style.setProperty("--cp-font", `${fontSize()}px`);
-		root.style.setProperty("--cp-zoom", String(Math.round(fontSize() / BASE_FONT * 100) / 100));
+		const talk = Math.max(MIN_TALK, fontSize() * TALK_OF_CODE);
+		root.style.setProperty("--cp-talk", `${talk}px`);
+		root.style.setProperty("--cp-zoom", String(Math.round(talk / TALK_BASE * 1e3) / 1e3));
 		fontSizeBtn.textContent = String(fontSize());
 		fontDown.disabled = fontSize() <= MIN_FONT;
 		fontUp.disabled = fontSize() >= MAX_FONT;
